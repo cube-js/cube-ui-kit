@@ -23,6 +23,7 @@ import { useI18n } from '../../../i18n/use-i18n';
 import { LoadingIcon } from '../../../icons/LoadingIcon';
 import { useFocus } from '../../../utils/react/interactions';
 import { mergeProps } from '../../../utils/react/merge-props';
+import { isComposingKey } from '../../../utils/react/overlay-key-propagation';
 import { pickBaseCustomizationProps } from '../../../utils/react/pick-base-customization-props';
 import { useCombinedRefs } from '../../../utils/react/use-combined-refs';
 import {
@@ -864,6 +865,10 @@ export const FilterListBox = forwardRef(function FilterListBox<
   // Keyboard navigation handler for search input
   const { keyboardProps } = useKeyboard({
     onKeyDown: (e) => {
+      // The input holds unfinished text while an IME composes: its keys are
+      // the IME's.
+      if (isComposingKey(e)) return;
+
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
 

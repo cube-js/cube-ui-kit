@@ -125,6 +125,8 @@ These properties allow direct style application without using the `styles` prop:
 - `Enter` / `Tab` — Insert the highlighted option while open; otherwise insert a newline / submit. A `Tab` that inserts an option keeps focus in the textarea, inside a `Dialog` too.
 - `Escape` — Close the popover without changing the text. With the popover closed, `Escape` goes on to a surrounding `Dialog` and closes it, unless your `onKeyDown` prevents it.
 
+While an input method (IME) is composing text, these keys go to it: none of them inserts, moves or closes anything.
+
 ### Screen Reader Support
 
 - The textarea is announced as a `combobox` with `aria-autocomplete="list"`.

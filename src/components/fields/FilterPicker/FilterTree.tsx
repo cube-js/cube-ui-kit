@@ -5,6 +5,7 @@ import { useFilter, useId, useKeyboard } from 'react-aria';
 import { useI18n } from '../../../i18n/use-i18n';
 import { LoadingIcon } from '../../../icons/LoadingIcon';
 import { mergeProps } from '../../../utils/react/merge-props';
+import { isComposingKey } from '../../../utils/react/overlay-key-propagation';
 import { mergeRefs } from '../../../utils/react/use-combined-refs';
 import { StyledFooter } from '../../actions/Menu/styled';
 import { Item } from '../../content/Item/Item';
@@ -406,6 +407,10 @@ export function FilterTree(props: FilterTreeProps) {
 
   const { keyboardProps } = useKeyboard({
     onKeyDown: (e) => {
+      // The input holds unfinished text while an IME composes: its keys are
+      // the IME's.
+      if (isComposingKey(e)) return;
+
       switch (e.key) {
         case 'ArrowDown':
         case 'ArrowUp':

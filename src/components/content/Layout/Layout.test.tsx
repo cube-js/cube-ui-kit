@@ -1,5 +1,11 @@
 import { tasty } from '@tenphi/tasty';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ReactNode, StrictMode, useEffect, useRef, useState } from 'react';
 
@@ -999,6 +1005,55 @@ describe('Layout overlay panel focus', () => {
       expect(dialogField).toHaveFocus();
       expect(screen.getByTestId('OverlayPanel')).toBeInTheDocument();
       expect(onOpenChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ['isComposing', { isComposing: true }],
+    // Safari sends it once the composition has ended.
+    ['keyCode 229', { keyCode: 229 }],
+  ])(
+    'stays open on the Escape that cancels an IME composition, and keeps it (%s)',
+    async (_, init) => {
+      const onOpenChange = vi.fn();
+      const onDialogOpenChange = vi.fn();
+      const onAncestorKeyDown = vi.fn();
+
+      renderWithRoot(
+        <div onKeyDown={(e) => onAncestorKeyDown(e.key)}>
+          <OverlayLayout onOpenChange={onOpenChange}>
+            <DialogTrigger
+              defaultOpen
+              type="modal"
+              onOpenChange={onDialogOpenChange}
+            >
+              <Button>Open dialog</Button>
+              <Dialog aria-label="Details">
+                <input aria-label="Dialog field" />
+              </Dialog>
+            </DialogTrigger>
+          </OverlayLayout>
+        </div>,
+      );
+
+      // From a field in the panel.
+      fireEvent.keyDown(screen.getByLabelText('Panel field'), {
+        key: 'Escape',
+        ...init,
+      });
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onAncestorKeyDown).not.toHaveBeenCalled();
+
+      // From a dialog opened from it, which stays open too.
+      fireEvent.keyDown(await screen.findByLabelText('Dialog field'), {
+        key: 'Escape',
+        ...init,
+      });
+
+      expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onAncestorKeyDown).not.toHaveBeenCalled();
+      expect(onDialogOpenChange).not.toHaveBeenCalled();
     },
   );
 

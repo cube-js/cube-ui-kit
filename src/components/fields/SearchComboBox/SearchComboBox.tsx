@@ -32,7 +32,10 @@ import { FieldBaseProps, TextFieldKeyboardProps } from '../../../shared/form';
 import { generateRandomId } from '../../../utils/random';
 import { useFocus } from '../../../utils/react/interactions';
 import { mergeProps } from '../../../utils/react/merge-props';
-import { settleOverlayKey } from '../../../utils/react/overlay-key-propagation';
+import {
+  isComposingKey,
+  settleOverlayKey,
+} from '../../../utils/react/overlay-key-propagation';
 import { pickBaseCustomizationProps } from '../../../utils/react/pick-base-customization-props';
 import { useCombinedRefs } from '../../../utils/react/use-combined-refs';
 import { usePopoverSync } from '../../../utils/react/use-popover-sync';
@@ -845,7 +848,8 @@ export const SearchComboBox = forwardRef(function SearchComboBox<
       // `defaultPrevented` field is fixed at the moment it was made.
       onKeyDown?.(e);
 
-      if (!e.isDefaultPrevented()) {
+      // So is a key an IME composes with: it is the IME's.
+      if (!e.isDefaultPrevented() && !isComposingKey(e)) {
         switch (e.key) {
           case 'ArrowDown':
           case 'ArrowUp':

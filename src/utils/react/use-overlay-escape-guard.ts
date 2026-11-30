@@ -2,13 +2,16 @@ import { getEventTarget, nodeContains } from '@react-aria/utils';
 
 import { useEvent } from '../../_internal/hooks/use-event';
 
+import { isComposingKey } from './overlay-key-propagation';
+
 import type { DOMAttributes, KeyboardEvent } from 'react';
 
 type OverlayDOMProps = DOMAttributes<any>;
 
 /**
  * Stops a CLOSED overlay from answering for `Escape` (CUB-4839), and keeps an
- * Escape already handled by a child inside its open overlay.
+ * Escape already handled by a child, or one that cancels an IME composition,
+ * inside its open overlay.
  *
  * `useOverlay`'s `Escape` handler calls `stopPropagation()` and
  * `preventDefault()` for every `Escape` it sees, and only THEN asks whether
@@ -41,6 +44,15 @@ export function useOverlayEscapeGuard<T extends OverlayDOMProps>(
     // Code editors can close autocomplete by preventing default alone.
     // Keep that Escape inside this overlay, including an enclosing dialog.
     if (event.key === 'Escape' && event.isDefaultPrevented()) {
+      event.stopPropagation();
+      return;
+    }
+
+    // The Escape that cancels an IME composition is the IME's: no overlay
+    // closes on it, and nothing behind this one sees it. React Aria skips only
+    // the `isComposing` one, and Safari sends its own once the composition has
+    // ended, with `isComposing` false and only the composition key code.
+    if (event.key === 'Escape' && isComposingKey(event)) {
       event.stopPropagation();
       return;
     }

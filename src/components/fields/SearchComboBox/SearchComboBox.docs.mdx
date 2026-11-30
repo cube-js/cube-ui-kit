@@ -257,6 +257,8 @@ useEffect(() => {
 
 An `onKeyDown` handler runs before all of these and can skip any of them for a key by calling `e.preventDefault()`.
 
+While an input method (IME) is composing text, these keys go to it: none of them picks, submits, moves or closes anything.
+
 ### ARIA Properties
 
 - `role="combobox"` - Identifies the input as a combobox

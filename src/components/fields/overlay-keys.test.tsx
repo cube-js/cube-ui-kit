@@ -113,8 +113,8 @@ describe.each(['Escape', 'Tab'])('%s from an idle field', (key) => {
     });
 
     it('reaches ancestors when it ends an IME composition', () => {
-      // Safari fires that key with `isComposing` false, so the overlay acts
-      // on it as on any other.
+      // Safari fires that key with `isComposing` false, so it travels on as
+      // any other key does; an open overlay holds the Escape one itself.
       const onKeyDown = vi.fn();
 
       expect(
@@ -195,6 +195,17 @@ describe.each(FIELDS)('%s in a modal dialog', (name, field) => {
       );
     },
   );
+
+  it('stays open on the Escape that ends an IME composition in Safari', async () => {
+    const { input, onOpenChange } = await openDialog(false);
+
+    // Safari sends it once the composition has ended: `isComposing` false,
+    // and only the composition key code. It cancels the composition, not the
+    // dialog.
+    fireEvent.keyDown(input, { key: 'Escape', keyCode: 229 });
+
+    expect(onOpenChange.mock.calls).toEqual([[true]]);
+  });
 
   it.each([false, true])(
     'moves focus on Tab unless the handler prevents it: %s',

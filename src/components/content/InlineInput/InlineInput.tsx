@@ -28,6 +28,7 @@ import {
 
 import { useEvent } from '../../../_internal/hooks/use-event';
 import { mergeProps } from '../../../utils/react/merge-props';
+import { isComposingKey } from '../../../utils/react/overlay-key-propagation';
 import { extractStyles, mergeStyleLayers } from '../../../utils/styles';
 import { AutoTooltipValue, useAutoTooltip } from '../use-auto-tooltip';
 
@@ -561,14 +562,18 @@ export const InlineInput = forwardRef<CubeInlineInputRef, CubeInlineInputProps>(
       // blur guard so a subsequent click-away commits normally.
       programmaticEditStartRef.current = null;
 
-      if (e.key === 'Enter') {
+      // While an IME composes, Enter and Escape confirm or cancel its text,
+      // not the edit.
+      const isComposing = isComposingKey(e);
+
+      if (e.key === 'Enter' && !isComposing) {
         e.preventDefault();
         commit(draft);
 
         return;
       }
 
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !isComposing) {
         e.preventDefault();
         cancel();
 

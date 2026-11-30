@@ -60,6 +60,21 @@ export function allowOverlayKeysToPropagate(
 }
 
 /**
+ * Whether an IME has this key: while it composes text, Enter, Space, the
+ * arrows and Escape confirm, pick or cancel its candidate, so a field's own
+ * key handling leaves the key alone. Safari reports the key that ends a
+ * composition with `isComposing` false but still with the composition key
+ * code, 229. The overlay rule in `settleOverlayKey` reads `isComposing` alone,
+ * and an open overlay holds a composing Escape itself, closing nothing
+ * (`useOverlayEscapeGuard`).
+ */
+export function isComposingKey(
+  event: Pick<KeyboardEvent<Element>, 'nativeEvent' | 'keyCode'>,
+) {
+  return !!event.nativeEvent?.isComposing || event.keyCode === 229;
+}
+
+/**
  * Where `Escape` and `Tab` go from a field a user types into, once the field
  * and its caller's `onKeyDown` have both seen the key: a prevented one stops
  * at the field, any other goes on to the overlay around it. Other keys are
@@ -74,10 +89,12 @@ export function allowOverlayKeysToPropagate(
  * Shape-aware like `allowOverlayKeysToPropagate`: an event wrapped by
  * `useKeyboard` stops unless released, a plain one travels unless stopped.
  * A key an IME is composing with is left as it is: it cancels or confirms
- * the composition, and the overlay ignores it anyway. That is `isComposing`
- * alone. The key Safari fires as a composition ends (`keyCode` 229,
- * `isComposing` false) is an ordinary key to the overlay, so it follows the
- * rule too, even in a field that skips it for its own key handling.
+ * the composition, React Aria's focus scope ignores a composing Tab, and an
+ * open overlay holds a composing Escape, closing nothing
+ * (`useOverlayEscapeGuard`). That is `isComposing` alone. The key Safari fires
+ * as a composition ends (`keyCode` 229, `isComposing` false) follows the rule
+ * too, even in a field that skips it for its own key handling: it travels on
+ * like any other key until an open overlay holds the Escape one.
  */
 export function settleOverlayKey(event: MaybeAugmentedKeyboardEvent) {
   if (!OVERLAY_KEYS.has(event.key) || event.nativeEvent.isComposing) return;

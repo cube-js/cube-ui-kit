@@ -220,6 +220,8 @@ The CommandMenu component provides comprehensive keyboard support:
 - **Escape**: Clear search term or close the palette
 - **Tab**: Navigate between focusable elements
 
+While an input method (IME) is composing text in the search, these keys go to it: none of them runs, moves or clears anything.
+
 ### Screen Reader Support
 
 The named search input has `searchbox` semantics and controls a `menu`, rather than a listbox of form options. Its `aria-activedescendant` points to the actual highlighted menu item, including items inside sections and native navigation anchors. Generated IDs are unique per palette. A plain command retains its consumer-provided DOM `id`; keep explicit IDs non-empty and unique within the page. Empty and loading states clear references to items that are no longer rendered.

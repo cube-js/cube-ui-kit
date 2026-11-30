@@ -80,6 +80,45 @@ describe('<DialogTrigger type="popover" />', () => {
     expect(onAncestorKeyDown).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['isComposing', { isComposing: true }],
+    // Safari sends it once the composition has ended.
+    ['keyCode 229', { keyCode: 229 }],
+  ])(
+    'keeps the Escape that cancels an IME composition inside the popover, open (%s)',
+    async (_, init) => {
+      const onAncestorKeyDown = vi.fn();
+      const { baseElement } = renderWithRoot(
+        <div onKeyDown={(e) => onAncestorKeyDown(e.key)}>
+          <DialogTrigger type="popover">
+            <Button qa="Trigger">Open</Button>
+            <Dialog aria-label="Expression editor">
+              <input aria-label="Expression" />
+            </Dialog>
+          </DialogTrigger>
+        </div>,
+      );
+      await openPopover(baseElement);
+      const input = screen.getByRole('textbox', { name: 'Expression' });
+      await user.click(input);
+      onAncestorKeyDown.mockClear();
+
+      fireEvent.keyDown(input, { key: 'Escape', ...init });
+
+      expect(input).toBeInTheDocument();
+      expect(onAncestorKeyDown).not.toHaveBeenCalled();
+
+      // A claimed one stays inside too, as any claimed Escape does.
+      input.addEventListener('keydown', (event) => event.preventDefault(), {
+        once: true,
+      });
+      fireEvent.keyDown(input, { key: 'Escape', ...init });
+
+      expect(input).toBeInTheDocument();
+      expect(onAncestorKeyDown).not.toHaveBeenCalled();
+    },
+  );
+
   it('closes on Escape right after opening', async () => {
     const { baseElement } = renderPopover();
 

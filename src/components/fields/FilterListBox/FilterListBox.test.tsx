@@ -1,3 +1,4 @@
+import { fireEvent } from '@testing-library/react';
 import { createRef, JSX } from 'react';
 
 import { FilterListBox } from '../../../index';
@@ -1580,6 +1581,77 @@ describe('<FilterListBox />', () => {
 
       expect(onSelectionChange).toHaveBeenCalledWith('mango');
     });
+
+    it.each([
+      ['isComposing', { isComposing: true }],
+      ['keyCode 229', { keyCode: 229 }],
+    ])(
+      'leaves the keys during IME composition to the IME (%s)',
+      async (_, init) => {
+        const onSelectionChange = vi.fn();
+        const onEscape = vi.fn();
+
+        const { getByPlaceholderText } = render(
+          <FilterListBox
+            label="Select a fruit"
+            searchPlaceholder="Search..."
+            selectionMode="multiple"
+            allowsCustomValue={true}
+            onSelectionChange={onSelectionChange}
+            onEscape={onEscape}
+          >
+            {basicItems}
+          </FilterListBox>,
+        );
+
+        const searchInput = getByPlaceholderText('Search...');
+        const focused = () => getActiveDescendant(searchInput)?.textContent;
+        const compose = (key: string) =>
+          fireEvent.keyDown(searchInput, { key, ...init });
+        const search = async (text: string) => {
+          await act(async () => {
+            await userEvent.clear(searchInput);
+            if (text) await userEvent.type(searchInput, text);
+          });
+        };
+
+        // Each key is checked on its own, from a state where it would act.
+        // Marked text that matches no option: Enter would add the focused
+        // custom value.
+        await search('s w ch');
+        expect(focused()).toBe('s w ch');
+        compose('Enter');
+        expect(onSelectionChange).not.toHaveBeenCalled();
+
+        // Marked text that matches several options: these keys would move
+        // the focus down from the first option.
+        await search('e');
+        expect(focused()).toBe('Apple');
+
+        for (const key of ['ArrowDown', 'End', 'PageDown']) {
+          compose(key);
+          expect(focused(), key).toBe('Apple');
+        }
+
+        // A plain End focuses the last option, which these would move up from.
+        fireEvent.keyDown(searchInput, { key: 'End' });
+        const last = focused();
+        expect(last).not.toBe('Apple');
+
+        for (const key of ['ArrowUp', 'Home', 'PageUp']) {
+          compose(key);
+          expect(focused(), key).toBe(last);
+        }
+
+        // Escape would clear the search, and on an empty one, where an
+        // Escape that cancels a composition leaves it, close the list.
+        compose('Escape');
+        expect(searchInput).toHaveValue('e');
+        await search('');
+        compose('Escape');
+        expect(onEscape).not.toHaveBeenCalled();
+      },
+    );
 
     it('should hide non-matching stale items and focus the custom value while server fetch is in flight (filter=false + isLoadingItems)', async () => {
       const staleItems = [

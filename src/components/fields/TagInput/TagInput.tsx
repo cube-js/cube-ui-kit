@@ -38,7 +38,10 @@ import {
   castNullableArrayValue,
   WithNullableValue,
 } from '../../../utils/react/nullable-value';
-import { settleOverlayKey } from '../../../utils/react/overlay-key-propagation';
+import {
+  isComposingKey,
+  settleOverlayKey,
+} from '../../../utils/react/overlay-key-propagation';
 import { pickBaseCustomizationProps } from '../../../utils/react/pick-base-customization-props';
 import { useCombinedRefs } from '../../../utils/react/use-combined-refs';
 import { ItemAction } from '../../actions/ItemAction/ItemAction';
@@ -520,8 +523,6 @@ function textLabel(node: ReactNode): string | undefined {
   return typeof node === 'string' && node !== '' ? node : undefined;
 }
 
-// Safari reports the Enter that confirms an IME composition with
-// `isComposing: false`, but still with the composition key code.
 const textCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
 // Numbers in order: 2 before 10.
 const textSorter = new Intl.Collator(undefined, { numeric: true });
@@ -751,10 +752,6 @@ function getPreferredRowKey(
     : undefined;
 
   return firstNew ?? rows[0] ?? null;
-}
-
-function isComposingKey(e: KeyboardEvent<HTMLInputElement>) {
-  return e.nativeEvent.isComposing || e.keyCode === 229;
 }
 
 /**
@@ -1614,8 +1611,6 @@ function TagInput<T extends object>(
   // the one before. Inside the box, the arrow past the start of the text goes
   // there too.
   const handleToTagsKey = useEvent((e: KeyboardEvent<HTMLInputElement>) => {
-    if (isComposingKey(e)) return;
-
     e.preventDefault();
 
     // A held key that just emptied the input, or brought the caret to its
@@ -1627,8 +1622,6 @@ function TagInput<T extends object>(
   });
 
   const handleEnterKey = useEvent((e: KeyboardEvent<HTMLInputElement>) => {
-    if (isComposingKey(e)) return;
-
     // The announced option, unless the text changed since it was chosen and
     // its focus pass has not run yet: then the best match for this text.
     const isCurrent = activeOption != null && activeOption.term === term;
@@ -1680,8 +1673,6 @@ function TagInput<T extends object>(
   });
 
   const handleDelimiterKey = useEvent((e: KeyboardEvent<HTMLInputElement>) => {
-    if (isComposingKey(e)) return;
-
     e.preventDefault();
 
     // The separator splits the text where it is typed: what comes before the
@@ -1721,7 +1712,8 @@ function TagInput<T extends object>(
   const handleKeyDown = useEvent((e: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(e);
 
-    if (!e.defaultPrevented && isInteractive) {
+    // The text is unfinished while an IME composes: its keys are the IME's.
+    if (!e.defaultPrevented && isInteractive && !isComposingKey(e)) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         handleArrowKey(e);
       } else if ((e.key === 'Home' || e.key === 'End') && shouldShowPopover) {
