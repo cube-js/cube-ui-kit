@@ -7,7 +7,7 @@ Test runner: **Vitest** (globals enabled — `vi`, `describe`, `it`, `expect` et
 ## Setup
 
 - Place test files next to components with `.test.tsx` extension
-- Mock internal warnings: `vi.mock('../../../_internal/hooks/use-warn')`
+- `vi.mock('../../../_internal/hooks/use-warn')` silences every `useWarn` warning in the file, past the console guard. Use it only where the file's subject is not those warnings; otherwise stub and assert ([Console Output](#console-output))
 - Define test data at the top of `describe` blocks
 
 ## Console Output
@@ -23,7 +23,7 @@ expect(warn).toHaveBeenCalledWith('CubeUIKit:', expect.stringContaining('depreca
 warn.mockRestore();
 ```
 
-UI Kit's own warnings pass `'CubeUIKit:'` as a separate first argument, as above. A keyed `useWarn` warning prints once per spec file, so assert it only in the test where it first fires and just stub it elsewhere. Assert before `mockRestore()`: restoring also clears the recorded calls. A warning printed while the tree unmounts arrives after the test body, so stub it in the test and assert it in `onTestFinished`.
+UI Kit's `warn()` and `useWarn` pass `'CubeUIKit:'` as a separate first argument, as above; a direct `console.warn` (DialogTrigger, TooltipTrigger, Checkbox, the palette) passes one string. A keyed `useWarn` warning prints once per spec file, so assert it only in the test where it first fires and just stub it elsewhere. Assert before `mockRestore()`: restoring also clears the recorded calls. A warning printed while the tree unmounts arrives after the test body, so stub it in the test and assert it in `onTestFinished`.
 
 `src/test/setup.ts` drops only what no spec can fix: the `act()` family (until CUB-5445), jsdom's pseudo-element notice, tasty's rejected `@container` rules, and DialogTrigger's "unmounted while open" while `teardown()` unmounts everything. Call `teardown()` from `src/test/teardown.ts`, not `cleanup()`, to tear down mid-test. `pnpm probe` leaves the guard out, so a probe shows a snippet's warnings instead of failing.
 

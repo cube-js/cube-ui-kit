@@ -45,8 +45,10 @@ const config = defineConfig(
   }),
 );
 
-// Not the suite's console guard: a probe shows what a snippet warns about,
-// and failing the run on it would hide the answer.
-config.test!.setupFiles = ['./src/test/setup.ts'];
+// The suite's setup files without its console guard: a probe shows what a
+// snippet warns about, and failing the run on it would hide the answer.
+config.test!.setupFiles = [config.test!.setupFiles ?? []]
+  .flat()
+  .filter((file) => !file.endsWith('console-guard.ts'));
 
 export default config;

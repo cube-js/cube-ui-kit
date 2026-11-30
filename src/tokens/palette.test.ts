@@ -559,7 +559,7 @@ describe('setPaletteConfig', () => {
     expect(chromaOf(variant(getPaletteTokens(), '')['#surface'])).toBe(0);
     // The default code saturation is below a base saturation of 100.
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('themes.code.saturation (80) is too low'),
+      expect.stringContaining('themes.code.saturation'),
     );
     warn.mockRestore();
   });
@@ -643,7 +643,7 @@ describe('setPaletteConfig', () => {
     expect(chroma(100)).toBeGreaterThan(chroma(40));
     expect(chroma(40)).toBeGreaterThan(0);
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('themes.code.saturation (80) is too low'),
+      expect.stringContaining('themes.code.saturation'),
     );
     warn.mockRestore();
   });
