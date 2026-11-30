@@ -64,7 +64,8 @@ export function allowOverlayKeysToPropagate(
  * arrows and Escape confirm, pick or cancel its candidate, so a field's own
  * key handling leaves the key alone. Safari reports the key that ends a
  * composition with `isComposing` false but still with the composition key
- * code, 229. The overlay rule in `settleOverlayKey` reads `isComposing` alone.
+ * code, 229. The overlay rule in `settleOverlayKey` reads `isComposing` alone,
+ * and an overlay ignores Safari's Escape itself (`useOverlayEscapeGuard`).
  */
 export function isComposingKey(
   event: Pick<KeyboardEvent<Element>, 'nativeEvent' | 'keyCode'>,
@@ -89,8 +90,9 @@ export function isComposingKey(
  * A key an IME is composing with is left as it is: it cancels or confirms
  * the composition, and the overlay ignores it anyway. That is `isComposing`
  * alone. The key Safari fires as a composition ends (`keyCode` 229,
- * `isComposing` false) is an ordinary key to the overlay, so it follows the
- * rule too, even in a field that skips it for its own key handling.
+ * `isComposing` false) follows the rule too, even in a field that skips it for
+ * its own key handling: it travels on like any other key, and an overlay
+ * ignores the Escape one itself (`useOverlayEscapeGuard`).
  */
 export function settleOverlayKey(event: MaybeAugmentedKeyboardEvent) {
   if (!OVERLAY_KEYS.has(event.key) || event.nativeEvent.isComposing) return;
