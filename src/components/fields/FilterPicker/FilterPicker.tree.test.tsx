@@ -1,3 +1,4 @@
+import { fireEvent } from '@testing-library/react';
 import { useState } from 'react';
 
 import {
@@ -349,6 +350,71 @@ describe('<FilterPicker treeData />', () => {
     expect(onSelectionChange).toHaveBeenLastCalledWith(['contractors']);
     await waitFor(() => expect(search()).toBeNull());
   });
+
+  it.each([
+    ['isComposing', { isComposing: true }],
+    ['keyCode 229', { keyCode: 229 }],
+  ])(
+    'leaves the keys during IME composition to the IME (%s)',
+    async (_, init) => {
+      const onSelectionChange = vi.fn();
+      const { getByRole } = renderWithRoot(
+        <FilterPicker
+          label="Groups"
+          treeData={GROUPS}
+          onSelectionChange={onSelectionChange}
+        />,
+      );
+
+      await open(getByRole);
+
+      const active = () => search().getAttribute('aria-activedescendant');
+      const compose = (key: string) =>
+        fireEvent.keyDown(search(), { key, ...init });
+
+      // Each key is checked on its own, from a state where it would act.
+      // Marked text that matches a row in two groups: Enter would check the
+      // active row, the first group, and close the popover.
+      await user.keyboard('ada');
+      const first = active();
+      expect(first).toBe(row('engineering')!.id);
+
+      compose('Enter');
+      expect(onSelectionChange).not.toHaveBeenCalled();
+      expect(search()).toBeInTheDocument();
+
+      for (const key of ['ArrowDown', 'End', 'PageDown']) {
+        compose(key);
+        expect(active(), key).toBe(first);
+      }
+
+      // A plain End activates the last row, which these would move up from.
+      fireEvent.keyDown(search(), { key: 'End' });
+      expect(active()).toBe(row('support:ada')!.id);
+
+      for (const key of ['ArrowUp', 'Home', 'PageUp']) {
+        compose(key);
+        expect(active(), key).toBe(row('support:ada')!.id);
+      }
+
+      // A plain Home activates an open group: at the end of the text,
+      // ArrowRight would step into it, and at the start ArrowLeft would close
+      // it.
+      fireEvent.keyDown(search(), { key: 'Home' });
+      expect(active()).toBe(row('engineering')!.id);
+
+      compose('ArrowRight');
+      expect(active()).toBe(row('engineering')!.id);
+
+      search().setSelectionRange(0, 0);
+      compose('ArrowLeft');
+      expect(row('engineering')).toHaveAttribute('aria-expanded', 'true');
+
+      // Escape would clear the search.
+      compose('Escape');
+      expect(search()).toHaveValue('ada');
+    },
+  );
 
   it('summarises the topmost checked nodes and clears them', async () => {
     const onSelectionChange = vi.fn();
