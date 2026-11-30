@@ -431,10 +431,9 @@ export const FilterListBox = forwardRef(function FilterListBox<
 
   // The internal ListBox takes the name the search input takes. A text label is
   // copied; any other label names it by reference, so the field's `Label`
-  // carries an id.
-  const generatedLabelId = useId();
+  // carries an id. A caller's own label id is kept.
   const labelId: string =
-    (props.labelProps as { id?: string } | undefined)?.id ?? generatedLabelId;
+    (props.labelProps as { id?: string } | undefined)?.id ?? `${id}-label`;
   const innerAriaLabel =
     (props as any)['aria-label'] ||
     (typeof label === 'string' ? label : undefined);

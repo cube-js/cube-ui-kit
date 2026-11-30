@@ -3,15 +3,10 @@ import { format } from 'node:util';
 /**
  * Fails a test that prints to `console.warn` or `console.error`.
  *
- * A green run prints nothing, so a new warning is a failure someone reads
- * rather than one more line among hundreds. Fix the cause. A test that
- * triggers a warning on purpose stubs it and asserts it:
- *
- * ```ts
- * const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
- * // …
- * expect(warn).toHaveBeenCalledWith(expect.stringContaining('deprecated'));
- * ```
+ * A green run prints no warnings or errors, so a new warning is a failure
+ * someone reads rather than one more line among hundreds. Fix the cause. A test that
+ * triggers a warning on purpose stubs it and asserts it: see "Console Output"
+ * in `docs/rules/tests.md`.
  *
  * It is the first setup file, so `setup.ts` installs its filters on top of it
  * and what they drop never gets here. `pnpm probe` leaves it out: a probe
@@ -19,11 +14,21 @@ import { format } from 'node:util';
  */
 const printed: string[] = [];
 
+/** The frames under the console call, so a failure says what printed. */
+function printedFrom() {
+  return (new Error().stack ?? '')
+    .split('\n')
+    .slice(1)
+    .filter((frame) => !frame.includes('/src/test/'))
+    .slice(0, 6)
+    .join('\n');
+}
+
 for (const method of ['warn', 'error'] as const) {
   const print = console[method];
 
   console[method] = (...args: unknown[]) => {
-    printed.push(`console.${method}: ${format(...args)}`);
+    printed.push(`console.${method}: ${format(...args)}\n${printedFrom()}`);
     print.call(console, ...args);
   };
 }

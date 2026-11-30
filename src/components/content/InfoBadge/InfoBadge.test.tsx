@@ -213,7 +213,8 @@ describe('<InfoBadge />', () => {
   ])(
     'still lets the deprecated `label` override the name when %s',
     (_, props) => {
-      // The prop says it is deprecated, once per session.
+      // The prop says it is deprecated, once per spec file: nothing else may
+      // warn here, whichever case says it.
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
       renderWithRoot(
@@ -224,6 +225,13 @@ describe('<InfoBadge />', () => {
         'aria-label',
         'Region docs',
       );
+      expect(
+        warn.mock.calls.filter(
+          ([, message]) =>
+            message !==
+            'The "label" property of InfoBadge is deprecated. Use "aria-label" instead.',
+        ),
+      ).toEqual([]);
       warn.mockRestore();
     },
   );

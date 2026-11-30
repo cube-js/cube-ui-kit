@@ -114,20 +114,21 @@ console.warn = (...args: unknown[]) => {
   return originalWarn.call(console, ...args);
 };
 
-// jsdom implements no pseudo-elements: `getComputedStyle(element, '::before')`
-// returns the element's own style and reports "Not implemented" on jsdom's
-// virtual console, which writes straight to the terminal. Testing Library asks
-// for `::before` and `::after` on every query by accessible name, so that one
-// notice is dropped; jsdom's other errors still reach the terminal. Vitest
-// exposes the JSDOM instance as the `jsdom` global; specs that run in Node
-// (`@vitest-environment node`) have none.
-type JsdomErrorListener = (error: Error) => void;
+// jsdom reports what it cannot do ("Not implemented: …") on its virtual
+// console, which writes straight to the terminal, past the test's console and
+// its guard. Its errors go through the test's `console.error` instead, except
+// one: jsdom implements no pseudo-elements, so `getComputedStyle(element,
+// '::before')` returns the element's own style and reports it, and Testing
+// Library asks for `::before` and `::after` on every query by accessible name.
+// Vitest exposes the JSDOM instance as the `jsdom` global; specs that run in
+// Node (`@vitest-environment node`) have none.
+type JsdomError = Error & { type?: string; cause?: unknown };
+type JsdomErrorListener = (error: JsdomError) => void;
 
 const virtualConsole = (
   globalThis as {
     jsdom?: {
       virtualConsole: {
-        listeners(event: 'jsdomError'): JsdomErrorListener[];
         removeAllListeners(event: 'jsdomError'): void;
         on(event: 'jsdomError', listener: JsdomErrorListener): void;
       };
@@ -136,8 +137,6 @@ const virtualConsole = (
 ).jsdom?.virtualConsole;
 
 if (virtualConsole) {
-  const reportJsdomError = virtualConsole.listeners('jsdomError');
-
   virtualConsole.removeAllListeners('jsdomError');
   virtualConsole.on('jsdomError', (error) => {
     if (
@@ -146,6 +145,10 @@ if (virtualConsole) {
       return;
     }
 
-    reportJsdomError.forEach((report) => report(error));
+    console.error(
+      error.type === 'unhandled-exception' && error.cause instanceof Error
+        ? error.cause.stack
+        : error.message,
+    );
   });
 }

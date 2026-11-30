@@ -624,8 +624,7 @@ describe('dual-backend shell: rebinding after mount', () => {
   });
 
   it('unmounting releases the field from a form that arrived after mount', async () => {
-    // Its rules have no form until the form arrives, and it says so.
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let form!: CubeFormInstance<any>;
 
     function Owner({ late }: { late: boolean }) {
@@ -642,6 +641,12 @@ describe('dual-backend shell: rebinding after mount', () => {
     }
 
     const { rerender, unmount } = renderWithRoot(<Owner late={false} />);
+
+    // Its rules have no form until the form arrives, and it says so.
+    expect(warn).toHaveBeenCalledWith(
+      'CubeUIKit:',
+      expect.stringContaining('The "rules" prop is not supported'),
+    );
 
     rerender(<Owner late />);
 

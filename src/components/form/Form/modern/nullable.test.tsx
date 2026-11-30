@@ -119,7 +119,8 @@ describe('nullable modern field models', () => {
   it('keeps empty scalar, range, file, and mapping fields null in submitted values', async () => {
     // Slider and RangeSlider leave their state uncontrolled for a null model,
     // so a value turns them controlled and the reset back, and React and
-    // React Stately say so. This fails once they stay controlled: then drop it.
+    // React Stately say so (CUB-9611). This fails once they stay controlled:
+    // then drop it.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const defaults = {

@@ -7,6 +7,12 @@ const tastyPkg = JSON.parse(
   readFileSync('./node_modules/@tenphi/tasty/package.json', 'utf-8'),
 );
 
+// Babel resolves the `browserslist` targets, in the workers for the compiler
+// transform specs and in this process for the compiled configs that extend
+// this one. Browserslist warns when its caniuse-lite data is a few months old;
+// its age changes no answer a spec checks. Set here, the workers inherit it.
+process.env.BROWSERSLIST_IGNORE_OLD_DATA ??= 'true';
+
 export default defineConfig({
   define: {
     __UIKIT_VERSION__: JSON.stringify(pkg.version),
@@ -40,12 +46,6 @@ export default defineConfig({
     ],
     // The guard comes first: `setup.ts` filters the console on top of it.
     setupFiles: ['./src/test/console-guard.ts', './src/test/setup.ts'],
-    env: {
-      // The compiler transform specs resolve the `browserslist` targets, and
-      // Browserslist warns when its caniuse-lite data is a few months old. Its
-      // age changes no answer a spec checks.
-      BROWSERSLIST_IGNORE_OLD_DATA: 'true',
-    },
     // Each file keeps its own VM context while warm workers reuse the module graph.
     // Recycle retained realms at a fixed budget: the default RAM/worker threshold
     // lets a single-worker run retain almost all host memory.
