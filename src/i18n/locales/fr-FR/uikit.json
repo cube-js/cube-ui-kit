@@ -123,13 +123,15 @@
     "title": "Exemple de code",
     "copyToClipboard": "Copier {{title}} dans le presse-papiers",
     "showHiddenParts": "Afficher les parties masquées",
-    "copied": "{{title}} copié"
+    "copied": "{{title}} copié",
+    "copyFailed": "Impossible de copier dans le presse-papiers"
   },
   "copyPasteBlock": {
     "copyToClipboard": "Copier {{title}} dans le presse-papiers",
     "selectAndPaste": "Sélectionner et coller",
     "invalidData": "Données non valides",
     "copied": "{{title}} copié",
+    "copyFailed": "Impossible de copier dans le presse-papiers",
     "defaultTitle": "Texte"
   },
   "tag": {

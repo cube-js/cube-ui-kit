@@ -220,7 +220,15 @@ function CopySnippet(allProps: CubeCopySnippetProps) {
   const [showHidden, setShowHidden] = useState(false);
 
   async function onCopy() {
-    await copy(code);
+    try {
+      await copy(code);
+    } catch {
+      // The browser refused the write (no focus, a permissions policy or a
+      // setting). Say so, or the user pastes what the clipboard held before.
+      toast.danger(t('copySnippet.copyFailed', "Couldn't copy to clipboard"));
+
+      return;
+    }
 
     toast.success(t('copySnippet.copied', '{{title}} copied', { title }));
   }

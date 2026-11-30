@@ -123,13 +123,15 @@
     "title": "Kodexempel",
     "copyToClipboard": "Kopiera {{title}} till urklipp",
     "showHiddenParts": "Visa dolda delar",
-    "copied": "{{title}} kopierad"
+    "copied": "{{title}} kopierad",
+    "copyFailed": "Det gick inte att kopiera till urklipp"
   },
   "copyPasteBlock": {
     "copyToClipboard": "Kopiera {{title}} till urklipp",
     "selectAndPaste": "Markera och klistra in",
     "invalidData": "Ogiltiga data",
     "copied": "{{title}} kopierad",
+    "copyFailed": "Det gick inte att kopiera till urklipp",
     "defaultTitle": "Text"
   },
   "tag": {

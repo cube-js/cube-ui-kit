@@ -123,13 +123,15 @@
     "title": "Kodeeksempel",
     "copyToClipboard": "Kopier {{title}} til utklippstavlen",
     "showHiddenParts": "Vis skjulte deler",
-    "copied": "{{title}} kopiert"
+    "copied": "{{title}} kopiert",
+    "copyFailed": "Kunne ikke kopiere til utklippstavlen"
   },
   "copyPasteBlock": {
     "copyToClipboard": "Kopier {{title}} til utklippstavlen",
     "selectAndPaste": "Merk og lim inn",
     "invalidData": "Ugyldige data",
     "copied": "{{title}} kopiert",
+    "copyFailed": "Kunne ikke kopiere til utklippstavlen",
     "defaultTitle": "Tekst"
   },
   "tag": {

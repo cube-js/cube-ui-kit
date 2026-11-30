@@ -123,13 +123,15 @@
     "title": "コード例",
     "copyToClipboard": "{{title}}をクリップボードにコピー",
     "showHiddenParts": "非表示の部分を表示",
-    "copied": "{{title}}をコピーしました"
+    "copied": "{{title}}をコピーしました",
+    "copyFailed": "クリップボードにコピーできませんでした"
   },
   "copyPasteBlock": {
     "copyToClipboard": "{{title}}をクリップボードにコピー",
     "selectAndPaste": "選択して貼り付け",
     "invalidData": "無効なデータ",
     "copied": "{{title}}をコピーしました",
+    "copyFailed": "クリップボードにコピーできませんでした",
     "defaultTitle": "テキスト"
   },
   "tag": {

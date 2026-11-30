@@ -123,13 +123,15 @@
     "title": "Ví dụ mã",
     "copyToClipboard": "Sao chép {{title}} vào bảng nhớ tạm",
     "showHiddenParts": "Hiển thị các phần ẩn",
-    "copied": "Đã sao chép {{title}}"
+    "copied": "Đã sao chép {{title}}",
+    "copyFailed": "Không thể sao chép vào bảng nhớ tạm"
   },
   "copyPasteBlock": {
     "copyToClipboard": "Sao chép {{title}} vào bảng nhớ tạm",
     "selectAndPaste": "Chọn và dán",
     "invalidData": "Dữ liệu không hợp lệ",
     "copied": "Đã sao chép {{title}}",
+    "copyFailed": "Không thể sao chép vào bảng nhớ tạm",
     "defaultTitle": "Văn bản"
   },
   "tag": {
