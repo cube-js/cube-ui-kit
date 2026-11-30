@@ -109,6 +109,12 @@ interface AutoTooltipLayerProps {
   /** Where the layer publishes its trigger handlers for the forwarders. */
   handlersRef: RefObject<TriggerHandlers | null>;
   onDescribedByChange: (id: string | undefined) => void;
+  /**
+   * The layer exists because the text got cut off, so it may open on mount
+   * (`openUnderPointer`). A tooltip a prop turned on waits for the pointer's
+   * next arrival.
+   */
+  isAutoTooltip: boolean;
 }
 
 /**
@@ -124,13 +130,20 @@ function AutoTooltipLayer({
   placement,
   handlersRef,
   onDescribedByChange,
+  isAutoTooltip,
 }: AutoTooltipLayerProps) {
   const isSSR = useIsSSR();
-  const { triggerProps, renderTooltip } = useTooltipTriggerBinding(
-    options,
-    tooltip,
-  );
+  const { triggerProps, renderTooltip, openUnderPointer } =
+    useTooltipTriggerBinding(options, tooltip);
   const describedBy = triggerProps['aria-describedby'];
+
+  // The text can get cut off under the user's resting pointer, such as a
+  // drawer opening on hover; that hover never reached this layer (CUB-8817).
+  const openOnMount = useEffectEvent(() =>
+    isAutoTooltip ? openUnderPointer() : undefined,
+  );
+
+  useEffect(() => openOnMount(), []);
 
   // Events reach the element only after a commit, so publishing the handlers
   // here is never late.
@@ -645,6 +658,7 @@ export function useAutoTooltip({
           placement={placement ?? defaultTooltipPlacement}
           handlersRef={handlersRef}
           onDescribedByChange={updateDescribedBy}
+          isAutoTooltip={isAutoTooltipEnabled}
         />
       </>
     );
