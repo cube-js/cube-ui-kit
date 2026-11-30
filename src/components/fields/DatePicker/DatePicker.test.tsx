@@ -60,7 +60,7 @@ describe('<DatePicker />', () => {
       const { baseElement } = renderWithRoot(
         <DialogTrigger type="popover">
           <Button qa="Trigger">Open Parent</Button>
-          <Dialog>
+          <Dialog aria-label="Parent">
             <DatePicker
               label="Date"
               defaultValue={new CalendarDate(2025, 6, 15)}

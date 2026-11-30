@@ -170,15 +170,20 @@ describe('Layout', () => {
     expect(screen.getByText('Panel text')).toBeInTheDocument();
   });
 
-  it('leaves dialog panels in their external portal', async () => {
+  it('leaves dialog panels in their external portal, named as the panel', async () => {
     renderWithRoot(
       <Layout>
-        <Layout.Panel side="right" mode="dialog" isDialogOpen>
+        <Layout.Panel
+          side="right"
+          mode="dialog"
+          isDialogOpen
+          aria-label="Details"
+        >
           Dialog content
         </Layout.Panel>
       </Layout>,
     );
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Details' });
     expect(dialog).toHaveTextContent('Dialog content');
     expect(screen.getByTestId('Layout').contains(dialog)).toBe(false);
   });
@@ -287,6 +292,7 @@ describe('Layout', () => {
             mode="dialog"
             hideOnClose
             isDialogOpen={isOpen}
+            aria-label="Notes"
           >
             <input aria-label="Draft" />
           </Layout.Panel>
@@ -315,6 +321,7 @@ describe('Layout', () => {
             hideOnClose
             dialogProps={{ hideOnClose: false }}
             isDialogOpen={isOpen}
+            aria-label="Notes"
           >
             <input aria-label="Draft" />
           </Layout.Panel>
@@ -343,6 +350,7 @@ describe('Layout', () => {
               mode="dialog"
               isDialogOpen={isOpen}
               onDialogOpenChange={setIsOpen}
+              aria-label="Notes"
             >
               <input aria-label="Draft" />
             </Layout.Panel>

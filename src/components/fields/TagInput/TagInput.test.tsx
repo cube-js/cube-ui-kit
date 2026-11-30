@@ -1421,7 +1421,9 @@ describe('<TagInput />', () => {
         <>
           <DialogTrigger type="popover">
             <Button qa="Open">Open</Button>
-            <Dialog qa="Popup">Popup</Dialog>
+            <Dialog qa="Popup" aria-label="Popup">
+              Popup
+            </Dialog>
           </DialogTrigger>
           <Actions />
         </>,
@@ -1750,7 +1752,7 @@ describe('<TagInput />', () => {
     });
 
     it('shows while there is text or a value to clear', async () => {
-      const { getByRole, queryByRole, rerender } = render(
+      const { getByRole, queryByRole, unmount } = render(
         <TagInput isClearable label="Tags" />,
       );
 
@@ -1760,10 +1762,15 @@ describe('<TagInput />', () => {
 
       expect(getByRole('button', { name: /Clear all/ })).toBeInTheDocument();
 
-      rerender(<TagInput isClearable label="Tags" value={['one']} />);
-      await userEvent.clear(getByRole('textbox'));
+      // A fresh field: turning an uncontrolled one controlled is not the case.
+      unmount();
+      const withValue = render(
+        <TagInput isClearable label="Tags" value={['one']} />,
+      );
 
-      expect(getByRole('button', { name: /Clear all/ })).toBeInTheDocument();
+      expect(
+        withValue.getByRole('button', { name: /Clear all/ }),
+      ).toBeInTheDocument();
     });
 
     it('leaves the values to the button: Escape clears only the text', async () => {

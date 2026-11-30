@@ -78,7 +78,7 @@ describe('a modal Dialog, read by a screen reader', () => {
       <>
         <p>{BEHIND}</p>
         <DialogContainer isOpen>
-          <Dialog>
+          <Dialog aria-label="Details">
             <Content>Pick a new name</Content>
           </Dialog>
         </DialogContainer>
@@ -157,7 +157,7 @@ describe('a modal Dialog, read by a screen reader', () => {
       'popover Dialog',
       <DialogTrigger type="popover">
         <Button>Details</Button>
-        <Dialog>
+        <Dialog aria-label="Details">
           <Content>More details</Content>
         </Dialog>
       </DialogTrigger>,
@@ -168,7 +168,7 @@ describe('a modal Dialog, read by a screen reader', () => {
       'panel Dialog',
       <DialogTrigger type="panel">
         <Button>Details</Button>
-        <Dialog>
+        <Dialog aria-label="Details">
           <Content>More details</Content>
         </Dialog>
       </DialogTrigger>,
@@ -179,7 +179,7 @@ describe('a modal Dialog, read by a screen reader', () => {
       'list in a panel Dialog',
       <DialogTrigger type="panel">
         <Button>Details</Button>
-        <Dialog>
+        <Dialog aria-label="Details">
           <Content>
             <Picker label="Fruit">
               <Picker.Item key="apple">Apple</Picker.Item>
@@ -260,7 +260,7 @@ describe('a modal Dialog, read by a screen reader', () => {
         <>
           <p>{BEHIND}</p>
           <DialogContainer isOpen={step >= 1} onDismiss={() => setStep(0)}>
-            <Dialog>
+            <Dialog aria-label="Details">
               <Content>
                 <p>Pick a new name</p>
                 <Button onPress={() => setStep(2)}>Next</Button>
@@ -268,7 +268,7 @@ describe('a modal Dialog, read by a screen reader', () => {
             </Dialog>
           </DialogContainer>
           <DialogContainer isOpen={step === 2} onDismiss={() => setStep(1)}>
-            <Dialog>
+            <Dialog aria-label="Details">
               <Content>Second step</Content>
             </Dialog>
           </DialogContainer>
@@ -300,12 +300,12 @@ describe('a modal Dialog, read by a screen reader', () => {
         <>
           <p>{BEHIND}</p>
           <DialogContainer isOpen={step >= 1} onDismiss={() => setStep(0)}>
-            <Dialog>
+            <Dialog aria-label="Details">
               <Content>Pick a new name</Content>
             </Dialog>
           </DialogContainer>
           <DialogContainer isOpen={step === 2} onDismiss={() => setStep(1)}>
-            <Dialog>
+            <Dialog aria-label="Details">
               <Content>Second step</Content>
             </Dialog>
           </DialogContainer>
@@ -343,13 +343,13 @@ describe('a modal Dialog, read by a screen reader', () => {
         <>
           <p>{BEHIND}</p>
           <DialogContainer isOpen={step >= 1} onDismiss={() => setStep(0)}>
-            <Dialog>
+            <Dialog aria-label="Details">
               <Content>
                 <p>Pick a new name</p>
                 <Button onPress={() => setStep(2)}>Next</Button>
                 <DialogTrigger type="popover" isOpen={isLate}>
                   <Button>Details</Button>
-                  <Dialog>
+                  <Dialog aria-label="Details">
                     <Content>Late details</Content>
                   </Dialog>
                 </DialogTrigger>
@@ -357,7 +357,7 @@ describe('a modal Dialog, read by a screen reader', () => {
             </Dialog>
           </DialogContainer>
           <DialogContainer isOpen={step === 2} onDismiss={() => setStep(1)}>
-            <Dialog>
+            <Dialog aria-label="Details">
               <Content>Second step</Content>
             </Dialog>
           </DialogContainer>

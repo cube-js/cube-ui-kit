@@ -274,11 +274,12 @@ Set `isDismissable={false}` to prevent automatic dismissal.
 
 ### Dialog Mode Panel
 
-Panels with `mode="dialog"` render as a modal dialog instead of inline.
+Panels with `mode="dialog"` render as a modal dialog instead of inline. The panel's `aria-label` names the dialog; the header's `title` does not.
 
 ```jsx live=false
 <Layout.Panel
   mode="dialog"                      {/* renders as modal overlay instead of inline */}
+  aria-label="Settings"              {/* names the dialog */}
   side="left"
   size={300}
   isDialogOpen={isOpen}

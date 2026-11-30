@@ -291,7 +291,7 @@ Collapsible side panel with resizing, transitions, and multiple rendering modes.
 - `default` — Standard panel that pushes content aside (propagates size, no overlay)
 - `sticky` — Panel floats over content without affecting layout (no size propagation, no overlay)
 - `overlay` — Panel floats over content with a dismissable backdrop overlay (no size propagation, with overlay)
-- `dialog` — Panel renders as a modal dialog (no size propagation, overlay via Dialog)
+- `dialog` — Panel renders as a modal dialog (no size propagation, overlay via Dialog). Name it with `aria-label` or `aria-labelledby` on the panel, which go to the dialog
 
 **Modifiers:**
 
@@ -544,6 +544,7 @@ const dimensions = {
   <Layout.Panel
     side="right"
     mode="dialog"
+    aria-label="Chat"
     isDialogOpen={isOpen}
     onDialogOpenChange={setIsOpen}
     dialogProps={{ type: 'tray', styles: dimensions }}

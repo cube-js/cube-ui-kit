@@ -466,6 +466,7 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
     onOptionClick,
     isClearable,
     clearLabel,
+    onClear,
     isLoadingItems,
     searchValue,
     onSearchChange,
@@ -504,7 +505,7 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
   useWarn(isCheckable === false && selectionMode === 'single', {
     key: ['filterpicker-checkable-single-mode'],
     args: [
-      'CubeUIKit: isCheckable=false is not recommended in single selection mode as it may confuse users about selection behavior.',
+      'isCheckable=false is not recommended in single selection mode as it may confuse users about selection behavior.',
     ],
   });
 
@@ -798,7 +799,7 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
 
     handleOpenChange(false);
     triggerRef?.current?.focus?.();
-    props.onClear?.();
+    onClear?.();
 
     return false;
   });

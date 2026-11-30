@@ -771,6 +771,18 @@ describe('<FilterListBox />', () => {
       expect(listbox).toBeInTheDocument();
     });
 
+    it.each([
+      ['a label', { label: <strong>Fruit</strong> }],
+      ['a bare label', { label: <strong>Fruit</strong>, isBare: true }],
+    ])('names its list by %s that is not text', (_, props) => {
+      const { getByRole } = render(
+        <FilterListBox {...props}>{basicItems}</FilterListBox>,
+      );
+
+      expect(getByRole('combobox', { name: 'Fruit' })).toBeInTheDocument();
+      expect(getByRole('listbox', { name: 'Fruit' })).toBeInTheDocument();
+    });
+
     it('should support keyboard navigation from search to options', async () => {
       const { getByPlaceholderText, getByText } = render(
         <FilterListBox label="Select a fruit" searchPlaceholder="Search...">

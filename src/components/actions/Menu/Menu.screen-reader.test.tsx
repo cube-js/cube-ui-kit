@@ -95,6 +95,7 @@ it('reads explicit names and descriptions instead of replacing them with visible
           key="description"
           to="/description"
           description="Description only"
+          textValue="Description only"
         >
           {null}
         </Menu.Item>
