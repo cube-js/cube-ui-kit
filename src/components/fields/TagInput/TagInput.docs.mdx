@@ -467,6 +467,8 @@ const [recipients, setRecipients] = useState(['ana@acme.com']);
 - `Escape` on a chip - Moves focus back to the input
 - Typing on a chip - Moves focus back to the input, where the typed character lands
 
+While an input method (IME) is composing text in the input, these keys go to it: none of them commits, moves or clears anything.
+
 ### Screen Reader Support
 
 - Without options the input is a text field. With options it is a combobox with a multi-select listbox of checkable options

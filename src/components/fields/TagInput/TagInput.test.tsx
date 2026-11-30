@@ -1100,6 +1100,55 @@ describe('<TagInput />', () => {
       expect(input).toHaveValue('re');
     });
 
+    it.each([
+      ['isComposing', { isComposing: true }],
+      ['keyCode 229', { keyCode: 229 }],
+    ])(
+      'leaves the keys during IME composition to the IME (%s)',
+      async (_, init) => {
+        const onChange = vi.fn();
+        const { getByRole } = renderWithRoot(<Actions onChange={onChange} />);
+        const input = getByRole('combobox');
+        const focused = () => getActiveDescendant(input)?.textContent;
+        const compose = (key: string) =>
+          fireEvent.keyDown(input, { key, ...init });
+
+        // Each key is checked on its own, from a state where it would act.
+        // Marked text that matches several options: Enter would add the
+        // focused one.
+        await userEvent.type(input, 're');
+        await waitFor(() => expect(focused()).toBe('read'));
+
+        compose('Enter');
+        expect(onChange).not.toHaveBeenCalled();
+
+        // These would move the focus down from the first option.
+        for (const key of ['ArrowDown', 'End']) {
+          compose(key);
+          expect(focused(), key).toBe('read');
+        }
+
+        // A plain End focuses the last option, which these would move up
+        // from.
+        fireEvent.keyDown(input, { key: 'End' });
+        const last = focused();
+        expect(last).not.toBe('read');
+
+        for (const key of ['ArrowUp', 'Home']) {
+          compose(key);
+          expect(focused(), key).toBe(last);
+        }
+
+        // Escape would close the list, and then clear the text.
+        compose('Escape');
+        expect(input).toHaveAttribute('aria-expanded', 'true');
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(input).toHaveAttribute('aria-expanded', 'false');
+        compose('Escape');
+        expect(input).toHaveValue('re');
+      },
+    );
+
     it('moves to the first and last option on Home and End while open', async () => {
       const { getByRole } = renderWithRoot(<Actions />);
       const input = getByRole('combobox');

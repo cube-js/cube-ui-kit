@@ -363,6 +363,68 @@ describe('<SearchComboBox />', () => {
     );
   });
 
+  it.each([
+    ['isComposing', { isComposing: true }],
+    ['keyCode 229', { keyCode: 229 }],
+  ])(
+    'leaves the keys during IME composition to the IME (%s)',
+    async (_, init) => {
+      const onSelect = vi.fn();
+      const onSubmit = vi.fn();
+
+      const { getByRole } = renderWithRoot(
+        <SearchComboBox label="Colors" onSelect={onSelect} onSubmit={onSubmit}>
+          {items.map((item) => (
+            <SearchComboBox.Item key={item.key}>
+              {item.children}
+            </SearchComboBox.Item>
+          ))}
+        </SearchComboBox>,
+      );
+
+      const input = getByRole('combobox');
+      const focused = () =>
+        getActiveDescendant(input)?.getAttribute('data-key');
+      const compose = (key: string) =>
+        fireEvent.keyDown(input, { key, ...init });
+
+      // Each key is checked on its own, from a state where it would act.
+      // Marked text that matches two options: Enter would pick the focused
+      // one.
+      await userEvent.type(input, 're');
+      await waitFor(() => expect(focused()).toBe('red'));
+
+      compose('Enter');
+      expect(onSelect).not.toHaveBeenCalled();
+
+      // These would move the focus down from the first option.
+      for (const key of ['ArrowDown', 'End']) {
+        compose(key);
+        expect(focused(), key).toBe('red');
+      }
+
+      // A plain End focuses the last option, which these would move up from.
+      fireEvent.keyDown(input, { key: 'End' });
+      expect(focused()).toBe('green');
+
+      for (const key of ['ArrowUp', 'Home']) {
+        compose(key);
+        expect(focused(), key).toBe('green');
+      }
+
+      // Escape would close the list.
+      compose('Escape');
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+
+      // Marked text that matches nothing: Enter would submit it.
+      await userEvent.clear(input);
+      await userEvent.type(input, 'ni hao');
+      compose('Enter');
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(input).toHaveValue('ni hao');
+    },
+  );
+
   it('submits raw text via onSubmit when no option is focused', async () => {
     const onSubmit = vi.fn();
 

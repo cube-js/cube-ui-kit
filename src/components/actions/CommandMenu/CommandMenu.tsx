@@ -17,6 +17,7 @@ import { useI18n } from '../../../i18n/use-i18n';
 import { LoadingIcon } from '../../../icons/LoadingIcon';
 import { filterComponentBaseProps } from '../../../utils/react/component-base-props';
 import { mergeProps } from '../../../utils/react/merge-props';
+import { isComposingKey } from '../../../utils/react/overlay-key-propagation';
 import { extractStyles, mergeStyleLayers } from '../../../utils/styles';
 import {
   CubeSearchInputAttributes,
@@ -550,7 +551,7 @@ function CommandMenu<T extends object>(
   };
 
   const handleSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.nativeEvent.isComposing) return;
+    if (isComposingKey(e)) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       handleArrowKey(e);
     } else if (e.key === 'Enter' || (e.key === ' ' && !searchValue.trim())) {

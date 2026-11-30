@@ -1,4 +1,4 @@
-import { act, waitFor } from '@testing-library/react';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 
 import {
   getActiveDescendant,
@@ -273,6 +273,58 @@ describe('<CommandTextArea />', () => {
     });
     expect(onCommand).toHaveBeenCalledWith('/clear', expect.any(Object));
   });
+
+  it.each([
+    ['isComposing', { isComposing: true }],
+    ['keyCode 229', { keyCode: 229 }],
+  ])(
+    'leaves the keys during IME composition to the IME (%s)',
+    async (_, init) => {
+      const onCommand = vi.fn();
+      const { getByRole } = renderWithRoot(
+        <CommandTextArea label="Message" onCommand={onCommand}>
+          {commandItems}
+        </CommandTextArea>,
+      );
+
+      const input = getByRole('combobox') as HTMLTextAreaElement;
+      const focused = () =>
+        getActiveDescendant(input)?.getAttribute('data-key');
+      const compose = (key: string) =>
+        fireEvent.keyDown(input, { key, ...init });
+
+      // Each key is checked on its own, from a state where it would act. A
+      // token every command matches: Enter and Tab would insert the focused
+      // one.
+      await userEvent.type(input, '/');
+      await waitFor(() => expect(focused()).toBe('/clear'));
+
+      for (const key of ['Enter', 'Tab']) {
+        compose(key);
+        expect(onCommand, key).not.toHaveBeenCalled();
+      }
+
+      // These would move the focus down from the first option.
+      for (const key of ['ArrowDown', 'End']) {
+        compose(key);
+        expect(focused(), key).toBe('/clear');
+      }
+
+      // A plain End focuses the last option, which these would move up from.
+      fireEvent.keyDown(input, { key: 'End' });
+      expect(focused()).toBe('/summarize');
+
+      for (const key of ['ArrowUp', 'Home']) {
+        compose(key);
+        expect(focused(), key).toBe('/summarize');
+      }
+
+      // Escape would dismiss the list.
+      compose('Escape');
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(input).toHaveValue('/');
+    },
+  );
 
   it('closes the popover with Escape and keeps the text', async () => {
     const { getByRole, queryByRole } = renderWithRoot(

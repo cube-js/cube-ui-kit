@@ -227,6 +227,43 @@ describe('<InlineInput />', () => {
       expect(handleCancel).toHaveBeenCalled();
       expect(queryByRole('textbox')).not.toBeInTheDocument();
     });
+
+    it.each([
+      ['isComposing', { isComposing: true }],
+      ['keyCode 229', { keyCode: 229 }],
+    ])(
+      'leaves Enter and Escape during IME composition to the IME (%s)',
+      async (_, init) => {
+        const user = userEvent.setup();
+        const handleSubmit = vi.fn();
+        const handleCancel = vi.fn();
+        const { getByText, getByRole } = renderWithRoot(
+          <InlineInput
+            defaultValue="X"
+            onSubmit={handleSubmit}
+            onCancel={handleCancel}
+          />,
+        );
+
+        await user.dblClick(getByText('X'));
+        const input = getByRole('textbox') as HTMLInputElement;
+
+        // Marked text: Enter would commit it, and Escape would end the edit.
+        await act(async () => {
+          fireEvent.change(input, { target: { value: 'ni h' } });
+          fireEvent.keyDown(input, { key: 'Enter', ...init });
+        });
+
+        expect(handleSubmit).not.toHaveBeenCalled();
+
+        await act(async () => {
+          fireEvent.keyDown(input, { key: 'Escape', ...init });
+        });
+
+        expect(handleCancel).not.toHaveBeenCalled();
+        expect(getByRole('textbox')).toHaveValue('ni h');
+      },
+    );
   });
 
   describe('Disabled / ReadOnly', () => {

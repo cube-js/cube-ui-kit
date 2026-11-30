@@ -28,7 +28,10 @@ import {
   castNullableStringValue,
   WithNullableValue,
 } from '../../../utils/react/nullable-value';
-import { withOverlayKeys } from '../../../utils/react/overlay-key-propagation';
+import {
+  isComposingKey,
+  withOverlayKeys,
+} from '../../../utils/react/overlay-key-propagation';
 import { useCombinedRefs } from '../../../utils/react/use-combined-refs';
 import { CollectionItem as Item } from '../../CollectionItem';
 import { useFieldProps } from '../../form/Form/use-field/use-field-props';
@@ -645,6 +648,8 @@ function CommandTextArea<T extends object>(
     (e: AriaKeyboardEvent) => {
       onKeyDown?.(e);
       if (e.defaultPrevented) return;
+      // The text is unfinished while an IME composes: its keys are the IME's.
+      if (isComposingKey(e)) return;
 
       if (!shouldShowPopover) {
         // While not in command mode, the textarea behaves normally; but clear

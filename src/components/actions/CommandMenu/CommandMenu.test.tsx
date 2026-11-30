@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React, { useState } from 'react';
 
@@ -616,6 +616,51 @@ describe('CommandMenu', () => {
     await user.keyboard('{Escape}');
     expect(searchInput).toHaveValue('');
   });
+
+  it.each([
+    ['isComposing', { isComposing: true }],
+    ['keyCode 229', { keyCode: 229 }],
+  ])(
+    'leaves the keys during IME composition to the IME (%s)',
+    async (_, init) => {
+      const user = userEvent.setup();
+      const onAction = vi.fn();
+
+      render(
+        <CommandMenu onAction={onAction}>
+          {items.map((item) => (
+            <CommandMenu.Item key={item.id} id={item.id}>
+              {item.textValue}
+            </CommandMenu.Item>
+          ))}
+        </CommandMenu>,
+      );
+
+      const search = screen.getByPlaceholderText('Search commands...');
+      const compose = (key: string) =>
+        fireEvent.keyDown(search, { key, ...init });
+
+      // Each key is checked on its own, from a state where it would act.
+      // Marked text every item matches, with the middle one focused: Enter
+      // would run it, and the arrows would move off it.
+      await user.type(search, 'e');
+      expectActiveItem(search, '1');
+      await user.keyboard('{ArrowDown}');
+      expectActiveItem(search, '2');
+
+      compose('Enter');
+      expect(onAction).not.toHaveBeenCalled();
+
+      for (const key of ['ArrowDown', 'ArrowUp']) {
+        compose(key);
+        expectActiveItem(search, '2');
+      }
+
+      // Escape would clear the search.
+      compose('Escape');
+      expect(search).toHaveValue('e');
+    },
+  );
 
   it('shows empty state when no items match search', async () => {
     const user = userEvent.setup();
