@@ -132,6 +132,7 @@ function CopyPasteBlock(
   const {
     value = '',
     onPaste,
+    onCopy,
     placeholder,
     title,
     size = 'medium',
@@ -142,6 +143,17 @@ function CopyPasteBlock(
   const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+
+  // Both copy paths end here: the copy button, and a keyboard copy while the
+  // block has focus.
+  function notifyCopied() {
+    toast.success(
+      t('copyPasteBlock.copied', '{{title}} copied', {
+        title: title || t('copyPasteBlock.defaultTitle', 'Text'),
+      }),
+    );
+    onCopy?.();
+  }
 
   const { clipboardProps } = useClipboard({
     async onPaste(items) {
@@ -169,11 +181,7 @@ function CopyPasteBlock(
     },
     onCopy() {
       if (value) {
-        toast.success(
-          t('copyPasteBlock.copied', '{{title}} copied', {
-            title: title || t('copyPasteBlock.defaultTitle', 'Text'),
-          }),
-        );
+        notifyCopied();
       }
     },
   });
@@ -186,14 +194,20 @@ function CopyPasteBlock(
     isDisabled: !error,
   });
 
-  async function onCopy() {
-    await copy(value);
+  async function copyValue() {
+    try {
+      await copy(value);
+    } catch {
+      // The browser refused the write (no focus, a permissions policy or a
+      // setting). Say so, or the user pastes what the clipboard held before.
+      toast.danger(
+        t('copyPasteBlock.copyFailed', "Couldn't copy to clipboard"),
+      );
 
-    toast.success(
-      t('copyPasteBlock.copied', '{{title}} copied', {
-        title: title || t('copyPasteBlock.defaultTitle', 'Text'),
-      }),
-    );
+      return;
+    }
+
+    notifyCopied();
   }
 
   const pristineValue = value.replace(/\n/, ' ');
@@ -242,7 +256,7 @@ function CopyPasteBlock(
                 title: title || t('copyPasteBlock.defaultTitle', 'Text'),
               },
             )}
-            onPress={onCopy}
+            onPress={copyValue}
           />
         )}
       </div>
