@@ -537,6 +537,7 @@ describe('component base props', () => {
           side="left"
           mode="dialog"
           isDialogOpen
+          aria-label="Panel"
         >
           Panel
         </Layout.Panel>

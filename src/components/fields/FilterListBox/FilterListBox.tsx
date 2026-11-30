@@ -29,6 +29,7 @@ import {
   CubeCollectionItemProps,
   CollectionItem as Item,
 } from '../../CollectionItem';
+import { hasFieldContent } from '../../form/field-chrome';
 import { splitFieldLayout } from '../../form/field-layout';
 import { useFieldProps } from '../../form/Form/use-field/use-field-props';
 import { getValidationMods } from '../../form/validation/resolve-validation-props';
@@ -428,10 +429,19 @@ export const FilterListBox = forwardRef(function FilterListBox<
     customValueProps,
   ]);
 
-  // Determine an aria-label for the internal ListBox to avoid React Aria warnings.
+  // The internal ListBox takes the name the search input takes. A text label is
+  // copied; any other label names it by reference, so the field's `Label`
+  // carries an id.
+  const generatedLabelId = useId();
+  const labelId: string =
+    (props.labelProps as { id?: string } | undefined)?.id ?? generatedLabelId;
   const innerAriaLabel =
     (props as any)['aria-label'] ||
     (typeof label === 'string' ? label : undefined);
+  const innerAriaLabelledby = innerAriaLabel
+    ? undefined
+    : ((props as any)['aria-labelledby'] ??
+      (hasFieldContent(label) ? labelId : undefined));
 
   const handleSearchChange = useCallback(
     (value: string) => {
@@ -1083,6 +1093,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
         ref={listBoxRef}
         id={listBoxId}
         aria-label={innerAriaLabel}
+        aria-labelledby={innerAriaLabelledby}
         selectedKey={selectedKey}
         defaultSelectedKey={defaultSelectedKey}
         selectedKeys={selectedKeys}
@@ -1139,7 +1150,11 @@ export const FilterListBox = forwardRef(function FilterListBox<
 
   return wrapWithField<Omit<CubeFilterListBoxProps<T>, 'children'>>(
     filterListBoxField,
-    { ...props, ...fieldLayout.field },
+    {
+      ...props,
+      ...fieldLayout.field,
+      labelProps: { ...props.labelProps, id: labelId },
+    },
   );
 }) as unknown as (<T>(
   props: CubeFilterListBoxProps<T> & { ref?: ForwardedRef<HTMLDivElement> },
