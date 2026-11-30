@@ -38,7 +38,10 @@ import {
   castNullableArrayValue,
   WithNullableValue,
 } from '../../../utils/react/nullable-value';
-import { settleOverlayKey } from '../../../utils/react/overlay-key-propagation';
+import {
+  isComposingKey,
+  settleOverlayKey,
+} from '../../../utils/react/overlay-key-propagation';
 import { pickBaseCustomizationProps } from '../../../utils/react/pick-base-customization-props';
 import { useCombinedRefs } from '../../../utils/react/use-combined-refs';
 import { ItemAction } from '../../actions/ItemAction/ItemAction';
@@ -520,8 +523,6 @@ function textLabel(node: ReactNode): string | undefined {
   return typeof node === 'string' && node !== '' ? node : undefined;
 }
 
-// Safari reports the Enter that confirms an IME composition with
-// `isComposing: false`, but still with the composition key code.
 const textCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
 // Numbers in order: 2 before 10.
 const textSorter = new Intl.Collator(undefined, { numeric: true });
@@ -751,10 +752,6 @@ function getPreferredRowKey(
     : undefined;
 
   return firstNew ?? rows[0] ?? null;
-}
-
-function isComposingKey(e: KeyboardEvent<HTMLInputElement>) {
-  return e.nativeEvent.isComposing || e.keyCode === 229;
 }
 
 /**

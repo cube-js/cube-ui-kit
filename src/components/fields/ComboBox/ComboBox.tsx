@@ -29,6 +29,7 @@ import { FieldBaseProps, TextFieldKeyboardProps } from '../../../shared/form';
 import { generateRandomId } from '../../../utils/random';
 import { useFocus } from '../../../utils/react/interactions';
 import {
+  isComposingKey,
   OVERLAY_KEYS,
   settleOverlayKey,
 } from '../../../utils/react/overlay-key-propagation';
@@ -471,12 +472,6 @@ interface UseComboBoxKeyboardProps {
   onKeyDown?: TextFieldKeyboardProps['onKeyDown'];
 }
 
-// An IME takes Enter, the arrow keys and Escape while it composes text: they
-// confirm, pick or cancel its candidate.
-function isComposing(e: AriaKeyboardEvent) {
-  return e.nativeEvent?.isComposing || e.keyCode === 229;
-}
-
 function useComboBoxKeyboard({
   isListShown,
   isReadOnly,
@@ -652,7 +647,7 @@ function useComboBoxKeyboard({
         return;
       }
 
-      if (isComposing(e)) {
+      if (isComposingKey(e)) {
         // The IME has the key, but Safari's key that ends a composition still
         // reaches the overlay, so Escape and Tab follow the rule.
         settleOverlayKey(e);

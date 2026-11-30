@@ -60,6 +60,19 @@ export function allowOverlayKeysToPropagate(
 }
 
 /**
+ * Whether an IME has this key: while it composes text, Enter, Space, the
+ * arrows and Escape confirm, pick or cancel its candidate, so a field's own
+ * key handling leaves the key alone. Safari reports the key that ends a
+ * composition with `isComposing` false but still with the composition key
+ * code, 229. The overlay rule in `settleOverlayKey` reads `isComposing` alone.
+ */
+export function isComposingKey(
+  event: Pick<KeyboardEvent<Element>, 'nativeEvent' | 'keyCode'>,
+) {
+  return !!event.nativeEvent?.isComposing || event.keyCode === 229;
+}
+
+/**
  * Where `Escape` and `Tab` go from a field a user types into, once the field
  * and its caller's `onKeyDown` have both seen the key: a prevented one stops
  * at the field, any other goes on to the overlay around it. Other keys are
