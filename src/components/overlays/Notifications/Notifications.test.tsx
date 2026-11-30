@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { ReactElement, ReactNode, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { startScreenReader } from '../../../test/screen-reader';
 import { Button } from '../../actions/Button/Button';
 import { Root } from '../../Root';
 
@@ -1794,4 +1795,52 @@ describe('OverlayContainer', () => {
       expect(queryByText(/^Toast \d+$/)).not.toBeInTheDocument();
     },
   );
+});
+
+describe('Notifications for screen readers', () => {
+  function Notifier() {
+    const { notify } = useNotifications();
+
+    return (
+      <>
+        <Button
+          onPress={() =>
+            notify({
+              theme: 'danger',
+              title: 'Deploy failed',
+              description: 'Build 42 stopped',
+            })
+          }
+        >
+          Fail
+        </Button>
+        <Button
+          onPress={() => notify({ theme: 'success', title: 'Deploy finished' })}
+        >
+          Succeed
+        </Button>
+      </>
+    );
+  }
+
+  // A notification is inserted into the page, so it is announced only when
+  // its content appears after its live region does.
+  it('announces a danger notification assertively and a success one politely', async () => {
+    const { getByRole } = renderWithOverlay(<Notifier />);
+    const reader = await startScreenReader();
+
+    await userEvent.click(getByRole('button', { name: 'Fail' }));
+    await waitFor(async () =>
+      expect(await reader.spokenPhraseLog()).toContainEqual(
+        expect.stringMatching(/^assertive: Deploy failed/),
+      ),
+    );
+
+    await userEvent.click(getByRole('button', { name: 'Succeed' }));
+    await waitFor(async () =>
+      expect(await reader.spokenPhraseLog()).toContainEqual(
+        expect.stringMatching(/^polite: Deploy finished/),
+      ),
+    );
+  });
 });
