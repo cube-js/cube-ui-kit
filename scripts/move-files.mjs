@@ -162,9 +162,12 @@ export function rewritePaths(text, moves) {
 
     const bareFrom = stripExt(from);
 
+    // Without its extension the old path must not run on into a folder: a
+    // file moved into a folder of its own name (`Root.tsx` → `Root/Root.tsx`)
+    // would otherwise match again inside its new path.
     if (bareFrom !== from)
       result = result.replace(
-        new RegExp(before + escape(bareFrom) + after, 'g'),
+        new RegExp(before + escape(bareFrom) + '(?![\\w/-]|\\.\\w)', 'g'),
         stripExt(to),
       );
   }
@@ -406,7 +409,9 @@ export async function main({ root, dryRun = false, log = console.log }) {
   for (const file of new Set(files)) {
     const original = fs.readFileSync(abs(file), 'utf8');
 
-    if (original.includes('\0')) continue;
+    // A NUL byte marks a binary file, except in code, which may hold one in a
+    // string literal.
+    if (!CODE.test(file) && original.includes('\0')) continue;
 
     const origin = origins.get(file) ?? file;
     let text = original;

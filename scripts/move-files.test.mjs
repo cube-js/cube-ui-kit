@@ -124,6 +124,19 @@ describe('rewritePaths', () => {
     expect(rewritePaths(text, moves)).toBe(text);
   });
 
+  it('moves a file into a folder of its own name once, however often it runs', () => {
+    const intoFolder = new Map([['src/a/Root.tsx', 'src/a/Root/Root.tsx']]);
+    const once = rewritePaths(
+      "See src/a/Root.tsx, src/a/Root and '../src/a/Root/Root'.",
+      intoFolder,
+    );
+
+    expect(once).toBe(
+      "See src/a/Root/Root.tsx, src/a/Root/Root and '../src/a/Root/Root'.",
+    );
+    expect(rewritePaths(once, intoFolder)).toBe(once);
+  });
+
   it('rewrites a path after a slash, as in a URL or ./src', () => {
     expect(
       rewritePaths('blob/main/src/provider.tsx ./src/a/useFoo.ts', moves),
