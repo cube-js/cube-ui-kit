@@ -2679,7 +2679,7 @@ describe('Menu inside a contained Dialog (focus management)', () => {
     const { getByRole, findByRole } = renderWithRoot(
       <DialogTrigger isDismissable={false} type="popover">
         <Button>Open Popover</Button>
-        <Dialog isDismissable={false}>
+        <Dialog isDismissable={false} aria-label="Popover">
           <MenuTrigger>
             <Button>Menu</Button>
             <Menu>
@@ -2725,7 +2725,7 @@ describe('Menu inside a contained Dialog (focus management)', () => {
     const { getByRole, findByRole } = renderWithRoot(
       <DialogTrigger isDismissable={false} type="popover">
         <Button>Open Popover</Button>
-        <Dialog isDismissable={false}>
+        <Dialog isDismissable={false} aria-label="Popover">
           <Select placeholder="Choose option" aria-label="Choose option">
             <Select.Item key="option1">Option 1</Select.Item>
             <Select.Item key="option2">Option 2</Select.Item>

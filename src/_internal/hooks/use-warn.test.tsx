@@ -7,9 +7,11 @@ vi.unmock('./use-warn');
 describe('useWarn()', () => {
   let spy: ReturnType<typeof vi.spyOn>;
 
-  beforeEach(
-    () => (spy = vi.spyOn(console, 'warn').mockImplementation(() => {})),
-  );
+  // A block body: Vitest calls a function returned from `beforeEach` as the
+  // test's cleanup, and the spy is a function — it would warn once more.
+  beforeEach(() => {
+    spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
   afterEach(() => spy.mockRestore());
 
   it('should warn', () => {

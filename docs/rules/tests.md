@@ -10,6 +10,23 @@ Test runner: **Vitest** (globals enabled — `vi`, `describe`, `it`, `expect` et
 - Mock internal warnings: `vi.mock('../../../_internal/hooks/use-warn')`
 - Define test data at the top of `describe` blocks
 
+## Console Output
+
+A green `pnpm test` prints nothing: `src/test/console-guard.ts` fails a test that writes to `console.warn` or `console.error`, and lists the messages. Fix the cause first. Most warnings are fixtures that misuse an API: name the dialog (`aria-label` or a `Title`), label the field, give an item with non-text children a `textValue`, start a field controlled rather than switching it mid-test. A test that triggers a warning on purpose stubs it and asserts it, then restores it:
+
+```tsx
+const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+render(<InfoBadge label="Docs" tooltip="Where it runs." />);
+
+expect(warn).toHaveBeenCalledWith('CubeUIKit:', expect.stringContaining('deprecated'));
+warn.mockRestore();
+```
+
+Assert before `mockRestore()`: restoring also clears the recorded calls. A warning printed while the tree unmounts arrives after the test body, so stub it in the test and assert it in `onTestFinished`.
+
+`src/test/setup.ts` drops only what no spec can fix: the `act()` family (until CUB-5445), jsdom's pseudo-element notice, tasty's rejected `@container` rules, and DialogTrigger's "unmounted while open" while `teardown()` unmounts everything. Call `teardown()` from `src/test/teardown.ts`, not `cleanup()`, to tear down mid-test. `pnpm probe` leaves the guard out, so a probe shows a snippet's warnings instead of failing.
+
 ## Render Functions
 
 **Choose based on component requirements:**
@@ -233,7 +250,7 @@ Use `query*` when checking non-existence, `getAll*` for multiple elements.
 - ❌ Don't overuse `act()` (userEvent handles it)
 - ❌ Don't query by class names when semantic queries work
 - ❌ Don't add specs just to inspect `styles` or simple layout props; use the probe. A layout or consumer-customization regression does need a behavior check, using a browser only when jsdom cannot observe the failure.
-- ❌ Don't forget to mock warnings for clean output
+- ❌ Don't leave a warning printing: fix it, or stub and assert it ([Console Output](#console-output))
 
 ## Debugging
 

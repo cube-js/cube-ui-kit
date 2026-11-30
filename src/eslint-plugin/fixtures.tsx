@@ -180,7 +180,7 @@ export const FIXTURES: Fixture[] = [
   {
     name: 'Menu',
     render: (props) => (
-      <Menu {...props}>
+      <Menu aria-label="Menu" {...props}>
         <Menu.Item key="a">A</Menu.Item>
         <Menu.Item key="b">B</Menu.Item>
       </Menu>
@@ -212,7 +212,11 @@ export const FIXTURES: Fixture[] = [
   },
   {
     name: 'Dialog',
-    render: (props) => <Dialog {...props}>Dialog content</Dialog>,
+    render: (props) => (
+      <Dialog aria-label="Dialog" {...props}>
+        Dialog content
+      </Dialog>
+    ),
     // Dialog normalises S/M/L onto small/medium/large through a lookup table
     // (Dialog.tsx), so `medium` really is the `M` default spelled differently.
     curatedAliases: { size: ['medium'] },
@@ -557,7 +561,9 @@ export const FIXTURES: Fixture[] = [
   },
   {
     name: 'HueSlider',
-    render: (props) => <HueSlider defaultValue={180} {...props} />,
+    render: (props) => (
+      <HueSlider aria-label="Hue" defaultValue={180} {...props} />
+    ),
     ignoreProps: ['defaultValue'],
   },
   {
@@ -663,7 +669,7 @@ export const FIXTURES: Fixture[] = [
     render: (props) => (
       <DialogTrigger defaultOpen {...props}>
         <Button>Open</Button>
-        <Dialog>Dialog content</Dialog>
+        <Dialog aria-label="Dialog">Dialog content</Dialog>
       </DialogTrigger>
     ),
     ignoreProps: ['children', 'defaultOpen'],
@@ -703,7 +709,7 @@ export const FIXTURES: Fixture[] = [
     name: 'DialogContainer',
     render: (props) => (
       <DialogContainer isOpen onDismiss={() => {}} {...props}>
-        <Dialog>Dialog content</Dialog>
+        <Dialog aria-label="Dialog">Dialog content</Dialog>
       </DialogContainer>
     ),
     ignoreProps: ['children', 'isOpen', 'onDismiss'],

@@ -1007,7 +1007,7 @@ export const RowInteraction: Story = {
 
     const menu = (row: Deployment) => (
       <>
-        <Menu.Item key="open">Open {row.name}</Menu.Item>
+        <Menu.Item key="open">{`Open ${row.name}`}</Menu.Item>
         <Menu.Item key="restart">Restart</Menu.Item>
         <Menu.Item key="delete">Delete</Menu.Item>
       </>

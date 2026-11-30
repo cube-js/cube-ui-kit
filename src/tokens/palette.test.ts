@@ -550,11 +550,18 @@ describe('setPaletteConfig', () => {
   });
 
   it('ships with a white page surface that no saturation can tint', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
     // The premise `surfaceMode: 'tinted'` exists to fix: at the end of the tone
     // scale there is no room for chroma, so the base seed has nothing to act on.
     setPaletteConfig({ base: { saturation: 100 }, pastel: false });
 
     expect(chromaOf(variant(getPaletteTokens(), '')['#surface'])).toBe(0);
+    // The default code saturation is below a base saturation of 100.
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('themes.code.saturation (80) is too low'),
+    );
+    warn.mockRestore();
   });
 
   it('moves the surface ramp two tones inward when tinted', () => {
@@ -615,6 +622,10 @@ describe('setPaletteConfig', () => {
   });
 
   it('lets the base seed tint the page once there is room for it', () => {
+    // A base saturation of 100 is above the default code saturation, which
+    // the palette clamps and reports.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
     setPaletteConfig({ surfaceMode: 'tinted', pastel: false });
 
     const chroma = (baseSaturation: number) =>
@@ -631,6 +642,10 @@ describe('setPaletteConfig', () => {
     expect(chroma(0)).toBe(0);
     expect(chroma(100)).toBeGreaterThan(chroma(40));
     expect(chroma(40)).toBeGreaterThan(0);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('themes.code.saturation (80) is too low'),
+    );
+    warn.mockRestore();
   });
 
   it('keeps the accent zone still while the base seed moves', () => {
@@ -2210,7 +2225,15 @@ describe('accent color seeds', () => {
   });
 
   it('lets an explicit pastel override a saturation, and remembers the number', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
     setPaletteConfig({ accent: { saturation: 40 }, pastel: true });
+
+    // Said once per process; no other spec here sets both.
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('`accent.saturation` (40) is ignored'),
+    );
+    warn.mockRestore();
 
     // `pastel` is the coarser of the two choices — a color space rather than a value
     // on one — so it wins wherever both are set.

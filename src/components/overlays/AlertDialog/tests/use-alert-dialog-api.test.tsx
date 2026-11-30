@@ -151,7 +151,7 @@ describe('useAlertDialogApi()', () => {
 
   it('should reject when cancel button (object) is clicked', async () => {
     const { getByRole } = renderWithRoot(
-      <TestComponent actions={{ cancel: { label: 'No thanks' } }} />,
+      <TestComponent actions={{ cancel: { children: 'No thanks' } }} />,
     );
     const showDialogButton = getByRole('button', { name: 'Open Dialog' });
 
@@ -184,7 +184,7 @@ describe('useAlertDialogApi()', () => {
   it('should resolve when secondary button is clicked', async () => {
     const { getByRole } = renderWithRoot(
       <TestComponent
-        actions={{ confirm: true, secondary: { label: 'Later' } }}
+        actions={{ confirm: true, secondary: { children: 'Later' } }}
       />,
     );
     const showDialogButton = getByRole('button', { name: 'Open Dialog' });

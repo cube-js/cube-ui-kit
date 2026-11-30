@@ -154,7 +154,7 @@ describe('modern root submission and validation', () => {
     form.touch('value');
     const view = render(
       <Form form={form} isDisabled>
-        <TextInput name="value" />
+        <TextInput name="value" label="Value" />
         <Form.Submit>Save</Form.Submit>
         <Form.Reset>Reset</Form.Reset>
       </Form>,

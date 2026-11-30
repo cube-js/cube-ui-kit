@@ -27,7 +27,13 @@ const OUTPUT = join(
 );
 
 describe('defaults registry', () => {
+  // The prover renders every candidate default, warned-about ones included
+  // (`isCheckable={false}` in single selection). `fixtures.test.tsx` keeps
+  // the plain fixture renders free of warnings.
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const fresh = buildRegistry();
+
+  warn.mockRestore();
 
   if (process.env.UPDATE_DEFAULTS) {
     it('regenerates defaults.generated.ts', () => {

@@ -141,7 +141,7 @@ describe('DataTable tree rows', () => {
   });
 
   it('numbers client root pages continuously and server tree pages from one', async () => {
-    const { rerender } = renderWithRoot(
+    const { unmount } = renderWithRoot(
       <DataTable
         {...treeProps}
         defaultExpandedKeys={['z-root']}
@@ -158,7 +158,9 @@ describe('DataTable tree rows', () => {
       expect(cell('a-root', '__cube-row-number__')).toHaveTextContent('4'),
     );
 
-    rerender(
+    // A fresh table: client paging is uncontrolled, server paging controlled.
+    unmount();
+    renderWithRoot(
       <DataTable
         {...treeProps}
         data={[DATA[1]]}

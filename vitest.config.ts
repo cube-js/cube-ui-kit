@@ -38,7 +38,14 @@ export default defineConfig({
       '**/.claude/worktrees/**',
       '**/*.browser.test.{ts,tsx}',
     ],
-    setupFiles: ['./src/test/setup.ts'],
+    // The guard comes first: `setup.ts` filters the console on top of it.
+    setupFiles: ['./src/test/console-guard.ts', './src/test/setup.ts'],
+    env: {
+      // The compiler transform specs resolve the `browserslist` targets, and
+      // Browserslist warns when its caniuse-lite data is a few months old. Its
+      // age changes no answer a spec checks.
+      BROWSERSLIST_IGNORE_OLD_DATA: 'true',
+    },
     // Each file keeps its own VM context while warm workers reuse the module graph.
     // Recycle retained realms at a fixed budget: the default RAM/worker threshold
     // lets a single-worker run retain almost all host memory.

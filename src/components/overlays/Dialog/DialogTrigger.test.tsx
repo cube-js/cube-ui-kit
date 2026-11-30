@@ -44,7 +44,7 @@ describe('<DialogTrigger type="popover" />', () => {
     renderWithRoot(
       <DialogTrigger type="popover">
         <Button qa="Trigger">Open</Button>
-        <Dialog>
+        <Dialog aria-label="Details">
           <Button qa="Inside">Inside</Button>
         </Dialog>
       </DialogTrigger>,
@@ -111,7 +111,7 @@ describe('<DialogTrigger type="popover" />', () => {
     const { baseElement } = renderWithRoot(
       <DialogTrigger type="popover">
         <Button qa="Trigger">Open</Button>
-        <Dialog>
+        <Dialog aria-label="Details">
           <div onKeyDown={(e) => e.stopPropagation()}>
             <Button qa="Inside">Inside</Button>
           </div>
@@ -160,7 +160,7 @@ describe.each(['popover', 'modal'] as const)(
             </button>
             <DialogTrigger type={type} isOpen={isOpen} onOpenChange={setOpen}>
               <Button qa="Trigger">Open</Button>
-              <Dialog>
+              <Dialog aria-label="Details">
                 <Button
                   qa="Act"
                   onPress={() => {
@@ -192,7 +192,7 @@ describe.each(['popover', 'modal'] as const)(
         <DialogTrigger type={type} shouldRestoreFocus={false}>
           <Button qa="Trigger">Open</Button>
           {(close) => (
-            <Dialog>
+            <Dialog aria-label="Details">
               <Button qa="Act" onPress={close}>
                 Close
               </Button>
@@ -219,7 +219,7 @@ describe.each(['popover', 'modal'] as const)(
         <DialogTrigger type={type}>
           <Button qa="Trigger">Open</Button>
           {(close) => (
-            <Dialog>
+            <Dialog aria-label="Details">
               <Button qa="Act" onPress={close}>
                 Close
               </Button>
@@ -510,7 +510,7 @@ describe('<DialogTrigger type="popover" shouldCloseOnInteractOutside />', () => 
           shouldCloseOnInteractOutside={shouldCloseOnInteractOutside}
         >
           <Button qa="Trigger">Open</Button>
-          <Dialog>
+          <Dialog aria-label="Details">
             <Button qa="Inside">Inside</Button>
           </Dialog>
         </DialogTrigger>
@@ -600,7 +600,7 @@ describe('<DialogTrigger type="popover" shouldCloseOnInteractOutside />', () => 
           Open
           <span data-qa="Owned">Owned</span>
         </Button>
-        <Dialog>
+        <Dialog aria-label="Details">
           <Button qa="Inside">Inside</Button>
         </Dialog>
       </DialogTrigger>,
@@ -640,7 +640,7 @@ describe('<DialogTrigger type="popover" /> with an actions row as the trigger', 
         >
           Open
         </ItemButton>
-        <Dialog>
+        <Dialog aria-label="Details">
           <Button qa="Inside">Inside</Button>
         </Dialog>
       </DialogTrigger>,
@@ -694,7 +694,7 @@ describe('<DialogTrigger type="popover" /> with an actions row as the trigger', 
         actions={
           <DialogTrigger type="popover">
             <ItemButton.Action qa="RowTrigger">More</ItemButton.Action>
-            <Dialog>
+            <Dialog aria-label="Details">
               <Button qa="Inside">Inside</Button>
             </Dialog>
           </DialogTrigger>
@@ -725,7 +725,7 @@ describe('<DialogTrigger type="popover" /> with an actions row as the trigger', 
       <>
         <DialogTrigger type="popover">
           <Button qa="Trigger">Open</Button>
-          <Dialog>
+          <Dialog aria-label="Details">
             <Button qa="Inside">Inside</Button>
           </Dialog>
         </DialogTrigger>
@@ -768,7 +768,7 @@ describe('<DialogTrigger type="popover" isDismissable={false} />', () => {
       <>
         <DialogTrigger type="popover" isDismissable={false}>
           <Button qa="Trigger">Open</Button>
-          <Dialog>
+          <Dialog aria-label="Details">
             <Content>Persistent</Content>
           </Dialog>
         </DialogTrigger>
@@ -782,7 +782,7 @@ describe('<DialogTrigger type="popover" isDismissable={false} />', () => {
         </Button>
         <DialogTrigger type="popover">
           <Button qa="PeerTrigger">Peer</Button>
-          <Dialog qa="PeerDialog">
+          <Dialog qa="PeerDialog" aria-label="Peer">
             <Content>Peer</Content>
           </Dialog>
         </DialogTrigger>
@@ -853,7 +853,7 @@ describe('<DialogTrigger type="popover" isDismissable={false} />', () => {
         <>
           <DialogTrigger type="popover" isDismissable={false}>
             <Button qa="Trigger">Open</Button>
-            <Dialog>
+            <Dialog aria-label="Details">
               <Content>Persistent</Content>
             </Dialog>
           </DialogTrigger>
@@ -885,7 +885,7 @@ describe('<DialogTrigger type="popover" isDismissable={false} />', () => {
     const { baseElement } = renderWithRoot(
       <DialogTrigger type="popover" isDismissable={false}>
         <Button qa="Trigger">Open</Button>
-        <Dialog>
+        <Dialog aria-label="Details">
           {/* Keeps the inner Button's press from closing the popover. */}
           <Content data-popover-keep="">
             <DialogTrigger>
@@ -917,7 +917,7 @@ describe('<DialogTrigger type="popover" isDismissable={false} />', () => {
       <DialogTrigger type="popover" isDismissable={false}>
         <Button qa="Trigger">Open</Button>
         {(close) => (
-          <Dialog>
+          <Dialog aria-label="Details">
             <Button qa="Close" onPress={close}>
               Close
             </Button>
@@ -956,7 +956,7 @@ describe('<DialogTrigger type="popover" targetRef /> on scroll', () => {
         </div>
         <DialogTrigger type="popover" targetRef={anchorRef} {...props}>
           <Button qa="Trigger">Open</Button>
-          <Dialog>
+          <Dialog aria-label="Details">
             <Content>Anchored</Content>
           </Dialog>
         </DialogTrigger>

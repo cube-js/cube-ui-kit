@@ -302,7 +302,7 @@ describe('confirmDismiss', () => {
       <DialogTrigger confirmDismiss>
         <Button>Open</Button>
         {(close) => (
-          <Dialog>
+          <Dialog aria-label="Edit">
             <Content>
               <Button onPress={close}>Done</Button>
             </Content>

@@ -213,6 +213,9 @@ describe('<InfoBadge />', () => {
   ])(
     'still lets the deprecated `label` override the name when %s',
     (_, props) => {
+      // The prop says it is deprecated, once per session.
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
       renderWithRoot(
         <InfoBadge {...props} label="Region docs" tooltip="Where it runs." />,
       );
@@ -221,6 +224,7 @@ describe('<InfoBadge />', () => {
         'aria-label',
         'Region docs',
       );
+      warn.mockRestore();
     },
   );
 
@@ -404,7 +408,7 @@ describe('<InfoBadge />', () => {
       renderWithRoot(
         <DialogTrigger defaultOpen onOpenChange={onDialogOpenChange}>
           <Button>Open</Button>
-          <Dialog>
+          <Dialog aria-label="Token">
             <TextInput label="Scopes" labelTooltip="Space-separated scopes." />
           </Dialog>
         </DialogTrigger>,

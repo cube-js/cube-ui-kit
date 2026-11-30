@@ -16,7 +16,7 @@ import baseConfig from './vitest.config.ts';
  * `**\/*.{test,spec}.?(c|m)[jt]s?(x)`. That is what keeps it out of the main
  * suite without adding it to that project's `exclude`.
  */
-export default defineConfig(
+const config = defineConfig(
   mergeConfig(baseConfig, {
     resolve: {
       alias: {
@@ -44,3 +44,9 @@ export default defineConfig(
     },
   }),
 );
+
+// Not the suite's console guard: a probe shows what a snippet warns about,
+// and failing the run on it would hide the answer.
+config.test!.setupFiles = ['./src/test/setup.ts'];
+
+export default config;

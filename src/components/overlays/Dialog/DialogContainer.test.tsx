@@ -125,7 +125,7 @@ describe.each(['modal', 'tray'] as const)(
 
     it('retains a conditional dialog and its input state with hideOnClose', async () => {
       const dialog = (
-        <Dialog>
+        <Dialog aria-label="Rename">
           <input aria-label="Name" defaultValue="Initial" />
         </Dialog>
       );
@@ -136,7 +136,7 @@ describe.each(['modal', 'tray'] as const)(
       );
 
       const updatedDialog = (
-        <Dialog key="updated">
+        <Dialog key="updated" aria-label="Rename">
           <input aria-label="Name" defaultValue="Updated" />
         </Dialog>
       );
@@ -178,7 +178,7 @@ describe.each(['modal', 'tray'] as const)(
     it('does not show a retained dialog when explicitly reopened without children', async () => {
       const { getByRole, getByTestId, rerender } = renderWithRoot(
         <DialogContainer type={type} hideOnClose isOpen>
-          <Dialog>
+          <Dialog aria-label="Rename">
             <input aria-label="Name" />
           </Dialog>
         </DialogContainer>,
@@ -211,7 +211,7 @@ describe.each(['modal', 'tray'] as const)(
     it('unmounts a conditional dialog after exit by default', async () => {
       const { getByRole, rerender } = renderWithRoot(
         <DialogContainer type={type}>
-          <Dialog>
+          <Dialog aria-label="Rename">
             <input aria-label="Name" defaultValue="Initial" />
           </Dialog>
         </DialogContainer>,
@@ -856,7 +856,7 @@ describe('DialogContainer hideOnClose focus restore', () => {
                     title="Delete"
                     content="Delete the report?"
                     actions={{
-                      confirm: { label: 'Delete' },
+                      confirm: { children: 'Delete' },
                       cancel: { qa: 'Cancel' },
                     }}
                   />

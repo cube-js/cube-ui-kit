@@ -11,17 +11,29 @@ const value = new CalendarDate(2024, 1, 15);
 
 describe('DatePicker family validation chrome', () => {
   describe.each([
-    ['DateInput', (props: any) => <DateInput value={value} {...props} />],
-    ['DatePicker', (props: any) => <DatePicker value={value} {...props} />],
+    [
+      'DateInput',
+      (props: any) => <DateInput label="Date" value={value} {...props} />,
+    ],
+    [
+      'DatePicker',
+      (props: any) => <DatePicker label="Date" value={value} {...props} />,
+    ],
     [
       'DateRangePicker',
       (props: any) => (
-        <DateRangePicker value={{ start: value, end: value }} {...props} />
+        <DateRangePicker
+          label="Dates"
+          value={{ start: value, end: value }}
+          {...props}
+        />
       ),
     ],
     [
       'TimeInput',
-      (props: any) => <TimeInput value={new Time(10, 30)} {...props} />,
+      (props: any) => (
+        <TimeInput label="Time" value={new Time(10, 30)} {...props} />
+      ),
     ],
   ])('%s', (_name, render) => {
     it('should show the valid indicator and mod for isValid', () => {
