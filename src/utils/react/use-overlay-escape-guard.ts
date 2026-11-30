@@ -38,18 +38,18 @@ export function useOverlayEscapeGuard<T extends OverlayDOMProps>(
     // Decline it, so it reaches whoever can actually act on it.
     if (event.key === 'Escape' && !isOpen) return;
 
-    // Safari sends the Escape that cancels an IME composition once the
-    // composition has ended: `isComposing` false, and only the composition key
-    // code. It is the IME's, as React Aria already treats the `isComposing`
-    // one, so no overlay closes on it.
-    if (event.key === 'Escape' && event.keyCode === 229) return;
-
     // Code editors can close autocomplete by preventing default alone.
     // Keep that Escape inside this overlay, including an enclosing dialog.
     if (event.key === 'Escape' && event.isDefaultPrevented()) {
       event.stopPropagation();
       return;
     }
+
+    // Safari sends the Escape that cancels an IME composition once the
+    // composition has ended: `isComposing` false, and only the composition key
+    // code. It is the IME's, as React Aria already treats the `isComposing`
+    // one, so no overlay closes on it.
+    if (event.key === 'Escape' && event.keyCode === 229) return;
 
     // Aria's shortcut handler ignores physical DOM outsiders. A closing
     // popup still bubbles Escape through its logical React portal ancestry.
