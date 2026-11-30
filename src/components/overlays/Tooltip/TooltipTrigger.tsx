@@ -39,7 +39,6 @@ import {
 } from '../../helpers/DisplayTransition/DisplayTransition';
 import { Portal } from '../../portal/Portal';
 
-import { isLastPressIn } from './last-press';
 import { CubeTooltipProps, Tooltip } from './Tooltip';
 import { TooltipContext } from './TooltipContext';
 
@@ -423,10 +422,6 @@ export function useTooltipTriggerBinding(
       !trigger ||
       isTooltipDisabled ||
       triggerAction === 'focus' ||
-      // React Aria keeps a pressed trigger's tooltip closed until the pointer
-      // comes back: a press that cut the label, such as a button turning to
-      // its loading state, opens none.
-      isLastPressIn(trigger) ||
       !isUnderHoveringPointer(trigger)
     ) {
       return undefined;

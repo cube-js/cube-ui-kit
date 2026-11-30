@@ -15,7 +15,7 @@ import { Placement, PositionProps, useIsSSR } from 'react-aria';
 import { flushSync } from 'react-dom';
 
 import { useLayoutEffect } from '../../utils/react/use-layout-effect';
-import { trackPresses } from '../overlays/Tooltip/last-press';
+import { isLastPressIn, trackPresses } from '../overlays/Tooltip/last-press';
 import { CubeTooltipProps } from '../overlays/Tooltip/Tooltip';
 import {
   createProviderTooltip,
@@ -140,9 +140,17 @@ function AutoTooltipLayer({
 
   // The text can get cut off under the user's resting pointer, such as a
   // drawer opening on hover; that hover never reached this layer (CUB-8817).
-  const openOnMount = useEffectEvent(() =>
-    isAutoTooltip ? openUnderPointer() : undefined,
-  );
+  // Not after a press on it, though: React Aria keeps a pressed trigger's
+  // tooltip closed until the pointer comes back, and a press can cut the text
+  // itself (a button turning to its loading state). `useAutoTooltip` records
+  // presses before any can land here.
+  const openOnMount = useEffectEvent(() => {
+    const trigger = options.targetRef.current;
+
+    if (!isAutoTooltip || !trigger || isLastPressIn(trigger)) return undefined;
+
+    return openUnderPointer();
+  });
 
   useEffect(() => openOnMount(), []);
 
@@ -480,7 +488,7 @@ export function useAutoTooltip({
       // being a string, say, while the label stays.
       scheduleOverflowCheck();
       // Before any press here: a layer that later mounts under the pointer
-      // must know whether that pointer pressed this element (`openUnderPointer`).
+      // must know whether that pointer pressed this element.
       trackPresses(measuredRef.current.label?.ownerDocument ?? document);
 
       return;

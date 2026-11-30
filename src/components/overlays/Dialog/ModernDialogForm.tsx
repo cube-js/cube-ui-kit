@@ -153,10 +153,11 @@ export function ModernDialogForm<T extends object>(
   useLayoutEffect(() => {
     const own = session.current;
     return () => {
-      // An ended session is over once its root goes: its reset is due now, in
-      // the commit, before the dialog's children unmount and move focus out
-      // of its fields. A field that blurs still holding the discarded edit
-      // reports a change that nobody will read.
+      // An ended session is over once its root goes, so its pending reset is
+      // due now. Not left to the check below: a root that remounts during the
+      // exit (portal relocation) still has a root element, and the new
+      // instance starts a session record of its own, so the reset would be
+      // lost and the next opening would show the discarded edits.
       settleSession(own);
       queueMicrotask(() => {
         if (internals.getRootElement()) return;
