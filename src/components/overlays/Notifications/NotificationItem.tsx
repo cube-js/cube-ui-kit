@@ -13,11 +13,8 @@ import type { DismissReason, InternalNotification } from './types';
 /**
  * Wrapper element for overlay notification items.
  *
- * Accessibility attributes are set as static defaults:
- * - `tabIndex={0}`: Makes the notification focusable via keyboard, allowing
- *   users to Tab to it and press Escape to dismiss.
- * - `aria-relevant="additions text"`: Announces when new content is added or
- *   text changes, but not when elements are removed (e.g., during exit animation).
+ * `tabIndex={0}` makes the notification focusable via keyboard, allowing users
+ * to Tab to it and press Escape to dismiss.
  *
  * The live region itself (role, `aria-live`, `aria-atomic` and the first-frame
  * `aria-hidden`) comes from `useLiveRegion`, per theme.
@@ -25,7 +22,6 @@ import type { DismissReason, InternalNotification } from './types';
 const NotificationItemWrapper = tasty({
   as: 'div',
   tabIndex: 0,
-  'aria-relevant': 'additions text',
   styles: {
     outline: {
       '': 'none',

@@ -289,7 +289,7 @@ describe('NotificationItem', () => {
     expect(container.querySelector('[role="status"]')).toBeInTheDocument();
   });
 
-  it('should have aria-atomic and aria-relevant attributes', () => {
+  it('should have aria-atomic', () => {
     const { container } = render(
       <NotificationItem
         notification={mockNotification({ theme: 'success' })}
@@ -297,9 +297,22 @@ describe('NotificationItem', () => {
       />,
     );
 
-    const liveRegion = container.querySelector('[aria-atomic="true"]');
-    expect(liveRegion).toBeInTheDocument();
-    expect(liveRegion).toHaveAttribute('aria-relevant', 'additions text');
+    expect(container.querySelector('[aria-atomic="true"]')).toBeInTheDocument();
+  });
+
+  // The virtual screen reader speaks on any change in an atomic region, so
+  // this pins what a real one needs: content that appears in the region.
+  it('shows its content to assistive technology one frame after it appears', async () => {
+    const { container } = render(
+      <NotificationItem
+        notification={mockNotification({ theme: 'success' })}
+        onDismiss={() => {}}
+      />,
+    );
+
+    const liveRegion = container.querySelector('[role="status"]');
+    expect(liveRegion).toHaveAttribute('aria-hidden', 'true');
+    await waitFor(() => expect(liveRegion).not.toHaveAttribute('aria-hidden'));
   });
 
   it('should be focusable with tabIndex 0', () => {
