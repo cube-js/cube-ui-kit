@@ -78,7 +78,9 @@ describe('modern DialogForm in Chromium', () => {
         defaultValues: { profile: { name: 'Initial' } },
       });
       renderWithRoot(<DialogFixture form={form} hideOnClose={hideOnClose} />);
-      const input = await screen.findByRole('textbox', { name: 'Name' });
+      const input = await screen.findByRole<HTMLInputElement>('textbox', {
+        name: 'Name',
+      });
       await userEvent.clear(input);
       await userEvent.type(input, 'Edited');
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
