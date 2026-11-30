@@ -72,7 +72,7 @@ When making code changes that affect end users or the public API, **always add a
 
 ## Imports: Reach Past the Barrel
 
-Inside `src/`, import the file that defines a thing rather than the barrel that re-exports it: `from '../../actions/ItemButton/ItemButton'`, not `from '../../actions'`. Same component either way, but the barrel also drags `Menu`, `CommandMenu`, `ButtonSplit` and everything they import into the graph. Three things read that graph — Chromatic's TurboSnap (which cannot scope a build around anything reachable from `<Root>`, so a barrel there costs a full 1000-snapshot rebuild), consumers' tree-shaking, and module init order around `Root`'s module-scope `configure()`. Lint enforces it: `repo/no-barrel-import` rejects a relative import that resolves to an `index.ts`, and `import/no-cycle` rejects an import cycle. `import type` is exempt, a story may import a component's own entry for its compound API (`Button.Group`), and `index.ts` files and specs are exempt. `node scripts/chromatic-report.mjs --trace <file>` prices a change before you make it. Full rules: [coding.md](docs/rules/coding.md#imports).
+Inside `src/`, import the file that defines a thing rather than the barrel that re-exports it: `from '../ItemButton/ItemButton'`, not `from '../..'`. Same component either way, but the barrel also drags `Menu`, `CommandMenu`, `ButtonSplit` and everything they import into the graph. Three things read that graph — Chromatic's TurboSnap (which cannot scope a build around anything reachable from `<Root>`, so a barrel there costs a full 1000-snapshot rebuild), consumers' tree-shaking, and module init order around `Root`'s module-scope `configure()`. Lint enforces it: `repo/no-barrel-import` rejects a relative import that resolves to an `index.ts`, and `import/no-cycle` rejects an import cycle. `import type` is exempt, a story may import a component's own entry for its compound API (`Button.Group`), and `index.ts` files and specs are exempt. `node scripts/chromatic-report.mjs --trace <file>` prices a change before you make it. Full rules: [coding.md](docs/rules/coding.md#imports).
 
 ## React Compiler: Skip Manual Memoization
 
@@ -86,7 +86,7 @@ A consumer customizes an element by passing `styles` (or style props) to it, and
 
 ## Inspecting Rendered HTML & CSS — `pnpm probe`
 
-Answering "what CSS does this actually produce?" is one call, not a throwaway vitest spec: `pnpm probe styles '{"fill":"#purple"}'` (also `tokens`, `render`, `globals`). It loads the real config — the `configure()` and `setGlobalPredefinedStates()` from `src/components/Root.tsx` and the live Glaze palette. **Never verify a style through `node -e "import {renderStyles} from '@tenphi/tasty'"`** — that path loads none of it, so units, recipes, presets and tokens go unresolved and the output looks authoritative while being wrong.
+Answering "what CSS does this actually produce?" is one call, not a throwaway vitest spec: `pnpm probe styles '{"fill":"#purple"}'` (also `tokens`, `render`, `globals`). It loads the real config — the `configure()` and `setGlobalPredefinedStates()` from `src/components/Root/Root.tsx` and the live Glaze palette. **Never verify a style through `node -e "import {renderStyles} from '@tenphi/tasty'"`** — that path loads none of it, so units, recipes, presets and tokens go unresolved and the output looks authoritative while being wrong.
 
 Use it as freely as you like, either tier: it is a throwaway question-answering tool, so nothing here needs justifying. It is also the honest way to check a styling claim before you write it into a doc or a review. `pnpm probe:browser` adds the four things jsdom cannot do — computed values, geometry, pointer behaviour, screenshots — at the cost of a browser binary and a slower start.
 
@@ -104,18 +104,20 @@ In specs, use `startScreenReader()` / `readWithScreenReader()` from `src/test/sc
 
 ```
 src/
-├── components/        # actions, content, fields, form, layout, navigation,
-│                      # organisms, overlays, status, helpers, portal, other, shared
+├── components/        # One folder per component: Button/, Form/, Menu/, …
+├── hooks/             # Shared hooks (useEvent, useOverlayPosition, …)
+├── utils/             # Helpers (field layout, wrapWithField, styles, …)
+├── providers/         # Contexts and providers no one component owns
+├── themes/            # Theme data (item themes)
+├── types/             # Shared types (FieldBaseProps, FormBaseProps, FieldCoreProps)
 ├── icons/             # 130+ icon components
-├── shared/            # Form types (FieldBaseProps, FormBaseProps, FieldCoreProps)
 ├── tokens/            # Design tokens (colors, typography, spacing, sizes, shadows, layout)
-├── stories/           # Storybook guides and documentation pages
-├── _internal/         # Internal hooks (useEvent, etc.)
+├── stories/           # Storybook guides and shared story helpers
 ├── tasty-augment.d.ts # TypeScript module augmentation for tasty
 └── index.ts           # Public barrel export
 ```
 
-Each component lives in `src/components/{category}/{ComponentName}/` and ships `ComponentName.tsx`, `.stories.tsx`, `.docs.mdx`, `.test.tsx`, and `index.ts`. A file is named in PascalCase when its main export is a component, class or provider (a context included), and in kebab-case otherwise (`use-toast.tsx`, `parse-date.ts`). `repo/filename-case` checks the case; see [coding.md](docs/rules/coding.md#files) for the rest.
+Each component lives in `src/components/{ComponentName}/`, with no category folder, and ships `ComponentName.tsx`, `.stories.tsx`, `.docs.mdx` and `.test.tsx`. It has an `index.ts` only to assemble a compound or group several public files. Storybook titles keep the category (`Actions/Button`). A file is named in PascalCase when its main export is a component, class or provider (a context included), and in kebab-case otherwise (`use-toast.tsx`, `parse-date.ts`). `repo/filename-case` checks the case; see [coding.md](docs/rules/coding.md#files) for folders and the rest.
 
 ## Commands
 
@@ -170,9 +172,9 @@ Full rules in [`src/i18n/README.md`](src/i18n/README.md). The short version:
 ## TypeScript & Exports
 
 - **Module augmentation:** `src/tasty-augment.d.ts` extends `@tenphi/tasty` with project-specific color tokens, preset names, and theme names.
-- **Props naming:** `Cube{ComponentName}Props`. Extend `BaseProps`/`AllBaseProps` from `@tenphi/tasty`; mix in style-prop interfaces (`ContainerStyleProps`, `OuterStyleProps`, `ColorStyleProps`, …) as needed. Field-level inputs take `FieldLayoutStyleProps` only ([input-components.md §1](docs/rules/input-components.md)). Form types live in `src/shared/`.
-- **Barrel exports:** every category has an `index.ts`; everything re-exports through `src/index.ts`.
-- **Modern Form adoption:** follow [`modern-form-migration.md`](src/components/form/Form/modern-form-migration.md). Keep legacy wrappers on their existing backend until explicitly migrated, use selectors for rendering, and preserve legacy inline callback/rule inference in built-consumer fixtures. Path types resolve the supplied path only; do not introduce a recursive enumeration of all model paths.
+- **Props naming:** `Cube{ComponentName}Props`. Extend `BaseProps`/`AllBaseProps` from `@tenphi/tasty`; mix in style-prop interfaces (`ContainerStyleProps`, `OuterStyleProps`, `ColorStyleProps`, …) as needed. Field-level inputs take `FieldLayoutStyleProps` only ([input-components.md §1](docs/rules/input-components.md)). Form types live in `src/types/`.
+- **Barrel exports:** everything re-exports through `src/index.ts`, which imports each defining file, or a component's `index.ts` where it has one.
+- **Modern Form adoption:** follow [`modern-form-migration.md`](src/components/Form/modern-form-migration.md). Keep legacy wrappers on their existing backend until explicitly migrated, use selectors for rendering, and preserve legacy inline callback/rule inference in built-consumer fixtures. Path types resolve the supplied path only; do not introduce a recursive enumeration of all model paths.
 - **Compound components:** `Object.assign(Button, { Group: ButtonGroup, Split: ButtonSplit })`.
 - **Tasty re-exports:** only types are re-exported. Runtime imports (`tasty`, `extractStyles`, `filterBaseProps`) come directly from `@tenphi/tasty`.
 - **React Aria props are checked.** Adobe's consolidated packages resolve their types even with `preserveSymlinks`. Omit locally owned props before mixing Aria interfaces with Tasty or Form interfaces: native `form`/`name` differ from UI Kit's controller/path props, and Aria's validation messages differ from field messages. Pass the normalized `useFieldProps` result to native hooks. Upgrade the Adobe dependency family together so scoped compatibility packages and monolithic packages share overlay and i18n contexts.

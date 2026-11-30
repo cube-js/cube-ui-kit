@@ -432,22 +432,20 @@ function getResolvedProps(program, checker, componentPath, interfaceName) {
 
 /* ── Field component detection ────────────────────────────────────────── */
 
+// The folders of the components that take field props. A page in one of them
+// (`DatePicker/PeriodPicker.docs.mdx` too) documents a field.
 const FIELD_COMPONENT_DIRS = new Set([
-  'fields', 'Checkbox', 'ComboBox', 'DatePicker', 'FileInput',
-  'FilterListBox', 'FilterPicker', 'ListBox', 'NumberInput',
-  'PasswordInput', 'Picker', 'RadioGroup', 'SearchInput', 'Select',
-  'Slider', 'Switch', 'TextArea', 'TextInput', 'TextInputMapper',
+  'Checkbox', 'ColorInput', 'ColorPicker', 'ColorSwatchGroup', 'ComboBox',
+  'CommandTextArea', 'DatePicker', 'FileInput', 'FilterListBox',
+  'FilterPicker', 'ListBox', 'NumberInput', 'PasswordInput', 'Picker',
+  'RadioGroup', 'SearchComboBox', 'SearchInput', 'Select', 'Slider',
+  'Switch', 'TagInput', 'TextArea', 'TextInput', 'TextInputMapper',
+  'ToggleGroup',
 ]);
 
-// Lives among the fields but takes no value and no field props — the detection
-// above goes by directory, and `fields/` is the right home for a component that
-// only makes sense next to the color fields.
-const NON_FIELD_COMPONENTS = new Set(['ColorSwatch']);
-
 function isFieldComponent(docPath) {
-  const parts = path.relative(COMPONENTS, docPath).split(path.sep);
-  if (parts.some((p) => NON_FIELD_COMPONENTS.has(p))) return false;
-  return parts.some((p) => FIELD_COMPONENT_DIRS.has(p));
+  const [dir] = path.relative(COMPONENTS, docPath).split(path.sep);
+  return FIELD_COMPONENT_DIRS.has(dir);
 }
 
 /* ── argType generation from docs ──────────────────────────────────────── */

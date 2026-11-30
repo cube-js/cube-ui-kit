@@ -1,9 +1,9 @@
-import { Block } from '../components/Block';
-import { ListBox } from '../components/fields/ListBox/ListBox';
-import { TextArea } from '../components/fields/TextArea/TextArea';
-import { TextInput } from '../components/fields/TextInput/TextInput';
-import { Flex } from '../components/layout/Flex';
-import { Space } from '../components/layout/Space';
+import { Block } from '../components/Block/Block';
+import { Flex } from '../components/Flex/Flex';
+import { ListBox } from '../components/ListBox/ListBox';
+import { Space } from '../components/Space/Space';
+import { TextArea } from '../components/TextArea/TextArea';
+import { TextInput } from '../components/TextInput/TextInput';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 

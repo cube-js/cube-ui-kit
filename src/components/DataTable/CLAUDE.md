@@ -1,0 +1,1 @@
+@../TableBase/AGENTS.md

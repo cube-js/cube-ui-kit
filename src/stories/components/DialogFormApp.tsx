@@ -1,5 +1,5 @@
-import { Button } from '../../components/actions/Button/Button';
-import { DialogTrigger } from '../../components/overlays/Dialog/DialogTrigger';
+import { Button } from '../../components/Button/Button';
+import { DialogTrigger } from '../../components/Dialog/DialogTrigger';
 
 import { ConfirmDeletionDialogForm } from './ConfirmDeletionDialogForm';
 

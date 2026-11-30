@@ -62,7 +62,7 @@ Probed directly, not inferred: SB `2025-06-15T12:00:00.000Z`, DS `2030-01-15T12:
 
 ## Network assets: none
 
-No story in this DS loads a remote image — a scan of every `*.stories.tsx` finds only link `href`s (docs.cube.dev, example.com, …), no remote `.png/.jpg/.svg`. No webfont either: text uses the system font stack (`--font-sans` in `src/components/GlobalStyles.tsx`). Storybook used to load an unused Inter webfont from `.storybook/preview-head.html`, which reached `styles.css` as an `@import`; it was removed on 2026-11-16, so after the next sync `styles.css` should carry no font `@import`. So the `[ASSETS_BLOCKED]` false-pass trap (sandboxed shell blanks assets on _both_ compare panels, so grades pass while users see different output) cannot bite here.
+No story in this DS loads a remote image — a scan of every `*.stories.tsx` finds only link `href`s (docs.cube.dev, example.com, …), no remote `.png/.jpg/.svg`. No webfont either: text uses the system font stack (`--font-sans` in `src/components/GlobalStyles/GlobalStyles.tsx`). Storybook used to load an unused Inter webfont from `.storybook/preview-head.html`, which reached `styles.css` as an `@import`; it was removed on 2026-11-16, so after the next sync `styles.css` should carry no font `@import`. So the `[ASSETS_BLOCKED]` false-pass trap (sandboxed shell blanks assets on _both_ compare panels, so grades pass while users see different output) cannot bite here.
 
 ## GRADING TRAP: the two panels frame differently by construction
 
@@ -253,7 +253,7 @@ Set after an audit found the same phenomenon graded both ways. A story whose ref
 - **`DataTable / Pivot` clips horizontally on BOTH panels** — identical each side, grades `match`, no overflow warning fired. Nothing is broken; only a wider viewport would show the full pivot.
 - **`defaultOpen: true` args DO render statically** — unlike play-driven opens. `ColorInput / Open` and `ColorPicker / Open` use plain args and would grade normally if captured. Useful discriminator when triaging an "open overlay" story: check whether the open state is an ARG or a play.
 - **Timezone normalisation shifts rendered date literals on BOTH panels — not clock drift.** `DateRangeSeparatedPicker / WithSecondGranularity` passes `new Date('2020-09-10 18:19')` through `parseAbsoluteDate` and both panels render `16:19:00` (and `12:12:00` for the `14:12` end). Identical on each side = correct absolute-time conversion. The frozen capture clock holds: every date string was character-identical across panels on both pickers.
-- **No font can suffer `[FONT_MISSING]`.** `--font-sans` and `--font-mono` (`src/components/GlobalStyles.tsx`) are pure _system_ stacks with no webfont dependency. So text, the mono presets (`m1`-`m3`, `s2`-`s4`), `PrismCode`, `CopySnippet` and `HotKeys` glyphs render from local fonts on both panels by construction.
+- **No font can suffer `[FONT_MISSING]`.** `--font-sans` and `--font-mono` (`src/components/GlobalStyles/GlobalStyles.tsx`) are pure _system_ stacks with no webfont dependency. So text, the mono presets (`m1`-`m3`, `s2`-`s4`), `PrismCode`, `CopySnippet` and `HotKeys` glyphs render from local fonts on both panels by construction.
 
 ## [GENERAL] The card wrapper's zero height has TWO faces
 
@@ -271,7 +271,7 @@ The discriminator is a property of the **story**, not the component: `TemplateRi
 
 **This one affects the SHIPPED card, not just grading.** Diagnosed on `Menu / Inside Modal`: the reference shows an AlertDialog over a grey `#black.30` backdrop; the preview shows the same dialog on plain white — the underlay is missing.
 
-Mechanism (probed live on `components/actions/Menu/Menu.html?story=InsideModal`): the card page mounts into `div#r0.ds-single`, and both `.ds-single` and `.ds-cell` carry `transform: translateZ(0)` in the emitted `<Name>.html`. A transform makes that element the **containing block for `position:fixed` descendants**. When a story's only content is fixed-positioned, the wrapper has no in-flow content, so it is `900x0` — and the underlay (`position:fixed; inset:0`) resolves against `900x0`. The element IS in the DOM with `opacity: 0.9999` and `background: oklch(0 0 0 / 0.3)`; its `getBoundingClientRect()` is literally `[0, 0, 900, 0]`.
+Mechanism (probed live on `components/Menu/Menu.html?story=InsideModal`): the card page mounts into `div#r0.ds-single`, and both `.ds-single` and `.ds-cell` carry `transform: translateZ(0)` in the emitted `<Name>.html`. A transform makes that element the **containing block for `position:fixed` descendants**. When a story's only content is fixed-positioned, the wrapper has no in-flow content, so it is `900x0` — and the underlay (`position:fixed; inset:0`) resolves against `900x0`. The element IS in the DOM with `opacity: 0.9999` and `background: oklch(0 0 0 / 0.3)`; its `getBoundingClientRect()` is literally `[0, 0, 900, 0]`.
 
 The transform is **deliberate** — it is how the converter stops overlay bleed from painting across sibling grid cells (see the comment in the emitted card JS). So this is a designed trade-off with an unhandled edge case, not a typo.
 
@@ -295,7 +295,7 @@ The transform is **deliberate** — it is how the converter stops overlay bleed 
 - **`viewport` overrides at the 900x700 default could not be distinguished** from unset. `[GRID_OVERFLOW]` on a component that the prior run shipped clean points here.
 - **The DS jumped 0.173.0 → 0.185.1** between syncs. Grades carried from the old cache only survive where the story file's fingerprint is unchanged; anything else re-grades. Do not read a wave of cleared grades as breakage. In practice **nothing** carried (`unchanged: 0`): the version jump plus a changed `scriptsSha` moved every source key.
 - **`ButtonSplit`'s root pin is load-bearing and fails silently.** If the subcomponent heuristic changes, `ButtonSplit` drops out of the roster with no warning. Assert the component count and that `ButtonSplit` has its own card.
-- **`cfg.storyImports.shim` is load-bearing for 3 components.** If `useAlertDialogAPI`, `useEventBus`/`EventBusProvider`, or the `overlays/Notifications` barrel ever stop being public exports, the shim silently resolves to `undefined` instead of erroring loudly. Re-check those exports after a major bump.
+- **`cfg.storyImports.shim` is load-bearing for 3 components.** If `useAlertDialogAPI`, `useEventBus`/`EventBusProvider`, or the `Notifications` barrel ever stop being public exports, the shim silently resolves to `undefined` instead of erroring loudly. Re-check those exports after a major bump.
 - **`[RENDER_THIN]` on `NoDataIcon` and `Tooltip` was never visually confirmed** this run — they are _assumed_ legitimately-short. Confirm from the compare sheets and either record them here as permanently-thin or author owned previews.
 - **Story caps hide tail stories.** `CommandMenu` (20 stories) and `Notification` (9) are capped at 6 by default, so their tail stories ship verified-by-upload without ever being graded individually. Raise with `--max-stories` if those tails carry distinct variants worth proving.
 

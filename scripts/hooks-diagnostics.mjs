@@ -13,18 +13,70 @@ import { usesEffectEvent } from './hooks-policy.mjs';
 const root = resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
 const baselinePath = resolve(root, 'scripts/hooks-baseline.json');
+// The Form surface: the form system, the field components built on it, and
+// the helpers only they use.
+const FORM_COMPONENTS = [
+  'Checkbox',
+  'ColorInput',
+  'ColorPanel',
+  'ColorPicker',
+  'ColorSwatch',
+  'ColorSwatchGroup',
+  'ComboBox',
+  'CommandTextArea',
+  'DatePicker',
+  'FieldWrapper',
+  'FileInput',
+  'FilterListBox',
+  'FilterPicker',
+  'Form',
+  'Input',
+  'Label',
+  'ListBox',
+  'ListBoxPopover',
+  'NumberInput',
+  'PasswordInput',
+  'Picker',
+  'RadioGroup',
+  'SearchComboBox',
+  'SearchInput',
+  'Select',
+  'Slider',
+  'Switch',
+  'TagInput',
+  'TextArea',
+  'TextInput',
+  'TextInputMapper',
+  'ToggleGroup',
+  'TriggerActions',
+  'ValidationIndicator',
+];
+const FORM_FILES = [
+  'src/components/Dialog/DialogForm.tsx',
+  'src/components/Dialog/ModernDialogForm.tsx',
+  'src/hooks/use-validation-props.ts',
+  'src/providers/ColorPopoverContext.ts',
+  'src/types/form.ts',
+  'src/utils/color/channels.ts',
+  'src/utils/color/color.ts',
+  'src/utils/field-chrome.ts',
+  'src/utils/field-layout.ts',
+  'src/utils/legacy-tooltip.ts',
+  'src/utils/option-origin-press.ts',
+  'src/utils/popover-width.ts',
+  'src/utils/resolve-validation-props.ts',
+  'src/utils/search-text-services.ts',
+  'src/utils/wrap-with-field.tsx',
+];
 const formPatterns = [
-  'src/components/form/**/*.{ts,tsx}',
-  'src/components/fields/**/*.{ts,tsx}',
-  'src/components/overlays/Dialog/DialogForm.tsx',
-  'src/components/overlays/Dialog/ModernDialogForm.tsx',
-  'src/shared/form.ts',
+  ...FORM_COMPONENTS.map((name) => `src/components/${name}/**/*.{ts,tsx}`),
+  ...FORM_FILES,
 ];
 
 export function isFormFile(file) {
-  return /^src\/(components\/(form|fields)\/|components\/overlays\/Dialog\/(Modern)?DialogForm\.tsx$|shared\/form\.ts$)/.test(
-    file,
-  );
+  const component = /^src\/components\/([A-Z]\w*)\//.exec(file)?.[1];
+
+  return FORM_COMPONENTS.includes(component) || FORM_FILES.includes(file);
 }
 
 export function aggregate(messages) {

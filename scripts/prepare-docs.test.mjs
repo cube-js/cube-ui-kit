@@ -17,17 +17,17 @@ import {
 describe('prepare-docs', () => {
   it('maps sources to short paths in docs/', () => {
     expect(outputOf('src/stories/Usage.docs.mdx')).toBe('docs/Usage.md');
-    expect(outputOf('src/components/Block.docs.mdx')).toBe(
+    expect(outputOf('src/components/Block/Block.docs.mdx')).toBe(
       'docs/components/Block.md',
     );
-    expect(outputOf('src/components/actions/Button/Button.docs.mdx')).toBe(
-      'docs/components/actions/Button.md',
+    expect(outputOf('src/components/Button/Button.docs.mdx')).toBe(
+      'docs/components/Button.md',
     );
-    expect(outputOf('src/components/actions/use-context-menu.docs.mdx')).toBe(
-      'docs/components/actions/use-context-menu.md',
+    expect(outputOf('src/components/Menu/use-context-menu.docs.mdx')).toBe(
+      'docs/components/use-context-menu.md',
     );
-    expect(outputOf('src/components/form/Form/modern-form-migration.md')).toBe(
-      'docs/components/form/modern-form-migration.md',
+    expect(outputOf('src/components/Form/modern-form-migration.md')).toBe(
+      'docs/components/modern-form-migration.md',
     );
   });
 
@@ -80,7 +80,7 @@ export default meta;`;
       '<Markdown>{guide}</Markdown>',
     ].join('\n');
 
-    expect(stripMdx(mdx, 'src/components/actions/Button/Button.docs.mdx'))
+    expect(stripMdx(mdx, 'src/components/Button/Button.docs.mdx'))
       .toBe(`# Button
 
 <Badge>NEW</Badge> marks a new item.
@@ -93,7 +93,7 @@ import { Button } from '@cube-dev/ui-kit';
 <Story of={X} />
 \`\`\`\`
 
-{{include src/components/actions/Button/guide.md}}
+{{include src/components/Button/guide.md}}
 `);
   });
 
@@ -101,8 +101,8 @@ import { Button } from '@cube-dev/ui-kit';
     const site = {
       outputs: new Map([
         [
-          'src/components/form/Form/modern-form-migration.md',
-          'docs/components/form/modern-form-migration.md',
+          'src/components/Form/modern-form-migration.md',
+          'docs/components/modern-form-migration.md',
         ],
       ]),
       pageById: new Map([
@@ -113,8 +113,8 @@ import { Button } from '@cube-dev/ui-kit';
     const rewrite = (line) => {
       const errors = [];
       const result = rewriteLinks(line, {
-        file: 'src/components/form/Form/Form.docs.mdx',
-        out: 'docs/components/form/Form.md',
+        file: 'src/components/Form/Form.docs.mdx',
+        out: 'docs/components/Form.md',
         site,
         errors,
       });
@@ -128,13 +128,13 @@ import { Button } from '@cube-dev/ui-kit';
           '[Base](/docs/getting-started-base-properties--docs#styles), [Base](?path=/docs/getting-started-base-properties--docs)',
         ).result,
       ).toBe(
-        '[Base](../../BaseProperties.md#styles), [Base](../../BaseProperties.md)',
+        '[Base](../BaseProperties.md#styles), [Base](../BaseProperties.md)',
       );
       expect(
         rewrite(
           "[Base](/docs/getting-started-base-properties--docs 'Base properties')",
         ).result,
-      ).toBe("[Base](../../BaseProperties.md 'Base properties')");
+      ).toBe("[Base](../BaseProperties.md 'Base properties')");
       expect(rewrite('[Avatar](/docs/content-avatar--docs)').result).toBe(
         '[Avatar](https://cube-ui-kit.vercel.app/?path=/docs/content-avatar--docs)',
       );
@@ -143,11 +143,11 @@ import { Button } from '@cube-dev/ui-kit';
     it('lead a shipped file to its page, and any other file to GitHub', () => {
       expect(
         rewrite(
-          '[guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/form/Form/modern-form-migration.md#steps)',
+          '[guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/modern-form-migration.md#steps)',
         ).result,
       ).toBe('[guide](./modern-form-migration.md#steps)');
       expect(rewrite('[form](./Form.tsx)').result).toBe(
-        '[form](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/form/Form/Form.tsx)',
+        '[form](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/Form.tsx)',
       );
     });
 
@@ -204,7 +204,7 @@ import { Button } from '@cube-dev/ui-kit';
     expect(pruneEmptySections(dialog)).toBe(dialog);
   });
 
-  it('indexes guides, then components by category, with one sentence each', () => {
+  it('indexes guides, then components by Storybook section, with one sentence each', () => {
     const { title, description } = summarize(
       '# Button\n\n## When to Use\n\nA versatile [action](../Action.md) component. It does **more**.\n',
     );
@@ -220,15 +220,16 @@ import { Button } from '@cube-dev/ui-kit';
     expect(
       llmsIndex([
         {
-          out: 'docs/components/actions/Button.md',
+          out: 'docs/components/Button.md',
+          section: 'Actions',
           title: 'Button',
           description,
         },
-        { out: 'docs/components/Block.md', title: 'Block' },
+        { out: 'docs/components/Block.md', section: 'Content', title: 'Block' },
         { out: 'docs/Usage.md', title: 'Usage Guide' },
       ]),
     ).toContain(
-      '## Guides\n\n- [Usage Guide](Usage.md)\n\n## Components\n\n- [Block](components/Block.md)\n\n## Actions\n\n- [Button](components/actions/Button.md): A versatile action component.\n',
+      '## Guides\n\n- [Usage Guide](Usage.md)\n\n## Actions\n\n- [Button](components/Button.md): A versatile action component.\n\n## Content\n\n- [Block](components/Block.md)\n',
     );
   });
 });

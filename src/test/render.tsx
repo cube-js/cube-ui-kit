@@ -1,8 +1,10 @@
 import { render, RenderOptions } from '@testing-library/react';
 import React from 'react';
 
-import { CubeFormInstance, CubeFormProps, Form } from '../components/form';
-import { Root } from '../components/Root';
+import { CubeFormProps } from '../components/Form/Form';
+import { Form } from '../components/Form/index';
+import { CubeFormInstance } from '../components/Form/use-form';
+import { Root } from '../components/Root/Root';
 
 export function renderWithRoot(
   ui: React.ReactElement,

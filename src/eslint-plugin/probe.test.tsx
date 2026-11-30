@@ -1,7 +1,8 @@
 import { getCSSTextForNode } from '@tenphi/tasty';
 
-import { Button, ItemAction } from '../components/actions';
-import { ItemActionProvider } from '../components/actions/ItemActionContext';
+import { Button } from '../components/Button/index';
+import { ItemAction } from '../components/ItemAction/ItemAction';
+import { ItemActionProvider } from '../providers/ItemActionContext';
 import { renderWithRoot } from '../test';
 
 import { canonicalizeClassNames } from './probe';

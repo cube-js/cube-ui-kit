@@ -8,7 +8,9 @@
  * root to where it goes. An entry may move a file another entry already moved
  * (`a → b`, then `b → c`), in any order. An entry that maps a barrel
  * (`index.ts`) to another file removes the barrel and points its importers at
- * that file. For every tracked or untracked (not ignored) file, the script:
+ * that file. An `export *` of a barrel that re-exported only part of the file
+ * then exports all of it: list that part in the `export *`'s place by hand.
+ * For every tracked or untracked (not ignored) file, the script:
  *
  * 1. Moves each file the ledger names straight to where it finally goes, with
  *    `git mv` when tracked, and removes each barrel mapped to a file.
@@ -498,8 +500,10 @@ export async function main({ root, dryRun = false, log = console.log }) {
         : []),
     ];
   });
+  // Not followed by `/`: `components/Root` inside `components/Root/Root.tsx`
+  // is the new path of a file moved into a folder of its own name.
   const oldName = new RegExp(
-    `(?<![\\w-])(?:${[...new Set(oldNames)].map(escape).join('|')})(?![\\w-])`,
+    `(?<![\\w-])(?:${[...new Set(oldNames)].map(escape).join('|')})(?![\\w/-])`,
     'g',
   );
 

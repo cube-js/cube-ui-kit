@@ -1,6 +1,6 @@
 /**
  * Single owner of the `<html data-scheme="…">` attribute used by the
- * Glaze-generated `@dark` predefined state in `src/components/Root.tsx`.
+ * Glaze-generated `@dark` predefined state in `src/components/Root/Root.tsx`.
  *
  * Two writers route through here:
  *   - The `storybook-dark-mode` addon's toolbar toggle (via the

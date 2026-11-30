@@ -1,0 +1,18 @@
+import { createContext, useContext } from 'react';
+import { RadioGroupState } from 'react-stately';
+
+import { CubeItemProps } from '../Item/Item';
+
+interface CubeRadioGroupState {
+  name?: string;
+  state: RadioGroupState;
+  size?: CubeItemProps['size'];
+  buttonType?: CubeItemProps['type'];
+  type?: 'radio' | 'button' | 'tabs';
+}
+
+export const RadioContext = createContext<CubeRadioGroupState | null>(null);
+
+export function useRadioProvider(): CubeRadioGroupState | null {
+  return useContext(RadioContext);
+}

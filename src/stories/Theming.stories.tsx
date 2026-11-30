@@ -2,25 +2,26 @@ import { IconDownload } from '@tabler/icons-react';
 import { tasty } from '@tenphi/tasty';
 import { useEffect, useMemo, useState } from 'react';
 
-import { Button } from '../components/actions/Button/Button';
-import { ItemButton } from '../components/actions/ItemButton/ItemButton';
-import { Link } from '../components/actions/Link/Link';
-import { Alert } from '../components/content/Alert/Alert';
-import { CopySnippet } from '../components/content/CopySnippet/CopySnippet';
-import { InfoBadge } from '../components/content/InfoBadge/InfoBadge';
-import { PrismCode } from '../components/content/PrismCode/PrismCode';
-import { Tag } from '../components/content/Tag/Tag';
-import { Checkbox } from '../components/fields/Checkbox/Checkbox';
-import { ColorInput } from '../components/fields/ColorInput/ColorInput';
-import { ColorSwatch } from '../components/fields/ColorSwatch/ColorSwatch';
-import { Radio } from '../components/fields/RadioGroup/Radio';
-import { RadioGroup } from '../components/fields/RadioGroup/RadioGroup';
-import { HueSlider } from '../components/fields/Slider/HueSlider';
-import { Slider } from '../components/fields/Slider/Slider';
-import { Switch } from '../components/fields/Switch/Switch';
-import { CubeLogo } from '../components/other/CubeLogo/CubeLogo';
-import { Dialog } from '../components/overlays/Dialog/Dialog';
-import { DialogTrigger } from '../components/overlays/Dialog/DialogTrigger';
+import { Alert } from '../components/Alert/Alert';
+import { Button } from '../components/Button/Button';
+import { Checkbox } from '../components/Checkbox/Checkbox';
+import { ColorInput } from '../components/ColorInput/ColorInput';
+import { ColorSwatch } from '../components/ColorSwatch/ColorSwatch';
+import { CopySnippet } from '../components/CopySnippet/CopySnippet';
+import { CubeLogo } from '../components/CubeLogo/CubeLogo';
+import { Dialog } from '../components/Dialog/Dialog';
+import { DialogTrigger } from '../components/Dialog/DialogTrigger';
+import { InfoBadge } from '../components/InfoBadge/InfoBadge';
+import { ItemButton } from '../components/ItemButton/ItemButton';
+import { Link } from '../components/Link/Link';
+import { PrismCode } from '../components/PrismCode/PrismCode';
+import { Radio } from '../components/RadioGroup/Radio';
+import { RadioGroup } from '../components/RadioGroup/RadioGroup';
+import { HueSlider } from '../components/Slider/HueSlider';
+import { Slider } from '../components/Slider/Slider';
+import { Switch } from '../components/Switch/Switch';
+import { Tag } from '../components/Tag/Tag';
+import { useHighContrast, useScheme } from '../hooks/use-scheme';
 import { CopyIcon } from '../icons/CopyIcon';
 import { ReloadIcon } from '../icons/ReloadIcon';
 import { renderColorTokens } from '../tokens/colors';
@@ -34,7 +35,6 @@ import {
   usePaletteConfig,
   usePaletteVersion,
 } from '../tokens/palette-config';
-import { useHighContrast, useScheme } from '../utils/react/use-scheme';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Styles, Tokens } from '@tenphi/tasty';

@@ -1,0 +1,1453 @@
+import { ComponentProps, useEffect, useLayoutEffect, useState } from 'react';
+
+import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import { FilterListBox } from '../FilterListBox/FilterListBox';
+import { Select } from '../Select/Select';
+
+import { ListBox } from './ListBox';
+
+import type { CubeFilterListBoxProps } from '../FilterListBox/FilterListBox';
+import type { CubeListBoxProps } from './ListBox';
+
+/** Whether the option lies wholly inside its list's scroll viewport. */
+function isInView(option: HTMLElement) {
+  const scroller = option.closest('[role="listbox"]')!.parentElement!;
+  const box = option.getBoundingClientRect();
+  const viewport = scroller.getBoundingClientRect();
+
+  return box.top >= viewport.top - 1 && box.bottom <= viewport.bottom + 1;
+}
+
+/**
+ * What the list lets out, and what it keeps (CUB-4839).
+ *
+ * `Escape` has to leave so a surrounding overlay can close on it, and `Tab` so
+ * a surrounding Dialog can keep focus inside (CUB-5603). Nothing else may
+ * follow them out: ancestors run shortcuts off plain keys, and a list that
+ * leaked `Enter` into a surrounding form would submit it.
+ *
+ * In a browser rather than jsdom because the bug this guards is a property of
+ * React Aria's real handler. `createEventHandler` keeps its propagation
+ * decision for the LIFE of the handler rather than per event, so an opt-out
+ * taken for `Escape` silently released every later key until the next render —
+ * which only shows up when real keys are dispatched in sequence against a list
+ * that does not re-render between them.
+ */
+describe('ListBox key propagation', () => {
+  const user = userEvent.setup();
+
+  function setup() {
+    const seen: string[] = [];
+
+    renderWithRoot(
+      <div onKeyDown={(event) => seen.push(event.key)}>
+        <ListBox qa="LB" aria-label="Colours">
+          <ListBox.Item key="blue">Blue</ListBox.Item>
+          <ListBox.Item key="red">Red</ListBox.Item>
+        </ListBox>
+      </div>,
+    );
+
+    const host = screen.getByTestId('LB');
+
+    (host.querySelector<HTMLElement>('[role="listbox"]') ?? host).focus();
+
+    return seen;
+  }
+
+  it('lets Escape out', async () => {
+    const seen = setup();
+
+    await user.keyboard('{Escape}');
+
+    expect(seen).toContain('Escape');
+  });
+
+  it('lets Tab out', async () => {
+    const seen = setup();
+
+    await user.keyboard('{Tab}');
+
+    expect(seen).toContain('Tab');
+  });
+
+  it('still holds a key pressed AFTER Escape', async () => {
+    const seen = setup();
+
+    await user.keyboard('{Escape}');
+    await user.keyboard('z');
+
+    expect(seen).not.toContain('z');
+  });
+
+  it('holds an ordinary key', async () => {
+    const seen = setup();
+
+    await user.keyboard('z');
+
+    expect(seen).not.toContain('z');
+  });
+});
+
+/** The bounding boxes of every element with this role. */
+function rects(role: string) {
+  return screen
+    .queryAllByRole(role)
+    .map((element) => element.getBoundingClientRect());
+}
+
+/** The space between each pair of neighbouring options, rounded. */
+function gaps() {
+  const options = rects('option');
+
+  return options
+    .slice(1)
+    .map((option, index) => Math.round(option.top - options[index].bottom));
+}
+
+/**
+ * `listGap` spaces the options however the list lays them out. In a browser
+ * because a flat list is the virtualizer's arithmetic, not CSS: it positions
+ * its options absolutely, so their margins space nothing and the virtualizer
+ * has to add the gap itself. The other layouts are margins jsdom cannot lay out.
+ */
+describe('ListBox listGap', () => {
+  const COLORS = ['Red', 'Green', 'Blue'];
+
+  /** The space between the last option and the bottom of the list. */
+  function spaceBelow() {
+    const options = rects('option');
+    const [list] = rects('listbox');
+
+    return Math.round(list.bottom - options[options.length - 1].bottom);
+  }
+
+  type Props = Partial<ComponentProps<typeof ListBox>>;
+
+  const layouts = {
+    flat: (props: Props) => (
+      <ListBox aria-label="Colors" {...props}>
+        {COLORS.map((color) => (
+          <ListBox.Item key={color}>{color}</ListBox.Item>
+        ))}
+      </ListBox>
+    ),
+    sectioned: (props: Props) => (
+      <ListBox aria-label="Colors" {...props}>
+        <ListBox.Section>
+          {COLORS.map((color) => (
+            <ListBox.Item key={color}>{color}</ListBox.Item>
+          ))}
+        </ListBox.Section>
+      </ListBox>
+    ),
+    reorderable: (props: Props) => (
+      <ListBox isReorderable aria-label="Colors" {...props}>
+        {COLORS.map((color) => (
+          <ListBox.Item key={color}>{color}</ListBox.Item>
+        ))}
+      </ListBox>
+    ),
+  };
+
+  const LAYOUTS = Object.keys(layouts) as (keyof typeof layouts)[];
+
+  it.each(LAYOUTS)('spaces a %s list by listGap', async (layout) => {
+    renderWithRoot(layouts[layout]({ listGap: 6 }));
+
+    await vi.waitFor(() => expect(gaps()).toEqual([6, 6]));
+  });
+
+  it.each(LAYOUTS)(
+    'keeps a hairline between the options of a %s list by default',
+    async (layout) => {
+      renderWithRoot(layouts[layout]({}));
+
+      await vi.waitFor(() => expect(gaps()).toEqual([1, 1]));
+    },
+  );
+
+  it('spaces a loose option from the section after it', async () => {
+    renderWithRoot(
+      <ListBox aria-label="Colors" listGap={6}>
+        <ListBox.Item key="red">Red</ListBox.Item>
+        <ListBox.Section>
+          <ListBox.Item key="green">Green</ListBox.Item>
+          <ListBox.Item key="blue">Blue</ListBox.Item>
+        </ListBox.Section>
+      </ListBox>,
+    );
+
+    await vi.waitFor(() => expect(gaps()).toEqual([6, 6]));
+  });
+
+  it.each(LAYOUTS)(
+    'keeps .5x below the last option of a %s list, which listStyles can take away',
+    async (layout) => {
+      const { unmount } = renderWithRoot(layouts[layout]({ listGap: 6 }));
+
+      await vi.waitFor(() => expect(spaceBelow()).toBe(4));
+      unmount();
+
+      renderWithRoot(
+        layouts[layout]({ listGap: 6, listStyles: { padding: 0 } }),
+      );
+
+      await vi.waitFor(() => expect(spaceBelow()).toBe(0));
+    },
+  );
+
+  it('draws the focus ring inside the option', async () => {
+    renderWithRoot(
+      <ListBox aria-label="Colors" shape="plain">
+        {COLORS.map((color) => (
+          <ListBox.Item key={color} type="outline">
+            {color}
+          </ListBox.Item>
+        ))}
+      </ListBox>,
+    );
+
+    await userEvent.tab();
+    const option = document.activeElement as HTMLElement;
+
+    expect(option).toHaveAttribute('data-focused');
+    // The ring fades in with the theme transition.
+    await vi.waitFor(() => {
+      expect(getComputedStyle(option).outlineWidth).toBe('1px');
+    });
+    expect(getComputedStyle(option).outlineOffset).toBe('-1px');
+  });
+
+  // Select renders its own list; its sections and dividers keep a hairline.
+  it('spaces the options in Select sections, not the sections', async () => {
+    async function measure(gap?: number) {
+      const { unmount } = renderWithRoot(
+        <Select aria-label="Colors" listGap={gap}>
+          <Select.Section title="Warm">
+            <Select.Item key="red">Red</Select.Item>
+            <Select.Item key="orange">Orange</Select.Item>
+          </Select.Section>
+          <Select.Section title="Cool">
+            <Select.Item key="blue">Blue</Select.Item>
+            <Select.Item key="green">Green</Select.Item>
+          </Select.Section>
+        </Select>,
+      );
+
+      await userEvent.click(screen.getByRole('button'));
+
+      const result = await vi.waitFor(() => {
+        const options = rects('option');
+        // Presentational inside a listbox, so found by its qa, not a role.
+        const divider = screen.getByTestId('Divider').getBoundingClientRect();
+
+        const [list] = screen.getAllByRole('listbox');
+
+        // The popover scales while it opens.
+        expect(Math.round(list.getBoundingClientRect().height)).toBe(
+          list.offsetHeight,
+        );
+
+        return {
+          gaps: [
+            options[1].top - options[0].bottom,
+            options[3].top - options[2].bottom,
+          ].map(Math.round),
+          aroundDivider: Math.round(divider.top - options[1].bottom),
+        };
+      });
+
+      unmount();
+
+      return result;
+    }
+
+    const byDefault = await measure();
+    const spaced = await measure(8);
+
+    expect(byDefault.gaps).toEqual([1, 1]);
+    expect(spaced.gaps).toEqual([8, 8]);
+    expect(spaced.aroundDivider).toBe(byDefault.aroundDivider);
+  });
+
+  describe('while dragging', () => {
+    function drag(
+      element: Element,
+      type: string,
+      data: DataTransfer,
+      y: number,
+    ) {
+      element.dispatchEvent(
+        new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: data,
+          clientX: element.getBoundingClientRect().left + 20,
+          clientY: y,
+        }),
+      );
+    }
+
+    /** A DataTransfer that keeps the effects React Aria sets outside a real drag. */
+    function dataTransfer() {
+      const data = new DataTransfer();
+      const effects = { effectAllowed: 'all', dropEffect: 'none' };
+
+      for (const name of Object.keys(effects) as (keyof typeof effects)[]) {
+        Object.defineProperty(data, name, {
+          get: () => effects[name],
+          set: (value) => {
+            effects[name] = value;
+          },
+        });
+      }
+
+      return data;
+    }
+
+    async function hover(list: HTMLElement, data: DataTransfer, y: number) {
+      await act(async () => {
+        drag(list, 'dragenter', data, y);
+        drag(list, 'dragover', data, y);
+      });
+    }
+
+    function indicator() {
+      return document
+        .querySelector('[data-drop-target] > [data-element="Indicator"]')
+        ?.getBoundingClientRect();
+    }
+
+    it('centres the drop indicator in the gap, and keeps the list its height', async () => {
+      renderWithRoot(
+        <div style={{ width: 300 }}>
+          <ListBox
+            isReorderable
+            aria-label="Colors"
+            listGap={8}
+            onReorder={() => {}}
+          >
+            {['Red', 'Green', 'Blue', 'Cyan'].map((color) => (
+              <ListBox.Item key={color}>{color}</ListBox.Item>
+            ))}
+          </ListBox>
+        </div>,
+      );
+
+      const list = screen.getByRole('listbox');
+      const options = () =>
+        Array.from(list.querySelectorAll('li[data-key]'), (option) =>
+          option.getBoundingClientRect(),
+        );
+      const height = list.getBoundingClientRect().height;
+      const data = dataTransfer();
+      const red = list.querySelector('li[data-key]')!;
+
+      await act(async () => {
+        drag(red, 'dragstart', data, red.getBoundingClientRect().top + 5);
+      });
+
+      // Between Green and Blue.
+      const [, green, blue, cyan] = options();
+
+      await hover(list, data, (green.bottom + blue.top) / 2);
+      await vi.waitFor(() => {
+        const line = indicator()!;
+
+        expect((line.top + line.bottom) / 2).toBeCloseTo(
+          (green.bottom + blue.top) / 2,
+          0,
+        );
+      });
+
+      // After the last option.
+      await hover(list, data, cyan.bottom - 4);
+      await vi.waitFor(() => {
+        expect(indicator()!.top).toBeCloseTo(options()[3].bottom - 1, 0);
+      });
+
+      expect(list.getBoundingClientRect().height).toBe(height);
+    });
+  });
+});
+
+describe('ListBox loose options alongside sections', () => {
+  it.each([
+    ['default', undefined, 1, undefined],
+    ['none', '0', 0, undefined],
+    ['spaced', '2x', 16, undefined],
+    ['listGap', undefined, 6, 6],
+  ] as const)(
+    'stacks full-width loose options with %s spacing',
+    async (_name, gap, spacing, listGap) => {
+      renderWithRoot(
+        <ListBox
+          aria-label="Mixed fruit"
+          width="320px"
+          listStyles={{ gap }}
+          listGap={listGap}
+        >
+          <ListBox.Item key="loose-x">Loose x</ListBox.Item>
+          <ListBox.Item key="loose-y">Loose y</ListBox.Item>
+          <ListBox.Section key="section" title="More fruit">
+            <ListBox.Item key="pear">Pear</ListBox.Item>
+            <ListBox.Item key="peach">Peach</ListBox.Item>
+          </ListBox.Section>
+          <ListBox.Item key="loose-a">Loose a</ListBox.Item>
+          <ListBox.Item key="loose-b">Loose b</ListBox.Item>
+          <ListBox.Section key="other" title="Other fruit">
+            <ListBox.Item key="apple">Apple</ListBox.Item>
+          </ListBox.Section>
+          <ListBox.Item key="loose-c">Loose c</ListBox.Item>
+          <ListBox.Item key="loose-d">Loose d</ListBox.Item>
+        </ListBox>,
+      );
+
+      const pairs = [
+        ['Loose x', 'Loose y'],
+        ['Loose a', 'Loose b'],
+        ['Loose c', 'Loose d'],
+      ];
+      const list = screen.getByRole('listbox');
+
+      await waitFor(
+        () => {
+          const parent = list.getBoundingClientRect();
+
+          for (const [first, second] of pairs) {
+            const a = screen
+              .getByRole('option', { name: first })
+              .getBoundingClientRect();
+            const b = screen
+              .getByRole('option', { name: second })
+              .getBoundingClientRect();
+
+            expect(a.width).toBeCloseTo(parent.width, 1);
+            expect(b.width).toBeCloseTo(parent.width, 1);
+            expect(b.left).toBe(a.left);
+            expect(b.top - a.bottom).toBeCloseTo(spacing, 1);
+          }
+        },
+        { timeout: 1000 },
+      );
+    },
+  );
+
+  it('lets consumers override the loose option display and width', () => {
+    renderWithRoot(
+      <ListBox
+        aria-label="Custom fruit"
+        width="320px"
+        optionStyles={{ display: 'flex', width: '140px' }}
+      >
+        <ListBox.Item
+          key="loose"
+          styles={{ display: 'inline-grid', width: '120px' }}
+        >
+          Loose
+        </ListBox.Item>
+        <ListBox.Section key="section" title="More fruit">
+          <ListBox.Item key="pear">Pear</ListBox.Item>
+        </ListBox.Section>
+      </ListBox>,
+    );
+
+    const option = screen.getByRole('option', { name: 'Loose' });
+
+    expect(getComputedStyle(option).display).toBe('inline-grid');
+    expect(option.getBoundingClientRect().width).toBe(120);
+    const inherited = screen.getByRole('option', { name: 'Pear' });
+    expect(getComputedStyle(inherited).display).toBe('flex');
+    expect(inherited.getBoundingClientRect().width).toBe(140);
+  });
+});
+
+/**
+ * A virtualized list positions its options from measured heights, and starts
+ * from an estimate (32px for a medium option) for one it hasn't measured. A
+ * task that ends with options at their estimates can be painted, and an option
+ * taller than its estimate then overlaps the next one for a frame.
+ *
+ * The updates come from a timer with act() off, as a streaming parent's do:
+ * act() flushes effects at once, which hides a measurement made after commit.
+ * A MutationObserver reads the geometry at the end of every task that moved
+ * an option, which is what the browser may paint.
+ */
+describe('ListBox virtualized option heights', () => {
+  type Metric = { key: string; label: string };
+
+  // Each wraps in the 180px list, so the options are taller than the estimate.
+  const METRICS: Metric[] = [
+    { key: 'revenue', label: 'Revenue recognised net of refunds and credits' },
+    { key: 'bookings', label: 'Gross bookings before any discount is applied' },
+    { key: 'arr', label: 'Annual recurring revenue across every plan' },
+    { key: 'users', label: 'Monthly users who sent at least one message' },
+  ];
+  const PIPELINE = {
+    key: 'pipeline',
+    label: 'Pipeline value weighted by each stage probability',
+  };
+  const OTHER_METRICS: Metric[] = [
+    { key: 'churn', label: 'Churn' },
+    {
+      key: 'expansion',
+      label: 'Expansion revenue from upgrades and seat growth',
+    },
+    { key: 'signups', label: 'Signups' },
+    {
+      key: 'trials',
+      label: 'Trial accounts that converted within thirty days',
+    },
+  ];
+
+  // Labels wrap rather than truncate, as in Cube Cloud's question card.
+  const WRAPPING = { Label: { whiteSpace: 'normal' } };
+
+  let update: (next: (metrics: Metric[]) => Metric[]) => void = () => {};
+  let commits = 0;
+
+  function Metrics() {
+    const [metrics, setMetrics] = useState(METRICS);
+
+    useEffect(() => {
+      update = setMetrics;
+    });
+
+    // Commit as slowly as a busy page does. React's scheduler then yields to
+    // the browser before the passive effects, where a fast commit runs both
+    // in one task.
+    useLayoutEffect(() => {
+      const start = performance.now();
+
+      commits++;
+
+      while (performance.now() - start < 8);
+    });
+
+    return (
+      <div style={{ width: 180 }}>
+        <ListBox aria-label="Metrics" optionStyles={WRAPPING}>
+          {metrics.map((metric) => (
+            <ListBox.Item key={metric.key}>{metric.label}</ListBox.Item>
+          ))}
+        </ListBox>
+      </div>
+    );
+  }
+
+  /** Resolves once three frames pass with no option moving. */
+  function settled(list: Element) {
+    return new Promise<void>((resolve) => {
+      let quiet = 0;
+      const observer = new MutationObserver(() => (quiet = 0));
+      const tick = () => {
+        if (++quiet === 3) {
+          observer.disconnect();
+          resolve();
+        } else {
+          requestAnimationFrame(tick);
+        }
+      };
+
+      observer.observe(list, {
+        attributes: true,
+        childList: true,
+        subtree: true,
+      });
+      requestAnimationFrame(tick);
+    });
+  }
+
+  let actEnvironment: unknown;
+
+  beforeEach(() => {
+    actEnvironment = (globalThis as any).IS_REACT_ACT_ENVIRONMENT;
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = false;
+  });
+
+  afterEach(() => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = actEnvironment;
+  });
+
+  it('moves no option for a new array of the same options', async () => {
+    renderWithRoot(<Metrics />);
+
+    const list = screen.getByRole('listbox');
+
+    await vi.waitFor(() => expect(gaps()).toEqual([1, 1, 1]));
+    await settled(list);
+
+    // Every write is recorded, including one undone later in the same task,
+    // as dropping the measured heights would be.
+    const moves: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        moves.push((record.target as HTMLElement).style.transform);
+      }
+    });
+
+    for (const option of screen.getAllByRole('option')) {
+      observer.observe(option, { attributeFilter: ['style'] });
+    }
+
+    const before = commits;
+
+    setTimeout(() => update((metrics) => [...metrics]));
+    await vi.waitFor(() => expect(commits).toBeGreaterThan(before));
+    await settled(list);
+    observer.disconnect();
+
+    expect(moves).toEqual([]);
+  });
+
+  it.each([
+    [
+      'a new option before the others',
+      (metrics: Metric[]) => [PIPELINE, ...metrics],
+    ],
+    ['as many different options', () => OTHER_METRICS],
+    [
+      'an option growing in place',
+      ([first, ...rest]: Metric[]) => [
+        {
+          ...first,
+          label: `${first.label}, before taxes and the fees we pass on`,
+        },
+        ...rest,
+      ],
+    ],
+  ])('keeps the options apart through %s', async (_, next) => {
+    renderWithRoot(<Metrics />);
+
+    const list = screen.getByRole('listbox');
+
+    await vi.waitFor(() => expect(gaps()).toEqual([1, 1, 1]));
+    await settled(list);
+
+    // Taller than the 32px estimate plus the 1px gap, or no overlap could show.
+    for (const option of screen.getAllByRole('option')) {
+      expect(option.getBoundingClientRect().height).toBeGreaterThan(33);
+    }
+
+    const overlapping: number[][] = [];
+    const observer = new MutationObserver(() => {
+      const current = gaps();
+
+      if (current.some((gap) => gap < 0)) overlapping.push(current);
+    });
+
+    observer.observe(list, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    setTimeout(() => update(next));
+
+    await vi.waitFor(() =>
+      expect(
+        screen.getAllByRole('option').map((option) => option.textContent),
+      ).toEqual(next(METRICS).map(({ label }) => label)),
+    );
+    await settled(list);
+    observer.disconnect();
+
+    expect(overlapping).toEqual([]);
+    expect(gaps()).toEqual(Array(next(METRICS).length - 1).fill(1));
+  });
+});
+
+/**
+ * A flat list moves every option with a transform, which takes no space, so
+ * the list takes its height from a spacer the virtualizer sizes, and the
+ * scroll element reaches the end only while that spacer has a width: a
+ * zero-width one adds no scroll height. A `listStyles` height has to cap that
+ * height, not replace it: Cube Cloud caps a value list with `height: 'max 30x'`.
+ * In a browser because jsdom has no layout.
+ */
+describe('ListBox virtualized list height', () => {
+  const VALUES = Array.from({ length: 40 }, (_, index) => ({
+    key: `value-${index}`,
+    label: `Value ${index}`,
+  }));
+
+  it('keeps its virtual spacer and scrolls to the last option with caller overrides', async () => {
+    renderWithRoot(
+      <ListBox
+        aria-label="Values"
+        items={VALUES}
+        listStyles={{ height: 'max 30x' }}
+        mods={{ virtualized: false }}
+        tokens={{ '$list-virtual-height': '0' }}
+      >
+        {(value: (typeof VALUES)[number]) => (
+          <ListBox.Item key={value.key}>{value.label}</ListBox.Item>
+        )}
+      </ListBox>,
+    );
+
+    const list = screen.getByRole('listbox');
+    const scroller = list.parentElement!;
+    const cap = parseFloat(getComputedStyle(list).maxHeight);
+
+    // Capped, not collapsed to its padding, and scrolling past the cap.
+    expect(list.getBoundingClientRect().height).toBeGreaterThanOrEqual(cap);
+    expect(scroller.clientHeight).toBeGreaterThanOrEqual(cap);
+    expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight);
+
+    scroller.scrollTop = scroller.scrollHeight;
+
+    await waitFor(() => expect(screen.getByText('Value 39')).toBeVisible());
+  });
+});
+
+/**
+ * A flat list renders only the options near its scroll position, so focus can
+ * move to an option that is not in the document. The list has to scroll the
+ * virtualizer to it, which then renders it. In a browser because jsdom has no
+ * layout to scroll and its virtualizer is a mock.
+ */
+describe('ListBox focus outside the rendered window', () => {
+  const ITEMS = Array.from({ length: 1000 }, (_, index) => ({
+    key: `item-${index}`,
+    label: `Item ${index}`,
+  }));
+
+  type Props = Partial<CubeListBoxProps<(typeof ITEMS)[number]>>;
+
+  function renderList(props: Props = {}) {
+    renderWithRoot(
+      <ListBox aria-label="Items" height="30x" items={ITEMS} {...props}>
+        {(item: (typeof ITEMS)[number]) => (
+          <ListBox.Item key={item.key}>{item.label}</ListBox.Item>
+        )}
+      </ListBox>,
+    );
+  }
+
+  async function expectFocusedInView(name: string) {
+    await waitFor(
+      () => {
+        const option = screen.getByRole('option', { name });
+
+        expect(option).toHaveFocus();
+        expect(isInView(option)).toBe(true);
+      },
+      { timeout: 3000 },
+    );
+  }
+
+  it.each([
+    ['{End}', 'Item 999'],
+    ['{End}{Home}', 'Item 0'],
+  ])('scrolls to the option %s moves focus to', async (keys, name) => {
+    renderList();
+
+    await userEvent.click(screen.getByRole('option', { name: 'Item 0' }));
+
+    expect(screen.queryByRole('option', { name: 'Item 999' })).toBeNull();
+
+    await userEvent.keyboard(keys);
+
+    await expectFocusedInView(name);
+  });
+
+  it.each([
+    ['{End}', 'Item 999'],
+    ['{End}{Home}', 'Item 0'],
+  ])(
+    'scrolls the option %s moves to wholly into view from a search input',
+    async (keys, name) => {
+      // DOM focus stays in the input, so only the scroll brings it into view.
+      const warn = vi.spyOn(console, 'warn');
+
+      renderWithRoot(
+        <FilterListBox aria-label="Items" height="30x" items={ITEMS}>
+          {(item: (typeof ITEMS)[number]) => (
+            <FilterListBox.Item key={item.key}>{item.label}</FilterListBox.Item>
+          )}
+        </FilterListBox>,
+      );
+
+      await userEvent.click(screen.getByRole('combobox'));
+      await userEvent.keyboard(keys);
+
+      await waitFor(
+        () => {
+          const option = screen.getByRole('option', { name });
+
+          expect(screen.getByRole('combobox')).toHaveAttribute(
+            'aria-activedescendant',
+            option.id,
+          );
+          expect(isInView(option)).toBe(true);
+        },
+        { timeout: 3000 },
+      );
+
+      if (name === 'Item 0') {
+        // The list's top margin shows above the first option.
+        expect(screen.getByRole('listbox').parentElement!.scrollTop).toBe(0);
+      }
+
+      // react-virtual re-checks where it scrolled for a few frames, and warns
+      // when the offset it reads never matches the one it scrolled to.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      expect(warn).not.toHaveBeenCalledWith(
+        expect.stringContaining('Failed to scroll to index'),
+      );
+
+      warn.mockRestore();
+    },
+  );
+
+  it('renders the options in view under a scaled ancestor', async () => {
+    // A popover opening with a scale animation, or an app zooming its page:
+    // client rects scale, the scroll offset doesn't.
+    renderWithRoot(
+      <div style={{ transform: 'scale(0.5)', transformOrigin: '0 0' }}>
+        <ListBox aria-label="Items" height="30x" items={ITEMS}>
+          {(item: (typeof ITEMS)[number]) => (
+            <ListBox.Item key={item.key}>{item.label}</ListBox.Item>
+          )}
+        </ListBox>
+      </div>,
+    );
+
+    const scroller = screen.getByRole('listbox').parentElement!;
+
+    act(() => {
+      scroller.scrollTop = 8000;
+      scroller.dispatchEvent(new Event('scroll'));
+    });
+
+    await waitFor(() => {
+      const inView = screen
+        .getAllByRole('option')
+        .filter((option) => isInView(option));
+
+      expect(inView.length).toBeGreaterThan(0);
+    });
+  });
+
+  it('keeps paging down past the rendered window', async () => {
+    renderList();
+
+    await userEvent.click(screen.getByRole('option', { name: 'Item 0' }));
+
+    for (let page = 0; page < 5; page++) {
+      await userEvent.keyboard('{PageDown}');
+    }
+
+    await waitFor(
+      () => {
+        const focused = document.activeElement as HTMLElement;
+
+        expect(focused).toHaveAttribute('role', 'option');
+        // Five pages of a list showing about seven options.
+        expect(Number(focused.dataset.index)).toBeGreaterThan(20);
+        expect(isInView(focused)).toBe(true);
+      },
+      { timeout: 3000 },
+    );
+  });
+
+  it('scrolls to the selected option it focuses when it mounts', async () => {
+    renderList({ autoFocus: true, defaultSelectedKey: 'item-500' });
+
+    await expectFocusedInView('Item 500');
+  });
+
+  it('scrolls to the selected option it focuses when tabbed into', async () => {
+    renderWithRoot(
+      <>
+        <button>Before</button>
+        <ListBox
+          aria-label="Items"
+          height="30x"
+          items={ITEMS}
+          defaultSelectedKey="item-700"
+        >
+          {(item: (typeof ITEMS)[number]) => (
+            <ListBox.Item key={item.key}>{item.label}</ListBox.Item>
+          )}
+        </ListBox>
+      </>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Before' }));
+    await userEvent.tab();
+
+    await expectFocusedInView('Item 700');
+  });
+
+  it('stays where the user scrolled when the items are replaced', async () => {
+    let replaceItems = () => {};
+
+    function Items() {
+      const [items, setItems] = useState(ITEMS);
+
+      replaceItems = () =>
+        setItems((current) => current.map((i) => ({ ...i })));
+
+      return (
+        <ListBox aria-label="Items" height="30x" items={items}>
+          {(item: (typeof ITEMS)[number]) => (
+            <ListBox.Item key={item.key}>{item.label}</ListBox.Item>
+          )}
+        </ListBox>
+      );
+    }
+
+    renderWithRoot(<Items />);
+
+    await userEvent.click(screen.getByRole('option', { name: 'Item 0' }));
+    await userEvent.keyboard('{End}');
+    await expectFocusedInView('Item 999');
+
+    const scroller = screen.getByRole('listbox').parentElement!;
+
+    // The user scrolls back to the top, which unrenders the focused option.
+    act(() => {
+      scroller.scrollTop = 0;
+      scroller.dispatchEvent(new Event('scroll'));
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('option', { name: 'Item 999' })).toBeNull();
+    });
+
+    // The same options as new objects, focus where it was.
+    act(() => replaceItems());
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+
+    expect(scroller.scrollTop).toBe(0);
+    expect(screen.getByRole('option', { name: 'Item 0' })).toBeInTheDocument();
+  });
+});
+
+/**
+ * A mouse press picks the option it started on (CUB-5598).
+ *
+ * The list selects on press up, and React Aria then picks whatever option the
+ * pointer comes up over, or none. When the list moves between press and
+ * release, as it does while a popover is still animating in, that is a
+ * neighbour. In a browser because it depends on real option boxes.
+ */
+describe('ListBox press on a list that moves', () => {
+  function mouse(type: string, target: Element, x: number, y: number) {
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        pointerId: 1,
+        pointerType: 'mouse',
+        isPrimary: true,
+        button: 0,
+        buttons: type === 'pointerdown' ? 1 : 0,
+        clientX: x,
+        clientY: y,
+      }),
+    );
+  }
+
+  function renderFruits(focusOnHover: boolean) {
+    const onSelectionChange = vi.fn();
+    const onOptionClick = vi.fn();
+
+    renderWithRoot(
+      <ListBox
+        aria-label="Fruits"
+        selectionMode="single"
+        focusOnHover={focusOnHover}
+        onSelectionChange={onSelectionChange}
+        onOptionClick={onOptionClick}
+      >
+        <ListBox.Item key="apple">Apple</ListBox.Item>
+        <ListBox.Item key="banana">Banana</ListBox.Item>
+        <ListBox.Item key="cherry">Cherry</ListBox.Item>
+      </ListBox>,
+    );
+
+    const apple = screen.getByRole('option', { name: 'Apple' });
+    const box = apple.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+
+    // Moves the list up by one option, so Banana sits where Apple was.
+    const shiftList = () => {
+      screen.getByRole('listbox').style.transform =
+        `translateY(-${box.height}px)`;
+    };
+
+    return { apple, box, x, y, shiftList, onSelectionChange, onOptionClick };
+  }
+
+  describe.each([
+    ['with focusOnHover', true],
+    ['without focusOnHover', false],
+  ])('%s', (_name, focusOnHover) => {
+    it('selects the option the press started on when the list moved', async () => {
+      const { apple, x, y, shiftList, onSelectionChange } =
+        renderFruits(focusOnHover);
+
+      mouse('pointerdown', apple, x, y);
+      shiftList();
+
+      const under = document.elementFromPoint(x, y);
+
+      expect(under?.closest('[role="option"]')).toBe(
+        screen.getByRole('option', { name: 'Banana' }),
+      );
+
+      mouse('pointerup', under!, x, y);
+
+      await waitFor(() => {
+        expect(apple).toHaveAttribute('aria-selected', 'true');
+      });
+      expect(onSelectionChange).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByRole('option', { name: 'Banana' }),
+      ).not.toHaveAttribute('aria-selected', 'true');
+    });
+
+    // The click that follows goes to a common ancestor of both options, so
+    // the option's own click handling never runs: pickers close from
+    // `onOptionClick`.
+    it('reports a click on the option the press started on when the list moved', async () => {
+      const { apple, x, y, shiftList, onOptionClick } =
+        renderFruits(focusOnHover);
+
+      mouse('pointerdown', apple, x, y);
+      shiftList();
+      mouse('pointerup', document.elementFromPoint(x, y)!, x, y);
+
+      await waitFor(() => {
+        expect(onOptionClick).toHaveBeenCalledTimes(1);
+      });
+      expect(onOptionClick).toHaveBeenCalledWith('apple');
+    });
+
+    it('selects nothing when released outside the pressed option', async () => {
+      const { apple, box, x, y, onSelectionChange } =
+        renderFruits(focusOnHover);
+      const cherry = screen.getByRole('option', { name: 'Cherry' });
+
+      mouse('pointerdown', apple, x, y);
+      mouse('pointerup', cherry, x, y + box.height * 2);
+
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    });
+
+    it('selects nothing after Escape during the press', async () => {
+      const { apple, x, y, shiftList, onSelectionChange } =
+        renderFruits(focusOnHover);
+
+      mouse('pointerdown', apple, x, y);
+      shiftList();
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+      mouse('pointerup', document.elementFromPoint(x, y)!, x, y);
+
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(onSelectionChange).not.toHaveBeenCalled();
+    });
+
+    it('selects a still option once', async () => {
+      const { apple, x, y, onSelectionChange } = renderFruits(focusOnHover);
+
+      mouse('pointerdown', apple, x, y);
+      mouse('pointerup', apple, x, y);
+
+      await waitFor(() => {
+        expect(apple).toHaveAttribute('aria-selected', 'true');
+      });
+      expect(onSelectionChange).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+/**
+ * Loading more as the list nears its end (CUB-8550), against real layout. The
+ * jsdom spec decides by hand when the end is in range; here the browser's
+ * `IntersectionObserver` does, from real row heights and scroll offsets.
+ */
+describe('ListBox load more', () => {
+  interface Value {
+    key: string;
+    label: string;
+  }
+
+  const values = (count: number): Value[] =>
+    Array.from({ length: count }, (_, index) => ({
+      key: `v${index}`,
+      label: `Value ${index}`,
+    }));
+
+  /** Labels all as long, so the list keeps its first rows rendered. */
+  const clients = (count: number): Value[] =>
+    Array.from({ length: count }, (_, index) => ({
+      key: `c${index + 1}`,
+      label: `Client ${String(index + 1).padStart(4, '0')}`,
+    }));
+
+  type ClientsProps = Partial<CubeFilterListBoxProps<Value>>;
+
+  /** A list with a search input, which focuses its first option on open. */
+  function Clients({ count, ...props }: { count: number } & ClientsProps) {
+    return (
+      <FilterListBox
+        aria-label="Clients"
+        height="25x"
+        items={clients(count)}
+        hasMore
+        onLoadMore={() => {}}
+        {...props}
+      >
+        {(item: Value) => (
+          <FilterListBox.Item key={item.key}>{item.label}</FilterListBox.Item>
+        )}
+      </FilterListBox>
+    );
+  }
+
+  /** A list about six rows tall that can load more. */
+  function List(props: Partial<CubeListBoxProps<Value>>) {
+    return (
+      <ListBox
+        aria-label="Values"
+        height="25x"
+        items={values(40)}
+        hasMore
+        {...props}
+      >
+        {(item: Value) => (
+          <ListBox.Item key={item.key}>{item.label}</ListBox.Item>
+        )}
+      </ListBox>
+    );
+  }
+
+  const scroller = () => screen.getByRole('listbox').parentElement!;
+
+  /** One frame to lay the scroll out, one for the observer to report it. */
+  async function settle() {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
+  async function scrollToEnd(distance = 0) {
+    const element = scroller();
+
+    act(() => {
+      element.scrollTop =
+        element.scrollHeight - element.clientHeight - distance;
+      element.dispatchEvent(new Event('scroll'));
+    });
+    await settle();
+  }
+
+  it('loads more once the end comes within loadMoreMargin', async () => {
+    const onLoadMore = vi.fn();
+
+    renderWithRoot(<List loadMoreMargin={100} onLoadMore={onLoadMore} />);
+    await settle();
+
+    expect(onLoadMore).not.toHaveBeenCalled();
+
+    await scrollToEnd(150);
+
+    expect(onLoadMore).not.toHaveBeenCalled();
+
+    await scrollToEnd(50);
+
+    await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(1));
+  });
+
+  it('loads more at once when the options are too few to fill the list', async () => {
+    const onLoadMore = vi.fn();
+
+    renderWithRoot(<List items={values(3)} onLoadMore={onLoadMore} />);
+
+    await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([
+    ['End', '{End}'],
+    ['ArrowDown', '{ArrowDown>7/}'],
+  ])(
+    'loads more when %s reaches the last loaded option, with no margin',
+    async (_, keys) => {
+      const onLoadMore = vi.fn();
+
+      renderWithRoot(
+        <List items={values(8)} loadMoreMargin={0} onLoadMore={onLoadMore} />,
+      );
+
+      await userEvent.click(screen.getByRole('option', { name: 'Value 0' }));
+      await settle();
+
+      expect(onLoadMore).not.toHaveBeenCalled();
+
+      await userEvent.keyboard(keys);
+
+      await waitFor(() => {
+        expect(screen.getByRole('option', { name: 'Value 7' })).toHaveFocus();
+        expect(onLoadMore).toHaveBeenCalledTimes(1);
+      });
+    },
+  );
+
+  it('loads more when End from a search input reaches the last loaded option, with no margin', async () => {
+    const onLoadMore = vi.fn();
+
+    renderWithRoot(
+      <FilterListBox
+        aria-label="Values"
+        height="25x"
+        items={values(40)}
+        hasMore
+        loadMoreMargin={0}
+        onLoadMore={onLoadMore}
+      >
+        {(item: Value) => (
+          <FilterListBox.Item key={item.key}>{item.label}</FilterListBox.Item>
+        )}
+      </FilterListBox>,
+    );
+
+    await userEvent.click(screen.getByRole('combobox'));
+    await settle();
+
+    expect(onLoadMore).not.toHaveBeenCalled();
+
+    await userEvent.keyboard('{End}');
+
+    await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows the loading row to a viewer already at the end', async () => {
+    const { rerender } = renderWithRoot(<List onLoadMore={() => {}} />);
+
+    await scrollToEnd();
+    rerender(<List isLoadingMore onLoadMore={() => {}} />);
+    await settle();
+
+    const row = screen
+      .getByTestId('ListBoxLoadingMore')
+      .getBoundingClientRect();
+    const viewport = scroller().getBoundingClientRect();
+
+    expect(row.top).toBeGreaterThanOrEqual(viewport.top);
+    expect(row.bottom).toBeLessThanOrEqual(viewport.bottom + 1);
+  });
+
+  it('measures the loading row apart from an option with a numeric key', async () => {
+    // Numeric ids 1…N give the last option the key N, the loading row's index.
+    // Sharing a size, the two rows re-measured each other without end.
+    const items = Array.from({ length: 30 }, (_, index) => ({
+      id: index + 1,
+      label: `Value ${index + 1}`,
+    }));
+
+    renderWithRoot(
+      <ListBox
+        aria-label="Values"
+        height="25x"
+        items={items}
+        hasMore
+        isLoadingMore
+        onLoadMore={() => {}}
+      >
+        {(item: (typeof items)[number]) => (
+          <ListBox.Item size="6x">{item.label}</ListBox.Item>
+        )}
+      </ListBox>,
+    );
+
+    await scrollToEnd();
+
+    const last = screen.getByRole('option', { name: 'Value 30' });
+    const row = screen.getByTestId('ListBoxLoadingMore');
+
+    expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      last.getBoundingClientRect().bottom,
+    );
+  });
+
+  it('keeps the height of a list in flow', async () => {
+    // Reorderable, the options are in flow, and the last one keeps no gap.
+    const { rerender } = renderWithRoot(
+      <List isReorderable items={values(3)} listGap={8} height="auto" />,
+    );
+    const height = () => screen.getByRole('listbox').offsetHeight;
+    const before = height();
+
+    rerender(
+      <List
+        isReorderable
+        items={values(3)}
+        listGap={8}
+        height="auto"
+        onLoadMore={() => {}}
+      />,
+    );
+    await settle();
+
+    expect(height()).toBe(before);
+  });
+
+  it('keeps the scroll position and the focused option when a page arrives', async () => {
+    const { rerender } = renderWithRoot(
+      <List isLoadingMore onLoadMore={() => {}} />,
+    );
+
+    await scrollToEnd(300);
+    await userEvent.click(screen.getByRole('option', { name: 'Value 33' }));
+
+    const scrollTop = scroller().scrollTop;
+
+    rerender(<List items={values(80)} onLoadMore={() => {}} />);
+    await settle();
+
+    expect(scroller().scrollTop).toBe(scrollTop);
+    expect(screen.getByRole('option', { name: 'Value 33' })).toHaveFocus();
+  });
+
+  /**
+   * A page arriving leaves a focused option the viewer scrolled away from
+   * where it is, even one the list keeps rendered (CUB-9403).
+   *
+   * FilterListBox, as in FilterPicker, focuses the first option when it opens,
+   * as keyboard focus. Its labels are all as long, so the list keeps the first
+   * rows rendered, for its width, wherever it is scrolled. The list scrolled
+   * that option into view on every new page, back to the top. Cloud's search
+   * adds a custom value, in a section of its own after the options, so there
+   * the page lands in the options' section; and Cloud drops `onLoadMore` with
+   * `hasMore` as the last page arrives.
+   */
+  it.each<[string, ClientsProps, ClientsProps?]>([
+    ['single selection', { selectionMode: 'single' }],
+    ['multiple selection', { selectionMode: 'multiple' }],
+    [
+      'a server search with a custom value, as the last page',
+      {
+        selectionMode: 'multiple',
+        filter: false,
+        allowsCustomValue: true,
+        searchValue: 'Client',
+        onSearchChange: () => {},
+      },
+      { hasMore: false, onLoadMore: undefined },
+    ],
+  ])(
+    'stays where the viewer scrolled when a page arrives, in %s',
+    async (_, props, lastPage = {}) => {
+      const { rerender } = renderWithRoot(<Clients count={100} {...props} />);
+
+      await scrollToEnd(300);
+
+      const scrollTop = scroller().scrollTop;
+      const first = screen.getByRole('option', { name: 'Client 0001' });
+
+      // Scrolled away from the focused option, which is still rendered.
+      expect(scrollTop).toBeGreaterThan(1000);
+      expect(screen.getByRole('combobox')).toHaveAttribute(
+        'aria-activedescendant',
+        first.id,
+      );
+
+      rerender(<Clients count={200} {...props} {...lastPage} />);
+      await settle();
+
+      expect(scroller().scrollTop).toBe(scrollTop);
+    },
+  );
+
+  // Only a page appended leaves the list where it is. A narrower search that
+  // keeps the focused option still shows it, as `Enter` picks it: first again,
+  // or further up. With a custom value the options are in a section, and the
+  // search changes what is in it.
+  it.each<[string, ClientsProps]>([
+    ['a flat list', {}],
+    ['a list with a custom value', { allowsCustomValue: true }],
+  ])(
+    'scrolls back to the focused option a search keeps first, in %s',
+    async (_, props) => {
+      renderWithRoot(<Clients count={100} {...props} />);
+
+      const input = screen.getByRole('combobox');
+
+      // Every option matches "00", so focus stays on the first.
+      await userEvent.click(input);
+      await userEvent.keyboard('00');
+      await scrollToEnd(300);
+
+      expect(
+        isInView(screen.getByRole('option', { name: 'Client 0001' })),
+      ).toBe(false);
+
+      // "000" keeps the first nine, the focused one first.
+      await userEvent.keyboard('0');
+      await settle();
+
+      const first = screen.getByRole('option', { name: 'Client 0001' });
+
+      expect(input).toHaveAttribute('aria-activedescendant', first.id);
+      expect(isInView(first)).toBe(true);
+    },
+  );
+
+  // A list that loads no pages gets none, so any search that keeps the
+  // focused option shows it, even one every option matches.
+  it('scrolls back to the focused option any search keeps, in a list that loads no pages', async () => {
+    renderWithRoot(
+      <Clients count={100} hasMore={false} onLoadMore={undefined} />,
+    );
+
+    const input = screen.getByRole('combobox');
+
+    await userEvent.click(input);
+    await scrollToEnd(300);
+    await userEvent.keyboard('c');
+    await settle();
+
+    const first = screen.getByRole('option', { name: 'Client 0001' });
+
+    expect(input).toHaveAttribute('aria-activedescendant', first.id);
+    expect(isInView(first)).toBe(true);
+  });
+
+  it('keeps the focused option in view when a search moves it', async () => {
+    renderWithRoot(
+      <FilterListBox aria-label="Values" height="25x" items={values(100)}>
+        {(item: Value) => (
+          <FilterListBox.Item key={item.key}>{item.label}</FilterListBox.Item>
+        )}
+      </FilterListBox>,
+    );
+
+    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.keyboard('{ArrowDown>35/}');
+    await settle();
+    await userEvent.keyboard('3');
+    await settle();
+
+    const option = screen.getByRole('option', { name: 'Value 35' });
+
+    expect(screen.getByRole('combobox')).toHaveAttribute(
+      'aria-activedescendant',
+      option.id,
+    );
+    expect(isInView(option)).toBe(true);
+  });
+});

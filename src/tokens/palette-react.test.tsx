@@ -2,7 +2,7 @@ import { getCSSText } from '@tenphi/tasty';
 import { act, render } from '@testing-library/react';
 import { ReactNode, StrictMode } from 'react';
 
-import { Root } from '../components/Root';
+import { Root } from '../components/Root/Root';
 
 import { ColorTheme, getColorTheme, useColorTheme } from './color-theme';
 import {

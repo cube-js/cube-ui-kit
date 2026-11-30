@@ -1,10 +1,10 @@
 import { StoryFn } from '@storybook/react-vite';
 
-import { Text } from '../components/content/Text';
-import { Title } from '../components/content/Title';
-import { Flow } from '../components/layout/Flow';
-import { Grid } from '../components/layout/Grid';
-import { Space } from '../components/layout/Space';
+import { Flow } from '../components/Flow/Flow';
+import { Grid } from '../components/Grid/Grid';
+import { Space } from '../components/Space/Space';
+import { Text } from '../components/Text/Text';
+import { Title } from '../components/Title/Title';
 import { baseProps } from '../stories/lists/base-props';
 
 import { DirectionIcon } from './DirectionIcon';

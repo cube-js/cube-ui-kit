@@ -57,7 +57,7 @@ declare module '@tenphi/tasty' {
     // Per-theme prefixed tokens (e.g. `success-surface`, `success-accent-surface`,
     // `success-accent-text`, etc.) are intentionally NOT enumerated here. They
     // would explode the serialized `ColorValue` union (TS7056) and are typically
-    // referenced from theme dispatch tables (`src/data/themes.ts`) rather than
+    // referenced from theme dispatch tables (`src/themes/themes.ts`) rather than
     // typed by hand. They still resolve via the `(string & {})` fallback in
     // tasty's `ColorValue`.
 
@@ -165,7 +165,7 @@ declare module '@tenphi/tasty' {
     note: true;
     // Not a brand ramp: `current` mixes every color from the inherited
     // `currentcolor`, so an element adopts the color of whatever container it
-    // sits in. See the CURRENT THEME section of `src/data/item-themes.ts`.
+    // sits in. See the CURRENT THEME section of `src/themes/item-themes.ts`.
     current: true;
   }
 }

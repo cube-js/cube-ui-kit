@@ -40,9 +40,9 @@ export interface WithColorSchemeOptions {
  * Storybook decorator that switches a story into a different color scheme by
  * driving the `data-scheme` / `data-contrast` attributes on `<html>` (the same
  * attributes the global `@dark` / `@hc` predefined states resolve against —
- * see `src/components/Root.tsx`).
+ * see `src/components/Root/Root.tsx`).
  *
- * The body itself is `fill: '#surface'` (see `src/components/GlobalStyles.tsx`),
+ * The body itself is `fill: '#surface'` (see `src/components/GlobalStyles/GlobalStyles.tsx`),
  * so flipping `data-scheme` is enough to repaint the whole story canvas — no
  * extra wrappers needed.
  *

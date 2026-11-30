@@ -7,7 +7,7 @@ Test runner: **Vitest** (globals enabled — `vi`, `describe`, `it`, `expect` et
 ## Setup
 
 - Place test files next to components with `.test.tsx` extension
-- `vi.mock('../../../_internal/hooks/use-warn')` silences every `useWarn` warning in the file, past the console guard. Use it only where the file's subject is not those warnings; otherwise stub and assert ([Console Output](#console-output))
+- `vi.mock('../../hooks/use-warn')` silences every `useWarn` warning in the file, past the console guard. Use it only where the file's subject is not those warnings; otherwise stub and assert ([Console Output](#console-output))
 - Define test data at the top of `describe` blocks
 
 ## Console Output
@@ -205,7 +205,7 @@ it.each([
 When what the user _hears_ is the behavior under test — an announcement, a description, reading order, focus moving into a dialog — assert it with the virtual screen reader. Import from `src/test/screen-reader.ts` by path, and never start the package's `virtual` singleton yourself:
 
 ```tsx
-import { startScreenReader } from '../../../test/screen-reader';
+import { startScreenReader } from '../../test/screen-reader';
 
 const reader = await startScreenReader();
 

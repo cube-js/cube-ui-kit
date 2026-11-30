@@ -5,7 +5,7 @@ import config from './vitest.config';
 // Run the same adapter contract against the installed React version in CI.
 export default mergeConfig(config, {
   test: {
-    include: ['src/components/form/Form/modern/**/*.test.tsx'],
+    include: ['src/components/Form/modern/**/*.test.tsx'],
     maxWorkers: 2,
   },
 });

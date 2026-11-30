@@ -1,12 +1,12 @@
-import { Paragraph } from '../../components/content/Paragraph';
-import { Text } from '../../components/content/Text';
-import { Input } from '../../components/fields/Input/Input';
-import { Field } from '../../components/form/Form/Field';
-import { FieldTypes } from '../../components/form/Form/types';
 import {
   CubeDialogFormProps,
   DialogForm,
-} from '../../components/overlays/Dialog/DialogForm';
+} from '../../components/Dialog/DialogForm';
+import { Field } from '../../components/Form/Field';
+import { FieldTypes } from '../../components/Form/types';
+import { Input } from '../../components/Input/Input';
+import { Paragraph } from '../../components/Paragraph/Paragraph';
+import { Text } from '../../components/Text/Text';
 
 interface ConfirmDeletionDialogFormProps<T extends FieldTypes> extends Pick<
   CubeDialogFormProps<T>,

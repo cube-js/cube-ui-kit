@@ -20,7 +20,7 @@ import type { RenderPaletteOptions } from './palette';
  *
  * Each Glaze token is a state map (`{ '': '...', '@dark': '...', '@hc': '...' }`),
  * giving us light, dark, and high-contrast variants for free. The `@dark` /
- * `@hc` predefined states are wired up globally in `src/components/Root.tsx`.
+ * `@hc` predefined states are wired up globally in `src/components/Root/Root.tsx`.
  *
  * The aliases below preserve backward compatibility with every legacy
  * `#name` used across components, stories, and tests. Each alias resolves
@@ -166,7 +166,7 @@ const CONTEXT_TOKENS: Styles = {
   //
   // Such a container sets this to a color that contrasts with its own fill —
   // usually its own surface — and the label, the rim and the icon slots all
-  // follow. See `CURRENT_PRIMARY_STYLES` in `src/data/item-themes.ts`.
+  // follow. See `CURRENT_PRIMARY_STYLES` in `src/themes/item-themes.ts`.
   '#current-fill': '#surface',
 };
 

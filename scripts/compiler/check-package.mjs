@@ -84,10 +84,10 @@ export function checkReactPackage(
       );
   }
   for (const file of [
-    'components/form/Form/ModernFormRoot.js',
-    'components/form/Form/modern/react.js',
-    'components/fields/TextInput/TextInput.js',
-    'components/overlays/Dialog/ModernDialogForm.js',
+    'components/Form/ModernFormRoot.js',
+    'components/Form/modern/react.js',
+    'components/TextInput/TextInput.js',
+    'components/Dialog/ModernDialogForm.js',
   ])
     assert.equal(
       moduleSpecifiers(readFileSync(resolve(dist, file), 'utf8')).includes(

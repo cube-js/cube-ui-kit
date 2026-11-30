@@ -143,13 +143,11 @@ it('rejects empty, ignored, fatal and unknown-rule scans', () => {
 });
 
 it('keeps Form checks as a view over the whole-source scope', () => {
-  expect(isFormFile('src/components/form/Form/modern/react.tsx')).toBe(true);
-  expect(isFormFile('src/components/fields/TextInput/TextInput.tsx')).toBe(
-    true,
-  );
-  expect(
-    isFormFile('src/components/overlays/Dialog/ModernDialogForm.tsx'),
-  ).toBe(true);
-  expect(isFormFile('src/shared/form.ts')).toBe(true);
-  expect(isFormFile('src/components/overlays/Dialog/Dialog.tsx')).toBe(false);
+  expect(isFormFile('src/components/Form/modern/react.tsx')).toBe(true);
+  expect(isFormFile('src/components/TextInput/TextInput.tsx')).toBe(true);
+  expect(isFormFile('src/components/Dialog/ModernDialogForm.tsx')).toBe(true);
+  expect(isFormFile('src/types/form.ts')).toBe(true);
+  expect(isFormFile('src/utils/field-layout.ts')).toBe(true);
+  expect(isFormFile('src/components/Dialog/Dialog.tsx')).toBe(false);
+  expect(isFormFile('src/components/Button/Button.tsx')).toBe(false);
 });

@@ -13,7 +13,7 @@
  * Vite's code frame, instead of failing module evaluation and dumping a vitest
  * stack trace.
  *
- * `../../components/Root` is imported for its module side effects as much as for
+ * `../../components/Root/Root` is imported for its module side effects as much as for
  * `<Root>` itself: its body calls tasty's `configure()` (units `x`/`r`/`cr`, the
  * `reset` / `button` / `input` recipes) and `setGlobalPredefinedStates()` (the
  * `@dark` / `@hc` / `@reduced-motion` states). `configure()` swaps the global StyleInjector and
@@ -29,7 +29,7 @@ import { render } from '@testing-library/react';
 import { type ComponentType } from 'react';
 import { expect, it } from 'vitest';
 
-import { Root } from '../../components/Root';
+import { Root } from '../../components/Root/Root';
 import { canonicalize, captureCss, diffRules, splitRules } from '../../probe';
 import { renderColorTokens } from '../../tokens/colors';
 import { getPaletteTokens } from '../../tokens/palette';

@@ -47,7 +47,7 @@ import {
 } from '../index';
 import { renderWithRoot, screen } from '../test';
 
-import { PeriodPicker } from './fields/DatePicker/PeriodPicker';
+import { PeriodPicker } from './DatePicker/PeriodPicker';
 
 const customization = {
   qaVal: 'example',
