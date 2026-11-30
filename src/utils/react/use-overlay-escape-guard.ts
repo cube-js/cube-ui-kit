@@ -2,13 +2,16 @@ import { getEventTarget, nodeContains } from '@react-aria/utils';
 
 import { useEvent } from '../../_internal/hooks/use-event';
 
+import { isComposingKey } from './overlay-key-propagation';
+
 import type { DOMAttributes, KeyboardEvent } from 'react';
 
 type OverlayDOMProps = DOMAttributes<any>;
 
 /**
  * Stops a CLOSED overlay from answering for `Escape` (CUB-4839), and keeps an
- * Escape already handled by a child inside its open overlay.
+ * Escape already handled by a child, or one that cancels an IME composition,
+ * inside its open overlay.
  *
  * `useOverlay`'s `Escape` handler calls `stopPropagation()` and
  * `preventDefault()` for every `Escape` it sees, and only THEN asks whether
@@ -45,11 +48,14 @@ export function useOverlayEscapeGuard<T extends OverlayDOMProps>(
       return;
     }
 
-    // Safari sends the Escape that cancels an IME composition once the
-    // composition has ended: `isComposing` false, and only the composition key
-    // code. It is the IME's, as React Aria already treats the `isComposing`
-    // one, so no overlay closes on it.
-    if (event.key === 'Escape' && event.keyCode === 229) return;
+    // The Escape that cancels an IME composition is the IME's: no overlay
+    // closes on it, and nothing behind this one sees it. React Aria skips only
+    // the `isComposing` one, and Safari sends its own once the composition has
+    // ended, with `isComposing` false and only the composition key code.
+    if (event.key === 'Escape' && isComposingKey(event)) {
+      event.stopPropagation();
+      return;
+    }
 
     // Aria's shortcut handler ignores physical DOM outsiders. A closing
     // popup still bubbles Escape through its logical React portal ancestry.

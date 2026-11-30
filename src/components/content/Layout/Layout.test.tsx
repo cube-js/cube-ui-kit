@@ -1013,19 +1013,22 @@ describe('Layout overlay panel focus', () => {
     // Safari sends it once the composition has ended.
     ['keyCode 229', { keyCode: 229 }],
   ])(
-    'stays open on the Escape that cancels an IME composition (%s)',
+    'stays open on the Escape that cancels an IME composition, and keeps it (%s)',
     async (_, init) => {
       const onOpenChange = vi.fn();
+      const onAncestorKeyDown = vi.fn();
 
       renderWithRoot(
-        <OverlayLayout onOpenChange={onOpenChange}>
-          <DialogTrigger defaultOpen type="modal">
-            <Button>Open dialog</Button>
-            <Dialog aria-label="Details">
-              <input aria-label="Dialog field" />
-            </Dialog>
-          </DialogTrigger>
-        </OverlayLayout>,
+        <div onKeyDown={(e) => onAncestorKeyDown(e.key)}>
+          <OverlayLayout onOpenChange={onOpenChange}>
+            <DialogTrigger defaultOpen type="modal">
+              <Button>Open dialog</Button>
+              <Dialog aria-label="Details">
+                <input aria-label="Dialog field" />
+              </Dialog>
+            </DialogTrigger>
+          </OverlayLayout>
+        </div>,
       );
 
       // From a field in the panel.
@@ -1035,6 +1038,7 @@ describe('Layout overlay panel focus', () => {
       });
 
       expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onAncestorKeyDown).not.toHaveBeenCalled();
 
       // From a dialog opened from it, which stays open too.
       fireEvent.keyDown(await screen.findByLabelText('Dialog field'), {
@@ -1043,6 +1047,7 @@ describe('Layout overlay panel focus', () => {
       });
 
       expect(onOpenChange).not.toHaveBeenCalled();
+      expect(onAncestorKeyDown).not.toHaveBeenCalled();
       expect(screen.getByLabelText('Dialog field')).toBeInTheDocument();
     },
   );

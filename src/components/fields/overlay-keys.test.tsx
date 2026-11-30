@@ -114,7 +114,7 @@ describe.each(['Escape', 'Tab'])('%s from an idle field', (key) => {
 
     it('reaches ancestors when it ends an IME composition', () => {
       // Safari fires that key with `isComposing` false, so it travels on as
-      // any other key does; an overlay ignores the Escape one itself.
+      // any other key does; an open overlay holds the Escape one itself.
       const onKeyDown = vi.fn();
 
       expect(

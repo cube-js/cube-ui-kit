@@ -402,17 +402,15 @@ function LayoutInner(
   // An Escape a control inside already handled is its own: a code editor
   // closing its autocomplete prevents the default and lets the key bubble.
   // Either way it stops here, so an enclosing dialog doesn't close on it.
-  // The Escape that cancels an IME composition is the IME's, and dismisses
-  // nothing.
+  // The Escape that cancels an IME composition is the IME's: it stops here
+  // too, and dismisses nothing.
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (!hasOverlayPanels || e.key !== 'Escape' || isComposingKey(e)) {
-        return;
-      }
+      if (!hasOverlayPanels || e.key !== 'Escape') return;
 
       e.stopPropagation();
 
-      if (e.isDefaultPrevented()) return;
+      if (e.isDefaultPrevented() || isComposingKey(e)) return;
 
       e.preventDefault();
       dismissOverlayPanels?.();

@@ -80,40 +80,44 @@ describe('<DialogTrigger type="popover" />', () => {
     expect(onAncestorKeyDown).not.toHaveBeenCalled();
   });
 
-  it('stays open on the Escape Safari sends as it cancels a composition, and keeps a claimed one inside', async () => {
-    const onAncestorKeyDown = vi.fn();
-    const { baseElement } = renderWithRoot(
-      <div onKeyDown={(e) => onAncestorKeyDown(e.key)}>
-        <DialogTrigger type="popover">
-          <Button qa="Trigger">Open</Button>
-          <Dialog aria-label="Expression editor">
-            <input aria-label="Expression" />
-          </Dialog>
-        </DialogTrigger>
-      </div>,
-    );
-    await openPopover(baseElement);
-    const input = screen.getByRole('textbox', { name: 'Expression' });
-    await user.click(input);
-    onAncestorKeyDown.mockClear();
+  it.each([
+    ['isComposing', { isComposing: true }],
+    // Safari sends it once the composition has ended.
+    ['keyCode 229', { keyCode: 229 }],
+  ])(
+    'keeps the Escape that cancels an IME composition inside the popover, open (%s)',
+    async (_, init) => {
+      const onAncestorKeyDown = vi.fn();
+      const { baseElement } = renderWithRoot(
+        <div onKeyDown={(e) => onAncestorKeyDown(e.key)}>
+          <DialogTrigger type="popover">
+            <Button qa="Trigger">Open</Button>
+            <Dialog aria-label="Expression editor">
+              <input aria-label="Expression" />
+            </Dialog>
+          </DialogTrigger>
+        </div>,
+      );
+      await openPopover(baseElement);
+      const input = screen.getByRole('textbox', { name: 'Expression' });
+      await user.click(input);
+      onAncestorKeyDown.mockClear();
 
-    // `isComposing` false, and only the composition key code: the popover
-    // stays open, and the key goes on like any other.
-    fireEvent.keyDown(input, { key: 'Escape', keyCode: 229 });
+      fireEvent.keyDown(input, { key: 'Escape', ...init });
 
-    expect(input).toBeInTheDocument();
-    expect(onAncestorKeyDown.mock.calls).toEqual([['Escape']]);
+      expect(input).toBeInTheDocument();
+      expect(onAncestorKeyDown).not.toHaveBeenCalled();
 
-    // A claimed one stays inside the popover, as any claimed Escape does.
-    onAncestorKeyDown.mockClear();
-    input.addEventListener('keydown', (event) => event.preventDefault(), {
-      once: true,
-    });
-    fireEvent.keyDown(input, { key: 'Escape', keyCode: 229 });
+      // A claimed one stays inside too, as any claimed Escape does.
+      input.addEventListener('keydown', (event) => event.preventDefault(), {
+        once: true,
+      });
+      fireEvent.keyDown(input, { key: 'Escape', ...init });
 
-    expect(input).toBeInTheDocument();
-    expect(onAncestorKeyDown).not.toHaveBeenCalled();
-  });
+      expect(input).toBeInTheDocument();
+      expect(onAncestorKeyDown).not.toHaveBeenCalled();
+    },
+  );
 
   it('closes on Escape right after opening', async () => {
     const { baseElement } = renderPopover();
