@@ -2,8 +2,34 @@ import { readFileSync } from 'node:fs';
 
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
+import { BaseSequencer } from 'vitest/node';
 
 import { reactCompilerPlugin } from './scripts/compiler/transform.mjs';
+
+import type { TestSpecification } from 'vitest/node';
+
+const TOUCH_EMULATION = /\buseTouchEmulation\(/;
+
+/**
+ * Runs the specs that turn on touch emulation (`useTouchEmulation()` from
+ * `src/test/touch.ts`) after every other spec.
+ *
+ * Chromium keeps `hover: none` on a page after touch emulation is turned off,
+ * until the page reloads, and Vitest runs file after file on the same page. So
+ * a spec that ran on that page later would see a touch screen. Each page takes
+ * the next file from one queue, so with these last, a page that has run one
+ * takes only touch specs after it.
+ */
+class TouchSpecsLast extends BaseSequencer {
+  async sort(files: TestSpecification[]) {
+    const sorted = await super.sort(files);
+    const touch = sorted.filter((spec) =>
+      TOUCH_EMULATION.test(readFileSync(spec.moduleId, 'utf-8')),
+    );
+
+    return [...sorted.filter((spec) => !touch.includes(spec)), ...touch];
+  }
+}
 
 const pkg = JSON.parse(readFileSync('./package.json', 'utf-8'));
 const tastyPkg = JSON.parse(
@@ -64,6 +90,7 @@ export default defineConfig({
     globals: true,
     include: ['src/**/*.browser.test.{ts,tsx}'],
     setupFiles: ['./src/test/setup.browser.ts'],
+    sequence: { sequencer: TouchSpecsLast },
     browser: {
       enabled: true,
       // Vitest 4 takes a provider factory rather than a name.
