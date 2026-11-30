@@ -489,7 +489,11 @@ export function useAutoTooltip({
       scheduleOverflowCheck();
       // Before any press here: a layer that later mounts under the pointer
       // must know whether that pointer pressed this element.
-      trackPresses(measuredRef.current.label?.ownerDocument ?? document);
+      const { label, description } = measuredRef.current;
+
+      trackPresses(
+        label?.ownerDocument ?? description?.ownerDocument ?? document,
+      );
 
       return;
     }

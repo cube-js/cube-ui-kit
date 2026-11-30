@@ -349,6 +349,21 @@ describe('Item auto tooltip', () => {
       },
     );
 
+    it('opens again once the pointer that pressed the row has left and come back', async () => {
+      const box = await renderInFittedBox(<Item qa="Row">{LABEL}</Item>);
+
+      await restPointerOnRow();
+      await userEvent.click(screen.getByTestId('Row'), {
+        position: { x: 10, y: 10 },
+      });
+      // Leaving ends the press, as it does for React Aria's own hover.
+      await userEvent.hover(document.body);
+      await restPointerOnRow();
+      box.style.width = '80px';
+
+      await expectTooltip(LABEL);
+    });
+
     it('opens for a menu item, which takes focus on hover', async () => {
       const box = await renderInFittedBox(
         <Menu aria-label="Reports">
