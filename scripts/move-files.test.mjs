@@ -242,4 +242,42 @@ describe('main', () => {
       });
     },
   );
+
+  it('removes a barrel mapped to a file and points its importers at it', async () => {
+    write('src/a/Button/Button.tsx', 'export const Button = 1;\n');
+    write('src/a/Button/index.ts', "export * from './Button';\n");
+    write('src/a/Menu.tsx', "import { Button } from './Button';\n");
+    write(
+      'scripts/move-files.json',
+      JSON.stringify({
+        'src/a/Button/Button.tsx': 'src/Button/Button.tsx',
+        'src/a/Button/index.ts': 'src/Button/Button.tsx',
+      }),
+    );
+    git('add', '-A');
+    git('commit', '-q', '-m', 'start');
+
+    const log = vi.fn();
+
+    expect(await main({ root: dir, log })).toMatchObject({
+      moved: 1,
+      removed: 1,
+      unresolved: [],
+      leftovers: [],
+    });
+    expect(read('src/a/Menu.tsx')).toBe(
+      "import { Button } from '../Button/Button';\n",
+    );
+    expect(git('status', '--porcelain').split('\n').sort()).toEqual([
+      '',
+      ' M src/a/Menu.tsx',
+      'D  src/a/Button/index.ts',
+      'R  src/a/Button/Button.tsx -> src/Button/Button.tsx',
+    ]);
+    expect(await main({ root: dir, log })).toMatchObject({
+      moved: 0,
+      removed: 0,
+      rewritten: 0,
+    });
+  });
 });
