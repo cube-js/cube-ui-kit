@@ -9,8 +9,8 @@ import {
   useFormSelector,
   useFormValue,
 } from './modern/react';
-import { ResetButton } from './ResetButton/ResetButton';
-import { SubmitButton } from './SubmitButton/SubmitButton';
+import { ResetButton } from './ResetButton';
+import { SubmitButton } from './SubmitButton';
 import { SubmitError } from './SubmitError';
 import { useForm } from './use-form';
 
@@ -45,8 +45,8 @@ const Form: FormComponent = Object.assign(_Form, {
 });
 
 export * from './SubmitError';
-export * from './SubmitButton/SubmitButton';
-export * from './ResetButton/ResetButton';
+export * from './SubmitButton';
+export * from './ResetButton';
 export * from './use-field';
 export { useFormProps, Form, Field, useForm, FormContext, FormScopeMask };
 export type { CubeFormProps } from './Form';

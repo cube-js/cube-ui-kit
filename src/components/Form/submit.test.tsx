@@ -4,8 +4,8 @@ import userEvents from '@testing-library/user-event';
 import { renderWithForm } from '../../test/index';
 import { TextInput } from '../TextInput/TextInput';
 
-import { ResetButton } from './ResetButton/ResetButton';
-import { SubmitButton } from './SubmitButton/SubmitButton';
+import { ResetButton } from './ResetButton';
+import { SubmitButton } from './SubmitButton';
 
 import { Form } from './index';
 

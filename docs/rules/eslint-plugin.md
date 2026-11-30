@@ -36,7 +36,7 @@ Stories and `.docs.mdx` are set to `warn`, not `off`. They are the code people c
 
 `pnpm lint` runs the rule against ui-kit's own source, including stories. Two pieces make that work.
 
-First, provenance. In this repo components are imported by path (`../../layout/Space`, `./Button`, `..`), never by package name, so the `packages` check matches nothing and the rule would silently do nothing. The `relativeImports` option adds relative specifiers as an accepted source:
+First, provenance. In this repo components are imported by path (`../Space/Space`, `./Button`, `..`), never by package name, so the `packages` check matches nothing and the rule would silently do nothing. The `relativeImports` option adds relative specifiers as an accepted source:
 
 ```jsonc
 // .oxlintrc.json

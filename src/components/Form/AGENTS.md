@@ -4,7 +4,7 @@ Consumer guidance lives in [`modern-form-guide.md`](modern-form-guide.md), rende
 
 The rules for building form-attachable input components live in [`docs/rules/input-components.md`](../../../docs/rules/input-components.md) — hook order, the `useFieldProps` modes, id/label wiring, `wrapWithField`, validation props and the shared validation helpers.
 
-Read it before touching anything in this folder or in an input component's folder.
+Read it before touching anything in this folder.
 
 The original Form engine is the **legacy backend** of the Form modernization plan. Its behaviour is frozen by the characterization suite in [`legacy-contract/`](legacy-contract/README.md): every `it()` there is labelled `[frozen]`, `[bug-eligible]`, `[undefined]` or `[design-input]`, and the README's contract table says what each label allows. Do not change a `[frozen]` behaviour, and do not fix a `[bug-eligible]` one without a compatibility review. `pnpm diagnostics:form` reports the React Hooks / Compiler findings for the form system (this folder, the input components and their helpers, as `scripts/hooks-diagnostics.mjs` lists them) against a committed baseline; CI runs `pnpm diagnostics:form --check` to reject growth.
 

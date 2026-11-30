@@ -7,7 +7,7 @@ import { Content } from '../Content/Content';
 import { Footer } from '../Footer/Footer';
 import { isModernFormController } from '../Form/backend';
 import { Form } from '../Form/Form';
-import { SubmitButton } from '../Form/SubmitButton/SubmitButton';
+import { SubmitButton } from '../Form/SubmitButton';
 import { useForm } from '../Form/use-form';
 import { Header } from '../Header/Header';
 import { Title } from '../Title/Title';
@@ -21,7 +21,7 @@ import type { ReactElement } from 'react';
 import type { CubeButtonProps } from '../Button/Button';
 import type { CubeFormProps } from '../Form/Form';
 import type { ModernFormProps } from '../Form/ModernFormRoot';
-import type { CubeSubmitButtonProps } from '../Form/SubmitButton/SubmitButton';
+import type { CubeSubmitButtonProps } from '../Form/SubmitButton';
 import type { FieldTypes } from '../Form/types';
 
 export interface CubeDialogFormProps<T extends FieldTypes = FieldTypes>

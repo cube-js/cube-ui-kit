@@ -20,7 +20,7 @@ import { Button } from '../Button/Button';
 import { Dialog } from '../Dialog/Dialog';
 import { DialogTrigger } from '../Dialog/DialogTrigger';
 import { Form } from '../Form';
-import { SubmitButton } from '../Form/SubmitButton/SubmitButton';
+import { SubmitButton } from '../Form/SubmitButton';
 import { Space } from '../Space/Space';
 import { Text } from '../Text/Text';
 import { Title } from '../Title/Title';

@@ -437,12 +437,12 @@
     "diagnostics": {},
     "optOuts": 0
   },
-  "src/components/Form/ResetButton/ResetButton.tsx": {
+  "src/components/Form/ResetButton.tsx": {
     "compiled": 1,
     "diagnostics": {},
     "optOuts": 1
   },
-  "src/components/Form/SubmitButton/SubmitButton.tsx": {
+  "src/components/Form/SubmitButton.tsx": {
     "compiled": 1,
     "diagnostics": {},
     "optOuts": 1

@@ -1,15 +1,16 @@
 import { FocusableRef } from '@react-types/shared';
 import { forwardRef } from 'react';
 
-import { useProviderProps } from '../../../providers/Provider';
-import { Button, CubeButtonProps } from '../../Button/Button';
-import { isModernFormController } from '../backend';
-import { useFormProps } from '../FormContext';
-import { ModernSubmitButton } from '../modern/ModernActions';
-import { FieldTypes } from '../types';
-import { CubeFormInstance } from '../use-form';
+import { useProviderProps } from '../../providers/Provider';
+import { Button, CubeButtonProps } from '../Button/Button';
 
-import type { FormController } from '../modern/controller';
+import { isModernFormController } from './backend';
+import { useFormProps } from './FormContext';
+import { ModernSubmitButton } from './modern/ModernActions';
+import { FieldTypes } from './types';
+import { CubeFormInstance } from './use-form';
+
+import type { FormController } from './modern/controller';
 
 export interface CubeSubmitButtonProps<
   T extends FieldTypes = FieldTypes,

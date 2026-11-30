@@ -178,7 +178,7 @@ export interface RuleOptions {
    * Also treat *relative* import specifiers as ui-kit provenance.
    *
    * This exists for linting the ui-kit repository itself, where components are
-   * reached by path (`../../layout/Space`, `./Button`, `..`) and never by package
+   * reached by path (`../Space/Space`, `./Button`, `..`) and never by package
    * name, so `packages` matches nothing and the rule silently does nothing. The
    * specifiers share no usable prefix, so `packages` cannot express them either.
    *

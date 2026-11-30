@@ -1,17 +1,18 @@
 import { FocusableRef } from '@react-types/shared';
 import { forwardRef } from 'react';
 
-import { useEvent } from '../../../hooks/use-event';
-import { useProviderProps } from '../../../providers/Provider';
-import { mergeProps } from '../../../utils/merge-props';
-import { Button, CubeButtonProps } from '../../Button/Button';
-import { isModernFormController } from '../backend';
-import { useFormProps } from '../FormContext';
-import { ModernResetButton } from '../modern/ModernActions';
-import { FieldTypes } from '../types';
-import { CubeFormInstance } from '../use-form';
+import { useEvent } from '../../hooks/use-event';
+import { useProviderProps } from '../../providers/Provider';
+import { mergeProps } from '../../utils/merge-props';
+import { Button, CubeButtonProps } from '../Button/Button';
 
-import type { FormController } from '../modern/controller';
+import { isModernFormController } from './backend';
+import { useFormProps } from './FormContext';
+import { ModernResetButton } from './modern/ModernActions';
+import { FieldTypes } from './types';
+import { CubeFormInstance } from './use-form';
+
+import type { FormController } from './modern/controller';
 
 export interface CubeResetButtonProps<
   T extends FieldTypes = FieldTypes,

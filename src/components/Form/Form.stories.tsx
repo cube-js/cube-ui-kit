@@ -10,8 +10,8 @@ import { RadioGroup } from '../RadioGroup/RadioGroup';
 import { Space } from '../Space/Space';
 import { Switch } from '../Switch/Switch';
 
-import { ResetButton } from './ResetButton/ResetButton';
-import { SubmitButton } from './SubmitButton/SubmitButton';
+import { ResetButton } from './ResetButton';
+import { SubmitButton } from './SubmitButton';
 import { SubmitError } from './SubmitError';
 
 import { Form } from './index';

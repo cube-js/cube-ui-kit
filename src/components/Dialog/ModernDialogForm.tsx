@@ -9,7 +9,7 @@ import { Content } from '../Content/Content';
 import { Footer } from '../Footer/Footer';
 import { getControllerInternals } from '../Form/modern/controller';
 import { ModernFormRoot } from '../Form/ModernFormRoot';
-import { SubmitButton } from '../Form/SubmitButton/SubmitButton';
+import { SubmitButton } from '../Form/SubmitButton';
 import { Header } from '../Header/Header';
 import { useOpenTransitionContext } from '../Modal/OpenTransitionContext';
 import { Title } from '../Title/Title';
