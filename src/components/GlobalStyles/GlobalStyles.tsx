@@ -88,7 +88,7 @@ const STATIC_CSS = `
 
   /*
    * A touch long press here opens a context menu (\`bindTouchContextMenu\` in
-   * actions/touch-context-menu.ts), so iOS must not show its own link or
+   * Menu/touch-context-menu.ts), so iOS must not show its own link or
    * image callout over it.
    */
   [data-context-menu] {

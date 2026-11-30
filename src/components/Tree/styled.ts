@@ -65,7 +65,7 @@ export const TreeScrollContainer = tasty({
  * (`$tree-content-height`), and the box the rows are placed in. The rows share
  * its one grid cell, each moved down to its offset, so the widest one rendered
  * sizes the tree, and a popover sized to its content (see
- * `shared/virtual-width.ts`).
+ * `utils/virtual-width.ts`).
  */
 export const TreeSizer = tasty({
   qa: 'TreeSizer',

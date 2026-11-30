@@ -9,7 +9,7 @@ import type { Styles } from '@tenphi/tasty';
 // The join is keyed on the `joined` mod. RadioGroup and Radio set it for
 // `type="button"`; ToggleGroup and its items always set it. The button layout
 // in `JOINED_ITEM_STYLES` is not keyed: `Radio.Tabs` uses it too, under the
-// segmented look (`navigation/Tabs/segmented-styles.ts`).
+// segmented look (`Tabs/segmented-styles.ts`).
 //
 // `ToggleGroup/joined.browser.test.tsx` renders both controls and fails when
 // their computed styles part.

@@ -367,7 +367,7 @@ function TreeBase(props: CubeTreeProps, ref: ForwardedRef<HTMLDivElement>) {
   visibleNodesRef.current = visibleNodes;
 
   // The rows likeliest to be the widest, kept rendered so they size the tree
-  // wherever it is scrolled (see `shared/virtual-width.ts`). A level's indent,
+  // wherever it is scrolled (see `utils/virtual-width.ts`). A level's indent,
   // `1.5x`, is about two characters.
   const longestRows = useMemo(
     () =>

@@ -355,7 +355,6 @@
   "src/components/data/TableBase/column-menu.tsx": "src/components/TableBase/column-menu.tsx",
   "src/components/data/TableBase/column-styles.ts": "src/components/TableBase/column-styles.ts",
   "src/components/data/TableBase/column-tint.ts": "src/components/TableBase/column-tint.ts",
-  "src/components/data/TableBase/index.ts": "src/components/TableBase/index.ts",
   "src/components/data/TableBase/row-menu.ts": "src/components/TableBase/row-menu.ts",
   "src/components/data/TableBase/row-state-matrix.test.tsx": "src/components/TableBase/row-state-matrix.test.tsx",
   "src/components/data/TableBase/styled.ts": "src/components/TableBase/styled.ts",

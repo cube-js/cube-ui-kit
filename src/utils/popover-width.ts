@@ -7,7 +7,7 @@
  *   button, so a picker's popover is never under `30x` either; a field's
  *   popover matches the field.
  * - **Preferred:** its content. A virtualized list counts its widest rows
- *   (`shared/virtual-width.ts`).
+ *   (`utils/virtual-width.ts`).
  * - **Cap:** half the viewport on a wide screen. On a narrow one half is under
  *   the floor, so the cap is the viewport less a margin, which React Aria's
  *   `containerPadding` keeps the popover inside. `60x` joins the two.

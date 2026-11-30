@@ -148,7 +148,7 @@ const ListElement = tasty({
     '$list-gap': '$item-gap',
     // Virtualized, the options share one grid cell, each moved down to its
     // offset (`ListBoxItem`), so the widest one rendered sizes the list, and a
-    // popover sized to its content (see `shared/virtual-width.ts`).
+    // popover sized to its content (see `utils/virtual-width.ts`).
     display: {
       '': 'block',
       virtualized: 'grid',
@@ -1214,7 +1214,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   const shouldVirtualize = !hasSections && !isReorderable;
 
   // The options likeliest to be the widest, kept rendered so they size the
-  // list wherever it is scrolled (see `shared/virtual-width.ts`).
+  // list wherever it is scrolled (see `utils/virtual-width.ts`).
   const longestRows = useMemo(
     () =>
       shouldVirtualize

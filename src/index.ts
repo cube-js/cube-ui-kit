@@ -260,8 +260,11 @@ export type {
 // The reserved column-menu sort items. A helper rather than magic strings,
 // because `Menu.Item` requires `children` and the table owns the translated
 // label — see `columnSortMenu`.
-export { columnSortMenu, COLUMN_MENU_SORT_KEYS } from './components/TableBase';
-export type { CubeColumnMenuSortKey } from './components/TableBase';
+export {
+  columnSortMenu,
+  COLUMN_MENU_SORT_KEYS,
+} from './components/TableBase/column-menu';
+export type { CubeColumnMenuSortKey } from './components/TableBase/column-menu';
 // Shared table types. The engine itself (`TableBase`) is internal.
 export type {
   CubeTableAlign,
@@ -278,8 +281,8 @@ export type {
   CubeTableTreeProps,
   CubeTableTreeRowState,
   CubeTableRowExpandInfo,
-} from './components/TableBase';
-export type { CubeTableRowRenderProps } from './components/TableBase';
+} from './components/TableBase/types';
+export type { CubeTableRowRenderProps } from './components/TableBase/TableView';
 
 // molecules
 export { StatsCard } from './components/StatsCard/StatsCard';

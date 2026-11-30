@@ -16,8 +16,9 @@ const baselinePath = resolve(root, 'scripts/hooks-baseline.json');
 // The Form surface: the form system, the field components built on it, the
 // field parts they render, and the helpers only they use. A component whose
 // source calls a field hook joins by itself, so a new input needs no edit here.
+// A call, with or without type arguments (`wrapWithField<Props>(`).
 const FIELD_HOOK_CALL =
-  /\b(?:useFieldProps|useFormProps|wrapWithField|withFieldChrome)\(/;
+  /\b(?:useFieldProps|useFormProps|wrapWithField|withFieldChrome)(?:<[^()]*>)?\(/;
 const FIELD_PARTS = [
   'ColorPanel',
   'ColorSwatch',
