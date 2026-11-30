@@ -1016,12 +1016,17 @@ describe('Layout overlay panel focus', () => {
     'stays open on the Escape that cancels an IME composition, and keeps it (%s)',
     async (_, init) => {
       const onOpenChange = vi.fn();
+      const onDialogOpenChange = vi.fn();
       const onAncestorKeyDown = vi.fn();
 
       renderWithRoot(
         <div onKeyDown={(e) => onAncestorKeyDown(e.key)}>
           <OverlayLayout onOpenChange={onOpenChange}>
-            <DialogTrigger defaultOpen type="modal">
+            <DialogTrigger
+              defaultOpen
+              type="modal"
+              onOpenChange={onDialogOpenChange}
+            >
               <Button>Open dialog</Button>
               <Dialog aria-label="Details">
                 <input aria-label="Dialog field" />
@@ -1048,7 +1053,7 @@ describe('Layout overlay panel focus', () => {
 
       expect(onOpenChange).not.toHaveBeenCalled();
       expect(onAncestorKeyDown).not.toHaveBeenCalled();
-      expect(screen.getByLabelText('Dialog field')).toBeInTheDocument();
+      expect(onDialogOpenChange).not.toHaveBeenCalled();
     },
   );
 
