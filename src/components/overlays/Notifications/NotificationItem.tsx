@@ -3,8 +3,8 @@ import { Key, KeyboardEvent } from 'react';
 
 import { useEvent } from '../../../_internal/hooks/use-event';
 
-import { getAriaLive, getAriaRole } from './live-region';
 import { NotificationCard } from './NotificationCard';
+import { useLiveRegion } from './use-live-region';
 
 import type { DismissReason, InternalNotification } from './types';
 
@@ -13,22 +13,15 @@ import type { DismissReason, InternalNotification } from './types';
 /**
  * Wrapper element for overlay notification items.
  *
- * Accessibility attributes are set as static defaults:
- * - `tabIndex={0}`: Makes the notification focusable via keyboard, allowing
- *   users to Tab to it and press Escape to dismiss.
- * - `aria-atomic="true"`: Ensures screen readers announce the entire notification
- *   when content changes (not just the diff).
- * - `aria-relevant="additions text"`: Announces when new content is added or
- *   text changes, but not when elements are removed (e.g., during exit animation).
+ * `tabIndex={0}` makes the notification focusable via keyboard, allowing users
+ * to Tab to it and press Escape to dismiss.
  *
- * The `role` and `aria-live` are set dynamically per-instance based on theme
- * (see `getAriaRole` and `getAriaLive` in `live-region.ts`).
+ * The live region itself (role, `aria-live`, `aria-atomic` and the first-frame
+ * `aria-hidden`) comes from `useLiveRegion`, per theme.
  */
 const NotificationItemWrapper = tasty({
   as: 'div',
   tabIndex: 0,
-  'aria-atomic': 'true',
-  'aria-relevant': 'additions text',
   styles: {
     outline: {
       '': 'none',
@@ -61,6 +54,7 @@ export function NotificationItem({
   } = notification;
 
   const notificationId = id ?? internalId;
+  const liveRegionProps = useLiveRegion(theme);
 
   const handleKeyDown = useEvent((e: KeyboardEvent) => {
     if (e.key === 'Escape' && isDismissable) {
@@ -70,11 +64,7 @@ export function NotificationItem({
   });
 
   return (
-    <NotificationItemWrapper
-      role={getAriaRole(theme)}
-      aria-live={getAriaLive(theme)}
-      onKeyDown={handleKeyDown}
-    >
+    <NotificationItemWrapper {...liveRegionProps} onKeyDown={handleKeyDown}>
       <NotificationCard
         qa="Notification"
         theme={theme}

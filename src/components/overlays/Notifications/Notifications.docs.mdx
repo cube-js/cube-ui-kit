@@ -340,7 +340,6 @@ Collapse is disabled when notifications are present, since notifications require
 - `success`, `note` themes: `role="status"`, `aria-live="polite"`
 - `danger`, `warning` themes: `role="alert"`, `aria-live="assertive"`
 - All live regions use `aria-atomic="true"` for full content announcement on updates
-- `aria-relevant="additions text"` announces new items and text changes
 - `PersistentNotificationsList` uses `role="log"` and `aria-label="Notifications"`
 
 ### Keyboard Navigation
@@ -352,7 +351,9 @@ Collapse is disabled when notifications are present, since notifications require
 ### Screen Reader Support
 
 - Notifications do not steal focus on arrival
-- Screen reader announcement is handled by `aria-live` regions
+- An overlay notification is announced when it appears, through its live region. Its actions are read with it
+- A shown notification is `aria-hidden` for its first frame, so its content appears in the live region instead of arriving with it, which NVDA would not announce. A role query for a new notification's content or actions waits for that frame (`findByRole`)
+- `NotificationItem` is a live region wherever it renders, so one rendered on its own, as in the preview above, is announced too. For a static preview that announces nothing, render `NotificationCard`
 
 ### Timer Behavior
 
