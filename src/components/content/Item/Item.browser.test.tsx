@@ -308,35 +308,60 @@ describe('Item auto tooltip', () => {
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
 
-    it('stays closed when the press itself cuts the label off', async () => {
-      // A press focuses the button, and React Aria keeps a pressed trigger's
-      // tooltip closed until the pointer comes back.
-      function LoadingButton() {
-        const [isLoading, setIsLoading] = useState(false);
+    /**
+     * React Aria keeps a pressed trigger's tooltip closed until the pointer
+     * comes back. A disabled button also drops its focus, as `SubmitButton`
+     * does while it submits, so focus can't tell that a press happened.
+     */
+    it.each([
+      ['keeps its focus', false],
+      ['disables itself', true],
+    ])(
+      'stays closed when a press cuts the label off, and the button %s',
+      async (_, disablesItself) => {
+        function LoadingButton() {
+          const [isLoading, setIsLoading] = useState(false);
 
-        return (
-          <Button
-            qa="Row"
-            isLoading={isLoading}
-            styles={{ width: '100%' }}
-            onPress={() => setIsLoading(true)}
-          >
+          return (
+            <Button
+              qa="Row"
+              isLoading={isLoading}
+              isDisabled={disablesItself && isLoading}
+              styles={{ width: '100%' }}
+              onPress={() => setIsLoading(true)}
+            >
+              {LABEL}
+            </Button>
+          );
+        }
+
+        await renderInFittedBox(<LoadingButton />);
+        expect(isLabelCut()).toBe(false);
+
+        await restPointerOnRow();
+        await userEvent.click(screen.getByTestId('Row'), {
+          position: { x: 10, y: 10 },
+        });
+
+        await waitFor(() => expect(isLabelCut()).toBe(true));
+        await act(() => new Promise((done) => setTimeout(done, 600)));
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      },
+    );
+
+    it('opens for a menu item, which takes focus on hover', async () => {
+      const box = await renderInFittedBox(
+        <Menu aria-label="Reports">
+          <Menu.Item key="revenue" qa="Row">
             {LABEL}
-          </Button>
-        );
-      }
-
-      await renderInFittedBox(<LoadingButton />);
-      expect(isLabelCut()).toBe(false);
+          </Menu.Item>
+        </Menu>,
+      );
 
       await restPointerOnRow();
-      await userEvent.click(screen.getByTestId('Row'), {
-        position: { x: 10, y: 10 },
-      });
+      box.style.width = '80px';
 
-      await waitFor(() => expect(isLabelCut()).toBe(true));
-      await act(() => new Promise((done) => setTimeout(done, 600)));
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      await expectTooltip(LABEL);
     });
 
     /**

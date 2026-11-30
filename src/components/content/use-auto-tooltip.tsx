@@ -15,6 +15,7 @@ import { Placement, PositionProps, useIsSSR } from 'react-aria';
 import { flushSync } from 'react-dom';
 
 import { useLayoutEffect } from '../../utils/react/use-layout-effect';
+import { trackPresses } from '../overlays/Tooltip/last-press';
 import { CubeTooltipProps } from '../overlays/Tooltip/Tooltip';
 import {
   createProviderTooltip,
@@ -478,6 +479,9 @@ export function useAutoTooltip({
       // measured changes without a node re-attaching — the description stops
       // being a string, say, while the label stays.
       scheduleOverflowCheck();
+      // Before any press here: a layer that later mounts under the pointer
+      // must know whether that pointer pressed this element (`openUnderPointer`).
+      trackPresses(measuredRef.current.label?.ownerDocument ?? document);
 
       return;
     }
