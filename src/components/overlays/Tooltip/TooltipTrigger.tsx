@@ -1,5 +1,9 @@
 import { FocusableProvider } from '@react-aria/focus';
 import {
+  getInteractionModality,
+  getPointerType,
+} from '@react-aria/interactions';
+import {
   Children,
   ContextType,
   createContext,
@@ -252,6 +256,30 @@ export interface TooltipTriggerBinding {
    * mounts nothing until the tooltip first opens.
    */
   renderTooltip: (placement?: Placement) => ReactNode;
+  /**
+   * Opens the tooltip, after the usual delay, when the user is hovering the
+   * trigger already, and closes it when that pointer leaves. React Aria's hover
+   * starts on `pointerenter`, so a tooltip that turns on under a resting
+   * pointer would otherwise wait for it to leave and come back. Returns the
+   * cleanup, or nothing when there is nothing to open.
+   */
+  openUnderPointer: () => (() => void) | undefined;
+}
+
+/**
+ * Whether the user is hovering the element. As React Aria's own hover, only
+ * while the last interaction was a pointer one: a pointer left resting while
+ * the user types or tabs is not a hover, and a tooltip it opened would take
+ * their next `Escape`. A tap leaves `:hover` on the element, and React Aria
+ * shows no hover tooltip for touch, so a touch pointer never counts, on a
+ * touchscreen laptop either.
+ */
+function isUnderHoveringPointer(element: HTMLElement): boolean {
+  return (
+    getInteractionModality() === 'pointer' &&
+    getPointerType() !== 'touch' &&
+    element.matches(':hover')
+  );
 }
 
 /**
@@ -387,7 +415,50 @@ export function useTooltipTriggerBinding(
     );
   };
 
-  return { triggerProps, triggerRef: tooltipTriggerRef, renderTooltip };
+  const openUnderPointer = () => {
+    const trigger = tooltipTriggerRef.current;
+
+    if (
+      !trigger ||
+      isTooltipDisabled ||
+      triggerAction === 'focus' ||
+      !isUnderHoveringPointer(trigger)
+    ) {
+      return undefined;
+    }
+
+    // React Aria's hover never started, so its leave would not close it: the
+    // leave is caught here. On `pointerout` at the trigger, not
+    // `pointerleave`: React handles the next element's `pointerenter`, from
+    // that same `pointerout`, at its root, after this listener. React Stately
+    // keeps one pending open for all tooltips, so a later close would cancel
+    // the one the next element's hover had just scheduled.
+    let isPointerOn = true;
+    const onPointerOut = (event: PointerEvent) => {
+      if (trigger.contains(event.relatedTarget as Node | null)) return;
+
+      isPointerOn = false;
+      trigger.removeEventListener('pointerout', onPointerOut);
+      state.close();
+    };
+
+    state.open();
+    trigger.addEventListener('pointerout', onPointerOut);
+
+    return () => {
+      trigger.removeEventListener('pointerout', onPointerOut);
+      // Gone under the pointer before the delay ran out: the pending open
+      // would still warm every tooltip on the page up.
+      if (isPointerOn) state.close(true);
+    };
+  };
+
+  return {
+    triggerProps,
+    triggerRef: tooltipTriggerRef,
+    renderTooltip,
+    openUnderPointer,
+  };
 }
 
 /**

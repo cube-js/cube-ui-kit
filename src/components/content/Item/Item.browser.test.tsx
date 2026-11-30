@@ -1,7 +1,10 @@
+import { ReactNode, useState } from 'react';
 import { userEvent } from 'vitest/browser';
 
 import { act, renderWithRoot, screen, waitFor } from '../../../test';
 import { centerOf, tapAt, useTouchEmulation } from '../../../test/touch';
+import { Button } from '../../actions/Button/Button';
+import { ItemButton } from '../../actions/ItemButton/ItemButton';
 import { Menu } from '../../actions/Menu/Menu';
 import { MenuTrigger } from '../../actions/Menu/MenuTrigger';
 import { Text } from '../Text';
@@ -182,6 +185,250 @@ describe('Item auto tooltip', () => {
     const tooltip = await hoverRow(LONG_NAME, 'Admin');
 
     expect(tooltip.textContent).toBe(LONG_NAME);
+  });
+
+  /**
+   * A label can become cut off while the pointer already rests on the row: a
+   * hover-revealed action narrows it, or a drawer opening on hover widens the
+   * row's container. The tooltip mounts only then, after React Aria's
+   * `pointerenter` has come and gone, and a container narrowing under the
+   * pointer left it closed until the pointer left and came back (CUB-8817).
+   * Revealed actions already opened it in Chromium; that case is covered too.
+   */
+  describe('when the label gets cut off under a resting pointer', () => {
+    const LABEL = 'Quarterly revenue by region';
+
+    /** A box sized to the row at rest, so the label just fits until it shrinks. */
+    async function renderInFittedBox(row: ReactNode, after?: ReactNode) {
+      await act(async () => {
+        renderWithRoot(
+          <>
+            <div data-qa="Box" style={{ display: 'inline-block' }}>
+              {row}
+            </div>
+            {after}
+          </>,
+        );
+      });
+
+      const box = screen.getByTestId('Box');
+
+      box.style.width = `${box.getBoundingClientRect().width}px`;
+
+      return box;
+    }
+
+    /**
+     * Rests the pointer near the row's start, where the row still is once its
+     * box narrows to 80px. At the row's centre the narrowed row would move out
+     * from under the pointer.
+     */
+    async function restPointerOnRow() {
+      // React Aria ignores a hover until a pointer move sets the modality.
+      await userEvent.hover(document.body);
+      await userEvent.hover(screen.getByTestId('Row'), {
+        position: { x: 10, y: 10 },
+      });
+    }
+
+    async function expectTooltip(text: string) {
+      await waitFor(
+        () =>
+          expect(
+            screen.getAllByRole('tooltip').map((tip) => tip.textContent),
+          ).toContain(text),
+        { timeout: 3000 },
+      );
+    }
+
+    function isLabelCut() {
+      const label = screen
+        .getByTestId('Row')
+        .querySelector<HTMLElement>('[data-element="Label"]')!;
+
+      return label.scrollWidth > label.clientWidth;
+    }
+
+    it('opens when hover-revealed actions cut the label off', async () => {
+      await renderInFittedBox(
+        <ItemButton
+          qa="Row"
+          autoHideActions
+          actions={<ItemButton.Action aria-label="Pin" />}
+        >
+          {LABEL}
+        </ItemButton>,
+      );
+      expect(isLabelCut()).toBe(false);
+
+      await userEvent.hover(document.body);
+      await userEvent.hover(screen.getByTestId('Row'));
+
+      await waitFor(() => expect(isLabelCut()).toBe(true));
+      expect(
+        await screen.findByRole('tooltip', {}, { timeout: 3000 }),
+      ).toHaveTextContent(LABEL);
+    });
+
+    it('opens when the container narrows while hovered, and closes on leave', async () => {
+      const box = await renderInFittedBox(<Item qa="Row">{LABEL}</Item>);
+
+      await restPointerOnRow();
+      // Hovering a label that fits shows nothing.
+      await act(() => new Promise((done) => setTimeout(done, 400)));
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+      box.style.width = '80px';
+
+      await expectTooltip(LABEL);
+      expect(screen.getByTestId('Row').matches(':hover')).toBe(true);
+
+      await userEvent.hover(document.body);
+
+      await waitFor(
+        () => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
+        { timeout: 3000 },
+      );
+    });
+
+    it('stays closed when the label gets cut off while the user types', async () => {
+      const box = await renderInFittedBox(<Item qa="Row">{LABEL}</Item>);
+
+      await restPointerOnRow();
+      // The pointer rests on the row, but the user has moved on to the
+      // keyboard: React Aria no longer counts it as a hover, and a tooltip
+      // opened now would take their next Escape.
+      await userEvent.keyboard('a');
+
+      box.style.width = '80px';
+
+      await waitFor(() => expect(isLabelCut()).toBe(true));
+      await act(() => new Promise((done) => setTimeout(done, 600)));
+      expect(screen.getByTestId('Row').matches(':hover')).toBe(true);
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    /**
+     * React Aria keeps a pressed trigger's tooltip closed until the pointer
+     * comes back. A disabled button also drops its focus, as `SubmitButton`
+     * does while it submits, so focus can't tell that a press happened.
+     */
+    it.each([
+      ['keeps its focus', false],
+      ['disables itself', true],
+    ])(
+      'stays closed when a press cuts the label off, and the button %s',
+      async (_, disablesItself) => {
+        function LoadingButton() {
+          const [isLoading, setIsLoading] = useState(false);
+
+          return (
+            <Button
+              qa="Row"
+              isLoading={isLoading}
+              isDisabled={disablesItself && isLoading}
+              styles={{ width: '100%' }}
+              onPress={() => setIsLoading(true)}
+            >
+              {LABEL}
+            </Button>
+          );
+        }
+
+        await renderInFittedBox(<LoadingButton />);
+        expect(isLabelCut()).toBe(false);
+
+        await restPointerOnRow();
+        await userEvent.click(screen.getByTestId('Row'), {
+          position: { x: 10, y: 10 },
+        });
+
+        await waitFor(() => expect(isLabelCut()).toBe(true));
+        await act(() => new Promise((done) => setTimeout(done, 600)));
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      },
+    );
+
+    it('opens again once the pointer that pressed the row has left and come back', async () => {
+      const box = await renderInFittedBox(<Item qa="Row">{LABEL}</Item>);
+
+      await restPointerOnRow();
+      await userEvent.click(screen.getByTestId('Row'), {
+        position: { x: 10, y: 10 },
+      });
+      // Leaving ends the press, as it does for React Aria's own hover.
+      await userEvent.hover(document.body);
+      await restPointerOnRow();
+      box.style.width = '80px';
+
+      await expectTooltip(LABEL);
+    });
+
+    it('opens for a menu item, which takes focus on hover', async () => {
+      const box = await renderInFittedBox(
+        <Menu aria-label="Reports">
+          <Menu.Item key="revenue" qa="Row">
+            {LABEL}
+          </Menu.Item>
+        </Menu>,
+      );
+
+      await restPointerOnRow();
+      box.style.width = '80px';
+
+      await expectTooltip(LABEL);
+    });
+
+    /**
+     * React Stately keeps one pending open for every tooltip. Closing the row's
+     * tooltip after the pointer had reached the next row cancelled the open
+     * that row's hover had just scheduled.
+     */
+    describe("still opens the next row's tooltip", () => {
+      const NEXT = 'Monthly active users by plan';
+
+      async function renderTwoRows() {
+        const box = await renderInFittedBox(
+          <Item qa="Row">{LABEL}</Item>,
+          <Item qa="Next" styles={{ width: '10x' }}>
+            {NEXT}
+          </Item>,
+        );
+
+        await restPointerOnRow();
+        box.style.width = '80px';
+      }
+
+      it('when the pointer moves on before the first one opened', async () => {
+        await renderTwoRows();
+        await waitFor(() => expect(isLabelCut()).toBe(true));
+        // Two frames: the layer mounts once the resize has been measured.
+        await act(
+          () =>
+            new Promise((done) =>
+              requestAnimationFrame(() => requestAnimationFrame(done)),
+            ),
+        );
+
+        await userEvent.hover(screen.getByTestId('Next'));
+
+        await expectTooltip(NEXT);
+      });
+
+      it('when a click closed the first one', async () => {
+        await renderTwoRows();
+        await expectTooltip(LABEL);
+        await userEvent.click(screen.getByTestId('Row'), {
+          position: { x: 10, y: 10 },
+        });
+        // Past the cooldown, so the next row waits for its delay again.
+        await act(() => new Promise((done) => setTimeout(done, 1000)));
+
+        await userEvent.hover(screen.getByTestId('Next'));
+
+        await expectTooltip(NEXT);
+      });
+    });
   });
 
   it('shows both when both are cut off, the description as secondary text', async () => {
