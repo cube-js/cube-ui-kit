@@ -30,7 +30,7 @@ import { mergeProps } from '../../utils/merge-props';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { extractStyles } from '../../utils/styles';
 import { ItemAction } from '../ItemAction/ItemAction';
-import { useTinyScrollbar } from '../Layout/hooks/use-tiny-scrollbar';
+import { useTinyScrollbar } from '../Layout/use-tiny-scrollbar';
 
 import { useBoardDragActive } from './BoardDragActiveProvider';
 import { DraggableTabList } from './DraggableTabList';

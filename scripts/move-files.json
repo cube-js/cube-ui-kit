@@ -225,7 +225,7 @@
   "src/components/content/Layout/LayoutResizeHandle.browser.test.tsx": "src/components/Layout/LayoutResizeHandle.browser.test.tsx",
   "src/components/content/Layout/LayoutResizeHandle.tsx": "src/components/Layout/LayoutResizeHandle.tsx",
   "src/components/content/Layout/LayoutToolbar.tsx": "src/components/Layout/LayoutToolbar.tsx",
-  "src/components/content/Layout/hooks/use-tiny-scrollbar.ts": "src/components/Layout/hooks/use-tiny-scrollbar.ts",
+  "src/components/content/Layout/hooks/use-tiny-scrollbar.ts": "src/components/Layout/use-tiny-scrollbar.ts",
   "src/components/content/Layout/hooks/useTinyScrollbar.ts": "src/components/content/Layout/hooks/use-tiny-scrollbar.ts",
   "src/components/content/Layout/index.ts": "src/components/Layout/index.ts",
   "src/components/content/Layout/index.tsx": "src/components/content/Layout/index.ts",

@@ -16,7 +16,7 @@ import { useWarn } from '../../hooks/use-warn';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { extractStyles } from '../../utils/styles';
 import { ItemButton } from '../ItemButton/ItemButton';
-import { useTinyScrollbar } from '../Layout/hooks/use-tiny-scrollbar';
+import { useTinyScrollbar } from '../Layout/use-tiny-scrollbar';
 import {
   followTabInStrip,
   scrollTabIntoStrip,

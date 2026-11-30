@@ -26,10 +26,10 @@ import { useI18n } from '../../i18n/use-i18n';
 import { filterComponentBaseProps } from '../../utils/component-base-props';
 import { extractStyles, mergeStyleLayers } from '../../utils/styles';
 
-import { useTinyScrollbar } from './hooks/use-tiny-scrollbar';
 import { ScrollbarType } from './LayoutContent';
 import { LayoutContextReset } from './LayoutContext';
 import { LayoutResizeHandle } from './LayoutResizeHandle';
+import { useTinyScrollbar } from './use-tiny-scrollbar';
 import { clampSize } from './utils';
 
 import type { ComponentBaseProps } from '../../utils/component-base-props';

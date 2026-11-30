@@ -43,7 +43,6 @@ The CommandMenu component is a searchable menu interface that combines the funct
 
 ### Integration Files
 7. **Update src/index.ts** - Export new components
-8. **Update src/index.ts** - Export new components
 
 ## Implementation Approach
 

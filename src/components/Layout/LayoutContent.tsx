@@ -19,8 +19,8 @@ import { useCombinedRefs } from '../../hooks/use-combined-refs';
 import { filterComponentBaseProps } from '../../utils/component-base-props';
 import { extractStyles } from '../../utils/styles';
 
-import { useTinyScrollbar } from './hooks/use-tiny-scrollbar';
 import { LayoutContextReset } from './LayoutContext';
+import { useTinyScrollbar } from './use-tiny-scrollbar';
 
 import type { ComponentBaseProps } from '../../utils/component-base-props';
 

@@ -23,7 +23,7 @@ Code that no one component owns goes in a folder by kind, even when only one com
 
 - `src/hooks/`: hooks (`use-overlay-position.ts`, `use-timer/`).
 - `src/utils/`: helpers (`field-layout.ts`, `wrap-with-field.tsx`).
-- `src/providers/`: contexts and providers, with the hooks, helpers and types only they use (`EventBusProvider.ts`, `use-navigation.ts`).
+- `src/providers/`: contexts and providers, with the hooks, helpers and types that belong to them (`EventBusProvider.ts`, `use-navigation.ts`).
 - `src/themes/`: theme data (`item-themes.ts`).
 - `src/types/`: shared types (`form.ts`, `props.ts`).
 - `src/stories/`: the guides (`Usage.docs.mdx`), the stories that go with them (`SimpleLayout.stories.jsx`, `Styles.stories.tsx`) and the helpers stories share (`form-field-args.ts`). A component's stories sit beside it.

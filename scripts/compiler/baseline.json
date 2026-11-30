@@ -725,7 +725,7 @@
     "diagnostics": {},
     "optOuts": 0
   },
-  "src/components/Layout/hooks/use-tiny-scrollbar.ts": {
+  "src/components/Layout/use-tiny-scrollbar.ts": {
     "compiled": 1,
     "diagnostics": {},
     "optOuts": 0
