@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { ReactElement, ReactNode, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { startScreenReader } from '../../../test/screen-reader';
 import { Button } from '../../actions/Button/Button';
 import { Root } from '../../Root';
 
@@ -288,7 +289,7 @@ describe('NotificationItem', () => {
     expect(container.querySelector('[role="status"]')).toBeInTheDocument();
   });
 
-  it('should have aria-atomic and aria-relevant attributes', () => {
+  it('should have aria-atomic', () => {
     const { container } = render(
       <NotificationItem
         notification={mockNotification({ theme: 'success' })}
@@ -296,9 +297,22 @@ describe('NotificationItem', () => {
       />,
     );
 
-    const liveRegion = container.querySelector('[aria-atomic="true"]');
-    expect(liveRegion).toBeInTheDocument();
-    expect(liveRegion).toHaveAttribute('aria-relevant', 'additions text');
+    expect(container.querySelector('[aria-atomic="true"]')).toBeInTheDocument();
+  });
+
+  // The virtual screen reader speaks on any change in an atomic region, so
+  // this pins what a real one needs: content that appears in the region.
+  it('shows its content to assistive technology one frame after it appears', async () => {
+    const { container } = render(
+      <NotificationItem
+        notification={mockNotification({ theme: 'success' })}
+        onDismiss={() => {}}
+      />,
+    );
+
+    const liveRegion = container.querySelector('[role="status"]');
+    expect(liveRegion).toHaveAttribute('aria-hidden', 'true');
+    await waitFor(() => expect(liveRegion).not.toHaveAttribute('aria-hidden'));
   });
 
   it('should be focusable with tabIndex 0', () => {
@@ -1794,4 +1808,52 @@ describe('OverlayContainer', () => {
       expect(queryByText(/^Toast \d+$/)).not.toBeInTheDocument();
     },
   );
+});
+
+describe('Notifications for screen readers', () => {
+  function Notifier() {
+    const { notify } = useNotifications();
+
+    return (
+      <>
+        <Button
+          onPress={() =>
+            notify({
+              theme: 'danger',
+              title: 'Deploy failed',
+              description: 'Build 42 stopped',
+            })
+          }
+        >
+          Fail
+        </Button>
+        <Button
+          onPress={() => notify({ theme: 'success', title: 'Deploy finished' })}
+        >
+          Succeed
+        </Button>
+      </>
+    );
+  }
+
+  // A notification is inserted into the page, so it is announced only when
+  // its content appears after its live region does.
+  it('announces a danger notification assertively and a success one politely', async () => {
+    const { getByRole } = renderWithOverlay(<Notifier />);
+    const reader = await startScreenReader();
+
+    await userEvent.click(getByRole('button', { name: 'Fail' }));
+    await waitFor(async () =>
+      expect(await reader.spokenPhraseLog()).toContainEqual(
+        expect.stringMatching(/^assertive: Deploy failed/),
+      ),
+    );
+
+    await userEvent.click(getByRole('button', { name: 'Succeed' }));
+    await waitFor(async () =>
+      expect(await reader.spokenPhraseLog()).toContainEqual(
+        expect.stringMatching(/^polite: Deploy finished/),
+      ),
+    );
+  });
 });

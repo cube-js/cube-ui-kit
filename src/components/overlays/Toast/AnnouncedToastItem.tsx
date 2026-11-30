@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react';
-
-import { getAriaLive, getAriaRole } from '../Notifications/live-region';
+import { useLiveRegion } from '../Notifications/use-live-region';
 
 import { ToastItem, ToastItemProps } from './ToastItem';
 
@@ -10,25 +8,7 @@ import { ToastItem, ToastItemProps } from './ToastItem';
  * announces nothing.
  */
 export function AnnouncedToastItem(props: ToastItemProps) {
-  // A screen reader announces content that appears in a live region; NVDA stays
-  // silent for a region inserted with its content. React Aria's toast reveals in
-  // a layout effect; a synchronous setState there fails `diagnostics:hooks`, so
-  // this one waits for the next animation frame.
-  const [isRevealed, setIsRevealed] = useState(false);
+  const liveRegionProps = useLiveRegion(props.theme);
 
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setIsRevealed(true));
-
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  return (
-    <ToastItem
-      role={getAriaRole(props.theme)}
-      aria-live={getAriaLive(props.theme)}
-      aria-atomic="true"
-      aria-hidden={isRevealed ? undefined : true}
-      {...props}
-    />
-  );
+  return <ToastItem {...liveRegionProps} {...props} />;
 }
