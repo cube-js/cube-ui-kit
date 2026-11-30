@@ -1605,23 +1605,51 @@ describe('<FilterListBox />', () => {
         );
 
         const searchInput = getByPlaceholderText('Search...');
-
-        // The marked text of a composition that matches no option, so the
-        // custom value is the focused option.
-        await act(async () => {
-          await userEvent.type(searchInput, 's w ch');
-        });
-
-        expect(getActiveDescendant(searchInput)).toHaveTextContent('s w ch');
-
-        for (const key of ['Enter', 'ArrowDown', 'End', 'Escape']) {
+        const focused = () => getActiveDescendant(searchInput)?.textContent;
+        const compose = (key: string) =>
           fireEvent.keyDown(searchInput, { key, ...init });
+        const search = async (text: string) => {
+          await act(async () => {
+            await userEvent.clear(searchInput);
+            if (text) await userEvent.type(searchInput, text);
+          });
+        };
+
+        // Each key is checked on its own, from a state where it would act.
+        // Marked text that matches no option: Enter would add the focused
+        // custom value.
+        await search('s w ch');
+        expect(focused()).toBe('s w ch');
+        compose('Enter');
+        expect(onSelectionChange).not.toHaveBeenCalled();
+
+        // Marked text that matches several options: these keys would move
+        // the focus down from the first option.
+        await search('e');
+        expect(focused()).toBe('Apple');
+
+        for (const key of ['ArrowDown', 'End', 'PageDown']) {
+          compose(key);
+          expect(focused(), key).toBe('Apple');
         }
 
-        expect(onSelectionChange).not.toHaveBeenCalled();
+        // A plain End focuses the last option, which these would move up from.
+        fireEvent.keyDown(searchInput, { key: 'End' });
+        const last = focused();
+        expect(last).not.toBe('Apple');
+
+        for (const key of ['ArrowUp', 'Home', 'PageUp']) {
+          compose(key);
+          expect(focused(), key).toBe(last);
+        }
+
+        // Escape would clear the search, and on an empty one, where an
+        // Escape that cancels a composition leaves it, close the list.
+        compose('Escape');
+        expect(searchInput).toHaveValue('e');
+        await search('');
+        compose('Escape');
         expect(onEscape).not.toHaveBeenCalled();
-        expect(searchInput).toHaveValue('s w ch');
-        expect(getActiveDescendant(searchInput)).toHaveTextContent('s w ch');
       },
     );
 
