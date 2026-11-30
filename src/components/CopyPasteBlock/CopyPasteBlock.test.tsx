@@ -7,7 +7,7 @@ import { renderWithRoot } from '../../test/render';
 import { CopyPasteBlock } from './CopyPasteBlock';
 
 vi.mock('clipboard-copy', () => ({ default: vi.fn() }));
-vi.mock('../../../_internal/hooks/use-warn');
+vi.mock('../../hooks/use-warn');
 
 // The error `clipboard-copy` throws when the browser refuses the write.
 const refused = new DOMException(
