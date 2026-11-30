@@ -71,6 +71,41 @@ describe('modern DialogForm in Chromium', () => {
     },
   );
 
+  it.each([true, false])(
+    'shows the final values until the exit ends, then reopens clean (hideOnClose=%s)',
+    async (hideOnClose) => {
+      const form = createFormController<DialogValues>({
+        defaultValues: { profile: { name: 'Initial' } },
+      });
+      renderWithRoot(<DialogFixture form={form} hideOnClose={hideOnClose} />);
+      const input = await screen.findByRole<HTMLInputElement>('textbox', {
+        name: 'Name',
+      });
+      await userEvent.clear(input);
+      await userEvent.type(input, 'Edited');
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      // Sampled every frame of the exit: the closing form never shows its
+      // defaults. Real animation frames, which jsdom does not have.
+      const seen = new Set<string>();
+      let frames = 0;
+      while (input.isConnected && input.checkVisibility() && frames++ < 120) {
+        seen.add(input.value);
+        await new Promise((done) => requestAnimationFrame(done));
+      }
+      expect(frames).toBeLessThan(120);
+      expect([...seen]).toEqual(['Edited']);
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+      expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue(
+        'Initial',
+      );
+    },
+  );
+
   it('submits with Enter, closes, and restores focus', async () => {
     const save = vi.fn();
     const form = createFormController<DialogValues>({

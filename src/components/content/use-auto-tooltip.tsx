@@ -15,6 +15,7 @@ import { Placement, PositionProps, useIsSSR } from 'react-aria';
 import { flushSync } from 'react-dom';
 
 import { useLayoutEffect } from '../../utils/react/use-layout-effect';
+import { isLastPressIn, trackPresses } from '../overlays/Tooltip/last-press';
 import { CubeTooltipProps } from '../overlays/Tooltip/Tooltip';
 import {
   createProviderTooltip,
@@ -109,6 +110,12 @@ interface AutoTooltipLayerProps {
   /** Where the layer publishes its trigger handlers for the forwarders. */
   handlersRef: RefObject<TriggerHandlers | null>;
   onDescribedByChange: (id: string | undefined) => void;
+  /**
+   * The layer exists because the text got cut off, so it may open on mount
+   * (`openUnderPointer`). A tooltip a prop turned on waits for the pointer's
+   * next arrival.
+   */
+  isAutoTooltip: boolean;
 }
 
 /**
@@ -124,13 +131,28 @@ function AutoTooltipLayer({
   placement,
   handlersRef,
   onDescribedByChange,
+  isAutoTooltip,
 }: AutoTooltipLayerProps) {
   const isSSR = useIsSSR();
-  const { triggerProps, renderTooltip } = useTooltipTriggerBinding(
-    options,
-    tooltip,
-  );
+  const { triggerProps, renderTooltip, openUnderPointer } =
+    useTooltipTriggerBinding(options, tooltip);
   const describedBy = triggerProps['aria-describedby'];
+
+  // The text can get cut off under the user's resting pointer, such as a
+  // drawer opening on hover; that hover never reached this layer (CUB-8817).
+  // Not after a press on it, though: React Aria keeps a pressed trigger's
+  // tooltip closed until the pointer comes back, and a press can cut the text
+  // itself (a button turning to its loading state). `useAutoTooltip` records
+  // presses before any can land here.
+  const openOnMount = useEffectEvent(() => {
+    const trigger = options.targetRef.current;
+
+    if (!isAutoTooltip || !trigger || isLastPressIn(trigger)) return undefined;
+
+    return openUnderPointer();
+  });
+
+  useEffect(() => openOnMount(), []);
 
   // Events reach the element only after a commit, so publishing the handlers
   // here is never late.
@@ -465,6 +487,13 @@ export function useAutoTooltip({
       // measured changes without a node re-attaching — the description stops
       // being a string, say, while the label stays.
       scheduleOverflowCheck();
+      // Before any press here: a layer that later mounts under the pointer
+      // must know whether that pointer pressed this element.
+      const { label, description } = measuredRef.current;
+
+      trackPresses(
+        label?.ownerDocument ?? description?.ownerDocument ?? document,
+      );
 
       return;
     }
@@ -645,6 +674,7 @@ export function useAutoTooltip({
           placement={placement ?? defaultTooltipPlacement}
           handlersRef={handlersRef}
           onDescribedByChange={updateDescribedBy}
+          isAutoTooltip={isAutoTooltipEnabled}
         />
       </>
     );
