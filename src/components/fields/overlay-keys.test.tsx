@@ -136,7 +136,7 @@ async function renderInDialog(field: ReactElement<any>) {
   renderWithRoot(
     <DialogTrigger type="modal" onOpenChange={onOpenChange}>
       <Button>Edit</Button>
-      <Dialog>
+      <Dialog aria-label="Edit">
         <Content>
           {field}
           <Button>Next</Button>
@@ -151,7 +151,7 @@ async function renderInDialog(field: ReactElement<any>) {
   return onOpenChange;
 }
 
-describe.each(FIELDS)('%s in a modal dialog', (_, field) => {
+describe.each(FIELDS)('%s in a modal dialog', (name, field) => {
   async function openDialog(prevents: boolean) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (prevents) e.preventDefault();
@@ -171,6 +171,19 @@ describe.each(FIELDS)('%s in a modal dialog', (_, field) => {
   it.each([false, true])(
     'closes on Escape unless the handler prevents it: %s',
     async (prevents) => {
+      if (name === 'NumberInput' && !prevents) {
+        // React Aria's number field commits on blur with `flushSync`, and
+        // jsdom blurs the focused input while React removes the dialog.
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        onTestFinished(() => {
+          expect(error).toHaveBeenCalledWith(
+            expect.stringContaining('flushSync was called from inside'),
+          );
+          error.mockRestore();
+        });
+      }
+
       const { input, onOpenChange } = await openDialog(prevents);
 
       fireEvent.keyDown(input, { key: 'Escape' });

@@ -69,7 +69,7 @@ export function ToggleGroupItem(props: CubeToggleGroupItemProps) {
   useWarn(id == null, {
     key: 'toggle-group-item-key',
     args: [
-      'CubeUIKit: ToggleGroup.Item needs a React `key` (as a direct child of the group) or an `id`, so the group can tell which item is selected.',
+      'ToggleGroup.Item needs a React `key` (as a direct child of the group) or an `id`, so the group can tell which item is selected.',
     ],
   });
 

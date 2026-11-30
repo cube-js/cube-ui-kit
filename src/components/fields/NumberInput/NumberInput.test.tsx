@@ -188,7 +188,7 @@ describe('<NumberInput />', () => {
       renderWithRoot(
         <DialogTrigger type="popover">
           <Button>Settings</Button>
-          <Dialog>
+          <Dialog aria-label="Settings">
             <Content>
               <NumberInput label="Quantity" defaultValue={1} />
             </Content>

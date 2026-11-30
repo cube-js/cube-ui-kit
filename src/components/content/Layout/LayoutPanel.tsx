@@ -961,6 +961,9 @@ function LayoutPanel(
         <Dialog
           {...pickBaseCustomizationProps(otherProps)}
           qa={otherProps.qa}
+          // The panel's name names its dialog, as it names the inline panel.
+          aria-label={otherProps['aria-label']}
+          aria-labelledby={otherProps['aria-labelledby']}
           mods={mods}
           isDismissable={false}
           styles={dialogStyles}

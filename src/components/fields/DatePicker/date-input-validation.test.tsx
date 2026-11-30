@@ -10,18 +10,32 @@ import { TimeInput } from './TimeInput';
 const value = new CalendarDate(2024, 1, 15);
 
 describe('DatePicker family validation chrome', () => {
+  // Named with `aria-label`, not `label`: a label renders the field wrapper,
+  // whose own `data-valid` / `data-invalid` the queries below would find first.
   describe.each([
-    ['DateInput', (props: any) => <DateInput value={value} {...props} />],
-    ['DatePicker', (props: any) => <DatePicker value={value} {...props} />],
+    [
+      'DateInput',
+      (props: any) => <DateInput aria-label="Date" value={value} {...props} />,
+    ],
+    [
+      'DatePicker',
+      (props: any) => <DatePicker aria-label="Date" value={value} {...props} />,
+    ],
     [
       'DateRangePicker',
       (props: any) => (
-        <DateRangePicker value={{ start: value, end: value }} {...props} />
+        <DateRangePicker
+          aria-label="Dates"
+          value={{ start: value, end: value }}
+          {...props}
+        />
       ),
     ],
     [
       'TimeInput',
-      (props: any) => <TimeInput value={new Time(10, 30)} {...props} />,
+      (props: any) => (
+        <TimeInput aria-label="Time" value={new Time(10, 30)} {...props} />
+      ),
     ],
   ])('%s', (_name, render) => {
     it('should show the valid indicator and mod for isValid', () => {

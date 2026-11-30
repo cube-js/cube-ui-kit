@@ -193,7 +193,7 @@ describe('material tooltip', () => {
     renderWithRoot(
       <DialogTrigger defaultOpen onOpenChange={onOpenChange}>
         <Button>Open</Button>
-        <Dialog>
+        <Dialog aria-label="Settings">
           <TooltipProvider isMaterial defaultOpen title="Tip">
             {(triggerProps, ref?: RefObject<HTMLElement>) => (
               <button {...triggerProps} ref={ref as never} type="button">

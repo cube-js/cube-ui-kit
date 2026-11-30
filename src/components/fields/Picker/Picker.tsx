@@ -328,7 +328,7 @@ export const Picker = forwardRef(function Picker<T extends object>(
   useWarn(isCheckable === false && selectionMode === 'single', {
     key: ['picker-checkable-single-mode'],
     args: [
-      'CubeUIKit: isCheckable=false is not recommended in single selection mode as it may confuse users about selection behavior.',
+      'isCheckable=false is not recommended in single selection mode as it may confuse users about selection behavior.',
     ],
   });
 

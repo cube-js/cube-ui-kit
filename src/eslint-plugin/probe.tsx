@@ -2,7 +2,8 @@ import { getCSSTextForNode } from '@tenphi/tasty';
 import { ReactElement } from 'react';
 
 import { canonicalize } from '../probe/canonicalize';
-import { cleanup, renderWithRoot } from '../test';
+import { renderWithRoot } from '../test';
+import { teardown } from '../test/teardown';
 
 import { DefaultValue, PropEntry, SkipReason } from './types';
 
@@ -49,11 +50,12 @@ export function probe(ui: ReactElement): Probe {
       css: canonicalize(getCSSTextForNode(baseElement)),
     };
   } finally {
-    // `cleanup()`, not `unmount()`: unmount tears down the React tree but leaves
-    // RTL's now-empty container div in `document.body`, so the next probe's
-    // `baseElement` markup would differ by that leftover div and every
-    // comparison would be false. `cleanup()` removes the containers as well.
-    cleanup();
+    // `teardown()` runs RTL's `cleanup()`. Not `unmount()`: unmount tears down
+    // the React tree but leaves RTL's now-empty container div in
+    // `document.body`, so the next probe's `baseElement` markup would differ by
+    // that leftover div and every comparison would be false. `cleanup()`
+    // removes the containers as well.
+    teardown();
   }
 }
 

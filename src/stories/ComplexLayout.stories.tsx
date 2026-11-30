@@ -303,6 +303,7 @@ export const DialogModePanel: Story = {
       <Layout border height="400px">
         <Layout.Panel
           mode="dialog"
+          aria-label="Settings"
           side="left"
           size={300}
           isDialogOpen={isOpen}

@@ -60,7 +60,7 @@ describe('inside the color fields', () => {
   it('renders at a fixed size inside the color fields', () => {
     for (const size of ['small', 'medium', 'large'] as const) {
       const { unmount, getAllByTestId } = renderWithRoot(
-        <ColorInput size={size} value="#7a4dbf" />,
+        <ColorInput aria-label="Color" size={size} value="#7a4dbf" />,
       );
 
       expect(getAllByTestId('ColorSwatch')[0]).toHaveAttribute(

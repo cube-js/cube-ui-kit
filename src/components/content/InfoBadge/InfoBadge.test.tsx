@@ -213,6 +213,10 @@ describe('<InfoBadge />', () => {
   ])(
     'still lets the deprecated `label` override the name when %s',
     (_, props) => {
+      // The prop says it is deprecated, once per spec file: nothing else may
+      // warn here, whichever case says it.
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
       renderWithRoot(
         <InfoBadge {...props} label="Region docs" tooltip="Where it runs." />,
       );
@@ -221,6 +225,14 @@ describe('<InfoBadge />', () => {
         'aria-label',
         'Region docs',
       );
+      expect(
+        warn.mock.calls.filter(
+          ([, message]) =>
+            message !==
+            'The "label" property of InfoBadge is deprecated. Use "aria-label" instead.',
+        ),
+      ).toEqual([]);
+      warn.mockRestore();
     },
   );
 
@@ -404,7 +416,7 @@ describe('<InfoBadge />', () => {
       renderWithRoot(
         <DialogTrigger defaultOpen onOpenChange={onDialogOpenChange}>
           <Button>Open</Button>
-          <Dialog>
+          <Dialog aria-label="Token">
             <TextInput label="Scopes" labelTooltip="Space-separated scopes." />
           </Dialog>
         </DialogTrigger>,

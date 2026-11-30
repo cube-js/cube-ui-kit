@@ -1697,6 +1697,7 @@ export const PanelAsTray: StoryObj<typeof Layout.Panel> = {
           {...args}
           side={side}
           mode="dialog"
+          aria-label="Chat"
           isDialogOpen={isOpen}
           onDialogOpenChange={setOpen}
           dialogProps={{

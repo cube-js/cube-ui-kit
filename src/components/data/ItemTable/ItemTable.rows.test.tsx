@@ -237,7 +237,9 @@ describe('ItemTable rowMenu', () => {
         data={ROWS}
         columns={COLUMNS}
         rowContextMenu="context-only"
-        rowMenu={(row) => <Menu.Item key="open">Open {row.name}</Menu.Item>}
+        rowMenu={(row) => (
+          <Menu.Item key="open">{`Open ${row.name}`}</Menu.Item>
+        )}
       />,
     );
 
@@ -284,7 +286,9 @@ describe('ItemTable rowMenu', () => {
         data={ROWS}
         columns={COLUMNS}
         rowContextMenu="context-only"
-        rowMenu={(row) => <Menu.Item key="open">Open {row.name}</Menu.Item>}
+        rowMenu={(row) => (
+          <Menu.Item key="open">{`Open ${row.name}`}</Menu.Item>
+        )}
       />,
     );
 

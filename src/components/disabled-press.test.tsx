@@ -64,7 +64,7 @@ describe('a control pressed while disabled', () => {
     const ui = (isDisabled: boolean) => (
       <DialogTrigger type="popover">
         <Button>Download</Button>
-        <Dialog>
+        <Dialog aria-label="Download">
           <ItemButton qa="Csv" isDisabled={isDisabled} onPress={onPress}>
             CSV
           </ItemButton>

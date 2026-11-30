@@ -1076,7 +1076,7 @@ describe('<FilterPicker />', () => {
         <DialogTrigger isDismissable={false}>
           <Button>Open Dialog</Button>
           {() => (
-            <Dialog qa="OuterDialog" isDismissable={false}>
+            <Dialog qa="OuterDialog" isDismissable={false} aria-label="Fruit">
               <FilterPicker
                 label="Pick a fruit"
                 placeholder="Choose..."
@@ -1197,7 +1197,7 @@ describe('<FilterPicker />', () => {
         <DialogTrigger isDismissable={false}>
           <Button>Open Dialog</Button>
           {() => (
-            <Dialog isDismissable={false}>
+            <Dialog isDismissable={false} aria-label="Fruit">
               <FilterPicker label="Fruit" placeholder="Choose...">
                 {basicItems}
               </FilterPicker>
@@ -1403,7 +1403,7 @@ describe('<FilterPicker />', () => {
           footer={
             <DialogTrigger type="popover" placement="bottom start">
               <Button qa="PopoverTriggerButton">Open Popover</Button>
-              <Dialog qa="NestedPopoverDialog">
+              <Dialog qa="NestedPopoverDialog" aria-label="Nested">
                 <div>Nested content</div>
               </Dialog>
             </DialogTrigger>

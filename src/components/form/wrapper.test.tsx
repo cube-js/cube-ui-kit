@@ -834,7 +834,8 @@ describe('field layout style props', () => {
     render(
       <TextInput
         label="Name"
-        width={{ '': '37x', '@media (w < 1px)': '1x' }}
+        // A modifier, not a media query: jsdom applies no `@media` rule.
+        width={{ '': '37x', invalid: '1x' }}
       />,
     );
 
