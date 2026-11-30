@@ -1,8 +1,8 @@
 import { getCSSTextForNode } from '@tenphi/tasty';
 
-import { Disclosure } from '../components/content/Disclosure/Disclosure';
-import { HueSlider } from '../components/fields/Slider/HueSlider';
-import { Flex } from '../components/layout/Flex';
+import { Disclosure } from '../components/Disclosure/Disclosure';
+import { Flex } from '../components/Flex/Flex';
+import { HueSlider } from '../components/Slider/HueSlider';
 import { renderWithRoot, screen } from '../test';
 
 import { mergeStyleLayers } from './styles';

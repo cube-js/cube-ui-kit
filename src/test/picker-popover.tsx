@@ -1,13 +1,13 @@
 import { parseDate } from '@internationalized/date';
 
-import { ColorInput } from '../components/fields/ColorInput/ColorInput';
-import { ColorPicker } from '../components/fields/ColorPicker/ColorPicker';
-import { DatePicker } from '../components/fields/DatePicker/DatePicker';
-import { DateRangePicker } from '../components/fields/DatePicker/DateRangePicker';
-import { DateRangeSeparatedPicker } from '../components/fields/DatePicker/DateRangeSeparatedPicker';
-import { PeriodPicker } from '../components/fields/DatePicker/PeriodPicker';
-import { FilterPicker } from '../components/fields/FilterPicker/FilterPicker';
-import { Picker } from '../components/fields/Picker/Picker';
+import { ColorInput } from '../components/ColorInput/ColorInput';
+import { ColorPicker } from '../components/ColorPicker/ColorPicker';
+import { DatePicker } from '../components/DatePicker/DatePicker';
+import { DateRangePicker } from '../components/DatePicker/DateRangePicker';
+import { DateRangeSeparatedPicker } from '../components/DatePicker/DateRangeSeparatedPicker';
+import { PeriodPicker } from '../components/DatePicker/PeriodPicker';
+import { FilterPicker } from '../components/FilterPicker/FilterPicker';
+import { Picker } from '../components/Picker/Picker';
 
 const date = parseDate('2026-10-09');
 const range = { start: date, end: date.add({ days: 3 }) };

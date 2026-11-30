@@ -24,11 +24,11 @@
     "Calendar": null
   },
   "docsMap": {
-    "Block": "src/components/Block.docs.mdx",
-    "Content": "src/components/content/Content.docs.mdx",
-    "Paragraph": "src/components/content/Paragraph.docs.mdx",
-    "Portal": "src/components/portal/Portal.docs.mdx",
-    "Text": "src/components/content/Text.docs.mdx"
+    "Block": "src/components/Block/Block.docs.mdx",
+    "Content": "src/components/Content/Content.docs.mdx",
+    "Paragraph": "src/components/Paragraph/Paragraph.docs.mdx",
+    "Portal": "src/components/Portal/Portal.docs.mdx",
+    "Text": "src/components/Text/Text.docs.mdx"
   },
   "overrides": {
     "Button": {
@@ -176,12 +176,12 @@
   },
   "storyImports": {
     "shim": [
-      "components/overlays/Notifications/index",
-      "components/overlays/AlertDialog/AlertDialogApiProvider",
-      "utils/react/EventBusProvider"
+      "components/Notifications/index",
+      "components/AlertDialog/AlertDialogApiProvider",
+      "providers/EventBusProvider"
     ]
   },
   "componentSrcMap": {
-    "ButtonSplit": "src/components/actions/ButtonSplit/ButtonSplit.tsx"
+    "ButtonSplit": "src/components/ButtonSplit/ButtonSplit.tsx"
   }
 }

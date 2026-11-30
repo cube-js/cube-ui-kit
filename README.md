@@ -80,7 +80,7 @@ setPaletteConfig((config) => ({ ...config, hue: 235 }));
 
 Browse all components with live examples in the [Storybook](https://cube-ui-kit.vercel.app/).
 
-The package ships the same docs as plain Markdown, for people and coding agents: `node_modules/@cube-dev/ui-kit/docs/llms.txt` lists every page, such as `docs/components/actions/Button.md`. In a project that uses [harnesspm](https://www.npmjs.com/package/@harnesspm/cli), agents get that index, UI Kit's rule and tools, and the harnesses of Tasty and Glaze.
+The package ships the same docs as plain Markdown, for people and coding agents: `node_modules/@cube-dev/ui-kit/docs/llms.txt` lists every page, such as `docs/components/Button.md`. In a project that uses [harnesspm](https://www.npmjs.com/package/@harnesspm/cli), agents get that index, UI Kit's rule and tools, and the harnesses of Tasty and Glaze.
 
 ## Styling with Tasty
 
@@ -151,35 +151,29 @@ Local agent reviews follow the [UI Kit review rules](docs/rules/review.md), incl
 
 ```
 src/
-├── components/
-│   ├── actions/       # Button, Link, Menu, CommandMenu, ...
-│   ├── content/       # Card, Badge, Tag, Alert, Skeleton, ...
-│   ├── fields/        # TextInput, Select, ComboBox, ...
-│   ├── form/          # Form, FieldWrapper, SubmitButton, ...
-│   ├── layout/        # Flex, Grid, Space, Flow, Panel, ...
-│   ├── navigation/    # Tabs
-│   ├── organisms/     # FileTabs, StatsCard
-│   ├── overlays/      # Dialog, Tooltip, Toast, ...
-│   └── status/        # Spin, LoadingAnimation
+├── components/        # One folder per component: Button/, Form/, Menu/, ...
+├── hooks/             # Hooks no one component owns
+├── utils/             # Helpers no one component owns
+├── providers/         # Contexts and providers no one component owns
+├── themes/            # Theme data
+├── types/             # Shared types
 ├── icons/             # 130+ icon components (Tabler-based + custom)
-├── stories/           # Storybook guides and documentation
-├── tasty/             # Tasty integration utilities
 ├── tokens/            # Design tokens
-└── index.ts           # Public API barrel export
-docs/
-└── tasty/             # Tasty styling engine documentation
+├── stories/           # Storybook guides
+└── index.ts           # Public API
 ```
 
-Each component follows a standard file layout:
+Each component has a folder of its own, with no category folder above it:
 
 ```
 ComponentName/
 ├── ComponentName.tsx          # Implementation
 ├── ComponentName.stories.tsx  # Storybook stories
 ├── ComponentName.docs.mdx     # Documentation
-├── ComponentName.test.tsx     # Tests
-└── index.ts                   # Re-exports
+└── ComponentName.test.tsx     # Tests
 ```
+
+See [Folders](docs/rules/coding.md#folders) for where everything else goes.
 
 ## Contributing
 

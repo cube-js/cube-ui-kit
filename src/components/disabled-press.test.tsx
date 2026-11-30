@@ -1,13 +1,13 @@
 import { renderWithRoot, screen, userEvent, wait, waitFor } from '../test';
 
-import { Action } from './actions/Action/Action';
-import { Button } from './actions/Button/Button';
-import { ItemAction } from './actions/ItemAction/ItemAction';
-import { ItemButton } from './actions/ItemButton/ItemButton';
-import { Select } from './fields/Select/Select';
-import { ToggleGroup } from './fields/ToggleGroup/ToggleGroup';
-import { Dialog } from './overlays/Dialog/Dialog';
-import { DialogTrigger } from './overlays/Dialog/DialogTrigger';
+import { Action } from './Action/Action';
+import { Button } from './Button/Button';
+import { Dialog } from './Dialog/Dialog';
+import { DialogTrigger } from './Dialog/DialogTrigger';
+import { ItemAction } from './ItemAction/ItemAction';
+import { ItemButton } from './ItemButton/ItemButton';
+import { Select } from './Select/Select';
+import { ToggleGroup } from './ToggleGroup/ToggleGroup';
 
 /**
  * A control pressed while natively disabled acts on the first press after it

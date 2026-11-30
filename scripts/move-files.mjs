@@ -6,11 +6,14 @@
  *
  * The ledger, `scripts/move-files.json`, maps each path from the repository
  * root to where it goes. An entry may move a file another entry already moved
- * (`a → b`, then `b → c`), in any order. For every tracked or untracked (not
- * ignored) file, the script:
+ * (`a → b`, then `b → c`), in any order. An entry that maps a barrel
+ * (`index.ts`) to another file removes the barrel and points its importers at
+ * that file. An `export *` of a barrel that re-exported only part of the file
+ * then exports all of it: list that part in the `export *`'s place by hand.
+ * For every tracked or untracked (not ignored) file, the script:
  *
  * 1. Moves each file the ledger names straight to where it finally goes, with
- *    `git mv` when tracked.
+ *    `git mv` when tracked, and removes each barrel mapped to a file.
  * 2. Rewrites relative module specifiers in code and MDX (`import`, `export …
  *    from`, `import()`, `require()`, `vi.mock()` and friends) that lead to a
  *    moved file, and those of a moved file that lead to a file that stayed.
@@ -48,6 +51,9 @@ const RESOLVABLE = [
   '.d.ts',
 ];
 const INDEXES = RESOLVABLE.map((ext) => `/index${ext}`);
+const INDEX_FILE = /(?:^|\/)index\.[cm]?[jt]sx?$/;
+/** A barrel mapped to another file: removed, its importers pointed at the file. */
+const isRedirect = (from, to) => INDEX_FILE.test(from) && !INDEX_FILE.test(to);
 /** A specifier with one of these extensions names its file exactly. */
 const EXPLICIT = /\.(?:[cm]?[jt]sx?|json|css|svg|png|mdx?|snap)$/;
 /** History, and this script with its ledger and examples: never rewritten. */
@@ -158,9 +164,12 @@ export function rewritePaths(text, moves) {
 
     const bareFrom = stripExt(from);
 
+    // Without its extension the old path must not run on into a folder: a
+    // file moved into a folder of its own name (`Root.tsx` → `Root/Root.tsx`)
+    // would otherwise match again inside its new path.
     if (bareFrom !== from)
       result = result.replace(
-        new RegExp(before + escape(bareFrom) + after, 'g'),
+        new RegExp(before + escape(bareFrom) + '(?![\\w/-]|\\.\\w)', 'g'),
         stripExt(to),
       );
   }
@@ -346,7 +355,11 @@ export async function main({ root, dryRun = false, log = console.log }) {
   );
   const moves = finalMoves(ledger);
   // Where a file's relative imports were written from, if not where it is.
-  const origins = new Map(ledger.map(([from]) => [moves.get(from), from]));
+  const origins = new Map(
+    ledger
+      .filter(([from, to]) => !isRedirect(from, to))
+      .map(([from]) => [moves.get(from), from]),
+  );
   const tracked = new Set(git('ls-files', '-z').split('\0').filter(Boolean));
 
   // 1. Moves, each file straight to where the ledger finally puts it, so the
@@ -354,7 +367,7 @@ export async function main({ root, dryRun = false, log = console.log }) {
   let moved = 0;
 
   for (const [from, to] of moves) {
-    if (!exists(from)) continue;
+    if (!exists(from) || isRedirect(from, to)) continue;
     if (exists(to) && from.toLowerCase() !== to.toLowerCase())
       throw new Error(`Both ${from} and ${to} exist: resolve it by hand.`);
 
@@ -364,6 +377,18 @@ export async function main({ root, dryRun = false, log = console.log }) {
     fs.mkdirSync(path.dirname(abs(to)), { recursive: true });
     if (tracked.has(from)) git('mv', from, to);
     else fs.renameSync(abs(from), abs(to));
+  }
+
+  // Barrels mapped to a file go once the files have moved.
+  let removed = 0;
+
+  for (const [from, to] of moves) {
+    if (!isRedirect(from, to) || !exists(from)) continue;
+
+    removed += 1;
+    if (dryRun) continue;
+    if (tracked.has(from)) git('rm', '-q', from);
+    else fs.rmSync(abs(from));
   }
 
   const files = [
@@ -386,7 +411,9 @@ export async function main({ root, dryRun = false, log = console.log }) {
   for (const file of new Set(files)) {
     const original = fs.readFileSync(abs(file), 'utf8');
 
-    if (original.includes('\0')) continue;
+    // A NUL byte marks a binary file, except in code, which may hold one in a
+    // string literal.
+    if (!CODE.test(file) && original.includes('\0')) continue;
 
     const origin = origins.get(file) ?? file;
     let text = original;
@@ -463,7 +490,9 @@ export async function main({ root, dryRun = false, log = console.log }) {
     const fromSrc = stripExt(from).replace(/^src\//, '');
 
     return [
-      ...(stripExt(posix.basename(from)) !== stripExt(posix.basename(to))
+      // `index.ts` is every barrel's name: only its path says which one.
+      ...(!isRedirect(from, to) &&
+      stripExt(posix.basename(from)) !== stripExt(posix.basename(to))
         ? [posix.basename(from)]
         : []),
       ...(fromSrc.includes('/') && stripExt(from) !== stripExt(to)
@@ -471,8 +500,10 @@ export async function main({ root, dryRun = false, log = console.log }) {
         : []),
     ];
   });
+  // Not followed by `/`: `components/Root` inside `components/Root/Root.tsx`
+  // is the new path of a file moved into a folder of its own name.
   const oldName = new RegExp(
-    `(?<![\\w-])(?:${[...new Set(oldNames)].map(escape).join('|')})(?![\\w-])`,
+    `(?<![\\w-])(?:${[...new Set(oldNames)].map(escape).join('|')})(?![\\w/-])`,
     'g',
   );
 
@@ -486,7 +517,7 @@ export async function main({ root, dryRun = false, log = console.log }) {
   }
 
   log(
-    `${dryRun ? 'Would move' : 'Moved'} ${moved} file(s); ${dryRun ? 'would rewrite' : 'rewrote'} ${rewritten} file(s).`,
+    `${dryRun ? 'Would move' : 'Moved'} ${moved} file(s), ${dryRun ? 'remove' : 'removed'} ${removed} barrel(s); ${dryRun ? 'would rewrite' : 'rewrote'} ${rewritten} file(s).`,
   );
   if (unresolved.length)
     log(
@@ -495,7 +526,7 @@ export async function main({ root, dryRun = false, log = console.log }) {
   if (leftovers.length)
     log(`\nOld file names still mentioned:\n  ${leftovers.join('\n  ')}`);
 
-  return { moved, rewritten, unresolved, leftovers };
+  return { moved, removed, rewritten, unresolved, leftovers };
 }
 
 if (import.meta.main) {

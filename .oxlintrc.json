@@ -142,7 +142,7 @@
           {
             "name": "react-aria",
             "importNames": ["useOverlayPosition"],
-            "message": "Import `useOverlayPosition` from `utils/react/use-overlay-position`. React Aria's re-places an overlay that changes size only when the overlay is already mounted when the hook first runs, and a trigger that outlives its overlay runs it before: the open overlay then grows past the edge of the screen."
+            "message": "Import `useOverlayPosition` from `hooks/use-overlay-position`. React Aria's re-places an overlay that changes size only when the overlay is already mounted when the hook first runs, and a trigger that outlives its overlay runs it before: the open overlay then grows past the edge of the screen."
           }
         ],
         "patterns": [
@@ -1328,7 +1328,7 @@
       "plugins": ["typescript"]
     },
     {
-      "files": ["**/*.stories.tsx", "**/storybook/**/*.tsx"],
+      "files": ["**/*.stories.tsx", "src/components/Portal/templates/*.tsx"],
       "rules": {
         "react/no-unescaped-entities": "off"
       },
@@ -1405,7 +1405,7 @@
         "**/*.test.jsx",
         "**/*.test-d.tsx",
         "**/*.fixture.tsx",
-        "**/storybook/**",
+        "src/components/Portal/templates/**",
         "src/test/**",
         "src/eslint-plugin/fixtures.tsx"
       ],

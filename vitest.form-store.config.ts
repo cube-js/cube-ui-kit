@@ -5,6 +5,6 @@ export default defineConfig({
   test: {
     environment: 'node',
     globals: true,
-    include: ['src/components/form/Form/modern/**/*.test.ts'],
+    include: ['src/components/Form/modern/**/*.test.ts'],
   },
 });

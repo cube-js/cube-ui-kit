@@ -79,7 +79,7 @@ Import the helpers from [`src/test/screen-reader.ts`](../../src/test/screen-read
 Never call `virtual.start()` from the package directly. It exports a singleton, and `start()` never stops the previous session: an unstopped session's observer and `focusin` listener stay on `document.body` and write into the next spec's log.
 
 ```tsx
-import { startScreenReader } from '../../../test/screen-reader';
+import { startScreenReader } from '../../test/screen-reader';
 
 it('speaks the dialog by its title, and the trigger again once it closes', async () => {
   renderWithRoot(<RenameDialog />);

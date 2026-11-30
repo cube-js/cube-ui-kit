@@ -38,7 +38,13 @@ export function nativePosition(x: number, y: number): Point {
   };
 }
 
-/** Turns touch emulation on for each test of the calling `describe`. */
+/**
+ * Turns touch emulation on for each test of the calling `describe`.
+ *
+ * Turning it off leaves `hover: none` on the page, so `vitest.browser.config.ts`
+ * runs every spec that calls this after the others. Turn touch emulation on
+ * only through this helper.
+ */
 export function useTouchEmulation() {
   beforeEach(async () => {
     await cdp().send('Emulation.setTouchEmulationEnabled', { enabled: true });

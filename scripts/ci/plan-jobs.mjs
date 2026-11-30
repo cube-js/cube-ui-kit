@@ -61,7 +61,7 @@ export const KINDS = [
   {
     kind: 'docs-guide',
     reads: ['chromatic', 'canary'],
-    test: /^src\/components\/form\/Form\/modern-form-(guide|migration)\.md$/,
+    test: /^src\/components\/Form\/modern-form-(guide|migration)\.md$/,
   },
   // `tsdown` copies both into `dist/`.
   {

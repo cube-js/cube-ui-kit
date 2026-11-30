@@ -22,7 +22,7 @@ import { type ComponentType } from 'react';
 import { expect, it } from 'vitest';
 import { commands, page } from 'vitest/browser';
 
-import { Root } from '../../components/Root';
+import { Root } from '../../components/Root/Root';
 import { canonicalize, captureCss, diffRules, splitRules } from '../../probe';
 
 import { assertConfigApplied } from './config-guard';

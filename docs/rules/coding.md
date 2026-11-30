@@ -15,6 +15,23 @@
 
 # Files
 
+## Folders
+
+Every component has a folder of its own, `src/components/<Name>/`, with no category folder above it. The folder holds the component, its parts, specs, stories and docs page, and the code that belongs to its concept even when other components use it (`Tooltip/split-trigger-props.ts`, `ListBoxPopover/use-composite-focus.ts`). The Storybook title keeps the category (`Actions/Button`), so a story's id doesn't depend on where its file is.
+
+Code that no one component owns goes in a folder by kind, even when only one component uses it today:
+
+- `src/hooks/`: hooks (`use-overlay-position.ts`, `use-timer/`).
+- `src/utils/`: helpers (`field-layout.ts`, `wrap-with-field.tsx`).
+- `src/providers/`: contexts and providers, with the hooks, helpers and types that belong to them (`EventBusProvider.ts`, `use-navigation.ts`).
+- `src/themes/`: theme data (`item-themes.ts`).
+- `src/types/`: shared types (`form.ts`, `props.ts`).
+- `src/stories/`: the guides (`Usage.docs.mdx`), the stories that go with them (`SimpleLayout.stories.jsx`, `Styles.stories.tsx`) and the helpers stories share (`form-field-args.ts`). A component's stories sit beside it.
+
+A spec of a behaviour that spans several components sits in `src/components/` itself (`disabled-press.test.tsx`). A folder has an `index.ts` only to assemble a compound (`Button/index.ts`) or to group several public files (`Checkbox/index.ts` exports `Checkbox` and `CheckboxGroup`). Otherwise `src/index.ts` exports the defining file.
+
+## Names
+
 Name a file in `src/` by its main export:
 
 - **PascalCase** for a component, a class or a provider: `Button.tsx`, `ResizeSensor.ts`, `I18nProvider.tsx`. A context counts as a provider, since React 19 renders a context as its own provider: `MenuContext.ts`, `TabsContext.tsx`.
@@ -25,11 +42,11 @@ Name a file in `src/` by its main export:
 
 `repo/filename-case` (`scripts/oxlint-repo-rules.mjs`) checks the files Oxlint reads (`.ts`, `.tsx`, `.jsx`): the case of every part of the name, that a barrel is `index.ts`, that a PascalCase `Name.ts(x)` exports a PascalCase value, that a kebab-case one exports no context or provider of its own, and that a kebab-case spec, story or fixture isn't named after the component beside it. Lint can't tell which export is a file's main one, or read a doc's or a data file's name, so those are for review.
 
-`scripts/move-files.json` lists the files renamed to follow these rules. A branch that started before a rename rebases and runs `node scripts/move-files.mjs`, which makes the same renames in the branch and rewrites what its own files import. The script and its ledger are temporary: they go once the open branches have caught up with the restructure.
+`scripts/move-files.json` lists the files renamed or moved to follow these rules. A branch that started before a rename rebases and runs `node scripts/move-files.mjs`, which makes the same renames in the branch and rewrites what its own files import. The script and its ledger are temporary: they go once the open branches have caught up with the restructure.
 
 # Imports
 
-**Inside `src/`, import the file that defines the thing, not the barrel that re-exports it.** `import { ItemButton } from '../../actions'` and `import { ItemButton } from '../../actions/ItemButton/ItemButton'` compile to the same component, but the first one also puts `Menu`, `CommandMenu`, `ButtonSplit`, `Banner` and everything _they_ import into the importer's dependency graph. Barrels are the public API for consumers; within the library they are a way to accidentally depend on everything.
+**Inside `src/`, import the file that defines the thing, not the barrel that re-exports it.** `import { ItemButton } from '../..'` and `import { ItemButton } from '../ItemButton/ItemButton'` compile to the same component, but the first one also puts the whole library into the importer's dependency graph. Barrels are the public API for consumers; within the library they are a way to accidentally depend on everything.
 
 This is not a style preference — three things read that graph:
 
@@ -39,13 +56,13 @@ This is not a style preference — three things read that graph:
 
 Lint enforces it. `repo/no-barrel-import` (`scripts/oxlint-repo-rules.mjs`) resolves every relative import in `src/` and `.storybook/`, and reports one that lands on an `index.ts`:
 
-- **Runtime code never imports a barrel.** That covers the package root, category barrels (`../../actions`, `../../form`), which pull in a whole family, component entries (`../Dialog`), which are cheap on their own but chain, and support barrels (`../../utils/react`, `../../i18n`). Import the file: `from '../../actions/ItemButton/ItemButton'`.
+- **Runtime code never imports a barrel.** That covers the package root (`../..`), which pulls in the whole library, component entries (`../Dialog`), which are cheap on their own but chain, and support barrels (`../../utils`, `../../i18n`). Import the file: `from '../ItemButton/ItemButton'`.
 - **Type-only imports are exempt.** `import type { CubeFormProps } from '../Form'` is erased at build time and adds nothing to the graph. A plain `import { SomeType }` is not exempt, because lint cannot see that it imports only types: write `import type`.
-- **A story may import a component's own entry** for its compound API: `import { Button } from '../../actions/Button'` gives it `Button.Group`. Never a category barrel or the package root. Everything else comes from the defining file, as in runtime code. A story that shows a barrel's whole contents, as `icons/Icons.stories.tsx` does with `import * as Icons`, disables the rule on that line with a reason.
+- **A story may import a component's own entry** for its compound API: `import { Button } from '../Button'` gives it `Button.Group`. Never the package root. Everything else comes from the defining file, as in runtime code. A story that shows a barrel's whole contents, as `icons/Icons.stories.tsx` does with `import * as Icons`, disables the rule on that line with a reason.
 - **`index.ts` files may import barrels.** Assembling the public surface is what they are for. Specs, their `*.fixture.tsx` files, `src/test/` and the defaults-registry tooling in `src/eslint-plugin/` are exempt too: they exercise the surface the way a consumer imports it.
 - **Icons** also have their own `no-restricted-imports` entry, which applies to specs as well: the icon barrel re-exports 133 components.
 
-An `index.ts` only re-exports. A component's entry may also assemble the compound it exports, such as `Object.assign(Button, { Group, Split })` in `actions/Button/index.ts`, when the parts import the base, so assembling it in the base's own file would be a cycle. Anything else (a component, a hook, a helper, a type) goes in a named file, where runtime code can import it.
+An `index.ts` only re-exports. A component's entry may also assemble the compound it exports, such as `Object.assign(Button, { Group, Split })` in `Button/index.ts`, when the parts import the base, so assembling it in the base's own file would be a cycle. Anything else (a component, a hook, a helper, a type) goes in a named file, where runtime code can import it.
 
 **No import cycles.** `import/no-cycle` reports one in `src/` and `.storybook/`. Break it by moving what both sides use into a file of its own: `Form/FormContext.tsx` and `Form/FormElement.tsx` hold what `Form.tsx` and `ModernFormRoot.tsx` both render. A cycle made only of types goes away with `import type`. Two components that render each other, and touch each other only inside render, may keep their cycle with a `-- reason`, as `ColorPicker` and `ColorSwatchGroup` do.
 
@@ -138,3 +155,4 @@ A component token that one file sets and another reads is not in those lists, an
 # Knowledge rules
 
 - If you find any essential knowledge that is not yet listed anywhere, then add it to AGENTS.md file in the nearest folder this knowledge applies to. Create file if it's not yet exist. Make sure this essential knowledge is as compact as possible.
+- Pair each `AGENTS.md` with a `CLAUDE.md` that reads `@AGENTS.md`. When the knowledge also governs another component, as `TableBase`'s does `ItemTable` and `DataTable`, give that component's folder a `CLAUDE.md` that reads `@../TableBase/AGENTS.md` rather than a copy.

@@ -11,7 +11,7 @@
 
   The clock still ticks — it is offset to the pinned instant rather than stopped
   — so anything measuring elapsed time keeps working (toast auto-dismiss in
-  `src/_internal/hooks/use-timer`, notification relative timestamps, React Aria's
+  `src/hooks/use-timer`, notification relative timestamps, React Aria's
   own timers). Only the absolute date is fixed, which is all Chromatic needs.
 
   This lives in `preview-head.html`, not `preview.jsx`, so it is installed

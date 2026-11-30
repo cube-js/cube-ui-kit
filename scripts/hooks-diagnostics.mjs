@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,18 +13,69 @@ import { usesEffectEvent } from './hooks-policy.mjs';
 const root = resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
 const baselinePath = resolve(root, 'scripts/hooks-baseline.json');
+// The Form surface: the form system, the field components built on it, the
+// field parts they render, and the helpers only they use. A component whose
+// source calls a field hook joins by itself, so a new input needs no edit here.
+// A call, with or without type arguments (`wrapWithField<Props>(`).
+const FIELD_HOOK_CALL =
+  /\b(?:useFieldProps|useFormProps|wrapWithField|withFieldChrome)(?:<[^()]*>)?\(/;
+const FIELD_PARTS = [
+  'ColorPanel',
+  'ColorSwatch',
+  'FieldWrapper',
+  'Input',
+  'Label',
+  'ListBoxPopover',
+  'TriggerActions',
+  'ValidationIndicator',
+];
+const FORM_FILES = [
+  'src/components/Dialog/DialogForm.tsx',
+  'src/components/Dialog/ModernDialogForm.tsx',
+  'src/hooks/use-validation-props.ts',
+  'src/providers/ColorPopoverContext.ts',
+  'src/types/form.ts',
+  'src/utils/color/channels.ts',
+  'src/utils/color/color.ts',
+  'src/utils/field-chrome.ts',
+  'src/utils/field-layout.ts',
+  'src/utils/legacy-tooltip.ts',
+  'src/utils/option-origin-press.ts',
+  'src/utils/popover-width.ts',
+  'src/utils/resolve-validation-props.ts',
+  'src/utils/search-text-services.ts',
+  'src/utils/wrap-with-field.tsx',
+];
+const SPEC = /\.(?:test|test-d|stories|fixture)\.tsx?$/;
+
+function callsFieldHook(component) {
+  const dir = resolve(root, 'src/components', component);
+
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' }).some(
+    (file) =>
+      /\.tsx?$/.test(file) &&
+      !SPEC.test(file) &&
+      FIELD_HOOK_CALL.test(readFileSync(resolve(dir, file), 'utf8')),
+  );
+}
+
+const formComponents = new Set([
+  ...FIELD_PARTS,
+  ...readdirSync(resolve(root, 'src/components'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && callsFieldHook(entry.name))
+    .map((entry) => entry.name),
+]);
 const formPatterns = [
-  'src/components/form/**/*.{ts,tsx}',
-  'src/components/fields/**/*.{ts,tsx}',
-  'src/components/overlays/Dialog/DialogForm.tsx',
-  'src/components/overlays/Dialog/ModernDialogForm.tsx',
-  'src/shared/form.ts',
+  ...[...formComponents].map(
+    (name) => `src/components/${name}/**/*.{ts,tsx}`,
+  ),
+  ...FORM_FILES,
 ];
 
 export function isFormFile(file) {
-  return /^src\/(components\/(form|fields)\/|components\/overlays\/Dialog\/(Modern)?DialogForm\.tsx$|shared\/form\.ts$)/.test(
-    file,
-  );
+  const component = /^src\/components\/([A-Z]\w*)\//.exec(file)?.[1];
+
+  return formComponents.has(component) || FORM_FILES.includes(file);
 }
 
 export function aggregate(messages) {

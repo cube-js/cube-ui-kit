@@ -21,30 +21,30 @@ describe('kindOf', () => {
     ['harnesspm.json', 'repo-notes'],
     ['harnesspm.lock.json', 'repo-notes'],
     ['harnesspm/patches/glaze-colors.patch.md', 'repo-notes'],
-    ['src/components/form/Form/modern-form-guide.md', 'docs-guide'],
+    ['src/components/Form/modern-form-guide.md', 'docs-guide'],
     ['README.md', 'package-readme'],
     ['AGENTS.md', 'notes'],
     ['CLAUDE.md', 'notes'],
-    ['src/components/data/CLAUDE.md', 'notes'],
+    ['src/components/TableBase/CLAUDE.md', 'notes'],
     ['harness/plugin.json', 'harness'],
     ['harness/dev.harnesspm/patches/glaze-colors.patch.md', 'harness'],
-    ['src/components/fields/README.md', 'notes'],
-    ['src/components/form/Form/form-types.test-d.tsx', 'type-fixture'],
-    ['src/components/overlays/Dialog/Dialog.browser.test.tsx', 'browser-spec'],
-    ['src/components/overlays/Dialog/DialogTrigger.test.tsx', 'spec'],
+    ['src/components/Form/modern/README.md', 'notes'],
+    ['src/components/Form/form-types.test-d.tsx', 'type-fixture'],
+    ['src/components/Dialog/Dialog.browser.test.tsx', 'browser-spec'],
+    ['src/components/Dialog/DialogTrigger.test.tsx', 'spec'],
     ['src/tokens/tasty-config.test.ts', 'spec'],
     ['src/components/Foo/__snapshots__/Foo.test.tsx.snap', 'spec'],
     ['src/__snapshots__/public-api.md', 'spec'],
     ['src/test/setup.ts', 'full'],
-    ['src/components/form/Form/modern/field.fixture.tsx', 'fixture'],
-    ['src/components/actions/Button/Button.docs.mdx', 'docs-page'],
+    ['src/components/Form/modern/field.fixture.tsx', 'fixture'],
+    ['src/components/Button/Button.docs.mdx', 'docs-page'],
     ['src/stories/Usage.docs.mdx', 'docs-page'],
-    ['src/components/actions/Button/Button.stories.tsx', 'story'],
+    ['src/components/Button/Button.stories.tsx', 'story'],
     ['src/stories/chromatic.ts', 'story'],
     ['.size-limit.cjs', 'size-config'],
     ['scripts/bundle-deps-baseline.json', 'size-baseline'],
     ['scripts/a11y-baseline.json', 'a11y-baseline'],
-    ['src/components/actions/Button/Button.tsx', 'full'],
+    ['src/components/Button/Button.tsx', 'full'],
     ['src/probe/index.ts', 'full'],
     ['scripts/compiler/baseline.json', 'full'],
     ['scripts/ci/plan-jobs.mjs', 'full'],
@@ -69,18 +69,18 @@ describe('plan by the PR’s files', () => {
 
   it('runs only the jsdom suites for a spec', () => {
     expect(
-      runs(['src/components/overlays/Dialog/DialogTrigger.test.tsx']),
+      runs(['src/components/Dialog/DialogTrigger.test.tsx']),
     ).toEqual(['tests', 'compiled-tests', 'form-react']);
   });
 
   it('runs only the browser suite for a browser spec', () => {
     expect(
-      runs(['src/components/layout/Board/Board.browser.test.tsx']),
+      runs(['src/components/Board/Board.browser.test.tsx']),
     ).toEqual(['browser-tests']);
   });
 
   it('runs Storybook checks and the canary for a story', () => {
-    expect(runs(['src/components/form/Form/Form.stories.tsx'])).toEqual([
+    expect(runs(['src/components/Form/Form.stories.tsx'])).toEqual([
       'a11y',
       'chromatic',
       'canary',
@@ -88,14 +88,14 @@ describe('plan by the PR’s files', () => {
   });
 
   it('keeps Chromatic for a docs page, for its preview', () => {
-    expect(runs(['src/components/layout/Board/Board.docs.mdx'])).toEqual([
+    expect(runs(['src/components/Board/Board.docs.mdx'])).toEqual([
       'chromatic',
       'canary',
     ]);
   });
 
   it('runs every job for runtime source or an unknown file', () => {
-    expect(runs(['src/components/actions/Button/Button.tsx'])).toEqual(jobs);
+    expect(runs(['src/components/Button/Button.tsx'])).toEqual(jobs);
     expect(runs(['unforeseen.txt'])).toEqual(jobs);
   });
 
@@ -108,8 +108,8 @@ describe('plan by the PR’s files', () => {
   it('runs the union of what mixed files need', () => {
     expect(
       runs([
-        'src/components/form/Form/modern/field.fixture.tsx',
-        'src/components/actions/Button/Button.stories.tsx',
+        'src/components/Form/modern/field.fixture.tsx',
+        'src/components/Button/Button.stories.tsx',
       ]),
     ).toEqual([
       'tests',
@@ -125,9 +125,9 @@ describe('plan by the PR’s files', () => {
 
 describe('plan by pass markers', () => {
   const tree = [
-    '100644 blob aaaa\tsrc/components/actions/Button/Button.tsx',
-    '100644 blob bbbb\tsrc/components/actions/Button/Button.test.tsx',
-    '100644 blob cccc\tsrc/components/actions/Button/Button.stories.tsx',
+    '100644 blob aaaa\tsrc/components/Button/Button.tsx',
+    '100644 blob bbbb\tsrc/components/Button/Button.test.tsx',
+    '100644 blob cccc\tsrc/components/Button/Button.stories.tsx',
     '100644 blob dddd\tAGENTS.md',
   ];
   const edit = (path, blob) =>
@@ -136,8 +136,8 @@ describe('plan by pass markers', () => {
         ? line.replace(/blob \w+/, `blob ${blob}`)
         : line,
     );
-  const source = 'src/components/actions/Button/Button.tsx';
-  const spec = 'src/components/actions/Button/Button.test.tsx';
+  const source = 'src/components/Button/Button.tsx';
+  const spec = 'src/components/Button/Button.test.tsx';
   const passed = (job, onTree, files) =>
     markerKey(job, inputHash(onTree, JOBS[job].reads, files));
 
@@ -145,7 +145,7 @@ describe('plan by pass markers', () => {
     expect(inputHash(edit('AGENTS.md', 'eeee'), 'tests')).toBe(
       inputHash(tree, 'tests'),
     );
-    const story = 'src/components/actions/Button/Button.stories.tsx';
+    const story = 'src/components/Button/Button.stories.tsx';
     expect(inputHash(edit(story, 'eeee'), 'tests')).toBe(
       inputHash(tree, 'tests'),
     );

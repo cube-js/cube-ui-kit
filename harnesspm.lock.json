@@ -101,7 +101,7 @@
     },
     "tasty:rules/usage": {
       "kind": "rules",
-      "hash": "577670e34e52f2b5"
+      "hash": "cdf65c084ef957e7"
     },
     "tasty:scripts/styles": {
       "kind": "scripts",
@@ -109,7 +109,7 @@
     },
     "uikit:rules/usage": {
       "kind": "rules",
-      "hash": "621b961cf9fc870e"
+      "hash": "eefc88be659cbe30"
     },
     "uikit:scripts/colors": {
       "kind": "scripts",
@@ -136,7 +136,7 @@
         "Checking styles": "6fc039e8c6929820"
       },
       "harnesspm/patches/tasty-usage.patch.md": {
-        "Checking styles": "7176861fc1fc930a"
+        "Checking styles": "4b230e97b8d34dbc"
       }
     },
     "uikit:rules/usage": {

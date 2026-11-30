@@ -1,10 +1,10 @@
-import { Button } from '../components/actions/Button/Button';
-import { Block } from '../components/Block';
-import { Card } from '../components/content/Card/Card';
-import { Flex as UIKitFlex } from '../components/layout/Flex';
-import { Flow as UIKitFlow } from '../components/layout/Flow';
-import { Grid as UIKitGrid } from '../components/layout/Grid';
-import { Space } from '../components/layout/Space';
+import { Block } from '../components/Block/Block';
+import { Button } from '../components/Button/Button';
+import { Card } from '../components/Card/Card';
+import { Flex as UIKitFlex } from '../components/Flex/Flex';
+import { Flow as UIKitFlow } from '../components/Flow/Flow';
+import { Grid as UIKitGrid } from '../components/Grid/Grid';
+import { Space } from '../components/Space/Space';
 
 export default {
   title: 'Content/SimpleLayout',

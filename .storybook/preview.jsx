@@ -6,7 +6,7 @@ import { addons } from 'storybook/preview-api';
 import { configure } from 'storybook/test';
 import { create, themes } from 'storybook/theming';
 
-import { Root } from '../src/components/Root';
+import { Root } from '../src/components/Root/Root';
 import { getI18n } from '../src/i18n/instance';
 import { LOCALE_LABELS, SUPPORTED_LOCALES } from '../src/i18n/locales';
 import { setToolbarScheme } from '../src/stories/decorators/color-scheme-bridge';
@@ -139,7 +139,7 @@ export const parameters = {
   // OS `prefers-color-scheme` on first load. `stylePreview: false` keeps the
   // addon from also injecting dark/light classes on the preview body — the
   // `data-scheme` attribute set by `color-scheme-bridge` is the only signal
-  // we care about (see `src/components/Root.tsx` and `src/tokens/palette.ts`).
+  // we care about (see `src/components/Root/Root.tsx` and `src/tokens/palette.ts`).
   darkMode: {
     dark: darkTheme,
     light: lightTheme,
@@ -147,7 +147,7 @@ export const parameters = {
   },
   // Storybook's `addon-backgrounds` injects `.sb-show-main { background: … !important }`
   // when an option is selected, which overrides the body's `#surface` fill from
-  // `src/components/GlobalStyles.tsx`. Disable it globally so the body's
+  // `src/components/GlobalStyles/GlobalStyles.tsx`. Disable it globally so the body's
   // scheme-aware Glaze background shows through (dark/light). Stories can still
   // override via `parameters.backgrounds = { disable: false, … }`.
   // NOTE: the addon's parameter is `disable` (not `disabled`) — the latter is

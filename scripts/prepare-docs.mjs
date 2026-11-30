@@ -7,10 +7,13 @@
  * fails on a problem: `pnpm check:harness` runs it in CI's lint job, which every
  * PR runs, because a page can link to any file in the repository.
  *
- *   src/stories/{Name}.docs.mdx                        -> docs/{Name}.md
- *   src/components/{Name}.docs.mdx                     -> docs/components/{Name}.md
- *   src/components/{category}/[{Dir}/]{Name}.docs.mdx  -> docs/components/{category}/{Name}.md
- *   src/components/form/Form/modern-form-migration.md  -> docs/components/form/modern-form-migration.md
+ *   src/stories/{Name}.docs.mdx                    -> docs/{Name}.md
+ *   src/components/{Dir}/{Name}.docs.mdx           -> docs/components/{Name}.md
+ *   src/components/Form/modern-form-migration.md   -> docs/components/modern-form-migration.md
+ *
+ * `docs/llms.txt` lists the pages in sections named after the first part of
+ * their Storybook title (`Actions/Button` → Actions), Getting Started first; a
+ * guide that ships beside a component takes that component's section.
  *
  * A page loses its imports and Storybook blocks (`<Meta>`, `<Story>`,
  * `<Canvas>`, …). A guide that a page renders with `<Markdown>` is inlined
@@ -44,7 +47,7 @@ const MANIFEST = '.docs-generated';
 const STORYBOOK = 'https://cube-ui-kit.vercel.app/';
 const GITHUB = 'https://github.com/cube-js/cube-ui-kit/';
 /** Guides that ship as pages of their own, next to their component's page. */
-const GUIDES = ['src/components/form/Form/modern-form-migration.md'];
+const GUIDES = ['src/components/Form/modern-form-migration.md'];
 const STORIES = /\.stories\.[jt]sx?$/;
 
 const posix = path.posix;
@@ -65,10 +68,8 @@ export function outputOf(file) {
 
   if (parts[1] === 'stories') return `${DOCS}/${name}`;
 
-  // src/components/[{category}/[{Dir}/]]{name}: a component's own folder is dropped.
-  const category = parts.length > 3 ? [parts[2]] : [];
-
-  return [DOCS, 'components', ...category, name].join('/');
+  // The component's own folder is dropped: every page is docs/components/{name}.
+  return `${DOCS}/components/${name}`;
 }
 
 /** The meta title of a stories file. */
@@ -383,26 +384,17 @@ export function summarize(markdown) {
   return { title, description };
 }
 
-const capitalize = (word) => word[0].toUpperCase() + word.slice(1);
-
-/** `docs/llms.txt`: guides first, then components by category, by title. */
+/**
+ * `docs/llms.txt`: the pages by `section` (the first part of their Storybook
+ * title), Getting Started first, each by title.
+ */
 export function llmsIndex(pages) {
   const groups = new Map();
 
-  for (const page of pages) {
-    const [, ...rest] = page.out.split('/');
-    const group =
-      rest.length === 1
-        ? 'Guides'
-        : rest.length === 2
-          ? 'Components'
-          : capitalize(rest[1]);
+  for (const { section } of pages) groups.set(section, []);
+  for (const page of pages) groups.get(page.section).push(page);
 
-    if (!groups.has(group)) groups.set(group, []);
-    groups.get(group).push(page);
-  }
-
-  const order = (name) => ['Guides', 'Components'].indexOf(name) + 1 || 3;
+  const order = (name) => (name === 'Getting Started' ? 0 : 1);
   const sections = [...groups]
     .sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
     .map(([name, list]) =>
@@ -523,10 +515,21 @@ export function buildDocs() {
     );
   }
 
-  const index = [...files].map(([out, markdown]) => ({
-    out,
-    ...summarize(markdown),
-  }));
+  // A page's section is the first part of its Storybook title; a guide takes
+  // the section of the page in its folder.
+  const sectionOf = (file) => {
+    const page = file.endsWith('.docs.mdx')
+      ? file
+      : docs.find((doc) => posix.dirname(doc) === posix.dirname(file));
+    const title = page && pageTitle(page, read(page));
+
+    return title?.includes('/') ? title.split('/')[0] : 'Components';
+  };
+  const index = pages.map((file) => {
+    const out = outputOf(file);
+
+    return { out, section: sectionOf(file), ...summarize(files.get(out)) };
+  });
 
   files.set(`${DOCS}/llms.txt`, llmsIndex(index));
 

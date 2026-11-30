@@ -124,6 +124,19 @@ describe('rewritePaths', () => {
     expect(rewritePaths(text, moves)).toBe(text);
   });
 
+  it('moves a file into a folder of its own name once, however often it runs', () => {
+    const intoFolder = new Map([['src/a/Root.tsx', 'src/a/Root/Root.tsx']]);
+    const once = rewritePaths(
+      "See src/a/Root.tsx, src/a/Root and '../src/a/Root/Root'.",
+      intoFolder,
+    );
+
+    expect(once).toBe(
+      "See src/a/Root/Root.tsx, src/a/Root/Root and '../src/a/Root/Root'.",
+    );
+    expect(rewritePaths(once, intoFolder)).toBe(once);
+  });
+
   it('rewrites a path after a slash, as in a URL or ./src', () => {
     expect(
       rewritePaths('blob/main/src/provider.tsx ./src/a/useFoo.ts', moves),
@@ -242,4 +255,63 @@ describe('main', () => {
       });
     },
   );
+
+  it('rewrites a code file that holds a NUL byte, as binary files are skipped', async () => {
+    const code = (from) =>
+      `import { useFoo } from '${from}';\n\nexport const separator = '\0';\n`;
+
+    write('src/a/useFoo.ts', 'export const useFoo = 1;\n');
+    write('src/a/Button.tsx', code('./useFoo'));
+    write(
+      'scripts/move-files.json',
+      JSON.stringify({ 'src/a/useFoo.ts': 'src/hooks/use-foo.ts' }),
+    );
+    git('add', '-A');
+    git('commit', '-q', '-m', 'start');
+
+    expect(await main({ root: dir, log: vi.fn() })).toMatchObject({
+      moved: 1,
+      rewritten: 1,
+      unresolved: [],
+    });
+    expect(read('src/a/Button.tsx')).toBe(code('../hooks/use-foo'));
+  });
+
+  it('removes a barrel mapped to a file and points its importers at it', async () => {
+    write('src/a/Button/Button.tsx', 'export const Button = 1;\n');
+    write('src/a/Button/index.ts', "export * from './Button';\n");
+    write('src/a/Menu.tsx', "import { Button } from './Button';\n");
+    write(
+      'scripts/move-files.json',
+      JSON.stringify({
+        'src/a/Button/Button.tsx': 'src/Button/Button.tsx',
+        'src/a/Button/index.ts': 'src/Button/Button.tsx',
+      }),
+    );
+    git('add', '-A');
+    git('commit', '-q', '-m', 'start');
+
+    const log = vi.fn();
+
+    expect(await main({ root: dir, log })).toMatchObject({
+      moved: 1,
+      removed: 1,
+      unresolved: [],
+      leftovers: [],
+    });
+    expect(read('src/a/Menu.tsx')).toBe(
+      "import { Button } from '../Button/Button';\n",
+    );
+    expect(git('status', '--porcelain').split('\n').sort()).toEqual([
+      '',
+      ' M src/a/Menu.tsx',
+      'D  src/a/Button/index.ts',
+      'R  src/a/Button/Button.tsx -> src/Button/Button.tsx',
+    ]);
+    expect(await main({ root: dir, log })).toMatchObject({
+      moved: 0,
+      removed: 0,
+      rewritten: 0,
+    });
+  });
 });

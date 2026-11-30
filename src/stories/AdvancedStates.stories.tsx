@@ -1,12 +1,12 @@
 import { tasty } from '@tenphi/tasty';
 import { useState } from 'react';
 
-import { Button } from '../components/actions/Button/Button';
-import { Link } from '../components/actions/Link/Link';
-import { Block } from '../components/Block';
-import { Layout } from '../components/content/Layout';
-import { Text } from '../components/content/Text';
-import { Flex } from '../components/layout/Flex';
+import { Block } from '../components/Block/Block';
+import { Button } from '../components/Button/Button';
+import { Flex } from '../components/Flex/Flex';
+import { Layout } from '../components/Layout';
+import { Link } from '../components/Link/Link';
+import { Text } from '../components/Text/Text';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 

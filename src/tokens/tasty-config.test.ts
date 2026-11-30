@@ -18,7 +18,7 @@ import { runtimeNames } from '../../tasty.config.generated';
 import internalConfig from '../tasty.config';
 
 // Registers the state aliases and recipes `<Root>` configures at module scope.
-import '../components/Root';
+import '../components/Root/Root';
 
 import { getTokens } from './all-tokens';
 import { TYPOGRAPHY_PRESETS } from './typography';

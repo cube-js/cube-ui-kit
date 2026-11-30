@@ -187,7 +187,7 @@ Chromatic bills per snapshot, and a snapshot is one story. Every story you add i
 For those, keep the story — it still belongs in the sidebar and in the docs page — and opt the _photograph_ out:
 
 ```tsx
-import { NO_SNAPSHOT } from '../../../stories/chromatic';
+import { NO_SNAPSHOT } from '../../stories/chromatic';
 
 export const Controlled = Template.bind({});
 // Renders the same field as `Default`; the story is about the state hook.
@@ -241,14 +241,14 @@ Reports the snapshot inventory and the TurboSnap blast radius — how much of th
 
 TurboSnap (`onlyChanged: true`) reruns only the stories that depend on the files a PR touched — except for files reachable from `.storybook/preview.jsx`, which wraps every story in `<Root>`. A change there could affect anything, so Chromatic gives up and rebuilds all of it.
 
-That set should stay small, and a single barrel import inside it is enough to blow it open: `import { ItemButton } from '../../actions'` pulls in `actions/index.ts`, which pulls in `Menu`, `CommandMenu`, `ButtonSplit` and everything they import. Inside `Root`'s dependency tree, import the defining file directly:
+That set should stay small, and a single barrel import inside it is enough to blow it open: `import { ItemButton } from '../..'` pulls in the package root, which pulls in `Menu`, `CommandMenu`, `ButtonSplit` and everything else in the library. Inside `Root`'s dependency tree, import the defining file directly:
 
 ```tsx
-// Drags the whole `actions` barrel — and, through it, most of the library.
-import { ItemButton } from '../../actions';
+// Drags the package root, and through it the whole library.
+import { ItemButton } from '../..';
 
 // Pulls in one component.
-import { ItemButton } from '../../actions/ItemButton/ItemButton';
+import { ItemButton } from '../ItemButton/ItemButton';
 ```
 
 `repo/no-barrel-import` rejects a barrel import there (and anywhere else in the library, see [coding.md](coding.md#imports)), and `pnpm chromatic:check` fails when that set grows past its budget for any other reason.

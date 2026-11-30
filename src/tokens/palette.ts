@@ -48,7 +48,7 @@ export interface RenderPaletteOptions extends PaletteConfig {
  *   '#surface': { '': 'oklch(...)', '@dark': 'oklch(...)', '@hc': 'oklch(...)' }
  *
  * The `@dark` and `@hc` state aliases are wired up globally in
- * `src/components/Root.tsx` (see `setGlobalPredefinedStates`).
+ * `src/components/Root/Root.tsx` (see `setGlobalPredefinedStates`).
  *
  * This module owns the *recipe* — which colors exist and how each one is
  * positioned relative to its base. The *seeds* it is built from (hue,
@@ -952,7 +952,7 @@ function accentFillColors(accent: AccentSeed): ColorMap {
 
   return {
     // Still a hard white root, and still the PRIMARY label: every `type="primary"`
-    // item in `src/data/item-themes.ts` writes `#white` directly. That is exactly what
+    // item in `src/themes/item-themes.ts` writes `#white` directly. That is exactly what
     // ACCENT_FILL_CONTRAST protects — and in light, where `surface` IS white, the
     // floor below measures that label pair directly.
     'accent-surface-text': { tone: 100, mode: 'fixed' },
@@ -1564,7 +1564,7 @@ function buildPalette(
   // Every token here is `mode: 'fixed'` so the resolved value is identical in
   // light, dark, and high-contrast. The shape is purpose-built (not a full
   // mirror of the default theme) — only what `SPECIAL_*_STYLES` in
-  // `src/data/item-themes.ts` consumes is emitted. It follows the *primary*
+  // `src/themes/item-themes.ts` consumes is emitted. It follows the *primary*
   // seed, since it is the brand-on-dark theme.
   //
   // Token rundown:

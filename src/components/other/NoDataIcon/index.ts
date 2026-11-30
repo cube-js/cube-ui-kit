@@ -1,1 +1,0 @@
-export { NoDataIcon } from './NoDataIcon';

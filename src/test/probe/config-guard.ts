@@ -12,7 +12,7 @@ import { getGlobalPredefinedStates, renderStyles } from '@tenphi/tasty';
 /**
  * Fail loudly if the UI Kit's tasty config did not take effect.
  *
- * `src/components/Root.tsx` does two things in its module body that everything
+ * `src/components/Root/Root.tsx` does two things in its module body that everything
  * downstream depends on: `setGlobalPredefinedStates()` registers the `@dark` /
  * `@hc` / `@reduced-motion` states, and `configure()` registers the units (`x`, `r`, `cr`, `bw`,
  * `ow`) and the `reset` / `button` / `input` recipes. `configure()` swaps the
@@ -37,7 +37,7 @@ export function assertConfigApplied(): void {
     throw new Error(
       'Probe harness: the `@dark` / `@hc` predefined states are missing, so ' +
         "`<Root>`'s module body did not run. Scheme-keyed styles would resolve " +
-        'wrong. Check what the harness imports before `components/Root`.',
+        'wrong. Check what the harness imports before `components/Root/Root`.',
     );
   }
 

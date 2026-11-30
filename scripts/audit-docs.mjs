@@ -430,26 +430,6 @@ function getResolvedProps(program, checker, componentPath, interfaceName) {
   return props;
 }
 
-/* ── Field component detection ────────────────────────────────────────── */
-
-const FIELD_COMPONENT_DIRS = new Set([
-  'fields', 'Checkbox', 'ComboBox', 'DatePicker', 'FileInput',
-  'FilterListBox', 'FilterPicker', 'ListBox', 'NumberInput',
-  'PasswordInput', 'Picker', 'RadioGroup', 'SearchInput', 'Select',
-  'Slider', 'Switch', 'TextArea', 'TextInput', 'TextInputMapper',
-]);
-
-// Lives among the fields but takes no value and no field props — the detection
-// above goes by directory, and `fields/` is the right home for a component that
-// only makes sense next to the color fields.
-const NON_FIELD_COMPONENTS = new Set(['ColorSwatch']);
-
-function isFieldComponent(docPath) {
-  const parts = path.relative(COMPONENTS, docPath).split(path.sep);
-  if (parts.some((p) => NON_FIELD_COMPONENTS.has(p))) return false;
-  return parts.some((p) => FIELD_COMPONENT_DIRS.has(p));
-}
-
 /* ── argType generation from docs ──────────────────────────────────────── */
 
 function inferControlType(typeStr) {
@@ -773,7 +753,7 @@ function resolveLocalConst(constName, fileContent) {
 
 function extractStylePropsFromFile(fileContent) {
   // An input routes its style props with `splitFieldLayout`, which takes the
-  // field layout props: `FIELD_LAYOUT_STYLES` in `form/field-layout.ts`.
+  // field layout props: `FIELD_LAYOUT_STYLES` in `utils/field-layout.ts`.
   if (/(?<!function\s)\bsplitFieldLayout\(/.test(fileContent)) {
     return [...POSITION_STYLES, ...DIMENSION_STYLES];
   }
@@ -1076,7 +1056,6 @@ async function main() {
     const dir = path.dirname(docPath);
     const componentPath = path.join(dir, `${componentName}.tsx`);
     const storiesPath = path.join(dir, `${componentName}.stories.tsx`);
-    const isField = isFieldComponent(docPath);
 
     const interfaceNames = [
       `Cube${componentName}Props`,
@@ -1119,6 +1098,10 @@ async function main() {
         if (codeProps.size > 0) break;
       }
     }
+
+    // A field takes the field chrome's props (`FieldBaseProps`), which its page
+    // links as Field properties rather than listing them.
+    const isField = codeProps.has('fieldStyles');
 
     if (verbose && componentFilter) {
       console.log(`[${componentName}] resolved ${codeProps.size} props, isField=${isField}, hasBaseRef=${hasBaseRef}, hasFieldRef=${hasFieldRef}`);

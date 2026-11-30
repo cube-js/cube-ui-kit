@@ -1,5 +1,20 @@
 // React utilities
-export * from './react';
+export { chain } from './chain';
+export {
+  getDisabledElementProps,
+  omitActivationEventProps,
+} from './disabled-props';
+export type {
+  DisabledElementOptions,
+  DisabledElementProps,
+} from './disabled-props';
+export { forwardRefWithGenerics } from './forward-ref-with-generics';
+export { isTextOnly } from './is-text-only';
+export { mergeProps } from './merge-props';
+export { modAttrs } from '@tenphi/tasty';
+export { wrapNodeIfPlain } from './wrap-node-if-plain';
+export { resolveIcon } from './resolve-icon';
+export type { DynamicIcon, IconRenderFn, ResolvedIcon } from './resolve-icon';
 
 // RAF utilities
 export { chainRaf } from './raf';

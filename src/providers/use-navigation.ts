@@ -1,8 +1,7 @@
 import { useContext } from 'react';
 
-import { UIKitContext } from '../Provider';
-
 import { defaultNavigationAdapter } from './navigation-adapter.default';
+import { UIKitContext } from './Provider';
 
 import type { RelativeRoutingType, To } from './navigation.types';
 

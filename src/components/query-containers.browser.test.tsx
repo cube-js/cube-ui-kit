@@ -4,19 +4,19 @@ import { page } from 'vitest/browser';
 import { PlusIcon } from '../icons/PlusIcon';
 import { act, renderWithRoot, screen, waitFor } from '../test';
 
-import { Button } from './actions/Button/Button';
-import { Alert } from './content/Alert/Alert';
-import { Card } from './content/Card/Card';
-import { Layout } from './content/Layout/Layout';
-import { LayoutCenter } from './content/Layout/LayoutCenter';
-import { LayoutContainer } from './content/Layout/LayoutContainer';
-import { LayoutContent } from './content/Layout/LayoutContent';
-import { Result } from './content/Result/Result';
-import { Panel } from './layout/Panel';
-import { Space } from './layout/Space';
-import { Dialog } from './overlays/Dialog/Dialog';
-import { DialogContainer } from './overlays/Dialog/DialogContainer';
-import { DialogTrigger } from './overlays/Dialog/DialogTrigger';
+import { Alert } from './Alert/Alert';
+import { Button } from './Button/Button';
+import { Card } from './Card/Card';
+import { Dialog } from './Dialog/Dialog';
+import { DialogContainer } from './Dialog/DialogContainer';
+import { DialogTrigger } from './Dialog/DialogTrigger';
+import { Layout } from './Layout/Layout';
+import { LayoutCenter } from './Layout/LayoutCenter';
+import { LayoutContainer } from './Layout/LayoutContainer';
+import { LayoutContent } from './Layout/LayoutContent';
+import { Panel } from './Panel/Panel';
+import { Result } from './Result/Result';
+import { Space } from './Space/Space';
 
 /** Lets the overlays mount and the container queries apply. */
 function settle() {

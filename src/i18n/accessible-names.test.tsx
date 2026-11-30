@@ -1,15 +1,15 @@
 import { act } from '@testing-library/react';
 import { ReactElement } from 'react';
 
-import { ButtonSplit } from '../components/actions/ButtonSplit/ButtonSplit';
-import { CommandMenu } from '../components/actions/CommandMenu/CommandMenu';
-import { HotKeys } from '../components/content/HotKeys/HotKeys';
-import { Layout } from '../components/content/Layout';
-import { Tree } from '../components/content/Tree/Tree';
-import { ColorInput } from '../components/fields/ColorInput/ColorInput';
-import { ColorPicker } from '../components/fields/ColorPicker/ColorPicker';
-import { ColorSwatchGroup } from '../components/fields/ColorSwatchGroup/ColorSwatchGroup';
-import { TextInputMapper } from '../components/fields/TextInputMapper/TextInputMapper';
+import { ButtonSplit } from '../components/ButtonSplit/ButtonSplit';
+import { ColorInput } from '../components/ColorInput/ColorInput';
+import { ColorPicker } from '../components/ColorPicker/ColorPicker';
+import { ColorSwatchGroup } from '../components/ColorSwatchGroup/ColorSwatchGroup';
+import { CommandMenu } from '../components/CommandMenu/CommandMenu';
+import { HotKeys } from '../components/HotKeys/HotKeys';
+import { Layout } from '../components/Layout';
+import { TextInputMapper } from '../components/TextInputMapper/TextInputMapper';
+import { Tree } from '../components/Tree/Tree';
 import { renderWithRoot, screen, userEvent } from '../test';
 
 import { getI18n } from './index';

@@ -1,6 +1,6 @@
 import { StoryFn } from '@storybook/react-vite';
 
-import { Block, CubeBlockProps } from '../components/Block';
+import { Block, CubeBlockProps } from '../components/Block/Block';
 
 const FadeTemplate: StoryFn<CubeBlockProps> = ({ children, ...props }) => {
   return (

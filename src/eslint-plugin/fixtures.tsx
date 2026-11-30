@@ -1,5 +1,4 @@
-import { ItemActionProvider } from '../components/actions/ItemActionContext';
-import { DialogContext } from '../components/overlays/Dialog/DialogContext';
+import { DialogContext } from '../components/Dialog/DialogContext';
 import {
   Alert,
   AlertDialog,
@@ -78,6 +77,7 @@ import {
   TooltipTrigger,
   Tree,
 } from '../index';
+import { ItemActionProvider } from '../providers/ItemActionContext';
 
 import { Fixture } from './probe';
 

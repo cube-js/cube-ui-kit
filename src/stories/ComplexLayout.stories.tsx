@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
-import { Button } from '../components/actions/Button';
-import { ItemButton } from '../components/actions/ItemButton/ItemButton';
-import { Card } from '../components/content/Card/Card';
-import { Layout } from '../components/content/Layout';
-import { Text } from '../components/content/Text';
-import { Title } from '../components/content/Title';
-import { Space } from '../components/layout/Space';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card/Card';
+import { ItemButton } from '../components/ItemButton/ItemButton';
+import { Layout } from '../components/Layout';
+import { Space } from '../components/Space/Space';
+import { Text } from '../components/Text/Text';
+import { Title } from '../components/Title/Title';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
