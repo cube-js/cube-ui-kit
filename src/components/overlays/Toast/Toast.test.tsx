@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
 import { renderWithRoot } from '../../../test/render';
+import { startScreenReader } from '../../../test/screen-reader';
 import { Button } from '../../actions/Button/Button';
 import { Item } from '../../content/Item/Item';
 import { useToastContext } from '../Notifications/NotificationContext';
@@ -284,14 +285,16 @@ describe('Toast', () => {
     it('should call onPress when action is clicked', async () => {
       const onPress = vi.fn();
 
-      const { getByRole } = renderWithRoot(
+      const { findByRole } = renderWithRoot(
         <ToastItem
           title="Processing..."
           actions={<Item.Action onPress={onPress}>Cancel</Item.Action>}
         />,
       );
 
-      await userEvent.click(getByRole('button', { name: 'Cancel' }));
+      // A toast stays `aria-hidden` for its first frame, so a screen reader
+      // announces it: its action is in the accessibility tree a frame later.
+      await userEvent.click(await findByRole('button', { name: 'Cancel' }));
 
       expect(onPress).toHaveBeenCalledTimes(1);
     });
@@ -411,5 +414,39 @@ describe('Toast', () => {
         expect(getAllByText('Same message')).toHaveLength(1);
       });
     });
+  });
+});
+
+describe('Toast for screen readers', () => {
+  function Toaster() {
+    const toast = useToast();
+
+    return (
+      <>
+        <Button onPress={() => toast.danger("Couldn't copy to clipboard")}>
+          Fail
+        </Button>
+        <Button onPress={() => toast.success('Copied')}>Succeed</Button>
+      </>
+    );
+  }
+
+  // A toast is inserted into the page, so it is announced only when its
+  // content appears after its live region does.
+  it('announces a danger toast assertively and a success toast politely', async () => {
+    const { getByRole } = renderWithRoot(<Toaster />);
+    const reader = await startScreenReader();
+
+    await userEvent.click(getByRole('button', { name: 'Fail' }));
+    await waitFor(async () =>
+      expect(await reader.spokenPhraseLog()).toContain(
+        "assertive: Couldn't copy to clipboard",
+      ),
+    );
+
+    await userEvent.click(getByRole('button', { name: 'Succeed' }));
+    await waitFor(async () =>
+      expect(await reader.spokenPhraseLog()).toContain('polite: Copied'),
+    );
   });
 });

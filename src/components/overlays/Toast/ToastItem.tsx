@@ -1,7 +1,8 @@
 import { tasty } from '@tenphi/tasty';
-import { forwardRef, ReactNode } from 'react';
+import { forwardRef, ReactNode, useEffect, useState } from 'react';
 
 import { CubeItemProps, Item } from '../../content/Item/Item';
+import { getAriaLive, getAriaRole } from '../Notifications/live-region';
 
 import { getThemeIcon } from './use-toast';
 
@@ -60,6 +61,17 @@ export const ToastItem = forwardRef<HTMLElement, ToastItemProps>(
 
     const icon = getThemeIcon(theme, providedIcon, isLoading);
 
+    // A screen reader announces content that appears in a live region, not a
+    // region inserted with its content: NVDA stays silent. So, as React Aria's
+    // toast does, the content stays hidden for one frame after mount.
+    const [isRevealed, setIsRevealed] = useState(false);
+
+    useEffect(() => {
+      const frame = requestAnimationFrame(() => setIsRevealed(true));
+
+      return () => cancelAnimationFrame(frame);
+    }, []);
+
     // If only description provided (no title/children), use description as primary content
     const primaryContent = children ?? title ?? description;
     const secondaryContent = children || title ? description : undefined;
@@ -68,6 +80,10 @@ export const ToastItem = forwardRef<HTMLElement, ToastItemProps>(
       <StyledItem
         ref={ref}
         qa={qa ?? 'Toast'}
+        role={getAriaRole(theme)}
+        aria-live={getAriaLive(theme)}
+        aria-atomic="true"
+        aria-hidden={isRevealed ? undefined : true}
         type="card"
         theme={theme}
         icon={icon}

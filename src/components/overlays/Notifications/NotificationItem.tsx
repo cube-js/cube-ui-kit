@@ -3,31 +3,10 @@ import { Key, KeyboardEvent } from 'react';
 
 import { useEvent } from '../../../_internal/hooks/use-event';
 
+import { getAriaLive, getAriaRole } from './live-region';
 import { NotificationCard } from './NotificationCard';
 
-import type {
-  DismissReason,
-  InternalNotification,
-  NotificationType,
-} from './types';
-
-// ─── ARIA Helpers ────────────────────────────────────────────────────
-
-function getAriaRole(theme?: NotificationType): 'alert' | 'status' {
-  if (theme === 'danger' || theme === 'warning') {
-    return 'alert';
-  }
-
-  return 'status';
-}
-
-function getAriaLive(theme?: NotificationType): 'assertive' | 'polite' {
-  if (theme === 'danger' || theme === 'warning') {
-    return 'assertive';
-  }
-
-  return 'polite';
-}
+import type { DismissReason, InternalNotification } from './types';
 
 // ─── Styled Wrapper ──────────────────────────────────────────────────
 
@@ -43,7 +22,7 @@ function getAriaLive(theme?: NotificationType): 'assertive' | 'polite' {
  *   text changes, but not when elements are removed (e.g., during exit animation).
  *
  * The `role` and `aria-live` are set dynamically per-instance based on theme
- * (see `getAriaRole` and `getAriaLive` above).
+ * (see `getAriaRole` and `getAriaLive` in `live-region.ts`).
  */
 const NotificationItemWrapper = tasty({
   as: 'div',
