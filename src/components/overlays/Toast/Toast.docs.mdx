@@ -284,8 +284,9 @@ Maximum 3 toasts are visible at once. When the limit is exceeded, the oldest toa
 
 ### Screen Reader Support
 
-- Toasts are announced when they appear: each toast is a live region with `aria-atomic="true"`, `role="alert"` (assertive) for `danger` and `warning`, and `role="status"` (polite) for the other themes, as notifications are
-- A toast's content is exposed one frame after it mounts, as React Aria's toast does: a screen reader announces content that appears in a live region, and NVDA stays silent for a region inserted with its content
+- Toasts are announced when they appear: each toast `useToast` shows is a live region with `aria-atomic="true"`, `role="alert"` (assertive) for `danger` and `warning`, and `role="status"` (polite) for the other themes, as notifications are. Its actions are read with it
+- A shown toast is `aria-hidden` for its first frame, so its content appears in the live region instead of arriving with it, which NVDA would not announce. A role query for a new toast's content or actions waits for that frame (`findByRole`)
+- `ToastItem` rendered on its own is not a live region: a static toast, such as in a story, announces nothing
 
 ### ARIA Properties
 

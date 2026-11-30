@@ -15,7 +15,7 @@ import { useLayoutEffect } from '../../../utils/react/use-layout-effect';
 import { useViewportSize } from '../../../utils/react/use-viewport-size';
 import { DisplayTransition } from '../../helpers/DisplayTransition/DisplayTransition';
 import { Portal } from '../../portal/Portal';
-import { ToastItem } from '../Toast/ToastItem';
+import { AnnouncedToastItem } from '../Toast/AnnouncedToastItem';
 
 import { NotificationItem } from './NotificationItem';
 
@@ -556,7 +556,7 @@ export function OverlayContainer({
                     onMouseLeave={handleMouseLeave}
                   >
                     {item.kind === 'toast' ? (
-                      <ToastItem
+                      <AnnouncedToastItem
                         {...item.data.itemProps}
                         title={item.data.title}
                         description={item.data.description}

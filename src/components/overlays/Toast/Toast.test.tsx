@@ -285,16 +285,14 @@ describe('Toast', () => {
     it('should call onPress when action is clicked', async () => {
       const onPress = vi.fn();
 
-      const { findByRole } = renderWithRoot(
+      const { getByRole } = renderWithRoot(
         <ToastItem
           title="Processing..."
           actions={<Item.Action onPress={onPress}>Cancel</Item.Action>}
         />,
       );
 
-      // A toast stays `aria-hidden` for its first frame, so a screen reader
-      // announces it: its action is in the accessibility tree a frame later.
-      await userEvent.click(await findByRole('button', { name: 'Cancel' }));
+      await userEvent.click(getByRole('button', { name: 'Cancel' }));
 
       expect(onPress).toHaveBeenCalledTimes(1);
     });
