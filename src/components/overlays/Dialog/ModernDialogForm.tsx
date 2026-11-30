@@ -26,13 +26,26 @@ interface DialogSession<T extends object> {
   preserve?: boolean;
   ended: boolean;
   wasOpen: boolean;
+  /** Ended without `preserve`: reset once the dialog no longer shows it. */
+  resetPending: boolean;
 }
 
-function finishSession<T extends object>(session?: DialogSession<T>) {
+/** Ends the editing session: pending work is cancelled at once. */
+function endSession<T extends object>(session?: DialogSession<T>) {
   if (!session || session.ended) return;
   session.ended = true;
   getControllerInternals(session.form, '<DialogForm>').store.cancelSubmission();
-  if (!session.preserve) session.form.reset();
+  session.resetPending = !session.preserve;
+}
+
+/**
+ * Resets an ended session's form. Only once nothing shows it any more: a reset
+ * during the exit animation made the closing dialog flash its defaults.
+ */
+function settleSession<T extends object>(session?: DialogSession<T>) {
+  if (!session?.resetPending) return;
+  session.resetPending = false;
+  session.form.reset();
 }
 
 /** Modern dialogs own the editing session, including retained/hidden roots. */
@@ -88,28 +101,48 @@ export function ModernDialogForm<T extends object>(
       ? transition?.transitionState === 'exit' ||
         transition?.transitionState === 'unmounted'
       : !isOpen;
+  // The form stays on screen while the overlay plays its exit. A retained root
+  // reaches `unmounted`; any other root unmounts (the cleanup below). With no
+  // overlay there is no exit to wait for.
+  const isOffScreen = transition
+    ? transition.transitionState === 'unmounted'
+    : isClosing;
   const session = useRef<DialogSession<T> | undefined>(undefined);
+  const end = () => {
+    endSession(session.current);
+    if (!transition) settleSession(session.current);
+  };
   const dismiss = useEvent(() => {
-    finishSession(session.current);
+    end();
     onClose?.();
     onDismiss?.();
   });
   const submitted = useEvent(() => {
-    finishSession(session.current);
+    end();
     onClose?.();
   });
 
   // Escape, outside clicks, and controlled closing belong to the container.
   // Only an open -> closed transition ends a session; hidden initial mounts
-  // must not discard a controller that the caller has already populated.
+  // must not discard a controller that the caller has already populated. The
+  // reset waits for the exit to finish, or for a reopening during it: that
+  // starts the new session clean, so nothing can erase its edits later.
   useLayoutEffect(() => {
     if (session.current?.form !== form) {
-      session.current = { form, preserve, ended: false, wasOpen: !isClosing };
+      session.current = {
+        form,
+        preserve,
+        ended: false,
+        wasOpen: !isClosing,
+        resetPending: false,
+      };
     }
     const current = session.current;
+    const reopened = !isClosing && !current.wasOpen;
     current.preserve = preserve;
-    if (isClosing && current.wasOpen) finishSession(current);
-    if (!isClosing && !current.wasOpen) current.ended = false;
+    if (isClosing && current.wasOpen) endSession(current);
+    if (isOffScreen || reopened) settleSession(current);
+    if (reopened) current.ended = false;
     current.wasOpen = !isClosing;
   });
 
@@ -120,8 +153,15 @@ export function ModernDialogForm<T extends object>(
   useLayoutEffect(() => {
     const own = session.current;
     return () => {
+      // An ended session is over once its root goes: its reset is due now, in
+      // the commit, before the dialog's children unmount and move focus out
+      // of its fields. A field that blurs still holding the discarded edit
+      // reports a change that nobody will read.
+      settleSession(own);
       queueMicrotask(() => {
-        if (!internals.getRootElement()) finishSession(own);
+        if (internals.getRootElement()) return;
+        endSession(own);
+        settleSession(own);
       });
     };
   }, [form, internals]);

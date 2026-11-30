@@ -141,6 +141,48 @@ describe('modern DialogForm', () => {
     },
   );
 
+  it.each([
+    { hideOnClose: true, preserve: false },
+    { hideOnClose: false, preserve: false },
+    { hideOnClose: true, preserve: true },
+  ])(
+    'keeps the final values on screen through the exit (%o)',
+    async ({ hideOnClose, preserve }) => {
+      const form = controller();
+      renderWithRoot(
+        <DialogFixture
+          form={form}
+          hideOnClose={hideOnClose}
+          preserve={preserve}
+        />,
+      );
+      const input = await edit();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      // The dialog is still fading out: what it shows must not jump back.
+      expect(input).toBeInTheDocument();
+      expect(input).toHaveValue('Edited');
+      expect(await reopen()).toHaveValue(preserve ? 'Edited' : 'Initial');
+    },
+  );
+
+  it('starts a dialog reopened during its exit clean, and keeps its new edits', async () => {
+    const form = controller();
+    renderWithRoot(<DialogFixture form={form} />);
+    const closing = await edit();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    // Still fading out, with the discarded edit on screen.
+    expect(closing).toHaveValue('Edited');
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    const input = await screen.findByRole('textbox', { name: 'Name' });
+    expect(input).toHaveValue('Initial');
+    await edit('New session');
+    // Long past the old exit: nothing left over from it may reset the form.
+    await act(() => new Promise((done) => setTimeout(done, 500)));
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
+      'New session',
+    );
+  });
+
   it.each(['Escape', 'close button', 'outside click'] as const)(
     'ends the editing session on %s once the edits are discarded',
     async (source) => {
