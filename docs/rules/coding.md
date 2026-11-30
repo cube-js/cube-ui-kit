@@ -17,16 +17,16 @@
 
 ## Folders
 
-Every component has a folder of its own, `src/components/<Name>/`, with no category folder above it. The folder holds the component, its parts, specs, stories and docs page. The Storybook title keeps the category (`Actions/Button`), so a story's id doesn't depend on where its file is.
+Every component has a folder of its own, `src/components/<Name>/`, with no category folder above it. The folder holds the component, its parts, specs, stories and docs page, and the code that belongs to its concept even when other components use it (`Tooltip/split-trigger-props.ts`, `ListBoxPopover/use-composite-focus.ts`). The Storybook title keeps the category (`Actions/Button`), so a story's id doesn't depend on where its file is.
 
-Code that is not a component goes in a folder by kind:
+Code that no one component owns goes in a folder by kind, even when only one component uses it today:
 
-- `src/hooks/`: hooks that several components use (`use-overlay-position.ts`).
+- `src/hooks/`: hooks (`use-overlay-position.ts`, `use-timer/`).
 - `src/utils/`: helpers (`field-layout.ts`, `wrap-with-field.tsx`).
-- `src/providers/`: contexts and providers that no one component owns (`EventBusProvider.ts`).
+- `src/providers/`: contexts and providers (`EventBusProvider.ts`).
 - `src/themes/`: theme data (`item-themes.ts`).
 - `src/types/`: shared types (`form.ts`, `props.ts`).
-- `src/stories/`: the guides (`Usage.docs.mdx`) and the helpers stories share (`form-field-args.ts`). A component's stories sit beside it.
+- `src/stories/`: the guides (`Usage.docs.mdx`), the stories that go with them (`SimpleLayout.stories.jsx`, `Styles.stories.tsx`) and the helpers stories share (`form-field-args.ts`). A component's stories sit beside it.
 
 A spec of a behaviour that spans several components sits in `src/components/` itself (`disabled-press.test.tsx`). A folder has an `index.ts` only to assemble a compound (`Button/index.ts`) or to group several public files (`Checkbox/index.ts` exports `Checkbox` and `CheckboxGroup`). Otherwise `src/index.ts` exports the defining file.
 
@@ -46,7 +46,7 @@ Name a file in `src/` by its main export:
 
 # Imports
 
-**Inside `src/`, import the file that defines the thing, not the barrel that re-exports it.** `import { ItemButton } from '../..'` and `import { ItemButton } from '../ItemButton/ItemButton'` compile to the same component, but the first one also puts `Menu`, `CommandMenu`, `ButtonSplit`, `Banner` and everything _they_ import into the importer's dependency graph. Barrels are the public API for consumers; within the library they are a way to accidentally depend on everything.
+**Inside `src/`, import the file that defines the thing, not the barrel that re-exports it.** `import { ItemButton } from '../..'` and `import { ItemButton } from '../ItemButton/ItemButton'` compile to the same component, but the first one also puts the whole library into the importer's dependency graph. Barrels are the public API for consumers; within the library they are a way to accidentally depend on everything.
 
 This is not a style preference — three things read that graph:
 

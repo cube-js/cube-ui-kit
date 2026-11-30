@@ -744,7 +744,7 @@ export const RowSize: Story = {
  *   sized for the pager's controls, and without them it reads as too much air.
  * - **The column's type in its header.** `header.icon` is just a slot, so the
  *   time/string/number marks are the consumer's vocabulary rather than the
- *   kit's: nothing under `src/components/data` knows what a dimension is.
+ *   kit's: nothing in `TableBase`, `ItemTable` or `DataTable` knows what a dimension is.
  */
 export const QueryResultsLayout: Story = {
   render: (args) => (

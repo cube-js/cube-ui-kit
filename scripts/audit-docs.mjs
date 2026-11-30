@@ -430,24 +430,6 @@ function getResolvedProps(program, checker, componentPath, interfaceName) {
   return props;
 }
 
-/* ── Field component detection ────────────────────────────────────────── */
-
-// The folders of the components that take field props. A page in one of them
-// (`DatePicker/PeriodPicker.docs.mdx` too) documents a field.
-const FIELD_COMPONENT_DIRS = new Set([
-  'Checkbox', 'ColorInput', 'ColorPicker', 'ColorSwatchGroup', 'ComboBox',
-  'CommandTextArea', 'DatePicker', 'FileInput', 'FilterListBox',
-  'FilterPicker', 'ListBox', 'NumberInput', 'PasswordInput', 'Picker',
-  'RadioGroup', 'SearchComboBox', 'SearchInput', 'Select', 'Slider',
-  'Switch', 'TagInput', 'TextArea', 'TextInput', 'TextInputMapper',
-  'ToggleGroup',
-]);
-
-function isFieldComponent(docPath) {
-  const [dir] = path.relative(COMPONENTS, docPath).split(path.sep);
-  return FIELD_COMPONENT_DIRS.has(dir);
-}
-
 /* ── argType generation from docs ──────────────────────────────────────── */
 
 function inferControlType(typeStr) {
@@ -1074,7 +1056,6 @@ async function main() {
     const dir = path.dirname(docPath);
     const componentPath = path.join(dir, `${componentName}.tsx`);
     const storiesPath = path.join(dir, `${componentName}.stories.tsx`);
-    const isField = isFieldComponent(docPath);
 
     const interfaceNames = [
       `Cube${componentName}Props`,
@@ -1117,6 +1098,10 @@ async function main() {
         if (codeProps.size > 0) break;
       }
     }
+
+    // A field takes the field chrome's props (`FieldBaseProps`), which its page
+    // links as Field properties rather than listing them.
+    const isField = codeProps.has('fieldStyles');
 
     if (verbose && componentFilter) {
       console.log(`[${componentName}] resolved ${codeProps.size} props, isField=${isField}, hasBaseRef=${hasBaseRef}, hasFieldRef=${hasFieldRef}`);

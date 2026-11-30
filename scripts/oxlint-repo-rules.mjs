@@ -108,7 +108,7 @@ function isTypeOnly(node) {
   );
 }
 
-/** `Button/index.ts`: a component's own entry, as opposed to a category or package barrel. */
+/** `Button/index.ts`: a component's own entry, as opposed to the package root or a support barrel. */
 function isComponentEntry(barrel) {
   return /^[A-Z]/.test(basename(dirname(barrel)));
 }
@@ -154,7 +154,7 @@ const noBarrelImport = {
       context.report({
         node: node.source,
         message: allowComponentEntries
-          ? `\`${specifier}\` is a barrel. A story imports what it shows from the file that defines it, or a component's compound API from that component's own entry (\`../Button\`), never a category barrel or the package root. See docs/rules/coding.md#imports.`
+          ? `\`${specifier}\` is a barrel. A story imports what it shows from the file that defines it, or a component's compound API from that component's own entry (\`../Button\`), never the package root. See docs/rules/coding.md#imports.`
           : `\`${specifier}\` is a barrel: import the file that defines what you need. A barrel puts everything it re-exports into this file's dependency graph. See docs/rules/coding.md#imports.`,
       });
     }

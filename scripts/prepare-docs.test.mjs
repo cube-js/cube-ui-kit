@@ -204,7 +204,7 @@ import { Button } from '@cube-dev/ui-kit';
     expect(pruneEmptySections(dialog)).toBe(dialog);
   });
 
-  it('indexes guides, then components by Storybook section, with one sentence each', () => {
+  it('indexes pages by Storybook section, Getting Started first, with one sentence each', () => {
     const { title, description } = summarize(
       '# Button\n\n## When to Use\n\nA versatile [action](../Action.md) component. It does **more**.\n',
     );
@@ -226,10 +226,10 @@ import { Button } from '@cube-dev/ui-kit';
           description,
         },
         { out: 'docs/components/Block.md', section: 'Content', title: 'Block' },
-        { out: 'docs/Usage.md', title: 'Usage Guide' },
+        { out: 'docs/Usage.md', section: 'Getting Started', title: 'Usage Guide' },
       ]),
     ).toContain(
-      '## Guides\n\n- [Usage Guide](Usage.md)\n\n## Actions\n\n- [Button](components/Button.md): A versatile action component.\n\n## Content\n\n- [Block](components/Block.md)\n',
+      '## Getting Started\n\n- [Usage Guide](Usage.md)\n\n## Actions\n\n- [Button](components/Button.md): A versatile action component.\n\n## Content\n\n- [Block](components/Block.md)\n',
     );
   });
 });

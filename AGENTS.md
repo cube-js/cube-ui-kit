@@ -72,7 +72,7 @@ When making code changes that affect end users or the public API, **always add a
 
 ## Imports: Reach Past the Barrel
 
-Inside `src/`, import the file that defines a thing rather than the barrel that re-exports it: `from '../ItemButton/ItemButton'`, not `from '../..'`. Same component either way, but the barrel also drags `Menu`, `CommandMenu`, `ButtonSplit` and everything they import into the graph. Three things read that graph — Chromatic's TurboSnap (which cannot scope a build around anything reachable from `<Root>`, so a barrel there costs a full 1000-snapshot rebuild), consumers' tree-shaking, and module init order around `Root`'s module-scope `configure()`. Lint enforces it: `repo/no-barrel-import` rejects a relative import that resolves to an `index.ts`, and `import/no-cycle` rejects an import cycle. `import type` is exempt, a story may import a component's own entry for its compound API (`Button.Group`), and `index.ts` files and specs are exempt. `node scripts/chromatic-report.mjs --trace <file>` prices a change before you make it. Full rules: [coding.md](docs/rules/coding.md#imports).
+Inside `src/`, import the file that defines a thing rather than the barrel that re-exports it: `from '../ItemButton/ItemButton'`, not `from '../..'`. Same component either way, but the package root also drags the whole library into the graph. Three things read that graph — Chromatic's TurboSnap (which cannot scope a build around anything reachable from `<Root>`, so a barrel there costs a full 1000-snapshot rebuild), consumers' tree-shaking, and module init order around `Root`'s module-scope `configure()`. Lint enforces it: `repo/no-barrel-import` rejects a relative import that resolves to an `index.ts`, and `import/no-cycle` rejects an import cycle. `import type` is exempt, a story may import a component's own entry for its compound API (`Button.Group`), and `index.ts` files and specs are exempt. `node scripts/chromatic-report.mjs --trace <file>` prices a change before you make it. Full rules: [coding.md](docs/rules/coding.md#imports).
 
 ## React Compiler: Skip Manual Memoization
 
@@ -105,8 +105,8 @@ In specs, use `startScreenReader()` / `readWithScreenReader()` from `src/test/sc
 ```
 src/
 ├── components/        # One folder per component: Button/, Form/, Menu/, …
-├── hooks/             # Shared hooks (useEvent, useOverlayPosition, …)
-├── utils/             # Helpers (field layout, wrapWithField, styles, …)
+├── hooks/             # Hooks no one component owns (useEvent, useOverlayPosition, …)
+├── utils/             # Helpers no one component owns (field layout, wrapWithField, …)
 ├── providers/         # Contexts and providers no one component owns
 ├── themes/            # Theme data (item themes)
 ├── types/             # Shared types (FieldBaseProps, FormBaseProps, FieldCoreProps)

@@ -77,7 +77,7 @@ import { useTagError } from './use-tag-error';
 
 import type { FieldBaseProps } from '../../types';
 import type { ComponentBasePropsWithoutChildren } from '../../utils/component-base-props';
-import type { CompositeBlurInfo } from '../ListBoxPopover';
+import type { CompositeBlurInfo } from '../ListBoxPopover/use-composite-focus';
 import type { CubeTagProps } from '../Tag/Tag';
 
 type FilterFn = (textValue: string, inputValue: string) => boolean;

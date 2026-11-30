@@ -1,5 +1,5 @@
 // `TableBase` is the internal table engine. Nothing here is a public component —
-// only the shared types reach `src/index.ts`, via the category barrel.
+// only the shared types, and the column sort menu, reach `src/index.ts` through this file.
 export { TableView } from './TableView';
 export type { TableViewProps, CubeTableRowRenderProps } from './TableView';
 export { TableElement, TableHeaderItem } from './styled';

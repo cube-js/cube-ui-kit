@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,41 +13,18 @@ import { usesEffectEvent } from './hooks-policy.mjs';
 const root = resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
 const baselinePath = resolve(root, 'scripts/hooks-baseline.json');
-// The Form surface: the form system, the field components built on it, and
-// the helpers only they use.
-const FORM_COMPONENTS = [
-  'Checkbox',
-  'ColorInput',
+// The Form surface: the form system, the field components built on it, the
+// field parts they render, and the helpers only they use. A component whose
+// source calls a field hook joins by itself, so a new input needs no edit here.
+const FIELD_HOOK_CALL =
+  /\b(?:useFieldProps|useFormProps|wrapWithField|withFieldChrome)\(/;
+const FIELD_PARTS = [
   'ColorPanel',
-  'ColorPicker',
   'ColorSwatch',
-  'ColorSwatchGroup',
-  'ComboBox',
-  'CommandTextArea',
-  'DatePicker',
   'FieldWrapper',
-  'FileInput',
-  'FilterListBox',
-  'FilterPicker',
-  'Form',
   'Input',
   'Label',
-  'ListBox',
   'ListBoxPopover',
-  'NumberInput',
-  'PasswordInput',
-  'Picker',
-  'RadioGroup',
-  'SearchComboBox',
-  'SearchInput',
-  'Select',
-  'Slider',
-  'Switch',
-  'TagInput',
-  'TextArea',
-  'TextInput',
-  'TextInputMapper',
-  'ToggleGroup',
   'TriggerActions',
   'ValidationIndicator',
 ];
@@ -68,15 +45,36 @@ const FORM_FILES = [
   'src/utils/search-text-services.ts',
   'src/utils/wrap-with-field.tsx',
 ];
+const SPEC = /\.(?:test|test-d|stories|fixture)\.tsx?$/;
+
+function callsFieldHook(component) {
+  const dir = resolve(root, 'src/components', component);
+
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' }).some(
+    (file) =>
+      /\.tsx?$/.test(file) &&
+      !SPEC.test(file) &&
+      FIELD_HOOK_CALL.test(readFileSync(resolve(dir, file), 'utf8')),
+  );
+}
+
+const formComponents = new Set([
+  ...FIELD_PARTS,
+  ...readdirSync(resolve(root, 'src/components'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && callsFieldHook(entry.name))
+    .map((entry) => entry.name),
+]);
 const formPatterns = [
-  ...FORM_COMPONENTS.map((name) => `src/components/${name}/**/*.{ts,tsx}`),
+  ...[...formComponents].map(
+    (name) => `src/components/${name}/**/*.{ts,tsx}`,
+  ),
   ...FORM_FILES,
 ];
 
 export function isFormFile(file) {
   const component = /^src\/components\/([A-Z]\w*)\//.exec(file)?.[1];
 
-  return FORM_COMPONENTS.includes(component) || FORM_FILES.includes(file);
+  return formComponents.has(component) || FORM_FILES.includes(file);
 }
 
 export function aggregate(messages) {

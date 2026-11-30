@@ -11,9 +11,9 @@
  *   src/components/{Dir}/{Name}.docs.mdx           -> docs/components/{Name}.md
  *   src/components/Form/modern-form-migration.md   -> docs/components/modern-form-migration.md
  *
- * `docs/llms.txt` lists the guides, then the component pages in sections named
- * after the first part of their Storybook title (`Actions/Button` → Actions);
- * a guide that ships beside a component takes that component's section.
+ * `docs/llms.txt` lists the pages in sections named after the first part of
+ * their Storybook title (`Actions/Button` → Actions), Getting Started first; a
+ * guide that ships beside a component takes that component's section.
  *
  * A page loses its imports and Storybook blocks (`<Meta>`, `<Story>`,
  * `<Canvas>`, …). A guide that a page renders with `<Markdown>` is inlined
@@ -385,20 +385,16 @@ export function summarize(markdown) {
 }
 
 /**
- * `docs/llms.txt`: guides first, then the component pages by `section` (the
- * first part of their Storybook title), each by title.
+ * `docs/llms.txt`: the pages by `section` (the first part of their Storybook
+ * title), Getting Started first, each by title.
  */
 export function llmsIndex(pages) {
   const groups = new Map();
 
-  for (const page of pages) {
-    const group = page.out.split('/').length === 2 ? 'Guides' : page.section;
+  for (const { section } of pages) groups.set(section, []);
+  for (const page of pages) groups.get(page.section).push(page);
 
-    if (!groups.has(group)) groups.set(group, []);
-    groups.get(group).push(page);
-  }
-
-  const order = (name) => (name === 'Guides' ? 0 : 1);
+  const order = (name) => (name === 'Getting Started' ? 0 : 1);
   const sections = [...groups]
     .sort(([a], [b]) => order(a) - order(b) || a.localeCompare(b))
     .map(([name, list]) =>

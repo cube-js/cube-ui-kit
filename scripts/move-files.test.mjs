@@ -256,6 +256,27 @@ describe('main', () => {
     },
   );
 
+  it('rewrites a code file that holds a NUL byte, as binary files are skipped', async () => {
+    const code = (from) =>
+      `import { useFoo } from '${from}';\n\nexport const separator = '\0';\n`;
+
+    write('src/a/useFoo.ts', 'export const useFoo = 1;\n');
+    write('src/a/Button.tsx', code('./useFoo'));
+    write(
+      'scripts/move-files.json',
+      JSON.stringify({ 'src/a/useFoo.ts': 'src/hooks/use-foo.ts' }),
+    );
+    git('add', '-A');
+    git('commit', '-q', '-m', 'start');
+
+    expect(await main({ root: dir, log: vi.fn() })).toMatchObject({
+      moved: 1,
+      rewritten: 1,
+      unresolved: [],
+    });
+    expect(read('src/a/Button.tsx')).toBe(code('../hooks/use-foo'));
+  });
+
   it('removes a barrel mapped to a file and points its importers at it', async () => {
     write('src/a/Button/Button.tsx', 'export const Button = 1;\n');
     write('src/a/Button/index.ts', "export * from './Button';\n");

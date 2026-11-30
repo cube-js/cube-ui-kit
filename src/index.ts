@@ -448,6 +448,49 @@ export type {
 export { useLocale } from 'react-aria';
 
 export * from './utils';
+export {
+  useSlotProps,
+  SlotProvider,
+  ClearSlots,
+} from './providers/SlotProvider';
+export { useLayoutEffect } from './hooks/use-layout-effect';
+export { useCombinedRefs, mergeRefs } from './hooks/use-combined-refs';
+export { useViewportSize } from './hooks/use-viewport-size';
+export {
+  useScheme,
+  useHighContrast,
+  resolveScheme,
+  resolveHighContrast,
+  subscribeScheme,
+} from './hooks/use-scheme';
+export type { ColorScheme } from './hooks/use-scheme';
+export { useQaProps } from './hooks/use-qa-props';
+export {
+  useEventBus,
+  useEventListener,
+  EventBusProvider,
+} from './providers/EventBusProvider';
+export type {
+  EventBusListener,
+  EventBusContextValue,
+  EventBusProviderProps,
+} from './providers/EventBusProvider';
+export {
+  usePopoverSync,
+  useDismissParentPopover,
+} from './hooks/use-popover-sync';
+export type { UsePopoverSyncOptions } from './hooks/use-popover-sync';
+export { useControlledFocusVisible } from './hooks/use-controlled-focus-visible';
+export type { UseControlledFocusVisibleResult } from './hooks/use-controlled-focus-visible';
+export { RenderCache } from './components/RenderCache/RenderCache';
+export type { RenderCacheProps } from './components/RenderCache/RenderCache';
+export { useLocalStorage } from './hooks/use-local-storage';
+export { useMergeStyles } from './hooks/use-merge-styles';
+export { useBufferedValue } from './hooks/use-buffered-value';
+export type {
+  UseBufferedValueOptions,
+  UseBufferedValueResult,
+} from './hooks/use-buffered-value';
 export { default as copy } from 'clipboard-copy';
 export * from '@react-aria/ssr';
 export * from './components/Toast';

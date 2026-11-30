@@ -6,7 +6,7 @@ Each input component lives in its own folder, `src/components/{ComponentName}/`,
 
 ## 1. Prop contract
 
-- Extend `FieldBaseProps<Value>` (the control’s accepted model value, including supported empty values) from `src/types/index` (it already includes `FormBaseProps` + `FieldCoreProps`). Never redeclare shared field props (`label`, `name`, `isRequired`, `isDisabled`, `description`, `rules`, …).
+- Extend `FieldBaseProps<Value>` (the control’s accepted model value, including supported empty values) from `src/types/form.ts` (it already includes `FormBaseProps` + `FieldCoreProps`). Never redeclare shared field props (`label`, `name`, `isRequired`, `isDisabled`, `description`, `rules`, …).
 - Name the props interface `Cube{ComponentName}Props`.
 - Mix in `FieldLayoutStyleProps` (`utils/field-layout.ts`, tasty's position and dimension props plus `controlWidth`) and no other style-prop interface. An input's style props place and size its outer element (§3), and `controlWidth` the control; everything else goes through `styles` and the part props (`inputStyles`, `triggerStyles`, …).
 - Never give the control, or a part of it, a prop named like one of `RESERVED_FIELD_PROPS` (`utils/field-chrome.ts`): `wrapWithField` reads those names off the input's props, so the chrome would render it too. The control's own version takes its part's prefix (`triggerDescription`, `inputStyles`) or a name the chrome does not own: `tooltip` is the control's tooltip, as on `Select`, `Picker`, `Button` and `Item`, and the label's badge is `labelTooltip`. `SHARED_FIELD_PROPS` (`id`, `isDisabled`, `isRequired`, `isInvalid`, `isValid`) are read by both, by design. Until the legacy `tooltip` warning goes, `wrapWithField` also reads `tooltip` to warn, so an input whose control takes `tooltip` passes `tooltip: undefined` to `wrapWithField`, as `Select`, `Picker`, `FilterPicker`, `ColorPicker`, `Checkbox`, `Switch` and the text inputs (`TextInputBase`) do. _field prop names_ in `utils/wrap-with-field.test.tsx` checks that the wrapper reads nothing else but `tooltip` and that every input renders the reserved texts in its field, never in its control.
@@ -146,6 +146,10 @@ Every input component ships:
 - `ComponentName.test.tsx` — uses `renderWithForm` for form integration and `renderWithRoot` otherwise (see [tests.md](tests.md))
 
 After changing an input component's API, run `pnpm audit-docs --component=ComponentName`.
+
+## Nullable form models
+
+`FieldBaseProps<Value>` describes what a field binding accepts, including `null | undefined` when supported; it does not describe only what the control emits on change. Preserve nullable API values in the store and normalize them only for display. Coverage lives in `src/components/Form/modern/nullable.test.tsx` and `typecheck/consumer/modern-form-nullable.tsx`.
 
 ## Typed modern descriptors
 
