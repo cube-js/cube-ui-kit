@@ -6,7 +6,7 @@ import * as CopyPasteBlockStories from './CopyPasteBlock.stories';
 
 # CopyPasteBlock
 
-A block that displays a value with copy-to-clipboard functionality. Supports paste via click/focus.
+A block that displays a value with copy-to-clipboard functionality. Supports paste via click/focus. A copy shows a success toast; when the browser refuses the clipboard write, a danger toast says the copy failed.
 
 ## When to Use
 
@@ -21,7 +21,7 @@ A block that displays a value with copy-to-clipboard functionality. Supports pas
 - **`placeholder`** `ReactNode` — Placeholder when value is empty
 - **`size`** `'small' | 'medium' | 'large'` (default: `'medium'`) — Block size
 - **`onPaste`** `(text: string) => void | Promise<void | string>` — Callback when text is pasted into the block
-- **`onCopy`** `() => void` — Callback when the value is copied from the block
+- **`onCopy`** `() => void` — Called after the value is copied, from the copy button or with a keyboard copy while the block has focus. Not called when the browser refuses the copy
 
 ### Style Defaults
 

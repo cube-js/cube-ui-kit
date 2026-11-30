@@ -123,13 +123,15 @@
     "title": "Codebeispiel",
     "copyToClipboard": "{{title}} in die Zwischenablage kopieren",
     "showHiddenParts": "Ausgeblendete Teile anzeigen",
-    "copied": "{{title}} kopiert"
+    "copied": "{{title}} kopiert",
+    "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen"
   },
   "copyPasteBlock": {
     "copyToClipboard": "{{title}} in die Zwischenablage kopieren",
     "selectAndPaste": "Auswählen und einfügen",
     "invalidData": "Ungültige Daten",
     "copied": "{{title}} kopiert",
+    "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen",
     "defaultTitle": "Text"
   },
   "tag": {

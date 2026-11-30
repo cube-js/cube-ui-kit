@@ -123,13 +123,15 @@
     "title": "Code example",
     "copyToClipboard": "Copy {{title}} to clipboard",
     "showHiddenParts": "Show hidden parts",
-    "copied": "{{title}} copied"
+    "copied": "{{title}} copied",
+    "copyFailed": "Couldn't copy to clipboard"
   },
   "copyPasteBlock": {
     "copyToClipboard": "Copy {{title}} to clipboard",
     "selectAndPaste": "Select and paste",
     "invalidData": "Invalid data",
     "copied": "{{title}} copied",
+    "copyFailed": "Couldn't copy to clipboard",
     "defaultTitle": "Text"
   },
   "tag": {

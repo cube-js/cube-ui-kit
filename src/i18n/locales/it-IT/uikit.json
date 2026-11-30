@@ -123,13 +123,15 @@
     "title": "Esempio di codice",
     "copyToClipboard": "Copia {{title}} negli appunti",
     "showHiddenParts": "Mostra le parti nascoste",
-    "copied": "{{title}} copiato"
+    "copied": "{{title}} copiato",
+    "copyFailed": "Impossibile copiare negli appunti"
   },
   "copyPasteBlock": {
     "copyToClipboard": "Copia {{title}} negli appunti",
     "selectAndPaste": "Seleziona e incolla",
     "invalidData": "Dati non validi",
     "copied": "{{title}} copiato",
+    "copyFailed": "Impossibile copiare negli appunti",
     "defaultTitle": "Testo"
   },
   "tag": {
