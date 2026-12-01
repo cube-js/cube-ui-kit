@@ -264,11 +264,10 @@ export interface CubeLayoutPanelProps
    * The panel closes through `onOpenChange(false)`. A click keeps its size;
    * a drag reports the size it was dragged to through `onSizeChange`, which
    * the panel opens again at. A second click within 300ms resets the size
-   * instead of collapsing, and a
-   * mouse press held on the handle shows a hint with these gestures. Needs
-   * `isResizable`, and a controlled panel (`isOpen` with `onOpenChange`)
-   * with a control that opens it again: nothing opens an uncontrolled panel
-   * once it closes. Default: false
+   * instead of collapsing, and a mouse press held on the handle shows a hint
+   * with these gestures. Needs `isResizable`, and a controlled panel
+   * (`isOpen` with `onOpenChange`) with a control that opens it again:
+   * nothing opens an uncontrolled panel once it closes. Default: false
    */
   isCollapsible?: boolean;
   /** Size change callback */
@@ -627,11 +626,11 @@ function LayoutPanel(
         press.offset < 0 &&
         pointerSize <= COLLAPSE_DISTANCE
       ) {
-        // A drag to the minimum, then a close: the size stays where the last
-        // move left it, which the release reports and the panel opens again
-        // at, and the rest of the press moves nothing.
-        press.offset -= delta;
+        // A drag to the minimum, then a close, however fast the pointer got
+        // here: the release reports that size and the panel opens again at
+        // it. The rest of the press moves nothing.
         press.phase = 'collapsed';
+        setSize(clampValue(pointerSize));
         setIsDragging(false);
         setContextDragging(false);
         handleOpenChange(false);
@@ -657,14 +656,13 @@ function LayoutPanel(
         return;
       }
 
-      // A drag is no click: its press is over.
-      if (press) pressRef.current = null;
-
-      // A pointer drag ends where the pointer is, or, for one that collapsed
-      // the panel, where it was as it collapsed. Reported here, not from a
-      // state updater, which React may run twice when the release lands
-      // before the last move has rendered.
+      // A drag is no click: its press is over. It ends where the pointer is,
+      // or, for one that collapsed the panel, where it was as it collapsed.
+      // Reported here, not from a state updater, which React may run twice
+      // when the release lands before the last move has rendered.
       if (press) {
+        pressRef.current = null;
+
         const finalSize = Math.round(
           clampValue(press.startSize + press.offset),
         );

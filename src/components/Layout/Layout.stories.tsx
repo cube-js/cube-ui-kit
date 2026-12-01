@@ -308,8 +308,8 @@ export const ResizablePanel: Story = {
 
 /**
  * `isCollapsible` lets the user collapse a resizable panel from its edge: a
- * click on it, or a drag past the minimum size to the Layout's edge. The
- * panel opens again at the size it had.
+ * click on it, or a drag past the minimum size to the Layout's edge. After a
+ * click it opens again at the size it had; after a drag, at its minimum.
  */
 export const CollapsiblePanel: Story = {
   render: function CollapsiblePanelStory() {
