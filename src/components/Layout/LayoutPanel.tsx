@@ -10,6 +10,7 @@ import {
   ForwardedRef,
   forwardRef,
   HTMLAttributes,
+  PointerEvent,
   ReactNode,
   RefCallback,
   useCallback,
@@ -57,6 +58,17 @@ const HANDLER_WIDTH = 9;
 // Where the panel's edge is inside the handle, from the panel's side: the
 // handle overlaps the panel's border and the content beside it
 const HANDLER_OFFSET = 4;
+// A collapsible panel closes when a drag brings the pointer this close to the
+// Layout's edge on the panel's side.
+const COLLAPSE_DISTANCE = 24;
+// A press that moves the pointer no further along the resize axis is a
+// click, not a resize.
+const CLICK_TOLERANCE = 3;
+// How long a click on a collapsible panel's handle waits for a second one,
+// which resets the size instead of collapsing the panel.
+const DOUBLE_CLICK_DELAY = 300;
+// How long a press must rest on a collapsible panel's handle to show its hint.
+const HOLD_DELAY = 500;
 
 const PanelElement = tasty({
   as: 'div',
@@ -243,6 +255,17 @@ export interface CubeLayoutPanelProps
   maxSize?: number | string;
   /** Enable resize functionality */
   isResizable?: boolean;
+  /**
+   * Let the user collapse a resizable panel from its resize handle: with a
+   * click on it, or with a drag that holds the panel at its minimum size and
+   * collapses it once the pointer comes within 24px of the Layout's edge.
+   * The panel closes through `onOpenChange(false)` and opens again at the
+   * size it had. A second click within 300ms resets the size instead, and a
+   * press held on the handle shows a hint with these gestures. Needs
+   * `isResizable`; a controlled panel needs `onOpenChange` and a control
+   * that opens it again. Default: false
+   */
+  isCollapsible?: boolean;
   /** Size change callback */
   onSizeChange?: (size: number) => void;
   /** Controlled open state */
@@ -337,6 +360,7 @@ function LayoutPanel(
     minSize = 200,
     maxSize,
     isResizable = false,
+    isCollapsible = false,
     onSizeChange,
     isOpen: providedIsOpen,
     defaultIsOpen = true,
@@ -440,6 +464,37 @@ function LayoutPanel(
     return clampSize(initialSize, minSize, maxSize);
   });
 
+  // The current pointer press on the resize handle: the size it started from,
+  // where the pointer is from there along the resize axis (unclamped), the
+  // furthest it has been, and what the press turned into.
+  const pressRef = useRef<{
+    startSize: number;
+    offset: number;
+    travel: number;
+    isSecondClick: boolean;
+    isHeld: boolean;
+    isCollapsed: boolean;
+  } | null>(null);
+  // A click on a collapsible panel's handle, waiting to see whether a second
+  // one follows.
+  const [isCollapsePending, setIsCollapsePending] = useState(false);
+  // The size a drag that collapsed the panel left it drawn at, kept while the
+  // panel slides out: its own size is already back to the one before the
+  // drag, which would widen it as it goes.
+  const [collapsedSize, setCollapsedSize] = useState<number | null>(null);
+  // A press resting on a collapsible panel's handle, and the hint it shows,
+  // worded for the pointer that pressed.
+  const [isHolding, setIsHolding] = useState(false);
+  const [isHintShown, setIsHintShown] = useState(false);
+  const [isTouchHint, setIsTouchHint] = useState(false);
+
+  // Open again, or kept open by its consumer: drawn at its own size. Updated
+  // while rendering only here, where nothing else updates this state: React
+  // drops such an update on state with updates still queued, as `size` has.
+  if (collapsedSize != null && isOpen) {
+    setCollapsedSize(null);
+  }
+
   const extractedStyles = extractStyles(otherProps, CONTAINER_STYLES);
 
   // Merge styles with contentPadding support
@@ -489,6 +544,28 @@ function LayoutPanel(
     [minSize, effectiveMax],
   );
 
+  // One close per task: a consumer that moves focus into the main content in
+  // `onOpenChange(false)` would otherwise dismiss the still-registered panel
+  // a second time.
+  const closeRequestedRef = useRef(false);
+
+  const handleOpenChange = useCallback(
+    (newIsOpen: boolean) => {
+      if (!newIsOpen) {
+        if (closeRequestedRef.current) return;
+
+        closeRequestedRef.current = true;
+        queueMicrotask(() => {
+          closeRequestedRef.current = false;
+        });
+      }
+
+      setInternalIsOpen(newIsOpen);
+      onOpenChange?.(newIsOpen);
+    },
+    [onOpenChange],
+  );
+
   const setContextDragging = layoutActions.setDragging;
 
   const { moveProps } = useMove({
@@ -500,28 +577,90 @@ function LayoutPanel(
     onMove(e) {
       if (!isResizable || isDialogMode) return;
 
-      let delta: number;
-
       if (e.pointerType === 'keyboard') {
         // Keyboard resize: 10px per step, 50px with Shift
         const step = e.shiftKey ? 50 : 10;
         // For keyboard, deltaX/deltaY are direction indicators (-1, 0, 1)
         const rawDelta = isHorizontal ? e.deltaX : e.deltaY;
         const direction = side === 'right' || side === 'bottom' ? -1 : 1;
-        delta = rawDelta * step * direction;
-      } else {
-        // Pointer resize: use exact delta values
-        delta = isHorizontal
-          ? e.deltaX * (side === 'right' ? -1 : 1)
-          : e.deltaY * (side === 'bottom' ? -1 : 1);
+        const delta = rawDelta * step * direction;
+
+        setSize((currentSize) => clampValue(currentSize + delta));
+        return;
       }
 
-      setSize((currentSize) => clampValue(currentSize + delta));
+      // Pointer resize: use exact delta values
+      const delta = isHorizontal
+        ? e.deltaX * (side === 'right' ? -1 : 1)
+        : e.deltaY * (side === 'bottom' ? -1 : 1);
+      const press = pressRef.current;
+
+      if (!press) {
+        setSize((currentSize) => clampValue(currentSize + delta));
+        return;
+      }
+
+      if (press.isCollapsed) return;
+
+      press.offset += delta;
+      press.travel = Math.max(press.travel, Math.abs(press.offset));
+
+      // A press that moves is a drag, and no longer shows the hint.
+      if (press.travel > CLICK_TOLERANCE) {
+        setIsHolding(false);
+        setIsHintShown(false);
+      }
+
+      // The size the pointer asks for. The edge follows it within the limits,
+      // so it stays under the pointer when the pointer comes back from past
+      // one.
+      const pointerSize = press.startSize + press.offset;
+
+      if (isCollapsible && pointerSize <= COLLAPSE_DISTANCE) {
+        // The drag ends here: the rest of the press moves nothing, and the
+        // panel opens again at the size it had before it.
+        press.isCollapsed = true;
+        setIsDragging(false);
+        setContextDragging(false);
+        setCollapsedSize(size);
+        setSize(press.startSize);
+        handleOpenChange(false);
+        return;
+      }
+
+      setSize(clampValue(pointerSize));
     },
-    onMoveEnd() {
+    onMoveEnd(e) {
       setIsDragging(false);
       setContextDragging(false);
       if (isDialogMode && !isDragging) return;
+
+      const press = e.pointerType === 'keyboard' ? null : pressRef.current;
+
+      // Nothing to report: the drag collapsed the panel.
+      if (press?.isCollapsed) return;
+
+      // A press that barely moved is a click on a collapsible panel's handle,
+      // and leaves the size as it was.
+      if (isCollapsible && press && press.travel <= CLICK_TOLERANCE) {
+        setSize(press.startSize);
+        return;
+      }
+
+      // A pointer drag ends where the pointer is. Reported here, not from a
+      // state updater, which React may run twice when the release lands
+      // before the last move has rendered.
+      if (press) {
+        const finalSize = Math.round(
+          clampValue(press.startSize + press.offset),
+        );
+
+        setSize(finalSize);
+        onSizeChange?.(finalSize);
+        setStoredSize(finalSize);
+        return;
+      }
+
       // Round to integer on release and notify parent
       setSize((currentSize) => {
         const finalSize = Math.round(clampValue(currentSize));
@@ -639,28 +778,6 @@ function LayoutPanel(
       updatePanelSize(side, effectiveInsetSize);
     }
   }, [side, effectiveInsetSize, updatePanelSize]);
-
-  // One close per task: a consumer that moves focus into the main content in
-  // `onOpenChange(false)` would otherwise dismiss the still-registered panel
-  // a second time.
-  const closeRequestedRef = useRef(false);
-
-  const handleOpenChange = useCallback(
-    (newIsOpen: boolean) => {
-      if (!newIsOpen) {
-        if (closeRequestedRef.current) return;
-
-        closeRequestedRef.current = true;
-        queueMicrotask(() => {
-          closeRequestedRef.current = false;
-        });
-      }
-
-      setInternalIsOpen(newIsOpen);
-      onOpenChange?.(newIsOpen);
-    },
-    [onOpenChange],
-  );
 
   // Dismiss handler for overlay mode (click on overlay)
   const handleDismiss = useCallback(() => {
@@ -841,11 +958,11 @@ function LayoutPanel(
 
   const panelTokens = useMemo(
     () => ({
-      '$panel-size': `${size}px`,
+      '$panel-size': `${collapsedSize ?? size}px`,
       '$min-size': typeof minSize === 'number' ? `${minSize}px` : minSize,
       '$max-size': maxSizeCss,
     }),
-    [size, minSize, maxSizeCss],
+    [collapsedSize, size, minSize, maxSizeCss],
   );
 
   // Combine refs for panel element
@@ -881,6 +998,103 @@ function LayoutPanel(
     onSizeChange?.(clampedSize);
     setStoredSize(clampedSize);
   }, [defaultSize, clampValue, onSizeChange, setStoredSize]);
+
+  // A click collapses the panel once no second click can make it a double
+  // one, which resets the size instead.
+  const collapseOnClick = useEffectEvent(() => {
+    setIsCollapsePending(false);
+
+    if (isOpen) handleOpenChange(false);
+  });
+
+  useEffect(() => {
+    if (!isCollapsePending) return;
+
+    const timer = setTimeout(() => collapseOnClick(), DOUBLE_CLICK_DELAY);
+
+    return () => clearTimeout(timer);
+  }, [isCollapsePending]);
+
+  // A press that rests on the handle shows the hint until it is released.
+  useEffect(() => {
+    if (!isHolding) return;
+
+    const win =
+      layoutRefs.panelContainerRef.current?.ownerDocument.defaultView ?? window;
+    const timer = setTimeout(() => {
+      // Its release is no click.
+      if (pressRef.current) pressRef.current.isHeld = true;
+      setIsHintShown(true);
+    }, HOLD_DELAY);
+    const release = () => {
+      setIsHolding(false);
+      setIsHintShown(false);
+    };
+
+    win.addEventListener('pointerup', release);
+    win.addEventListener('pointercancel', release);
+
+    return () => {
+      clearTimeout(timer);
+      win.removeEventListener('pointerup', release);
+      win.removeEventListener('pointercancel', release);
+    };
+  }, [isHolding, layoutRefs.panelContainerRef]);
+
+  const onHandlePointerDown = (e: PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+
+    pressRef.current = {
+      // The size drawn, which CSS may hold within the limits.
+      startSize: clampValue(size),
+      offset: 0,
+      travel: 0,
+      isSecondClick: isCollapsePending,
+      isHeld: false,
+      isCollapsed: false,
+    };
+
+    if (!isCollapsible) return;
+
+    setIsCollapsePending(false);
+    setIsTouchHint(e.pointerType === 'touch' || e.pointerType === 'pen');
+    setIsHolding(true);
+  };
+
+  // On a collapsible panel's handle a click collapses the panel, and a second
+  // one within the delay resets its size: a double-click, or a double tap,
+  // which not every touch browser reports as one.
+  const onHandleClick = () => {
+    const press = pressRef.current;
+
+    if (
+      !isCollapsible ||
+      !press ||
+      press.isHeld ||
+      press.isCollapsed ||
+      press.travel > CLICK_TOLERANCE
+    ) {
+      return;
+    }
+
+    if (press.isSecondClick) {
+      handleResetSize();
+    } else {
+      setIsCollapsePending(true);
+    }
+  };
+
+  const handleHint = isCollapsible
+    ? [
+        t('layout.handleHintDrag', 'Drag to resize'),
+        isTouchHint
+          ? t('layout.handleHintTap', 'Tap to collapse')
+          : t('layout.handleHintClick', 'Click to collapse'),
+        isTouchHint
+          ? t('layout.handleHintDoubleTap', 'Double-tap to reset size')
+          : t('layout.handleHintDoubleClick', 'Double-click to reset size'),
+      ].join('\n')
+    : undefined;
 
   // `isHidden` keeps the element tree of an open panel, so content never remounts.
   // Without a transition, a rendered closed panel is a hidden one.
@@ -933,6 +1147,7 @@ function LayoutPanel(
             isDragging={isDragging}
             minSize={resolvedMin}
             maxSize={effectiveMax}
+            isCollapsible={isCollapsible}
             styles={PANEL_HANDLE_STYLES}
             mods={{
               offscreen,
@@ -940,8 +1155,14 @@ function LayoutPanel(
             }}
             tokens={panelTokens}
             moveProps={moveProps}
+            onPointerDown={onHandlePointerDown}
+            hint={handleHint}
+            isHintShown={isHintShown}
             onJump={handleJump}
-            onDoubleClick={handleResetSize}
+            onClick={onHandleClick}
+            // A collapsible panel counts its own double click: see
+            // `onHandleClick`.
+            onDoubleClick={isCollapsible ? undefined : handleResetSize}
           />
         )}
       </>

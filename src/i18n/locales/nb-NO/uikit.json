@@ -173,7 +173,12 @@
     "resizeLeftPanel": "Endre størrelse på venstre panel",
     "resizeTopPanel": "Endre størrelse på øvre panel",
     "resizeRightPanel": "Endre størrelse på høyre panel",
-    "resizeBottomPanel": "Endre størrelse på nedre panel"
+    "resizeBottomPanel": "Endre størrelse på nedre panel",
+    "handleHintDrag": "Dra for å endre størrelse",
+    "handleHintClick": "Klikk for å skjule",
+    "handleHintDoubleClick": "Dobbeltklikk for å tilbakestille størrelsen",
+    "handleHintTap": "Trykk for å skjule",
+    "handleHintDoubleTap": "Dobbelttrykk for å tilbakestille størrelsen"
   },
   "tree": {
     "actions": "Handlinger",

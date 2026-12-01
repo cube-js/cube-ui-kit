@@ -173,7 +173,12 @@
     "resizeLeftPanel": "Resize left panel",
     "resizeTopPanel": "Resize top panel",
     "resizeRightPanel": "Resize right panel",
-    "resizeBottomPanel": "Resize bottom panel"
+    "resizeBottomPanel": "Resize bottom panel",
+    "handleHintDrag": "Drag to resize",
+    "handleHintClick": "Click to collapse",
+    "handleHintDoubleClick": "Double-click to reset size",
+    "handleHintTap": "Tap to collapse",
+    "handleHintDoubleTap": "Double-tap to reset size"
   },
   "tree": {
     "actions": "Actions",

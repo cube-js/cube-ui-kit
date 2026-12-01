@@ -1,9 +1,19 @@
 import { BasePropsWithoutChildren, Styles, tasty, Tokens } from '@tenphi/tasty';
-import { KeyboardEvent, useEffect, useEffectEvent } from 'react';
+import {
+  KeyboardEvent,
+  MouseEvent,
+  PointerEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
 import { useFocusRing, useHover, useMove } from 'react-aria';
 
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
 import { mergeProps } from '../../utils/merge-props';
+import { Tooltip } from '../Tooltip/Tooltip';
+import { useTooltipTriggerBinding } from '../Tooltip/TooltipTrigger';
 
 import type { Side } from './LayoutContext';
 
@@ -165,6 +175,17 @@ const ResizeHandleElement = tasty({
         inward: '$handle-edge-inset',
       },
     },
+
+    // The point the hint points at: where the user pressed the handle, as a
+    // tall edge would otherwise centre it far from the pointer.
+    HintAnchor: {
+      position: 'absolute',
+      top: '$handle-hint-y',
+      left: '$handle-hint-x',
+      width: 0,
+      height: 0,
+      pointerEvents: 'none',
+    },
   },
 });
 
@@ -193,6 +214,11 @@ export interface LayoutResizeHandleProps {
   /** The largest size in pixels, when it is known. */
   maxSize?: number;
   /**
+   * The box collapses when dragged past its minimum, so the minimum is no
+   * limit: the cursor keeps both directions there.
+   */
+  isCollapsible?: boolean;
+  /**
    * The top of the value range where there is no `maxSize`, such as the room
    * the owner measured: a screen reader reads a missing maximum as 100. It
    * bounds only the range, which still holds the size.
@@ -201,7 +227,16 @@ export interface LayoutResizeHandleProps {
   moveProps: ReturnType<typeof useMove>['moveProps'];
   /** Home and End: resize to the smallest or the largest size. */
   onJump?: (limit: Limit) => void;
+  /** A press on the handle, before any move: a mouse button or a finger. */
+  onPointerDown?: (event: PointerEvent<HTMLElement>) => void;
+  onClick?: (event: MouseEvent<HTMLElement>) => void;
   onDoubleClick?: () => void;
+  /**
+   * How to use the handle, one gesture per line. Shown above the point the
+   * user pressed while `isHintShown`; the owner decides when.
+   */
+  hint?: string;
+  isHintShown?: boolean;
   onHoverChange?: (isHovered: boolean) => void;
   /** Whether the handle has keyboard focus. */
   onFocusChange?: (isFocusVisible: boolean) => void;
@@ -225,9 +260,14 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
     minSize,
     maxSize,
     valueMax,
+    isCollapsible = false,
     moveProps,
     onJump,
+    onPointerDown: onPress,
+    onClick,
     onDoubleClick,
+    hint,
+    isHintShown = false,
     onHoverChange,
     onFocusChange,
     qa,
@@ -261,11 +301,32 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
   );
   const limit: Limit | undefined = isFixed
     ? undefined
-    : minSize != null && value <= minSize
+    : !isCollapsible && minSize != null && value <= minSize
       ? 'min'
       : maxSize != null && value >= maxSize
         ? 'max'
         : undefined;
+
+  // The hint, positioned against the point the user pressed. It is not the
+  // handle's description: it names pointer gestures only, and opens only
+  // under a held press.
+  // Typed as `TooltipTrigger` types its own: filled before the hint can open.
+  const hintAnchorRef = useRef<HTMLDivElement>(null!);
+  const [hintAt, setHintAt] = useState({ x: 0, y: 0 });
+  const { renderTooltip } = useTooltipTriggerBinding(
+    { isOpen: isHintShown && !!hint, targetRef: hintAnchorRef },
+    <Tooltip>{hint ?? ''}</Tooltip>,
+  );
+
+  const onPointerDown = (event: PointerEvent<HTMLElement>) => {
+    onPress?.(event);
+
+    if (!hint) return;
+
+    const rect = event.currentTarget.getBoundingClientRect();
+
+    setHintAt({ x: event.clientX - rect.left, y: event.clientY - rect.top });
+  };
 
   const onKeyDown = (event: KeyboardEvent) => {
     const target: Limit | undefined =
@@ -286,7 +347,11 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
       qa={qa}
       data-element={dataElement}
       styles={styles}
-      tokens={tokens}
+      tokens={{
+        ...tokens,
+        '$handle-hint-x': `${hintAt.x}px`,
+        '$handle-hint-y': `${hintAt.y}px`,
+      }}
       {...mergeProps(
         hoverProps,
         // `mergeProps` chains handlers: `useMove` handles the arrow keys in
@@ -318,6 +383,8 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
             rangeMax ??
             (valueMax == null ? undefined : Math.max(valueMax, value)),
           onKeyDown,
+          onPointerDown,
+          onClick,
           onDoubleClick,
         },
       )}
@@ -325,6 +392,12 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
       <div data-element="TouchArea" />
       <div data-element="Line" />
       <div data-element="Grip" />
+      {hint ? (
+        <>
+          <div ref={hintAnchorRef} data-element="HintAnchor" />
+          {renderTooltip()}
+        </>
+      ) : null}
     </ResizeHandleElement>
   );
 }
