@@ -318,7 +318,12 @@ export function createFormStore<
               (record.owner?.options.validateTrigger === 'onChange' ||
                 !!record.errors.length ||
                 (dependency && record.status !== 'unvalidated'))));
-        invalidate(record, revalidate);
+        // An immediate run replaces the errors it keeps; a delayed one would
+        // show them for a value the user already replaced.
+        invalidate(
+          record,
+          revalidate && !record.owner?.options.validationDelay,
+        );
         if (revalidate) void validateRecord(record, false);
       }
     }
@@ -1069,6 +1074,27 @@ export function createFormStore<
     });
   }
 
+  function blur(path: FormPath, schedule: (validate: () => void) => void) {
+    const record = records.get(getFieldKey(path));
+    if (!record?.registrations.size) return;
+    batch(() => {
+      record.touched = true;
+      if ((record.owner?.options.validateTrigger ?? 'onBlur') !== 'onBlur')
+        return;
+      const revision = record.validationRevision;
+      // A later run is redundant once the field has validated or changed, and
+      // restarting it would cancel that newer run (a submit's, for one).
+      schedule(() => {
+        if (
+          !disposed &&
+          record.registrations.size &&
+          record.validationRevision === revision
+        )
+          void validateRecord(record, false);
+      });
+    });
+  }
+
   function resolveCallbacks(): FormCallbacks<T, ErrorValue> {
     return { ...options, ...binding?.callbacks };
   }
@@ -1289,15 +1315,8 @@ export function createFormStore<
       options.onSubmitFailed = callbacks.onSubmitFailed;
       options.onValuesChange = callbacks.onValuesChange;
     },
-    blur(path: FormPath) {
-      const record = records.get(getFieldKey(path));
-      if (!record?.registrations.size) return;
-      batch(() => {
-        record.touched = true;
-        if ((record.owner?.options.validateTrigger ?? 'onBlur') === 'onBlur')
-          void validateRecord(record, false);
-      });
-    },
+    blur: (path: FormPath) => blur(path, (validate) => validate()),
+    blurLater: blur,
     setValue,
     setValues,
     batch,

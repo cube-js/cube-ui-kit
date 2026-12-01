@@ -153,6 +153,60 @@ describe('modern validation pipeline', () => {
     work.resolve();
   });
 
+  it('clears visible errors while a delayed revalidation waits', async () => {
+    vi.useFakeTimers();
+    const store = createFormStore();
+    store.register('a', {
+      validateTrigger: 'onChange',
+      validationDelay: 100,
+      rules: [{ pattern: /^[a-z]{3,}$/, message: 'Pattern' }],
+    });
+    store.setValue('a', 'ab', { source: 'user' });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(store.getFieldSnapshot('a')?.errors).toEqual(['Pattern']);
+    store.setValue('a', 'good', { source: 'user' });
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: [],
+      status: 'validating',
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(store.getFieldSnapshot('a')?.status).toBe('valid');
+    // A value that stays invalid shows its error again after the delay.
+    store.setValue('a', 'x', { source: 'user' });
+    expect(store.getFieldSnapshot('a')?.errors).toEqual([]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(store.getFieldSnapshot('a')?.errors).toEqual(['Pattern']);
+  });
+
+  it('runs a scheduled blur validation unless the field validated meanwhile', async () => {
+    const check = deferred<void>();
+    const validator = vi.fn(() => check.promise);
+    const onSubmitFailed = vi.fn();
+    const store = createFormStore({ onSubmitFailed });
+    store.register('a', { rules: [{ validator }] });
+    const scheduled: (() => void)[] = [];
+    const schedule = (validate: () => void) => void scheduled.push(validate);
+
+    store.blurLater('a', schedule);
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      touched: true,
+      status: 'unvalidated',
+    });
+    // The press that blurred the field submits before the blur runs.
+    const pending = store.submit();
+    scheduled.shift()!();
+    check.reject(new Error('Taken'));
+    // The blur run would have cancelled the submit's and made it stale.
+    expect(await pending).toMatchObject({ status: 'invalid' });
+    expect(onSubmitFailed).toHaveBeenCalledTimes(1);
+    expect(validator).toHaveBeenCalledTimes(1);
+
+    // With nothing in between, the scheduled blur validates.
+    store.blurLater('a', schedule);
+    scheduled.shift()!();
+    await vi.waitFor(() => expect(validator).toHaveBeenCalledTimes(2));
+  });
+
   it('does not invalidate equivalent inline rules/messages and uses the latest closure on the next run', async () => {
     const makeRule = (value: string) => ({
       validator: () => value,
