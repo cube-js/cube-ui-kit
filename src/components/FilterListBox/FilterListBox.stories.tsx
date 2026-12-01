@@ -710,7 +710,7 @@ WithHeaderAndFooter.args = {
 };
 
 // A filled header and footer meet FilterListBox's own corners, which are
-// rounder than a list's: the footer sits in the inner list but closes the
+// tighter than a list's (`1r`, not `1cr`): the footer sits in the inner list but closes the
 // outer box.
 export const HeaderAndFooterFill: StoryFn<CubeFilterListBoxProps<any>> = (
   args,
