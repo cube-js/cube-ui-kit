@@ -81,7 +81,7 @@ describe('<Button /> shape', () => {
  * A split of outline buttons casts its shadow from its own box, so the box has
  * to keep to its buttons: a stretched one would shade empty space beside or
  * below them. It still shrinks to a narrow parent, and a split given a size
- * (`width` or `inlineSize`) takes it and grows a button to fill.
+ * (`width` or `inlineSize`) takes it, filled by a button with `flexGrow={1}`.
  */
 describe('<Button.Split /> box', () => {
   it('keeps to its buttons when a parent stretches it, and takes a given size', () => {

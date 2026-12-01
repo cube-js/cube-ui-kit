@@ -81,7 +81,8 @@ const ButtonSplitElement = tasty({
     verticalAlign: 'bottom',
     // The shadow is cast from this box, so it keeps to its buttons when a flex
     // or grid parent would stretch it, and still shrinks to a narrow one. A
-    // split given a size (`width`, `inlineSize`, …) grows a button to fill it.
+    // split given a size (`width`, `inlineSize`, …) takes it; a button with
+    // `flexGrow={1}` then fills it.
     inlineSize: 'fit-content',
     blockSize: 'fit-content',
   }),
