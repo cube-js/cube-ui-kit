@@ -154,7 +154,7 @@ The `mods` property accepts the following modifiers you can override:
 
 ### Menu.Item
 
-Individual menu items. Each item is rendered using [Item](/docs/content-item--docs) and supports all Item properties for layout, icons, descriptions, and interactive features.
+Individual menu items. Each item is rendered using [Item](/docs/content-item--docs) and supports its properties for layout, icons, descriptions, and interactive features, except `pinnedActions`: a menu item's inline controls are its `actions`, which arrow keys reach.
 
 #### Item API
 
@@ -164,7 +164,6 @@ For detailed information about all available item properties, see [Item document
 - **`children`** `ReactNode` — The main content/label for the menu item
 - **`icon`** `ReactNode` — Icon displayed before the content
 - **`rightIcon`** `ReactNode` — Icon displayed after the content
-- **`pinnedActions`** — Not taken: a menu item's inline controls are its `actions`, which arrow keys reach
 - **`description`** `ReactNode` — Secondary text below the main content
 - **`descriptionPlacement`** `'inline' \| 'block'` — How the description is positioned
 - **`prefix`** `ReactNode` — Content before the main text
