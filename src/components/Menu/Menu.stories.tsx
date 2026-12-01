@@ -1915,6 +1915,61 @@ WithHeaderAndFooter.parameters = {
   },
 };
 
+// A card about the value the menu acts on, in `header`. `headerStyles` gives
+// the header the card's spacing and fill, the card's own `whiteSpace` lets
+// its text wrap, and `aria-describedby` reads the card with the menu.
+export const CardHeader = (props) => {
+  return (
+    <Block padding="2.5x" width="36x">
+      <Menu
+        {...props}
+        aria-label="Revenue actions"
+        aria-describedby="revenue-card"
+        header={
+          <Space
+            id="revenue-card"
+            flow="column"
+            gap=".25x"
+            styles={{ whiteSpace: 'normal' }}
+          >
+            <Text preset="t4">Revenue, March 2026</Text>
+            <Text preset="h5" color="#dark">
+              $1,234,567
+            </Text>
+            <Text preset="t4">
+              12% above February, the highest month since the store opened.
+            </Text>
+          </Space>
+        }
+        headerStyles={{
+          display: 'block',
+          padding: '1x 1.5x',
+          fill: '#surface-2',
+        }}
+      >
+        <Menu.Item key="copy" icon={<CopyIcon />}>
+          Copy value
+        </Menu.Item>
+        <Menu.Item key="details" icon={<IconBook />}>
+          Show details
+        </Menu.Item>
+        <Menu.Item key="comment" icon={<EditIcon />}>
+          Add a comment
+        </Menu.Item>
+      </Menu>
+    </Block>
+  );
+};
+
+CardHeader.parameters = {
+  docs: {
+    description: {
+      story:
+        'A card about the value the menu acts on, as its header: `headerStyles` sets its spacing and fill, and `aria-describedby` reads it with the menu.',
+    },
+  },
+};
+
 export const ComprehensivePopoverSynchronization = () => {
   const MyMenuComponent = ({ onAction }) => (
     <Menu width="200px" onAction={onAction}>
