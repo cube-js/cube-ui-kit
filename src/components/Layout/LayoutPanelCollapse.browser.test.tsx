@@ -226,22 +226,30 @@ describe('Layout.Panel isCollapsible', () => {
     await waitFor(() => expect(screen.queryByTestId('panel')).toBeNull());
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
 
-    // The rest of the press moves nothing, and reports nothing.
+    // The rest of the press moves nothing; the release reports the drag to
+    // the minimum, as any drag's end.
     await dragTo({ x: edge + 10, y: start.y }, start.x + 50);
     await mouse('mouseReleased', start.x + 50, start.y);
-    expect(onSizeChange).not.toHaveBeenCalled();
+    expect(onSizeChange).toHaveBeenCalledExactlyOnceWith(MIN_SIZE);
     expect(onOpenChange).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       screen.getByRole('button', { name: 'Open panel' }).click();
     });
-    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+    await waitFor(() => expect(panelWidth()).toBe(MIN_SIZE));
   });
 
-  it('returns a panel its consumer keeps open to its size before the drag when the press ends', async () => {
+  it('leaves a panel its consumer keeps open at the size it was dragged to', async () => {
     const onOpenChange = vi.fn();
+    const onSizeChange = vi.fn();
 
-    renderWithRoot(<CollapsibleLayout keepsOpen onOpenChange={onOpenChange} />);
+    renderWithRoot(
+      <CollapsibleLayout
+        keepsOpen
+        onOpenChange={onOpenChange}
+        onSizeChange={onSizeChange}
+      />,
+    );
     await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
 
     const start = await pressHandle();
@@ -251,7 +259,57 @@ describe('Layout.Panel isCollapsible', () => {
     expect(panelWidth()).toBe(MIN_SIZE);
 
     await mouse('mouseReleased', layoutLeft() + 5, start.y);
+    await wait(200);
+    expect(panelWidth()).toBe(MIN_SIZE);
+    expect(onSizeChange).toHaveBeenCalledExactlyOnceWith(MIN_SIZE);
+  });
+
+  it('keeps the content still when the release lands with the move that collapses the panel', async () => {
+    renderWithRoot(<CollapsibleLayout hasTransition />);
     await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+
+    const layout = screen.getByTestId('layout');
+    const inner = layout.querySelector(':scope > [data-element="Inner"]')!;
+    const insets: number[] = [];
+    let isSampling = true;
+    const sample = () => {
+      insets.push(
+        inner.getBoundingClientRect().left -
+          layout.getBoundingClientRect().left,
+      );
+      if (isSampling) requestAnimationFrame(sample);
+    };
+
+    const start = await pressHandle();
+    const edge = layoutLeft();
+
+    await dragTo(start, edge + 40);
+    await waitFor(() => expect(panelWidth()).toBe(MIN_SIZE));
+
+    requestAnimationFrame(sample);
+    // The collapsing move and the release in one go: nothing renders between.
+    await act(async () => {
+      await Promise.all([
+        cdp().send('Input.dispatchMouseEvent', {
+          type: 'mouseMoved',
+          button: 'left',
+          buttons: 1,
+          ...nativePosition(edge + 10, start.y),
+        }),
+        cdp().send('Input.dispatchMouseEvent', {
+          type: 'mouseReleased',
+          button: 'left',
+          buttons: 0,
+          clickCount: 1,
+          ...nativePosition(edge + 10, start.y),
+        }),
+      ]);
+    });
+    await wait(800);
+    isSampling = false;
+
+    expect(Math.max(...insets)).toBeLessThanOrEqual(MIN_SIZE + 1);
+    expect(insets.at(-1)).toBe(0);
   });
 
   it('shows a hint while a press rests on the handle, and the release does not collapse', async () => {

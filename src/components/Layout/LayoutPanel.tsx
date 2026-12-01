@@ -261,8 +261,10 @@ export interface CubeLayoutPanelProps
    * Let the user collapse a resizable panel from its resize handle: with a
    * click on it, or with a drag that holds the panel at its minimum size and
    * collapses it once the pointer comes within 24px of the Layout's edge.
-   * The panel closes through `onOpenChange(false)` and opens again at the
-   * size it had. A second click within 300ms resets the size instead, and a
+   * The panel closes through `onOpenChange(false)`. A click keeps its size;
+   * a drag reports the size it was dragged to through `onSizeChange`, which
+   * the panel opens again at. A second click within 300ms resets the size
+   * instead of collapsing, and a
    * mouse press held on the handle shows a hint with these gestures. Needs
    * `isResizable`, and a controlled panel (`isOpen` with `onOpenChange`)
    * with a control that opens it again: nothing opens an uncontrolled panel
@@ -483,30 +485,10 @@ function LayoutPanel(
   // A click on a collapsible panel's handle, waiting to see whether a second
   // one follows.
   const [isCollapsePending, setIsCollapsePending] = useState(false);
-  // The size a drag that collapsed the panel left it drawn at, kept while the
-  // panel slides out: its own size is already back to the one before the
-  // drag, which would widen it as it goes.
-  const [collapsedSize, setCollapsedSize] = useState<number | null>(null);
   // The pointer type of a press resting on a collapsible panel's handle, and
   // the hint a mouse press shows.
   const [holdingPointer, setHoldingPointer] = useState<string | null>(null);
   const [isHintShown, setIsHintShown] = useState(false);
-
-  // Opened again: drawn at its own size. Only on opening, not on any open
-  // render: a consumer that closes in a transition or after an `await` still
-  // has it open for a render or two, and a panel kept open gets its size back
-  // when the press ends (`onMoveEnd`). Updated while rendering only here,
-  // where nothing else updates this state: React drops such an update on
-  // state with updates still queued, as `size` has.
-  const [wasOpen, setWasOpen] = useState(isOpen);
-
-  if (wasOpen !== isOpen) {
-    setWasOpen(isOpen);
-    if (isOpen) setCollapsedSize(null);
-  }
-
-  // The size the panel is drawn at, and holds the content at.
-  const drawnSize = collapsedSize ?? size;
 
   const extractedStyles = extractStyles(otherProps, CONTAINER_STYLES);
 
@@ -645,13 +627,13 @@ function LayoutPanel(
         press.offset < 0 &&
         pointerSize <= COLLAPSE_DISTANCE
       ) {
-        // The drag ends here: the rest of the press moves nothing, and the
-        // panel opens again at the size it had before it.
+        // A drag to the minimum, then a close: the size stays where the last
+        // move left it, which the release reports and the panel opens again
+        // at, and the rest of the press moves nothing.
+        press.offset -= delta;
         press.phase = 'collapsed';
         setIsDragging(false);
         setContextDragging(false);
-        setCollapsedSize(size);
-        setSize(press.startSize);
         handleOpenChange(false);
         return;
       }
@@ -678,14 +660,8 @@ function LayoutPanel(
       // A drag is no click: its press is over.
       if (press) pressRef.current = null;
 
-      // Nothing to report: the drag collapsed the panel. One its consumer
-      // kept open goes back to its size before the drag.
-      if (press?.phase === 'collapsed') {
-        if (isOpen) setCollapsedSize(null);
-        return;
-      }
-
-      // A pointer drag ends where the pointer is. Reported here, not from a
+      // A pointer drag ends where the pointer is, or, for one that collapsed
+      // the panel, where it was as it collapsed. Reported here, not from a
       // state updater, which React may run twice when the release lands
       // before the last move has rendered.
       if (press) {
@@ -789,9 +765,7 @@ function LayoutPanel(
   // loop. `clampValue` depends on the opposite panel's context size, so clamping here
   // would create a period-2 oscillation through shared context. CSS --max-size handles
   // visual clamping immediately; the auto-shrink effect converges `size` state.
-  // A panel a drag collapsed holds the content at the size it is drawn at
-  // until it is hidden, as `size` is already back to the one before the drag.
-  const effectivePanelSize = isPanelShown && mode === 'default' ? drawnSize : 0;
+  const effectivePanelSize = isPanelShown && mode === 'default' ? size : 0;
   const effectiveInsetSize = Math.round(effectivePanelSize);
 
   const { registerPanel, unregisterPanel, updatePanelSize } = layoutActions;
@@ -998,11 +972,11 @@ function LayoutPanel(
 
   const panelTokens = useMemo(
     () => ({
-      '$panel-size': `${drawnSize}px`,
+      '$panel-size': `${size}px`,
       '$min-size': typeof minSize === 'number' ? `${minSize}px` : minSize,
       '$max-size': maxSizeCss,
     }),
-    [drawnSize, minSize, maxSizeCss],
+    [size, minSize, maxSizeCss],
   );
 
   // Combine refs for panel element
