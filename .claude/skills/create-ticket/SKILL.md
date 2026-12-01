@@ -2,7 +2,7 @@
 name: create-ticket
 description: "File a Linear issue for a UI Kit or Tasty problem, gap or task: verify it, search every status for duplicates, run the Entropy task assessment and file only on pass, with the Entropy labels. Use when asked to file a ticket, create an issue or open a Linear ticket about UI Kit, and from implement when a task has no issue."
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Create a UI Kit ticket
@@ -18,8 +18,8 @@ File one Linear issue for the requested UI Kit or Tasty problem, gap or task.
 ## 1. Route it
 
 - **Owner.** A fix in UI Kit or Tasty goes to team **Cube Platform**, project **UI Kit**. A fix that belongs in Cloud is a Cloud issue: file it with Cloud's own `create-ticket` instead (`.claude/skills/create-ticket/SKILL.md` in `cubedevinc/cubejs-enterprise`), which assesses it with Cloud's `entropy-review`.
-- **State.** To Do for work filed for later. In Progress when work on it starts now.
-- **Assignee.** Whoever the user names. Otherwise the user when work starts now, and nobody for work filed for later.
+- **State.** In Progress when work on it starts now. Work filed for later goes to To Do when it is a sub-issue of an issue already To Do or In Progress, which planned it; otherwise to Triage, so its assignee accepts it or passes it on.
+- **Assignee.** Every ticket gets one. Whoever the user names; otherwise the user when work starts now; otherwise the person most active in UI Kit (step 5 → _Assignee_), or the user when that gives nobody.
 
 ## 2. Verify the problem
 
@@ -30,7 +30,7 @@ File one Linear issue for the requested UI Kit or Tasty problem, gap or task.
 
 ## 3. Search for duplicates
 
-Search Linear in **every status**: Backlog, To Do, In Progress, Done, Canceled and Duplicate alike. Search by component, prop, file, symptom and error text, not one phrase. A closed ticket is the most important hit, not one to skip. For each plausible match, read the description **and the comments**: the reason a ticket was closed is usually only in a comment.
+Search Linear in **every status**: Triage, Backlog, To Do, In Progress, Done, Canceled and Duplicate alike. Search by component, prop, file, symptom and error text, not one phrase. A closed ticket is the most important hit, not one to skip. For each plausible match, read the description **and the comments**: the reason a ticket was closed is usually only in a comment.
 
 - **Open:** don't file. Add the new evidence as a comment and use that issue. If it covers only part, file a new one that links it and says what differs.
 - **Canceled:** if its reason still applies (by design, misuse, a supported alternative), don't file: follow that answer and tell the user. If the reason doesn't cover this case, file a new one that links it and says why. With no reason recorded, ask the user.
@@ -103,9 +103,11 @@ Scope: <the task as filed>, against UI Kit `<sha>` and Cloud `<sha>` (or: no Clo
 
 **Labels:** one from each Entropy group, `UI Kit: <level>` (**Entropy · UI Kit**) and `Cloud: <level>` (**Entropy · Cloud**), with no label for an unverified context. Add the type and area labels the closest similar issue in the project carries (`Bug` or `Improvement`, `Area: …`).
 
-**Links and relations:** the source (a Slack thread, a Sentry issue, a PR) as a link. Related issues the search found as `relatedTo`, and `blockedBy` when another must land first.
+**Assignee:** when step 1 leaves it to the area, the person who completed the most of the UI Kit project's issues in the last 30 days. One call, first page only: `list_issues` with `project: "UI Kit"`, `completedAt: "-P30D"`, `limit: 100` and `fields: ["assignee"]`; count the assignees. With no issues, or a tie for the most, assign the user.
+
+**Links and relations:** the source (a Slack thread, a Sentry issue, a PR) as a link. Related issues the search found as `relatedTo`, and `blockedBy` when another must land first. A ticket that is a step of a larger issue gets that issue as `parentId`: step 1 → _State_ reads it.
 
 ## 6. Check and report
 
 - Fetch the issue back. Check its title, team, project, state, assignee, labels and links, and that each section reads right after Linear's formatting.
-- Report the ID and URL, the duplicate search and its outcome, and the Entropy levels and conclusion.
+- Report the ID and URL, the assignee and why (named by the user, work starting now, UI Kit's top assignee with their count, or the fallback), the duplicate search and its outcome, and the Entropy levels and conclusion.
