@@ -138,37 +138,3 @@ export const WithDescription: StoryFn<BannerProps> = () => {
     </Banner>
   );
 };
-
-/**
- * On a phone (`@mobile`) the actions move to a row of their own below the
- * message, lined up with the text, and the dismiss button keeps the top-right
- * corner. `actionsPlacement="below"` shows that layout at any viewport.
- */
-export const ActionsBelow: StoryFn<BannerProps> = () => {
-  return (
-    <Space direction="vertical" width="390px">
-      <Banner
-        theme="danger"
-        shape="sharp"
-        actionsPlacement="below"
-        isDismissable
-        description="Please make sure your data model compiles and try again."
-        actions={
-          <>
-            <Banner.Action>Check logs</Banner.Action>
-            <Banner.Action>Upload updated Cube project</Banner.Action>
-          </>
-        }
-      >
-        Last build failed
-      </Banner>
-      <Banner
-        theme="warning"
-        actionsPlacement="below"
-        actions={<Banner.Action>View usage</Banner.Action>}
-      >
-        API usage at 85% of the monthly limit.
-      </Banner>
-    </Space>
-  );
-};

@@ -153,8 +153,6 @@ Inline link styled with white color and underline. Use for links within the bann
 
 On a phone, a column of actions beside the message would squeeze the label and description to a few characters. So on `@mobile` (a viewport narrower than 920px) the actions move to a row of their own below the message, lined up with the text, and wrap when they don't fit. The dismiss button keeps the top-right corner. The switch is CSS only.
 
-<Story of={BannerStories.ActionsBelow} />
-
 ```jsx
 <Banner
   theme="danger"
@@ -172,7 +170,7 @@ On a phone, a column of actions beside the message would squeeze the label and d
 </Banner>
 ```
 
-To choose when that happens, pass `actionsBelowState`: `false` keeps the actions at the end at every width, and a condition such as `'@(panel, w < 600px)'` follows a container instead of the viewport. `actionsPlacement="below"` puts them below at every width.
+To choose when that happens, pass `actionsBelowState`: `false` keeps the actions at the end at every width, and a condition such as `'@(panel, w < 600px)'` follows a container instead of the viewport. `actionsPlacement="below"` puts them below at every width. The [Item docs](/docs/content-item--docs#actions-below) show the layout.
 
 ### Banner with Inline Links
 
