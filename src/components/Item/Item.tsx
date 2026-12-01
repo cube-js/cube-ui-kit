@@ -690,6 +690,10 @@ const ItemElement = tasty({
       // Below, the run starts where the text does and wraps onto more lines.
       placeContent: { _: 'end', '@actions-below': 'center start' },
       flow: { '': undefined, '@actions-below': 'row wrap' },
+      // Below, the row hugs its buttons: a slot-tall row would center them in
+      // space above that pushes them away from the text they belong to. The
+      // item's rhythm comes back as padding below (see `padding`).
+      height: { _: 'min ($size - 2bw)', '@actions-below': 'min 0' },
       padding: {
         _: '0 $side-padding',
         // Inside a wrapper this column is a PLACEHOLDER: the run itself is a
@@ -703,10 +707,12 @@ const ItemElement = tasty({
         // label already restores its own end padding (`$label-padding-right`).
         '@actions-collapsed': 0,
         // Lined up with the text above: the label's start, or the start of a
-        // description that spans the row.
-        '@actions-below': '0 $inline-padding 0 $label-padding-left',
+        // description that spans the row. Twice the block padding below, as a
+        // button has no line spacing to lend the bottom edge.
+        '@actions-below':
+          '0 $inline-padding (2 * $block-padding) $label-padding-left',
         '@actions-below & description=block':
-          '0 $inline-padding 0 $description-padding-left',
+          '0 $inline-padding (2 * $block-padding) $description-padding-left',
       },
       // A hidden action is invisible but would still spill over the label
       // and catch a tap there (a touch screen has no hover to reveal it first).
