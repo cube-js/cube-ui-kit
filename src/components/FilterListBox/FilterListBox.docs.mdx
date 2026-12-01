@@ -135,7 +135,7 @@ Customizes the inner ListBox component.
 
 #### headerStyles
 
-Customizes the header area when header prop is provided.
+Lays out the header and sets its fill: a container's layout props, the sizing props and `fill`. The border, corner radius, text color and preset are FilterListBox's, and the header's corners follow its box. The search row under a filled header takes the same fill, so the title and the search read as one area.
 
 **Sub-elements:**
 
@@ -143,7 +143,7 @@ Customizes the header area when header prop is provided.
 
 #### footerStyles
 
-Customizes the footer area when footer prop is provided.
+Lays out the footer and sets its fill, on the same terms as `headerStyles`.
 
 **Sub-elements:**
 
@@ -367,6 +367,25 @@ const categories = [
       Popular languages shown
     </Text>
   }
+>
+  <FilterListBox.Item key="javascript">JavaScript</FilterListBox.Item>
+  <FilterListBox.Item key="python">Python</FilterListBox.Item>
+</FilterListBox>
+```
+
+### Filled Header and Footer
+
+`headerStyles` and `footerStyles` take a fill as well as a layout, and the header and footer round to FilterListBox's own corners. The search row under a filled header takes the header's fill, so the title and the search read as one area above the list.
+
+<Story of={FilterListBoxStories.HeaderAndFooterFill} />
+
+```jsx
+<FilterListBox
+  label="Choose a language"
+  header="Programming languages"
+  footer="5 languages"
+  headerStyles={{ fill: '#surface-2' }}
+  footerStyles={{ fill: '#surface-2' }}
 >
   <FilterListBox.Item key="javascript">JavaScript</FilterListBox.Item>
   <FilterListBox.Item key="python">Python</FilterListBox.Item>

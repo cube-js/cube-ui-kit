@@ -18,6 +18,8 @@ export const StyledCommandMenu = tasty({
     fill: '#surface',
     border: '#border',
     radius: '(1cr + 1bw)',
+    // The header and footer round to the box's inner corners.
+    '$list-inner-radius': '1cr',
     shadow: {
       '': false,
       // Same as Menu (`src/components/Menu/styled.tsx`) — use the

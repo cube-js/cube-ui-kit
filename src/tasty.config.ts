@@ -67,6 +67,9 @@ export default {
     // Tabs: the active tab's indicator.
     '$indicator-start',
     '$indicator-size',
+    // Menu, CommandMenu, ListBox and FilterListBox: the inner corner radius
+    // their header and footer round to.
+    '$list-inner-radius',
     // Tree, and TableView's tree column.
     '$tree-height',
     '$tree-padding',

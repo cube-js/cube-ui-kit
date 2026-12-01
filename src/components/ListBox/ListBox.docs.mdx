@@ -109,11 +109,11 @@ Customizes section heading elements.
 
 #### headerStyles
 
-Customizes the header area when header prop is provided.
+Lays out the header and sets its fill: a container's layout props, the sizing props and `fill`. The border, corner radius, text color and preset are the list's, and the header's corners follow the list's in every shape.
 
 #### footerStyles
 
-Customizes the footer area when footer prop is provided.
+Lays out the footer and sets its fill, on the same terms as `headerStyles`.
 
 ### Style Properties
 
@@ -474,6 +474,25 @@ const categories = [
 >
   <ListBox.Item key="javascript">JavaScript</ListBox.Item>
   <ListBox.Item key="python">Python</ListBox.Item>
+</ListBox>
+```
+
+### Filled Header and Footer
+
+`headerStyles` and `footerStyles` take a fill as well as a layout, and the header and footer round to the list's inner corners in every shape.
+
+<Story of={ListBoxStories.HeaderAndFooterFill} />
+
+```jsx
+<ListBox
+  label="Fruits"
+  header="Fruits"
+  footer="3 fruits"
+  headerStyles={{ fill: '#surface-2' }}
+  footerStyles={{ fill: '#surface-2' }}
+>
+  <ListBox.Item key="apple">Apple</ListBox.Item>
+  <ListBox.Item key="banana">Banana</ListBox.Item>
 </ListBox>
 ```
 

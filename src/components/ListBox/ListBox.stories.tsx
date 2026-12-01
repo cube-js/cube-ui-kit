@@ -573,6 +573,36 @@ WithHeaderAndFooter.args = {
   size: 'large',
 };
 
+// A filled header and footer meet the list's corners in every shape: inside
+// a card's border, a popover's own radius, and the square corners of a plain
+// list. One image, so a shape whose corners drift stands out.
+export const HeaderAndFooterFill: StoryObj<CubeListBoxProps<any>>['render'] = (
+  args,
+) => (
+  <Space gap="2x" placeItems="start">
+    {(['card', 'popover', 'plain'] as const).map((shape) => (
+      <ListBox
+        key={shape}
+        {...args}
+        label={`Shape: ${shape}`}
+        shape={shape}
+        width="20x"
+        header="Fruits"
+        footer="3 fruits"
+        headerStyles={{ fill: '#surface-2' }}
+        footerStyles={{ fill: '#surface-2' }}
+      >
+        <ListBox.Item key="apple">Apple</ListBox.Item>
+        <ListBox.Item key="banana">Banana</ListBox.Item>
+        <ListBox.Item key="cherry">Cherry</ListBox.Item>
+      </ListBox>
+    ))}
+  </Space>
+);
+HeaderAndFooterFill.args = {
+  selectionMode: 'single',
+};
+
 export const CheckableMultipleSelection: Story = {
   render: (args) => (
     <ListBox {...args}>

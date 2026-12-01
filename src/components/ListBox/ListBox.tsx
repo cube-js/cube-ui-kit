@@ -122,6 +122,14 @@ const ListBoxWrapperElement = tasty({
       '[data-shape="popover"]': '(1cr - 1bw)',
       '[data-shape="plain"]': '0',
     },
+    // The inner corners the header and footer round to. A card has a border
+    // inside its `1cr`; a popover has none, inside a dialog's `1cr` border.
+    // FilterListBox's list (`searchable`) closes FilterListBox's box.
+    '$list-inner-radius': {
+      '': '(1cr - 1bw)',
+      '[data-shape="plain"]': '0',
+      searchable: 'inherit',
+    },
     color: '#dark-02',
     transition: 'theme',
     outline: {

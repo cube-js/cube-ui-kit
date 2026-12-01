@@ -2,6 +2,7 @@ import { ComponentProps, useEffect, useLayoutEffect, useState } from 'react';
 
 import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import { FilterListBox } from '../FilterListBox/FilterListBox';
+import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Select } from '../Select/Select';
 
 import { ListBox } from './ListBox';
@@ -1449,5 +1450,108 @@ describe('ListBox load more', () => {
       option.id,
     );
     expect(isInView(option)).toBe(true);
+  });
+});
+
+/**
+ * A consumer may fill the header and footer (`headerStyles`, `footerStyles`),
+ * so their outer corners must meet the box's border: a rounder corner leaves
+ * a gap of the box's background, a sharper one pokes out of it. They share
+ * Menu's element, which rounds to `$list-inner-radius`, and each box sets it
+ * to the inner radius of the box a user sees: its own radius less its border,
+ * or, in a popover, the dialog's. In a browser because only it resolves the
+ * `calc()` behind the radius.
+ */
+describe('ListBox header and footer corners', () => {
+  const fill = { fill: '#surface-3' };
+
+  function innerRadius(box: HTMLElement) {
+    const style = getComputedStyle(box);
+
+    return (
+      parseFloat(style.borderTopLeftRadius) - parseFloat(style.borderTopWidth)
+    );
+  }
+
+  function corners() {
+    return {
+      header: parseFloat(
+        getComputedStyle(screen.getByTestId('Header')).borderTopLeftRadius,
+      ),
+      footer: parseFloat(
+        getComputedStyle(screen.getByTestId('Footer')).borderBottomLeftRadius,
+      ),
+    };
+  }
+
+  it.each(['card', 'popover', 'plain'] as const)(
+    'meet the border of a %s list',
+    (shape) => {
+      renderWithRoot(
+        <ListBox
+          aria-label="Fruits"
+          shape={shape}
+          header="Fruits"
+          footer="2 fruits"
+          headerStyles={fill}
+          footerStyles={fill}
+        >
+          <ListBox.Item key="apple">Apple</ListBox.Item>
+          <ListBox.Item key="pear">Pear</ListBox.Item>
+        </ListBox>,
+      );
+
+      const radius = innerRadius(screen.getByTestId('ListBoxWrapper'));
+
+      expect(corners()).toEqual({ header: radius, footer: radius });
+    },
+  );
+
+  // Its footer sits in the inner list, and both close FilterListBox's box,
+  // whose radius is `1r`, not a list's `1cr`.
+  it('meet the border of a FilterListBox', () => {
+    renderWithRoot(
+      <FilterListBox
+        aria-label="Fruits"
+        header="Fruits"
+        footer="2 fruits"
+        headerStyles={fill}
+        footerStyles={fill}
+      >
+        <FilterListBox.Item key="apple">Apple</FilterListBox.Item>
+        <FilterListBox.Item key="pear">Pear</FilterListBox.Item>
+      </FilterListBox>,
+    );
+
+    const radius = innerRadius(screen.getByTestId('FilterListBoxWrapper'));
+
+    expect(corners()).toEqual({ header: radius, footer: radius });
+  });
+
+  // In FilterPicker's popover, FilterListBox's box has no border, and the
+  // corners a fill has to meet are the dialog's around it.
+  it('meet the border of FilterPicker’s popover', async () => {
+    renderWithRoot(
+      <FilterPicker
+        aria-label="Fruits"
+        placeholder="Fruits"
+        selectionMode="single"
+        header="Fruits"
+        footer="2 fruits"
+        headerStyles={fill}
+        footerStyles={fill}
+      >
+        <FilterPicker.Item key="apple">Apple</FilterPicker.Item>
+        <FilterPicker.Item key="pear">Pear</FilterPicker.Item>
+      </FilterPicker>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /Fruits/ }));
+
+    const radius = innerRadius(
+      await screen.findByTestId('FilterPickerOverlay'),
+    );
+
+    expect(corners()).toEqual({ header: radius, footer: radius });
   });
 });

@@ -15,6 +15,7 @@ import { useHeldWidth } from '../../utils/virtual-width';
 import {
   FilterListBoxWrapperElement,
   SearchInputElement,
+  searchRowStyles,
   SearchWrapperElement,
   StyledHeaderWithoutBorder,
 } from '../FilterListBox/styled';
@@ -503,7 +504,11 @@ export function FilterTree(props: FilterTreeProps) {
       ) : (
         <div role="presentation" />
       )}
-      <SearchWrapperElement mods={searchMods} data-size={size}>
+      <SearchWrapperElement
+        mods={searchMods}
+        data-size={size}
+        styles={searchRowStyles(header, headerStyles)}
+      >
         <SearchInputElement
           {...mergeProps(SEARCH_TEXT_SERVICES, searchInputProps)}
           ref={mergeRefs(inputRef, searchInputRef)}
