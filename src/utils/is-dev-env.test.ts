@@ -153,6 +153,50 @@ describe('isDevEnvOrTest()', () => {
   });
 });
 
+describe('when storage is unavailable', () => {
+  // A sandboxed iframe without `allow-same-origin`, or a browser with site data
+  // blocked, throws `SecurityError` from the `localStorage` getter itself - not
+  // from `getItem`. FieldWrapper calls `isDevEnv()` at module scope, so a throw
+  // here aborts the import of every field before the consumer renders.
+  const originalNodeEnv = process.env.NODE_ENV;
+  const descriptor = Object.getOwnPropertyDescriptor(window, 'localStorage');
+
+  function stubStorage(get: () => Storage | null | undefined) {
+    Object.defineProperty(window, 'localStorage', { configurable: true, get });
+  }
+
+  afterEach(() => {
+    process.env.NODE_ENV = originalNodeEnv;
+
+    if (descriptor) Object.defineProperty(window, 'localStorage', descriptor);
+  });
+
+  it.each([
+    [
+      'a getter that throws',
+      () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    ],
+    ['null storage', () => null],
+    ['missing storage', () => undefined],
+  ])('falls back to NODE_ENV with %s', (_, get) => {
+    stubStorage(get);
+
+    process.env.NODE_ENV = 'development';
+    expect(isDevEnv()).toBe(true);
+    expect(isDevEnvOrTest()).toBe(true);
+
+    process.env.NODE_ENV = 'test';
+    expect(isDevEnv()).toBe(false);
+    expect(isDevEnvOrTest()).toBe(true);
+
+    process.env.NODE_ENV = 'production';
+    expect(isDevEnv()).toBe(false);
+    expect(isDevEnvOrTest()).toBe(false);
+  });
+});
+
 describe('the published build', () => {
   // `isDevEnv()` is only a runtime answer if the NODE_ENV read survives into
   // `dist`. It did not: `platform: 'browser'` makes rolldown inline
