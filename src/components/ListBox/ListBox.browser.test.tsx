@@ -1458,8 +1458,9 @@ describe('ListBox load more', () => {
  * so their outer corners must meet the box's border: a rounder corner leaves
  * a gap of the box's background, a sharper one pokes out of it. They share
  * Menu's element, which rounds to `$list-inner-radius`, and each box sets it
- * to its own radius less its border. In a browser because only it resolves
- * the `calc()` behind the radius.
+ * to the inner radius of the box a user sees: its own radius less its border,
+ * or, in a popover, the dialog's. In a browser because only it resolves the
+ * `calc()` behind the radius.
  */
 describe('ListBox header and footer corners', () => {
   const fill = { fill: '#surface-3' };

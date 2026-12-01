@@ -83,9 +83,11 @@ export const StyledDivider = tasty({
 // them as part of its title.
 //
 // A header or footer closes the box it sits in: Menu, CommandMenu, ListBox or
-// FilterListBox. Each sets `$list-inner-radius` to its inner corner radius,
-// its own radius less its border, so a fill a consumer gives the header or
-// footer meets the box's border without a gap at the corners.
+// FilterListBox. Each sets `$list-inner-radius` to the inner corner radius of
+// the box a user sees: its own radius less its border, or, for a box with no
+// border in a popover, the dialog's. FilterListBox's own list inherits it. So
+// a fill a consumer gives the header or footer meets that border at the
+// corners.
 export const StyledHeader = tasty(Space, {
   qa: 'Header',
   as: 'div',
