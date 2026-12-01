@@ -216,9 +216,9 @@ function MenuItemContent<T>(
     ping: _ping,
     referrerPolicy: _referrerPolicy,
     hrefLang: _hrefLang,
-    // A menu row's inline controls are its `actions`, which the menu's row and
-    // cell navigation reaches. A pinned zone would put a control inside the
-    // `menuitem` that no key reaches, so a menu item takes none.
+    // A control pinned inside the `menuitem` is one no key reaches, so a menu
+    // item takes none. Its type rejects them too; this covers JavaScript
+    // callers.
     pinnedActions: _pinnedActions,
     ...filteredItemProps
   } = filterCollectionItemProps(itemProps);

@@ -54,7 +54,7 @@ export const collectionItemNavigationOptions = (
 );
 
 export const menuPinnedActions = (
-  // @ts-expect-error A menu row's inline controls are its `actions`.
+  // @ts-expect-error A control pinned inside a menu row is one no key reaches.
   <Menu.Item pinnedActions={<Menu.Item.Action aria-label="Dismiss" />}>
     Build failed
   </Menu.Item>

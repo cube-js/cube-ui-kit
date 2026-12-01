@@ -18,9 +18,8 @@ export interface CubeMenuItemProps<T>
   to?: To;
   navigationOptions?: NavigateOptions;
   /**
-   * A menu row's inline controls are its `actions`, which the menu's row and
-   * cell navigation reaches; a pinned control would sit inside the
-   * `menuitem` where no key reaches it.
+   * A control pinned inside a menu row is one no key reaches, so a menu
+   * item takes none.
    */
   pinnedActions?: never;
   [key: string]: any;

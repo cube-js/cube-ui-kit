@@ -117,7 +117,7 @@ const items = [{
 - **`preserveActionsSpace`** `boolean` (default: `false`) — Preserve the actions width when hidden (only changes opacity, not layout)
 - **`actionsPlacement`** `'end' | 'below'` (default: `'end'`) — Where the `actions` sit: at the end, or in a row of their own below the label and description. See [Item](/docs/content-item--docs#actions-below)
 - **`actionsBelowState`** `boolean | string` — When the `actions` move below, from CSS: `true` on `@mobile`, or any state, media or container condition
-- **`pinnedActions`** `ReactNode` — Controls that keep the end of the first row when the `actions` move below, such as `Item.CloseAction`. Not on `Menu.Item` or `CommandMenu.Item`: a menu row's inline controls are its `actions`, which arrow keys reach
+- **`pinnedActions`** `ReactNode` — Controls that keep the end of the first row when the `actions` move below, such as `Item.CloseAction`. Not on `Menu.Item` or `CommandMenu.Item`: a control pinned inside a menu row is one no key reaches
 - **`disableActionsFocus`** `boolean` (default: `false`) — Disable focus on action buttons by setting tabIndex to -1
 - **`level`** `1 | 2 | 3 | 4 | 5 | 6` (default: `3`) — Heading level for the label element when type is "header" or "card"
 - **`highlight`** `string` — String to highlight within children text
