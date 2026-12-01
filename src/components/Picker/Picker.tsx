@@ -38,7 +38,7 @@ import { wrapWithField } from '../../utils/wrap-with-field';
 import { Dialog } from '../Dialog/Dialog';
 import { DialogTrigger } from '../Dialog/DialogTrigger';
 import { useFieldProps } from '../Form/use-field/use-field-props';
-import { CubeItemProps } from '../Item/Item';
+import { CubeItemProps, ItemGridActionsProps } from '../Item/Item';
 import { ItemAction } from '../ItemAction/ItemAction';
 import { CubeItemButtonProps, ItemButton } from '../ItemButton/ItemButton';
 import { CubeListBoxProps, ListBox } from '../ListBox/ListBox';
@@ -73,9 +73,7 @@ export interface CubePickerProps<T>
       | 'size'
       | 'tooltip'
       | 'element'
-      | 'actionsPlacement'
-      | 'actionsBelowState'
-      | 'pinnedActions'
+      | ItemGridActionsProps
       | keyof ContainerStyleProps
     >,
     FieldLayoutStyleProps,

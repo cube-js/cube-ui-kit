@@ -145,7 +145,8 @@ export interface CubeItemProps extends BaseProps, ContainerStyleProps {
    *   around the item.
    *
    * The switch is CSS only, so the item does not re-render. `pinnedActions`
-   * stay at the end either way.
+   * stay at the end either way. Ignored with `autoHideActions` and inside a
+   * wrapper (`insideWrapper`).
    */
   actionsBelowState?: boolean | string;
   /**
@@ -326,6 +327,15 @@ export interface CubeItemProps extends BaseProps, ContainerStyleProps {
    */
   variant?: ItemVariant;
 }
+
+/**
+ * The props that lay the actions out in the item's own grid. A wrapper whose
+ * item is a button with its actions run beside it (`ItemButton`, a tab, a
+ * picker trigger) omits them: the run can't move below, and a pinned zone
+ * inside the button would nest buttons.
+ */
+export type ItemGridActionsProps =
+  'actionsPlacement' | 'actionsBelowState' | 'pinnedActions';
 
 const DEFAULT_ICON_STYLES: Styles = {
   $: '>',
@@ -733,9 +743,9 @@ const ItemElement = tasty({
     }),
 
     // Controls that keep the row's end when the `actions` run moves below.
+    // Menu rows, the only native rows, take none (see `MenuItem`), so unlike
+    // `Actions` it has no native-row handling.
     PinnedActions: mergeStyles(ACTIONS_ZONE_STYLES, {
-      zIndex: { '': undefined, '@native-row': 1 },
-      pointerEvents: { '': undefined, '@native-row': 'none' },
       gridArea: 'pinned',
       placeContent: 'end',
       // With the actions below, the text can run to several lines: the zone
@@ -1531,16 +1541,11 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
           </div>
         )}
         {pinnedActions ? (
-          <div
-            data-element="PinnedActions"
-            onFocus={onInlineFocus}
-            {...ACTIONS_EVENT_HANDLERS}
-          >
+          <div data-element="PinnedActions" {...ACTIONS_EVENT_HANDLERS}>
             <ItemActionProvider
               type={type}
               theme={theme}
               disableActionsFocus={disableActionsFocus}
-              menuItemAction={!!nativeMenuItemProps}
               isDisabled={finalIsDisabled}
             >
               {pinnedActions}

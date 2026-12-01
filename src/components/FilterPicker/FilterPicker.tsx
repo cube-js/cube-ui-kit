@@ -40,7 +40,7 @@ import {
   FilterListBox,
 } from '../FilterListBox/FilterListBox';
 import { useFieldProps } from '../Form/use-field/use-field-props';
-import { CubeItemProps } from '../Item/Item';
+import { CubeItemProps, ItemGridActionsProps } from '../Item/Item';
 import { ItemAction } from '../ItemAction/ItemAction';
 import { CubeItemButtonProps, ItemButton } from '../ItemButton/ItemButton';
 import { ListBox } from '../ListBox/ListBox';
@@ -104,9 +104,7 @@ export interface CubeFilterPickerProps<T>
       | 'size'
       | 'tooltip'
       | 'element'
-      | 'actionsPlacement'
-      | 'actionsBelowState'
-      | 'pinnedActions'
+      | ItemGridActionsProps
       | keyof ContainerStyleProps
     >,
     FieldLayoutStyleProps,

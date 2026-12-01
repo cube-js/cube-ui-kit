@@ -2874,6 +2874,33 @@ describe('MenuTrigger focus hand-off (CUB-3962)', () => {
  * window, it used to show the same `Menu` again, whose `autoFocus` only runs as
  * it mounts: focus stayed on the trigger, and `Escape` closed nothing.
  */
+describe('Menu.Item pinned actions', () => {
+  it('renders no pinned zone inside a menu item', () => {
+    // A control inside the `menuitem`, outside its `actions`, is one no key
+    // reaches, so a menu item takes no `pinnedActions`.
+    render(
+      <Root>
+        <Menu aria-label="Builds">
+          <Menu.Item
+            key="build"
+            tooltip={false}
+            pinnedActions={<Menu.Item.Action aria-label="Dismiss" />}
+          >
+            Build failed
+          </Menu.Item>
+        </Menu>
+      </Root>,
+    );
+
+    const item = screen.getByRole('menuitem', { name: 'Build failed' });
+
+    expect(
+      item.querySelector('[data-element="PinnedActions"]'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Dismiss')).not.toBeInTheDocument();
+  });
+});
+
 describe('MenuTrigger reopened during its exit (CUB-8552)', () => {
   it.each([
     ['{Enter}', 'Alpha'],

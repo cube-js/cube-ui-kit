@@ -38,7 +38,7 @@ export function ItemCloseAction(props: CubeItemCloseActionProps) {
       aria-label={label}
       tooltip={
         typeof tooltip === 'object'
-          ? { ...tooltip, title: tooltip.title ?? label }
+          ? { ...tooltip, title: tooltip.title || label }
           : tooltip || label
       }
       {...rest}
