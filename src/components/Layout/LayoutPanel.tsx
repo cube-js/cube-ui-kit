@@ -10,6 +10,7 @@ import {
   ForwardedRef,
   forwardRef,
   HTMLAttributes,
+  MouseEvent,
   PointerEvent,
   ReactNode,
   RefCallback,
@@ -465,13 +466,15 @@ function LayoutPanel(
     return clampSize(initialSize, minSize, maxSize);
   });
 
-  // The last pointer press on the resize handle, kept until the next one: the
-  // size it started from, where the pointer is from there along the resize
-  // axis (unclamped), the furthest it has been, and what the press turned
-  // into. Its click arrives after its drag has ended.
+  // The pointer press on the resize handle, from its pointerdown until its
+  // click, which arrives after its drag has ended, or until a drag ends with
+  // no click to come: the size it started from, where the pointer is from
+  // there along the resize axis (unclamped) and across it, the furthest it
+  // has been, and what the press turned into.
   const pressRef = useRef<{
     startSize: number;
     offset: number;
+    across: number;
     travel: number;
     isSecondClick: boolean;
     isHeld: boolean;
@@ -607,7 +610,12 @@ function LayoutPanel(
       if (press.isCollapsed) return;
 
       press.offset += delta;
-      press.travel = Math.max(press.travel, Math.abs(press.offset));
+      press.across += isHorizontal ? e.deltaY : e.deltaX;
+      // Both ways: a press that slides along the edge is no click either.
+      press.travel = Math.max(
+        press.travel,
+        Math.hypot(press.offset, press.across),
+      );
 
       // A press that moves is a drag, and no longer shows the hint.
       if (press.travel > CLICK_TOLERANCE) {
@@ -641,15 +649,23 @@ function LayoutPanel(
 
       const press = e.pointerType === 'keyboard' ? null : pressRef.current;
 
-      // Nothing to report: the drag collapsed the panel.
-      if (press?.isCollapsed) return;
-
       // A press that barely moved is a click on a collapsible panel's handle,
-      // and leaves the size as it was.
-      if (isCollapsible && press && press.travel <= CLICK_TOLERANCE) {
+      // and leaves the size as it was. Its record waits for the click.
+      if (
+        isCollapsible &&
+        press &&
+        !press.isCollapsed &&
+        press.travel <= CLICK_TOLERANCE
+      ) {
         setSize(press.startSize);
         return;
       }
+
+      // A drag is no click: its press is over.
+      if (press) pressRef.current = null;
+
+      // Nothing to report: the drag collapsed the panel.
+      if (press?.isCollapsed) return;
 
       // A pointer drag ends where the pointer is. Reported here, not from a
       // state updater, which React may run twice when the release lands
@@ -755,7 +771,10 @@ function LayoutPanel(
   // loop. `clampValue` depends on the opposite panel's context size, so clamping here
   // would create a period-2 oscillation through shared context. CSS --max-size handles
   // visual clamping immediately; the auto-shrink effect converges `size` state.
-  const effectivePanelSize = isPanelShown && mode === 'default' ? size : 0;
+  // A panel a drag collapsed holds the content at the size it is drawn at
+  // until it is hidden, as `size` is already back to the one before the drag.
+  const effectivePanelSize =
+    isPanelShown && mode === 'default' ? (collapsedSize ?? size) : 0;
   const effectiveInsetSize = Math.round(effectivePanelSize);
 
   const { registerPanel, unregisterPanel, updatePanelSize } = layoutActions;
@@ -1048,12 +1067,15 @@ function LayoutPanel(
   }, [holdingPointer, layoutRefs.panelContainerRef]);
 
   const onHandlePointerDown = (e: PointerEvent<HTMLElement>) => {
-    if (e.button !== 0) return;
+    // A second finger is no press of its own: `useMove` follows the first.
+    if (e.button !== 0 || !e.isPrimary) return;
 
     pressRef.current = {
-      // The size drawn, which CSS may hold within the limits.
-      startSize: clampValue(size),
+      // The size drawn, which CSS holds within the limits, a minimum in any
+      // unit included.
+      startSize: Math.max(resolvedMin ?? 0, clampValue(size)),
       offset: 0,
+      across: 0,
       travel: 0,
       isSecondClick: isCollapsePending,
       isHeld: false,
@@ -1069,10 +1091,15 @@ function LayoutPanel(
   // On a collapsible panel's handle a click collapses the panel, and a second
   // one within the delay resets its size: a double-click, or a double tap,
   // which not every touch browser reports as one.
-  const onHandleClick = () => {
+  const onHandleClick = (e: MouseEvent<HTMLElement>) => {
     const press = pressRef.current;
 
+    pressRef.current = null;
+
+    // Pointer gestures only: a click no press made, such as a screen reader's
+    // default action or `click()`, has no `detail`.
     if (
+      e.detail === 0 ||
       !isCollapsible ||
       !press ||
       press.isHeld ||

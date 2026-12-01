@@ -5,6 +5,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { ClearSlots } from '../../providers/SlotProvider';
 import { NO_SNAPSHOT } from '../../stories/chromatic';
+import { waitForTransitions } from '../../stories/interactions';
 import { baseProps } from '../../stories/lists/base-props';
 import { Block } from '../Block/Block';
 import { Button } from '../Button/Button';
@@ -367,6 +368,8 @@ export const CollapsiblePanel: Story = {
         ).toBeVisible(),
       { timeout: 3000 },
     );
+    // Not mid-fade in the snapshot.
+    await waitForTransitions();
   },
 };
 

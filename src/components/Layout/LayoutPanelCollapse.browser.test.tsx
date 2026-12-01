@@ -18,11 +18,13 @@ const MIN_SIZE = 120;
 
 function CollapsibleLayout({
   isCollapsible = true,
+  hasTransition = false,
   keepsOpen = false,
   onOpenChange,
   onSizeChange,
 }: {
   isCollapsible?: boolean;
+  hasTransition?: boolean;
   /** A consumer that refuses to close the panel. */
   keepsOpen?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
@@ -34,7 +36,7 @@ function CollapsibleLayout({
     <>
       <button onClick={() => setIsOpen(true)}>Open panel</button>
       <div style={{ width: 600, height: 300, margin: 40, display: 'grid' }}>
-        <Layout qa="layout">
+        <Layout qa="layout" hasTransition={hasTransition}>
           <Layout.Panel
             isResizable
             isCollapsible={isCollapsible}
@@ -299,6 +301,87 @@ describe('Layout.Panel isCollapsible', () => {
     await mouse('mouseReleased', start.x + 30, start.y);
   });
 
+  it('keeps the content beside a panel a drag collapses as it slides out', async () => {
+    renderWithRoot(<CollapsibleLayout hasTransition />);
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+
+    const layout = screen.getByTestId('layout');
+    const inner = layout.querySelector(':scope > [data-element="Inner"]')!;
+    const insets: number[] = [];
+    let isSampling = true;
+    const sample = () => {
+      insets.push(
+        inner.getBoundingClientRect().left -
+          layout.getBoundingClientRect().left,
+      );
+      if (isSampling) requestAnimationFrame(sample);
+    };
+
+    const start = await pressHandle();
+    const edge = layoutLeft();
+
+    await dragTo(start, edge + 40);
+    await waitFor(() => expect(panelWidth()).toBe(MIN_SIZE));
+
+    requestAnimationFrame(sample);
+    await dragTo({ x: edge + 40, y: start.y }, edge + 10);
+    await wait(800);
+    isSampling = false;
+    await mouse('mouseReleased', edge + 10, start.y);
+
+    // From the minimum to nothing, never back toward the size before the drag.
+    expect(Math.max(...insets)).toBeLessThanOrEqual(MIN_SIZE + 1);
+    expect(insets.at(-1)).toBe(0);
+  });
+
+  it('ignores a click no pointer press made', async () => {
+    const onOpenChange = vi.fn();
+
+    renderWithRoot(<CollapsibleLayout onOpenChange={onOpenChange} />);
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+
+    // A real click first, so an earlier press exists.
+    await clickHandle();
+    await waitFor(() => expect(screen.queryByTestId('panel')).toBeNull());
+    await act(async () => {
+      screen.getByRole('button', { name: 'Open panel' }).click();
+    });
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+
+    // A screen reader's default action, or `click()`.
+    await act(async () => {
+      screen.getByRole('separator').click();
+    });
+    await wait(500);
+
+    expect(screen.getByTestId('panel')).toBeInTheDocument();
+    expect(onOpenChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the edge of a panel without isCollapsible under the pointer past its minimum and back', async () => {
+    const onSizeChange = vi.fn();
+
+    renderWithRoot(
+      <CollapsibleLayout isCollapsible={false} onSizeChange={onSizeChange} />,
+    );
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+
+    const start = await pressHandle();
+    const edge = layoutLeft();
+
+    await dragTo(start, edge + 20);
+    expect(panelWidth()).toBe(MIN_SIZE);
+
+    // Back, but still short of the minimum: the edge waits for the pointer.
+    await dragTo({ x: edge + 20, y: start.y }, edge + 100);
+    expect(panelWidth()).toBe(MIN_SIZE);
+
+    await dragTo({ x: edge + 100, y: start.y }, start.x - 20);
+    await mouse('mouseReleased', start.x - 20, start.y);
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE - 20));
+    expect(onSizeChange).toHaveBeenCalledExactlyOnceWith(DEFAULT_SIZE - 20);
+  });
+
   it('leaves a panel without isCollapsible open at its minimum', async () => {
     const onOpenChange = vi.fn();
     const onSizeChange = vi.fn();
@@ -324,6 +407,8 @@ describe('Layout.Panel isCollapsible', () => {
 
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(panelWidth()).toBe(MIN_SIZE);
+    // Once: reported from a state updater, a release right after the last
+    // move made React run it twice.
     expect(onSizeChange).toHaveBeenCalledExactlyOnceWith(MIN_SIZE);
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
