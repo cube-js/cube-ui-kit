@@ -2872,14 +2872,15 @@ describe('MenuTrigger focus hand-off (CUB-3962)', () => {
 describe('Menu.Item pinned actions', () => {
   it('renders no pinned zone inside a menu item', () => {
     // A control inside the `menuitem`, outside its `actions`, is one no key
-    // reaches, so a menu item takes no `pinnedActions`.
+    // reaches, so a menu item takes no `pinnedActions`. Its type rejects them
+    // too (`CollectionItem.test-d.tsx`); this file is not type-checked, and
+    // JavaScript callers still reach the runtime.
     render(
       <Root>
         <Menu aria-label="Builds">
           <Menu.Item
             key="build"
             tooltip={false}
-            // @ts-expect-error -- a menu item takes no `pinnedActions`
             pinnedActions={<Menu.Item.Action aria-label="Dismiss" />}
           >
             Build failed
