@@ -29,5 +29,10 @@ export const returnedActions: TreeItemPropsProp = () => ({
   autoHideActions: true,
 });
 
+export const literalActionsSpace: TreeItemPropsProp = {
+  // @ts-expect-error — nor how hidden actions get their space.
+  hiddenActionsSpace: 'suffix',
+};
+
 // @ts-expect-error — nor from a helper typed as Tree's wider TreeItemProps.
 export const helperActions: TreeItemPropsProp = () => treeRow();

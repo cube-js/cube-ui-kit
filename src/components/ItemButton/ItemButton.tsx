@@ -15,7 +15,7 @@ import { ItemBadge } from '../ItemBadge/ItemBadge';
 export interface CubeItemButtonProps
   // The actions run is a sibling of the button: see `ItemGridActionsProps`.
   extends
-    Omit<CubeItemProps, 'size' | ItemGridActionsProps>,
+    Omit<CubeItemProps, 'size' | 'hiddenActionsSpace' | ItemGridActionsProps>,
     Omit<CubeUseActionProps, keyof CubeItemProps | 'as'> {
   /**
    * The row's trailing controls, rendered beside the button rather than inside
@@ -23,6 +23,16 @@ export interface CubeItemButtonProps
    * the button is not remounted when the actions arrive later.
    */
   actions?: ReactNode;
+  /**
+   * How auto-hidden actions get their space. Only applies when `autoHideActions` is true.
+   * - `collapse`: hidden actions take no width; shown, they narrow the label.
+   * - `preserve`: hidden actions keep their width; only their opacity changes.
+   *
+   * `Item`'s `suffix` mode is not offered: the run sits beside the button, at
+   * the row's end, and cannot take the suffix's place inside it.
+   * @default "collapse"
+   */
+  hiddenActionsSpace?: 'collapse' | 'preserve';
   size?: Omit<CubeItemProps['size'], 'inline'>;
   wrapperStyles?: Styles;
   /**
@@ -68,6 +78,7 @@ const ItemButton = forwardRef(function ItemButton(
     size = 'medium',
     wrapperStyles,
     autoHideActions = false,
+    hiddenActionsSpace,
     preserveActionsSpace = false,
     disableActionsFocus = false,
     isDisabled,
@@ -80,6 +91,11 @@ const ItemButton = forwardRef(function ItemButton(
   // Loading state makes the component disabled (same logic as Item)
   const finalIsDisabled =
     isDisabled === true || (isLoading && isDisabled !== false);
+
+  // `preserveActionsSpace` is the deprecated spelling of `"preserve"`.
+  const isActionsSpacePreserved =
+    (hiddenActionsSpace ?? (preserveActionsSpace ? 'preserve' : 'collapse')) ===
+    'preserve';
 
   // Default: pressing an ItemButton inside an open popover closes that
   // popover. Opt-outs: `data-popover-trigger` on self (applied by
@@ -170,7 +186,7 @@ const ItemButton = forwardRef(function ItemButton(
       insideWrapper={withWrapper}
       showActions={showActions}
       skipActionsWidthTransition={skipActionsWidthTransition}
-      preserveActionsSpace={preserveActionsSpace}
+      hiddenActionsSpace={isActionsSpacePreserved ? 'preserve' : undefined}
       actions={actions ? true : undefined}
       {...(mergeProps(rest, actionProps) as any)}
       aria-pressed={ariaPressed}
@@ -196,7 +212,7 @@ const ItemButton = forwardRef(function ItemButton(
         actions={actions}
         actionsProps={actionsProps}
         autoHideActions={autoHideActions}
-        preserveActionsSpace={preserveActionsSpace}
+        preserveActionsSpace={isActionsSpacePreserved}
         disableActionsFocus={disableActionsFocus}
         isDisabled={finalIsDisabled}
       >

@@ -675,7 +675,7 @@ export function TabButton({
         {({ showActions, skipActionsWidthTransition }) => (
           <TabElement
             insideWrapper
-            preserveActionsSpace
+            hiddenActionsSpace="preserve"
             showActions={showActions}
             skipActionsWidthTransition={skipActionsWidthTransition}
             autoHideActions={effectiveAutoHideActions}

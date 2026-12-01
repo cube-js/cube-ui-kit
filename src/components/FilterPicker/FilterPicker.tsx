@@ -75,10 +75,11 @@ import type {
  */
 export type CubeFilterPickerTreeItemProps = Omit<
   TreeItemProps,
-  'actions' | 'autoHideActions' | 'preserveActionsSpace'
+  'actions' | 'autoHideActions' | 'hiddenActionsSpace' | 'preserveActionsSpace'
 > & {
   actions?: never;
   autoHideActions?: never;
+  hiddenActionsSpace?: never;
   preserveActionsSpace?: never;
 };
 
@@ -297,8 +298,8 @@ export interface CubeFilterPickerProps<T>
    * Tree mode only: `Item` props for each row, as `Tree`'s `itemProps`
    * takes them, such as a `prefix` icon or `suffix` marks. A function gets
    * the node and its state. Rows hold nothing focusable, since the search
-   * keeps focus, so `actions`, `autoHideActions` and `preserveActionsSpace`
-   * are ruled out. A screen reader names the active row by its title: marks
+   * keeps focus, so `actions`, `autoHideActions`, `hiddenActionsSpace` and
+   * `preserveActionsSpace` are ruled out. A screen reader names the active row by its title: marks
    * are visual.
    */
   treeItemProps?:
