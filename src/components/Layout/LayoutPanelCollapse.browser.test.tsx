@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cdp } from 'vitest/browser';
+import { cdp, page } from 'vitest/browser';
 
 import {
   act,
@@ -276,6 +276,8 @@ describe('Layout.Panel isCollapsible', () => {
   it('shows a hint while a press rests on the handle, and the release does not collapse', async () => {
     const onOpenChange = vi.fn();
 
+    // Room for the hint beside the press, so it does not flip.
+    await page.viewport(1024, 768);
     renderWithRoot(<CollapsibleLayout onOpenChange={onOpenChange} />);
     await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
 
@@ -286,10 +288,11 @@ describe('Layout.Panel isCollapsible', () => {
     expect(hint).toHaveTextContent(
       /Drag to resize\s*Click to collapse\s*Double-click to reset size/,
     );
-    // It points at the press, not at the middle of the edge.
+    // It points at the press, not at the middle of the edge, from the side
+    // away from the panel.
     const hintRect = hint.getBoundingClientRect();
-    expect(hintRect.bottom).toBeLessThanOrEqual(y);
-    expect(Math.abs(hintRect.x + hintRect.width / 2 - x)).toBeLessThan(2);
+    expect(hintRect.left).toBeGreaterThan(x - 1);
+    expect(Math.abs(hintRect.y + hintRect.height / 2 - y)).toBeLessThan(2);
 
     await mouse('mouseReleased', x, y);
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());

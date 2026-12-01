@@ -15,6 +15,8 @@ import { mergeProps } from '../../utils/merge-props';
 import { Tooltip } from '../Tooltip/Tooltip';
 import { useTooltipTriggerBinding } from '../Tooltip/TooltipTrigger';
 
+import { getOppositeSide } from './utils';
+
 import type { Side } from './LayoutContext';
 
 /**
@@ -232,8 +234,9 @@ export interface LayoutResizeHandleProps {
   onClick?: (event: MouseEvent<HTMLElement>) => void;
   onDoubleClick?: () => void;
   /**
-   * How to use the handle, one gesture per line. Shown above the point the
-   * user pressed while `isHintShown`; the owner decides when.
+   * How to use the handle, one gesture per line. Shown beside the point the
+   * user pressed, away from `side`, while `isHintShown`; the owner decides
+   * when.
    */
   hint?: string;
   isHintShown?: boolean;
@@ -395,7 +398,8 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
       {hint ? (
         <>
           <div ref={hintAnchorRef} data-element="HintAnchor" />
-          {renderTooltip()}
+          {/* Away from the resized box, over the space it would give up. */}
+          {renderTooltip(getOppositeSide(side))}
         </>
       ) : null}
     </ResizeHandleElement>
