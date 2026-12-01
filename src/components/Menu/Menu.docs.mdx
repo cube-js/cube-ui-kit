@@ -37,7 +37,7 @@ Use `Menu` when users expect a composite popup with arrow-key navigation and Tab
 
 - **`children`** `ReactNode` — Menu items and sections as static children
 - **`items`** `Iterable<T>` — Item objects for dynamic collections
-- **`header`** `ReactNode` — Optional header content (deprecated)
+- **`header`** `ReactNode` — The menu's title, or other content above its items, such as a card about what the menu acts on. See [Header and footer](#header-and-footer)
 - **`footer`** `ReactNode` — Optional footer content
 - **`selectionMode`** `'none' | 'single' | 'multiple'` (default: `none`) — Type of selection allowed in the menu
 - **`selectedKeys`** `Iterable<Key>` — Currently selected keys (controlled)
@@ -48,8 +48,8 @@ Use `Menu` when users expect a composite popup with arrow-key navigation and Tab
 - **`size`** `'medium' | 'large'` (default: `medium`) — Size of the menu items
 - **`styles`** `Styles` — Custom styles for the menu container
 - **`menuStyles`** `Styles` — Custom styles for the inner menu list element
-- **`headerStyles`** `Styles` — Custom styles for the header element
-- **`footerStyles`** `Styles` — Custom styles for the footer element
+- **`headerStyles`** `Styles` — The header's layout, spacing and fill. See [headerStyles and footerStyles](#headerstyles-and-footerstyles)
+- **`footerStyles`** `Styles` — The footer's layout, spacing and fill
 - **`itemStyles`** `Styles` — Custom styles for menu items
 - **`sectionStyles`** `Styles` — Custom styles for section containers
 - **`sectionHeadingStyles`** `Styles` — Custom styles for section headings
@@ -71,12 +71,13 @@ Supports [Base properties](/docs/getting-started-base-properties--docs)
 
 #### styles
 
-Customizes the root menu container element.
+Customizes the root menu container element. The header and footer are elements of their own, not sub-elements of the root: style them with `headerStyles` and `footerStyles`.
 
-**Sub-elements:**
+#### headerStyles and footerStyles
 
-- `Header` - Optional header element at the top of the menu
-- `Divider` - Separator elements between sections
+Lay out the header and footer, which hold the content you pass in `header` and `footer`, and set their fill. They take a container's layout props (`display`, `flow`, `gap`, `padding`, `place*`, `align*`, `justify*`, `grid*`, `overflow`, `textAlign`, …), the sizing props (`width`, `height`, …) and `fill`. The border that divides them from the items, the corner radius, the text color and the type preset are the menu's, and [`tasty/no-protected-restyle`](/docs/getting-started-usage--docs#customizing-components) reports a change to them.
+
+The header keeps its text on one line. Content that should wrap, such as a card, sets `whiteSpace: 'normal'` on its own element.
 
 #### itemStyles
 
@@ -147,7 +148,7 @@ The `mods` property accepts the following modifiers you can override:
 
 ### Content Properties
 
-- **`header`** `ReactNode` — Optional header content (deprecated)
+- **`header`** `ReactNode` — The menu's title, or other content above its items
 - **`footer`** `ReactNode` — Optional footer content
 
 ## Sub-components
@@ -426,6 +427,34 @@ const items = [
       {item.label}
     </Menu.Item>
   )}
+</Menu>
+```
+
+### Header and footer
+
+Put the menu's title in `header`. The header doesn't name the menu for assistive technology, so give the menu an `aria-label` too.
+
+```jsx
+<Menu aria-label="Git actions" header="Git actions">
+  <Menu.Item key="pull">Pull</Menu.Item>
+  <Menu.Item key="push">Push</Menu.Item>
+</Menu>
+```
+
+A header can hold richer content, such as a card about the value the menu acts on. `headerStyles` gives it the card's spacing and fill, and its height follows the content:
+
+```jsx
+<Menu
+  aria-label="Value actions"
+  header={<ValueCard value={value} />}
+  headerStyles={{
+    display: 'block',
+    padding: '1x 1.5x',
+    fill: '#surface-2',
+    height: 'auto',
+  }}
+>
+  <Menu.Item key="copy">Copy value</Menu.Item>
 </Menu>
 ```
 

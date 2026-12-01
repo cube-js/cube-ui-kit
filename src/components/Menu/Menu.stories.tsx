@@ -79,7 +79,7 @@ export default {
     },
     header: {
       control: { type: 'text' },
-      description: 'Optional header content (deprecated)',
+      description: "The menu's title, or other content above its items",
       table: {
         type: { summary: 'ReactNode' },
       },
@@ -262,14 +262,14 @@ export default {
     },
     headerStyles: {
       control: { type: null },
-      description: 'Custom styles for the header element',
+      description: "The header's layout, spacing and fill",
       table: {
         type: { summary: 'Styles' },
       },
     },
     footerStyles: {
       control: { type: null },
-      description: 'Custom styles for the footer element',
+      description: "The footer's layout, spacing and fill",
       table: {
         type: { summary: 'Styles' },
       },
