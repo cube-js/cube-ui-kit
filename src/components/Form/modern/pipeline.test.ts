@@ -178,6 +178,31 @@ describe('modern validation pipeline', () => {
     expect(store.getFieldSnapshot('a')?.errors).toEqual(['Pattern']);
   });
 
+  it('keeps revalidating an on-blur field whose errors a delay hides', async () => {
+    vi.useFakeTimers();
+    const store = createFormStore();
+    store.register('a', {
+      validationDelay: 100,
+      rules: [{ pattern: /^[a-z]{3,}$/, message: 'Pattern' }],
+    });
+    store.setValue('a', '1', { source: 'user' });
+    store.blur('a');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(store.getFieldSnapshot('a')?.errors).toEqual(['Pattern']);
+    store.setValue('a', '12', { source: 'user' });
+    await vi.advanceTimersByTimeAsync(20);
+    store.setValue('a', '123', { source: 'user' });
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: [],
+      status: 'validating',
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: ['Pattern'],
+      status: 'invalid',
+    });
+  });
+
   it('runs a scheduled blur validation unless the field validated meanwhile', async () => {
     const check = deferred<void>();
     const validator = vi.fn(() => check.promise);

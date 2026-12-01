@@ -66,6 +66,8 @@ interface FieldRecord<ErrorValue> {
   /** Counts user writes, so a submit can tell one that came after its payload. */
   userWrites: number;
   errors: readonly ErrorValue[];
+  /** Errors hidden while a delayed revalidation waits; they still count as shown. */
+  errorsHidden?: boolean;
   status: FieldState['status'];
   validationRevision: number;
   validation?: AbortController;
@@ -257,6 +259,7 @@ export function createFormStore<
     record.readsAll = false;
     record.validationRevision++;
     record.status = 'unvalidated';
+    record.errorsHidden = false;
     if (!keepErrors) record.errors = EMPTY_ERRORS;
     // Abort handlers are user code. Deliver them after the complete snapshot
     // publishes, so they cannot interleave writes with the command cancelling
@@ -304,6 +307,7 @@ export function createFormStore<
       const fieldChanged =
         related(path, record.path) ||
         pathValueChanged(previous, values, record.path);
+      const showsErrors = !!record.errors.length || !!record.errorsHidden;
       if (
         fieldChanged ||
         dependency ||
@@ -316,15 +320,15 @@ export function createFormStore<
           (config.validate === 'always' ||
             (config.validate !== 'never' &&
               (record.owner?.options.validateTrigger === 'onChange' ||
-                !!record.errors.length ||
+                showsErrors ||
                 (dependency && record.status !== 'unvalidated'))));
         // An immediate run replaces the errors it keeps; a delayed one would
-        // show them for a value the user already replaced.
-        invalidate(
-          record,
-          revalidate && !record.owner?.options.validationDelay,
-        );
+        // show them for a value the user already replaced, so they hide until
+        // it settles.
+        const delayed = revalidate && !!record.owner?.options.validationDelay;
+        invalidate(record, revalidate && !delayed);
         if (revalidate) void validateRecord(record, false);
+        if (delayed && showsErrors) record.errorsHidden = true;
       }
     }
   }
@@ -902,6 +906,7 @@ export function createFormStore<
           record.validation = undefined;
           record.reads = undefined;
           record.readsAll = false;
+          record.errorsHidden = false;
           record.errors = copied;
           record.status = copied.length ? 'invalid' : 'valid';
         });
