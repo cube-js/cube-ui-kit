@@ -262,8 +262,9 @@ export interface CubeLayoutPanelProps
    * The panel closes through `onOpenChange(false)` and opens again at the
    * size it had. A second click within 300ms resets the size instead, and a
    * mouse press held on the handle shows a hint with these gestures. Needs
-   * `isResizable`; a controlled panel needs `onOpenChange` and a control
-   * that opens it again. Default: false
+   * `isResizable`, and a controlled panel (`isOpen` with `onOpenChange`)
+   * with a control that opens it again: nothing opens an uncontrolled panel
+   * once it closes. Default: false
    */
   isCollapsible?: boolean;
   /** Size change callback */
@@ -464,9 +465,10 @@ function LayoutPanel(
     return clampSize(initialSize, minSize, maxSize);
   });
 
-  // The current pointer press on the resize handle: the size it started from,
-  // where the pointer is from there along the resize axis (unclamped), the
-  // furthest it has been, and what the press turned into.
+  // The last pointer press on the resize handle, kept until the next one: the
+  // size it started from, where the pointer is from there along the resize
+  // axis (unclamped), the furthest it has been, and what the press turned
+  // into. Its click arrives after its drag has ended.
   const pressRef = useRef<{
     startSize: number;
     offset: number;
@@ -594,6 +596,9 @@ function LayoutPanel(
         : e.deltaY * (side === 'bottom' ? -1 : 1);
       const press = pressRef.current;
 
+      // No press seen: `useMove` handles mouse and touch events instead of
+      // pointer events where there are none, as in jsdom under test, and a
+      // test may send no `pointerdown` at all. Such a drag moves by steps.
       if (!press) {
         setSize((currentSize) => clampValue(currentSize + delta));
         return;

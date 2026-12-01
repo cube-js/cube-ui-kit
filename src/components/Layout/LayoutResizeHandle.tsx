@@ -266,7 +266,7 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
     isCollapsible = false,
     moveProps,
     onJump,
-    onPointerDown: onPress,
+    onPointerDown: onOwnerPointerDown,
     onClick,
     onDoubleClick,
     hint,
@@ -322,7 +322,7 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
   );
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
-    onPress?.(event);
+    onOwnerPointerDown?.(event);
 
     if (!hint) return;
 
