@@ -16,13 +16,19 @@ export const SHADOW_TOKENS: Styles = {
   /** Subtle shadow for list items */
   '$item-shadow': '0 1px .375x #shadow-sm',
   /**
-   * Raised button: an outline or primary button, and once under a joined
-   * group of them.
+   * Raised button: an outline button, and once under a joined group of them.
    * Fitted to Linear's button shadow in light and dark, so it is device-pixel
    * geometry that does not scale with `--gap`. The negative spread keeps it
    * off the top edge.
    */
   '$button-shadow': '0 1px 2px -.5px #shadow-sm',
+  /**
+   * Raised primary button. A solid fill's own edge drowns out
+   * `$button-shadow` in light, so it is darker (`#shadow-md`) with a soft
+   * tail. Same device-pixel geometry.
+   */
+  '$button-primary-shadow':
+    '0 1px 2px -.5px #shadow-md, 0 2px 4px -1px #shadow-sm',
   /** Standard card shadow */
   '$card-shadow': '0 .5x 2x #shadow-md',
   /** Standard elevation */

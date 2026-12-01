@@ -251,6 +251,7 @@ export const runtimeNames = {
     '#warning-text-soft',
     '$border-radius-base',
     '$border-width',
+    '$button-primary-shadow',
     '$button-shadow',
     '$c1-bold-font-weight',
     '$c1-font-size',

@@ -142,7 +142,8 @@ export const ListBoxElement = tasty({
 const TRIGGER_STYLES: Styles = {
   shadow: {
     '': false,
-    'type=outline | type=outline-2 | type=primary': '$button-shadow',
+    'type=outline | type=outline-2': '$button-shadow',
+    'type=primary': '$button-primary-shadow',
   },
 };
 

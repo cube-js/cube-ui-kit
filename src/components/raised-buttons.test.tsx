@@ -12,14 +12,17 @@ import { Select } from './Select/Select';
 import { ToggleGroup } from './ToggleGroup/ToggleGroup';
 
 /**
- * An outline or primary button is raised: it casts `$button-shadow`, in every
- * state, and so do the picker triggers and Pagination's bordered buttons. A
- * joined group of them casts it once under the whole row and its buttons cast
- * none, since one shadow per button would break at every seam. Clear and link
- * buttons, and groups of them, stay flat.
+ * An outline button is raised with `$button-shadow`, and a primary one with the
+ * darker `$button-primary-shadow`, in every state. So are the picker triggers
+ * and Pagination's bordered buttons. A joined group of them casts one shadow
+ * under the whole row and its buttons cast none, since one shadow per button
+ * would break at every seam. Clear and link buttons, and groups of them, stay
+ * flat.
  */
 
 const RAISED = 'var(--button-shadow)';
+const PRIMARY = 'var(--button-primary-shadow)';
+const FLAT = [RAISED, PRIMARY];
 
 function shadowOf(element: HTMLElement) {
   return getComputedStyle(element).boxShadow;
@@ -49,14 +52,14 @@ describe('Raised buttons', () => {
         <Button qa="Primary" type="primary">
           Primary
         </Button>
+        <Button isDisabled qa="DisabledPrimary" type="primary">
+          Disabled primary
+        </Button>
         <Button qa="Clear" type="clear">
           Clear
         </Button>
         <Button qa="Link" type="link">
           Link
-        </Button>
-        <Button isDisabled qa="DisabledPrimary" type="primary">
-          Disabled primary
         </Button>
         <ItemButton qa="ItemOutline" type="outline">
           Outline item
@@ -74,16 +77,17 @@ describe('Raised buttons', () => {
       'Danger',
       'Selected',
       'Disabled',
-      'Primary',
-      'DisabledPrimary',
       'ItemOutline',
-      'ItemPrimary',
     ]) {
       expect(shadow(qa), qa).toBe(RAISED);
     }
 
+    for (let qa of ['Primary', 'DisabledPrimary', 'ItemPrimary']) {
+      expect(shadow(qa), qa).toBe(PRIMARY);
+    }
+
     for (let qa of ['Clear', 'Link', 'Item']) {
-      expect(shadow(qa), qa).not.toBe(RAISED);
+      expect(FLAT, qa).not.toContain(shadow(qa));
     }
   });
 
@@ -93,6 +97,9 @@ describe('Raised buttons', () => {
         <Select aria-label="Sort" qa="Sort">
           <Select.Item key="new">Newest</Select.Item>
         </Select>
+        <Select aria-label="Scope" qa="PrimarySort" type="primary">
+          <Select.Item key="all">All</Select.Item>
+        </Select>
         <Picker aria-label="Owner" qa="Owner">
           <Picker.Item key="me">Me</Picker.Item>
         </Picker>
@@ -101,14 +108,15 @@ describe('Raised buttons', () => {
     );
 
     expect(shadow('Sort')).toBe(RAISED);
+    expect(shadow('PrimarySort')).toBe(PRIMARY);
     expect(shadow('Owner')).toBe(RAISED);
 
     for (let name of ['Previous page', 'Next page', 'Page 3']) {
       expect(shadowOf(screen.getByRole('button', { name })), name).toBe(RAISED);
     }
 
-    expect(shadowOf(screen.getByRole('button', { name: 'Page 2' }))).not.toBe(
-      RAISED,
+    expect(FLAT).not.toContain(
+      shadowOf(screen.getByRole('button', { name: 'Page 2' })),
     );
   });
 
@@ -117,6 +125,9 @@ describe('Raised buttons', () => {
       <>
         <Button qa="Flat" styles={{ shadow: false }}>
           Flat
+        </Button>
+        <Button qa="FlatPrimary" styles={{ shadow: false }} type="primary">
+          Flat primary
         </Button>
         <ItemButton qa="FlatItem" styles={{ shadow: false }} type="outline">
           Flat item
@@ -131,8 +142,8 @@ describe('Raised buttons', () => {
       </>,
     );
 
-    for (let qa of ['Flat', 'FlatItem', 'FlatSort']) {
-      expect(shadow(qa), qa).not.toBe(RAISED);
+    for (let qa of ['Flat', 'FlatPrimary', 'FlatItem', 'FlatSort']) {
+      expect(FLAT, qa).not.toContain(shadow(qa));
     }
   });
 
@@ -154,17 +165,20 @@ describe('Raised buttons', () => {
       </>,
     );
 
-    for (let qa of ['Split', 'PrimarySplit']) {
+    for (let [qa, cast] of [
+      ['Split', RAISED],
+      ['PrimarySplit', PRIMARY],
+    ]) {
       let split = screen.getByTestId(qa);
 
-      expect(shadowOf(split), qa).toBe(RAISED);
+      expect(shadowOf(split), qa).toBe(cast);
 
       for (let half of within(split).getAllByRole('button')) {
-        expect(shadowOf(half), qa).not.toBe(RAISED);
+        expect(FLAT, qa).not.toContain(shadowOf(half));
       }
     }
 
-    expect(shadow('ClearSplit')).not.toBe(RAISED);
+    expect(FLAT).not.toContain(shadow('ClearSplit'));
   });
 
   it('casts one shadow under a joined group of outline buttons', () => {
@@ -178,6 +192,16 @@ describe('Raised buttons', () => {
           <ToggleGroup.Item key="bold">Bold</ToggleGroup.Item>
           <ToggleGroup.Item key="italic">Italic</ToggleGroup.Item>
         </ToggleGroup>
+        {/* The selected radio turns primary, the rest stay outline. */}
+        <Radio.ButtonGroup
+          aria-label="Size"
+          buttonType="primary"
+          defaultValue="s"
+          qa="PrimaryRadios"
+        >
+          <Radio.Button value="s">S</Radio.Button>
+          <Radio.Button value="m">M</Radio.Button>
+        </Radio.ButtonGroup>
         <Radio.ButtonGroup
           aria-label="View"
           buttonType="clear"
@@ -199,18 +223,19 @@ describe('Raised buttons', () => {
     for (let [qa, item] of [
       ['Radios', 'RadioButton'],
       ['Toggles', 'ToggleGroupItem'],
+      ['PrimaryRadios', 'RadioButton'],
     ]) {
       let group = screen.getByTestId(qa);
 
       expect(shadowOf(group), qa).toBe(RAISED);
 
       for (let button of within(group).getAllByTestId(item)) {
-        expect(shadowOf(button), item).not.toBe(RAISED);
+        expect(FLAT, item).not.toContain(shadowOf(button));
       }
     }
 
     for (let qa of ['ClearRadios', 'ClearToggles', 'Classic']) {
-      expect(shadow(qa), qa).not.toBe(RAISED);
+      expect(FLAT, qa).not.toContain(shadow(qa));
     }
   });
 
@@ -229,6 +254,10 @@ describe('Raised buttons', () => {
           <Button>Save</Button>
           <Button aria-label="More" />
         </ButtonSplit>
+        <ButtonSplit type="primary">
+          <Button>Save</Button>
+          <Button aria-label="More" />
+        </ButtonSplit>
         <Radio.ButtonGroup aria-label="Align" defaultValue="left">
           <Radio.Button value="left">Left</Radio.Button>
         </Radio.ButtonGroup>
@@ -238,14 +267,18 @@ describe('Raised buttons', () => {
       </>,
     );
 
-    // The selectors of the rules that cast the shadow.
+    // The selectors of the rules that cast either shadow.
     const selectors = getCSSTextForNode(container)
       .split('}')
-      .filter((rule) => rule.includes('var(--button-shadow)'))
+      .filter((rule) => /var\(--button-(primary-)?shadow\)/.test(rule))
       .map((rule) => rule.slice(0, rule.indexOf('{')));
 
-    // The group rule is there to be checked.
-    expect(selectors.some((selector) => selector.includes(':has('))).toBe(true);
+    // Both group rules are there to be checked.
+    for (let token of ['--button-shadow', '--button-primary-shadow']) {
+      expect(getCSSTextForNode(container), token).toMatch(
+        new RegExp(`:has\\([^{]*\\{\\s*box-shadow:\\s*var\\(${token}\\)`),
+      );
+    }
 
     for (let selector of selectors) {
       // A `:has()` first in a list with more after it, or after a comma in one.

@@ -40,26 +40,30 @@ const BUTTON_BLOCK_COLUMNS =
   'max-content max-content max-content max-content max-content max-content';
 
 /**
- * A joined group of raised buttons casts one `$button-shadow` under the whole
- * row, the shadow a standalone outline or primary button casts, and its buttons
- * cast none. One shadow per button would break at every seam: the negative
- * spread pulls each one in from its edges. The group takes the buttons' outer
- * radius, so the shadow follows their corners.
+ * A joined group of raised buttons casts one shadow under the whole row, the
+ * one a standalone button of its type casts, and its buttons cast none. One
+ * shadow per button would break at every seam: the negative spread pulls each
+ * one in from its edges. The group takes the buttons' outer radius, so the
+ * shadow follows their corners.
  *
- * The children already carry their type, so the group reads it off them: an
- * outline, outline-2 or primary button raises it, a `clear` row stays flat, and
- * a classic radio or a tabs segment never matches. One `:has()` with the list
- * inside `:is()`: jsdom 26 (nwsapi 2.2.20, still in Cube Cloud) throws on two
- * `:has()` in one selector list, for every element on the page, and never
- * matches a lone `:has(> [attr])` (`raised-buttons.test.tsx`).
+ * The children already carry their type, so the group reads it off them. A row
+ * of primary buttons casts `$button-primary-shadow`; one with any outline or
+ * outline-2 button casts `$button-shadow`, so a radio group whose selected
+ * button turns primary keeps it. A `clear` row stays flat, and a classic radio
+ * or a tabs segment never matches. One `:has()` with the list inside `:is()`:
+ * jsdom 26 (nwsapi 2.2.20, still in Cube Cloud) throws on two `:has()` in one
+ * selector list, for every element on the page, and never matches a lone
+ * `:has(> [attr])` (`raised-buttons.test.tsx`).
  */
 export const JOINED_SHADOW_STYLES: Styles = {
-  '@raised-buttons':
-    ':has(> :is([data-type="outline"], [data-type="outline-2"], [data-type="primary"]))',
+  '@outline-buttons':
+    ':has(> :is([data-type="outline"], [data-type="outline-2"]))',
+  '@primary-buttons': ':has(> :is([data-type="primary"]))',
   radius: true,
   shadow: {
     '': false,
-    '@raised-buttons': '$button-shadow',
+    '@primary-buttons': '$button-primary-shadow',
+    '@outline-buttons': '$button-shadow',
   },
 };
 

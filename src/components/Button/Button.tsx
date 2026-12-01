@@ -313,7 +313,8 @@ export const DEFAULT_BUTTON_STYLES: Styles = {
   // seam.
   shadow: {
     '': false,
-    'type=outline | type=outline-2 | type=primary': '$button-shadow',
+    'type=outline | type=outline-2': '$button-shadow',
+    'type=primary': '$button-primary-shadow',
     '@parent(button-split, >)': false,
   },
   // oxlint-disable-next-line tasty/require-default-state -- outside a ButtonSplit the button sets no z-index, so the consumer's stacking applies
