@@ -364,6 +364,7 @@ export const DEFAULTS: DefaultsRegistry = {
     },
     Item: {
       props: {
+        actionsPlacement: { kind: 'default', value: 'end' },
         autoHideActions: { kind: 'default', value: false },
         descriptionPlacement: { kind: 'default', value: 'inline' },
         disableActionsFocus: { kind: 'default', value: false },
@@ -425,6 +426,7 @@ export const DEFAULTS: DefaultsRegistry = {
     },
     ItemCard: {
       props: {
+        actionsPlacement: { kind: 'default', value: 'end' },
         autoHideActions: { kind: 'default', value: false },
         disableActionsFocus: { kind: 'default', value: false },
         highlightCaseSensitive: { kind: 'default', value: false },

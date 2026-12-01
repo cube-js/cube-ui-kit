@@ -51,6 +51,7 @@ import {
 import { CubeHotKeysProps, HotKeys } from '../HotKeys/HotKeys';
 import { IconSwitch } from '../IconSwitch/IconSwitch';
 import { ItemAction } from '../ItemAction/ItemAction';
+import { ItemCloseAction } from '../ItemAction/ItemCloseAction';
 import { ItemBadge } from '../ItemBadge/ItemBadge';
 import {
   mergeTooltipFocusProps,
@@ -83,6 +84,8 @@ export type ItemMods = Mods<{
   'wrap-description'?: boolean;
   'has-actions'?: boolean;
   'has-actions-content'?: boolean;
+  'has-pinned-actions'?: boolean;
+  'actions-below'?: boolean;
   'auto-hide-actions'?: boolean;
   'preserve-actions-space'?: boolean;
   checkmark?: boolean;
@@ -124,6 +127,33 @@ export interface CubeItemProps extends BaseProps, ContainerStyleProps {
    * - true: placeholder mode for ItemButton (enables --actions-width calculation)
    */
   actions?: ReactNode | true;
+  /**
+   * Where the `actions` run sits:
+   * - `end` - In a column at the end of the item, beside the label and description
+   * - `below` - In a row of its own below the label and description, aligned with the label
+   *
+   * Ignored with `autoHideActions` and inside a wrapper (`insideWrapper`).
+   * @default "end"
+   */
+  actionsPlacement?: 'end' | 'below';
+  /**
+   * When the `actions` run moves below the label and description, as
+   * `actionsPlacement="below"` does from JavaScript:
+   * - `true` - On `@mobile`, a viewport narrower than 920px
+   * - a string - Any state or condition, such as `'@media(w < 600px)'` or
+   *   `'@(panel, w < 480px)'`. A container condition needs that container
+   *   around the item.
+   *
+   * The switch is CSS only, so the item does not re-render. `pinnedActions`
+   * stay at the end either way.
+   */
+  actionsBelowState?: boolean | string;
+  /**
+   * Controls that stay at the end of the item's first row even when the
+   * `actions` move below, such as `Item.CloseAction` or a menu trigger. In the
+   * `end` placement they follow the actions.
+   */
+  pinnedActions?: ReactNode;
   /**
    * When true, actions are hidden by default and shown only on hover, focus, or focus-within.
    * Uses opacity transition for visual hiding while maintaining layout space.
@@ -312,6 +342,23 @@ const DEFAULT_ICON_STYLES: Styles = {
   },
 };
 
+// Shared by the two action zones, `Actions` and `PinnedActions`: a row of
+// action buttons as tall as the item's own slot, its buttons centered in it.
+const ACTIONS_ZONE_STYLES: Styles = {
+  $: '>',
+  display: 'flex',
+  gap: '$item-gap',
+  placeItems: 'center',
+  placeSelf: 'stretch',
+  boxSizing: 'border-box',
+  height: 'min ($size - 2bw)',
+
+  // Size for the action buttons
+  '$action-size': 'min(max((2x + 2bw), ($size - 1x - 2bw)), (3x - 2bw))',
+  // Side padding for the button
+  '$side-padding': '(($size - $action-size - 2bw) / 2)',
+};
+
 const ACTIONS_EVENT_HANDLERS = {
   onClick: (e: MouseEvent) => e.stopPropagation(),
   onPointerDown: (e: PointerEvent) => e.stopPropagation(),
@@ -340,6 +387,13 @@ const ItemElement = tasty({
     // A plain Item's auto-hidden actions while they are hidden.
     '@actions-collapsed':
       'auto-hide-actions & !preserve-actions-space & !inside-wrapper & !@interacted',
+    // The `actions` run on a row of its own below the label and description
+    // (only when there is a run: pinned controls alone never move).
+    // `actionsBelowState` widens it with a condition of the caller's, which can
+    // be a container query: so only sub-elements read it (an item inside its
+    // own container sees that container only from them), and every map that
+    // reads it keeps its base value as a `_` floor or emits nothing by default.
+    '@actions-below': 'has-actions-content & actions-below',
 
     display: 'inline-grid',
     flow: 'column dense',
@@ -347,14 +401,16 @@ const ItemElement = tasty({
     outline: 0,
     placeItems: 'stretch',
     placeContent: 'stretch',
+    // `pinned` is the last column: the `PinnedActions` zone keeps it when the
+    // `actions` run moves below. Empty, it is 0px wide.
     gridTemplate: {
-      '': '"icon prefix label suffix rightIcon actions" auto "icon prefix label suffix rightIcon actions" auto / max-content max-content 1sf max-content max-content max-content',
+      '': '"icon prefix label suffix rightIcon actions pinned" auto "icon prefix label suffix rightIcon actions pinned" auto / max-content max-content 1sf max-content max-content max-content max-content',
       'description=inline':
-        '"icon prefix description suffix rightIcon actions" auto / max-content max-content 1sf max-content max-content max-content',
+        '"icon prefix description suffix rightIcon actions pinned" auto / max-content max-content 1sf max-content max-content max-content max-content',
       'description=inline & has-label':
-        '"icon prefix label suffix rightIcon actions" auto "icon prefix description suffix rightIcon actions" auto / max-content max-content 1sf max-content max-content max-content',
+        '"icon prefix label suffix rightIcon actions pinned" auto "icon prefix description suffix rightIcon actions pinned" auto / max-content max-content 1sf max-content max-content max-content max-content',
       'description=block':
-        '"icon prefix label suffix rightIcon actions" auto "description description description description description description" auto / max-content max-content 1sf max-content max-content max-content',
+        '"icon prefix label suffix rightIcon actions pinned" auto "description description description description description description description" auto / max-content max-content 1sf max-content max-content max-content max-content',
     },
     // Prevent items from shrinking inside vertical flex layouts (Menu, ListBox, etc)
     flexShrink: {
@@ -467,8 +523,9 @@ const ItemElement = tasty({
       '': '$inline-padding',
       'has-end-content': '0',
       // Restore padding when actions are hidden AND no other visible end content
-      '@actions-collapsed & !has-suffix & !has-right-icon': '$inline-padding',
-      'inside-wrapper & !has-suffix & !has-right-icon & !preserve-actions-space & !actions-shown':
+      '@actions-collapsed & !has-suffix & !has-right-icon & !has-pinned-actions':
+        '$inline-padding',
+      'inside-wrapper & !has-suffix & !has-right-icon & !has-pinned-actions & !preserve-actions-space & !actions-shown':
         '$inline-padding',
     },
     '$label-padding-bottom': {
@@ -522,6 +579,13 @@ const ItemElement = tasty({
       transition: 'padding',
       padding:
         '$block-padding $label-padding-right $label-padding-bottom $label-padding-left',
+      // The actions below leave the row's end free: take back the end padding
+      // they made the label drop, unless other end content still sits there.
+      '$label-padding-right': {
+        '': undefined,
+        '@actions-below & !has-suffix & !has-right-icon & !has-pinned-actions':
+          '$inline-padding',
+      },
     },
 
     Description: {
@@ -549,6 +613,12 @@ const ItemElement = tasty({
       textAlign: 'left',
       padding:
         '0 $description-padding-right $description-padding-bottom $description-padding-left',
+      // As on `Label`.
+      '$description-padding-right': {
+        '': undefined,
+        '@actions-below & !has-suffix & !has-right-icon & !has-pinned-actions':
+          '$inline-padding',
+      },
     },
 
     Prefix: {
@@ -597,18 +667,21 @@ const ItemElement = tasty({
       transition: 'padding',
     },
 
-    Actions: {
-      $: '>',
-      gridArea: 'actions',
+    Actions: mergeStyles(ACTIONS_ZONE_STYLES, {
       zIndex: { '': undefined, '@native-row': 1 },
       pointerEvents: { '': undefined, '@native-row': 'none' },
-      display: 'flex',
-      gap: '$item-gap',
-      placeItems: 'center',
-      placeContent: 'end',
-      placeSelf: 'stretch',
+      // Below, the run takes a row of its own under every other slot, from the
+      // label's column (the description's, when that spans the row) to the end.
+      gridArea: {
+        _: 'actions',
+        '@actions-below': '3 / 3 / auto / -1',
+        '@actions-below & description=block': '3 / 1 / auto / -1',
+      },
+      // Below, the run starts where the text does and wraps onto more lines.
+      placeContent: { _: 'end', '@actions-below': 'center start' },
+      flow: { '': undefined, '@actions-below': 'row wrap' },
       padding: {
-        '': '0 $side-padding',
+        _: '0 $side-padding',
         // Inside a wrapper this column is a PLACEHOLDER: the run itself is a
         // sibling that carries its own side padding, and `--actions-width`
         // already includes it. Repeating it here is at best a no-op — the column
@@ -619,6 +692,11 @@ const ItemElement = tasty({
         // Hidden auto-hide actions collapse to zero width, as documented: the
         // label already restores its own end padding (`$label-padding-right`).
         '@actions-collapsed': 0,
+        // Lined up with the text above: the label's start, or the start of a
+        // description that spans the row.
+        '@actions-below': '0 $inline-padding 0 $label-padding-left',
+        '@actions-below & description=block':
+          '0 $inline-padding 0 $description-padding-left',
       },
       // A hidden action is invisible but would still spill over the label
       // and catch a tap there (a touch screen has no hover to reveal it first).
@@ -628,8 +706,6 @@ const ItemElement = tasty({
         '': undefined,
         '@actions-collapsed': 'clip',
       },
-      boxSizing: 'border-box',
-      height: 'min ($size - 2bw)',
       width: {
         '': 'fixed ($actions-width, 0px)',
         'has-actions-content & !auto-hide-actions':
@@ -654,12 +730,28 @@ const ItemElement = tasty({
           'opacity $transition ease-out, padding $transition ease-out',
       },
       interpolateSize: 'allow-keywords',
+    }),
 
-      // Size for the action buttons
-      '$action-size': 'min(max((2x + 2bw), ($size - 1x - 2bw)), (3x - 2bw))',
-      // Side padding for the button
-      '$side-padding': '(($size - $action-size - 2bw) / 2)',
-    },
+    // Controls that keep the row's end when the `actions` run moves below.
+    PinnedActions: mergeStyles(ACTIONS_ZONE_STYLES, {
+      zIndex: { '': undefined, '@native-row': 1 },
+      pointerEvents: { '': undefined, '@native-row': 'none' },
+      gridArea: 'pinned',
+      placeContent: 'end',
+      // With the actions below, the text can run to several lines: the zone
+      // keeps the top corner, its controls on the label's first line, rather
+      // than centering on the whole text.
+      placeSelf: { _: 'stretch', '@actions-below': 'start stretch' },
+      height: { _: 'min ($size - 2bw)', '@actions-below': 'min 0' },
+      // Next to a run at the end, the run's own end padding already separates
+      // the two, so this one drops its start padding.
+      padding: {
+        _: '0 $side-padding',
+        'has-actions-content': '$side-padding right',
+        '@actions-collapsed': '0 $side-padding',
+        '@actions-below': '$block-padding top, $side-padding left right',
+      },
+    }),
   },
   variants: {
     ...ITEM_VARIANTS,
@@ -966,6 +1058,9 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
     loadingSlot = 'auto',
     isLoading = false,
     actions,
+    actionsPlacement = 'end',
+    actionsBelowState,
+    pinnedActions,
     autoHideActions = false,
     preserveActionsSpace = false,
     disableActionsFocus = false,
@@ -1095,11 +1190,35 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
   // Register global hotkey if provided
   useHotkeyClick(hotkeys, finalIsDisabled, ref);
 
+  // The run moves below only from the grid: a wrapper's run is a sibling of
+  // the item, and auto-hidden actions would leave an empty row behind.
+  const canMoveActions = !insideWrapper && !autoHideActions;
+  // `true` moves the actions on `@mobile`. An item that never moves them keeps
+  // the very styles it had, so its CSS is unchanged.
+  const actionsBelowCondition = canMoveActions
+    ? actionsBelowState === true
+      ? '@mobile'
+      : actionsBelowState || undefined
+    : undefined;
+  const finalStyles = actionsBelowCondition
+    ? {
+        // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the public `actionsBelowState` condition, which the item's own maps read as `@actions-below`
+        '@actions-below': `has-actions-content & (actions-below | (${actionsBelowCondition}))`,
+        // oxlint-disable-next-line tasty/no-style-spread -- forwards the caller's public `styles` after the condition, so they still win
+        ...styles,
+      }
+    : styles;
+
   const finalMods: ItemMods = {
     ...baseMods,
     'has-icon': iconSlot.hasSlot,
     'has-start-content': !!(iconSlot.hasSlot || finalPrefix),
-    'has-end-content': !!(rightIconSlot.hasSlot || finalSuffix || actions),
+    'has-end-content': !!(
+      rightIconSlot.hasSlot ||
+      finalSuffix ||
+      actions ||
+      pinnedActions
+    ),
     'has-right-icon': rightIconSlot.hasSlot,
     'has-label': hasLabel,
     'has-prefix': !!finalPrefix,
@@ -1110,6 +1229,8 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
       (wrapDescription ?? (type === 'card' || type === 'header')),
     'has-actions': !!actions,
     'has-actions-content': !!(actions && actions !== true),
+    'has-pinned-actions': !!pinnedActions,
+    'actions-below': canMoveActions && actionsPlacement === 'below',
     'menu-native-row': !!nativeMenuItemProps,
     'auto-hide-actions': autoHideActions === true,
     'preserve-actions-space': preserveActionsSpace === true,
@@ -1213,7 +1334,7 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
         // `aria-selected` is not a valid state and screen readers ignore it.
         aria-selected={rest['aria-pressed'] != null ? undefined : isSelected}
         mods={finalMods}
-        styles={styles}
+        styles={finalStyles}
         tokens={finalTokens}
         type={htmlType as any}
         {...mergeProps(
@@ -1409,6 +1530,23 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
             ) : null}
           </div>
         )}
+        {pinnedActions ? (
+          <div
+            data-element="PinnedActions"
+            onFocus={onInlineFocus}
+            {...ACTIONS_EVENT_HANDLERS}
+          >
+            <ItemActionProvider
+              type={type}
+              theme={theme}
+              disableActionsFocus={disableActionsFocus}
+              menuItemAction={!!nativeMenuItemProps}
+              isDisabled={finalIsDisabled}
+            >
+              {pinnedActions}
+            </ItemActionProvider>
+          </div>
+        ) : null}
       </ItemElement>
     );
   };
@@ -1419,6 +1557,7 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
 const _Item = Object.assign(forwardRef<HTMLElement, CubeItemProps>(Item), {
   Action: ItemAction,
   Badge: ItemBadge,
+  CloseAction: ItemCloseAction,
 });
 
 /** @private Preserves Item layout around native menu targets. */

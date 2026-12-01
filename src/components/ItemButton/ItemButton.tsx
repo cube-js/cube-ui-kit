@@ -13,8 +13,14 @@ import { ItemActionsWrapper } from '../ItemActionsWrapper/ItemActionsWrapper';
 import { ItemBadge } from '../ItemBadge/ItemBadge';
 
 export interface CubeItemButtonProps
+  // The run is a sibling of the button, outside the item's grid, so it
+  // cannot move below it, and a pinned zone inside the button would nest
+  // buttons.
   extends
-    Omit<CubeItemProps, 'size'>,
+    Omit<
+      CubeItemProps,
+      'size' | 'actionsPlacement' | 'actionsBelowState' | 'pinnedActions'
+    >,
     Omit<CubeUseActionProps, keyof CubeItemProps | 'as'> {
   /**
    * The row's trailing controls, rendered beside the button rather than inside

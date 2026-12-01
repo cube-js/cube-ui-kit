@@ -39,6 +39,9 @@ A foundational component that provides a standardized layout and styling for ite
 - **`isLoading`** `boolean` (default: `false`) — Show loading indicator and disable the item
 - **`loadingSlot`** `'auto' | 'icon' | 'rightIcon' | 'prefix' | 'suffix'` (default: `auto`) — Which slot the loading indicator replaces. `'auto'` prefers `icon` if present, then `rightIcon`, then falls back to `icon`
 - **`actions`** `ReactNode | true` — Inline action buttons displayed on the right side. Use `Item.Action` for consistent styling
+- **`actionsPlacement`** `'end' | 'below'` (default: `end`) — Where the `actions` run sits: in a column at the end of the item, or in a row of its own below the label and description, aligned with the label. Ignored with `autoHideActions` and inside a wrapper (`ItemButton`)
+- **`actionsBelowState`** `boolean | string` — When the `actions` move below, from CSS: `true` on `@mobile` (a viewport narrower than 920px), or any state or condition, such as `'@media(w < 600px)'` or `'@(panel, w < 480px)'`. The item does not re-render to switch
+- **`pinnedActions`** `ReactNode` — Controls that keep the end of the item's first row even when the `actions` move below, such as `Item.CloseAction` or a menu trigger. In the `end` placement they follow the actions
 - **`autoHideActions`** `boolean` (default: `false`) — When true, actions are hidden by default and shown only on hover, focus, or focus-within
 - **`preserveActionsSpace`** `boolean` (default: `false`) — When true, preserves the actions width when hidden (only changes opacity). Only applies when `autoHideActions` is true
 - **`disableActionsFocus`** `boolean` (default: `false`) — When true, action buttons are not focusable via keyboard
@@ -66,7 +69,8 @@ Customizes the root element of the component.
 - `Description` - The secondary text below or inline with the main content
 - `Prefix` - Additional content displayed before the main content
 - `Suffix` - Additional content displayed after the main content
-- `Actions` - Container for inline action buttons displayed on the right side
+- `Actions` - Container for inline action buttons displayed on the right side, or on a row of its own below with `actionsPlacement="below"`
+- `PinnedActions` - Container for `pinnedActions`, at the end of the first row
 
 ### Style Properties
 
@@ -108,11 +112,13 @@ The `mods` property accepts the following modifiers:
 - **`has-suffix`** `boolean` — Applied when suffix prop is provided
 - **`has-label`** `boolean` — Applied when children or labelProps are provided
 - **`has-start-content`** `boolean` — Applied when icon or prefix is present
-- **`has-end-content`** `boolean` — Applied when rightIcon, suffix, or actions are present
+- **`has-end-content`** `boolean` — Applied when rightIcon, suffix, actions or pinned actions are present
 - **`has-description`** `boolean` — Applied when description is provided
 - **`description`** `'inline' | 'block' | 'none'` — Applied based on the resolved description placement
 - **`has-actions`** `boolean` — Applied when actions prop is provided
 - **`has-actions-content`** `boolean` — Applied when actions have actual content (not just placeholder)
+- **`has-pinned-actions`** `boolean` — Applied when pinnedActions prop is provided
+- **`actions-below`** `boolean` — Applied when `actionsPlacement="below"` takes effect. The styles read the local `@actions-below` state, which `actionsBelowState` widens with its condition
 - **`auto-hide-actions`** `boolean` — Applied when autoHideActions is true
 - **`preserve-actions-space`** `boolean` — Applied when preserveActionsSpace is true
 - **`checkmark`** `boolean` — Applied when using the checkmark icon (icon="checkmark")
@@ -412,6 +418,54 @@ Use `preserveActionsSpace` together with `autoHideActions` to keep the actions a
 <Story of={ItemStories.WithActionsOnHover} />
 
 <Story of={ItemStories.ActionsPreserveSpace} />
+
+#### Actions Below
+
+Use `actionsPlacement="below"` to put the actions in a row of their own below the label and description, so a narrow item gives its text the whole width. The row lines up with the label (or with a block description), and its buttons wrap onto more lines when they don't fit.
+
+```jsx
+<Item
+  type="card"
+  icon={<IconAlertTriangle />}
+  description="The deployment resumes once the build finishes."
+  actionsPlacement="below"
+  actions={
+    <>
+      <Item.Action type="outline">Open logs</Item.Action>
+      <Item.Action type="outline">Retry</Item.Action>
+    </>
+  }
+>
+  Build is running
+</Item>
+```
+
+To switch only when space is short, give `actionsBelowState` a condition instead. It works like `Button`'s `collapseState`: the item's CSS switches the layout, so the item does not re-render. `true` means `@mobile`; a string can be any state, media or container condition. A container condition needs that container around the item.
+
+```jsx
+<Item actions={actions} actionsBelowState>                           {/* on @mobile */}
+<Item actions={actions} actionsBelowState="@(panel, w < 480px)">     {/* in a narrow panel */}
+```
+
+`Banner` moves its actions below on `@mobile` by default.
+
+#### Pinned Actions
+
+`pinnedActions` hold controls that belong in the corner rather than with the other actions: a close button or a menu trigger. They follow the actions at the end of the item and keep the end of the first row when the actions move below. In reading and tab order they come last.
+
+`Item.CloseAction` is an `Item.Action` with a close icon, named "Close" unless `tooltip` or `aria-label` says otherwise:
+
+```jsx
+<Item
+  actionsBelowState
+  actions={<Item.Action type="outline">Retry</Item.Action>}
+  pinnedActions={<Item.CloseAction onPress={onClose} />}
+>
+  Sync failed
+</Item>
+```
+
+<Story of={ItemStories.ActionsBelow} />
 
 ### With Tooltip
 
