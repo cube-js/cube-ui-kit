@@ -1477,6 +1477,19 @@ function buildPalette(
       tuning: { reach: 0.86, objectInfluence: 0.33 },
       inherit: false,
     },
+    // A primary button's shadow (`$button-primary-shadow`). Cast by the accent
+    // fill, so the object factor deepens it on the light surface, which the
+    // fill is far darker than, and fades it on the dark one, which the fill is
+    // lighter than: under a solid fill `shadow-sm` is lost in light, and a
+    // light-strength shadow reads too heavy in dark.
+    'shadow-accent': {
+      type: 'shadow',
+      bg: 'surface',
+      fg: 'accent-surface',
+      intensity: [3.8, 4.2],
+      tuning: { reach: 0.86, objectInfluence: 1.18 },
+      inherit: false,
+    },
 
     // Backdrop overlay (translucent)
     overlay: { tone: 10, opacity: 0.5, inherit: false, hue: baseHue },

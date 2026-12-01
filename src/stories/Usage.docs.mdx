@@ -99,7 +99,7 @@ Defined in `src/tokens/shadows.ts`. Shadow colors (`#shadow-sm`, `#shadow-md`, `
 | --- | --- |
 | `$item-shadow` | `0 1px 0.375x #shadow-sm` |
 | `$button-shadow` | `0 1px 2px -.5px #shadow-sm` |
-| `$button-primary-shadow` | `0 1px 2px -.5px #shadow-md, 0 2px 4px -1px #shadow-sm` |
+| `$button-primary-shadow` | `0 1px 2px -.5px #shadow-accent, 0 2px 4px -1px #shadow-accent` |
 | `$card-shadow` | `0 0.5x 2x #shadow-md` |
 | `$shadow` | `0 0.5x 2x #shadow-md` |
 | `$dialog-shadow` | `0 1x 4x #shadow-lg` |
@@ -180,6 +180,7 @@ The neutral palette uses a `surface` / `surface-text` model. Each surface depth 
 | `#disabled` | Disabled state fill / text |
 | `#pink` | Accent pink (independent hue) |
 | `#shadow-sm` / `#shadow-md` / `#shadow-lg` | Tinted shadow colors (used by `$*-shadow` tokens) |
+| `#shadow-accent` | The shadow the accent fill casts: deeper on the light surface, lighter on the dark one (used by `$button-primary-shadow`) |
 | `#overlay` | Dim backdrop (50% transparent) |
 | `#scrollbar-thumb` | Scrollbar thumb drawn by the `scrollbar` style (`#text.2`). Override it to restyle every thumb at once |
 | `#clear` | `transparent` |

@@ -167,6 +167,7 @@ export const runtimeNames = {
     '#scrollbar-outline',
     '#scrollbar-thumb',
     '#shadow',
+    '#shadow-accent',
     '#shadow-lg',
     '#shadow-md',
     '#shadow-sm',

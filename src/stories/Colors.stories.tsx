@@ -444,7 +444,7 @@ const shadowSamples = [
   ['$button-shadow', '0 1px 2px -.5px #shadow-sm'],
   [
     '$button-primary-shadow',
-    '0 1px 2px -.5px #shadow-md, 0 2px 4px -1px #shadow-sm',
+    '0 1px 2px -.5px #shadow-accent, 0 2px 4px -1px #shadow-accent',
   ],
   ['$card-shadow', '0 .5x 2x #shadow-md'],
   ['$dialog-shadow', '0 1x 4x #shadow-lg'],
