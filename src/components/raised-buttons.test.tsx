@@ -200,12 +200,14 @@ describe('Raised buttons', () => {
   });
 
   /**
-   * jsdom 26 (nwsapi 2.2.20, which Cube Cloud still runs) throws on two `:has()`
-   * in one selector list, `:is(:has(> a), :has(> b))`, for every element on the
-   * page, so one such rule breaks every role query in a consumer's tests. This
-   * repo's jsdom can't reproduce the throw, so the test reads the rules instead.
+   * jsdom 26 (nwsapi 2.2.20, which Cube Cloud still runs) mishandles a `:has()`
+   * that shares a selector list with another alternative: on
+   * `:is(:has(> [a]), :has(> [b]))` it throws for every element on the page,
+   * which breaks every role query in a consumer's tests, and it never matches
+   * `:is(:has(> [a]), :hover)`. This repo's jsdom can't reproduce either, so the
+   * test reads the rules instead.
    */
-  it('puts no two :has() in one selector list, which older jsdom throws on', () => {
+  it('lets no :has() share a selector list, which older jsdom mishandles', () => {
     const { container } = renderWithRoot(
       <>
         <ButtonSplit>
@@ -221,10 +223,21 @@ describe('Raised buttons', () => {
       </>,
     );
 
-    const css = getCSSTextForNode(container);
+    // The selectors of the rules that cast the shadow.
+    const selectors = getCSSTextForNode(container)
+      .split('}')
+      .filter((rule) => rule.includes('var(--button-shadow)'))
+      .map((rule) => rule.slice(0, rule.indexOf('{')));
 
     // The group rule is there to be checked.
-    expect(css).toMatch(/:has\([^{]*\{\s*box-shadow:\s*var\(--button-shadow\)/);
-    expect(css).not.toMatch(/:has\([^{]*,\s*:has\(/);
+    expect(selectors.some((selector) => selector.includes(':has('))).toBe(true);
+
+    for (let selector of selectors) {
+      // A `:has()` first in a list with more after it, or after a comma in one.
+      expect(selector).not.toMatch(
+        /:(?:is|where)\(\s*:has\((?:[^()]|\([^()]*\))*\)\s*,/,
+      );
+      expect(selector).not.toMatch(/,\s*:has\(/);
+    }
   });
 });

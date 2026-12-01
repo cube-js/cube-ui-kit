@@ -80,7 +80,8 @@ describe('<Button /> shape', () => {
 /**
  * A split of outline buttons casts its shadow from its own box, so the box has
  * to keep to its buttons: a stretched one would shade empty space beside or
- * below them. A split given a size still takes it, and grows a button to fill.
+ * below them. It still shrinks to a narrow parent, and a split given a size
+ * (`width` or `inlineSize`) takes it and grows a button to fill.
  */
 describe('<Button.Split /> box', () => {
   it('keeps to its buttons when a parent stretches it, and takes a given size', () => {
@@ -98,15 +99,25 @@ describe('<Button.Split /> box', () => {
             <Button>Save</Button>
             <Button aria-label="More" />
           </ButtonSplit>
-          <ButtonSplit qa="Sized" width="100%">
+          <ButtonSplit qa="Width" width="100%">
             <Button flexGrow={1}>Add rule</Button>
+            <Button aria-label="More" />
+          </ButtonSplit>
+          <ButtonSplit inlineSize="100%" qa="InlineSize">
+            <Button flexGrow={1}>Add rule</Button>
+            <Button aria-label="More" />
+          </ButtonSplit>
+        </div>
+        <div style={{ width: 120 }}>
+          <ButtonSplit qa="Narrow">
+            <Button>A label longer than the room it gets</Button>
             <Button aria-label="More" />
           </ButtonSplit>
         </div>
       </>,
     );
 
-    for (let qa of ['InRow', 'InColumn', 'Sized']) {
+    for (let qa of ['InRow', 'InColumn', 'Width', 'InlineSize', 'Narrow']) {
       let split = screen.getByTestId(qa).getBoundingClientRect();
       let [first, last] = Array.from(
         screen.getByTestId(qa).querySelectorAll('button'),
@@ -117,7 +128,15 @@ describe('<Button.Split /> box', () => {
       expect(split.width, qa).toBeCloseTo(last.right - first.left, 1);
     }
 
-    expect(screen.getByTestId('Sized').getBoundingClientRect().width).toBe(240);
+    for (let [qa, width] of [
+      ['Width', 240],
+      ['InlineSize', 240],
+      ['Narrow', 120],
+    ] as const) {
+      expect(screen.getByTestId(qa).getBoundingClientRect().width, qa).toBe(
+        width,
+      );
+    }
   });
 });
 
