@@ -3,7 +3,6 @@ import {
   IconCircleCheck,
   IconExclamationCircle,
   IconInfoCircle,
-  IconX,
 } from '@tabler/icons-react';
 import { tasty } from '@tenphi/tasty';
 import { ReactNode } from 'react';
@@ -16,16 +15,26 @@ import { CubeItemActionProps } from '../ItemAction/ItemAction';
 
 export type BannerTheme = 'danger' | 'warning' | 'note' | 'success';
 
-// A banner's description always wraps, so it takes no `wrapDescription`.
+// A banner's description always wraps, so it takes no `wrapDescription`, and
+// its pinned zone holds its own dismiss button, so it takes no `pinnedActions`.
 export type BannerProps = Omit<
   CubeItemProps,
-  'type' | 'size' | 'theme' | 'wrapDescription'
+  'type' | 'size' | 'theme' | 'wrapDescription' | 'pinnedActions'
 > & {
   /**
    * The visual theme of the banner.
    * @default 'note'
    */
   theme?: BannerTheme;
+  /**
+   * When the `actions` move to a row of their own below the label and
+   * description: on `@mobile` (a viewport narrower than 920px) by default, so
+   * a phone shows the whole message. The dismiss button keeps the top-right
+   * corner. Pass `false` to keep the actions at the end, or a condition such as
+   * `'@(panel, w < 600px)'`.
+   * @default true
+   */
+  actionsBelowState?: boolean | string;
   /**
    * Controls whether the banner can be dismissed by the user.
    * @default false
@@ -135,11 +144,10 @@ export function Banner(props: BannerProps) {
 
   const {
     theme = 'note',
-    actions,
     isDismissable = false,
     onDismiss,
-    children,
     icon,
+    actionsBelowState = true,
     ...rest
   } = props;
 
@@ -149,8 +157,6 @@ export function Banner(props: BannerProps) {
 
   const defaultIcon = DEFAULT_ICONS[theme];
 
-  const hasActions = !!(actions || isDismissable);
-
   return (
     <BannerElement
       qa="Banner"
@@ -159,24 +165,19 @@ export function Banner(props: BannerProps) {
       theme={theme}
       size="large"
       icon={icon ?? defaultIcon}
+      actionsBelowState={actionsBelowState}
       {...rest}
-      actions={
-        hasActions ? (
-          <>
-            {actions}
-            {isDismissable && (
-              <Item.Action
-                icon={<IconX />}
-                tooltip={t('banner.hideBanner', 'Hide banner')}
-                onPress={onDismissEvent}
-              />
-            )}
-          </>
+      // The dismiss button is pinned: it keeps the top-right corner when the
+      // actions move below.
+      pinnedActions={
+        isDismissable ? (
+          <Item.CloseAction
+            tooltip={t('banner.hideBanner', 'Hide banner')}
+            onPress={onDismissEvent}
+          />
         ) : undefined
       }
-    >
-      {children}
-    </BannerElement>
+    />
   );
 }
 

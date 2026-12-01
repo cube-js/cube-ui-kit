@@ -58,6 +58,8 @@ export const DEFAULTS: DefaultsRegistry = {
     },
     Banner: {
       props: {
+        actionsBelowState: { kind: 'default', value: true },
+        actionsPlacement: { kind: 'default', value: 'end' },
         autoHideActions: { kind: 'default', value: false },
         disableActionsFocus: { kind: 'default', value: false },
         highlightCaseSensitive: { kind: 'default', value: false },
