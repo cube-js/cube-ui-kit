@@ -1,34 +1,21 @@
 import { cdp } from 'vitest/browser';
 
 import { act, renderWithRoot, screen, waitFor } from '../../../test';
+import {
+  centerOf,
+  nativePosition,
+  tapAt,
+  useTouchEmulation,
+} from '../../../test/touch';
 import { Button } from '../../Button/Button';
 import { PasswordInput } from '../../PasswordInput/PasswordInput';
 import { TextInput } from '../../TextInput/TextInput';
 import { Form } from '../index';
 
-/** CDP coordinates include Vitest's iframe and its possible scale. */
-function nativePosition(x: number, y: number) {
-  const frame = window.frameElement as HTMLElement | null;
-  const bounds = frame?.getBoundingClientRect();
-  return {
-    x:
-      (bounds?.left ?? 0) +
-      (x + (frame?.clientLeft ?? 0)) *
-        (bounds && frame ? bounds.width / frame.offsetWidth : 1),
-    y:
-      (bounds?.top ?? 0) +
-      (y + (frame?.clientTop ?? 0)) *
-        (bounds && frame ? bounds.height / frame.offsetHeight : 1),
-  };
-}
-
 /** A real mouse press on the element's center, held as a person holds it. */
 async function press(element: HTMLElement, holdMs: number) {
-  const bounds = element.getBoundingClientRect();
-  const position = nativePosition(
-    bounds.left + bounds.width / 2,
-    bounds.top + bounds.height / 2,
-  );
+  const center = centerOf(element);
+  const position = nativePosition(center.x, center.y);
   const mouse = (type: 'mousePressed' | 'mouseReleased') =>
     cdp().send('Input.dispatchMouseEvent', {
       type,
@@ -61,6 +48,44 @@ const fields = (
   </>
 );
 
+function renderSignIn(backend: 'legacy' | 'modern') {
+  const submit = vi.fn();
+  const failed = vi.fn();
+  function Modern() {
+    const form = Form.useController({
+      defaultValues: { email: '', password: '' },
+    });
+    return (
+      <Form form={form} onSubmit={submit} onSubmitFailed={failed}>
+        {fields}
+      </Form>
+    );
+  }
+  renderWithRoot(
+    backend === 'legacy' ? (
+      <Form defaultValues={{ email: '', password: '' }} onSubmit={submit}>
+        {fields}
+      </Form>
+    ) : (
+      <Modern />
+    ),
+  );
+  return { submit, failed };
+}
+
+async function expectSubmitted(
+  backend: 'legacy' | 'modern',
+  { submit, failed }: ReturnType<typeof renderSignIn>,
+) {
+  // Only a submit validates the password field, which was never focused.
+  await waitFor(() =>
+    expect(screen.getByText('Password required')).toBeInTheDocument(),
+  );
+  expect(screen.getByText('E-mail required')).toBeInTheDocument();
+  if (backend === 'modern') expect(failed).toHaveBeenCalledTimes(1);
+  expect(submit).not.toHaveBeenCalled();
+}
+
 // The press moves focus on pointer down, so the email field blurs and turns
 // invalid while the pointer is still down. Its error renders above the button;
 // if it rendered before the pointer came up, the press would end beside the
@@ -72,37 +97,26 @@ describe('a press on submit while the focused field turns invalid', () => {
     ['modern', 0],
     ['modern', 120],
   ] as const)('%s form submits, press held %i ms', async (backend, hold) => {
-    const submit = vi.fn();
-    const failed = vi.fn();
-    function Modern() {
-      const form = Form.useController({
-        defaultValues: { email: '', password: '' },
-      });
-      return (
-        <Form form={form} onSubmit={submit} onSubmitFailed={failed}>
-          {fields}
-        </Form>
-      );
-    }
-    renderWithRoot(
-      backend === 'legacy' ? (
-        <Form defaultValues={{ email: '', password: '' }} onSubmit={submit}>
-          {fields}
-        </Form>
-      ) : (
-        <Modern />
-      ),
-    );
+    const form = renderSignIn(backend);
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveFocus(),
     );
     await press(screen.getByRole('button', { name: 'Sign in' }), hold);
-    // Only a submit validates the password field, which was never focused.
+    await expectSubmitted(backend, form);
+  });
+});
+
+describe('a tap on submit while the focused field turns invalid', () => {
+  useTouchEmulation();
+
+  it.each(['legacy', 'modern'] as const)('%s form submits', async (backend) => {
+    const form = renderSignIn(backend);
     await waitFor(() =>
-      expect(screen.getByText('Password required')).toBeInTheDocument(),
+      expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveFocus(),
     );
-    expect(screen.getByText('E-mail required')).toBeInTheDocument();
-    if (backend === 'modern') expect(failed).toHaveBeenCalledTimes(1);
-    expect(submit).not.toHaveBeenCalled();
+    await act(() =>
+      tapAt(centerOf(screen.getByRole('button', { name: 'Sign in' }))),
+    );
+    await expectSubmitted(backend, form);
   });
 });
