@@ -17,6 +17,12 @@ export interface CubeMenuItemProps<T>
   /** Application destination. Takes precedence over href. */
   to?: To;
   navigationOptions?: NavigateOptions;
+  /**
+   * A menu row's inline controls are its `actions`, which the menu's row and
+   * cell navigation reaches; a pinned control would sit inside the
+   * `menuitem` where no key reaches it.
+   */
+  pinnedActions?: never;
   [key: string]: any;
 }
 

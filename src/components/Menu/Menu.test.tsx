@@ -2869,11 +2869,6 @@ describe('MenuTrigger focus hand-off (CUB-3962)', () => {
   });
 });
 
-/**
- * A closed menu stays mounted while it plays its exit. Reopened inside that
- * window, it used to show the same `Menu` again, whose `autoFocus` only runs as
- * it mounts: focus stayed on the trigger, and `Escape` closed nothing.
- */
 describe('Menu.Item pinned actions', () => {
   it('renders no pinned zone inside a menu item', () => {
     // A control inside the `menuitem`, outside its `actions`, is one no key
@@ -2884,6 +2879,7 @@ describe('Menu.Item pinned actions', () => {
           <Menu.Item
             key="build"
             tooltip={false}
+            // @ts-expect-error -- a menu item takes no `pinnedActions`
             pinnedActions={<Menu.Item.Action aria-label="Dismiss" />}
           >
             Build failed
@@ -2901,6 +2897,11 @@ describe('Menu.Item pinned actions', () => {
   });
 });
 
+/**
+ * A closed menu stays mounted while it plays its exit. Reopened inside that
+ * window, it used to show the same `Menu` again, whose `autoFocus` only runs as
+ * it mounts: focus stayed on the trigger, and `Escape` closed nothing.
+ */
 describe('MenuTrigger reopened during its exit (CUB-8552)', () => {
   it.each([
     ['{Enter}', 'Alpha'],
