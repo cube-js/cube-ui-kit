@@ -74,7 +74,7 @@ const STYLE_PROPS = CONTAINER_STYLES;
 const ButtonSplitElement = tasty({
   as: 'div',
   qa: 'ButtonSplit',
-  // Outline halves share the split's one shadow instead of casting their own.
+  // Raised halves share the split's one shadow instead of casting their own.
   styles: mergeStyles(JOINED_SHADOW_STYLES, {
     display: 'inline-flex',
     position: 'relative',

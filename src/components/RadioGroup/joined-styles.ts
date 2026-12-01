@@ -40,25 +40,26 @@ const BUTTON_BLOCK_COLUMNS =
   'max-content max-content max-content max-content max-content max-content';
 
 /**
- * A joined group of outline buttons casts one `$button-shadow` under the whole
- * row, the shadow a standalone outline button casts, and its buttons cast none.
- * One shadow per button would break at every seam: the negative spread pulls
- * each one in from its edges. The group takes the buttons' outer radius, so the
- * shadow follows their corners.
+ * A joined group of raised buttons casts one `$button-shadow` under the whole
+ * row, the shadow a standalone outline or primary button casts, and its buttons
+ * cast none. One shadow per button would break at every seam: the negative
+ * spread pulls each one in from its edges. The group takes the buttons' outer
+ * radius, so the shadow follows their corners.
  *
  * The children already carry their type, so the group reads it off them: an
- * outline or outline-2 button raises it, a `clear` row stays flat, and a classic
- * radio or a tabs segment never matches. One `:has()` with the list inside it:
- * jsdom 26 (nwsapi 2.2.20, still in Cube Cloud) throws on two `:has()` in one
- * selector list, for every element on the page (`raised-buttons.test.tsx`).
+ * outline, outline-2 or primary button raises it, a `clear` row stays flat, and
+ * a classic radio or a tabs segment never matches. One `:has()` with the list
+ * inside `:is()`: jsdom 26 (nwsapi 2.2.20, still in Cube Cloud) throws on two
+ * `:has()` in one selector list, for every element on the page, and never
+ * matches a lone `:has(> [attr])` (`raised-buttons.test.tsx`).
  */
 export const JOINED_SHADOW_STYLES: Styles = {
-  '@outline-buttons':
-    ':has(> :is([data-type="outline"], [data-type="outline-2"]))',
+  '@raised-buttons':
+    ':has(> :is([data-type="outline"], [data-type="outline-2"], [data-type="primary"]))',
   radius: true,
   shadow: {
     '': false,
-    '@outline-buttons': '$button-shadow',
+    '@raised-buttons': '$button-shadow',
   },
 };
 

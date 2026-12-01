@@ -16,7 +16,8 @@ export const SHADOW_TOKENS: Styles = {
   /** Subtle shadow for list items */
   '$item-shadow': '0 1px .375x #shadow-sm',
   /**
-   * Raised button: an outline button, and once under a joined group of them.
+   * Raised button: an outline or primary button, and once under a joined
+   * group of them.
    * Fitted to Linear's button shadow in light and dark, so it is device-pixel
    * geometry that does not scale with `--gap`. The negative spread keeps it
    * off the top edge.

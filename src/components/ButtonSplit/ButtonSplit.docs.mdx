@@ -133,7 +133,7 @@ const [currentKey, setCurrentKey] = useState('deploy');
 
 ### Custom Mode
 
-Pass `children` to render arbitrary buttons with split-group styling (joined radius; outline buttons share one border and one `$button-shadow`, cast by the split instead of each button; primary buttons are divided by a 1px gap that shows the background). Set `type` and `theme` on the wrapper -- child buttons inherit them via context.
+Pass `children` to render arbitrary buttons with split-group styling (joined radius; outline buttons share one border; primary buttons are divided by a 1px gap that shows the background; outline and primary halves share one `$button-shadow`, cast by the split instead of each button). Set `type` and `theme` on the wrapper -- child buttons inherit them via context.
 
 The split is as large as its buttons, even where a flex or grid parent would stretch it, so its shadow stays under them. To make it wider, give it a `width` and let a button fill it with `flexGrow={1}`.
 

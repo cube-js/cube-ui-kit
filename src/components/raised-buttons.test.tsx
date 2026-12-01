@@ -12,11 +12,11 @@ import { Select } from './Select/Select';
 import { ToggleGroup } from './ToggleGroup/ToggleGroup';
 
 /**
- * An outline button is raised: it casts `$button-shadow`, in every state, and so
- * do the picker triggers and Pagination's bordered buttons. A joined group of
- * outline buttons casts it once under the whole row and its buttons cast none,
- * since one shadow per button would break at every seam. Primary, clear and
- * link buttons, and groups of them, stay flat.
+ * An outline or primary button is raised: it casts `$button-shadow`, in every
+ * state, and so do the picker triggers and Pagination's bordered buttons. A
+ * joined group of them casts it once under the whole row and its buttons cast
+ * none, since one shadow per button would break at every seam. Clear and link
+ * buttons, and groups of them, stay flat.
  */
 
 const RAISED = 'var(--button-shadow)';
@@ -30,7 +30,7 @@ function shadow(qa: string) {
 }
 
 describe('Raised buttons', () => {
-  it('raises an outline Button or ItemButton in every state, and nothing else', () => {
+  it('raises an outline or primary Button or ItemButton in every state, and nothing else', () => {
     renderWithRoot(
       <>
         <Button qa="Default">Default</Button>
@@ -55,8 +55,14 @@ describe('Raised buttons', () => {
         <Button qa="Link" type="link">
           Link
         </Button>
+        <Button isDisabled qa="DisabledPrimary" type="primary">
+          Disabled primary
+        </Button>
         <ItemButton qa="ItemOutline" type="outline">
           Outline item
+        </ItemButton>
+        <ItemButton qa="ItemPrimary" type="primary">
+          Primary item
         </ItemButton>
         <ItemButton qa="Item">Item</ItemButton>
       </>,
@@ -68,12 +74,15 @@ describe('Raised buttons', () => {
       'Danger',
       'Selected',
       'Disabled',
+      'Primary',
+      'DisabledPrimary',
       'ItemOutline',
+      'ItemPrimary',
     ]) {
       expect(shadow(qa), qa).toBe(RAISED);
     }
 
-    for (let qa of ['Primary', 'Clear', 'Link', 'Item']) {
+    for (let qa of ['Clear', 'Link', 'Item']) {
       expect(shadow(qa), qa).not.toBe(RAISED);
     }
   });
@@ -127,7 +136,7 @@ describe('Raised buttons', () => {
     }
   });
 
-  it('casts one shadow under a split of outline buttons', () => {
+  it('casts one shadow under a split of outline or primary buttons', () => {
     renderWithRoot(
       <>
         <ButtonSplit qa="Split">
@@ -138,18 +147,24 @@ describe('Raised buttons', () => {
           <Button>Save</Button>
           <Button aria-label="More" />
         </ButtonSplit>
+        <ButtonSplit qa="ClearSplit" type="clear">
+          <Button>Save</Button>
+          <Button aria-label="More" />
+        </ButtonSplit>
       </>,
     );
 
-    let split = screen.getByTestId('Split');
+    for (let qa of ['Split', 'PrimarySplit']) {
+      let split = screen.getByTestId(qa);
 
-    expect(shadowOf(split)).toBe(RAISED);
+      expect(shadowOf(split), qa).toBe(RAISED);
 
-    for (let half of within(split).getAllByRole('button')) {
-      expect(shadowOf(half)).not.toBe(RAISED);
+      for (let half of within(split).getAllByRole('button')) {
+        expect(shadowOf(half), qa).not.toBe(RAISED);
+      }
     }
 
-    expect(shadow('PrimarySplit')).not.toBe(RAISED);
+    expect(shadow('ClearSplit')).not.toBe(RAISED);
   });
 
   it('casts one shadow under a joined group of outline buttons', () => {

@@ -137,12 +137,12 @@ export const ListBoxElement = tasty({
   },
 });
 
-// A raised outline trigger, as `Picker`'s `ItemButton` is. The first layer, so
-// `inputStyles` and `triggerStyles` still replace it.
+// A raised outline or primary trigger, as `Picker`'s `ItemButton` is. The
+// first layer, so `inputStyles` and `triggerStyles` still replace it.
 const TRIGGER_STYLES: Styles = {
   shadow: {
     '': false,
-    'type=outline | type=outline-2': '$button-shadow',
+    'type=outline | type=outline-2 | type=primary': '$button-shadow',
   },
 };
 
