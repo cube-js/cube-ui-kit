@@ -21,6 +21,12 @@ export const FilterListBoxWrapperElement = tasty({
     gap: 0,
     position: 'relative',
     radius: true,
+    // The inner corners the header and footer round to: inside the border,
+    // or, in a popover, the dialog's, as a `popover` ListBox's are.
+    '$list-inner-radius': {
+      '': '(1r - 1bw)',
+      popover: '(1cr - 1bw)',
+    },
     color: '#dark-02',
     transition: 'theme',
     outline: {

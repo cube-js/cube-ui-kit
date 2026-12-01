@@ -36,6 +36,8 @@ export const StyledMenuWrapper = tasty({
       tray: 'initial max-content inherit',
     },
     boxSizing: 'border-box',
+    // The header and footer round to the box's inner corners.
+    '$list-inner-radius': '1cr',
   },
 });
 
@@ -79,6 +81,11 @@ export const StyledDivider = tasty({
 
 // No `heading` role: a header can hold controls, and a heading would read
 // them as part of its title.
+//
+// A header or footer closes the box it sits in: Menu, CommandMenu, ListBox or
+// FilterListBox. Each sets `$list-inner-radius` to its inner corner radius,
+// its own radius less its border, so a fill a consumer gives the header or
+// footer meets the box's border without a gap at the corners.
 export const StyledHeader = tasty(Space, {
   qa: 'Header',
   as: 'div',
@@ -92,7 +99,7 @@ export const StyledHeader = tasty(Space, {
     height: 'min $size',
     boxSizing: 'border-box',
     border: 'bottom',
-    radius: '1cr top',
+    radius: '($list-inner-radius, 1cr) top',
 
     $size: {
       '': '$size-md',
@@ -119,7 +126,7 @@ export const StyledFooter = tasty(Space, {
     },
     boxSizing: 'border-box',
     border: 'top',
-    radius: '1cr bottom',
+    radius: '($list-inner-radius, 1cr) bottom',
   },
 });
 

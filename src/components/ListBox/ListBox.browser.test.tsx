@@ -1451,3 +1451,78 @@ describe('ListBox load more', () => {
     expect(isInView(option)).toBe(true);
   });
 });
+
+/**
+ * A consumer may fill the header and footer (`headerStyles`, `footerStyles`),
+ * so their outer corners must meet the box's border: a rounder corner leaves
+ * a gap of the box's background, a sharper one pokes out of it. They share
+ * Menu's element, which rounds to `$list-inner-radius`, and each box sets it
+ * to its own radius less its border. In a browser because only it resolves
+ * the `calc()` behind the radius.
+ */
+describe('ListBox header and footer corners', () => {
+  const fill = { fill: '#surface-3' };
+
+  function innerRadius(box: HTMLElement) {
+    const style = getComputedStyle(box);
+
+    return (
+      parseFloat(style.borderTopLeftRadius) - parseFloat(style.borderTopWidth)
+    );
+  }
+
+  function corners() {
+    return {
+      header: parseFloat(
+        getComputedStyle(screen.getByTestId('Header')).borderTopLeftRadius,
+      ),
+      footer: parseFloat(
+        getComputedStyle(screen.getByTestId('Footer')).borderBottomLeftRadius,
+      ),
+    };
+  }
+
+  it.each(['card', 'popover', 'plain'] as const)(
+    'meet the border of a %s list',
+    (shape) => {
+      renderWithRoot(
+        <ListBox
+          aria-label="Fruits"
+          shape={shape}
+          header="Fruits"
+          footer="2 fruits"
+          headerStyles={fill}
+          footerStyles={fill}
+        >
+          <ListBox.Item key="apple">Apple</ListBox.Item>
+          <ListBox.Item key="pear">Pear</ListBox.Item>
+        </ListBox>,
+      );
+
+      const radius = innerRadius(screen.getByTestId('ListBoxWrapper'));
+
+      expect(corners()).toEqual({ header: radius, footer: radius });
+    },
+  );
+
+  // Its footer sits in the inner list, and both close FilterListBox's box,
+  // whose radius is `1r`, not a list's `1cr`.
+  it('meet the border of a FilterListBox', () => {
+    renderWithRoot(
+      <FilterListBox
+        aria-label="Fruits"
+        header="Fruits"
+        footer="2 fruits"
+        headerStyles={fill}
+        footerStyles={fill}
+      >
+        <FilterListBox.Item key="apple">Apple</FilterListBox.Item>
+        <FilterListBox.Item key="pear">Pear</FilterListBox.Item>
+      </FilterListBox>,
+    );
+
+    const radius = innerRadius(screen.getByTestId('FilterListBoxWrapper'));
+
+    expect(corners()).toEqual({ header: radius, footer: radius });
+  });
+});
