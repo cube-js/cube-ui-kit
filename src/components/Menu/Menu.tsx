@@ -49,7 +49,9 @@ export interface CubeMenuProps<T>
   onAction?: (key: Key) => void;
   /**
    * The menu's title, or other content above its items, such as a card about
-   * what the menu acts on. It doesn't name the menu: pass `aria-label` too.
+   * what the menu acts on. It sits outside the list, so it neither names nor
+   * describes the menu: name the menu too (a `MenuTrigger` does, otherwise
+   * `aria-label`), and point `aria-describedby` at content the user needs.
    */
   header?: ReactNode;
   /** Content below the items. */

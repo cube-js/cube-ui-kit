@@ -75,7 +75,7 @@ Customizes the root menu container element. The header and footer are elements o
 
 #### headerStyles and footerStyles
 
-Lay out the header and footer, which hold the content you pass in `header` and `footer`, and set their fill. They take a container's layout props (`display`, `flow`, `gap`, `padding`, `place*`, `align*`, `justify*`, `grid*`, `overflow`, `textAlign`, …), the sizing props (`width`, `height`, …) and `fill`. The border that divides them from the items, the corner radius, the text color and the type preset are the menu's, and [`tasty/no-protected-restyle`](/docs/getting-started-usage--docs#customizing-components) reports a change to them.
+Lay out the header and footer, which hold the content you pass in `header` and `footer`, and set their fill. They take a container's layout props, the sizing props and `fill`. The border that divides them from the items, the corner radius, the text color and the type preset are the menu's, and [`tasty/no-protected-restyle`](/docs/getting-started-usage--docs#customizing-components) reports a change to them.
 
 The header keeps its text on one line. Content that should wrap, such as a card, sets `whiteSpace: 'normal'` on its own element.
 
@@ -432,7 +432,7 @@ const items = [
 
 ### Header and footer
 
-Put the menu's title in `header`. The header doesn't name the menu for assistive technology, so give the menu an `aria-label` too.
+Put the menu's title in `header`. The header sits outside the list of items, so assistive technology neither names nor describes the menu with it, and a keyboard user who opens the menu lands on the first item without hearing it. Name the menu as well: a `MenuTrigger` names it after its button, and any other menu takes an `aria-label`.
 
 ```jsx
 <Menu aria-label="Git actions" header="Git actions">
@@ -441,18 +441,14 @@ Put the menu's title in `header`. The header doesn't name the menu for assistive
 </Menu>
 ```
 
-A header can hold richer content, such as a card about the value the menu acts on. `headerStyles` gives it the card's spacing and fill, and its height follows the content:
+A header can hold richer content, such as a card about the value the menu acts on. `headerStyles` gives it the card's spacing and fill, and the header grows with its content. When the card says something the user needs before they choose an item, point the menu's `aria-describedby` at it:
 
 ```jsx
 <Menu
   aria-label="Value actions"
-  header={<ValueCard value={value} />}
-  headerStyles={{
-    display: 'block',
-    padding: '1x 1.5x',
-    fill: '#surface-2',
-    height: 'auto',
-  }}
+  aria-describedby="value-card"
+  header={<ValueCard id="value-card" value={value} />}
+  headerStyles={{ display: 'block', padding: '1x 1.5x', fill: '#surface-2' }}
 >
   <Menu.Item key="copy">Copy value</Menu.Item>
 </Menu>

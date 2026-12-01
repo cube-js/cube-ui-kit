@@ -116,7 +116,9 @@ export function Consumer() {
       <ListBox headerStyles={{ border: 'none' }} />
       <Menu headerStyles={{ display: 'block', padding: '1x 1.5x', fill: '#surface-2', height: 'auto' }} footerStyles={{ gap: '1x', fill: '#surface-2' }} />
       <Menu headerStyles={{ whiteSpace: 'normal' }} />
+      <Menu headerStyles={{ border: 'none' }} />
       <Menu itemStyles={{ padding: '2x' }} />
+      <Menu fill="#danger" />
       <ColorSwatch color="#ff0000" />
       <TextArea resize="vertical" />
       <Button.Group direction="vertical" gap="1x" flow="row" />
@@ -387,7 +389,9 @@ describe('tasty.config.ts', () => {
         "<ComboBox triggerStyles={{ width: '100%' }} />",
         "<ListBox headerStyles={{ border: 'none' }} />",
         "<Menu headerStyles={{ whiteSpace: 'normal' }} />",
+        "<Menu headerStyles={{ border: 'none' }} />",
         "<Menu itemStyles={{ padding: '2x' }} />",
+        '<Menu fill="#danger" />',
         "<CopyButton styles={{ fill: '#danger' }} />",
         '<ComboBox fill="#danger" />',
         '<Button filter="grayscale(1)" />',
