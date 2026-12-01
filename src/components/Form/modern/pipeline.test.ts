@@ -203,22 +203,20 @@ describe('modern validation pipeline', () => {
     });
   });
 
-  it.each(['blur', 'validate'] as const)(
-    'keeps hidden errors through a %s run that waits',
+  it.each(['blur', 'validate', 'cancelled validate', 'rules update'] as const)(
+    'keeps hidden errors through a %s',
     async (command) => {
       vi.useFakeTimers();
+      const pattern = (source: RegExp) => ({
+        validator: async (_rule: unknown, value: unknown) => {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          if (!source.test(String(value))) throw new Error('Pattern');
+        },
+      });
       const store = createFormStore();
-      store.register('a', {
+      const field = store.register('a', {
         validationDelay: 100,
-        rules: [
-          {
-            validator: async (_rule: unknown, value: unknown) => {
-              await new Promise((resolve) => setTimeout(resolve, 10));
-              if (!/^[a-z]{3,}$/.test(String(value)))
-                throw new Error('Pattern');
-            },
-          },
-        ],
+        rules: [pattern(/^[a-z]{3,}$/)],
       });
       store.setValue('a', '1', { source: 'user' });
       store.blur('a');
@@ -226,7 +224,12 @@ describe('modern validation pipeline', () => {
       expect(store.getFieldSnapshot('a')?.status).toBe('invalid');
       store.setValue('a', '12', { source: 'user' });
       if (command === 'blur') store.blur('a');
-      else void store.validate();
+      else if (command === 'validate') void store.validate();
+      else if (command === 'cancelled validate') {
+        const controller = new AbortController();
+        void store.validate(undefined, { signal: controller.signal });
+        controller.abort();
+      } else field.update({ rules: [pattern(/^[a-z]{4,}$/)] });
       store.setValue('a', '123', { source: 'user' });
       await vi.advanceTimersByTimeAsync(200);
       expect(store.getFieldSnapshot('a')).toMatchObject({
