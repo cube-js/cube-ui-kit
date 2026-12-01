@@ -183,6 +183,12 @@ export interface FormStore<
     include?: 'active' | 'all';
   }): Promise<ModernSubmitResult<ErrorValue>>;
   blur(path: FormPath): void;
+  /**
+   * Internal: a bound input's blur. Touches the field now and hands its blur
+   * validation to `schedule`, which drops it if the field validated or changed
+   * in the meantime (a submit started by the same press, for one).
+   */
+  blurLater(path: FormPath, schedule: (validate: () => void) => void): void;
   bindCallbacks(
     callbacks: FormCallbacks<T, ErrorValue>,
     onSubmitted?: () => void,

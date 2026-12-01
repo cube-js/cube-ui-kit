@@ -1,3 +1,4 @@
+import { afterPress, trackPresses } from './after-press';
 import { getControllerInternals } from './controller';
 import { getFieldKey, hasPath, normalizePath, readPath } from './values';
 
@@ -63,14 +64,19 @@ export function createModernFieldBackend(
     subscribe: store.subscribe,
     getSnapshot: () => view(store.getSnapshot()),
     getServerSnapshot: () => view(getServerSnapshot()),
-    register: () => store.register(name),
+    register: () => {
+      trackPresses();
+      return store.register(name);
+    },
     change: (value, dontTouch) =>
       store.setValue(name, value, {
         source: 'user',
         touch: !dontTouch,
         validate: dontTouch ? 'never' : 'auto',
       }),
-    blur: () => store.blur(name),
+    // A blur that adds an error can move the button a press started on, so
+    // its validation waits for that press to end.
+    blur: () => store.blurLater(name, afterPress),
   };
 }
 

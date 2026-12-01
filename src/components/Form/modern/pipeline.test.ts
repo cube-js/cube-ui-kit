@@ -153,6 +153,133 @@ describe('modern validation pipeline', () => {
     work.resolve();
   });
 
+  it('clears visible errors while a delayed revalidation waits', async () => {
+    vi.useFakeTimers();
+    const store = createFormStore();
+    store.register('a', {
+      validateTrigger: 'onChange',
+      validationDelay: 100,
+      rules: [{ pattern: /^[a-z]{3,}$/, message: 'Pattern' }],
+    });
+    store.setValue('a', 'ab', { source: 'user' });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(store.getFieldSnapshot('a')?.errors).toEqual(['Pattern']);
+    store.setValue('a', 'good', { source: 'user' });
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: [],
+      status: 'validating',
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(store.getFieldSnapshot('a')?.status).toBe('valid');
+    // A value that stays invalid shows its error again after the delay.
+    store.setValue('a', 'x', { source: 'user' });
+    expect(store.getFieldSnapshot('a')?.errors).toEqual([]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(store.getFieldSnapshot('a')?.errors).toEqual(['Pattern']);
+  });
+
+  it('keeps revalidating an on-blur field whose errors a delay hides', async () => {
+    vi.useFakeTimers();
+    const store = createFormStore();
+    store.register('a', {
+      validationDelay: 100,
+      rules: [{ pattern: /^[a-z]{3,}$/, message: 'Pattern' }],
+    });
+    store.setValue('a', '1', { source: 'user' });
+    store.blur('a');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(store.getFieldSnapshot('a')?.errors).toEqual(['Pattern']);
+    store.setValue('a', '12', { source: 'user' });
+    await vi.advanceTimersByTimeAsync(20);
+    store.setValue('a', '123', { source: 'user' });
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: [],
+      status: 'validating',
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: ['Pattern'],
+      status: 'invalid',
+    });
+  });
+
+  it.each(['blur', 'validate', 'cancelled validate', 'rules update'] as const)(
+    'keeps hidden errors through a %s',
+    async (command) => {
+      vi.useFakeTimers();
+      const pattern = (source: RegExp) => ({
+        validator: async (_rule: unknown, value: unknown) => {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          if (!source.test(String(value))) throw new Error('Pattern');
+        },
+      });
+      const store = createFormStore();
+      const field = store.register('a', {
+        validationDelay: 100,
+        rules: [pattern(/^[a-z]{3,}$/)],
+      });
+      store.setValue('a', '1', { source: 'user' });
+      store.blur('a');
+      await vi.advanceTimersByTimeAsync(110);
+      expect(store.getFieldSnapshot('a')?.status).toBe('invalid');
+      store.setValue('a', '12', { source: 'user' });
+      if (command === 'blur') store.blur('a');
+      else if (command === 'validate') void store.validate();
+      else if (command === 'cancelled validate') {
+        const controller = new AbortController();
+        void store.validate(undefined, { signal: controller.signal });
+        controller.abort();
+      } else field.update({ rules: [pattern(/^[a-z]{4,}$/)] });
+      store.setValue('a', '123', { source: 'user' });
+      await vi.advanceTimersByTimeAsync(200);
+      expect(store.getFieldSnapshot('a')).toMatchObject({
+        status: 'invalid',
+        errors: ['Pattern'],
+      });
+    },
+  );
+
+  it('settles a delayed field without rules for good', async () => {
+    vi.useFakeTimers();
+    const store = createFormStore();
+    store.register('a', { validationDelay: 100 });
+    store.setFieldErrors('a', ['Server']);
+    store.setValue('a', 1, { source: 'user' });
+    expect(store.getFieldSnapshot('a')?.status).toBe('valid');
+    // Valid, the field validates on blur again, not on every edit.
+    store.setValue('a', 2, { source: 'user' });
+    expect(store.getFieldSnapshot('a')?.status).toBe('unvalidated');
+  });
+
+  it('runs a scheduled blur validation unless the field validated meanwhile', async () => {
+    const check = deferred<void>();
+    const validator = vi.fn(() => check.promise);
+    const onSubmitFailed = vi.fn();
+    const store = createFormStore({ onSubmitFailed });
+    store.register('a', { rules: [{ validator }] });
+    const scheduled: (() => void)[] = [];
+    const schedule = (validate: () => void) => void scheduled.push(validate);
+
+    store.blurLater('a', schedule);
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      touched: true,
+      status: 'unvalidated',
+    });
+    // The press that blurred the field submits before the blur runs.
+    const pending = store.submit();
+    scheduled.shift()!();
+    check.reject(new Error('Taken'));
+    // The blur run would have cancelled the submit's and made it stale.
+    expect(await pending).toMatchObject({ status: 'invalid' });
+    expect(onSubmitFailed).toHaveBeenCalledTimes(1);
+    expect(validator).toHaveBeenCalledTimes(1);
+
+    // With nothing in between, the scheduled blur validates.
+    store.blurLater('a', schedule);
+    scheduled.shift()!();
+    await vi.waitFor(() => expect(validator).toHaveBeenCalledTimes(2));
+  });
+
   it('does not invalidate equivalent inline rules/messages and uses the latest closure on the next run', async () => {
     const makeRule = (value: string) => ({
       validator: () => value,

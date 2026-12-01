@@ -66,6 +66,11 @@ interface FieldRecord<ErrorValue> {
   /** Counts user writes, so a submit can tell one that came after its payload. */
   userWrites: number;
   errors: readonly ErrorValue[];
+  /**
+   * Errors cleared for a delayed revalidation; they still count as shown, like
+   * kept errors, until a run settles or the errors are cleared for good.
+   */
+  errorsHidden?: boolean;
   status: FieldState['status'];
   validationRevision: number;
   validation?: AbortController;
@@ -257,7 +262,10 @@ export function createFormStore<
     record.readsAll = false;
     record.validationRevision++;
     record.status = 'unvalidated';
-    if (!keepErrors) record.errors = EMPTY_ERRORS;
+    if (!keepErrors) {
+      record.errors = EMPTY_ERRORS;
+      record.errorsHidden = false;
+    }
     // Abort handlers are user code. Deliver them after the complete snapshot
     // publishes, so they cannot interleave writes with the command cancelling
     // them (or resurrect a token that command later overwrites).
@@ -304,6 +312,7 @@ export function createFormStore<
       const fieldChanged =
         related(path, record.path) ||
         pathValueChanged(previous, values, record.path);
+      const showsErrors = !!record.errors.length || !!record.errorsHidden;
       if (
         fieldChanged ||
         dependency ||
@@ -316,9 +325,14 @@ export function createFormStore<
           (config.validate === 'always' ||
             (config.validate !== 'never' &&
               (record.owner?.options.validateTrigger === 'onChange' ||
-                !!record.errors.length ||
+                showsErrors ||
                 (dependency && record.status !== 'unvalidated'))));
-        invalidate(record, revalidate);
+        // An immediate run replaces the errors it keeps; a delayed one would
+        // show them for a value the user already replaced, so they hide until
+        // it settles.
+        const delayed = revalidate && !!record.owner?.options.validationDelay;
+        invalidate(record, revalidate && !delayed);
+        if (delayed && showsErrors) record.errorsHidden = true;
         if (revalidate) void validateRecord(record, false);
       }
     }
@@ -897,6 +911,7 @@ export function createFormStore<
           record.validation = undefined;
           record.reads = undefined;
           record.readsAll = false;
+          record.errorsHidden = false;
           record.errors = copied;
           record.status = copied.length ? 'invalid' : 'valid';
         });
@@ -1066,6 +1081,27 @@ export function createFormStore<
         stale: fields.some((field) => field.stale) || !!config.signal?.aborted,
         isValid: !!fields.length && fields.every((field) => field.isValid),
       };
+    });
+  }
+
+  function blur(path: FormPath, schedule: (validate: () => void) => void) {
+    const record = records.get(getFieldKey(path));
+    if (!record?.registrations.size) return;
+    batch(() => {
+      record.touched = true;
+      if ((record.owner?.options.validateTrigger ?? 'onBlur') !== 'onBlur')
+        return;
+      const revision = record.validationRevision;
+      // A later run is redundant once the field has validated or changed, and
+      // restarting it would cancel that newer run (a submit's, for one).
+      schedule(() => {
+        if (
+          !disposed &&
+          record.registrations.size &&
+          record.validationRevision === revision
+        )
+          void validateRecord(record, false);
+      });
     });
   }
 
@@ -1289,15 +1325,8 @@ export function createFormStore<
       options.onSubmitFailed = callbacks.onSubmitFailed;
       options.onValuesChange = callbacks.onValuesChange;
     },
-    blur(path: FormPath) {
-      const record = records.get(getFieldKey(path));
-      if (!record?.registrations.size) return;
-      batch(() => {
-        record.touched = true;
-        if ((record.owner?.options.validateTrigger ?? 'onBlur') === 'onBlur')
-          void validateRecord(record, false);
-      });
-    },
+    blur: (path: FormPath) => blur(path, (validate) => validate()),
+    blurLater: blur,
     setValue,
     setValues,
     batch,
