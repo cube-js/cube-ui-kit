@@ -2,6 +2,7 @@ import { ComponentProps, useEffect, useLayoutEffect, useState } from 'react';
 
 import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import { FilterListBox } from '../FilterListBox/FilterListBox';
+import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Select } from '../Select/Select';
 
 import { ListBox } from './ListBox';
@@ -1522,6 +1523,33 @@ describe('ListBox header and footer corners', () => {
     );
 
     const radius = innerRadius(screen.getByTestId('FilterListBoxWrapper'));
+
+    expect(corners()).toEqual({ header: radius, footer: radius });
+  });
+
+  // In FilterPicker's popover, FilterListBox's box has no border, and the
+  // corners a fill has to meet are the dialog's around it.
+  it('meet the border of FilterPicker’s popover', async () => {
+    renderWithRoot(
+      <FilterPicker
+        aria-label="Fruits"
+        placeholder="Fruits"
+        selectionMode="single"
+        header="Fruits"
+        footer="2 fruits"
+        headerStyles={fill}
+        footerStyles={fill}
+      >
+        <FilterPicker.Item key="apple">Apple</FilterPicker.Item>
+        <FilterPicker.Item key="pear">Pear</FilterPicker.Item>
+      </FilterPicker>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /Fruits/ }));
+
+    const radius = innerRadius(
+      await screen.findByTestId('FilterPickerOverlay'),
+    );
 
     expect(corners()).toEqual({ header: radius, footer: radius });
   });
