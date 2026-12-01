@@ -135,7 +135,7 @@ Customizes the inner ListBox component.
 
 #### headerStyles
 
-Lays out the header and sets its fill: a container's layout props, the sizing props and `fill`. The border, corner radius, text color and preset are FilterListBox's, and the header's corners follow its box.
+Lays out the header and sets its fill: a container's layout props, the sizing props and `fill`. The border, corner radius, text color and preset are FilterListBox's, and the header's corners follow its box. The search row under a filled header takes the same fill, so the title and the search read as one area.
 
 **Sub-elements:**
 
@@ -375,7 +375,7 @@ const categories = [
 
 ### Filled Header and Footer
 
-`headerStyles` and `footerStyles` take a fill as well as a layout, and the header and footer round to FilterListBox's own corners.
+`headerStyles` and `footerStyles` take a fill as well as a layout, and the header and footer round to FilterListBox's own corners. The search row under a filled header takes the header's fill, so the title and the search read as one area above the list.
 
 <Story of={FilterListBoxStories.HeaderAndFooterFill} />
 
