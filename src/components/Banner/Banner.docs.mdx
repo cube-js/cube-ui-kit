@@ -30,6 +30,7 @@ Banner displays prominent messages and notifications to users. It supports diffe
 - **`rightIcon`** `ReactNode` — Icon displayed after the content
 - **`prefix`** `ReactNode` — Content rendered before the label
 - **`suffix`** `ReactNode` — Content rendered after the label
+- **`suffixPlacement`** `'end' | 'after-label'` (default: `end`) — Where the suffix sits: at the end of the row, or right after the label with the free space after it. See `Item`
 - **`actions`** `ReactNode` — Action buttons displayed on the right side of the banner, or below the message on a phone. Use `Banner.Action` for consistent styling
 - **`actionsBelowState`** `boolean | string` (default: `true`) — When the actions move to a row of their own below the label and description. `true` means `@mobile` (a viewport narrower than 920px); `false` keeps them at the end; a string is any state or condition, such as `'@(panel, w < 600px)'`. See [Actions on a Narrow Screen](#actions-on-a-narrow-screen)
 - **`actionsPlacement`** `'end' | 'below'` (default: `'end'`) — Puts the actions below at every width
@@ -40,7 +41,8 @@ Banner displays prominent messages and notifications to users. It supports diffe
 - **`isSelected`** `boolean` (default: `false`) — Whether the banner shows as selected with a checkmark
 - **`isLoading`** `boolean` — Show loading state
 - **`autoHideActions`** `boolean` (default: `false`) — When true, actions are hidden by default and shown on hover or focus
-- **`preserveActionsSpace`** `boolean` (default: `false`) — Preserve the actions width when hidden (only changes opacity, not layout)
+- **`hiddenActionsSpace`** `'collapse' | 'preserve' | 'suffix'` (default: `collapse`) — How auto-hidden actions get their space: no width while hidden, their width kept while hidden, or the suffix's place when shown. See `Item`
+- **`preserveActionsSpace`** `boolean` (default: `false`) — **Deprecated:** use `hiddenActionsSpace="preserve"`. Preserve the actions width when hidden (only changes opacity, not layout)
 - **`disableActionsFocus`** `boolean` (default: `false`) — Disable focus on action buttons by setting tabIndex to -1
 - **`level`** `1 | 2 | 3 | 4 | 5 | 6` (default: `3`) — Heading level for the label element when type is "header" or "card"
 - **`highlight`** `string` — String to highlight within children text

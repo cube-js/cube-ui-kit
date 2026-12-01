@@ -9,6 +9,7 @@ import { Fragment, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { DirectionIcon } from '../../icons/DirectionIcon';
+import { waitForTransitions } from '../../stories/interactions';
 import { baseProps } from '../../stories/lists/base-props';
 import { Block } from '../Block/Block';
 import { Button } from '../Button/Button';
@@ -101,12 +102,30 @@ export default {
         defaultValue: { summary: false },
       },
     },
+    hiddenActionsSpace: {
+      options: ['collapse', 'preserve', 'suffix'],
+      control: { type: 'radio' },
+      description:
+        'How auto-hidden actions get their space: `collapse` (no width while hidden), `preserve` (keep their width, only fade) or `suffix` (take the suffix’s place when shown). Only applies when autoHideActions is true.',
+      table: {
+        defaultValue: { summary: 'collapse' },
+      },
+    },
     preserveActionsSpace: {
       control: { type: 'boolean' },
       description:
-        'When true, preserves the actions width when hidden (only changes opacity). Only applies when autoHideActions is true.',
+        'Deprecated: use `hiddenActionsSpace="preserve"`. When true, preserves the actions width when hidden (only changes opacity). Only applies when autoHideActions is true.',
       table: {
         defaultValue: { summary: false },
+      },
+    },
+    suffixPlacement: {
+      options: ['end', 'after-label'],
+      control: { type: 'radio' },
+      description:
+        'Where the suffix sits: `end` (at the end of the row, the label takes the free space) or `after-label` (right after the label, the free space goes after the suffix).',
+      table: {
+        defaultValue: { summary: 'end' },
       },
     },
     actionsPlacement: {
@@ -1959,166 +1978,160 @@ WithActionsOnHover.parameters = {
   docs: {
     description: {
       story:
-        'Demonstrates the `autoHideActions` prop which hides actions by default and reveals them smoothly on hover, focus, or focus-within states using opacity transitions. This provides a cleaner interface while keeping actions easily accessible. The actions remain in the layout to prevent content shifting.',
+        'Demonstrates the `autoHideActions` prop which hides actions by default and reveals them smoothly on hover, focus, or focus-within states using opacity transitions. This provides a cleaner interface while keeping actions easily accessible. By default hidden actions take no width; `hiddenActionsSpace` changes how they get their space.',
     },
   },
 };
 
-export const ActionsPreserveSpace: StoryFn<CubeItemProps> = (args) => (
-  <Space gap="2x" flow="column" placeItems="start">
-    <Title level={5}>
-      Comparison: Collapse vs Preserve Space on Hover Actions
-    </Title>
-    <Space flow="column" placeItems="start">
-      <Item
-        {...args}
-        type="outline"
-        icon={<IconUser />}
-        autoHideActions={true}
-        preserveActionsSpace={false}
-        actions={
-          <>
-            <ItemAction icon={<IconEdit />} aria-label="Edit" />
-            <ItemAction icon={<IconTrash />} aria-label="Delete" />
-          </>
-        }
-      >
-        Collapse mode (default) - content shifts on hover
-      </Item>
-      <Item
-        {...args}
-        type="outline"
-        icon={<IconUser />}
-        autoHideActions={true}
-        preserveActionsSpace={true}
-        actions={
-          <>
-            <ItemAction icon={<IconEdit />} aria-label="Edit" />
-            <ItemAction icon={<IconTrash />} aria-label="Delete" />
-          </>
-        }
-      >
-        Preserve space mode - no content shift
-      </Item>
-    </Space>
+const HIDDEN_ACTIONS_SPACE_ROWS = [
+  { mode: 'collapse', title: 'Collapse (default)' },
+  { mode: 'preserve', title: 'Preserve' },
+  { mode: 'suffix', title: 'Suffix' },
+] as const;
 
-    <Title level={5}>Side by Side Comparison</Title>
-    <Space gap="2x" flow="row" placeItems="start">
-      <Space flow="column" placeItems="start">
-        <Title level={6}>preserveActionsSpace=false (default)</Title>
-        <Item
-          {...args}
-          type="outline"
-          icon={<IconCoin />}
-          autoHideActions={true}
-          preserveActionsSpace={false}
-          actions={
-            <>
-              <ItemAction icon={<IconEdit />} aria-label="Edit" />
-              <ItemAction icon={<IconTrash />} aria-label="Delete" />
-            </>
-          }
-        >
-          Hover to see actions expand
-        </Item>
-        <Item
-          {...args}
-          type="outline"
-          icon={<IconSettings />}
-          autoHideActions={true}
-          preserveActionsSpace={false}
-          actions={
-            <>
-              <ItemAction icon={<IconEdit />} aria-label="Edit" />
-            </>
-          }
-        >
-          Single action item
-        </Item>
-      </Space>
-      <Space flow="column" placeItems="start">
-        <Title level={6}>preserveActionsSpace=true</Title>
-        <Item
-          {...args}
-          type="outline"
-          icon={<IconCoin />}
-          autoHideActions={true}
-          preserveActionsSpace={true}
-          actions={
-            <>
-              <ItemAction icon={<IconEdit />} aria-label="Edit" />
-              <ItemAction icon={<IconTrash />} aria-label="Delete" />
-            </>
-          }
-        >
-          Hover to see actions fade in
-        </Item>
-        <Item
-          {...args}
-          type="outline"
-          icon={<IconSettings />}
-          autoHideActions={true}
-          preserveActionsSpace={true}
-          actions={
-            <>
-              <ItemAction icon={<IconEdit />} aria-label="Edit" />
-            </>
-          }
-        >
-          Single action item
-        </Item>
-      </Space>
-    </Space>
-
-    <Title level={5}>With Description</Title>
-    <Space flow="column" placeItems="start">
+// Every row has a suffix, so the three modes differ: at rest `collapse` and
+// `suffix` look alike and `preserve` leaves a gap for the hidden action. The
+// play function focuses the `suffix` row's action, which reveals it in the
+// suffix's place: hover reveals it the same way, but no synthetic pointer
+// event can set `:hover`, while focus sets `:focus-within`.
+export const HiddenActionsSpace: StoryFn<CubeItemProps> = (args) => (
+  <Space flow="column" placeItems="start">
+    {HIDDEN_ACTIONS_SPACE_ROWS.map(({ mode, title }) => (
       <Item
+        key={mode}
         {...args}
+        qa={`HiddenActionsSpace-${mode}`}
         type="outline"
         icon={<IconUser />}
-        description="Actions collapse on hover"
-        descriptionPlacement="inline"
-        autoHideActions={true}
-        preserveActionsSpace={false}
+        suffix="TIMESTAMPTZ"
+        autoHideActions
+        hiddenActionsSpace={mode}
         actions={
-          <>
-            <ItemAction icon={<IconEdit />} aria-label="Edit" />
-            <ItemAction icon={<IconTrash />} aria-label="Delete" />
-          </>
+          <ItemAction
+            qa={`HiddenActionsSpace-${mode}-action`}
+            icon={<IconEdit />}
+            aria-label="Edit"
+          />
         }
       >
-        Collapse mode
+        {title}
       </Item>
-      <Item
-        {...args}
-        type="outline"
-        icon={<IconUser />}
-        description="Actions fade in, space preserved"
-        descriptionPlacement="inline"
-        autoHideActions={true}
-        preserveActionsSpace={true}
-        actions={
-          <>
-            <ItemAction icon={<IconEdit />} aria-label="Edit" />
-            <ItemAction icon={<IconTrash />} aria-label="Delete" />
-          </>
-        }
-      >
-        Preserve space mode
-      </Item>
-    </Space>
+    ))}
   </Space>
 );
 
-ActionsPreserveSpace.args = {
-  width: '250px',
+HiddenActionsSpace.args = {
+  width: '280px',
 };
 
-ActionsPreserveSpace.parameters = {
+HiddenActionsSpace.play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  const row = await canvas.findByTestId('HiddenActionsSpace-suffix');
+  const suffix = row.querySelector('[data-element="Suffix"]') as HTMLElement;
+
+  (await canvas.findByTestId('HiddenActionsSpace-suffix-action')).focus();
+
+  await waitFor(() => expect(getComputedStyle(suffix).opacity).toBe('0'));
+  await waitForTransitions(canvasElement);
+};
+
+HiddenActionsSpace.parameters = {
   docs: {
     description: {
       story:
-        'Demonstrates the `preserveActionsSpace` prop which works with `autoHideActions`. When `preserveActionsSpace={false}` (default), actions collapse to zero width when hidden, causing content to shift on hover. When `preserveActionsSpace={true}`, actions maintain their width and only change opacity, preventing any content shift.',
+        "How auto-hidden actions get their space, with `hiddenActionsSpace`. `collapse` (default): hidden actions take no width, and shown they narrow the label. `preserve`: hidden actions keep their width and only fade. `suffix`: shown actions take the suffix's place and the suffix fades out, so the label keeps its room. The `suffix` row is shown with its action focused.",
+    },
+  },
+};
+
+// The rows differ at rest, so the snapshot shows the placement; the play
+// function focuses the last row's action to show it landing in the free space
+// an `after-label` suffix leaves, with the label and suffix staying put.
+export const SuffixPlacement: StoryFn<CubeItemProps> = (args) => (
+  <Space flow="column" placeItems="start">
+    <Item {...args} type="outline" icon={<IconCoin />} suffix="Beta">
+      End (default)
+    </Item>
+    <Item
+      {...args}
+      type="outline"
+      icon={<IconCoin />}
+      suffix="Beta"
+      suffixPlacement="after-label"
+    >
+      After label
+    </Item>
+    <Item
+      {...args}
+      type="outline"
+      icon={<IconCoin />}
+      suffix="Beta"
+      suffixPlacement="after-label"
+    >
+      A long label truncates before the suffix does
+    </Item>
+    <Item
+      {...args}
+      type="outline"
+      icon={<IconCoin />}
+      suffix="Beta"
+      suffixPlacement="after-label"
+      description="The description sits under the label"
+      descriptionPlacement="block"
+    >
+      With a description
+    </Item>
+    <Item
+      {...args}
+      type="outline"
+      icon={<IconCoin />}
+      suffix="Beta"
+      suffixPlacement="after-label"
+      description="A longer inline description runs under both"
+    >
+      Inline
+    </Item>
+    <Item
+      {...args}
+      qa="SuffixPlacement-actions"
+      type="outline"
+      icon={<IconCoin />}
+      suffix="Beta"
+      suffixPlacement="after-label"
+      autoHideActions
+      actions={
+        <ItemAction
+          qa="SuffixPlacement-action"
+          icon={<IconEdit />}
+          aria-label="Edit"
+        />
+      }
+    >
+      With actions
+    </Item>
+  </Space>
+);
+
+SuffixPlacement.args = {
+  width: '280px',
+};
+
+SuffixPlacement.play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+  const row = await canvas.findByTestId('SuffixPlacement-actions');
+  const actions = row.querySelector('[data-element="Actions"]') as HTMLElement;
+
+  (await canvas.findByTestId('SuffixPlacement-action')).focus();
+
+  await waitFor(() => expect(getComputedStyle(actions).opacity).toBe('1'));
+  await waitForTransitions(canvasElement);
+};
+
+SuffixPlacement.parameters = {
+  docs: {
+    description: {
+      story:
+        'Where the suffix sits, with `suffixPlacement`. `end` (default): at the end of the row, and the label takes the free space. `after-label`: right after the label, and the free space goes after the suffix, so shown actions can take it without moving the label or the suffix. A long label still truncates first. The last row is shown with its action focused.',
     },
   },
 };

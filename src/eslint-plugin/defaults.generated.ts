@@ -42,6 +42,11 @@ export const DEFAULTS: DefaultsRegistry = {
       props: {
         autoHideActions: { kind: 'default', value: false },
         disableActionsFocus: { kind: 'default', value: false },
+        hiddenActionsSpace: {
+          kind: 'skip',
+          reason: 'conditional',
+          note: 'Redundant in a bare tree but load-bearing under "preserveActionsSpace", so removing it would change behaviour there.',
+        },
         highlightCaseSensitive: { kind: 'default', value: false },
         isLoading: { kind: 'default', value: false },
         isSelected: {
@@ -52,6 +57,7 @@ export const DEFAULTS: DefaultsRegistry = {
         level: { kind: 'default', value: 3 },
         preserveActionsSpace: { kind: 'default', value: false },
         size: { kind: 'default', value: 'inline' },
+        suffixPlacement: { kind: 'default', value: 'end' },
         theme: { kind: 'default', value: 'special' },
         tooltip: { kind: 'default', value: true },
       },
@@ -62,6 +68,11 @@ export const DEFAULTS: DefaultsRegistry = {
         actionsPlacement: { kind: 'default', value: 'end' },
         autoHideActions: { kind: 'default', value: false },
         disableActionsFocus: { kind: 'default', value: false },
+        hiddenActionsSpace: {
+          kind: 'skip',
+          reason: 'conditional',
+          note: 'Redundant in a bare tree but load-bearing under "preserveActionsSpace", so removing it would change behaviour there.',
+        },
         highlightCaseSensitive: { kind: 'default', value: false },
         isDismissable: { kind: 'default', value: false },
         isSelected: {
@@ -72,6 +83,7 @@ export const DEFAULTS: DefaultsRegistry = {
         level: { kind: 'default', value: 3 },
         preserveActionsSpace: { kind: 'default', value: false },
         shape: { kind: 'default', value: 'button' },
+        suffixPlacement: { kind: 'default', value: 'end' },
         theme: { kind: 'default', value: 'note' },
       },
     },
@@ -370,6 +382,11 @@ export const DEFAULTS: DefaultsRegistry = {
         autoHideActions: { kind: 'default', value: false },
         descriptionPlacement: { kind: 'default', value: 'inline' },
         disableActionsFocus: { kind: 'default', value: false },
+        hiddenActionsSpace: {
+          kind: 'skip',
+          reason: 'conditional',
+          note: 'Redundant in a bare tree but load-bearing under "preserveActionsSpace", so removing it would change behaviour there.',
+        },
         highlightCaseSensitive: { kind: 'default', value: false },
         isLoading: { kind: 'default', value: false },
         isSelected: {
@@ -386,6 +403,7 @@ export const DEFAULTS: DefaultsRegistry = {
           note: 'Redundant in a bare tree but load-bearing under "type="card"", so removing it would change behaviour there.',
         },
         size: { kind: 'default', value: 'medium' },
+        suffixPlacement: { kind: 'default', value: 'end' },
         theme: { kind: 'default', value: 'default' },
         tooltip: { kind: 'default', value: true },
         type: { kind: 'default', value: 'item' },
@@ -419,11 +437,17 @@ export const DEFAULTS: DefaultsRegistry = {
     ItemButton: {
       props: {
         disableActionsFocus: { kind: 'default', value: false },
+        hiddenActionsSpace: {
+          kind: 'skip',
+          reason: 'conditional',
+          note: 'Redundant in a bare tree but load-bearing under "preserveActionsSpace", so removing it would change behaviour there.',
+        },
         highlightCaseSensitive: { kind: 'default', value: false },
         level: { kind: 'default', value: 3 },
         preserveActionsSpace: { kind: 'default', value: false },
         shape: { kind: 'default', value: 'button' },
         size: { kind: 'default', value: 'medium' },
+        suffixPlacement: { kind: 'default', value: 'end' },
       },
     },
     ItemCard: {
@@ -431,6 +455,11 @@ export const DEFAULTS: DefaultsRegistry = {
         actionsPlacement: { kind: 'default', value: 'end' },
         autoHideActions: { kind: 'default', value: false },
         disableActionsFocus: { kind: 'default', value: false },
+        hiddenActionsSpace: {
+          kind: 'skip',
+          reason: 'conditional',
+          note: 'Redundant in a bare tree but load-bearing under "preserveActionsSpace", so removing it would change behaviour there.',
+        },
         highlightCaseSensitive: { kind: 'default', value: false },
         isLoading: { kind: 'default', value: false },
         isSelected: {
@@ -441,6 +470,7 @@ export const DEFAULTS: DefaultsRegistry = {
         level: { kind: 'default', value: 3 },
         preserveActionsSpace: { kind: 'default', value: false },
         size: { kind: 'default', value: 'medium' },
+        suffixPlacement: { kind: 'default', value: 'end' },
         theme: { kind: 'default', value: 'default' },
         tooltip: { kind: 'default', value: true },
         wrapDescription: { kind: 'default', value: true },
@@ -755,6 +785,11 @@ export const DEFAULTS: DefaultsRegistry = {
       props: {
         autoHideActions: { kind: 'default', value: false },
         disableActionsFocus: { kind: 'default', value: false },
+        hiddenActionsSpace: {
+          kind: 'skip',
+          reason: 'conditional',
+          note: 'Redundant in a bare tree but load-bearing under "preserveActionsSpace", so removing it would change behaviour there.',
+        },
         highlightCaseSensitive: { kind: 'default', value: false },
         isClosable: { kind: 'default', value: false },
         isLoading: { kind: 'default', value: false },
@@ -766,6 +801,7 @@ export const DEFAULTS: DefaultsRegistry = {
         level: { kind: 'default', value: 3 },
         preserveActionsSpace: { kind: 'default', value: false },
         size: { kind: 'default', value: 'inline' },
+        suffixPlacement: { kind: 'default', value: 'end' },
         theme: { kind: 'default', value: 'default' },
         tooltip: { kind: 'default', value: true },
       },

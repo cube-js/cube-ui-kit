@@ -117,6 +117,7 @@ export type TreeItemProps = Partial<
     | 'suffix'
     | 'actions'
     | 'autoHideActions'
+    | 'hiddenActionsSpace'
     | 'preserveActionsSpace'
     | 'description'
     | 'descriptionPlacement'
@@ -235,7 +236,8 @@ export interface CubeTreeProps extends ComponentBaseProps, OuterStyleProps {
    * receives the node data and returns props for that row.
    *
    * Supported props: `prefix`, `suffix`, `actions`, `autoHideActions`,
-   * `preserveActionsSpace`, `description`, `descriptionPlacement`,
+   * `hiddenActionsSpace`, `preserveActionsSpace` (deprecated),
+   * `description`, `descriptionPlacement`,
    * `rightIcon`, `tooltip`, `highlight`, `highlightCaseSensitive`,
    * `highlightStyles`.
    *

@@ -249,6 +249,129 @@ describe('wrapDescription', () => {
   });
 });
 
+describe('hiddenActionsSpace', () => {
+  const actions = <Item.Action aria-label="Edit" />;
+
+  it.each([
+    {
+      name: '`preserve` keeps',
+      props: { hiddenActionsSpace: 'preserve' as const },
+      preserved: true,
+    },
+    {
+      name: 'the deprecated alias keeps',
+      props: { preserveActionsSpace: true },
+      preserved: true,
+    },
+    {
+      name: '`collapse` over the alias does not keep',
+      props: {
+        hiddenActionsSpace: 'collapse' as const,
+        preserveActionsSpace: true,
+      },
+      preserved: false,
+    },
+  ])('$name the hidden actions’ space', ({ props, preserved }) => {
+    renderWithRoot(
+      <Item qa="Item" autoHideActions actions={actions} {...props}>
+        Viewer
+      </Item>,
+    );
+
+    const item = screen.getByTestId('Item');
+
+    if (preserved) {
+      expect(item).toHaveAttribute('data-preserve-actions-space');
+    } else {
+      expect(item).not.toHaveAttribute('data-preserve-actions-space');
+    }
+  });
+
+  it.each([
+    {
+      name: 'take',
+      when: 'with a suffix and actions',
+      props: {},
+      replaces: true,
+    },
+    {
+      name: 'do not take',
+      when: 'without a suffix',
+      props: { suffix: undefined },
+      replaces: false,
+    },
+    {
+      name: 'do not take',
+      when: 'without autoHideActions',
+      props: { autoHideActions: false },
+      replaces: false,
+    },
+  ])('the actions $name the suffix’s place $when', ({ props, replaces }) => {
+    renderWithRoot(
+      <Item
+        qa="Item"
+        autoHideActions
+        hiddenActionsSpace="suffix"
+        suffix="INT"
+        actions={actions}
+        {...props}
+      >
+        Viewer
+      </Item>,
+    );
+
+    const item = screen.getByTestId('Item');
+
+    if (replaces) {
+      expect(item).toHaveAttribute('data-actions-replace-suffix');
+    } else {
+      expect(item).not.toHaveAttribute('data-actions-replace-suffix');
+    }
+  });
+
+  it('keeps an ItemButton’s actions in their run, even when asked for `suffix`', () => {
+    renderWithRoot(
+      <ItemButton
+        qa="Item"
+        autoHideActions
+        // A JS caller can still pass it: `ItemButton`'s type leaves it out.
+        {...({ hiddenActionsSpace: 'suffix' } as object)}
+        suffix="INT"
+        actions={actions}
+      >
+        Viewer
+      </ItemButton>,
+    );
+
+    expect(screen.getByTestId('Item')).not.toHaveAttribute(
+      'data-actions-replace-suffix',
+    );
+  });
+});
+
+describe('suffixPlacement', () => {
+  it('marks the placement only when there is a suffix', () => {
+    renderWithRoot(
+      <>
+        <Item qa="WithSuffix" suffix="Beta" suffixPlacement="after-label">
+          Revenue
+        </Item>
+        <Item qa="WithoutSuffix" suffixPlacement="after-label">
+          Revenue
+        </Item>
+      </>,
+    );
+
+    expect(screen.getByTestId('WithSuffix')).toHaveAttribute(
+      'data-suffix-placement',
+      'after-label',
+    );
+    expect(screen.getByTestId('WithoutSuffix')).not.toHaveAttribute(
+      'data-suffix-placement',
+    );
+  });
+});
+
 describe('labelRef', () => {
   // `labelRef` used to fall through to the element's DOM attributes
   // (`labelref="[object Object]"`) and never reach the label.
