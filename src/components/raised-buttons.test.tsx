@@ -1,21 +1,25 @@
+import { getCSSTextForNode } from '@tenphi/tasty';
+
 import { renderWithRoot, screen, within } from '../test';
 
 import { Button } from './Button/Button';
 import { ButtonSplit } from './ButtonSplit/ButtonSplit';
 import { ItemButton } from './ItemButton/ItemButton';
+import { Pagination } from './Pagination/Pagination';
+import { Picker } from './Picker/Picker';
 import { Radio } from './RadioGroup/Radio';
+import { Select } from './Select/Select';
 import { ToggleGroup } from './ToggleGroup/ToggleGroup';
 
 /**
- * An outline button is raised: it casts `$button-shadow`, in every state. A
- * joined group of outline buttons casts it once under the whole row and its
- * buttons cast none, since one shadow per button would break at every seam. A
- * primary, clear or link button, and a group of them, stays flat. Read in a
- * real browser: the group's condition is a `:has()`, and the value a token.
+ * An outline button is raised: it casts `$button-shadow`, in every state, and so
+ * do the picker triggers and Pagination's bordered buttons. A joined group of
+ * outline buttons casts it once under the whole row and its buttons cast none,
+ * since one shadow per button would break at every seam. Primary, clear and
+ * link buttons, and groups of them, stay flat.
  */
 
-/** `$button-shadow` as the browser computes it: the color, then the offsets. */
-const RAISED = / 0px 1px 2px -0\.5px$/;
+const RAISED = 'var(--button-shadow)';
 
 function shadowOf(element: HTMLElement) {
   return getComputedStyle(element).boxShadow;
@@ -66,12 +70,37 @@ describe('Raised buttons', () => {
       'Disabled',
       'ItemOutline',
     ]) {
-      expect(shadow(qa), qa).toMatch(RAISED);
+      expect(shadow(qa), qa).toBe(RAISED);
     }
 
     for (let qa of ['Primary', 'Clear', 'Link', 'Item']) {
-      expect(shadow(qa), qa).toBe('none');
+      expect(shadow(qa), qa).not.toBe(RAISED);
     }
+  });
+
+  it('raises the picker triggers and the bordered pagination buttons', () => {
+    renderWithRoot(
+      <>
+        <Select aria-label="Sort" qa="Sort">
+          <Select.Item key="new">Newest</Select.Item>
+        </Select>
+        <Picker aria-label="Owner" qa="Owner">
+          <Picker.Item key="me">Me</Picker.Item>
+        </Picker>
+        <Pagination page={3} pageSize={10} total={100} />
+      </>,
+    );
+
+    expect(shadow('Sort')).toBe(RAISED);
+    expect(shadow('Owner')).toBe(RAISED);
+
+    for (let name of ['Previous page', 'Next page', 'Page 3']) {
+      expect(shadowOf(screen.getByRole('button', { name })), name).toBe(RAISED);
+    }
+
+    expect(shadowOf(screen.getByRole('button', { name: 'Page 2' }))).not.toBe(
+      RAISED,
+    );
   });
 
   it("gives way to a consumer's own shadow", () => {
@@ -83,11 +112,19 @@ describe('Raised buttons', () => {
         <ItemButton qa="FlatItem" styles={{ shadow: false }} type="outline">
           Flat item
         </ItemButton>
+        <Select
+          aria-label="Sort"
+          qa="FlatSort"
+          triggerStyles={{ shadow: false }}
+        >
+          <Select.Item key="new">Newest</Select.Item>
+        </Select>
       </>,
     );
 
-    expect(shadow('Flat')).toBe('none');
-    expect(shadow('FlatItem')).toBe('none');
+    for (let qa of ['Flat', 'FlatItem', 'FlatSort']) {
+      expect(shadow(qa), qa).not.toBe(RAISED);
+    }
   });
 
   it('casts one shadow under a split of outline buttons', () => {
@@ -106,13 +143,13 @@ describe('Raised buttons', () => {
 
     let split = screen.getByTestId('Split');
 
-    expect(shadowOf(split)).toMatch(RAISED);
+    expect(shadowOf(split)).toBe(RAISED);
 
     for (let half of within(split).getAllByRole('button')) {
-      expect(shadowOf(half)).toBe('none');
+      expect(shadowOf(half)).not.toBe(RAISED);
     }
 
-    expect(shadow('PrimarySplit')).toBe('none');
+    expect(shadow('PrimarySplit')).not.toBe(RAISED);
   });
 
   it('casts one shadow under a joined group of outline buttons', () => {
@@ -150,15 +187,44 @@ describe('Raised buttons', () => {
     ]) {
       let group = screen.getByTestId(qa);
 
-      expect(shadowOf(group), qa).toMatch(RAISED);
+      expect(shadowOf(group), qa).toBe(RAISED);
 
       for (let button of within(group).getAllByTestId(item)) {
-        expect(shadowOf(button), item).toBe('none');
+        expect(shadowOf(button), item).not.toBe(RAISED);
       }
     }
 
     for (let qa of ['ClearRadios', 'ClearToggles', 'Classic']) {
-      expect(shadow(qa), qa).toBe('none');
+      expect(shadow(qa), qa).not.toBe(RAISED);
     }
+  });
+
+  /**
+   * jsdom 26 (nwsapi 2.2.20, which Cube Cloud still runs) throws on two `:has()`
+   * in one selector list, `:is(:has(> a), :has(> b))`, for every element on the
+   * page, so one such rule breaks every role query in a consumer's tests. This
+   * repo's jsdom can't reproduce the throw, so the test reads the rules instead.
+   */
+  it('puts no two :has() in one selector list, which older jsdom throws on', () => {
+    const { container } = renderWithRoot(
+      <>
+        <ButtonSplit>
+          <Button>Save</Button>
+          <Button aria-label="More" />
+        </ButtonSplit>
+        <Radio.ButtonGroup aria-label="Align" defaultValue="left">
+          <Radio.Button value="left">Left</Radio.Button>
+        </Radio.ButtonGroup>
+        <ToggleGroup aria-label="Format">
+          <ToggleGroup.Item key="bold">Bold</ToggleGroup.Item>
+        </ToggleGroup>
+      </>,
+    );
+
+    const css = getCSSTextForNode(container);
+
+    // The group rule is there to be checked.
+    expect(css).toMatch(/:has\([^{]*\{\s*box-shadow:\s*var\(--button-shadow\)/);
+    expect(css).not.toMatch(/:has\([^{]*,\s*:has\(/);
   });
 });

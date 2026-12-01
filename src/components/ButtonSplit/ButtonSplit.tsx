@@ -79,6 +79,10 @@ const ButtonSplitElement = tasty({
     display: 'inline-flex',
     position: 'relative',
     verticalAlign: 'bottom',
+    // The shadow is cast from this box, so it keeps to its buttons when a flex
+    // or grid parent would stretch it. A split given a size grows a button.
+    width: 'max-content',
+    height: 'max-content',
   }),
 });
 

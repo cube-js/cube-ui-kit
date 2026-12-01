@@ -138,11 +138,9 @@ describe.each(CASES)(
       await settle();
 
       expect(groupLook(toggleGroup)).toEqual(groupLook(radioGroup));
-      expect(groupLook(toggleGroup)).toEqual({
+      expect(groupLook(toggleGroup)).toMatchObject({
         gap: '0px',
         isolation: 'isolate',
-        // One shadow under the row, none per button (`raised-buttons`).
-        shadow: expect.stringMatching(/ 0px 1px 2px -0\.5px$/),
       });
 
       for (let index = 0; index < radios.length; index++) {

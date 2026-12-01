@@ -77,6 +77,50 @@ describe('<Button /> shape', () => {
   });
 });
 
+/**
+ * A split of outline buttons casts its shadow from its own box, so the box has
+ * to keep to its buttons: a stretched one would shade empty space beside or
+ * below them. A split given a size still takes it, and grows a button to fill.
+ */
+describe('<Button.Split /> box', () => {
+  it('keeps to its buttons when a parent stretches it, and takes a given size', () => {
+    renderWithRoot(
+      <>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <ButtonSplit qa="InRow">
+            <Button>Save</Button>
+            <Button aria-label="More" />
+          </ButtonSplit>
+          <div style={{ width: 20, height: 56 }} />
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', width: 240 }}>
+          <ButtonSplit qa="InColumn">
+            <Button>Save</Button>
+            <Button aria-label="More" />
+          </ButtonSplit>
+          <ButtonSplit qa="Sized" width="100%">
+            <Button flexGrow={1}>Add rule</Button>
+            <Button aria-label="More" />
+          </ButtonSplit>
+        </div>
+      </>,
+    );
+
+    for (let qa of ['InRow', 'InColumn', 'Sized']) {
+      let split = screen.getByTestId(qa).getBoundingClientRect();
+      let [first, last] = Array.from(
+        screen.getByTestId(qa).querySelectorAll('button'),
+        (button) => button.getBoundingClientRect(),
+      );
+
+      expect(split.height, qa).toBeCloseTo(first.height, 1);
+      expect(split.width, qa).toBeCloseTo(last.right - first.left, 1);
+    }
+
+    expect(screen.getByTestId('Sized').getBoundingClientRect().width).toBe(240);
+  });
+});
+
 describe('<Button /> disabled focusability', () => {
   /**
    * A truncated label turns the automatic tooltip on, and an active tooltip

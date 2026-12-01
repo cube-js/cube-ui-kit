@@ -48,11 +48,13 @@ const BUTTON_BLOCK_COLUMNS =
  *
  * The children already carry their type, so the group reads it off them: an
  * outline or outline-2 button raises it, a `clear` row stays flat, and a classic
- * radio or a tabs segment never matches.
+ * radio or a tabs segment never matches. One `:has()` with the list inside it:
+ * jsdom 26 (nwsapi 2.2.20, still in Cube Cloud) throws on two `:has()` in one
+ * selector list, for every element on the page (`raised-buttons.test.tsx`).
  */
 export const JOINED_SHADOW_STYLES: Styles = {
   '@outline-buttons':
-    ':has(> [data-type="outline"]) | :has(> [data-type="outline-2"])',
+    ':has(> :is([data-type="outline"], [data-type="outline-2"]))',
   radius: true,
   shadow: {
     '': false,
