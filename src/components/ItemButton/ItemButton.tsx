@@ -7,14 +7,15 @@ import { mergeRefs } from '../../hooks/use-combined-refs';
 import { useEvent } from '../../hooks/use-event';
 import { useDismissParentPopover } from '../../hooks/use-popover-sync';
 import { mergeProps } from '../../utils/merge-props';
-import { CubeItemProps, Item } from '../Item/Item';
+import { CubeItemProps, Item, ItemGridActionsProps } from '../Item/Item';
 import { CubeItemActionProps, ItemAction } from '../ItemAction/ItemAction';
 import { ItemActionsWrapper } from '../ItemActionsWrapper/ItemActionsWrapper';
 import { ItemBadge } from '../ItemBadge/ItemBadge';
 
 export interface CubeItemButtonProps
+  // The actions run is a sibling of the button: see `ItemGridActionsProps`.
   extends
-    Omit<CubeItemProps, 'size'>,
+    Omit<CubeItemProps, 'size' | ItemGridActionsProps>,
     Omit<CubeUseActionProps, keyof CubeItemProps | 'as'> {
   /**
    * The row's trailing controls, rendered beside the button rather than inside

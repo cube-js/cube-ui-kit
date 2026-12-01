@@ -53,6 +53,19 @@ export const collectionItemNavigationOptions = (
   </CollectionItem>
 );
 
+export const menuPinnedActions = (
+  // @ts-expect-error A control pinned inside a menu row is one no key reaches.
+  <Menu.Item pinnedActions={<Menu.Item.Action aria-label="Dismiss" />}>
+    Build failed
+  </Menu.Item>
+);
+export const commandMenuPinnedActions = (
+  // @ts-expect-error CommandMenu items are menu rows too.
+  <CommandMenu.Item pinnedActions={<Menu.Item.Action aria-label="Dismiss" />}>
+    Build failed
+  </CommandMenu.Item>
+);
+
 export const menuHref = <Menu.Item href="/workbooks">Workbooks</Menu.Item>;
 export const menuTo = (
   <Menu.Item

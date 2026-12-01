@@ -204,6 +204,9 @@
     "itemsPerPageOption": "{{size}} 件 / ページ",
     "summary": "{{total}} 件中 {{from}}–{{to}} 件"
   },
+  "item": {
+    "close": "閉じる"
+  },
   "itemTable": {
     "table": "テーブル",
     "noItems": "項目がありません",

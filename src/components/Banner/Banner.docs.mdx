@@ -24,13 +24,15 @@ Banner displays prominent messages and notifications to users. It supports diffe
 ### Properties
 
 - **`theme`** `'danger' | 'warning' | 'note' | 'success'` (default: `'note'`) — Visual theme of the banner with corresponding icon and colors
-- **`isDismissable`** `boolean` (default: `false`) — Whether the banner shows a dismiss button
+- **`isDismissable`** `boolean` (default: `false`) — Whether the banner shows a dismiss button. It sits in the top-right corner, after the actions
 - **`onDismiss`** `() => void` — Callback fired when the dismiss button is clicked
 - **`icon`** `ReactNode` — Custom icon to display; defaults to a theme-appropriate icon
 - **`rightIcon`** `ReactNode` — Icon displayed after the content
 - **`prefix`** `ReactNode` — Content rendered before the label
 - **`suffix`** `ReactNode` — Content rendered after the label
-- **`actions`** `ReactNode` — Action buttons displayed on the right side of the banner. Use `Banner.Action` for consistent styling
+- **`actions`** `ReactNode` — Action buttons displayed on the right side of the banner, or below the message on a phone. Use `Banner.Action` for consistent styling
+- **`actionsBelowState`** `boolean | string` (default: `true`) — When the actions move to a row of their own below the label and description. `true` means `@mobile` (a viewport narrower than 920px); `false` keeps them at the end; a string is any state or condition, such as `'@(panel, w < 600px)'`. See [Actions on a Narrow Screen](#actions-on-a-narrow-screen)
+- **`actionsPlacement`** `'end' | 'below'` (default: `'end'`) — Puts the actions below at every width
 - **`description`** `ReactNode` — Secondary text shown below the main content, truncated with ellipsis after two lines
 - **`tooltip`** `string | boolean | object` — Tooltip configuration
 - **`hotkeys`** `string` — Keyboard shortcut displayed and triggered
@@ -59,6 +61,7 @@ Customizes the root element of the component.
 
 - `Label` - The main text content area
 - `Actions` - Container for action buttons
+- `PinnedActions` - Container for the dismiss button
 
 ### Style Properties
 
@@ -146,6 +149,29 @@ Inline link styled with white color and underline. Use for links within the bann
 </Banner>
 ```
 
+### Actions on a Narrow Screen
+
+On a phone, a column of actions beside the message would squeeze the label and description to a few characters. So on `@mobile` (a viewport narrower than 920px) the actions move to a row of their own below the message, lined up with the text, and wrap when they don't fit. The dismiss button keeps the top-right corner. The switch is CSS only.
+
+```jsx
+<Banner
+  theme="danger"
+  shape="sharp"
+  isDismissable
+  description="Please make sure your data model compiles and try again."
+  actions={
+    <>
+      <Banner.Action to="/logs">Check logs</Banner.Action>
+      <Banner.Action to="/deploy">Upload updated Cube project</Banner.Action>
+    </>
+  }
+>
+  Last build failed
+</Banner>
+```
+
+To choose when that happens, pass `actionsBelowState`: `false` keeps the actions at the end at every width, and a condition such as `'@(panel, w < 600px)'` follows a container instead of the viewport. `actionsPlacement="below"` puts them below at every width. The [Item docs](/docs/content-item--docs#actions-below) show the layout.
+
 ### Banner with Inline Links
 
 <Story of={BannerStories.WithLinks} />
@@ -194,7 +220,8 @@ import { IconBell } from '@tabler/icons-react';
 ### Screen Reader Support
 
 - Banner has `role="status"` to announce content changes
-- Dismiss button includes tooltip "Hide banner" for accessibility
+- Dismiss button is named and labelled "Hide banner"
+- Reading and tab order stay the same in both layouts: the message, the actions, then the dismiss button
 
 ### ARIA Properties
 

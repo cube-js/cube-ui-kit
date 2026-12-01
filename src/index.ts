@@ -161,6 +161,8 @@ export * from './components/ButtonSplit';
 export * from './components/Action/Action';
 export { ItemAction } from './components/ItemAction/ItemAction';
 export type { CubeItemActionProps } from './components/ItemAction/ItemAction';
+export { ItemCloseAction } from './components/ItemAction/ItemCloseAction';
+export type { CubeItemCloseActionProps } from './components/ItemAction/ItemCloseAction';
 export * from './providers/ItemActionContext';
 export * from './components/ItemButton/ItemButton';
 export * from './components/Menu';

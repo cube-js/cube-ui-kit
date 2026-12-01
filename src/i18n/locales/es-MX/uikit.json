@@ -204,6 +204,9 @@
     "itemsPerPageOption": "{{size}} / página",
     "summary": "{{from}}–{{to}} de {{total}}"
   },
+  "item": {
+    "close": "Cerrar"
+  },
   "itemTable": {
     "table": "Tabla",
     "noItems": "Sin elementos",

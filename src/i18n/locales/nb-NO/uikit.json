@@ -204,6 +204,9 @@
     "itemsPerPageOption": "{{size}} / side",
     "summary": "{{from}}–{{to}} av {{total}}"
   },
+  "item": {
+    "close": "Lukk"
+  },
   "itemTable": {
     "table": "Tabell",
     "noItems": "Ingen elementer",

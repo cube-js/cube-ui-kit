@@ -553,7 +553,7 @@ It follows the system preference alone, with no attribute opt-in.
 
 ### Mobile
 
-`<Root>` also registers `@mobile`, a viewport narrower than 920px (`@media(w < 920px)`), the width below which the desktop layout stops fitting. `<Button collapseState>` collapses there. Use it for the same breakpoint in your own styles:
+`<Root>` also registers `@mobile`, a viewport narrower than 920px (`@media(w < 920px)`), the width below which the desktop layout stops fitting. `<Button collapseState>` collapses there, and an `Item`'s `actionsBelowState` (on by default in `Banner`) moves its actions below the text there. Use it for the same breakpoint in your own styles:
 
 ```tsx
 const Toolbar = tasty({
@@ -567,7 +567,7 @@ An app that defines `@mobile` itself in `configure({ states })` replaces this on
 
 ### Query Containers
 
-A container query, `@(name, w < 600px)` in a style map or a `Button`'s `collapseState`, reads the nearest ancestor with that name. These UI Kit components are named `inline-size` query containers:
+A container query, `@(name, w < 600px)` in a style map, a `Button`'s `collapseState` or an `Item`'s `actionsBelowState`, reads the nearest ancestor with that name. These UI Kit components are named `inline-size` query containers:
 
 | Name | Component |
 | --- | --- |

@@ -40,7 +40,7 @@ import {
   FilterListBox,
 } from '../FilterListBox/FilterListBox';
 import { useFieldProps } from '../Form/use-field/use-field-props';
-import { CubeItemProps } from '../Item/Item';
+import { CubeItemProps, ItemGridActionsProps } from '../Item/Item';
 import { ItemAction } from '../ItemAction/ItemAction';
 import { CubeItemButtonProps, ItemButton } from '../ItemButton/ItemButton';
 import { ListBox } from '../ListBox/ListBox';
@@ -96,9 +96,16 @@ export interface CubeFilterPickerProps<T>
     // `tooltip` is declared below, for the trigger; the label's info badge is
     // `labelTooltip`. Of the item's style props, only the field layout ones
     // apply, through `FieldLayoutStyleProps`.
+    // The trigger is an `ItemButton`, which takes no actions placement or
+    // pinned actions.
     Omit<
       CubeItemProps,
-      'children' | 'size' | 'tooltip' | 'element' | keyof ContainerStyleProps
+      | 'children'
+      | 'size'
+      | 'tooltip'
+      | 'element'
+      | ItemGridActionsProps
+      | keyof ContainerStyleProps
     >,
     FieldLayoutStyleProps,
     FieldBaseProps<

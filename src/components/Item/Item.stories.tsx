@@ -109,6 +109,28 @@ export default {
         defaultValue: { summary: false },
       },
     },
+    actionsPlacement: {
+      options: ['end', 'below'],
+      control: { type: 'radio' },
+      description:
+        'Where the actions sit: at the end, or in a row of their own below the label and description',
+      table: {
+        defaultValue: { summary: 'end' },
+      },
+    },
+    actionsBelowState: {
+      control: { type: 'text' },
+      description:
+        'When the actions move below, from CSS: true on @mobile, or any state, media or container condition',
+      table: {
+        type: { summary: 'boolean | string' },
+      },
+    },
+    pinnedActions: {
+      control: { type: null },
+      description:
+        'Controls that keep the end of the first row when the actions move below, such as Item.CloseAction',
+    },
     level: {
       options: [1, 2, 3, 4, 5, 6],
       control: { type: 'select' },
@@ -2103,6 +2125,59 @@ ActionsPreserveSpace.parameters = {
 
 const timeout = (ms: number) =>
   new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * `actionsPlacement="below"` puts the actions in a row of their own below the
+ * label and description, lined up with the text, and lets them wrap. Pinned
+ * actions keep the end of the first row. `actionsBelowState` does the same from
+ * a CSS condition, such as `@mobile`, without a re-render.
+ */
+export const ActionsBelow: StoryFn<CubeItemProps> = (args) => {
+  const actions = (
+    <>
+      <ItemAction type="outline">Open logs</ItemAction>
+      <ItemAction type="outline">Retry the build</ItemAction>
+    </>
+  );
+
+  return (
+    <Space gap="2x" flow="column" width="320px">
+      <Item
+        {...args}
+        type="outline"
+        icon={<IconCoin />}
+        description="Squeezed by the actions at the end"
+        actions={actions}
+        pinnedActions={<Item.CloseAction />}
+      >
+        Build is running
+      </Item>
+      <Item
+        {...args}
+        type="outline"
+        icon={<IconCoin />}
+        description="The whole width goes to the text"
+        actionsPlacement="below"
+        actions={actions}
+        pinnedActions={<Item.CloseAction />}
+      >
+        Build is running
+      </Item>
+      <Item
+        {...args}
+        type="card"
+        theme="note"
+        icon={<IconSettings />}
+        description="A card lines its actions up with its description."
+        actionsPlacement="below"
+        actions={actions}
+        pinnedActions={<Item.CloseAction />}
+      >
+        Build is running
+      </Item>
+    </Space>
+  );
+};
 
 export const WithAutoTooltip: StoryFn<CubeItemProps> = () => (
   <Item
