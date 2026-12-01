@@ -5,7 +5,6 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { ClearSlots } from '../../providers/SlotProvider';
 import { NO_SNAPSHOT } from '../../stories/chromatic';
-import { waitForTransitions } from '../../stories/interactions';
 import { baseProps } from '../../stories/lists/base-props';
 import { Block } from '../Block/Block';
 import { Button } from '../Button/Button';
@@ -343,34 +342,11 @@ export const CollapsiblePanel: Story = {
       </Layout>
     );
   },
-  // A press held on the edge shows the hint with the gestures, which no
-  // snapshot at rest can.
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const handle = await canvas.findByRole('separator', {
-      name: 'Resize left panel',
-    });
-    const rect = handle.getBoundingClientRect();
-
-    await userEvent.pointer({
-      keys: '[MouseLeft>]',
-      target: handle,
-      coords: {
-        clientX: rect.x + rect.width / 2,
-        clientY: rect.y + rect.height / 2,
-      },
-    });
-
-    await waitFor(
-      () =>
-        expect(
-          within(canvasElement.ownerDocument.body).getByRole('tooltip'),
-        ).toBeVisible(),
-      { timeout: 3000 },
-    );
-    // Not mid-fade in the snapshot.
-    await waitForTransitions();
-  },
+  // At rest it shows a resizable panel, as `ResizablePanel` does. The hint
+  // needs a held press, and a `play` that left one held would let the
+  // viewer's own mouse drag the edge (`useMove` follows pointer id 1, a real
+  // mouse's too): the browser spec checks the hint instead.
+  parameters: NO_SNAPSHOT,
 };
 
 export const PanelWithTransition: Story = {

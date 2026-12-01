@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { startTransition, useState } from 'react';
 import { cdp, page } from 'vitest/browser';
 
 import { act, renderWithRoot, screen, waitFor } from '../../test';
@@ -21,6 +21,7 @@ function CollapsibleLayout({
   isCollapsible = true,
   hasTransition = false,
   keepsOpen = false,
+  closesInTransition = false,
   defaultSize = DEFAULT_SIZE,
   minSize = MIN_SIZE,
   onOpenChange,
@@ -32,6 +33,8 @@ function CollapsibleLayout({
   minSize?: number;
   /** A consumer that refuses to close the panel. */
   keepsOpen?: boolean;
+  /** A consumer that closes the panel in a transition, a render later. */
+  closesInTransition?: boolean;
   onOpenChange?: (isOpen: boolean) => void;
   onSizeChange?: (size: number) => void;
 }) {
@@ -53,7 +56,12 @@ function CollapsibleLayout({
             onSizeChange={onSizeChange}
             onOpenChange={(nextIsOpen) => {
               onOpenChange?.(nextIsOpen);
-              if (!keepsOpen) setIsOpen(nextIsOpen);
+              if (keepsOpen) return;
+              if (closesInTransition) {
+                startTransition(() => setIsOpen(nextIsOpen));
+              } else {
+                setIsOpen(nextIsOpen);
+              }
             }}
           >
             Panel
@@ -230,7 +238,7 @@ describe('Layout.Panel isCollapsible', () => {
     await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
   });
 
-  it('returns a panel its consumer keeps open to its size before the drag', async () => {
+  it('returns a panel its consumer keeps open to its size before the drag when the press ends', async () => {
     const onOpenChange = vi.fn();
 
     renderWithRoot(<CollapsibleLayout keepsOpen onOpenChange={onOpenChange} />);
@@ -240,10 +248,10 @@ describe('Layout.Panel isCollapsible', () => {
 
     await dragTo(start, layoutLeft() + 5);
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
-    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+    expect(panelWidth()).toBe(MIN_SIZE);
 
     await mouse('mouseReleased', layoutLeft() + 5, start.y);
-    expect(panelWidth()).toBe(DEFAULT_SIZE);
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
   });
 
   it('shows a hint while a press rests on the handle, and the release does not collapse', async () => {
@@ -288,38 +296,51 @@ describe('Layout.Panel isCollapsible', () => {
     await mouse('mouseReleased', start.x + 30, start.y);
   });
 
-  it('keeps the content beside a panel a drag collapses as it slides out', async () => {
-    renderWithRoot(<CollapsibleLayout hasTransition />);
-    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
-
-    const layout = screen.getByTestId('layout');
-    const inner = layout.querySelector(':scope > [data-element="Inner"]')!;
-    const insets: number[] = [];
-    let isSampling = true;
-    const sample = () => {
-      insets.push(
-        inner.getBoundingClientRect().left -
-          layout.getBoundingClientRect().left,
+  it.each([false, true])(
+    'keeps a panel a drag collapses, and the content beside it, at the size it was dragged to as it slides out (closed in a transition: %s)',
+    async (closesInTransition) => {
+      renderWithRoot(
+        <CollapsibleLayout
+          hasTransition
+          closesInTransition={closesInTransition}
+        />,
       );
-      if (isSampling) requestAnimationFrame(sample);
-    };
+      await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
 
-    const start = await pressHandle();
-    const edge = layoutLeft();
+      const layout = screen.getByTestId('layout');
+      const inner = layout.querySelector(':scope > [data-element="Inner"]')!;
+      const insets: number[] = [];
+      const widths: number[] = [];
+      let isSampling = true;
+      const sample = () => {
+        insets.push(
+          inner.getBoundingClientRect().left -
+            layout.getBoundingClientRect().left,
+        );
+        widths.push(
+          screen.queryByTestId('panel')?.getBoundingClientRect().width ?? 0,
+        );
+        if (isSampling) requestAnimationFrame(sample);
+      };
 
-    await dragTo(start, edge + 40);
-    await waitFor(() => expect(panelWidth()).toBe(MIN_SIZE));
+      const start = await pressHandle();
+      const edge = layoutLeft();
 
-    requestAnimationFrame(sample);
-    await dragTo({ x: edge + 40, y: start.y }, edge + 10);
-    await wait(800);
-    isSampling = false;
-    await mouse('mouseReleased', edge + 10, start.y);
+      await dragTo(start, edge + 40);
+      await waitFor(() => expect(panelWidth()).toBe(MIN_SIZE));
 
-    // From the minimum to nothing, never back toward the size before the drag.
-    expect(Math.max(...insets)).toBeLessThanOrEqual(MIN_SIZE + 1);
-    expect(insets.at(-1)).toBe(0);
-  });
+      requestAnimationFrame(sample);
+      await dragTo({ x: edge + 40, y: start.y }, edge + 10);
+      await wait(800);
+      isSampling = false;
+      await mouse('mouseReleased', edge + 10, start.y);
+
+      // From the minimum to nothing, never back toward the size before the drag.
+      expect(Math.max(...insets)).toBeLessThanOrEqual(MIN_SIZE + 1);
+      expect(Math.max(...widths)).toBeLessThanOrEqual(MIN_SIZE + 1);
+      expect(insets.at(-1)).toBe(0);
+    },
+  );
 
   it('ignores a click no pointer press made', async () => {
     const onOpenChange = vi.fn();
@@ -327,7 +348,7 @@ describe('Layout.Panel isCollapsible', () => {
     renderWithRoot(<CollapsibleLayout onOpenChange={onOpenChange} />);
     await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
 
-    // A real click first, so an earlier press exists.
+    // A real click first: a later click no press made must not act as one.
     await clickHandle();
     await waitFor(() => expect(screen.queryByTestId('panel')).toBeNull());
     await act(async () => {
@@ -377,7 +398,9 @@ describe('Layout.Panel isCollapsible', () => {
 
     const start = await pressHandle();
 
-    await dragTo(start, start.x + 60);
+    // A jitter toward the edge first: no drag yet, so no collapse.
+    await mouse('mouseMoved', start.x - 2, start.y, { isDown: true });
+    await dragTo({ x: start.x - 2, y: start.y }, start.x + 60);
     await mouse('mouseReleased', start.x + 60, start.y);
 
     expect(onOpenChange).not.toHaveBeenCalled();
@@ -493,5 +516,71 @@ describe('Layout.Panel isCollapsible under a finger', () => {
     await touch('touchEnd', []);
 
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('ignores a click no press made after a touch the browser cancelled', async () => {
+    const onOpenChange = vi.fn();
+
+    renderWithRoot(<CollapsibleLayout onOpenChange={onOpenChange} />);
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+
+    const { x, y } = handlePoint();
+
+    // A press that ends with no click leaves its record behind.
+    await act(async () => {
+      await cdp().send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [nativePosition(x, y)],
+      });
+      await cdp().send('Input.dispatchTouchEvent', {
+        type: 'touchCancel',
+        touchPoints: [],
+      });
+    });
+    await act(async () => {
+      screen.getByRole('separator').click();
+    });
+    await wait(500);
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId('panel')).toBeInTheDocument();
+  });
+
+  it('follows the first finger when a second one lands on the handle during a drag', async () => {
+    renderWithRoot(<CollapsibleLayout isCollapsible={false} />);
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+
+    const start = handlePoint();
+    const edge = layoutLeft();
+    const first = (x: number) => ({ ...nativePosition(x, start.y), id: 0 });
+    const touch = (type: string, touchPoints: object[]) =>
+      act(async () => {
+        await cdp().send('Input.dispatchTouchEvent', { type, touchPoints });
+      });
+
+    await touch('touchStart', [first(start.x)]);
+    for (let step = 1; step <= 10; step++) {
+      await touch('touchMove', [
+        first(start.x + ((edge + 20 - start.x) * step) / 10),
+      ]);
+    }
+    expect(panelWidth()).toBe(MIN_SIZE);
+
+    // A second finger on the handle, at its minimum, lower down.
+    const second = {
+      ...nativePosition(handlePoint().x, start.y + 40),
+      id: 1,
+    };
+
+    await touch('touchStart', [first(edge + 20), second]);
+    for (let step = 1; step <= 5; step++) {
+      await touch('touchMove', [first(edge + 20 + step * 16), second]);
+    }
+
+    // The first finger is still short of the minimum: the edge waits for it.
+    expect(panelWidth()).toBe(MIN_SIZE);
+
+    await touch('touchEnd', [first(edge + 100)]);
+    await touch('touchEnd', []);
   });
 });

@@ -492,11 +492,17 @@ function LayoutPanel(
   const [holdingPointer, setHoldingPointer] = useState<string | null>(null);
   const [isHintShown, setIsHintShown] = useState(false);
 
-  // Open again, or kept open by its consumer: drawn at its own size. Updated
-  // while rendering only here, where nothing else updates this state: React
-  // drops such an update on state with updates still queued, as `size` has.
-  if (collapsedSize != null && isOpen) {
-    setCollapsedSize(null);
+  // Opened again: drawn at its own size. Only on opening, not on any open
+  // render: a consumer that closes in a transition or after an `await` still
+  // has it open for a render or two, and a panel kept open gets its size back
+  // when the press ends (`onMoveEnd`). Updated while rendering only here,
+  // where nothing else updates this state: React drops such an update on
+  // state with updates still queued, as `size` has.
+  const [wasOpen, setWasOpen] = useState(isOpen);
+
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (isOpen) setCollapsedSize(null);
   }
 
   // The size the panel is drawn at, and holds the content at.
@@ -672,8 +678,12 @@ function LayoutPanel(
       // A drag is no click: its press is over.
       if (press) pressRef.current = null;
 
-      // Nothing to report: the drag collapsed the panel.
-      if (press?.phase === 'collapsed') return;
+      // Nothing to report: the drag collapsed the panel. One its consumer
+      // kept open goes back to its size before the drag.
+      if (press?.phase === 'collapsed') {
+        if (isOpen) setCollapsedSize(null);
+        return;
+      }
 
       // A pointer drag ends where the pointer is. Reported here, not from a
       // state updater, which React may run twice when the release lands
