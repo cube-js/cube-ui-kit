@@ -306,6 +306,70 @@ export const ResizablePanel: Story = {
   },
 };
 
+/**
+ * `isCollapsible` lets the user collapse a resizable panel from its edge: a
+ * click on it, or a drag past the minimum size to the Layout's edge. The
+ * panel opens again at the size it had.
+ */
+export const CollapsiblePanel: Story = {
+  render: function CollapsiblePanelStory() {
+    const [isOpen, setIsOpen] = useState(true);
+
+    return (
+      <Layout hasTransition height="100dvh">
+        <Layout.Panel
+          isResizable
+          isCollapsible
+          side="left"
+          defaultSize={250}
+          minSize={150}
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+        >
+          <Layout.PanelHeader title="Navigation" icon={<IconFilter />} />
+          <Layout.Content>
+            <Text>
+              Click the edge to collapse the panel, or drag it to the left.
+            </Text>
+          </Layout.Content>
+        </Layout.Panel>
+        <Layout.Toolbar>
+          <Button onPress={() => setIsOpen(!isOpen)}>
+            {isOpen ? 'Hide panel' : 'Show panel'}
+          </Button>
+        </Layout.Toolbar>
+        <Layout.Content>Main content area</Layout.Content>
+      </Layout>
+    );
+  },
+  // A press held on the edge shows the hint with the gestures, which no
+  // snapshot at rest can.
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const handle = await canvas.findByRole('separator', {
+      name: 'Resize left panel',
+    });
+    const rect = handle.getBoundingClientRect();
+
+    await userEvent.pointer({
+      keys: '[MouseLeft>]',
+      target: handle,
+      coords: {
+        clientX: rect.x + rect.width / 2,
+        clientY: rect.y + rect.height / 2,
+      },
+    });
+
+    await waitFor(
+      () =>
+        expect(
+          within(canvasElement.ownerDocument.body).getByRole('tooltip'),
+        ).toBeVisible(),
+      { timeout: 3000 },
+    );
+  },
+};
+
 export const PanelWithTransition: Story = {
   render: function PanelWithTransitionStory() {
     const [isPanelOpen, setIsPanelOpen] = useState(true);
