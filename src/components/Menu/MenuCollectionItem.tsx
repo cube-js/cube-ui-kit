@@ -17,6 +17,11 @@ export interface CubeMenuItemProps<T>
   /** Application destination. Takes precedence over href. */
   to?: To;
   navigationOptions?: NavigateOptions;
+  /**
+   * A control pinned inside a menu row is one no key reaches, so a menu
+   * item takes none.
+   */
+  pinnedActions?: never;
   [key: string]: any;
 }
 

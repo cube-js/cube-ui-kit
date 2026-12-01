@@ -213,6 +213,7 @@ type       CubeItemBadgeProps
 type       CubeItemBaseProps
 type       CubeItemButtonProps
 type       CubeItemCardProps
+type       CubeItemCloseActionProps
 type       CubeItemProps
 type       CubeItemTableColumn
 type       CubeItemTableProps
@@ -479,6 +480,7 @@ value      ItemBase
 value      ItemButton
 type       ItemButtonProps
 value      ItemCard
+value      ItemCloseAction
 value      ItemTable
 type       ItemTableComponent
 value      KeyIcon

@@ -120,6 +120,16 @@ const ARIA_SELECTED_SKIP = {
   note: 'Reflected as `aria-selected={isSelected}`, so omitting the prop removes the attribute while `false` emits `aria-selected="false"`. Not safe to strip.',
 };
 
+/**
+ * `hiddenActionsSpace` wins over the deprecated `preserveActionsSpace`, so
+ * `hiddenActionsSpace="collapse"` next to `preserveActionsSpace` is not the
+ * default: omitting it turns the row to `preserve`.
+ */
+const PRESERVE_ACTIONS_SPACE_CONDITION = {
+  label: 'preserveActionsSpace',
+  props: { preserveActionsSpace: true },
+};
+
 export const FIXTURES: Fixture[] = [
   {
     name: 'Button',
@@ -141,12 +151,14 @@ export const FIXTURES: Fixture[] = [
         ),
       },
       { label: 'type="card"', props: { type: 'card' } },
+      PRESERVE_ACTIONS_SPACE_CONDITION,
     ],
     curatedSkips: { isSelected: ARIA_SELECTED_SKIP },
   },
   {
     name: 'Badge',
     render: (props) => <Badge {...props}>1</Badge>,
+    conditions: [PRESERVE_ACTIONS_SPACE_CONDITION],
     curatedSkips: { isSelected: ARIA_SELECTED_SKIP },
   },
   {
@@ -255,12 +267,14 @@ export const FIXTURES: Fixture[] = [
   {
     name: 'Tag',
     render: (props) => <Tag {...props}>Tag</Tag>,
+    conditions: [PRESERVE_ACTIONS_SPACE_CONDITION],
     // Tag and Banner both render through `Item`, which reflects `aria-selected`.
     curatedSkips: { isSelected: ARIA_SELECTED_SKIP },
   },
   {
     name: 'Banner',
     render: (props) => <Banner {...props}>Message</Banner>,
+    conditions: [PRESERVE_ACTIONS_SPACE_CONDITION],
     curatedSkips: { isSelected: ARIA_SELECTED_SKIP },
   },
   {
@@ -300,6 +314,7 @@ export const FIXTURES: Fixture[] = [
           <ItemActionProvider theme="danger">{ui}</ItemActionProvider>
         ),
       },
+      PRESERVE_ACTIONS_SPACE_CONDITION,
     ],
   },
   {
@@ -591,6 +606,7 @@ export const FIXTURES: Fixture[] = [
       </ItemCard>
     ),
     ignoreProps: ['title'],
+    conditions: [PRESERVE_ACTIONS_SPACE_CONDITION],
     // ItemCard renders through `Item`, which reflects `aria-selected`.
     curatedSkips: { isSelected: ARIA_SELECTED_SKIP },
   },

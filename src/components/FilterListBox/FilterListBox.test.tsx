@@ -7,6 +7,7 @@ import {
   getActiveDescendant,
   render,
   renderWithRoot,
+  screen,
   userEvent,
   waitFor,
 } from '../../test';
@@ -2171,5 +2172,42 @@ describe('<FilterListBox />', () => {
       // Verify that selection change was called (we can't predict the exact key due to virtualization)
       expect(onSelectionChange).toHaveBeenCalled();
     }, 10000); // 10 second timeout
+  });
+});
+
+// Under a filled header the search row takes the header's fill, so the title
+// and the search read as one area above the list's divider. Without a fill
+// on the header it stays transparent.
+describe('<FilterListBox /> search under a header', () => {
+  function renderFruits(headerStyles?: { fill: string }) {
+    renderWithRoot(
+      <FilterListBox
+        aria-label="Fruits"
+        header="Fruits"
+        headerStyles={headerStyles}
+      >
+        <FilterListBox.Item key="apple">Apple</FilterListBox.Item>
+      </FilterListBox>,
+    );
+
+    return {
+      header: getComputedStyle(screen.getByTestId('Header')),
+      search: getComputedStyle(
+        screen.getByTestId('FilterListBoxSearchWrapper'),
+      ),
+    };
+  }
+
+  it('takes a filled header’s fill', () => {
+    const { header, search } = renderFruits({ fill: '#surface-2' });
+
+    expect(search.backgroundColor).toBe(header.backgroundColor);
+    expect(search.backgroundColor).not.toBe('');
+  });
+
+  it('stays transparent under an unfilled header', () => {
+    const { search } = renderFruits();
+
+    expect(search.backgroundColor).not.toContain('surface-2');
   });
 });

@@ -204,6 +204,9 @@
     "itemsPerPageOption": "{{size}} / trang",
     "summary": "{{from}}–{{to}} trên {{total}}"
   },
+  "item": {
+    "close": "Đóng"
+  },
   "itemTable": {
     "table": "Bảng",
     "noItems": "Không có mục nào",

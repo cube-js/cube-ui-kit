@@ -204,6 +204,9 @@
     "itemsPerPageOption": "{{size}} / sida",
     "summary": "{{from}}–{{to}} av {{total}}"
   },
+  "item": {
+    "close": "Stäng"
+  },
   "itemTable": {
     "table": "Tabell",
     "noItems": "Inga objekt",

@@ -28,7 +28,7 @@ const StyledItem = tasty(Item, {
     transition: 'theme, inset',
     pointerEvents: {
       '': 'none',
-      'has-actions': 'auto',
+      'has-actions | has-pinned-actions': 'auto',
     },
 
     // A long message wraps at the wrapper's cap instead of running past it,

@@ -28,6 +28,7 @@ A foundational component that provides a standardized layout and styling for ite
 - **`rightIcon`** — Icon rendered after the content. Can be: ReactNode, `true` (empty slot), or function `({ selected, loading, ...mods }) => ReactNode | true`
 - **`prefix`** `ReactNode` — Element rendered before the content (after icon)
 - **`suffix`** `ReactNode` — Element rendered after the content (before rightIcon)
+- **`suffixPlacement`** `'end' | 'after-label'` (default: `end`) — Where the suffix sits. `end`: at the end of the row, next to the actions, and the label takes the free space. `after-label`: right after the label, and the free space goes after the suffix; when space runs short, the label still truncates first. See [Suffix Placement](#suffix-placement)
 - **`description`** `ReactNode` — Description text displayed with the item
 - **`descriptionPlacement`** `'inline' | 'block'` (default: `inline`) — How the description is positioned relative to the main content. Defaults to `'block'` for `type="card"` and `type="header"`
 - **`wrapDescription`** `boolean` — Whether a long description wraps onto more lines instead of ending in an ellipsis. Defaults to `true` for `type="card"` and `type="header"`, `false` otherwise
@@ -39,8 +40,12 @@ A foundational component that provides a standardized layout and styling for ite
 - **`isLoading`** `boolean` (default: `false`) — Show loading indicator and disable the item
 - **`loadingSlot`** `'auto' | 'icon' | 'rightIcon' | 'prefix' | 'suffix'` (default: `auto`) — Which slot the loading indicator replaces. `'auto'` prefers `icon` if present, then `rightIcon`, then falls back to `icon`
 - **`actions`** `ReactNode | true` — Inline action buttons displayed on the right side. Use `Item.Action` for consistent styling
+- **`actionsPlacement`** `'end' | 'below'` (default: `end`) — Where the `actions` run sits: in a column at the end of the item, or in a row of its own below the label and description, aligned with the label. Ignored with `autoHideActions` and inside a wrapper (`ItemButton`)
+- **`actionsBelowState`** `boolean | string` — When the `actions` move below, from CSS: `true` on `@mobile` (a viewport narrower than 920px), or any state or condition, such as `'@media(w < 600px)'` or `'@(panel, w < 480px)'`. The item does not re-render to switch. Ignored with `autoHideActions` and inside a wrapper (`ItemButton`)
+- **`pinnedActions`** `ReactNode` — Controls that keep the end of the item's first row even when the `actions` move below, such as `Item.CloseAction` or a menu trigger. In the `end` placement they follow the actions
 - **`autoHideActions`** `boolean` (default: `false`) — When true, actions are hidden by default and shown only on hover, focus, or focus-within
-- **`preserveActionsSpace`** `boolean` (default: `false`) — When true, preserves the actions width when hidden (only changes opacity). Only applies when `autoHideActions` is true
+- **`hiddenActionsSpace`** `'collapse' | 'preserve' | 'suffix'` (default: `collapse`) — How auto-hidden actions get their space. `collapse`: hidden actions take no width, and shown they narrow the label. `preserve`: hidden actions keep their width and only fade. `suffix`: shown actions take the suffix slot's place and its content fades out (a `suffix`, or the `hotkeys` hint or a loading icon there); with the slot empty it works as `collapse`. Only applies when `autoHideActions` is true. See [Hidden Actions Space](#hidden-actions-space)
+- **`preserveActionsSpace`** `boolean` (default: `false`) — **Deprecated:** use `hiddenActionsSpace="preserve"`, which wins when both are set. When true, preserves the actions width when hidden (only changes opacity). Only applies when `autoHideActions` is true
 - **`disableActionsFocus`** `boolean` (default: `false`) — When true, action buttons are not focusable via keyboard
 - **`hotkeys`** `string` — Keyboard shortcut displayed as a badge (e.g. `"cmd+s"`)
 - **`tooltip`** `string | boolean | object` (default: `true`) — Tooltip content. `true` enables auto tooltip on overflow, a string shows fixed tooltip text, an object supports advanced configuration `{ title, auto, placement, ...tooltipProps }`
@@ -66,7 +71,8 @@ Customizes the root element of the component.
 - `Description` - The secondary text below or inline with the main content
 - `Prefix` - Additional content displayed before the main content
 - `Suffix` - Additional content displayed after the main content
-- `Actions` - Container for inline action buttons displayed on the right side
+- `Actions` - Container for inline action buttons displayed on the right side, or on a row of its own below with `actionsPlacement="below"`
+- `PinnedActions` - Container for `pinnedActions`, at the end of the first row
 
 ### Style Properties
 
@@ -83,7 +89,7 @@ These properties allow direct style application without using the `styles` prop:
 
 `Item` lays its slots out on a grid with no gap, and `Label` drops its own inline padding whenever there is start or end content. A `prefix` or `suffix` therefore renders flush against the label by default, which is what most content wants — a checkbox, a kbd chip, a badge and a count are all boxes that already carry their own presence, and a gap on top of one reads as too much.
 
-A **bare glyph** is the case that needs spacing: it sits flush, while the same glyph in the `icon` slot looks spaced because that slot centres it inside a `$size`-wide square. Two tokens control it, both `0` by default:
+A **bare glyph** is the case that needs spacing: it sits flush, while the same glyph in the `icon` slot looks spaced because that slot centres it inside a `$size`-wide square. Two tokens control it, both `0` by default, except `$suffix-gap` next to an `after-label` suffix, which defaults to `1x` because nothing else keeps it off the label's text:
 
 | Token         | Controls                                        |
 | ------------- | ----------------------------------------------- |
@@ -108,13 +114,17 @@ The `mods` property accepts the following modifiers:
 - **`has-suffix`** `boolean` — Applied when suffix prop is provided
 - **`has-label`** `boolean` — Applied when children or labelProps are provided
 - **`has-start-content`** `boolean` — Applied when icon or prefix is present
-- **`has-end-content`** `boolean` — Applied when rightIcon, suffix, or actions are present
+- **`has-end-content`** `boolean` — Applied when rightIcon, suffix, actions or pinned actions are present
 - **`has-description`** `boolean` — Applied when description is provided
 - **`description`** `'inline' | 'block' | 'none'` — Applied based on the resolved description placement
 - **`has-actions`** `boolean` — Applied when actions prop is provided
 - **`has-actions-content`** `boolean` — Applied when actions have actual content (not just placeholder)
+- **`has-pinned-actions`** `boolean` — Applied when pinnedActions prop is provided
+- **`actions-below`** `boolean` — Applied when `actionsPlacement="below"` takes effect. The styles read the local `@actions-below` state, which `actionsBelowState` widens with its condition
 - **`auto-hide-actions`** `boolean` — Applied when autoHideActions is true
-- **`preserve-actions-space`** `boolean` — Applied when preserveActionsSpace is true
+- **`preserve-actions-space`** `boolean` — Applied when `hiddenActionsSpace` resolves to `preserve` (including the deprecated `preserveActionsSpace`)
+- **`actions-replace-suffix`** `boolean` — Applied when shown actions take the suffix's place: `autoHideActions` with `hiddenActionsSpace="suffix"`, a suffix and actions
+- **`suffix-placement`** `'end' | 'after-label'` — Applied when a suffix is present, from `suffixPlacement`
 - **`checkmark`** `boolean` — Applied when using the checkmark icon (icon="checkmark")
 - **`selected`** `boolean` — Applied when isSelected is true
 - **`disabled`** `boolean` — Applied when isDisabled is true or when loading
@@ -389,29 +399,99 @@ Use `autoHideActions` to hide actions by default and reveal them on hover, focus
 
 This provides a cleaner interface while keeping actions easily accessible. By default, actions collapse to zero width when hidden.
 
-#### Preserve Actions Space
+<Story of={ItemStories.WithActionsOnHover} />
 
-Use `preserveActionsSpace` together with `autoHideActions` to keep the actions area visible (preserving its width) while only changing the opacity. This prevents content from shifting when actions appear:
+#### Hidden Actions Space
+
+`hiddenActionsSpace` decides how the row makes room for auto-hidden actions:
+
+| Value | While hidden | When shown |
+| --- | --- | --- |
+| `collapse` (default) | No width, no hit area | They narrow the label |
+| `preserve` | They keep their width and are only transparent | They fade in; nothing moves |
+| `suffix` | No width, no hit area, and the suffix shows | They take the suffix's place and the suffix fades out; the label keeps its room |
+
+Use `suffix` when the suffix is secondary information the actions can stand in for, such as a column's type next to its name: the name keeps the room it has at rest, so a truncated one does not re-flow under the pointer. The actions sit at the end of the suffix's cell, before a `rightIcon`. When they are wider than the suffix, the row makes room for the difference. With `suffixPlacement="after-label"`, that cell holds the row's free space, so the actions land at the row's end and the suffix only fades. The suffix slot also holds the `hotkeys` hint and a loading icon placed there (`loadingSlot="suffix"`), and they fade the same way; with the slot empty, `suffix` works as `collapse`. Keyboard focus still reaches a hidden action and reveals it.
 
 ```jsx
 <Item
-  icon={<IconFile />}
-  autoHideActions={true}
-  preserveActionsSpace={true}
-  actions={
-    <>
-      <Item.Action icon={<IconEdit />} aria-label="Edit" onPress={handleEdit} />
-      <Item.Action icon={<IconTrash />} aria-label="Delete" onPress={handleDelete} />
-    </>
-  }
+  autoHideActions
+  hiddenActionsSpace="suffix"
+  suffix={<Text preset="c2">TIMESTAMPTZ</Text>}
+  actions={<Item.Action icon={<IconCopy />} aria-label="Copy name" onPress={copyName} />}
 >
-  Actions fade in without shifting content
+  created_at
 </Item>
 ```
 
-<Story of={ItemStories.WithActionsOnHover} />
+`suffix` works on a plain `Item` and on the components that render their actions through one, such as `Tag`, `Badge`, `ItemCard` and `Tree` rows. `ItemButton` takes `collapse` and `preserve` only: its actions sit beside the button, at the row's end, and cannot take a place inside it. `preserveActionsSpace` is the deprecated spelling of `preserve`.
 
-<Story of={ItemStories.ActionsPreserveSpace} />
+<Story of={ItemStories.HiddenActionsSpace} />
+
+#### Actions Below
+
+Use `actionsPlacement="below"` to put the actions in a row of their own below the label and description, so a narrow item gives its text the whole width. The row lines up with the label (or with a block description), and its buttons wrap onto more lines when they don't fit.
+
+```jsx
+<Item
+  type="card"
+  icon={<IconAlertTriangle />}
+  description="The deployment resumes once the build finishes."
+  actionsPlacement="below"
+  actions={
+    <>
+      <Item.Action type="outline">Open logs</Item.Action>
+      <Item.Action type="outline">Retry</Item.Action>
+    </>
+  }
+>
+  Build is running
+</Item>
+```
+
+To switch only when space is short, give `actionsBelowState` a condition instead. It works like `Button`'s `collapseState`: the item's CSS switches the layout, so the item does not re-render. `true` means `@mobile`; a string can be any state, media or container condition. A container condition needs that container around the item.
+
+```jsx
+{/* On @mobile */}
+<Item actions={actions} actionsBelowState />
+
+{/* In a narrow panel */}
+<Item actions={actions} actionsBelowState="@(panel, w < 480px)" />
+```
+
+`Banner` moves its actions below on `@mobile` by default.
+
+#### Pinned Actions
+
+`pinnedActions` hold controls that belong in the corner rather than with the other actions: a close button or a menu trigger. They follow the actions at the end of the item and keep the end of the first row when the actions move below. In reading and tab order they come last.
+
+`Item.CloseAction` is an `Item.Action` with a close icon, named "Close" unless `tooltip` or `aria-label` says otherwise:
+
+```jsx
+<Item
+  actionsBelowState
+  actions={<Item.Action type="outline">Retry</Item.Action>}
+  pinnedActions={<Item.CloseAction onPress={onClose} />}
+>
+  Sync failed
+</Item>
+```
+
+<Story of={ItemStories.ActionsBelow} />
+
+### Suffix Placement
+
+By default the label takes the row's free space, so the suffix sits at the end, next to the actions. With `suffixPlacement="after-label"`, the suffix follows the label and the free space goes after it. Use it for a suffix that belongs to the label, such as a "Beta" badge. When space runs short, the label still truncates first and the suffix keeps its width. With a description, the suffix stays on the label's line and the description runs under both, however long it is. Auto-hidden actions shown in the free space then move neither the label nor the suffix while there is room.
+
+```jsx
+<Item suffixPlacement="after-label" suffix={<Item.Badge>Beta</Item.Badge>}>
+  Revenue
+</Item>
+```
+
+`$suffix-gap` defaults to `1x` there, so the suffix does not touch the label's text. The placement applies to whatever the suffix slot holds, the `hotkeys` hint included; with the slot empty, `suffixPlacement` changes nothing.
+
+<Story of={ItemStories.SuffixPlacement} />
 
 ### With Tooltip
 

@@ -30,13 +30,18 @@ A card for content with a heading, a body and optional inline actions. It wraps 
 - **`rightIcon`** `ReactNode` — Icon displayed after the content
 - **`prefix`** `ReactNode` — Content rendered before the label
 - **`suffix`** `ReactNode` — Content rendered after the label
+- **`suffixPlacement`** `'end' | 'after-label'` (default: `end`) — Where the suffix sits: at the end of the row, or right after the label with the free space after it. See `Item`
 - **`tooltip`** `string | boolean | object` (default: `true`) — Tooltip configuration: string for text, `true` for auto overflow tooltips, or object for advanced config
 - **`hotkeys`** `string` — Keyboard shortcut displayed and triggered
 - **`isSelected`** `boolean` (default: `false`) — Whether the card shows as selected with a checkmark
 - **`isLoading`** `boolean` (default: `false`) — Show loading state, replacing an icon slot with a spinner
 - **`actions`** `ReactNode` — Inline action buttons displayed on the right side
 - **`autoHideActions`** `boolean` (default: `false`) — When true, actions are hidden by default and shown on hover or focus
-- **`preserveActionsSpace`** `boolean` (default: `false`) — Preserve the actions width when hidden (only changes opacity, not layout)
+- **`hiddenActionsSpace`** `'collapse' | 'preserve' | 'suffix'` (default: `collapse`) — How auto-hidden actions get their space: no width while hidden, their width kept while hidden, or the suffix's place when shown. See `Item`
+- **`preserveActionsSpace`** `boolean` (default: `false`) — **Deprecated:** use `hiddenActionsSpace="preserve"`. Preserve the actions width when hidden (only changes opacity, not layout)
+- **`actionsPlacement`** `'end' | 'below'` (default: `'end'`) — Where the `actions` sit: at the end, or in a row of their own below the label and description. See [Item](/docs/content-item--docs#actions-below)
+- **`actionsBelowState`** `boolean | string` — When the `actions` move below, from CSS: `true` on `@mobile`, or any state, media or container condition
+- **`pinnedActions`** `ReactNode` — Controls that keep the end of the first row when the `actions` move below, such as `Item.CloseAction`
 - **`disableActionsFocus`** `boolean` (default: `false`) — Disable focus on action buttons by setting tabIndex to -1
 - **`level`** `1 | 2 | 3 | 4 | 5 | 6` (default: `3`) — Heading level for the card title
 - **`highlight`** `string` — String to highlight within children text

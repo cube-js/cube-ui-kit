@@ -88,6 +88,123 @@ describe('<Item />', () => {
       expect(onClick).not.toHaveBeenCalled();
     });
   });
+
+  describe('actions placement', () => {
+    const actions = <Item.Action>Retry</Item.Action>;
+
+    it('should leave an item that does not use it as it was', () => {
+      renderWithRoot(
+        <Item qa="Item" actions={actions}>
+          Label
+        </Item>,
+      );
+
+      const item = screen.getByTestId('Item');
+
+      // Every item renders these mods; the feature adds no attribute to an
+      // item that does not ask for it.
+      expect(item).not.toHaveAttribute('data-actions-below');
+      expect(item).not.toHaveAttribute('data-has-pinned-actions');
+      expect(
+        item.querySelector('[data-element="PinnedActions"]'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('should move the actions below on request', () => {
+      renderWithRoot(
+        <Item qa="Item" actions={actions} actionsPlacement="below">
+          Label
+        </Item>,
+      );
+
+      expect(screen.getByTestId('Item')).toHaveAttribute('data-actions-below');
+    });
+
+    it('should keep auto-hidden actions at the end', () => {
+      // Hidden, a run below would leave an empty row behind.
+      renderWithRoot(
+        <Item
+          qa="Item"
+          autoHideActions
+          actions={actions}
+          actionsPlacement="below"
+        >
+          Label
+        </Item>,
+      );
+
+      expect(screen.getByTestId('Item')).not.toHaveAttribute(
+        'data-actions-below',
+      );
+    });
+
+    it('should render pinned actions in a zone of their own after the run', () => {
+      renderWithRoot(
+        <Item qa="Item" actions={actions} pinnedActions={<Item.CloseAction />}>
+          Label
+        </Item>,
+      );
+
+      const item = screen.getByTestId('Item');
+      const zone = item.querySelector('[data-element="PinnedActions"]');
+
+      expect(item).toHaveAttribute('data-has-pinned-actions');
+      expect(item).toHaveAttribute('data-has-end-content');
+      // Last in reading and tab order: the message, its actions, then close.
+      expect(item.lastElementChild).toBe(zone);
+      expect(zone).toContainElement(
+        screen.getByRole('button', { name: 'Close' }),
+      );
+    });
+  });
+
+  describe('<Item.CloseAction />', () => {
+    it('should be named Close by default', () => {
+      renderWithRoot(<Item.CloseAction />);
+
+      expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    });
+
+    it('should take its name from aria-label or tooltip', () => {
+      renderWithRoot(
+        <>
+          <Item.CloseAction aria-label="Remove filter" />
+          <Item.CloseAction tooltip="Hide banner" />
+        </>,
+      );
+
+      expect(
+        screen.getByRole('button', { name: 'Remove filter' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Hide banner' }),
+      ).toBeInTheDocument();
+    });
+
+    it('should keep its name when the tooltip names nothing', () => {
+      // A tooltip object without a title, or an empty tooltip, used to leave
+      // the icon-only button unnamed.
+      renderWithRoot(
+        <>
+          <Item.CloseAction qa="Object" tooltip={{ placement: 'bottom' }} />
+          <Item.CloseAction qa="Empty" tooltip="" />
+        </>,
+      );
+
+      expect(screen.getByTestId('Object')).toHaveAccessibleName('Close');
+      expect(screen.getByTestId('Empty')).toHaveAccessibleName('Close');
+    });
+
+    it('should call onPress', async () => {
+      const onPress = vi.fn();
+
+      renderWithRoot(<Item.CloseAction onPress={onPress} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 describe('wrapDescription', () => {
@@ -128,6 +245,129 @@ describe('wrapDescription', () => {
 
     expect(screen.getByTestId('Item')).not.toHaveAttribute(
       'data-wrap-description',
+    );
+  });
+});
+
+describe('hiddenActionsSpace', () => {
+  const actions = <Item.Action aria-label="Edit" />;
+
+  it.each([
+    {
+      name: '`preserve` keeps',
+      props: { hiddenActionsSpace: 'preserve' as const },
+      preserved: true,
+    },
+    {
+      name: 'the deprecated alias keeps',
+      props: { preserveActionsSpace: true },
+      preserved: true,
+    },
+    {
+      name: '`collapse` over the alias does not keep',
+      props: {
+        hiddenActionsSpace: 'collapse' as const,
+        preserveActionsSpace: true,
+      },
+      preserved: false,
+    },
+  ])('$name the hidden actions’ space', ({ props, preserved }) => {
+    renderWithRoot(
+      <Item qa="Item" autoHideActions actions={actions} {...props}>
+        Viewer
+      </Item>,
+    );
+
+    const item = screen.getByTestId('Item');
+
+    if (preserved) {
+      expect(item).toHaveAttribute('data-preserve-actions-space');
+    } else {
+      expect(item).not.toHaveAttribute('data-preserve-actions-space');
+    }
+  });
+
+  it.each([
+    {
+      name: 'take',
+      when: 'with a suffix and actions',
+      props: {},
+      replaces: true,
+    },
+    {
+      name: 'do not take',
+      when: 'without a suffix',
+      props: { suffix: undefined },
+      replaces: false,
+    },
+    {
+      name: 'do not take',
+      when: 'without autoHideActions',
+      props: { autoHideActions: false },
+      replaces: false,
+    },
+  ])('the actions $name the suffix’s place $when', ({ props, replaces }) => {
+    renderWithRoot(
+      <Item
+        qa="Item"
+        autoHideActions
+        hiddenActionsSpace="suffix"
+        suffix="INT"
+        actions={actions}
+        {...props}
+      >
+        Viewer
+      </Item>,
+    );
+
+    const item = screen.getByTestId('Item');
+
+    if (replaces) {
+      expect(item).toHaveAttribute('data-actions-replace-suffix');
+    } else {
+      expect(item).not.toHaveAttribute('data-actions-replace-suffix');
+    }
+  });
+
+  it('keeps an ItemButton’s actions in their run, even when asked for `suffix`', () => {
+    renderWithRoot(
+      <ItemButton
+        qa="Item"
+        autoHideActions
+        // A JS caller can still pass it: `ItemButton`'s type leaves it out.
+        {...({ hiddenActionsSpace: 'suffix' } as object)}
+        suffix="INT"
+        actions={actions}
+      >
+        Viewer
+      </ItemButton>,
+    );
+
+    expect(screen.getByTestId('Item')).not.toHaveAttribute(
+      'data-actions-replace-suffix',
+    );
+  });
+});
+
+describe('suffixPlacement', () => {
+  it('marks the placement only when there is a suffix', () => {
+    renderWithRoot(
+      <>
+        <Item qa="WithSuffix" suffix="Beta" suffixPlacement="after-label">
+          Revenue
+        </Item>
+        <Item qa="WithoutSuffix" suffixPlacement="after-label">
+          Revenue
+        </Item>
+      </>,
+    );
+
+    expect(screen.getByTestId('WithSuffix')).toHaveAttribute(
+      'data-suffix-placement',
+      'after-label',
+    );
+    expect(screen.getByTestId('WithoutSuffix')).not.toHaveAttribute(
+      'data-suffix-placement',
     );
   });
 });

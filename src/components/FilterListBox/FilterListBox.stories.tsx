@@ -709,6 +709,32 @@ WithHeaderAndFooter.args = {
   searchPlaceholder: 'Search languages...',
 };
 
+// A filled header and footer meet FilterListBox's own corners, which are
+// rounder than a list's: the footer sits in the inner list but closes the
+// outer box.
+export const HeaderAndFooterFill: StoryFn<CubeFilterListBoxProps<any>> = (
+  args,
+) => (
+  <FilterListBox
+    {...args}
+    width="30x"
+    header="Programming languages"
+    footer={`${languages.slice(0, 5).length} languages`}
+    headerStyles={{ fill: '#surface-2' }}
+    footerStyles={{ fill: '#surface-2' }}
+  >
+    {languages.slice(0, 5).map((language) => (
+      <FilterListBox.Item key={language.key}>
+        {language.label}
+      </FilterListBox.Item>
+    ))}
+  </FilterListBox>
+);
+HeaderAndFooterFill.args = {
+  label: 'Choose a language',
+  searchPlaceholder: 'Search languages...',
+};
+
 export const CheckableMultipleSelection: Story = {
   render: (args) => (
     <FilterListBox {...args} items={permissions}>

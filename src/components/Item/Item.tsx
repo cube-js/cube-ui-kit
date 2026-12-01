@@ -51,6 +51,7 @@ import {
 import { CubeHotKeysProps, HotKeys } from '../HotKeys/HotKeys';
 import { IconSwitch } from '../IconSwitch/IconSwitch';
 import { ItemAction } from '../ItemAction/ItemAction';
+import { ItemCloseAction } from '../ItemAction/ItemCloseAction';
 import { ItemBadge } from '../ItemBadge/ItemBadge';
 import {
   mergeTooltipFocusProps,
@@ -83,8 +84,12 @@ export type ItemMods = Mods<{
   'wrap-description'?: boolean;
   'has-actions'?: boolean;
   'has-actions-content'?: boolean;
+  'has-pinned-actions'?: boolean;
+  'actions-below'?: boolean;
   'auto-hide-actions'?: boolean;
   'preserve-actions-space'?: boolean;
+  'actions-replace-suffix'?: boolean;
+  'suffix-placement'?: string;
   checkmark?: boolean;
   disabled?: boolean;
   selected?: boolean;
@@ -125,10 +130,57 @@ export interface CubeItemProps extends BaseProps, ContainerStyleProps {
    */
   actions?: ReactNode | true;
   /**
+   * Where the `actions` run sits:
+   * - `end` - In a column at the end of the item, beside the label and description
+   * - `below` - In a row of its own below the label and description, aligned with the label
+   *
+   * Ignored with `autoHideActions` and inside a wrapper (`insideWrapper`).
+   * @default "end"
+   */
+  actionsPlacement?: 'end' | 'below';
+  /**
+   * When the `actions` run moves below the label and description, as
+   * `actionsPlacement="below"` does from JavaScript:
+   * - `true` - On `@mobile`, a viewport narrower than 920px
+   * - a string - Any state or condition, such as `'@media(w < 600px)'` or
+   *   `'@(panel, w < 480px)'`. A container condition needs that container
+   *   around the item.
+   *
+   * The switch is CSS only, so the item does not re-render. `pinnedActions`
+   * stay at the end either way. Ignored with `autoHideActions` and inside a
+   * wrapper (`insideWrapper`).
+   */
+  actionsBelowState?: boolean | string;
+  /**
+   * Controls that stay at the end of the item's first row even when the
+   * `actions` move below, such as `Item.CloseAction` or a menu trigger. In the
+   * `end` placement they follow the actions.
+   */
+  pinnedActions?: ReactNode;
+  /**
    * When true, actions are hidden by default and shown only on hover, focus, or focus-within.
-   * Uses opacity transition for visual hiding while maintaining layout space.
+   * `hiddenActionsSpace` decides how the row makes room for them.
    */
   autoHideActions?: boolean;
+  /**
+   * How auto-hidden actions get their space. Only applies when `autoHideActions` is true.
+   * - `collapse`: hidden actions take no width; shown, they narrow the label.
+   * - `preserve`: hidden actions keep their width; only their opacity changes.
+   * - `suffix`: hidden actions take no width; shown, they take the suffix's place
+   *   and the suffix fades out. The suffix slot also holds the `hotkeys` hint and a
+   *   loading icon in it; with the slot empty, it works as `collapse`. Plain `Item`
+   *   only: `ItemButton` does not support it.
+   * @default "collapse"
+   */
+  hiddenActionsSpace?: 'collapse' | 'preserve' | 'suffix';
+  /**
+   * Where the suffix sits.
+   * - `end`: at the end of the row, next to the actions; the label takes the free space.
+   * - `after-label`: right after the label, and the free space goes after the suffix.
+   *   When space runs short, the label still truncates first.
+   * @default "end"
+   */
+  suffixPlacement?: 'end' | 'after-label';
   /**
    * When true and insideWrapper is true, this controls the visibility of the actions.
    * @default false
@@ -144,7 +196,8 @@ export interface CubeItemProps extends BaseProps, ContainerStyleProps {
   skipActionsWidthTransition?: boolean;
   /**
    * When true, preserves the actions width when hidden (only changes opacity).
-   * Only applies when autoHideActions is true.
+   * Only applies when autoHideActions is true. `hiddenActionsSpace` wins when both are set.
+   * @deprecated Use `hiddenActionsSpace="preserve"`.
    * @default false
    */
   preserveActionsSpace?: boolean;
@@ -297,6 +350,15 @@ export interface CubeItemProps extends BaseProps, ContainerStyleProps {
   variant?: ItemVariant;
 }
 
+/**
+ * The props that lay the actions out in the item's own grid. A wrapper whose
+ * item is a button with its actions run beside it (`ItemButton`, a tab, a
+ * picker trigger) omits them: the run can't move below, and a pinned zone
+ * inside the button would nest buttons.
+ */
+export type ItemGridActionsProps =
+  'actionsPlacement' | 'actionsBelowState' | 'pinnedActions';
+
 const DEFAULT_ICON_STYLES: Styles = {
   $: '>',
   display: 'grid',
@@ -310,6 +372,23 @@ const DEFAULT_ICON_STYLES: Styles = {
     'checkmark & !selected': 0,
     'checkmark & !selected & hovered': 0.4,
   },
+};
+
+// Shared by the two action zones, `Actions` and `PinnedActions`: a row of
+// action buttons as tall as the item's own slot, its buttons centered in it.
+const ACTIONS_ZONE_STYLES: Styles = {
+  $: '>',
+  display: 'flex',
+  gap: '$item-gap',
+  placeItems: 'center',
+  placeSelf: 'stretch',
+  boxSizing: 'border-box',
+  height: 'min ($size - 2bw)',
+
+  // Size for the action buttons
+  '$action-size': 'min(max((2x + 2bw), ($size - 1x - 2bw)), (3x - 2bw))',
+  // Side padding for the button
+  '$side-padding': '(($size - $action-size - 2bw) / 2)',
 };
 
 const ACTIONS_EVENT_HANDLERS = {
@@ -340,6 +419,21 @@ const ItemElement = tasty({
     // A plain Item's auto-hidden actions while they are hidden.
     '@actions-collapsed':
       'auto-hide-actions & !preserve-actions-space & !inside-wrapper & !@interacted',
+    // The `actions` run on a row of its own below the label and description
+    // (only when there is a run: pinned controls alone never move).
+    // `actionsBelowState` widens it with a condition of the caller's, which can
+    // be a container query: so only sub-elements read it (an item inside its
+    // own container sees that container only from them), and every map that
+    // reads it keeps its base value as a `_` floor or emits nothing by default.
+    '@actions-below': 'has-actions-content & actions-below',
+    // Shown auto-hidden actions that take the suffix's place
+    // (`hiddenActionsSpace="suffix"`). Hidden, they collapse as above. Never
+    // with `@actions-below`, which auto-hidden actions don't take.
+    '@actions-in-suffix': 'actions-replace-suffix & @interacted',
+    // An `after-label` suffix on the label's line, above an inline description
+    // that runs under both (see `gridTemplate`).
+    '@suffix-on-label-line':
+      'suffix-placement=after-label & description=inline & has-label',
 
     display: 'inline-grid',
     flow: 'column dense',
@@ -347,14 +441,36 @@ const ItemElement = tasty({
     outline: 0,
     placeItems: 'stretch',
     placeContent: 'stretch',
+    // `pinned` is the last column: the `PinnedActions` zone keeps it when the
+    // `actions` run moves below. Empty, it is 0px wide.
     gridTemplate: {
-      '': '"icon prefix label suffix rightIcon actions" auto "icon prefix label suffix rightIcon actions" auto / max-content max-content 1sf max-content max-content max-content',
+      '': '"icon prefix label suffix rightIcon actions pinned" auto "icon prefix label suffix rightIcon actions pinned" auto / max-content max-content $label-column $suffix-column max-content max-content max-content',
       'description=inline':
-        '"icon prefix description suffix rightIcon actions" auto / max-content max-content 1sf max-content max-content max-content',
+        '"icon prefix description suffix rightIcon actions pinned" auto / max-content max-content $label-column $suffix-column max-content max-content max-content',
       'description=inline & has-label':
-        '"icon prefix label suffix rightIcon actions" auto "icon prefix description suffix rightIcon actions" auto / max-content max-content 1sf max-content max-content max-content',
+        '"icon prefix label suffix rightIcon actions pinned" auto "icon prefix description suffix rightIcon actions pinned" auto / max-content max-content $label-column $suffix-column max-content max-content max-content',
+      // An `after-label` suffix stays on the label's line, and the description
+      // runs under both: in the label's column alone, a longer description
+      // would widen that column and push the suffix away from the label.
+      '@suffix-on-label-line':
+        '"icon prefix label suffix rightIcon actions pinned" auto "icon prefix description description rightIcon actions pinned" auto / max-content max-content $label-column $suffix-column max-content max-content max-content',
       'description=block':
-        '"icon prefix label suffix rightIcon actions" auto "description description description description description description" auto / max-content max-content 1sf max-content max-content max-content',
+        '"icon prefix label suffix rightIcon actions pinned" auto "description description description description description description description" auto / max-content max-content $label-column $suffix-column max-content max-content max-content',
+    },
+    // The label and suffix tracks. By default the label takes the free space,
+    // so the suffix sits at the end, next to the actions. An `after-label`
+    // suffix follows the label and the free space goes after it: the label
+    // track stops at its text but still gives way first when space runs short.
+    // The suffix track's floor is the suffix's own width (`Suffix.width`), not
+    // a `max-content` minimum: that would also take the full text of a
+    // description spanning the track, which then overflows a narrow row.
+    '$label-column': {
+      '': '1sf',
+      'suffix-placement=after-label': 'minmax(0, max-content)',
+    },
+    '$suffix-column': {
+      '': 'max-content',
+      'suffix-placement=after-label': '1fr',
     },
     // Prevent items from shrinking inside vertical flex layouts (Menu, ListBox, etc)
     flexShrink: {
@@ -456,8 +572,11 @@ const ItemElement = tasty({
     //
     // Set it at the call site for those:
     //   <Item styles={{ '$prefix-gap': '1x' }} prefix={<MemberIcon />}>
+    //
+    // An `after-label` suffix gets one by default: it sits right after the
+    // label's text, with no free space between them to keep them apart.
     '$prefix-gap': 0,
-    '$suffix-gap': 0,
+    '$suffix-gap': { '': 0, 'suffix-placement=after-label': '1x' },
 
     '$label-padding-left': {
       '': '$inline-padding',
@@ -467,8 +586,9 @@ const ItemElement = tasty({
       '': '$inline-padding',
       'has-end-content': '0',
       // Restore padding when actions are hidden AND no other visible end content
-      '@actions-collapsed & !has-suffix & !has-right-icon': '$inline-padding',
-      'inside-wrapper & !has-suffix & !has-right-icon & !preserve-actions-space & !actions-shown':
+      '@actions-collapsed & !has-suffix & !has-right-icon & !has-pinned-actions':
+        '$inline-padding',
+      'inside-wrapper & !has-suffix & !has-right-icon & !has-pinned-actions & !preserve-actions-space & !actions-shown':
         '$inline-padding',
     },
     '$label-padding-bottom': {
@@ -481,11 +601,24 @@ const ItemElement = tasty({
       'description=block': '($inline-padding - $inline-compensation + 1bw)',
       'description=block & !has-start-content': '$inline-padding',
     },
+    // The suffix's end padding. Dropped next to a right icon, and next to a
+    // sibling run, which already carries `$side-padding` on both sides: the
+    // suffix must not add the inline padding on top of it. Same restriction as
+    // the minimum width above: only while the run is shown or keeps its space,
+    // since a hidden run is 0px wide and the suffix keeps its own end padding
+    // then, as the label does (`$label-padding-right`).
+    '$suffix-padding-right': {
+      '': '$inline-padding',
+      'has-right-icon | (has-actions & inside-wrapper & (actions-shown | preserve-actions-space))': 0,
+    },
     '$description-padding-right': {
       '': '$inline-padding',
       'has-end-content': 0,
       'description=block': '($inline-padding - $inline-compensation + 1bw)',
       'description=block & !has-end-content': '$inline-padding',
+      // Under a suffix on the label's line, the description runs under the
+      // suffix to the row's end, so it ends where the suffix's text does.
+      '@suffix-on-label-line': '$suffix-padding-right',
     },
     '$description-padding-bottom': {
       '': 0,
@@ -522,6 +655,13 @@ const ItemElement = tasty({
       transition: 'padding',
       padding:
         '$block-padding $label-padding-right $label-padding-bottom $label-padding-left',
+      // The actions below leave the row's end free: take back the end padding
+      // they made the label drop, unless other end content still sits there.
+      '$label-padding-right': {
+        '': undefined,
+        '@actions-below & !has-suffix & !has-right-icon & !has-pinned-actions':
+          '$inline-padding',
+      },
     },
 
     Description: {
@@ -549,6 +689,15 @@ const ItemElement = tasty({
       textAlign: 'left',
       padding:
         '0 $description-padding-right $description-padding-bottom $description-padding-left',
+      // As on `Label`.
+      '$description-padding-right': {
+        '': undefined,
+        '@actions-below & !has-suffix & !has-right-icon & !has-pinned-actions':
+          '$inline-padding',
+      },
+      // Its end padding can change as actions show or hide; it moves with
+      // them, as the label's and the suffix's do.
+      transition: 'padding',
     },
 
     Prefix: {
@@ -575,40 +724,75 @@ const ItemElement = tasty({
       $: '>',
       display: 'grid',
       flow: 'column',
-      placeItems: 'center',
+      // On the label's line alone, the label's text sits at the line's end
+      // (its bottom padding goes to the description), so the suffix's does too.
+      placeItems: { '': 'center', '@suffix-on-label-line': 'end center' },
       placeContent: 'stretch',
       gridArea: 'suffix',
       zIndex: { '': undefined, '@native-row': 1 },
-      pointerEvents: { '': undefined, '@native-row': 'none' },
-      // Mirror of `Prefix`: the leading value is `$suffix-gap`.
-      padding: {
-        '': '0 $inline-padding 0 $suffix-gap',
-        // The TRAILING padding only. Same reason — and the same restriction —
-        // as the minimum width above: a sibling run already carries
-        // `$side-padding` on both sides, so the suffix must not add the inline
-        // padding on top of it, exactly as it does not next to a right icon.
-        // Only while the run is shown or keeps its space: a hidden run is 0px
-        // wide, so the suffix keeps its own end padding then, as the label
-        // does (`$label-padding-right`).
-        'has-right-icon | (has-actions & inside-wrapper & (actions-shown | preserve-actions-space))':
-          '$suffix-gap left',
+      // A suffix faded out under the actions that took its place no longer
+      // responds either: the pointer there reaches the row.
+      pointerEvents: {
+        '': undefined,
+        '@native-row': 'none',
+        '@actions-in-suffix': 'none',
       },
+      // Mirror of `Prefix`: the leading value is `$suffix-gap`, the trailing
+      // one `$suffix-padding-right`.
+      padding: '0 $suffix-padding-right 0 $suffix-gap',
+      // An `after-label` suffix starts its track, right after the label, and
+      // the rest of the track is the row's free space.
+      placeSelf: {
+        '': undefined,
+        'suffix-placement=after-label': 'stretch start',
+      },
+      // The floor of an `after-label` suffix's track (`$suffix-column`): the
+      // label gives way first, never the suffix.
+      width: {
+        '': undefined,
+        'suffix-placement=after-label': 'min max-content',
+      },
+      // Shown actions that take the suffix's place cover it, so it fades out
+      // as they fade in.
+      opacity: { '': undefined, '@actions-in-suffix': 0 },
       // The run's reserved width animates as it appears; so does this.
-      transition: 'padding',
+      transition: 'padding, opacity',
     },
 
-    Actions: {
-      $: '>',
-      gridArea: 'actions',
+    Actions: mergeStyles(ACTIONS_ZONE_STYLES, {
       zIndex: { '': undefined, '@native-row': 1 },
       pointerEvents: { '': undefined, '@native-row': 'none' },
-      display: 'flex',
-      gap: '$item-gap',
-      placeItems: 'center',
-      placeContent: 'end',
-      placeSelf: 'stretch',
+      gridArea: {
+        _: 'actions',
+        // Actions that take the suffix's place live in its cell, at its end,
+        // where the row's end content sits. Hidden ones stay there too:
+        // collapsed and clipped (`@actions-collapsed`), they take no width and
+        // no hit area, and hiding them never sends them back to a column of
+        // their own, which would narrow the label for the length of their
+        // width transition.
+        'actions-replace-suffix': 'suffix',
+        // Below, the run takes a row of its own under every other slot, from
+        // the label's column (the description's, when that spans the row) to
+        // the end.
+        '@actions-below': '3 / 3 / auto / -1',
+        '@actions-below & description=block': '3 / 1 / auto / -1',
+      },
+      placeSelf: { '': 'stretch', 'actions-replace-suffix': 'stretch end' },
+      // Below, the run starts where the text does and wraps onto more lines.
+      placeContent: { _: 'end', '@actions-below': 'center start' },
+      flow: { '': undefined, '@actions-below': 'row wrap' },
+      height: {
+        _: 'min ($size - 2bw)',
+        // Below, the row hugs its buttons: a slot-tall row would center them
+        // in space above that pushes them away from the text they belong to.
+        // The item's rhythm comes back as padding below (see `padding`).
+        '@actions-below': 'min 0',
+        // Actions in the suffix's cell on the label's line alone take that
+        // line's height: a row's would stretch the line, and the row, taller.
+        'actions-replace-suffix & @suffix-on-label-line': 'auto',
+      },
       padding: {
-        '': '0 $side-padding',
+        _: '0 $side-padding',
         // Inside a wrapper this column is a PLACEHOLDER: the run itself is a
         // sibling that carries its own side padding, and `--actions-width`
         // already includes it. Repeating it here is at best a no-op — the column
@@ -619,6 +803,13 @@ const ItemElement = tasty({
         // Hidden auto-hide actions collapse to zero width, as documented: the
         // label already restores its own end padding (`$label-padding-right`).
         '@actions-collapsed': 0,
+        // Lined up with the text above: the label's start, or the start of a
+        // description that spans the row. Twice the block padding below, as a
+        // button has no line spacing to lend the bottom edge.
+        '@actions-below':
+          '0 $inline-padding (2 * $block-padding) $label-padding-left',
+        '@actions-below & description=block':
+          '0 $inline-padding (2 * $block-padding) $description-padding-left',
       },
       // A hidden action is invisible but would still spill over the label
       // and catch a tap there (a touch screen has no hover to reveal it first).
@@ -628,8 +819,6 @@ const ItemElement = tasty({
         '': undefined,
         '@actions-collapsed': 'clip',
       },
-      boxSizing: 'border-box',
-      height: 'min ($size - 2bw)',
       width: {
         '': 'fixed ($actions-width, 0px)',
         'has-actions-content & !auto-hide-actions':
@@ -654,12 +843,31 @@ const ItemElement = tasty({
           'opacity $transition ease-out, padding $transition ease-out',
       },
       interpolateSize: 'allow-keywords',
+    }),
 
-      // Size for the action buttons
-      '$action-size': 'min(max((2x + 2bw), ($size - 1x - 2bw)), (3x - 2bw))',
-      // Side padding for the button
-      '$side-padding': '(($size - $action-size - 2bw) / 2)',
-    },
+    // Controls that keep the row's end when the `actions` run moves below.
+    // Menu rows, the only native rows, take none (see `MenuItem`), so unlike
+    // `Actions` it has no native-row handling.
+    PinnedActions: mergeStyles(ACTIONS_ZONE_STYLES, {
+      gridArea: 'pinned',
+      placeContent: 'end',
+      // With the actions below, the text can run to several lines: the zone
+      // keeps the top corner, its controls on the label's first line, rather
+      // than centering on the whole text.
+      placeSelf: { _: 'stretch', '@actions-below': 'start stretch' },
+      height: { _: 'min ($size - 2bw)', '@actions-below': 'min 0' },
+      // Next to a run at the end, the run's own end padding already separates
+      // the two, so this one drops its start padding.
+      padding: {
+        _: '0 $side-padding',
+        'has-actions-content': '$side-padding right',
+        '@actions-collapsed': '0 $side-padding',
+        // Actions that take the suffix's place are never at the end, shown or
+        // hidden: keeping both paddings keeps the row still as they show.
+        'actions-replace-suffix': '0 $side-padding',
+        '@actions-below': '$block-padding top, $side-padding left right',
+      },
+    }),
   },
   variants: {
     ...ITEM_VARIANTS,
@@ -966,8 +1174,13 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
     loadingSlot = 'auto',
     isLoading = false,
     actions,
+    actionsPlacement = 'end',
+    actionsBelowState,
+    pinnedActions,
     autoHideActions = false,
+    hiddenActionsSpace,
     preserveActionsSpace = false,
+    suffixPlacement = 'end',
     disableActionsFocus = false,
     shape,
     defaultTooltipPlacement = 'top',
@@ -1095,11 +1308,39 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
   // Register global hotkey if provided
   useHotkeyClick(hotkeys, finalIsDisabled, ref);
 
+  // The run moves below only from the grid: a wrapper's run is a sibling of
+  // the item, and auto-hidden actions would leave an empty row behind.
+  const canMoveActions = !insideWrapper && !autoHideActions;
+  // `true` moves the actions on `@mobile`. An item that never moves them keeps
+  // the very styles it had, so its CSS is unchanged.
+  const actionsBelowCondition = canMoveActions
+    ? actionsBelowState === true
+      ? '@mobile'
+      : actionsBelowState || undefined
+    : undefined;
+  const finalStyles = actionsBelowCondition
+    ? {
+        // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the public `actionsBelowState` condition, which the item's own maps read as `@actions-below`
+        '@actions-below': `has-actions-content & (actions-below | (${actionsBelowCondition}))`,
+        // oxlint-disable-next-line tasty/no-style-spread -- forwards the caller's public `styles` after the condition, so they still win
+        ...styles,
+      }
+    : styles;
+
+  // `preserveActionsSpace` is the deprecated spelling of `"preserve"`.
+  const finalHiddenActionsSpace =
+    hiddenActionsSpace ?? (preserveActionsSpace ? 'preserve' : 'collapse');
+
   const finalMods: ItemMods = {
     ...baseMods,
     'has-icon': iconSlot.hasSlot,
     'has-start-content': !!(iconSlot.hasSlot || finalPrefix),
-    'has-end-content': !!(rightIconSlot.hasSlot || finalSuffix || actions),
+    'has-end-content': !!(
+      rightIconSlot.hasSlot ||
+      finalSuffix ||
+      actions ||
+      pinnedActions
+    ),
     'has-right-icon': rightIconSlot.hasSlot,
     'has-label': hasLabel,
     'has-prefix': !!finalPrefix,
@@ -1110,9 +1351,20 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
       (wrapDescription ?? (type === 'card' || type === 'header')),
     'has-actions': !!actions,
     'has-actions-content': !!(actions && actions !== true),
+    'has-pinned-actions': !!pinnedActions,
+    'actions-below': canMoveActions && actionsPlacement === 'below',
     'menu-native-row': !!nativeMenuItemProps,
     'auto-hide-actions': autoHideActions === true,
-    'preserve-actions-space': preserveActionsSpace === true,
+    'preserve-actions-space': finalHiddenActionsSpace === 'preserve',
+    // Only on the in-grid path: a wrapper's actions are a sibling run at the
+    // row's end, which cannot move into the suffix's cell.
+    'actions-replace-suffix':
+      autoHideActions === true &&
+      finalHiddenActionsSpace === 'suffix' &&
+      !!finalSuffix &&
+      !!(actions && actions !== true) &&
+      !insideWrapper,
+    'suffix-placement': finalSuffix ? suffixPlacement : undefined,
     'inside-wrapper': insideWrapper,
     'actions-shown': showActions && insideWrapper,
     'skip-actions-width-transition':
@@ -1213,7 +1465,7 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
         // `aria-selected` is not a valid state and screen readers ignore it.
         aria-selected={rest['aria-pressed'] != null ? undefined : isSelected}
         mods={finalMods}
-        styles={styles}
+        styles={finalStyles}
         tokens={finalTokens}
         type={htmlType as any}
         {...mergeProps(
@@ -1409,6 +1661,18 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
             ) : null}
           </div>
         )}
+        {pinnedActions ? (
+          <div data-element="PinnedActions" {...ACTIONS_EVENT_HANDLERS}>
+            <ItemActionProvider
+              type={type}
+              theme={theme}
+              disableActionsFocus={disableActionsFocus}
+              isDisabled={finalIsDisabled}
+            >
+              {pinnedActions}
+            </ItemActionProvider>
+          </div>
+        ) : null}
       </ItemElement>
     );
   };
@@ -1419,6 +1683,7 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
 const _Item = Object.assign(forwardRef<HTMLElement, CubeItemProps>(Item), {
   Action: ItemAction,
   Badge: ItemBadge,
+  CloseAction: ItemCloseAction,
 });
 
 /** @private Preserves Item layout around native menu targets. */

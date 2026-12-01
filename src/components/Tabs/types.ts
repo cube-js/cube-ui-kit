@@ -1,7 +1,7 @@
 import type { OuterStyleProps, Styles } from '@tenphi/tasty';
 import type { ReactNode } from 'react';
 import type { ComponentBaseProps } from '../../utils/component-base-props';
-import type { CubeItemProps } from '../Item/Item';
+import type { CubeItemProps, ItemGridActionsProps } from '../Item/Item';
 import type { CubeItemActionProps } from '../ItemAction/ItemAction';
 import type { CubeMenuProps } from '../Menu';
 
@@ -88,9 +88,11 @@ type OmittedItemProps =
   | 'htmlType' // Tab is always a button
   | 'isSelected' // Handled internally by state
   | 'preserveActionsSpace' // Set internally in TabButton
+  | 'hiddenActionsSpace' // Set internally in TabButton
   | 'disableActionsFocus' // Not used in Tab
   | 'actions' // Tab has its own actions definition
   | 'autoHideActions' // Tab has its own autoHideActions
+  | ItemGridActionsProps // A tab's actions run is a sibling of the tab button
   | 'insideWrapper' // Internal Item wrapper prop
   | 'showActions' // Internal Item wrapper prop
   | 'skipActionsWidthTransition'; // Internal Item wrapper prop

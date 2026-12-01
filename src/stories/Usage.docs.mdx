@@ -435,7 +435,7 @@ Use `className` and inline `style` when a third-party integration needs to attac
 
 The package's `tasty.config.ts` lists the other components as `protectedComponents`, and `tasty/no-protected-restyle` from `@tenphi/eslint-plugin-tasty` 1.12.0 or newer reports a restyle of one in your code:
 
-- instance `styles`, and `*Styles` props such as `inputStyles` or `triggerStyles`. A field's (`Select`, `ComboBox`, `Picker`, `FilterPicker`, `ListBox`, …) popover, overlay, list box, list and label can only be sized from outside, so `popoverStyles`, `overlayStyles`, `listBoxStyles` and `labelStyles` keep `width`, `height` and the other sizing props, and `listStyles` also keeps `margin` and the other placing ones. Its `headerStyles` and `footerStyles` hold content you supply, so they keep a container's layout props, listed below. Like root `styles`, such a prop passes only as an inline object whose every key is allowed, or a conditional between such objects (a branch may also be `undefined`), with `@tenphi/eslint-plugin-tasty` 1.20.0 or newer;
+- instance `styles`, and `*Styles` props such as `inputStyles` or `triggerStyles`. A field's (`Select`, `ComboBox`, `Picker`, `FilterPicker`, `ListBox`, …) popover, overlay, list box, list and label can only be sized from outside, so `popoverStyles`, `overlayStyles`, `listBoxStyles` and `labelStyles` keep `width`, `height` and the other sizing props, and `listStyles` also keeps `margin` and the other placing ones. Its `headerStyles` and `footerStyles`, like a `Menu`'s, hold content you supply and draw no fill of their own, so they keep a container's layout props, listed below, and `fill`. Like root `styles`, such a prop passes only as an inline object whose every key is allowed, or a conditional between such objects (a branch may also be `undefined`), with `@tenphi/eslint-plugin-tasty` 1.20.0 or newer;
 - style props other than the ones that place or size the component (`width`, `height`, `gridArea`, `margin`, `inset`, …). Containers (`Card`, `Panel`, `ResizablePanel`, `Content`, `Header`, `Footer`, `Alert`, `Result`, `Skeleton`, and `Layout` and `GridLayout` with their sub-components) also keep the ones that lay out their content: `display`, `padding`, `gap`, `flow`, `place*`, `align*`, `justify*`, `grid*`, `overflow`, `scrollbar`, `textAlign`, and `container` for container queries. A container that draws no fill and no border of its own (`Layout`, `GridLayout`, `Panel`, `ResizablePanel`, `Content`, `Header` and `Footer`) also keeps `fill` and `border`. `Layout`'s sections (`Layout.Content`, `Header`, `Footer`, `Toolbar`, `Block`, `Flex`, `Grid`, `Center` and `Container`) and `Skeleton` keep `fill`, but not `border`: the border that separates stacked sections, or underlines a skeleton's top bar, is UI Kit's. `Placeholder` keeps `radius`, the shape of what it stands in for. Root `styles` that sets only allowed props passes too;
 - `tasty()` wrappers that restyle a protected component, and wrappers of those wrappers.
 
@@ -553,7 +553,7 @@ It follows the system preference alone, with no attribute opt-in.
 
 ### Mobile
 
-`<Root>` also registers `@mobile`, a viewport narrower than 920px (`@media(w < 920px)`), the width below which the desktop layout stops fitting. `<Button collapseState>` collapses there. Use it for the same breakpoint in your own styles:
+`<Root>` also registers `@mobile`, a viewport narrower than 920px (`@media(w < 920px)`), the width below which the desktop layout stops fitting. `<Button collapseState>` collapses there, and an `Item`'s `actionsBelowState` (on by default in `Banner`) moves its actions below the text there. Use it for the same breakpoint in your own styles:
 
 ```tsx
 const Toolbar = tasty({
@@ -567,7 +567,7 @@ An app that defines `@mobile` itself in `configure({ states })` replaces this on
 
 ### Query Containers
 
-A container query, `@(name, w < 600px)` in a style map or a `Button`'s `collapseState`, reads the nearest ancestor with that name. These UI Kit components are named `inline-size` query containers:
+A container query, `@(name, w < 600px)` in a style map, a `Button`'s `collapseState` or an `Item`'s `actionsBelowState`, reads the nearest ancestor with that name. These UI Kit components are named `inline-size` query containers:
 
 | Name | Component |
 | --- | --- |

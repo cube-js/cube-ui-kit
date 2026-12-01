@@ -216,6 +216,10 @@ function MenuItemContent<T>(
     ping: _ping,
     referrerPolicy: _referrerPolicy,
     hrefLang: _hrefLang,
+    // A control pinned inside the `menuitem` is one no key reaches, so a menu
+    // item takes none. Its type rejects them too; this covers JavaScript
+    // callers.
+    pinnedActions: _pinnedActions,
     ...filteredItemProps
   } = filterCollectionItemProps(itemProps);
 

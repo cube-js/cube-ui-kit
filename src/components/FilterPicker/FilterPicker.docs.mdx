@@ -93,7 +93,7 @@ Choose a different component when the interaction has another shape:
 - **`actions`** `ReactNode` — Custom actions rendered inside the trigger, to the left of the built-in clear button and dropdown caret
 - **`onOpenChange`** `(isOpen: boolean) => void` — Callback called when the popover open state changes
 - **`treeData`** `CubeTreeNodeData[]` — Tree-shaped options. The popover shows a `Tree` in place of the list, and `items` and `children` are not used. Tree mode is multiple selection with checkboxes, and the value is every fully checked key, parents included. With `selectionMode="single"`, the tree has no checkboxes and the value is one leaf
-- **`treeItemProps`** `CubeFilterPickerTreeItemProps | (node, state) => CubeFilterPickerTreeItemProps`, which is `TreeItemProps` without `actions`, `autoHideActions` and `preserveActionsSpace` — Tree mode only: `Item` props for each row, as `Tree`'s `itemProps` takes them, such as a `prefix` icon or `suffix` marks. A function gets the node and its state. Rows hold nothing focusable, since the search keeps focus; a screen reader names the active row by its title, so marks are visual
+- **`treeItemProps`** `CubeFilterPickerTreeItemProps | (node, state) => CubeFilterPickerTreeItemProps`, which is `TreeItemProps` without `actions`, `autoHideActions`, `hiddenActionsSpace` and `preserveActionsSpace` — Tree mode only: `Item` props for each row, as `Tree`'s `itemProps` takes them, such as a `prefix` icon or `suffix` marks. A function gets the node and its state. Rows hold nothing focusable, since the search keeps focus; a screen reader names the active row by its title, so marks are visual
 - **`expandedKeys`** `string[]` — Expanded nodes in tree mode (controlled). A search expands nodes on its own and restores these when it clears
 - **`defaultExpandedKeys`** `string[]` — Initially expanded nodes in tree mode (uncontrolled), read once when the picker mounts
 - **`onExpand`** `(expandedKeys: string[]) => void` — Called when the user expands or collapses a node in tree mode, outside a search
@@ -170,7 +170,7 @@ Customizes section heading elements within the FilterListBox.
 
 #### headerStyles
 
-Customizes the header area when header prop is provided.
+Lays out the header and sets its fill, as FilterListBox's `headerStyles` does: a container's layout props, the sizing props and `fill`. The search row under a filled header takes the same fill.
 
 #### footerStyles
 

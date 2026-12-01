@@ -228,7 +228,9 @@ const RadioLabelElement = tasty({
  *   reads as one continuous control. Forwarding `shape` would have no effect.
  * - `htmlType`, `as`, `insideWrapper`, `showActions`,
  *   `skipActionsWidthTransition` — internal to `Item` / `ItemButton`.
- * - `actions`, `autoHideActions`, `preserveActionsSpace`,
+ * - `suffixPlacement` — not offered yet: add it to `ITEM_PROPS` when a button
+ *   radio needs its suffix right after its label.
+ * - `actions`, `autoHideActions`, `hiddenActionsSpace`, `preserveActionsSpace`,
  *   `disableActionsFocus` — a button radio renders as a `<label>`, and a click
  *   anywhere inside a label activates its control, so nested action buttons
  *   would select the radio (and nested interactive content is invalid inside a

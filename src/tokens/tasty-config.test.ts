@@ -88,7 +88,7 @@ const COPY_BUTTON = `import { Button, tasty } from '@cube-dev/ui-kit';
 export const CopyButton = tasty(Button, { type: 'clear' });
 `;
 
-const CONSUMER = `import { Alert, AlertDialog, Button, ButtonGroup, Card, CloseIcon, ColorSwatch, ComboBox, GridLayout, GridProvider, ItemButton, Layout, ListBox, Panel, Placeholder, ResizablePanel, Result, Root, Skeleton, Space, tasty, Text, TextArea } from '@cube-dev/ui-kit';
+const CONSUMER = `import { Alert, AlertDialog, Button, ButtonGroup, Card, CloseIcon, ColorSwatch, ComboBox, GridLayout, GridProvider, ItemButton, Layout, ListBox, Menu, Panel, Placeholder, ResizablePanel, Result, Root, Skeleton, Space, tasty, Text, TextArea } from '@cube-dev/ui-kit';
 
 import { CopyButton } from './CopyButton';
 
@@ -112,8 +112,13 @@ export function Consumer() {
       <ComboBox overlayStyles={{ width: '40x', fill: '#dark' }} />
       <ComboBox triggerStyles={{ width: '100%' }} />
       <ListBox listStyles={{ margin: '.5x', height: 'max 30x' }} labelStyles={{ height: '2.5x' }} />
-      <ListBox headerStyles={{ padding: '.5x', gap: '1x' }} footerStyles={{ flow: 'column', padding: '.5x' }} />
+      <ListBox headerStyles={{ padding: '.5x', gap: '1x', fill: '#surface-2' }} footerStyles={{ flow: 'column', padding: '.5x' }} />
       <ListBox headerStyles={{ border: 'none' }} />
+      <Menu headerStyles={{ display: 'block', padding: '1x 1.5x', fill: '#surface-2', height: 'auto' }} footerStyles={{ gap: '1x', fill: '#surface-2' }} />
+      <Menu headerStyles={{ whiteSpace: 'normal' }} />
+      <Menu headerStyles={{ border: 'none' }} />
+      <Menu itemStyles={{ padding: '2x' }} />
+      <Menu fill="#danger" />
       <ColorSwatch color="#ff0000" />
       <TextArea resize="vertical" />
       <Button.Group direction="vertical" gap="1x" flow="row" />
@@ -363,8 +368,9 @@ describe('tasty.config.ts', () => {
   // a component that doesn't own it (`<Button filter>`) is reported. A
   // sub-component counts as its export (`Button.Split`) unless the config
   // names it (`Button.Group`). A field's popover, list and label take sizes,
-  // and its header and footer a container's layout, while its trigger and a
-  // look on any of them are reported.
+  // and its header and footer, like a menu's, a container's layout and a
+  // fill, while its trigger, a menu's items and any other look on them are
+  // reported.
   it('protects components for a consumer that extends it', () => {
     const reported = lintConsumer(['no-protected-restyle'], {
       'CopyButton.tsx': COPY_BUTTON,
@@ -382,6 +388,10 @@ describe('tasty.config.ts', () => {
         "<ComboBox overlayStyles={{ width: '40x', fill: '#dark' }} />",
         "<ComboBox triggerStyles={{ width: '100%' }} />",
         "<ListBox headerStyles={{ border: 'none' }} />",
+        "<Menu headerStyles={{ whiteSpace: 'normal' }} />",
+        "<Menu headerStyles={{ border: 'none' }} />",
+        "<Menu itemStyles={{ padding: '2x' }} />",
+        '<Menu fill="#danger" />',
         "<CopyButton styles={{ fill: '#danger' }} />",
         '<ComboBox fill="#danger" />',
         '<Button filter="grayscale(1)" />',

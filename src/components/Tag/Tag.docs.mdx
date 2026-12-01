@@ -39,6 +39,7 @@ Tags are compact, inline elements used to label, categorize, or organize items. 
 - **`rightIcon`** `ReactNode` — Icon displayed after the content
 - **`prefix`** `ReactNode` — Content rendered before the label
 - **`suffix`** `ReactNode` — Content rendered after the label
+- **`suffixPlacement`** `'end' | 'after-label'` (default: `end`) — Where the suffix sits: at the end of the row, or right after the label with the free space after it. See `Item`
 - **`description`** `ReactNode` — Secondary text below the main content
 - **`tooltip`** `string | boolean | object` (default: `true`) — Tooltip configuration: string for text, `true` for auto overflow tooltips, or object for advanced config
 - **`hotkeys`** `string` — Keyboard shortcut displayed and triggered
@@ -46,7 +47,8 @@ Tags are compact, inline elements used to label, categorize, or organize items. 
 - **`isLoading`** `boolean` (default: `false`) — Show loading state, replacing an icon slot with a spinner
 - **`actions`** `ReactNode` — Inline action buttons displayed on the right side
 - **`autoHideActions`** `boolean` (default: `false`) — When true, actions are hidden by default and shown on hover or focus
-- **`preserveActionsSpace`** `boolean` (default: `false`) — Preserve the actions width when hidden (only changes opacity, not layout)
+- **`hiddenActionsSpace`** `'collapse' | 'preserve' | 'suffix'` (default: `collapse`) — How auto-hidden actions get their space: no width while hidden, their width kept while hidden, or the suffix's place when shown. See `Item`
+- **`preserveActionsSpace`** `boolean` (default: `false`) — **Deprecated:** use `hiddenActionsSpace="preserve"`. Preserve the actions width when hidden (only changes opacity, not layout)
 - **`disableActionsFocus`** `boolean` (default: `false`) — Disable focus on action buttons by setting tabIndex to -1
 - **`level`** `1 | 2 | 3 | 4 | 5 | 6` (default: `3`) — Heading level for the label element when type is "header" or "card"
 - **`highlight`** `string` — String to highlight within children text

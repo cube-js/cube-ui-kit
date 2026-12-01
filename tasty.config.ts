@@ -110,6 +110,14 @@ const containerStyleProps = [
   'direction',
 ];
 
+/**
+ * A field's or a menu's header and footer, which are one element, `Menu`'s.
+ * It holds content the consumer supplies, as a container does, and draws no
+ * fill of its own, so a fill behind that content is the consumer's too, as on
+ * a `Layout` section. Its border, which divides it from the list, is UI Kit's.
+ */
+const headerFooterStyleProps = [...containerStyleProps, 'fill'];
+
 export default {
   extends: '@tenphi/tasty',
 
@@ -132,7 +140,8 @@ export default {
    * whose `styles` are their API. Style props that place or size the root
    * stay allowed, and containers also keep the props that lay out their
    * content. A field's `*Styles` props for its popover, list, label, header
-   * and footer take what `allowedInnerStyleProps` lists for each. The first matching entry decides, so the last entry holds the
+   * and footer, and a menu's for its header and footer, take what
+   * `allowedInnerStyleProps` lists for each. The first matching entry decides, so the last entry holds the
    * rest. A sub-component such as `Layout.Content` counts as the export it
    * hangs off, unless an entry names its member path, which then decides
    * first. Our own source imports components by relative path, which never
@@ -152,8 +161,9 @@ export default {
     // outside: how wide they open and how tall they grow depends on the
     // options and the screen they sit in. A label row may need its height
     // pinned so the fields in a row line up. A header or footer holds content
-    // the consumer supplies, as a container does, so its layout and spacing
-    // are the consumer's. The trigger, input and options keep their look.
+    // the consumer supplies, so its layout, its spacing and its fill are the
+    // consumer's (`headerFooterStyleProps`). The trigger, input and options
+    // keep their look.
     {
       source: '@cube-dev/ui-kit',
       include: [
@@ -188,8 +198,20 @@ export default {
         listBoxStyles: ['dimension'],
         listStyles: ['position', 'dimension'],
         labelStyles: ['dimension'],
-        headerStyles: containerStyleProps,
-        footerStyles: containerStyleProps,
+        headerStyles: headerFooterStyleProps,
+        footerStyles: headerFooterStyleProps,
+      },
+    },
+    // A menu's header and footer are the fields' element, on the same terms:
+    // a menu's title or a card in `header` takes its layout, spacing and fill
+    // there. The list, items and sections keep their look.
+    {
+      source: '@cube-dev/ui-kit',
+      include: ['Menu'],
+      allowedStyleProps: ['position', 'dimension'],
+      allowedInnerStyleProps: {
+        headerStyles: headerFooterStyleProps,
+        footerStyles: headerFooterStyleProps,
       },
     },
     {

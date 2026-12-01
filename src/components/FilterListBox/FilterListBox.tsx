@@ -51,6 +51,7 @@ import {
 import {
   FilterListBoxWrapperElement,
   SearchInputElement,
+  searchRowStyles,
   SearchWrapperElement,
   StyledHeaderWithoutBorder,
 } from './styled';
@@ -1022,7 +1023,11 @@ export const FilterListBox = forwardRef(function FilterListBox<
   };
 
   const searchInput = (
-    <SearchWrapperElement mods={mods} data-size={size}>
+    <SearchWrapperElement
+      mods={mods}
+      data-size={size}
+      styles={searchRowStyles(header, headerStyles)}
+    >
       {isLoading && (
         <div data-element="Prefix">
           <div data-element="InputIcon">

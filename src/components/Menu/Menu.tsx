@@ -47,11 +47,23 @@ export interface CubeMenuProps<T>
     > {
   children?: ReactNode | CollectionChildren<T>;
   onAction?: (key: Key) => void;
-  // @deprecated
+  /**
+   * The menu's title, or other content above its items, such as a card about
+   * what the menu acts on. It sits outside the list, so it neither names nor
+   * describes the menu: name the menu too (a `MenuTrigger` does, otherwise
+   * `aria-label`), and point `aria-describedby` at content the user needs.
+   */
   header?: ReactNode;
+  /** Content below the items. */
   footer?: ReactNode;
   menuStyles?: Styles;
+  /**
+   * The header's layout, spacing and fill: a container's layout props, the
+   * sizing props and `fill`. Its border, radius, color and preset are the
+   * menu's.
+   */
   headerStyles?: Styles;
+  /** The footer's layout, spacing and fill, on the same terms as `headerStyles`. */
   footerStyles?: Styles;
   styles?: Styles;
   itemStyles?: Styles;
