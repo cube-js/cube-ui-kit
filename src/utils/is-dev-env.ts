@@ -31,15 +31,17 @@ function readNodeEnv(): string | undefined {
  * anyone debugging a built app can switch us back on.
  */
 function readDebugFlag(): boolean | undefined {
-  if (typeof window === 'undefined' || !window.localStorage) return undefined;
+  if (typeof window === 'undefined') return undefined;
 
   try {
-    const flag = window.localStorage.getItem('UIKIT_DEBUG')?.toLowerCase();
+    // The getter itself can throw `SecurityError` (a sandboxed iframe, blocked
+    // site data), so every touch of `localStorage` stays inside the `try`.
+    const flag = window.localStorage?.getItem('UIKIT_DEBUG')?.toLowerCase();
 
     if (flag === 'true') return true;
     if (flag === 'false') return false;
   } catch {
-    // localStorage might not be available (private browsing, etc.)
+    // Storage is blocked or unavailable: no explicit override.
   }
 
   return undefined;
