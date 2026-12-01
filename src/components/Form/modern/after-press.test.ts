@@ -1,3 +1,8 @@
+// @vitest-environment jsdom
+//
+// The press tracker listens on the document, so this spec needs one even under
+// `pnpm test:form-store`, which runs the other `modern/*.test.ts` in Node.
+
 import { afterPress, trackPresses } from './after-press';
 
 const pointer = (type: string, init: PointerEventInit = {}) =>

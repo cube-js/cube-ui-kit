@@ -66,7 +66,10 @@ interface FieldRecord<ErrorValue> {
   /** Counts user writes, so a submit can tell one that came after its payload. */
   userWrites: number;
   errors: readonly ErrorValue[];
-  /** Errors hidden while a delayed revalidation waits; they still count as shown. */
+  /**
+   * Errors cleared for a delayed revalidation; they still count as shown, like
+   * kept errors, until a run settles or the errors are cleared for good.
+   */
   errorsHidden?: boolean;
   status: FieldState['status'];
   validationRevision: number;
@@ -259,8 +262,10 @@ export function createFormStore<
     record.readsAll = false;
     record.validationRevision++;
     record.status = 'unvalidated';
-    record.errorsHidden = false;
-    if (!keepErrors) record.errors = EMPTY_ERRORS;
+    if (!keepErrors) {
+      record.errors = EMPTY_ERRORS;
+      record.errorsHidden = false;
+    }
     // Abort handlers are user code. Deliver them after the complete snapshot
     // publishes, so they cannot interleave writes with the command cancelling
     // them (or resurrect a token that command later overwrites).
@@ -327,8 +332,8 @@ export function createFormStore<
         // it settles.
         const delayed = revalidate && !!record.owner?.options.validationDelay;
         invalidate(record, revalidate && !delayed);
-        if (revalidate) void validateRecord(record, false);
         if (delayed && showsErrors) record.errorsHidden = true;
+        if (revalidate) void validateRecord(record, false);
       }
     }
   }
