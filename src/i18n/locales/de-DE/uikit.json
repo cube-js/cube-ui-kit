@@ -176,9 +176,7 @@
     "resizeBottomPanel": "Größe des unteren Panels ändern",
     "handleHintDrag": "Ziehen, um die Größe zu ändern",
     "handleHintClick": "Klicken zum Einklappen",
-    "handleHintDoubleClick": "Doppelklicken, um die Größe zurückzusetzen",
-    "handleHintTap": "Tippen zum Einklappen",
-    "handleHintDoubleTap": "Doppeltippen, um die Größe zurückzusetzen"
+    "handleHintDoubleClick": "Doppelklicken, um die Größe zurückzusetzen"
   },
   "tree": {
     "actions": "Aktionen",

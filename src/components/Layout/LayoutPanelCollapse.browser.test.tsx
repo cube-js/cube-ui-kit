@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { cdp, page } from 'vitest/browser';
 
+import { act, renderWithRoot, screen, waitFor } from '../../test';
 import {
-  act,
-  userEvent as pointerUserEvent,
-  renderWithRoot,
-  screen,
-  waitFor,
-} from '../../test';
+  nativePosition,
+  tapAt,
+  touchHold,
+  useTouchEmulation,
+} from '../../test/touch';
 
 import { Layout } from './index';
 
@@ -56,22 +56,6 @@ function CollapsibleLayout({
       </div>
     </>
   );
-}
-
-/** CDP coordinates include Vitest's iframe and its possible scale. */
-function nativePosition(x: number, y: number) {
-  const frame = window.frameElement as HTMLElement | null;
-  const bounds = frame?.getBoundingClientRect();
-  return {
-    x:
-      (bounds?.left ?? 0) +
-      (x + (frame?.clientLeft ?? 0)) *
-        (bounds && frame ? bounds.width / frame.offsetWidth : 1),
-    y:
-      (bounds?.top ?? 0) +
-      (y + (frame?.clientTop ?? 0)) *
-        (bounds && frame ? bounds.height / frame.offsetHeight : 1),
-  };
 }
 
 // Real input: the browser itself turns presses into clicks and double clicks.
@@ -315,33 +299,6 @@ describe('Layout.Panel isCollapsible', () => {
     await mouse('mouseReleased', start.x + 30, start.y);
   });
 
-  it('words the hint for touch', async () => {
-    renderWithRoot(<CollapsibleLayout />);
-    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
-
-    const separator = screen.getByRole('separator');
-    const { x, y } = handlePoint();
-    const pointer = pointerUserEvent.setup();
-
-    await act(async () => {
-      await pointer.pointer({
-        keys: '[TouchA>]',
-        target: separator,
-        coords: { clientX: x, clientY: y, pageX: x, pageY: y },
-      });
-    });
-
-    const hint = await screen.findByRole('tooltip', {}, { timeout: 1500 });
-    expect(hint).toHaveTextContent(
-      /Drag to resize\s*Tap to collapse\s*Double-tap to reset size/,
-    );
-
-    await act(async () => {
-      await pointer.pointer({ keys: '[/TouchA]', target: separator });
-    });
-    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
-  });
-
   it('leaves a panel without isCollapsible open at its minimum', async () => {
     const onOpenChange = vi.fn();
     const onSizeChange = vi.fn();
@@ -369,5 +326,30 @@ describe('Layout.Panel isCollapsible', () => {
     expect(panelWidth()).toBe(MIN_SIZE);
     expect(onSizeChange).toHaveBeenCalledExactlyOnceWith(MIN_SIZE);
     expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+});
+
+// Last in the file: Chromium keeps `hover: none` once touch emulation is off.
+describe('Layout.Panel isCollapsible under a finger', () => {
+  useTouchEmulation();
+
+  it('shows no hint, does not collapse on a held touch, and collapses on a tap', async () => {
+    const onOpenChange = vi.fn();
+
+    renderWithRoot(<CollapsibleLayout onOpenChange={onOpenChange} />);
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+
+    const point = handlePoint();
+
+    await touchHold(point, 800, () => {
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    });
+    // Chromium still clicks after a long hold: a held touch is no tap.
+    await wait(500);
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    await tapAt(point);
+    await waitFor(() => expect(screen.queryByTestId('panel')).toBeNull());
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
   });
 });

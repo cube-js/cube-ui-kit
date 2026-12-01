@@ -176,9 +176,7 @@
     "resizeBottomPanel": "Ridimensiona il pannello inferiore",
     "handleHintDrag": "Trascina per ridimensionare",
     "handleHintClick": "Fai clic per comprimere",
-    "handleHintDoubleClick": "Fai doppio clic per ripristinare le dimensioni",
-    "handleHintTap": "Tocca per comprimere",
-    "handleHintDoubleTap": "Tocca due volte per ripristinare le dimensioni"
+    "handleHintDoubleClick": "Fai doppio clic per ripristinare le dimensioni"
   },
   "tree": {
     "actions": "Azioni",

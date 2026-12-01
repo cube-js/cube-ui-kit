@@ -261,7 +261,7 @@ export interface CubeLayoutPanelProps
    * collapses it once the pointer comes within 24px of the Layout's edge.
    * The panel closes through `onOpenChange(false)` and opens again at the
    * size it had. A second click within 300ms resets the size instead, and a
-   * press held on the handle shows a hint with these gestures. Needs
+   * mouse press held on the handle shows a hint with these gestures. Needs
    * `isResizable`; a controlled panel needs `onOpenChange` and a control
    * that opens it again. Default: false
    */
@@ -482,11 +482,10 @@ function LayoutPanel(
   // panel slides out: its own size is already back to the one before the
   // drag, which would widen it as it goes.
   const [collapsedSize, setCollapsedSize] = useState<number | null>(null);
-  // A press resting on a collapsible panel's handle, and the hint it shows,
-  // worded for the pointer that pressed.
-  const [isHolding, setIsHolding] = useState(false);
+  // The pointer type of a press resting on a collapsible panel's handle, and
+  // the hint a mouse press shows.
+  const [holdingPointer, setHoldingPointer] = useState<string | null>(null);
   const [isHintShown, setIsHintShown] = useState(false);
-  const [isTouchHint, setIsTouchHint] = useState(false);
 
   // Open again, or kept open by its consumer: drawn at its own size. Updated
   // while rendering only here, where nothing else updates this state: React
@@ -607,7 +606,7 @@ function LayoutPanel(
 
       // A press that moves is a drag, and no longer shows the hint.
       if (press.travel > CLICK_TOLERANCE) {
-        setIsHolding(false);
+        setHoldingPointer(null);
         setIsHintShown(false);
       }
 
@@ -1015,19 +1014,21 @@ function LayoutPanel(
     return () => clearTimeout(timer);
   }, [isCollapsePending]);
 
-  // A press that rests on the handle shows the hint until it is released.
+  // A press that rests on the handle is held: its release is no click. A
+  // held mouse press shows the hint until it is released; a touch screen
+  // shows none, as its gestures are mouse ones and it has no hover to make a
+  // hint a habit.
   useEffect(() => {
-    if (!isHolding) return;
+    if (holdingPointer == null) return;
 
     const win =
       layoutRefs.panelContainerRef.current?.ownerDocument.defaultView ?? window;
     const timer = setTimeout(() => {
-      // Its release is no click.
       if (pressRef.current) pressRef.current.isHeld = true;
-      setIsHintShown(true);
+      if (holdingPointer === 'mouse') setIsHintShown(true);
     }, HOLD_DELAY);
     const release = () => {
-      setIsHolding(false);
+      setHoldingPointer(null);
       setIsHintShown(false);
     };
 
@@ -1039,7 +1040,7 @@ function LayoutPanel(
       win.removeEventListener('pointerup', release);
       win.removeEventListener('pointercancel', release);
     };
-  }, [isHolding, layoutRefs.panelContainerRef]);
+  }, [holdingPointer, layoutRefs.panelContainerRef]);
 
   const onHandlePointerDown = (e: PointerEvent<HTMLElement>) => {
     if (e.button !== 0) return;
@@ -1057,8 +1058,7 @@ function LayoutPanel(
     if (!isCollapsible) return;
 
     setIsCollapsePending(false);
-    setIsTouchHint(e.pointerType === 'touch' || e.pointerType === 'pen');
-    setIsHolding(true);
+    setHoldingPointer(e.pointerType);
   };
 
   // On a collapsible panel's handle a click collapses the panel, and a second
@@ -1087,12 +1087,8 @@ function LayoutPanel(
   const handleHint = isCollapsible
     ? [
         t('layout.handleHintDrag', 'Drag to resize'),
-        isTouchHint
-          ? t('layout.handleHintTap', 'Tap to collapse')
-          : t('layout.handleHintClick', 'Click to collapse'),
-        isTouchHint
-          ? t('layout.handleHintDoubleTap', 'Double-tap to reset size')
-          : t('layout.handleHintDoubleClick', 'Double-click to reset size'),
+        t('layout.handleHintClick', 'Click to collapse'),
+        t('layout.handleHintDoubleClick', 'Double-click to reset size'),
       ].join('\n')
     : undefined;
 

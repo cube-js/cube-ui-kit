@@ -176,9 +176,7 @@
     "resizeBottomPanel": "Đổi kích thước bảng điều khiển phía dưới",
     "handleHintDrag": "Kéo để đổi kích thước",
     "handleHintClick": "Nhấp để thu gọn",
-    "handleHintDoubleClick": "Nhấp đúp để đặt lại kích thước",
-    "handleHintTap": "Chạm để thu gọn",
-    "handleHintDoubleTap": "Chạm hai lần để đặt lại kích thước"
+    "handleHintDoubleClick": "Nhấp đúp để đặt lại kích thước"
   },
   "tree": {
     "actions": "Hành động",

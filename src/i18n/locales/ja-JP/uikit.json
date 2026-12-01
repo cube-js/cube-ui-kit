@@ -176,9 +176,7 @@
     "resizeBottomPanel": "下パネルのサイズを変更",
     "handleHintDrag": "ドラッグしてサイズを変更",
     "handleHintClick": "クリックして折りたたむ",
-    "handleHintDoubleClick": "ダブルクリックしてサイズをリセット",
-    "handleHintTap": "タップして折りたたむ",
-    "handleHintDoubleTap": "ダブルタップしてサイズをリセット"
+    "handleHintDoubleClick": "ダブルクリックしてサイズをリセット"
   },
   "tree": {
     "actions": "アクション",

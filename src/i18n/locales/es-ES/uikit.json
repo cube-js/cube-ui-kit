@@ -176,9 +176,7 @@
     "resizeBottomPanel": "Redimensionar el panel inferior",
     "handleHintDrag": "Arrastra para cambiar el tamaño",
     "handleHintClick": "Haz clic para contraer",
-    "handleHintDoubleClick": "Haz doble clic para restablecer el tamaño",
-    "handleHintTap": "Toca para contraer",
-    "handleHintDoubleTap": "Toca dos veces para restablecer el tamaño"
+    "handleHintDoubleClick": "Haz doble clic para restablecer el tamaño"
   },
   "tree": {
     "actions": "Acciones",

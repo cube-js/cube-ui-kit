@@ -176,9 +176,7 @@
     "resizeBottomPanel": "Ändra storlek på nedre panel",
     "handleHintDrag": "Dra för att ändra storlek",
     "handleHintClick": "Klicka för att fälla ihop",
-    "handleHintDoubleClick": "Dubbelklicka för att återställa storleken",
-    "handleHintTap": "Tryck för att fälla ihop",
-    "handleHintDoubleTap": "Dubbeltryck för att återställa storleken"
+    "handleHintDoubleClick": "Dubbelklicka för att återställa storleken"
   },
   "tree": {
     "actions": "Åtgärder",
