@@ -20,13 +20,27 @@ export interface CubeItemCloseActionProps extends Omit<
  */
 export function ItemCloseAction(props: CubeItemCloseActionProps) {
   const { t } = useI18n();
-  const { ref, tooltip, ...rest } = props;
+  const { ref, tooltip, 'aria-label': ariaLabel, ...rest } = props;
+
+  // An icon-only button always needs a name. A tooltip object without a
+  // string title, or an empty tooltip, names nothing, so the button names
+  // itself and the tooltip shows that name.
+  const tooltipTitle = typeof tooltip === 'string' ? tooltip : tooltip?.title;
+  const label =
+    ariaLabel ||
+    (typeof tooltipTitle === 'string' && tooltipTitle) ||
+    t('item.close', 'Close');
 
   return (
     <ItemAction
       ref={ref}
       icon={<CloseIcon />}
-      tooltip={tooltip ?? rest['aria-label'] ?? t('item.close', 'Close')}
+      aria-label={label}
+      tooltip={
+        typeof tooltip === 'object'
+          ? { ...tooltip, title: tooltip.title ?? label }
+          : tooltip || label
+      }
       {...rest}
     />
   );

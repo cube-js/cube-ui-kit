@@ -96,9 +96,18 @@ export interface CubeFilterPickerProps<T>
     // `tooltip` is declared below, for the trigger; the label's info badge is
     // `labelTooltip`. Of the item's style props, only the field layout ones
     // apply, through `FieldLayoutStyleProps`.
+    // The trigger is an `ItemButton`, which takes no actions placement or
+    // pinned actions.
     Omit<
       CubeItemProps,
-      'children' | 'size' | 'tooltip' | 'element' | keyof ContainerStyleProps
+      | 'children'
+      | 'size'
+      | 'tooltip'
+      | 'element'
+      | 'actionsPlacement'
+      | 'actionsBelowState'
+      | 'pinnedActions'
+      | keyof ContainerStyleProps
     >,
     FieldLayoutStyleProps,
     FieldBaseProps<

@@ -443,8 +443,11 @@ Use `actionsPlacement="below"` to put the actions in a row of their own below th
 To switch only when space is short, give `actionsBelowState` a condition instead. It works like `Button`'s `collapseState`: the item's CSS switches the layout, so the item does not re-render. `true` means `@mobile`; a string can be any state, media or container condition. A container condition needs that container around the item.
 
 ```jsx
-<Item actions={actions} actionsBelowState>                           {/* on @mobile */}
-<Item actions={actions} actionsBelowState="@(panel, w < 480px)">     {/* in a narrow panel */}
+{/* On @mobile */}
+<Item actions={actions} actionsBelowState />
+
+{/* In a narrow panel */}
+<Item actions={actions} actionsBelowState="@(panel, w < 480px)" />
 ```
 
 `Banner` moves its actions below on `@mobile` by default.

@@ -91,6 +91,9 @@ type OmittedItemProps =
   | 'disableActionsFocus' // Not used in Tab
   | 'actions' // Tab has its own actions definition
   | 'autoHideActions' // Tab has its own autoHideActions
+  | 'actionsPlacement' // A tab's actions run is a sibling of the tab button
+  | 'actionsBelowState'
+  | 'pinnedActions' // Would nest a button inside the tab button
   | 'insideWrapper' // Internal Item wrapper prop
   | 'showActions' // Internal Item wrapper prop
   | 'skipActionsWidthTransition'; // Internal Item wrapper prop

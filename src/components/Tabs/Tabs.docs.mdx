@@ -226,7 +226,7 @@ DOM order is always "bar then panels" — visual order is controlled internally 
 
 ### Tab
 
-Each `Tab` renders an [Item](/docs/content-item--docs) internally, so it inherits most Item props — `icon`, `rightIcon`, `prefix`, `suffix`, `tooltip`, `isLoading`, `loadingSlot`, and all Item style props (like `width`, `fill`, `padding`, etc.). Props that don't apply to tabs (`description`, `hotkeys`, `theme`, `shape`, `variant`, `highlight`, etc.) are omitted.
+Each `Tab` renders an [Item](/docs/content-item--docs) internally, so it inherits most Item props — `icon`, `rightIcon`, `prefix`, `suffix`, `tooltip`, `isLoading`, `loadingSlot`, and all Item style props (like `width`, `fill`, `padding`, etc.). Props that don't apply to tabs (`description`, `hotkeys`, `theme`, `shape`, `variant`, `highlight`, `actionsPlacement`, `pinnedActions`, etc.) are omitted.
 
 ```jsx
 <Tab key="unique-id" title="Tab Title">
@@ -355,7 +355,7 @@ Give every icon-only action an `aria-label` (a `tooltip` string also supplies on
 
 ### Tab Props
 
-`Tab` extends [Item](/docs/content-item--docs), so it accepts all Item props except those that don't apply to tabs (`description`, `hotkeys`, `theme`, `shape`, `variant`, `highlight`, `isSelected`, `htmlType`). This includes `icon`, `rightIcon`, `prefix`, `suffix`, `tooltip`, `isLoading`, `loadingSlot`, and all style props.
+`Tab` extends [Item](/docs/content-item--docs), so it accepts all Item props except those that don't apply to tabs (`description`, `hotkeys`, `theme`, `shape`, `variant`, `highlight`, `isSelected`, `htmlType`, `actionsPlacement`, `actionsBelowState`, `pinnedActions`). This includes `icon`, `rightIcon`, `prefix`, `suffix`, `tooltip`, `isLoading`, `loadingSlot`, and all style props.
 
 In addition, Tab accepts these tab-specific props:
 
