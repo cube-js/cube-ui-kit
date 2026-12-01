@@ -88,6 +88,7 @@ type OmittedItemProps =
   | 'htmlType' // Tab is always a button
   | 'isSelected' // Handled internally by state
   | 'preserveActionsSpace' // Set internally in TabButton
+  | 'hiddenActionsSpace' // Set internally in TabButton
   | 'disableActionsFocus' // Not used in Tab
   | 'actions' // Tab has its own actions definition
   | 'autoHideActions' // Tab has its own autoHideActions

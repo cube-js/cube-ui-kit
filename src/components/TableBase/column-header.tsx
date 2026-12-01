@@ -196,7 +196,7 @@ function DefaultColumnHeaderContent<T>({
       // re-truncates the label — so the header text shifts under the cursor.
       // Only the opacity should move; `TabElement` reserves the space for the
       // same reason.
-      preserveActionsSpace={actions != null}
+      hiddenActionsSpace={actions != null ? 'preserve' : undefined}
       styles={header?.styles}
     >
       {column.title}

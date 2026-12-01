@@ -9,7 +9,7 @@ import { Menu } from '../Menu/Menu';
 import { MenuTrigger } from '../Menu/MenuTrigger';
 import { Text } from '../Text/Text';
 
-import { Item } from './Item';
+import { CubeItemProps, Item } from './Item';
 
 /**
  * `Item`'s grid sets `gap: 0`, and `Label` drops its own inline padding for ANY
@@ -652,5 +652,459 @@ describe('Item auto-hidden actions while hidden', () => {
 
       expect(onPress).not.toHaveBeenCalled();
     });
+  });
+});
+
+function slotOf(qa: string, element: string) {
+  return screen
+    .getByTestId(qa)
+    .querySelector(`[data-element="${element}"]`) as HTMLElement;
+}
+
+function rectOf(element: Element) {
+  const { left, right, width } = element.getBoundingClientRect();
+
+  return { left, right, width };
+}
+
+/**
+ * `hiddenActionsSpace="suffix"`: shown actions take the suffix's place and the
+ * suffix fades out, so the label keeps the room it has at rest. Hiding the
+ * suffix and growing the actions column instead (what a consumer could do
+ * with a restyle) moves a long label by the difference, and a truncated name
+ * re-flows under the pointer.
+ */
+describe('Item actions that take the suffix’s place', () => {
+  const LONG_NAME = 'acme_corp_production_created_at_timestamp';
+
+  function SuffixRow(props: Partial<CubeItemProps> & { onPress?: () => void }) {
+    const { onPress, ...rest } = props;
+
+    return (
+      <Item
+        qa="Row"
+        width="240px"
+        size="small"
+        autoHideActions
+        hiddenActionsSpace="suffix"
+        suffix={<span>TIMESTAMPTZ</span>}
+        actions={
+          <Item.Action
+            qa="RowAction"
+            icon={<span>C</span>}
+            aria-label="Copy name"
+            onPress={onPress}
+          />
+        }
+        {...rest}
+      >
+        {LONG_NAME}
+      </Item>
+    );
+  }
+
+  it('keeps the actions hidden and collapsed at rest, with the suffix shown', async () => {
+    renderWithRoot(<SuffixRow />);
+    await userEvent.hover(document.body);
+
+    expect(rectOf(slotOf('Row', 'Actions')).width).toBe(0);
+    expect(getComputedStyle(slotOf('Row', 'Suffix')).opacity).toBe('1');
+  });
+
+  it('shows the actions in the suffix’s place on hover, without moving the label', async () => {
+    renderWithRoot(<SuffixRow />);
+    await userEvent.hover(document.body);
+
+    const labelAtRest = rectOf(slotOf('Row', 'Label'));
+
+    await userEvent.hover(screen.getByTestId('Row'));
+
+    await waitFor(() => {
+      expect(getComputedStyle(slotOf('Row', 'Suffix')).opacity).toBe('0');
+      expect(getComputedStyle(slotOf('Row', 'Actions')).opacity).toBe('1');
+    });
+
+    const suffix = rectOf(slotOf('Row', 'Suffix'));
+    const action = rectOf(screen.getByTestId('RowAction'));
+
+    expect(rectOf(slotOf('Row', 'Label'))).toEqual(labelAtRest);
+    expect(action.left).toBeGreaterThanOrEqual(suffix.left);
+    expect(action.right).toBeLessThanOrEqual(suffix.right);
+
+    // The faded suffix no longer responds: the pointer beside the action
+    // reaches the row, not the invisible suffix.
+    const { top, height } = slotOf('Row', 'Suffix').getBoundingClientRect();
+    const hit = document.elementFromPoint(suffix.left + 2, top + height / 2);
+
+    expect(slotOf('Row', 'Suffix').contains(hit)).toBe(false);
+    expect(screen.getByTestId('Row').contains(hit)).toBe(true);
+  });
+
+  it('keeps the label and pinned actions where they are as the actions show', async () => {
+    renderWithRoot(<SuffixRow pinnedActions={<Item.CloseAction />} />);
+    await userEvent.hover(document.body);
+
+    const labelAtRest = rectOf(slotOf('Row', 'Label'));
+    const pinnedAtRest = rectOf(slotOf('Row', 'PinnedActions'));
+
+    await userEvent.hover(screen.getByTestId('Row'));
+    await waitFor(() => {
+      expect(getComputedStyle(slotOf('Row', 'Suffix')).opacity).toBe('0');
+      expect(getComputedStyle(slotOf('Row', 'Actions')).opacity).toBe('1');
+    });
+
+    expect(rectOf(slotOf('Row', 'Label'))).toEqual(labelAtRest);
+    expect(rectOf(slotOf('Row', 'PinnedActions'))).toEqual(pinnedAtRest);
+  });
+
+  it('keeps the label where it is while the actions hide again', async () => {
+    renderWithRoot(<SuffixRow />);
+    await userEvent.hover(document.body);
+
+    const labelAtRest = rectOf(slotOf('Row', 'Label'));
+
+    await userEvent.hover(screen.getByTestId('Row'));
+    await waitFor(() =>
+      expect(getComputedStyle(slotOf('Row', 'Suffix')).opacity).toBe('0'),
+    );
+
+    await userEvent.hover(document.body);
+
+    // Every frame of the hiding transition, not only where it ends: actions
+    // sent back to a column of their own narrow the label while they shrink.
+    const labelWidths: number[] = [];
+
+    for (let frame = 0; frame < 20; frame += 1) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      labelWidths.push(rectOf(slotOf('Row', 'Label')).width);
+    }
+
+    expect(new Set(labelWidths)).toEqual(new Set([labelAtRest.width]));
+  });
+
+  it('reveals a hidden action that keyboard focus reaches, in the suffix’s place', async () => {
+    renderWithRoot(<SuffixRow />);
+
+    await userEvent.tab();
+
+    expect(screen.getByTestId('RowAction')).toHaveFocus();
+    await waitFor(() =>
+      expect(getComputedStyle(slotOf('Row', 'Suffix')).opacity).toBe('0'),
+    );
+
+    const suffix = rectOf(slotOf('Row', 'Suffix'));
+    const action = rectOf(screen.getByTestId('RowAction'));
+
+    expect(action.left).toBeGreaterThanOrEqual(suffix.left);
+    expect(action.right).toBeLessThanOrEqual(suffix.right);
+  });
+
+  it('works as `collapse` without a suffix', async () => {
+    renderWithRoot(
+      <>
+        <SuffixRow qa="Row" suffix={undefined} />
+        <SuffixRow
+          qa="Collapse"
+          suffix={undefined}
+          hiddenActionsSpace="collapse"
+        />
+      </>,
+    );
+
+    // Each row is measured while it is the one hovered.
+    const hoveredLabelWidth = async (qa: string) => {
+      await userEvent.hover(screen.getByTestId(qa));
+      await waitFor(() =>
+        expect(rectOf(slotOf(qa, 'Actions')).width).toBeGreaterThan(0),
+      );
+      await waitFor(() =>
+        expect(getComputedStyle(slotOf(qa, 'Actions')).opacity).toBe('1'),
+      );
+
+      return rectOf(slotOf(qa, 'Label')).width;
+    };
+
+    const collapseWidth = await hoveredLabelWidth('Collapse');
+
+    expect(await hoveredLabelWidth('Row')).toBe(collapseWidth);
+  });
+
+  describe('on a touch screen', () => {
+    useTouchEmulation();
+
+    it('lets a tap at the hidden action’s place reach the row', async () => {
+      const onPress = vi.fn();
+
+      // The mouse an earlier test left over this spot would hover the new row
+      // and show its action before the tap.
+      await userEvent.hover(document.body);
+      renderWithRoot(<SuffixRow onPress={onPress} />);
+
+      expect(getComputedStyle(slotOf('Row', 'Actions')).opacity).toBe('0');
+
+      const point = centerOf(screen.getByTestId('RowAction'));
+      const hit = document.elementFromPoint(point.x, point.y);
+
+      expect(slotOf('Row', 'Actions').contains(hit)).toBe(false);
+      expect(screen.getByTestId('Row').contains(hit)).toBe(true);
+
+      await tapAt(point);
+      await settle();
+
+      expect(onPress).not.toHaveBeenCalled();
+    });
+  });
+});
+
+/**
+ * `suffixPlacement="after-label"`: the suffix follows the label and the free
+ * space goes after it, so shown actions can take that space without moving
+ * either. When space runs short, the label still truncates first.
+ */
+describe('Item suffix after the label', () => {
+  function AfterLabelRow(props: Partial<CubeItemProps> & { qa: string }) {
+    return (
+      <Item
+        width="300px"
+        suffixPlacement="after-label"
+        suffix={<span>Beta</span>}
+        {...props}
+      />
+    );
+  }
+
+  it('puts the suffix right after the label, with the free space after it', () => {
+    renderWithRoot(<AfterLabelRow qa="Row">Revenue</AfterLabelRow>);
+
+    const row = rectOf(screen.getByTestId('Row'));
+    const label = rectOf(slotOf('Row', 'Label'));
+    const suffix = rectOf(slotOf('Row', 'Suffix'));
+
+    expect(suffix.left).toBeCloseTo(label.right, 0);
+    expect(row.right - suffix.right).toBeGreaterThan(100);
+    // `$suffix-gap` defaults to `1x` here, so the suffix is off the label.
+    expect(getComputedStyle(slotOf('Row', 'Suffix')).paddingLeft).toBe('8px');
+  });
+
+  it('keeps the suffix on the label’s line above a longer inline description', () => {
+    renderWithRoot(
+      <AfterLabelRow
+        qa="Row"
+        width="360px"
+        description="Monthly recurring revenue by region"
+      >
+        Revenue
+      </AfterLabelRow>,
+    );
+
+    const label = slotOf('Row', 'Label').getBoundingClientRect();
+    const suffix = slotOf('Row', 'Suffix').getBoundingClientRect();
+    const description = rectOf(slotOf('Row', 'Description'));
+
+    expect(suffix.left).toBeCloseTo(label.right, 0);
+    expect(suffix.top).toBeCloseTo(label.top, 0);
+    expect(description.right).toBeGreaterThan(suffix.right);
+  });
+
+  it('keeps the row’s height when the actions take the suffix’s place on the label’s line', async () => {
+    const description = 'Monthly recurring revenue by region';
+    const actions = (
+      <Item.Action qa="SuffixAction" icon={<span>C</span>} aria-label="Copy" />
+    );
+
+    renderWithRoot(
+      <>
+        <AfterLabelRow
+          qa="Collapse"
+          description={description}
+          autoHideActions
+          actions={<Item.Action icon={<span>C</span>} aria-label="Copy" />}
+        >
+          Revenue
+        </AfterLabelRow>
+        <AfterLabelRow
+          qa="Suffix"
+          description={description}
+          autoHideActions
+          hiddenActionsSpace="suffix"
+          actions={actions}
+        >
+          Revenue
+        </AfterLabelRow>
+      </>,
+    );
+
+    const collapseHeight = screen
+      .getByTestId('Collapse')
+      .getBoundingClientRect().height;
+
+    expect(screen.getByTestId('Suffix').getBoundingClientRect().height).toBe(
+      collapseHeight,
+    );
+
+    act(() => screen.getByTestId('SuffixAction').focus());
+
+    expect(screen.getByTestId('SuffixAction')).toHaveFocus();
+    await waitFor(() =>
+      expect(getComputedStyle(slotOf('Suffix', 'Suffix')).opacity).toBe('0'),
+    );
+
+    const label = slotOf('Suffix', 'Label').getBoundingClientRect();
+    const action = screen.getByTestId('SuffixAction').getBoundingClientRect();
+
+    expect(screen.getByTestId('Suffix').getBoundingClientRect().height).toBe(
+      collapseHeight,
+    );
+    // On the label's line, not across the description's.
+    expect(action.bottom).toBeLessThanOrEqual(label.bottom + 1);
+  });
+
+  it('keeps the description’s end padding and the suffix in line with the label’s text', () => {
+    const description =
+      'Monthly recurring revenue by region, plan and billing period';
+    const textMiddle = (element: Element) => {
+      const range = document.createRange();
+
+      range.selectNodeContents(element);
+
+      const { top, bottom } = range.getBoundingClientRect();
+
+      return (top + bottom) / 2;
+    };
+
+    renderWithRoot(
+      <>
+        <Item qa="NoSuffix" width="300px" description={description}>
+          Revenue
+        </Item>
+        <AfterLabelRow qa="Row" description={description}>
+          Revenue
+        </AfterLabelRow>
+        <AfterLabelRow
+          qa="RightIcon"
+          description={description}
+          rightIcon={<span>R</span>}
+        >
+          Revenue
+        </AfterLabelRow>
+      </>,
+    );
+
+    const endPadding = (qa: string) =>
+      getComputedStyle(slotOf(qa, 'Description')).paddingRight;
+
+    // The description runs to the row's end, so it keeps the end padding a
+    // row without a suffix has, and gives it up to a right icon after it.
+    expect(endPadding('Row')).toBe(endPadding('NoSuffix'));
+    expect(endPadding('RightIcon')).toBe('0px');
+    // Within sub-pixel rounding; centred in the whole line it sat 2px high.
+    expect(
+      Math.abs(
+        textMiddle(slotOf('Row', 'Suffix')) -
+          textMiddle(slotOf('Row', 'Label')),
+      ),
+    ).toBeLessThan(1);
+  });
+
+  it.each(['inline', 'block'] as const)(
+    'fits a long %s description into a narrow row, the label giving way first',
+    (descriptionPlacement) => {
+      renderWithRoot(
+        <>
+          <AfterLabelRow qa="Short">Revenue</AfterLabelRow>
+          <AfterLabelRow
+            qa="Narrow"
+            width="200px"
+            description="Monthly recurring revenue by region, plan and billing period"
+            descriptionPlacement={descriptionPlacement}
+          >
+            Monthly recurring revenue by plan
+          </AfterLabelRow>
+        </>,
+      );
+
+      const row = rectOf(screen.getByTestId('Narrow'));
+      const label = rectOf(slotOf('Narrow', 'Label'));
+      const suffix = rectOf(slotOf('Narrow', 'Suffix'));
+
+      expect(rectOf(slotOf('Narrow', 'Description')).right).toBeLessThanOrEqual(
+        row.right,
+      );
+      expect(suffix.right).toBeLessThanOrEqual(row.right);
+      expect(suffix.width).toBe(rectOf(slotOf('Short', 'Suffix')).width);
+      // Truncated, not collapsed: the label keeps what the suffix leaves.
+      expect(label.width).toBeGreaterThan(row.width / 2);
+    },
+  );
+
+  it('truncates the label before the suffix', () => {
+    renderWithRoot(
+      <>
+        <AfterLabelRow qa="Short">Revenue</AfterLabelRow>
+        <AfterLabelRow qa="Long">
+          Monthly recurring revenue by region, plan and billing period
+        </AfterLabelRow>
+      </>,
+    );
+
+    const label = slotOf('Long', 'Label');
+
+    expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+    expect(rectOf(slotOf('Long', 'Suffix')).width).toBe(
+      rectOf(slotOf('Short', 'Suffix')).width,
+    );
+    expect(rectOf(slotOf('Long', 'Suffix')).right).toBeLessThanOrEqual(
+      rectOf(screen.getByTestId('Long')).right,
+    );
+  });
+
+  it('lets shown actions take the free space without moving the label or the suffix', async () => {
+    renderWithRoot(
+      <AfterLabelRow
+        qa="Row"
+        autoHideActions
+        actions={
+          <Item.Action qa="RowAction" icon={<span>E</span>} aria-label="Edit" />
+        }
+      >
+        Revenue
+      </AfterLabelRow>,
+    );
+    await userEvent.hover(document.body);
+
+    const labelAtRest = rectOf(slotOf('Row', 'Label'));
+    const suffixAtRest = rectOf(slotOf('Row', 'Suffix'));
+
+    await userEvent.hover(screen.getByTestId('Row'));
+    await waitFor(() =>
+      expect(getComputedStyle(slotOf('Row', 'Actions')).opacity).toBe('1'),
+    );
+    await waitFor(() =>
+      expect(rectOf(slotOf('Row', 'Actions')).width).toBeGreaterThan(0),
+    );
+
+    expect(rectOf(slotOf('Row', 'Label'))).toEqual(labelAtRest);
+    expect(rectOf(slotOf('Row', 'Suffix'))).toEqual(suffixAtRest);
+  });
+
+  it('follows the label on an ItemButton with actions too', () => {
+    renderWithRoot(
+      <ItemButton
+        qa="Row"
+        width="300px"
+        suffixPlacement="after-label"
+        suffix={<span>Beta</span>}
+        actions={<ItemButton.Action icon={<span>E</span>} aria-label="Edit" />}
+      >
+        Revenue
+      </ItemButton>,
+    );
+
+    const row = rectOf(screen.getByTestId('Row'));
+    const label = rectOf(slotOf('Row', 'Label'));
+    const suffix = rectOf(slotOf('Row', 'Suffix'));
+
+    expect(suffix.left).toBeCloseTo(label.right, 0);
+    expect(row.right - suffix.right).toBeGreaterThan(100);
   });
 });
