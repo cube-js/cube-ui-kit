@@ -1933,7 +1933,7 @@ export const CardHeader = (props) => {
             styles={{ whiteSpace: 'normal' }}
           >
             <Text preset="t4">Revenue, March 2026</Text>
-            <Text preset="h5" color="#dark">
+            <Text preset="h5" color="#surface-text">
               $1,234,567
             </Text>
             <Text preset="t4">

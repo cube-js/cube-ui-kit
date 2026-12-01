@@ -4,6 +4,9 @@ import { DEFAULT_CLEAR_STYLES } from '../../themes/item-themes';
 import { DEFAULT_BUTTON_STYLES } from '../Button/Button';
 import { CubeSpaceProps, Space } from '../Space/Space';
 
+import type { Styles } from '@tenphi/tasty';
+import type { ReactNode } from 'react';
+
 export const StyledMenuWrapper = tasty({
   qa: 'Menu',
   styles: {
@@ -111,6 +114,22 @@ export const StyledHeader = tasty(Space, {
     },
   },
 });
+
+/**
+ * A search row under a header (FilterListBox, FilterPicker's tree,
+ * CommandMenu) takes a filled header's fill, so the title and the search read
+ * as one area above the list's divider. The row is square and its input
+ * transparent, so the fill is all it needs. Without a header, or with an
+ * unfilled one, the row keeps its own styles.
+ */
+export function searchRowStyles(
+  header: ReactNode,
+  headerStyles: Styles | undefined,
+): Styles | undefined {
+  const fill = header ? headerStyles?.fill : undefined;
+
+  return fill == null ? undefined : { fill };
+}
 
 export const StyledFooter = tasty(Space, {
   qa: 'Footer',

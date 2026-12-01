@@ -1366,3 +1366,37 @@ describe('CommandMenu', () => {
     });
   });
 });
+
+// The search input sits under the header as FilterListBox's search row does:
+// a filled header gives it the same fill, so the title and the search read as
+// one area. Without a fill on the header it keeps its own.
+describe('CommandMenu search under a header', () => {
+  function renderMenu(headerStyles?: { fill: string }) {
+    renderWithRoot(
+      <CommandMenu
+        aria-label="Commands"
+        header="Commands"
+        headerStyles={headerStyles}
+      >
+        <CommandMenu.Item key="copy">Copy</CommandMenu.Item>
+      </CommandMenu>,
+    );
+
+    return {
+      header: getComputedStyle(screen.getByTestId('Header')),
+      search: getComputedStyle(screen.getByRole('searchbox')),
+    };
+  }
+
+  it('takes a filled header’s fill', () => {
+    const { header, search } = renderMenu({ fill: '#surface-2' });
+
+    expect(search.backgroundColor).toBe(header.backgroundColor);
+  });
+
+  it('keeps its own fill under an unfilled header', () => {
+    const { search } = renderMenu();
+
+    expect(search.backgroundColor).not.toContain('surface-2');
+  });
+});
