@@ -37,7 +37,7 @@ Use `Menu` when users expect a composite popup with arrow-key navigation and Tab
 
 - **`children`** `ReactNode` — Menu items and sections as static children
 - **`items`** `Iterable<T>` — Item objects for dynamic collections
-- **`header`** `ReactNode` — The menu's title, or other content above its items, such as a card about what the menu acts on. See [Header and footer](#header-and-footer)
+- **`header`** `ReactNode` — The menu's title, or other content above its items, such as a card about what the menu acts on. See [Header](#header)
 - **`footer`** `ReactNode` — Optional footer content
 - **`selectionMode`** `'none' | 'single' | 'multiple'` (default: `none`) — Type of selection allowed in the menu
 - **`selectedKeys`** `Iterable<Key>` — Currently selected keys (controlled)
@@ -430,7 +430,7 @@ const items = [
 </Menu>
 ```
 
-### Header and footer
+### Header
 
 Put the menu's title in `header`. The header sits outside the list of items, so assistive technology neither names nor describes the menu with it, and a keyboard user who opens the menu lands on the first item without hearing it. Name the menu as well: a `MenuTrigger` names it after its button, and any other menu takes an `aria-label`.
 
