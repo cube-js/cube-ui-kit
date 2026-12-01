@@ -308,6 +308,13 @@ export const DEFAULT_BUTTON_STYLES: Styles = {
       '-1bw left',
     '@parent(button-split, >) & !:first-child & type=primary': '1bw left',
   },
+  // A raised outline button. In a split, the split casts one shadow for both
+  // halves (`JOINED_SHADOW_STYLES`): one per half would break at the seam.
+  shadow: {
+    '': false,
+    'type=outline | type=outline-2': '$button-shadow',
+    '@parent(button-split, >)': false,
+  },
   // oxlint-disable-next-line tasty/require-default-state -- outside a ButtonSplit the button sets no z-index, so the consumer's stacking applies
   zIndex: {
     '@parent(button-split, >) & :hover': 1,

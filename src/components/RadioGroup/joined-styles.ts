@@ -1,3 +1,5 @@
+import { mergeStyles } from '@tenphi/tasty';
+
 import type { Styles } from '@tenphi/tasty';
 
 // =============================================================================
@@ -5,6 +7,7 @@ import type { Styles } from '@tenphi/tasty';
 // `ToggleGroup`. They keep their own semantics (radio group vs toggle buttons)
 // and keyboard behaviour, but render one control: a row of buttons sized by
 // their content that share their borders. Radio is the reference.
+// `Button.Split` shares only its shadow (`JOINED_SHADOW_STYLES`).
 //
 // The join is keyed on the `joined` mod. RadioGroup and Radio set it for
 // `type="button"`; ToggleGroup and its items always set it. The button layout
@@ -37,6 +40,27 @@ const BUTTON_BLOCK_COLUMNS =
   'max-content max-content max-content max-content max-content max-content';
 
 /**
+ * A joined group of outline buttons casts one `$button-shadow` under the whole
+ * row, the shadow a standalone outline button casts, and its buttons cast none.
+ * One shadow per button would break at every seam: the negative spread pulls
+ * each one in from its edges. The group takes the buttons' outer radius, so the
+ * shadow follows their corners.
+ *
+ * The children already carry their type, so the group reads it off them: an
+ * outline or outline-2 button raises it, a `clear` row stays flat, and a classic
+ * radio or a tabs segment never matches.
+ */
+export const JOINED_SHADOW_STYLES: Styles = {
+  '@outline-buttons':
+    ':has(> [data-type="outline"]) | :has(> [data-type="outline-2"])',
+  radius: true,
+  shadow: {
+    '': false,
+    '@outline-buttons': '$button-shadow',
+  },
+};
+
+/**
  * The group: a row of buttons sized by their content, with the join on top.
  * The row layout is not keyed: RadioGroup uses it for its other layouts too,
  * and sets their `flow` itself. Its classic layout also replaces the sizing
@@ -50,7 +74,7 @@ const BUTTON_BLOCK_COLUMNS =
  * `gap` has no `''` key: `mergeStyles(styles, JOINED_GROUP_STYLES)` appends it
  * to the group's own map, which keeps its default for the other layouts.
  */
-export const JOINED_GROUP_STYLES: Styles = {
+export const JOINED_GROUP_STYLES: Styles = mergeStyles(JOINED_SHADOW_STYLES, {
   display: 'flex',
   placeItems: 'stretch',
   placeContent: 'stretch',
@@ -65,7 +89,7 @@ export const JOINED_GROUP_STYLES: Styles = {
   // oxlint-disable-next-line tasty/require-default-state -- extends the group's own map (see above)
   gap: { joined: 0 },
   isolation: { '': 'auto', joined: 'isolate' },
-};
+});
 
 /**
  * One button: an `Item` sized by its content, with the join on top.

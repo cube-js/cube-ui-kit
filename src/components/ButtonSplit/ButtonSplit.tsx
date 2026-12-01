@@ -1,4 +1,9 @@
-import { CONTAINER_STYLES, filterBaseProps, tasty } from '@tenphi/tasty';
+import {
+  CONTAINER_STYLES,
+  filterBaseProps,
+  mergeStyles,
+  tasty,
+} from '@tenphi/tasty';
 import { forwardRef, ReactNode, useMemo, useState } from 'react';
 
 import { useI18n } from '../../i18n/use-i18n';
@@ -7,6 +12,7 @@ import { mergeProps } from '../../utils/merge-props';
 import { extractStyles, mergeStyleLayers } from '../../utils/styles';
 import { Button } from '../Button/Button';
 import { Menu } from '../Menu/Menu';
+import { JOINED_SHADOW_STYLES } from '../RadioGroup/joined-styles';
 
 import { ButtonSplitContext } from './ButtonSplitContext';
 
@@ -68,11 +74,12 @@ const STYLE_PROPS = CONTAINER_STYLES;
 const ButtonSplitElement = tasty({
   as: 'div',
   qa: 'ButtonSplit',
-  styles: {
+  // Outline halves share the split's one shadow instead of casting their own.
+  styles: mergeStyles(JOINED_SHADOW_STYLES, {
     display: 'inline-flex',
     position: 'relative',
     verticalAlign: 'bottom',
-  },
+  }),
 });
 
 export const ButtonSplit = forwardRef<HTMLDivElement, CubeButtonSplitProps>(
