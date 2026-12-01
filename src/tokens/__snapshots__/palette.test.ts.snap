@@ -12,6 +12,7 @@ exports[`palette tokens > resolves the default palette to a stable set of values
   "#accent-surface-3": "(base)=oklch(0.5275 0.0897 280.3) | @dark=oklch(0.4982 0.0847 280.3) | @dark & @hc=oklch(0.4663 0.0793 280.3) | @hc=oklch(0.4663 0.0793 280.3)",
   "#accent-surface-border": "(base)=oklch(0.6701 0.1139 280.3) | @dark=oklch(0.6372 0.1083 280.3) | @dark & @hc=oklch(0.5592 0.0951 280.3) | @hc=oklch(0.5592 0.0951 280.3)",
   "#accent-surface-hover": "(base)=oklch(0.5061 0.086 280.3) | @dark=oklch(0.477 0.0811 280.3) | @dark & @hc=oklch(0.4662 0.0793 280.3) | @hc=oklch(0.4662 0.0793 280.3)",
+  "#accent-surface-shadow": "(base)=oklch(0.2298 0 0 / 0.0707) | @dark=oklch(0.2227 0 0 / 0.0746) | @dark & @hc=oklch(0.2032 0 0 / 0.0972) | @hc=oklch(0.2032 0 0 / 0.0972)",
   "#accent-surface-text": "(base)=oklch(1 0 0) | @dark=oklch(0.9571 0.0202 280.3) | @dark & @hc=oklch(1 0 0) | @hc=oklch(1 0 0)",
   "#accent-text": "(base)=oklch(0.4854 0.0825 280.3) | @dark=oklch(0.7535 0.1257 280.3) | @dark & @hc=oklch(0.8487 0.0742 280.3) | @hc=oklch(0.337 0.0573 280.3)",
   "#accent-text-soft": "(base)=oklch(0.5284 0.0898 280.3) | @dark=oklch(0.7036 0.1196 280.3) | @dark & @hc=oklch(0.7223 0.1228 280.3) | @hc=oklch(0.4474 0.0761 280.3)",

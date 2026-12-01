@@ -2,6 +2,7 @@ import { getCSSTextForNode } from '@tenphi/tasty';
 
 import { renderWithRoot, screen, within } from '../test';
 
+import { Banner } from './Banner/Banner';
 import { Button } from './Button/Button';
 import { ButtonSplit } from './ButtonSplit/ButtonSplit';
 import { ItemButton } from './ItemButton/ItemButton';
@@ -16,13 +17,15 @@ import { ToggleGroup } from './ToggleGroup/ToggleGroup';
  * darker `$button-primary-shadow`, in every state. So are the picker triggers
  * and Pagination's bordered buttons. A joined group of them casts one shadow
  * under the whole row and its buttons cast none, since one shadow per button
- * would break at every seam. Clear and link buttons, and groups of them, stay
- * flat.
+ * would break at every seam. A banner's actions are raised with
+ * `$banner-action-shadow`, which keeps to the banner's fill in every scheme.
+ * Clear and link buttons, and groups of them, stay flat.
  */
 
 const RAISED = 'var(--button-shadow)';
 const PRIMARY = 'var(--button-primary-shadow)';
-const FLAT = [RAISED, PRIMARY];
+const BANNER = 'var(--banner-action-shadow)';
+const FLAT = [RAISED, PRIMARY, BANNER];
 
 function shadowOf(element: HTMLElement) {
   return getComputedStyle(element).boxShadow;
@@ -145,6 +148,35 @@ describe('Raised buttons', () => {
     for (let qa of ['Flat', 'FlatPrimary', 'FlatItem', 'FlatSort']) {
       expect(FLAT, qa).not.toContain(shadow(qa));
     }
+  });
+
+  it("raises a banner's actions, not its dismiss button", () => {
+    renderWithRoot(
+      <>
+        <Banner
+          isDismissable
+          actions={<Banner.Action qa="Update">Update</Banner.Action>}
+          theme="danger"
+        >
+          Payment method expired
+        </Banner>
+        <Banner
+          actions={
+            <Banner.Action qa="FlatAction" styles={{ shadow: false }}>
+              Learn more
+            </Banner.Action>
+          }
+        >
+          Tip
+        </Banner>
+      </>,
+    );
+
+    expect(shadow('Update')).toBe(BANNER);
+    expect(FLAT).not.toContain(
+      shadowOf(screen.getByRole('button', { name: 'Hide banner' })),
+    );
+    expect(FLAT).not.toContain(shadow('FlatAction'));
   });
 
   it('casts one shadow under a split of outline or primary buttons', () => {

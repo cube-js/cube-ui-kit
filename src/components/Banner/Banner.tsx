@@ -107,6 +107,9 @@ const BannerElement = tasty(Item, {
 // them drops the white label below WCAG AA (3.9-4.4:1). Black at .06 / .1 /
 // .14 keeps it at 5.0-6.6:1 at rest, hovered or focused, pressed or selected,
 // in every theme and scheme. The `current` border still draws the button.
+//
+// Raised like a primary button, with `$banner-action-shadow`: the shadow falls
+// on the banner's fill, which looks the same in light and dark, so it does too.
 const BannerActionElement = tasty(Item.Action, {
   type: 'outline',
   styles: {
@@ -118,6 +121,7 @@ const BannerActionElement = tasty(Item.Action, {
       selected: '#black.1',
       disabled: '#current.06',
     },
+    shadow: '$banner-action-shadow',
   },
 });
 
