@@ -6,9 +6,6 @@ import {
   INPUT_WRAPPER_STYLES,
 } from '../TextInput/TextInputBase';
 
-import type { Styles } from '@tenphi/tasty';
-import type { ReactNode } from 'react';
-
 /**
  * The chrome FilterListBox draws around its list: the frame, the search row
  * and the header above it. FilterPicker's tree mode draws the same chrome
@@ -52,7 +49,9 @@ export const SearchWrapperElement = tasty({
   qa: 'FilterListBoxSearchWrapper',
   styles: mergeStyles(INPUT_WRAPPER_STYLES, {
     border: 'bottom',
-    radius: '1r top',
+    // Square: a header can sit above it, and its fill is then the
+    // header's (`searchRowStyles`).
+    radius: 0,
     fill: '#clear',
     height: '($size + 1x)',
     $size: {
@@ -76,21 +75,6 @@ export const SearchInputElement = tasty({
     },
   }),
 });
-
-/**
- * The search row under a filled header takes the header's fill, so the title
- * and the search read as one area above the list's divider; the input stays
- * transparent. Its top corners are then the header's, so it squares them.
- * Without a header, or with an unfilled one, the row keeps its own styles.
- */
-export function searchRowStyles(
-  header: ReactNode,
-  headerStyles: Styles | undefined,
-): Styles | undefined {
-  const fill = header ? headerStyles?.fill : undefined;
-
-  return fill == null ? undefined : { fill, radius: 0 };
-}
 
 export const StyledHeaderWithoutBorder = tasty(StyledHeader, {
   styles: {

@@ -47,11 +47,11 @@ import {
   getNextVisibleKey,
   markKeyboardFocus,
 } from '../ListBoxPopover/list-navigation';
+import { searchRowStyles } from '../Menu/styled';
 
 import {
   FilterListBoxWrapperElement,
   SearchInputElement,
-  searchRowStyles,
   SearchWrapperElement,
   StyledHeaderWithoutBorder,
 } from './styled';

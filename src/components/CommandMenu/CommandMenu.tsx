@@ -34,6 +34,7 @@ import { MenuItem } from '../Menu/MenuItem';
 import { MenuSection } from '../Menu/MenuSection';
 import { MenuTrigger } from '../Menu/MenuTrigger';
 import {
+  searchRowStyles,
   StyledDivider,
   StyledFooter,
   StyledHeader,
@@ -622,7 +623,10 @@ function CommandMenu<T extends object>(
         type="search"
         placeholder={searchPlaceholder}
         value={searchValue}
-        styles={searchInputStyles}
+        styles={mergeStyleLayers(
+          searchRowStyles(header, headerStyles),
+          searchInputStyles,
+        )}
         data-size={size}
         aria-label={completeProps['aria-label'] ?? searchPlaceholder}
         aria-labelledby={completeProps['aria-labelledby']}

@@ -1190,3 +1190,35 @@ describe('<FilterPicker treeData selectionMode="single" />', () => {
     expect(formInstance.getFieldValue('person')).toBe('contractors');
   });
 });
+
+// Tree mode draws FilterListBox's search row under the header: a filled
+// header gives it the same fill, so the title and the search read as one area.
+describe('<FilterPicker treeData /> search under a filled header', () => {
+  it('takes the header’s fill', async () => {
+    const user = userEvent.setup({ delay: null });
+    const { getByRole } = renderWithRoot(
+      <FilterPicker
+        label="Groups"
+        treeData={GROUPS}
+        header="Teams"
+        headerStyles={{ fill: '#surface-2' }}
+      />,
+    );
+
+    await user.click(getByRole('button', { name: /Groups/ }));
+
+    const header = await waitFor(() =>
+      document.querySelector<HTMLElement>(
+        '[data-qa="FilterTreeWrapper"] [data-qa="Header"]',
+      ),
+    );
+    const row = document.querySelector<HTMLElement>(
+      '[data-qa="FilterTreeWrapper"] [data-qa="FilterListBoxSearchWrapper"]',
+    );
+
+    expect(header).not.toBeNull();
+    expect(getComputedStyle(row!).backgroundColor).toBe(
+      getComputedStyle(header!).backgroundColor,
+    );
+  });
+});

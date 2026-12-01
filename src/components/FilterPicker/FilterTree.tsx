@@ -15,13 +15,12 @@ import { useHeldWidth } from '../../utils/virtual-width';
 import {
   FilterListBoxWrapperElement,
   SearchInputElement,
-  searchRowStyles,
   SearchWrapperElement,
   StyledHeaderWithoutBorder,
 } from '../FilterListBox/styled';
 import { Item } from '../Item/Item';
 import { EMPTY_ROW_STYLES } from '../ListBox/empty-row';
-import { StyledFooter } from '../Menu/styled';
+import { searchRowStyles, StyledFooter } from '../Menu/styled';
 import {
   deriveCheckedSets,
   toggleCheckedKey,
