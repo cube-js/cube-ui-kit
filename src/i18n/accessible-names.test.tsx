@@ -43,12 +43,11 @@ const CASES: [string, ReactElement, string, string][] = [
     'progressbar',
     'Befehle werden geladen',
   ],
-  ['HotKeys', <HotKeys>mod+k</HotKeys>, 'group', 'Tastenkürzel'],
   [
     'HotKeys combination',
-    <HotKeys>mod+k</HotKeys>,
-    'group',
-    'Tastenkombination 1',
+    <HotKeys>mod+shift+k</HotKeys>,
+    'text',
+    'Strg Umschalt K',
   ],
   [
     'Layout.Panel resize handle',

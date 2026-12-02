@@ -48,10 +48,11 @@ const KeyElement = tasty({
       '': '#dark.04',
       'type=primary | type=inherit': '#clear',
     },
+    // `1bw` in every type: a hairline on a dense screen, like other borders.
     border: {
-      '': true,
-      'type=primary': '#white',
-      'type=inherit': '#current',
+      '': '1bw solid #border',
+      'type=primary': '1bw solid #white',
+      'type=inherit': '1bw solid #current',
     },
   },
 });
@@ -59,7 +60,7 @@ const KeyElement = tasty({
 export interface CubeHotKeysProps
   extends BasePropsWithoutChildren, ContainerStyleProps {
   /**
-   * Key combinations, such as `"mod+k, ctrl+k"`. An array of text, which
+   * Key combinations, such as `"mod+k, /"`. An array of text, which
    * `<Trans>` passes to a component slot, is joined into one string first.
    */
   children?: string | readonly (string | number)[];
@@ -69,44 +70,33 @@ export interface CubeHotKeysProps
 function HotKeys(props: CubeHotKeysProps, ref) {
   const { children, type, ...otherProps } = props;
   const { t } = useI18n();
-  const parsedKeys = useKeySymbols(Children.toArray(children).join(''));
+  const combinations = useKeySymbols(Children.toArray(children).join(''));
   const styles = extractStyles(otherProps, CONTAINER_STYLES);
 
+  // The group has a name only when the caller gives it one. A tooltip or a
+  // menu item described by the hint would otherwise say that name in place of
+  // the keys ("Redo, Keyboard shortcuts"), and a button would add it to its
+  // own label ("Search Keyboard shortcuts").
   return (
     <StyledHotKeys
       qa="HotKeys"
-      aria-label={t('hotKeys.ariaLabel', 'Keyboard shortcuts')}
       {...filterBaseProps(otherProps, { eventProps: true, labelable: true })}
       ref={ref}
       styles={styles}
     >
-      {parsedKeys.map((keyGroup, groupIndex) => (
-        <Fragment key={groupIndex}>
-          {groupIndex > 0 && (
-            <Text color="#dark-03" role="separator" aria-hidden="true">
-              {t('hotKeys.or', 'or')}
-            </Text>
-          )}
-          <Space
-            flow="row"
-            gap="0.25x"
-            role="group"
-            aria-label={t('hotKeys.combination', 'Key combination {{index}}', {
-              index: groupIndex + 1,
-            })}
+      {/* One cap per combination: its keys are pressed together. "or" is
+          read out, so two alternatives don't sound like one sequence. */}
+      {combinations.map((combination, index) => (
+        <Fragment key={index}>
+          {index > 0 && <Text color="#dark-03">{t('hotKeys.or', 'or')}</Text>}
+          <KeyElement
+            data-type={type}
+            as="kbd"
+            role="text"
+            aria-label={combination.label}
           >
-            {keyGroup.map((key, keyIndex) => (
-              <KeyElement
-                key={keyIndex}
-                data-type={type}
-                as="kbd"
-                role="text"
-                aria-label={t('hotKeys.key', 'Key {{key}}', { key })}
-              >
-                {key}
-              </KeyElement>
-            ))}
-          </Space>
+            {combination.text}
+          </KeyElement>
         </Fragment>
       ))}
     </StyledHotKeys>

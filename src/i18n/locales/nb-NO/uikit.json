@@ -254,9 +254,24 @@
     "customColor": "Egendefinert farge"
   },
   "hotKeys": {
-    "ariaLabel": "Hurtigtaster",
-    "combination": "Tastekombinasjon {{index}}",
-    "key": "Tast {{key}}",
+    "keys": {
+      "alt": "Alt",
+      "backspace": "Tilbake",
+      "command": "Kommando",
+      "control": "Kontroll",
+      "delete": "Slett",
+      "down": "Pil ned",
+      "enter": "Enter",
+      "escape": "Escape",
+      "left": "Pil venstre",
+      "option": "Tilvalg",
+      "return": "Retur",
+      "right": "Pil høyre",
+      "shift": "Skift",
+      "space": "Mellomrom",
+      "up": "Pil opp",
+      "windows": "Windows"
+    },
     "or": "eller"
   },
   "panelToggle": {

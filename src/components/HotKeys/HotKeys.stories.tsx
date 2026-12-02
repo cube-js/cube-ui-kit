@@ -15,7 +15,7 @@ export default {
         type: 'text',
       },
       description:
-        'Key combination string (e.g., "mod+k, ctrl+k"). An array of text, such as the one `<Trans>` passes to a component slot, is joined into one string first.',
+        'Key combination string (e.g., "mod+k, /"). An array of text, such as the one `<Trans>` passes to a component slot, is joined into one string first.',
       table: {
         type: { summary: 'string | (string | number)[]' },
       },
@@ -84,14 +84,14 @@ MultipleKeys.args = {
 
 export const Alternatives = Template.bind({});
 Alternatives.args = {
-  children: 'mod+k, ctrl+k',
+  children: 'mod+k, /',
   'aria-label': 'Search',
   'aria-description': 'Opens the search dialog',
 };
 
 export const ComplexAlternatives = Template.bind({});
 ComplexAlternatives.args = {
-  children: 'mod+shift+p, ctrl+shift+p, alt+space',
+  children: 'mod+shift+p, alt+space',
   'aria-label': 'Quick actions',
   'aria-description': 'Multiple ways to access quick actions menu',
 };
@@ -126,7 +126,7 @@ Mixed.args = {
 
 export const WithCustomStyles = Template.bind({});
 WithCustomStyles.args = {
-  children: 'mod+k, ctrl+k',
+  children: 'mod+k, /',
   'aria-label': 'Styled shortcuts',
   'aria-description': 'Custom styled keyboard shortcuts',
   styles: {
