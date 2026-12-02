@@ -149,6 +149,14 @@ const meta: any = {
         defaultValue: { summary: false },
       },
     },
+    defaultFocusedKey: {
+      control: { type: 'text' },
+      description:
+        'The option focused first, instead of the first selected option: when the list autofocuses, and when Tab or Shift+Tab enters it before any option has had focus. Falls back to the first selected option while it is disabled or missing.',
+      table: {
+        type: { summary: 'Key' },
+      },
+    },
     hasMore: {
       control: { type: 'boolean' },
       description: 'Whether there are options left for `onLoadMore` to load',

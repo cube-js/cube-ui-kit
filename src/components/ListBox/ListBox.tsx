@@ -96,6 +96,7 @@ import {
 
 import { DraggableListBox } from './DraggableListBox';
 import { EMPTY_ROW_STYLES } from './empty-row';
+import { useDefaultFocusKey } from './use-default-focus-key';
 import { useDisabledFocusReset } from './use-disabled-focus-reset';
 
 import type { SelectionManager } from '@react-stately/selection';
@@ -492,6 +493,16 @@ export interface CubeListBoxProps<T>
   allowDuplicateSelectionEvents?: boolean;
   /** Whether to wrap focus when reaching the end of the list */
   shouldFocusWrap?: boolean;
+  /**
+   * The option focused first, instead of the first selected option: when the
+   * list autofocuses (`autoFocus`, as Picker's list does each time it opens)
+   * and when focus enters it with no option focused yet (Tab or Shift+Tab).
+   * For example an action row at the top of the list, so that Enter runs it
+   * rather than unchecking a selected option. While it is disabled or missing,
+   * the list focuses the first selected option, as without it. Focusing it
+   * never selects it.
+   */
+  defaultFocusedKey?: Key;
   /**
    * Ref to access the internal ListState instance.
    * This allows parent components to access selection state and other list functionality.
@@ -989,6 +1000,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     defaultSelectedKeys,
     shouldUseVirtualFocus,
     isFocusWithin,
+    defaultFocusedKey,
     onSelectionChange,
     disableSelectionToggle = false,
     allowDuplicateSelectionEvents,
@@ -1235,10 +1247,17 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
 
   const canLoadMore = !!onLoadMore && hasMore;
 
+  const defaultFocus = useDefaultFocusKey(listState, {
+    autoFocus: props.autoFocus,
+    defaultFocusedKey,
+    lastFocusSourceRef,
+  });
+
   const { listBoxProps, labelProps } = useListBox(
     {
       ...props,
       id: id,
+      autoFocus: defaultFocus.autoFocus,
       // Wrapping from the last loaded option to the first would skip the
       // options still to load.
       shouldFocusWrap: props.shouldFocusWrap && !canLoadMore,
@@ -1485,10 +1504,12 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
 
   // Merge React Aria listbox props with custom keyboard props so both sets of
   // event handlers (e.g. Arrow navigation *and* our Escape handler) are
-  // preserved.
+  // preserved. `defaultFocus` goes first: its `onFocus` runs before React
+  // Aria's.
   // `useListBox` takes no validation state, so the list would look invalid
   // without a screen reader ever hearing it.
   const mergedListBoxProps = mergeProps(
+    defaultFocus.focusProps,
     listBoxProps,
     keyboardProps,
     listElementFocusProps,

@@ -107,6 +107,14 @@ export interface CubePickerProps<T>
   triggerStyles?: Styles;
   /** Whether to show checkboxes for multiple selection mode */
   isCheckable?: boolean;
+  /**
+   * The option focused each time the popover opens, instead of the first
+   * selected option: for example an action row at the top of the list, so
+   * that Enter runs it rather than unchecking a selected option. While it is
+   * disabled or missing, the list focuses the first selected option. Focusing
+   * it never selects it.
+   */
+  defaultFocusedKey?: Key;
   /** Whether to flip the popover placement */
   shouldFlip?: boolean;
   /**
@@ -291,6 +299,7 @@ export const Picker = forwardRef(function Picker<T extends object>(
     selectionMode = 'single',
     listStateRef,
     focusOnHover,
+    defaultFocusedKey,
     showSelectAll,
     selectAllLabel = t('picker.all', 'All'),
     items,
@@ -878,6 +887,7 @@ export const Picker = forwardRef(function Picker<T extends object>(
               <ListBox
                 isBare
                 autoFocus
+                defaultFocusedKey={defaultFocusedKey}
                 items={items ? (finalItems as typeof props.items) : undefined}
                 aria-label={pickerAriaLabel}
                 selectedKey={
