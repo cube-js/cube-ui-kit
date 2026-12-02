@@ -48,10 +48,11 @@ const KeyElement = tasty({
       '': '#dark.04',
       'type=primary | type=inherit': '#clear',
     },
+    // `1bw` in every type: a hairline on a dense screen, like other borders.
     border: {
-      '': true,
-      'type=primary': '#white',
-      'type=inherit': '#current',
+      '': '1bw solid #border',
+      'type=primary': '1bw solid #white',
+      'type=inherit': '1bw solid #current',
     },
   },
 });
@@ -72,9 +73,10 @@ function HotKeys(props: CubeHotKeysProps, ref) {
   const combinations = useKeySymbols(Children.toArray(children).join(''));
   const styles = extractStyles(otherProps, CONTAINER_STYLES);
 
-  // The group has a name only when the caller gives it one. A tooltip, a menu
-  // item or a button that reads its text from the hint would otherwise say
-  // that name in place of the keys ("Redo, Keyboard shortcuts").
+  // The group has a name only when the caller gives it one. A tooltip or a
+  // menu item described by the hint would otherwise say that name in place of
+  // the keys ("Redo, Keyboard shortcuts"), and a button would add it to its
+  // own label ("Search Keyboard shortcuts").
   return (
     <StyledHotKeys
       qa="HotKeys"

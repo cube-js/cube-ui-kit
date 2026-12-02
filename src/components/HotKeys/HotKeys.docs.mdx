@@ -56,7 +56,7 @@ These properties allow direct style application without using the `styles` prop:
 
 #### label
 
-Names the group of shortcuts. Leave it out when the hint sits in a tooltip, a menu item or a button: they read their text from the hint, and a name on the group would replace the keys ("Redo, Search" instead of "Redo, Command Z"). Name it when the hint stands alone, such as in a list of shortcuts.
+Names the group of shortcuts. Leave it out when the hint sits in a tooltip, a menu item or a button. A tooltip or a menu item describes its control with the hint's text, and a name on the group would replace the keys ("Redo, Keyboard shortcuts" instead of "Redo, Shift Command Z"); a button keeps its own label as its name ("Search" rather than "Search Keyboard shortcuts"). Name it when the hint stands alone, such as in a list of shortcuts.
 
 #### description
 
@@ -382,7 +382,7 @@ The HotKeys component is designed with comprehensive accessibility support:
 The component writes each combination in the notation of the user's platform:
 
 - **macOS** (Apple's style): modifier glyphs with no separator, in the order ⌃ ⌥ ⇧ ⌘, then the key: `mod+shift+z` shows `⇧⌘Z`, `mod+enter` shows `⌘↩`.
-- **Windows/Linux** (Microsoft's style): key names joined with `+`, in the order Win, Ctrl, Alt, Shift, then the key: `mod+shift+z` shows `Ctrl+Shift+Z`, `mod+enter` shows `Ctrl+Enter`.
+- **Windows/Linux** (Microsoft's style): key names joined with `+`, in the order Win, Ctrl, Alt, Shift, then the key: `mod+shift+z` shows `Ctrl+Shift+Z`, `mod+enter` shows `Ctrl+Enter`. The cap shows these English key names in every language; the names a screen reader hears are translated.
 
 Until the platform is known (during server rendering), it shows the macOS notation.
 
