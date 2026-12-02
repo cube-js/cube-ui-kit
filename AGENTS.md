@@ -210,11 +210,12 @@ Full rules in [`src/i18n/README.md`](src/i18n/README.md). The short version:
 
 ## @tenphi/glaze
 
-- Always-on rule: Glaze colors — Where colors come from, Checking a theme. Read it with `help @tenphi/glaze` (glaze:rules/colors)
+- Always-on rule: Glaze colors — Where colors come from, Checking a theme, Colors at runtime. Read it with `help @tenphi/glaze` (glaze:rules/colors)
 - Docs: .harnesspm/docs/glaze/llms.txt (glaze:docs)
 - Tool: `glaze:inspect` — Resolve a theme or palette in light, dark and high contrast, and check every contrast floor (filter with --color, --theme) (glaze:scripts/inspect)
-- Tool: `glaze:color` — Resolve one color without a theme: its values and tone in light, dark and high contrast, and its contrast on a --base (glaze:scripts/color)
+- Tool: `glaze:color` — Resolve one color without a theme: its values and tone in light, dark and high contrast, and its contrast on a --base (over a --backdrop when the base is translucent) (glaze:scripts/color)
 - Tool: `glaze:contrast` — Measure the WCAG and APCA contrast of a text color on a background (glaze:scripts/contrast)
+- Tool: `glaze:audit` — Find color math written by hand (luminance, WCAG ratios, sRGB gamma, compositing, hex, color regexes) in files or folders, and name the Glaze API that replaces each (glaze:scripts/audit)
 
 ## @tenphi/tasty
 
