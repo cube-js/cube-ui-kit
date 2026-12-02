@@ -258,5 +258,11 @@
     "combination": "Combinação de teclas {{index}}",
     "key": "Tecla {{key}}",
     "or": "ou"
+  },
+  "panelToggle": {
+    "toggleLeftPanel": "Mostrar ou ocultar o painel esquerdo",
+    "toggleTopPanel": "Mostrar ou ocultar o painel superior",
+    "toggleRightPanel": "Mostrar ou ocultar o painel direito",
+    "toggleBottomPanel": "Mostrar ou ocultar o painel inferior"
   }
 }
