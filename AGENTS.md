@@ -18,7 +18,7 @@ Entry point for AI agents working on `@cube-dev/ui-kit`.
 pnpm install && pnpm rebuild esbuild
 ```
 
-A working copy can sit idle across dependency bumps, so `node_modules` may not match `pnpm-lock.yaml`. A stale tree does not fail loudly — it silently inverts results. Tests pass locally and fail on CI (or the reverse), and `tsc` reports errors that do not exist on the pinned version. Anything you conclude from a stale tree is unreliable, including the conclusion that a failure is "pre-existing".
+A working copy can sit idle across dependency bumps, and a Claude Code cloud session starts from its environment's snapshot, up to a week older than the checkout ([Environment](docs/rules/commands.md#environment)), so `node_modules` may not match `pnpm-lock.yaml`. A stale tree does not fail loudly — it silently inverts results. Tests pass locally and fail on CI (or the reverse), and `tsc` reports errors that do not exist on the pinned version. Anything you conclude from a stale tree is unreliable, including the conclusion that a failure is "pre-existing".
 
 When local results and CI disagree, suspect the dependency tree first. Compare the installed version against the lockfile before theorising about anything else:
 
