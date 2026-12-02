@@ -258,5 +258,11 @@
     "combination": "Key combination {{index}}",
     "key": "Key {{key}}",
     "or": "or"
+  },
+  "panelToggle": {
+    "toggleLeftPanel": "Toggle left panel",
+    "toggleTopPanel": "Toggle top panel",
+    "toggleRightPanel": "Toggle right panel",
+    "toggleBottomPanel": "Toggle bottom panel"
   }
 }

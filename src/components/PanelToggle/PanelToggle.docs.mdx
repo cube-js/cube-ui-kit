@@ -1,0 +1,186 @@
+import { Meta, Story } from '@storybook/addon-docs/blocks';
+import * as PanelToggleStories from './PanelToggle.stories';
+
+<Meta of={PanelToggleStories} />
+
+# PanelToggle
+
+A button that opens and closes a panel, such as a [Layout.Panel](/docs/content-layout--docs). Its icon is a frame with a bar on the panel's side: a thin line while the panel is closed, a block while it is open. The bar resizes with the panel's own slide transition (`$transition`, `ease-out`), so the icon and the panel move together.
+
+## When to Use
+
+- A toolbar or header control that shows and hides a side panel, a top bar or a bottom drawer
+- One button per panel when a layout has panels on several sides: each icon shows its side
+
+## Component
+
+<Story of={PanelToggleStories.Default} />
+
+---
+
+## Properties
+
+- **`side`** `'left' | 'top' | 'right' | 'bottom'` (default: `'left'`) — The side of the layout the panel is on. The icon's bar sits on that side
+- **`isOpen`** `boolean` (default: `false`) — Whether the panel is open. Open, the icon's bar grows into a block
+- **`onOpenChange`** `(isOpen: boolean) => void` — Called with the opposite of `isOpen` when the button is pressed
+- **`children`** `ReactNode` — A visible label beside the icon. Without one, the button names itself after its side
+- **`tooltip`** `string | boolean | object` — Tooltip content and configuration, as on [Button](/docs/actions-button--docs). An icon-only button shows its name by default
+
+`PanelToggle` is a [Button](/docs/actions-button--docs) whose icon it sets itself, so it takes every Button property except `icon`, `rightIcon`, `isSelected`, `label` and `to`. These work as on Button:
+
+- **`type`** `'primary' | 'outline' | 'outline-2' | 'clear'` (default: `'outline'`) — Button type
+- **`theme`** `'default' | 'danger' | 'success' | 'warning' | 'note' | 'special' | 'current'` (default: `'default'`) — Button theme
+- **`size`** `'xsmall' | 'small' | 'medium' | 'large' | 'xlarge'` (default: `'medium'`) — Button size
+- **`shape`** `'button' | 'card' | 'sharp' | 'pill'` (default: `'button'`) — Corner shape; `pill` makes the icon-only button a circle
+- **`isDisabled`** `boolean` (default: `false`) — Disables the button
+- **`isLoading`** `boolean` (default: `false`) — Shows a loading icon in place of the panel icon
+- **`onPress`** `(e: PressEvent) => void` — Called when the button is pressed, before `onOpenChange`
+- **`collapseState`** `boolean | string` — When a labelled button collapses to its icon, as on Button
+- **`isCollapsed`** `boolean` — Collapses a labelled button to its icon from JavaScript
+- **`autoCollapse`** `boolean` — Collapses a labelled button to its icon when its row can't fit it
+- **`shortLabel`** `ReactNode` — The label a collapsed button shows beside its icon
+
+It is controlled: pass the panel's open state as `isOpen` and update it from `onOpenChange`.
+
+### Base Properties
+
+Supports [Base properties](/docs/getting-started-base-properties--docs)
+
+### Styling Properties
+
+#### styles
+
+Customizes the button root, as on [Button](/docs/actions-button--docs).
+
+**Sub-elements:**
+
+- `Icon` - The icon slot. The icon inside it is a `SidebarIcon`
+- `Label` - The visible label, when the button has children
+
+### Style Properties
+
+These properties allow direct style application without using the `styles` prop:
+
+- **Base:** `display`, `font`, `preset`, `hide`, `whiteSpace`, `opacity`, `transition`
+- **Position:** `gridArea`, `order`, `gridColumn`, `gridRow`, `placeSelf`, `alignSelf`, `justifySelf`, `zIndex`, `margin`, `blockMargin`, `inlineMargin`, `inset`, `blockInset`, `inlineInset`, `position`, `scrollMargin`, `blockScrollMargin`, `inlineScrollMargin`, `scrollPadding`, `blockScrollPadding`, `inlineScrollPadding`
+- **Dimension:** `width`, `height`, `blockSize`, `inlineSize`, `flexBasis`, `flexGrow`, `flexShrink`, `flex`
+- **Block:** `border`, `blockBorder`, `inlineBorder`, `radius`, `shadow`, `outline`, `padding`, `blockPadding`, `inlinePadding`, `overflow`, `scrollbar`, `textAlign`
+- **Color:** `color`, `fill`, `fade`, `image`
+- **Text:** `textTransform`, `fontWeight`, `fontStyle`
+- **Flow:** `flow`, `place`, `placeItems`, `placeContent`, `alignItems`, `alignContent`, `justifyItems`, `justifyContent`, `align`, `justify`, `gap`, `columnGap`, `rowGap`, `gridColumns`, `gridRows`, `gridTemplate`, `gridAreas`
+
+### Modifiers
+
+The `mods` property accepts the same modifiers as [Button](/docs/actions-button--docs).
+
+## SidebarIcon
+
+The icon is exported on its own as `SidebarIcon`, for a menu item or any other place that toggles a panel. It takes `side` and `isOpen`, plus every [Icon](/docs/getting-started-usage--docs#icons) property (`size`, `stroke`, `color`, …). Its `Bar` sub-element is the bar, and its `open` modifier is set while `isOpen` is true.
+
+Like `DirectionIcon`, it animates a change of its own props: a `Button`, an `Item` or an `IconSwitch` keeps it in place and lets the bar resize, instead of cross-fading to a new icon.
+
+```jsx
+import { SidebarIcon } from '@cube-dev/ui-kit';
+
+<Menu.Item key="inspector" icon={<SidebarIcon side="right" isOpen={isInspectorOpen} />}>
+  Inspector
+</Menu.Item>;
+```
+
+## Examples
+
+### Sides
+
+Each side, closed and open.
+
+<Story of={PanelToggleStories.Sides} />
+
+```jsx
+<PanelToggle side="left" />
+<PanelToggle side="top" isOpen />
+<PanelToggle side="right" />
+<PanelToggle side="bottom" isOpen />
+```
+
+### With Layout.Panel
+
+Share one open state between the panel and the button. Give the panel an `id` and point the button's `aria-controls` at it.
+
+<Story of={PanelToggleStories.WithLayout} />
+
+```jsx
+const [isOpen, setIsOpen] = useState(true);
+
+<Layout hasTransition>
+  <Layout.Panel id="navigation" side="left" isOpen={isOpen} onOpenChange={setIsOpen}>
+    <Layout.PanelHeader title="Navigation" />
+    <Layout.Content>…</Layout.Content>
+  </Layout.Panel>
+  <Layout.Toolbar>
+    <PanelToggle
+      side="left"
+      type="clear"
+      isOpen={isOpen}
+      aria-controls="navigation"
+      onOpenChange={setIsOpen}
+    />
+  </Layout.Toolbar>
+  <Layout.Content>…</Layout.Content>
+</Layout>;
+```
+
+### With a label
+
+<Story of={PanelToggleStories.WithLabel} />
+
+```jsx
+<PanelToggle side="right" isOpen={isOpen} onOpenChange={setIsOpen}>
+  Filters
+</PanelToggle>
+```
+
+### A round button
+
+```jsx
+<PanelToggle shape="pill" type="clear" side="right" isOpen={isOpen} onOpenChange={setIsOpen} />
+```
+
+## Accessibility
+
+### Keyboard Navigation
+
+- `Tab` - Moves focus to the button
+- `Space` / `Enter` - Opens or closes the panel
+
+### Screen Reader Support
+
+- The button announces as a button that is expanded or collapsed (`aria-expanded`), following `isOpen`
+- Without children it is named after its side: "Toggle left panel", "Toggle top panel", "Toggle right panel" or "Toggle bottom panel", translated into the 12 supported locales. The same name shows as its tooltip
+- The icon is hidden from screen readers
+
+### ARIA Properties
+
+- `aria-label` - Replaces the name that comes from the side, such as "Toggle navigation". The tooltip shows it too
+- `aria-controls` - The `id` of the panel the button opens and closes
+
+## Best Practices
+
+1. **Do**: Give the button the panel's own open state, so the two can't disagree
+
+   ```jsx
+   <Layout.Panel isOpen={isOpen} onOpenChange={setIsOpen} />
+   <PanelToggle isOpen={isOpen} onOpenChange={setIsOpen} />
+   ```
+
+2. **Don't**: Leave `isOpen` out. The button doesn't keep a state of its own, so it would always show a closed panel
+
+   ```jsx
+   <PanelToggle onOpenChange={setIsOpen} />
+   ```
+
+3. **Do**: Name the button after what the panel holds when a layout has more than one panel on a side, or when "left panel" says too little: `aria-label="Toggle navigation"`
+
+## Related Components
+
+- [Layout](/docs/content-layout--docs) - `Layout.Panel` is the panel this button opens and closes
+- [Button](/docs/actions-button--docs) - The button it is built on
