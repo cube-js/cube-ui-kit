@@ -52,6 +52,7 @@ Choose a different component when the interaction has another shape:
 - **`hotkeys`** `string` — Keyboard shortcut that triggers the picker when pressed
 - **`shape`** `'rectangle' | 'round'` — Shape of the trigger button
 - **`isCheckable`** `boolean` (default: `false`) — Whether to show checkboxes for multiple selection mode
+- **`defaultFocusedKey`** `Key` — The option focused each time the popover opens, instead of the first selected option, such as an action row so that Enter runs it. While it is disabled, or missing when the popover opens, the list focuses the first selected option. See [Action Row](#action-row)
 - **`showSelectAll`** `boolean` (default: `false`) — Whether to show "Select All" option in multiple selection mode
 - **`selectAllLabel`** `ReactNode` (default: `Select All`) — Label for the "Select All" option
 - **`disallowEmptySelection`** `boolean` (default: `false`) — Whether to disallow empty selection. In single selection mode, re-selecting the current item becomes a no-op: `onSelectionChange` is not fired and the popover closes
@@ -497,6 +498,35 @@ Customize how the selected items are displayed in the trigger button using a cus
 </Picker>
 ```
 
+### Action Row
+
+When the popover opens, the list focuses the first selected option, as listboxes do. A list that leads with an action, such as "Create chart" above the charts, names that row with `defaultFocusedKey`, so that Enter right after opening runs the action instead of unchecking a selected chart. It is focused on every open, as long as it is among the options when the popover opens. With `items`, `sortSelectedToTop` moves the selected options above it, and it is still the one focused; pass `sortSelectedToTop={false}` to keep it first. `FilterPicker` takes the same prop.
+
+```jsx
+<Picker
+  label="Charts"
+  selectionMode="multiple"
+  selectedKeys={selectedKeys}
+  defaultFocusedKey="create"
+  onSelectionChange={(keys) => {
+    // The row is an action: run it, and never keep it selected.
+    if (keys.includes('create')) {
+      createChart();
+      return;
+    }
+
+    setSelectedKeys(keys);
+  }}
+>
+  <Picker.Item key="create" icon={<PlusIcon />}>
+    Create chart
+  </Picker.Item>
+  {charts.map((chart) => (
+    <Picker.Item key={chart.id}>{chart.name}</Picker.Item>
+  ))}
+</Picker>
+```
+
 ### With Sections
 
 <Story of={PickerStories.WithSections} />
@@ -671,7 +701,7 @@ The Picker component is built with React Aria hooks and provides comprehensive a
 ### Keyboard Navigation
 
 - **`Tab`** — Moves focus to/from the trigger button
-- **`Space`** or **`Enter`** — Opens the dropdown popover when focused on trigger
+- **`Space`** or **`Enter`** — Opens the dropdown popover when focused on trigger. The list focuses the first selected option, unless `defaultFocusedKey` names another
 - **`Arrow Up`** or **`Arrow Down`** — Opens the popover when closed; navigates through items when open. A disabled option is reached too, as WAI-ARIA keeps it focusable, so a screen reader says why it is unavailable; Enter ignores it, and the list never highlights one on its own
 - **`Escape`** — Closes the popover and returns focus to trigger
 - **`Space`** or **`Enter`** — Selects the focused item (single mode closes popover automatically)

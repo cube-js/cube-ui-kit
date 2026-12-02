@@ -1269,6 +1269,101 @@ describe('<Picker />', () => {
     });
   });
 
+  describe('defaultFocusedKey', () => {
+    // An action row that leads the list, as in Cloud's Charts dropdown.
+    const charts = [
+      { key: 'create', label: 'Create chart' },
+      { key: 'revenue', label: 'Revenue' },
+      { key: 'orders', label: 'Orders' },
+    ];
+
+    function renderPicker(props: Record<string, unknown> = {}) {
+      const onSelectionChange = vi.fn();
+
+      const result = renderWithRoot(
+        <Picker
+          label="Charts"
+          items={charts}
+          defaultFocusedKey="create"
+          onSelectionChange={onSelectionChange}
+          {...props}
+        >
+          {(item: (typeof charts)[number]) => (
+            <Picker.Item key={item.key}>{item.label}</Picker.Item>
+          )}
+        </Picker>,
+      );
+
+      return { ...result, onSelectionChange };
+    }
+
+    it('focuses the named option each time it opens, wherever the sort puts it', async () => {
+      const { getByRole, onSelectionChange } = renderPicker({
+        selectionMode: 'multiple',
+        defaultSelectedKeys: ['orders'],
+      });
+
+      const trigger = getByRole('button', { name: 'Charts' });
+
+      await act(async () => trigger.focus());
+      await userEvent.keyboard('{Enter}');
+
+      // `sortSelectedToTop` puts Orders first; the named row is still focused.
+      await waitFor(() =>
+        expect(getByRole('option', { name: 'Create chart' })).toHaveFocus(),
+      );
+      expect(getByRole('option', { name: 'Orders' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+
+      // Enter runs the row and keeps the selected chart.
+      await userEvent.keyboard('{Enter}');
+
+      expect(onSelectionChange).toHaveBeenLastCalledWith(['orders', 'create']);
+
+      await userEvent.keyboard('{Escape}');
+      await userEvent.keyboard('{Enter}');
+
+      await waitFor(() =>
+        expect(getByRole('option', { name: 'Create chart' })).toHaveFocus(),
+      );
+    });
+
+    it('selects the named option with Enter in single selection mode', async () => {
+      const { getByRole, queryByRole, onSelectionChange } = renderPicker({
+        defaultSelectedKey: 'revenue',
+      });
+
+      await userEvent.click(getByRole('button', { name: 'Charts' }));
+
+      await waitFor(() =>
+        expect(getByRole('option', { name: 'Create chart' })).toHaveFocus(),
+      );
+
+      await userEvent.keyboard('{Enter}');
+
+      expect(onSelectionChange).toHaveBeenCalledWith('create');
+      await waitFor(() =>
+        expect(queryByRole('listbox')).not.toBeInTheDocument(),
+      );
+    });
+
+    it('focuses the first selected option while the named one is disabled', async () => {
+      const { getByRole } = renderPicker({
+        selectionMode: 'multiple',
+        defaultSelectedKeys: ['revenue'],
+        disabledKeys: ['create'],
+      });
+
+      await userEvent.click(getByRole('button', { name: 'Charts' }));
+
+      await waitFor(() =>
+        expect(getByRole('option', { name: 'Revenue' })).toHaveFocus(),
+      );
+    });
+  });
+
   // The popover used to keep focus until its exit ended, so a key pressed right
   // after `Escape` landed in the closing list: `Enter` cleared the selection
   // instead of reopening (CUB-8552).

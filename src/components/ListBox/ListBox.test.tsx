@@ -1424,6 +1424,16 @@ describe('<ListBox />', () => {
       expect(scrollToIndex).toHaveBeenCalledWith(80, { align: 'auto' });
     });
 
+    it('scrolls to the option defaultFocusedKey names on mount', () => {
+      renderList({
+        autoFocus: true,
+        defaultSelectedKey: 'item-5',
+        defaultFocusedKey: 'item-80',
+      });
+
+      expect(scrollToIndex).toHaveBeenCalledWith(80, { align: 'auto' });
+    });
+
     it('leaves the scroll alone for an option already rendered', async () => {
       renderList();
 
@@ -1432,6 +1442,112 @@ describe('<ListBox />', () => {
 
       expect(scrollToIndex).not.toHaveBeenCalled();
     });
+  });
+
+  describe('defaultFocusedKey', () => {
+    // An action row above the options, as in a picker that leads with one.
+    const options = [
+      <ListBox.Item key="create">Create fruit</ListBox.Item>,
+      ...basicItems,
+    ];
+
+    function renderList(props: Partial<CubeListBoxProps<object>> = {}) {
+      const onSelectionChange = vi.fn();
+
+      const result = render(
+        <>
+          <button>Before</button>
+          <ListBox
+            label="Fruits"
+            selectionMode="multiple"
+            defaultSelectedKeys={['banana']}
+            defaultFocusedKey="create"
+            onSelectionChange={onSelectionChange}
+            {...props}
+          >
+            {options}
+          </ListBox>
+          <button>After</button>
+        </>,
+      );
+
+      return { ...result, onSelectionChange };
+    }
+
+    it('focuses the named option on autofocus, not the selected one', async () => {
+      const { getByRole, onSelectionChange } = renderList({ autoFocus: true });
+
+      await waitFor(() =>
+        expect(getByRole('option', { name: 'Create fruit' })).toHaveFocus(),
+      );
+      expect(getByRole('option', { name: 'Banana' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      expect(onSelectionChange).not.toHaveBeenCalled();
+
+      // Enter acts on the named option and keeps the selected one.
+      await userEvent.keyboard('{Enter}');
+
+      expect(onSelectionChange).toHaveBeenLastCalledWith(['banana', 'create']);
+    });
+
+    it.each([
+      ['Tab', false, 'Before'],
+      ['Shift+Tab', true, 'After'],
+    ])(
+      'focuses the named option when %s enters the list',
+      async (_, shift, from) => {
+        const { getByRole, onSelectionChange } = renderList();
+
+        await userEvent.click(getByRole('button', { name: from }));
+        await userEvent.tab({ shift });
+
+        expect(getByRole('option', { name: 'Create fruit' })).toHaveFocus();
+        expect(onSelectionChange).not.toHaveBeenCalled();
+      },
+    );
+
+    it('returns to the option the user moved to, not the named one', async () => {
+      const { getByRole } = renderList();
+
+      await userEvent.click(getByRole('button', { name: 'Before' }));
+      await userEvent.tab();
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+
+      expect(getByRole('option', { name: 'Banana' })).toHaveFocus();
+
+      await userEvent.tab();
+      await userEvent.tab({ shift: true });
+
+      expect(getByRole('option', { name: 'Banana' })).toHaveFocus();
+    });
+
+    it.each([
+      ['disabled', { disabledKeys: ['create'] }],
+      ['missing', { defaultFocusedKey: 'kiwi' }],
+    ])(
+      'focuses the first selected option while the named one is %s',
+      async (_, props) => {
+        const { getByRole, unmount } = renderList({
+          autoFocus: true,
+          ...props,
+        });
+
+        await waitFor(() =>
+          expect(getByRole('option', { name: 'Banana' })).toHaveFocus(),
+        );
+
+        unmount();
+
+        const tabbed = renderList(props);
+
+        await userEvent.click(tabbed.getByRole('button', { name: 'Before' }));
+        await userEvent.tab();
+
+        expect(tabbed.getByRole('option', { name: 'Banana' })).toHaveFocus();
+      },
+    );
   });
 
   describe('section dividers', () => {
