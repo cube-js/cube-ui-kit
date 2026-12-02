@@ -269,6 +269,7 @@ Collapsible side panel with resizing, transitions, and multiple rendering modes.
 - **`minSize`** `number` (default: `200`) — Minimum size constraint
 - **`maxSize`** `number` — Maximum size constraint
 - **`isResizable`** `boolean` (default: `false`) — Enable drag-to-resize
+- **`isCollapsible`** `boolean` (default: `false`) — With `isResizable`, let the user collapse the panel from its resize handle, by a click or a drag to the Layout's edge ([Collapsible Panel](#collapsible-panel))
 - **`isOpen`** `boolean` — Controlled open state
 - **`defaultIsOpen`** `boolean` (default: `true`) — Initial open state
 - **`onOpenChange`** `(isOpen: boolean) => void` — Open state callback
@@ -376,7 +377,7 @@ Give the other items a zero flex basis, as the results get here: an item that sh
 
 ### Resize handle
 
-Layout.Panel and Layout.Pane share one resize handle on their resizable edge. At rest the edge is a border-width line (`1bw`: 1px, or a .5px hairline on dense screens): a panel's own border, or a line the pane draws. On hover, while dragging and on keyboard focus it becomes an accent line one pixel wider (2px, or 1.5px over a hairline). The content sits right against a panel's border, resizable or not, and the handle paints over the content's edge. A panel's line widens to both sides of its border, and its grip and touch target centre on the border; a pane keeps its line, grip and touch target inside the pane, as the item after it paints over anything past its edge. At the minimum or the maximum size, the cursor shows the one direction left (`e-resize`, `w-resize`, `n-resize` or `s-resize`). On touch screens, where nothing can hover, a grip shows on the edge, and a coarse pointer gets a 20px target. None of this changes the size of the panel or the pane.
+Layout.Panel and Layout.Pane share one resize handle on their resizable edge. At rest the edge is a border-width line (`1bw`: 1px, or a .5px hairline on dense screens): a panel's own border, or a line the pane draws. On hover, while dragging and on keyboard focus it becomes an accent line one pixel wider (2px, or 1.5px over a hairline). The content sits right against a panel's border, resizable or not, and the handle paints over the content's edge. A panel's line widens to both sides of its border, and its grip and touch target centre on the border; a pane keeps its line, grip and touch target inside the pane, as the item after it paints over anything past its edge. At the minimum or the maximum size, the cursor shows the one direction left (`e-resize`, `w-resize`, `n-resize` or `s-resize`); a collapsible panel keeps both directions at its minimum, as a drag past it collapses the panel. On touch screens, where nothing can hover, a grip shows on the edge, and a coarse pointer gets a 20px target. None of this changes the size of the panel or the pane.
 
 ---
 
@@ -525,6 +526,47 @@ function ResizablePanelExample() {
       <Layout.Content>
         <Text>Main content area</Text>
       </Layout.Content>
+    </Layout>
+  );
+}
+```
+
+### Collapsible Panel
+
+With `isCollapsible`, a resizable panel collapses from its resize handle, the way a code editor's sidebar does:
+
+- **Click** the handle to collapse the panel. A second click within 300ms makes it a double click, which resets the size to `defaultSize` instead.
+- **Drag** the handle toward the Layout's edge. Past `minSize` the panel stays at its minimum while the pointer goes on, and collapses once the pointer comes within 24px of the Layout's edge.
+- **Rest the mouse** on the handle to see these gestures in a hint beside the pointer, on the side away from the panel. A press or Escape hides it until the pointer leaves the handle and comes back. A touch screen has no hover and shows no hint; a tap collapses the panel and a double tap resets its size.
+
+A collapsed panel is a closed one: it calls `onOpenChange(false)`. A click keeps the panel's size for when it opens again. A drag to the edge is a drag to the minimum: the size it reached is reported through `onSizeChange`, and the panel slides out at it. It opens again at its `defaultSize`, which is stored under `sizeStorageKey` at once, so a panel mounted again while closed opens at it too, and reported through `onSizeChange` as the panel opens. Without a `defaultSize` it opens again at the size it was dragged to, stored as any drag's is. Use it on a controlled panel (`isOpen` with `onOpenChange`) with a control that opens it again: nothing opens an uncontrolled panel once it closes, so a stray click would hide it for good. That control is also how a keyboard user closes the panel, as the handle's keys only resize.
+
+<Story of={LayoutStories.CollapsiblePanel} />
+
+```jsx
+function CollapsiblePanelExample() {
+  const [isOpen, setIsOpen] = useState(true);
+
+  return (
+    <Layout hasTransition height="100dvh">
+      <Layout.Panel
+        isResizable
+        isCollapsible
+        side="left"
+        defaultSize={250}
+        minSize={150}
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+      >
+        <Layout.PanelHeader title="Navigation" />
+        <Layout.Content>{/* Panel content */}</Layout.Content>
+      </Layout.Panel>
+      <Layout.Toolbar>
+        <Button onPress={() => setIsOpen(!isOpen)}>
+          {isOpen ? 'Hide panel' : 'Show panel'}
+        </Button>
+      </Layout.Toolbar>
+      <Layout.Content>{/* Main content */}</Layout.Content>
     </Layout>
   );
 }

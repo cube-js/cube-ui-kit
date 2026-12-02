@@ -173,7 +173,10 @@
     "resizeLeftPanel": "Đổi kích thước bảng điều khiển bên trái",
     "resizeTopPanel": "Đổi kích thước bảng điều khiển phía trên",
     "resizeRightPanel": "Đổi kích thước bảng điều khiển bên phải",
-    "resizeBottomPanel": "Đổi kích thước bảng điều khiển phía dưới"
+    "resizeBottomPanel": "Đổi kích thước bảng điều khiển phía dưới",
+    "handleHintDrag": "Kéo để đổi kích thước",
+    "handleHintClick": "Nhấp để thu gọn",
+    "handleHintDoubleClick": "Nhấp đúp để đặt lại kích thước"
   },
   "tree": {
     "actions": "Hành động",

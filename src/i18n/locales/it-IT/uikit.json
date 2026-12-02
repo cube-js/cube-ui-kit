@@ -173,7 +173,10 @@
     "resizeLeftPanel": "Ridimensiona il pannello sinistro",
     "resizeTopPanel": "Ridimensiona il pannello superiore",
     "resizeRightPanel": "Ridimensiona il pannello destro",
-    "resizeBottomPanel": "Ridimensiona il pannello inferiore"
+    "resizeBottomPanel": "Ridimensiona il pannello inferiore",
+    "handleHintDrag": "Trascina per ridimensionare",
+    "handleHintClick": "Fai clic per comprimere",
+    "handleHintDoubleClick": "Fai doppio clic per ripristinare le dimensioni"
   },
   "tree": {
     "actions": "Azioni",

@@ -173,7 +173,10 @@
     "resizeLeftPanel": "左パネルのサイズを変更",
     "resizeTopPanel": "上パネルのサイズを変更",
     "resizeRightPanel": "右パネルのサイズを変更",
-    "resizeBottomPanel": "下パネルのサイズを変更"
+    "resizeBottomPanel": "下パネルのサイズを変更",
+    "handleHintDrag": "ドラッグしてサイズを変更",
+    "handleHintClick": "クリックして折りたたむ",
+    "handleHintDoubleClick": "ダブルクリックしてサイズをリセット"
   },
   "tree": {
     "actions": "アクション",

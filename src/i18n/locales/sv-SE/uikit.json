@@ -173,7 +173,10 @@
     "resizeLeftPanel": "Ändra storlek på vänster panel",
     "resizeTopPanel": "Ändra storlek på övre panel",
     "resizeRightPanel": "Ändra storlek på höger panel",
-    "resizeBottomPanel": "Ändra storlek på nedre panel"
+    "resizeBottomPanel": "Ändra storlek på nedre panel",
+    "handleHintDrag": "Dra för att ändra storlek",
+    "handleHintClick": "Klicka för att fälla ihop",
+    "handleHintDoubleClick": "Dubbelklicka för att återställa storleken"
   },
   "tree": {
     "actions": "Åtgärder",

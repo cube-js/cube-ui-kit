@@ -173,7 +173,10 @@
     "resizeLeftPanel": "Größe des linken Panels ändern",
     "resizeTopPanel": "Größe des oberen Panels ändern",
     "resizeRightPanel": "Größe des rechten Panels ändern",
-    "resizeBottomPanel": "Größe des unteren Panels ändern"
+    "resizeBottomPanel": "Größe des unteren Panels ändern",
+    "handleHintDrag": "Ziehen, um die Größe zu ändern",
+    "handleHintClick": "Klicken zum Einklappen",
+    "handleHintDoubleClick": "Doppelklicken, um die Größe zurückzusetzen"
   },
   "tree": {
     "actions": "Aktionen",

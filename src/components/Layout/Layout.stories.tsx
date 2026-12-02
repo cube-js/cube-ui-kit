@@ -306,6 +306,48 @@ export const ResizablePanel: Story = {
   },
 };
 
+/**
+ * `isCollapsible` lets the user collapse a resizable panel from its edge: a
+ * click on it, or a drag past the minimum size to the Layout's edge. After a
+ * click it opens again at the size it had; after a drag, at its default
+ * size. Rest the mouse on the edge for a hint.
+ */
+export const CollapsiblePanel: Story = {
+  render: function CollapsiblePanelStory() {
+    const [isOpen, setIsOpen] = useState(true);
+
+    return (
+      <Layout hasTransition height="100dvh">
+        <Layout.Panel
+          isResizable
+          isCollapsible
+          side="left"
+          defaultSize={250}
+          minSize={150}
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+        >
+          <Layout.PanelHeader title="Navigation" icon={<IconFilter />} />
+          <Layout.Content>
+            <Text>
+              Click the edge to collapse the panel, or drag it to the left.
+            </Text>
+          </Layout.Content>
+        </Layout.Panel>
+        <Layout.Toolbar>
+          <Button onPress={() => setIsOpen(!isOpen)}>
+            {isOpen ? 'Hide panel' : 'Show panel'}
+          </Button>
+        </Layout.Toolbar>
+        <Layout.Content>Main content area</Layout.Content>
+      </Layout>
+    );
+  },
+  // At rest it shows a resizable panel, as `ResizablePanel` does. The hint
+  // shows only while a mouse rests on the edge: the browser spec checks it.
+  parameters: NO_SNAPSHOT,
+};
+
 export const PanelWithTransition: Story = {
   render: function PanelWithTransitionStory() {
     const [isPanelOpen, setIsPanelOpen] = useState(true);
