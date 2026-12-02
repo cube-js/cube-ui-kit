@@ -727,6 +727,7 @@ export const SearchComboBox = forwardRef(function SearchComboBox<
 
     markKeyboardFocus(listState);
     listState.selectionManager.setFocusedKey(key);
+    listState.scrollToFocusedOption?.();
     bumpFocus();
   };
 

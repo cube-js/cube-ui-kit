@@ -486,3 +486,55 @@ export const LoadingState: Story = {
     )),
   },
 };
+
+const customers = Array.from({ length: 300 }, (_, index) => ({
+  key: `customer-${index + 1}`,
+  label: `Customer ${index + 1}`,
+}));
+
+const PAGE_SIZE = 50;
+
+export const LoadMoreOnScroll: Story = {
+  render: function LoadMoreOnScrollRender(args) {
+    const [items, setItems] = useState(() => customers.slice(0, PAGE_SIZE));
+    const [isLoadingMore, setIsLoadingMore] = useState(false);
+
+    // A simulated server that takes 800 ms for each page.
+    const loadMore = () => {
+      setIsLoadingMore(true);
+      setTimeout(() => {
+        setItems((current) => customers.slice(0, current.length + PAGE_SIZE));
+        setIsLoadingMore(false);
+      }, 800);
+    };
+
+    return (
+      <Picker
+        {...args}
+        label="Customer"
+        // A selection rather than a placeholder, whose grey falls short of
+        // the contrast a new story must meet (see `scripts/a11y-baseline.json`).
+        defaultSelectedKey="customer-1"
+        items={items}
+        hasMore={items.length < customers.length}
+        isLoadingMore={isLoadingMore}
+        onLoadMore={loadMore}
+      >
+        {(item: (typeof customers)[number]) => (
+          <Picker.Item key={item.key}>{item.label}</Picker.Item>
+        )}
+      </Picker>
+    );
+  },
+  parameters: {
+    // At rest a closed trigger, as in `SingleSelection`: the paging happens
+    // in the open popover. `ListBox / LoadingMore` captures the loading row.
+    ...NO_SNAPSHOT,
+    docs: {
+      description: {
+        story:
+          'Loads 50 customers at a time from a simulated server (800 ms) as the list scrolls near its end, with `hasMore`, `isLoadingMore` and `onLoadMore`. A loading row follows the last option while a page loads.',
+      },
+    },
+  },
+};

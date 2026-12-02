@@ -1,9 +1,19 @@
-import { ComponentProps, useEffect, useLayoutEffect, useState } from 'react';
+import {
+  ComponentProps,
+  ReactElement,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from 'react';
 
 import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import { ComboBox } from '../ComboBox/ComboBox';
 import { FilterListBox } from '../FilterListBox/FilterListBox';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
+import { Picker } from '../Picker/Picker';
+import { SearchComboBox } from '../SearchComboBox/SearchComboBox';
 import { Select } from '../Select/Select';
+import { TagInput } from '../TagInput/TagInput';
 
 import { ListBox } from './ListBox';
 
@@ -930,6 +940,244 @@ describe('ListBox focus outside the rendered window', () => {
 });
 
 /**
+ * A navigation key shows the option it focuses, also when that option already
+ * had focus (CUB-9407). Its focused key doesn't change then, so after the
+ * viewer scrolled away, `Home` on the focused first option, or `End` on the
+ * focused last one, left the list where it was.
+ *
+ * The client labels are all as long, so the list keeps its first rows rendered
+ * wherever it is scrolled, and scrolls a rendered option into view. The value
+ * labels grow, so the first option is unrendered once scrolled away, and the
+ * list scrolls to it by index. A plain list holds DOM focus on the option, so
+ * its focused option must stay rendered: the first, or the last scrolled out
+ * of view into the overscan.
+ */
+describe('ListBox navigation key on the option that has focus', () => {
+  interface Value {
+    key: string;
+    label: string;
+  }
+
+  const clients: Value[] = Array.from({ length: 100 }, (_, index) => ({
+    key: `c${index + 1}`,
+    label: `Client ${String(index + 1).padStart(4, '0')}`,
+  }));
+
+  const values: Value[] = Array.from({ length: 100 }, (_, index) => ({
+    key: `v${index}`,
+    label: `Value ${index}`,
+  }));
+
+  const scroller = () => screen.getByRole('listbox').parentElement!;
+
+  async function scrollTo(top: number) {
+    act(() => {
+      scroller().scrollTop = top;
+      scroller().dispatchEvent(new Event('scroll'));
+    });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
+  /** Scrolled to `distance` above the end. */
+  const scrollToEnd = (distance: number) =>
+    scrollTo(scroller().scrollHeight - scroller().clientHeight - distance);
+
+  async function expectInView(name: string) {
+    await waitFor(
+      () => expect(isInView(screen.getByRole('option', { name }))).toBe(true),
+      { timeout: 3000 },
+    );
+  }
+
+  function renderFilterList(items: Value[]) {
+    renderWithRoot(
+      <FilterListBox aria-label="Values" height="25x" items={items}>
+        {(item: Value) => (
+          <FilterListBox.Item key={item.key}>{item.label}</FilterListBox.Item>
+        )}
+      </FilterListBox>,
+    );
+  }
+
+  async function expectActive(name: string) {
+    await waitFor(
+      () =>
+        expect(screen.getByRole('combobox')).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('option', { name }).id,
+        ),
+      { timeout: 3000 },
+    );
+  }
+
+  it.each(['{Home}', '{PageUp}'])(
+    'scrolls to the focused first option on %s, from a search input',
+    async (key) => {
+      renderFilterList(clients);
+
+      await userEvent.click(screen.getByRole('combobox'));
+      await expectActive('Client 0001');
+      await scrollTo(2000);
+
+      expect(
+        isInView(screen.getByRole('option', { name: 'Client 0001' })),
+      ).toBe(false);
+
+      await userEvent.keyboard(key);
+
+      await expectInView('Client 0001');
+      await expectActive('Client 0001');
+    },
+  );
+
+  it.each(['{End}', '{PageDown}'])(
+    'scrolls to the focused last option the list unrendered on %s, from a search input',
+    async (key) => {
+      renderFilterList(clients);
+
+      await userEvent.click(screen.getByRole('combobox'));
+      await userEvent.keyboard('{End}');
+      await expectInView('Client 0100');
+      await scrollTo(0);
+
+      expect(screen.queryByRole('option', { name: 'Client 0100' })).toBeNull();
+
+      await userEvent.keyboard(key);
+
+      await expectInView('Client 0100');
+      await expectActive('Client 0100');
+    },
+  );
+
+  it('scrolls to the focused first option the list unrendered, from a search input', async () => {
+    renderFilterList(values);
+
+    await userEvent.click(screen.getByRole('combobox'));
+    await expectActive('Value 0');
+    await scrollTo(2000);
+
+    expect(screen.queryByRole('option', { name: 'Value 0' })).toBeNull();
+
+    await userEvent.keyboard('{Home}');
+
+    await expectInView('Value 0');
+  });
+
+  // Their keys move focus as FilterListBox's search input does.
+  it.each([
+    [
+      'ComboBox',
+      () => (
+        <ComboBox aria-label="Clients" items={clients}>
+          {(item: Value) => (
+            <ComboBox.Item key={item.key}>{item.label}</ComboBox.Item>
+          )}
+        </ComboBox>
+      ),
+    ],
+    [
+      'SearchComboBox',
+      () => (
+        <SearchComboBox aria-label="Clients" items={clients}>
+          {(item: Value) => (
+            <SearchComboBox.Item key={item.key}>
+              {item.label}
+            </SearchComboBox.Item>
+          )}
+        </SearchComboBox>
+      ),
+    ],
+    [
+      'TagInput',
+      () => (
+        <TagInput aria-label="Clients" items={clients}>
+          {(item: Value) => (
+            <TagInput.Item key={item.key}>{item.label}</TagInput.Item>
+          )}
+        </TagInput>
+      ),
+    ],
+  ])(
+    'scrolls to the focused option on Home and End, in %s',
+    async (_, renderField) => {
+      renderWithRoot(renderField());
+
+      await userEvent.click(screen.getByRole('combobox'));
+      await userEvent.keyboard('{ArrowDown}');
+      await screen.findByRole('listbox');
+
+      // The last option, unrendered once the list is back at the top.
+      await userEvent.keyboard('{End}');
+      await expectActive('Client 0100');
+      await scrollTo(0);
+
+      expect(screen.queryByRole('option', { name: 'Client 0100' })).toBeNull();
+
+      await userEvent.keyboard('{End}');
+
+      await expectInView('Client 0100');
+
+      // The first option, which the list keeps rendered.
+      await userEvent.keyboard('{Home}');
+      await expectInView('Client 0001');
+      await scrollTo(2000);
+
+      expect(
+        isInView(screen.getByRole('option', { name: 'Client 0001' })),
+      ).toBe(false);
+
+      await userEvent.keyboard('{Home}');
+
+      await expectInView('Client 0001');
+      await expectActive('Client 0001');
+    },
+  );
+
+  // An arrow key at the first or last option keeps focus there too.
+  it.each<[string, string, () => Promise<void>]>([
+    ['{Home}', 'Client 0001', () => scrollTo(2000)],
+    ['{PageUp}', 'Client 0001', () => scrollTo(2000)],
+    ['{ArrowUp}', 'Client 0001', () => scrollTo(2000)],
+    ['{End}', 'Client 0100', () => scrollToEnd(300)],
+    ['{PageDown}', 'Client 0100', () => scrollToEnd(300)],
+    ['{ArrowDown}', 'Client 0100', () => scrollToEnd(300)],
+  ])(
+    'scrolls to the focused option on %s, in a plain list',
+    async (key, name, scrollAway) => {
+      renderWithRoot(
+        <ListBox aria-label="Clients" height="25x" items={clients}>
+          {(item: Value) => (
+            <ListBox.Item key={item.key}>{item.label}</ListBox.Item>
+          )}
+        </ListBox>,
+      );
+
+      await userEvent.click(
+        screen.getByRole('option', { name: 'Client 0001' }),
+      );
+
+      if (name !== 'Client 0001') {
+        await userEvent.keyboard('{End}');
+        await expectInView(name);
+      }
+
+      await scrollAway();
+
+      const option = screen.getByRole('option', { name });
+
+      expect(option).toHaveFocus();
+      expect(isInView(option)).toBe(false);
+
+      await userEvent.keyboard(key);
+
+      await expectInView(name);
+      expect(screen.getByRole('option', { name })).toHaveFocus();
+    },
+  );
+});
+
+/**
  * A mouse press picks the option it started on (CUB-5598).
  *
  * The list selects on press up, and React Aria then picks whatever option the
@@ -1451,6 +1699,189 @@ describe('ListBox load more', () => {
     );
     expect(isInView(option)).toBe(true);
   });
+});
+
+/**
+ * Picker and ComboBox pass the paging props to their ListBox, so a popover list
+ * loads more as ListBox does: near its end, at once while too short to fill
+ * the popover, and from the keyboard, with a loading row while a page loads
+ * and the scroll kept when it arrives.
+ */
+describe('Picker and ComboBox load more', () => {
+  interface Value {
+    key: string;
+    label: string;
+  }
+
+  /** Labels all as long, so the list keeps its first rows rendered. */
+  const values = (count: number): Value[] =>
+    Array.from({ length: count }, (_, index) => ({
+      key: `v${index}`,
+      label: `Value ${String(index).padStart(3, '0')}`,
+    }));
+
+  type FieldProps = Pick<
+    CubeListBoxProps<Value>,
+    'onLoadMore' | 'hasMore' | 'isLoadingMore' | 'loadMoreMargin'
+  > & { count?: number };
+
+  const fields: [
+    string,
+    (props: FieldProps) => ReactElement,
+    () => Promise<void>,
+  ][] = [
+    [
+      'Picker',
+      ({ count = 40, ...props }) => (
+        <Picker aria-label="Values" items={values(count)} hasMore {...props}>
+          {(item: Value) => (
+            <Picker.Item key={item.key}>{item.label}</Picker.Item>
+          )}
+        </Picker>
+      ),
+      // With nothing selected, the list itself takes focus as it opens; the
+      // arrow focuses the first option from the keyboard, as in ComboBox.
+      async () => {
+        await userEvent.click(screen.getByTestId('PickerTrigger'));
+        await waitFor(() => expect(screen.getByRole('listbox')).toHaveFocus());
+        await userEvent.keyboard('{ArrowDown}');
+        await waitFor(() =>
+          expect(
+            screen.getByRole('option', { name: 'Value 000' }),
+          ).toHaveFocus(),
+        );
+      },
+    ],
+    [
+      'ComboBox',
+      ({ count = 40, ...props }) => (
+        <ComboBox aria-label="Values" items={values(count)} hasMore {...props}>
+          {(item: Value) => (
+            <ComboBox.Item key={item.key}>{item.label}</ComboBox.Item>
+          )}
+        </ComboBox>
+      ),
+      // A press in the input opens the list, which highlights its first option.
+      async () => {
+        await userEvent.click(screen.getByRole('combobox'));
+        await waitFor(() =>
+          expect(screen.getByRole('combobox')).toHaveAttribute(
+            'aria-activedescendant',
+            screen.getByRole('option', { name: 'Value 000' }).id,
+          ),
+        );
+      },
+    ],
+  ];
+
+  const scroller = () => screen.getByRole('listbox').parentElement!;
+
+  /** One frame to lay the scroll out, one for the observer to report it. */
+  async function settle() {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
+  async function scrollToEnd(distance = 0) {
+    const element = scroller();
+
+    act(() => {
+      element.scrollTop =
+        element.scrollHeight - element.clientHeight - distance;
+      element.dispatchEvent(new Event('scroll'));
+    });
+    await settle();
+  }
+
+  it.each(fields)(
+    'loads more at once when the options are too few to fill the list, in %s',
+    async (_, Field, open) => {
+      const onLoadMore = vi.fn();
+
+      renderWithRoot(<Field count={3} onLoadMore={onLoadMore} />);
+      await open();
+
+      await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  it.each(fields)(
+    'loads more once the end comes within loadMoreMargin, in %s',
+    async (_, Field, open) => {
+      const onLoadMore = vi.fn();
+
+      renderWithRoot(<Field loadMoreMargin={100} onLoadMore={onLoadMore} />);
+      await open();
+      await settle();
+
+      expect(onLoadMore).not.toHaveBeenCalled();
+
+      await scrollToEnd(150);
+
+      expect(onLoadMore).not.toHaveBeenCalled();
+
+      await scrollToEnd(50);
+
+      await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  it.each(fields)(
+    'loads more when End reaches the last loaded option, with no margin, in %s',
+    async (_, Field, open) => {
+      const onLoadMore = vi.fn();
+
+      renderWithRoot(<Field loadMoreMargin={0} onLoadMore={onLoadMore} />);
+      await open();
+      await settle();
+
+      expect(onLoadMore).not.toHaveBeenCalled();
+
+      await userEvent.keyboard('{End}');
+
+      await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  it.each(fields)(
+    'shows a loading row while a page loads, in %s',
+    async (_, Field, open) => {
+      renderWithRoot(<Field isLoadingMore onLoadMore={() => {}} />);
+      await open();
+      // It is the row after the last option.
+      await scrollToEnd();
+
+      expect(
+        screen
+          .getByRole('listbox')
+          .contains(screen.getByTestId('ListBoxLoadingMore')),
+      ).toBe(true);
+    },
+  );
+
+  it.each(fields)(
+    'keeps the scroll position when a page arrives, in %s',
+    async (_, Field, open) => {
+      const { rerender } = renderWithRoot(
+        <Field isLoadingMore onLoadMore={() => {}} />,
+      );
+
+      await open();
+      await scrollToEnd(300);
+
+      const scrollTop = scroller().scrollTop;
+
+      // Scrolled away from the first option, which is still rendered.
+      expect(isInView(screen.getByRole('option', { name: 'Value 000' }))).toBe(
+        false,
+      );
+
+      rerender(<Field count={80} onLoadMore={() => {}} />);
+      await settle();
+
+      expect(scroller().scrollTop).toBe(scrollTop);
+    },
+  );
 });
 
 /**
