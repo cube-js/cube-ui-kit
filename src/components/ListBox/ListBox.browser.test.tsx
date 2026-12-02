@@ -13,6 +13,7 @@ import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Picker } from '../Picker/Picker';
 import { SearchComboBox } from '../SearchComboBox/SearchComboBox';
 import { Select } from '../Select/Select';
+import { TagInput } from '../TagInput/TagInput';
 
 import { ListBox } from './ListBox';
 
@@ -1087,6 +1088,16 @@ describe('ListBox navigation key on the option that has focus', () => {
         </SearchComboBox>
       ),
     ],
+    [
+      'TagInput',
+      () => (
+        <TagInput aria-label="Clients" items={clients}>
+          {(item: Value) => (
+            <TagInput.Item key={item.key}>{item.label}</TagInput.Item>
+          )}
+        </TagInput>
+      ),
+    ],
   ])(
     'scrolls to the focused option on Home and End, in %s',
     async (_, renderField) => {
@@ -1123,11 +1134,14 @@ describe('ListBox navigation key on the option that has focus', () => {
     },
   );
 
+  // An arrow key at the first or last option keeps focus there too.
   it.each<[string, string, () => Promise<void>]>([
     ['{Home}', 'Client 0001', () => scrollTo(2000)],
     ['{PageUp}', 'Client 0001', () => scrollTo(2000)],
+    ['{ArrowUp}', 'Client 0001', () => scrollTo(2000)],
     ['{End}', 'Client 0100', () => scrollToEnd(300)],
     ['{PageDown}', 'Client 0100', () => scrollToEnd(300)],
+    ['{ArrowDown}', 'Client 0100', () => scrollToEnd(300)],
   ])(
     'scrolls to the focused option on %s, in a plain list',
     async (key, name, scrollAway) => {
@@ -1725,10 +1739,17 @@ describe('Picker and ComboBox load more', () => {
           )}
         </Picker>
       ),
-      // With nothing selected, the list itself takes focus as it opens.
+      // With nothing selected, the list itself takes focus as it opens; the
+      // arrow focuses the first option from the keyboard, as in ComboBox.
       async () => {
         await userEvent.click(screen.getByTestId('PickerTrigger'));
         await waitFor(() => expect(screen.getByRole('listbox')).toHaveFocus());
+        await userEvent.keyboard('{ArrowDown}');
+        await waitFor(() =>
+          expect(
+            screen.getByRole('option', { name: 'Value 000' }),
+          ).toHaveFocus(),
+        );
       },
     ],
     [
