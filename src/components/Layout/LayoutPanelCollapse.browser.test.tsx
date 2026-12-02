@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { cdp, page } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 
 import { act, renderWithRoot, screen, waitFor } from '../../test';
 import {
@@ -24,11 +24,13 @@ function CollapsibleLayout({
   minSize = MIN_SIZE,
   onOpenChange,
   onSizeChange,
+  sizeStorageKey,
 }: {
   isCollapsible?: boolean;
   hasTransition?: boolean;
   /** `null` renders the panel with no `defaultSize`. */
   defaultSize?: number | null;
+  sizeStorageKey?: string;
   minSize?: number;
   /** A consumer that refuses to close the panel. */
   keepsOpen?: boolean;
@@ -48,6 +50,7 @@ function CollapsibleLayout({
             qa="panel"
             side="left"
             defaultSize={defaultSize ?? undefined}
+            sizeStorageKey={sizeStorageKey}
             minSize={minSize}
             isOpen={isOpen}
             onSizeChange={onSizeChange}
@@ -248,6 +251,26 @@ describe('Layout.Panel isCollapsible', () => {
     expect(onSizeChange).toHaveBeenCalledTimes(2);
   });
 
+  it('opens at its defaultSize when mounted again after a drag collapsed it', async () => {
+    const key = 'layout-panel-collapse-spec';
+
+    onTestFinished(() => localStorage.removeItem(key));
+
+    const view = renderWithRoot(<CollapsibleLayout sizeStorageKey={key} />);
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+
+    const start = await pressHandle();
+
+    await dragTo(start, layoutLeft() + 10);
+    await waitFor(() => expect(screen.queryByTestId('panel')).toBeNull());
+    await mouse('mouseReleased', layoutLeft() + 10, start.y);
+
+    // A route change while it is closed: the panel mounts again, open.
+    view.unmount();
+    renderWithRoot(<CollapsibleLayout sizeStorageKey={key} />);
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+  });
+
   it('leaves a panel its consumer keeps open at the size it was dragged to', async () => {
     const onOpenChange = vi.fn();
     const onSizeChange = vi.fn();
@@ -389,11 +412,41 @@ describe('Layout.Panel isCollapsible', () => {
 
     await mouse('mousePressed', x, y);
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
-    await dragTo({ x, y }, x + 30);
-    await mouse('mouseReleased', x + 30, y);
-    expect(panelWidth()).toBe(DEFAULT_SIZE + 30);
+    // One fast move: the pointer leaves the handle before the handle follows.
+    await mouse('mouseMoved', x + 40, y, { isDown: true });
+    await mouse('mouseReleased', x + 40, y);
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE + 40));
 
-    // Still on the handle, which moved with it: no hint after the drag.
+    // Back on the handle, which moved with it: no hint after the drag.
+    await wait(1000);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('closes the hint with Escape, and lets the next Escape reach the page', async () => {
+    renderWithRoot(<CollapsibleLayout />);
+    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+
+    const escapes = vi.fn();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') escapes();
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    onTestFinished(() => window.removeEventListener('keydown', onKeyDown));
+
+    const { x, y } = handlePoint();
+
+    await mouse('mouseMoved', x, y);
+    await screen.findByRole('tooltip', {}, { timeout: 1500 });
+
+    // An open tooltip takes the first Escape, as every tooltip does.
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+
+    await userEvent.keyboard('{Escape}');
+    expect(escapes).toHaveBeenCalledTimes(1);
+
+    // Still resting on the handle: the hint stays closed.
     await wait(1000);
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
@@ -523,7 +576,7 @@ describe('Layout.Panel isCollapsible', () => {
 describe('Layout.Panel isCollapsible under a finger', () => {
   useTouchEmulation();
 
-  it('shows no hint under a finger, which collapses the panel with a tap', async () => {
+  it('shows no hint under a finger, and a press that rests then lifts collapses the panel as a tap does', async () => {
     const onOpenChange = vi.fn();
 
     renderWithRoot(<CollapsibleLayout onOpenChange={onOpenChange} />);

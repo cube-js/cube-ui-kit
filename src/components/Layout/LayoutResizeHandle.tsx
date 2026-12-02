@@ -178,8 +178,8 @@ const ResizeHandleElement = tasty({
       },
     },
 
-    // The point the hint points at: where the user pressed the handle, as a
-    // tall edge would otherwise centre it far from the pointer.
+    // The point the hint points at: where the pointer rests on the handle, as
+    // a tall edge would otherwise centre it far from the pointer.
     HintAnchor: {
       position: 'absolute',
       top: '$handle-hint-y',
@@ -290,14 +290,13 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
   const pointerAtRef = useRef({ x: 0, y: 0 });
   const [hintAt, setHintAt] = useState({ x: 0, y: 0 });
   const [isHintOpen, setIsHintOpen] = useState(false);
-  // Pressed since the pointer came: no hint until it leaves.
+  // Pressed, or dismissed with Escape, since the pointer came: no hint until
+  // it leaves with no button down. A drag leaves with the button down, as
+  // a fast one leaves the handle before it catches up with the pointer.
   const [isHintDismissed, setIsHintDismissed] = useState(false);
   const { hoverProps, isHovered } = useHover({
     onHoverChange(isHovering) {
-      if (!isHovering) {
-        setIsHintOpen(false);
-        setIsHintDismissed(false);
-      }
+      if (!isHovering) setIsHintOpen(false);
 
       onHoverChange?.(isHovering);
     },
@@ -348,10 +347,22 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
     {
       isOpen:
         !!hint && isHintOpen && isHovered && !isHintDismissed && !isDragging,
+      // Escape closes an open tooltip: the hint goes until the pointer comes
+      // again, or it would take every Escape on the page while it shows.
+      onOpenChange(isOpen) {
+        if (isOpen) return;
+
+        setIsHintOpen(false);
+        setIsHintDismissed(true);
+      },
       targetRef: hintAnchorRef,
     },
     <Tooltip>{hint ?? ''}</Tooltip>,
   );
+
+  const onPointerLeave = (event: PointerEvent<HTMLElement>) => {
+    if (event.buttons === 0) setIsHintDismissed(false);
+  };
 
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     if (!hint) return;
@@ -429,6 +440,7 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
             (valueMax == null ? undefined : Math.max(valueMax, value)),
           onKeyDown,
           onPointerDown,
+          onPointerLeave,
           onClick,
           onDoubleClick,
         },
@@ -436,6 +448,9 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
       // Not merged above: none of those hooks handles it, and it writes a
       // ref, which the compiler reads a merge in render as touching.
       onPointerMove={onPointerMove}
+      // Also when the handle moves under a resting pointer, as a keyboard
+      // resize does: the pointer is then over it with no move of its own.
+      onPointerOver={onPointerMove}
     >
       <div data-element="TouchArea" />
       <div data-element="Line" />

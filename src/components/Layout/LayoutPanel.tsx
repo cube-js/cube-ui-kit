@@ -264,9 +264,9 @@ export interface CubeLayoutPanelProps
    * the panel opens again at its `defaultSize`, or without one at that size.
    * A second click within 300ms resets the size instead of collapsing, and a
    * mouse resting on the handle shows a hint with these gestures. Needs
-   * `isResizable`, and a controlled panel
-   * (`isOpen` with `onOpenChange`) with a control that opens it again:
-   * nothing opens an uncontrolled panel once it closes. Default: false
+   * `isResizable`, and a controlled panel (`isOpen` with `onOpenChange`)
+   * with a control that opens it again: nothing opens an uncontrolled panel
+   * once it closes. Default: false
    */
   isCollapsible?: boolean;
   /** Size change callback */
@@ -327,6 +327,15 @@ export interface CubeLayoutPanelProps
   /** Styles for the panel */
   styles?: Styles;
   children?: ReactNode;
+}
+
+/** `defaultSize` in pixels, as the double-click reset and a reopen read it. */
+function parseDefaultSize(defaultSize: number | string) {
+  return (
+    (typeof defaultSize === 'number'
+      ? defaultSize
+      : parseInt(defaultSize, 10)) || 280
+  );
 }
 
 function matchesContainerSize(
@@ -482,10 +491,10 @@ function LayoutPanel(
   // A click on a collapsible panel's handle, waiting to see whether a second
   // one follows.
   const [isCollapsePending, setIsCollapsePending] = useState(false);
-  // The size a panel a drag collapsed opens again at: its `defaultSize`.
-  // Applied as it opens, never while it is still shown, so its width does not
-  // change as it closes.
-  const reopenSizeRef = useRef<number | null>(null);
+  // The size a panel a drag collapsed opens again at, its `defaultSize`, and
+  // the size the drag left it at. Applied as it opens, never while it is
+  // still shown, so its width does not change as it closes.
+  const reopenSizeRef = useRef<{ size: number; from: number } | null>(null);
 
   const extractedStyles = extractStyles(otherProps, CONTAINER_STYLES);
 
@@ -656,26 +665,25 @@ function LayoutPanel(
       if (press) {
         pressRef.current = null;
 
-        // A panel a drag collapsed opens again at its `defaultSize`, when it
-        // has one, or else at the size it was dragged to.
-        if (press.phase === 'collapsed' && props.defaultSize != null) {
-          const reopenSize =
-            typeof defaultSize === 'number'
-              ? defaultSize
-              : parseInt(defaultSize, 10);
-
-          if (Number.isFinite(reopenSize)) {
-            reopenSizeRef.current = Math.round(clampValue(reopenSize));
-          }
-        }
-
         const finalSize = Math.round(
           clampValue(press.startSize + press.offset),
         );
 
+        // A panel a drag collapsed opens again at its `defaultSize`, when it
+        // has one, or else at the size it was dragged to. Stored at once, as
+        // storage is read only as the panel mounts, so a panel mounted again
+        // while closed opens at it too.
+        reopenSizeRef.current =
+          press.phase === 'collapsed' && props.defaultSize != null
+            ? {
+                size: Math.round(clampValue(parseDefaultSize(defaultSize))),
+                from: finalSize,
+              }
+            : null;
+
         setSize(finalSize);
         onSizeChange?.(finalSize);
-        setStoredSize(finalSize);
+        setStoredSize(reopenSizeRef.current?.size ?? finalSize);
         return;
       }
 
@@ -910,14 +918,16 @@ function LayoutPanel(
   // Opening a panel a drag collapsed: at the size it opens again at, from
   // the first frame it is drawn in.
   const openAtReopenSize = useEffectEvent(() => {
-    const reopenSize = reopenSizeRef.current;
-
-    if (reopenSize == null) return;
+    const reopen = reopenSizeRef.current;
 
     reopenSizeRef.current = null;
-    setSize(reopenSize);
-    onSizeChange?.(reopenSize);
-    setStoredSize(reopenSize);
+
+    // Not once something else, such as the keyboard, has resized it since.
+    if (reopen == null || Math.round(size) !== reopen.from) return;
+
+    setSize(reopen.size);
+    onSizeChange?.(reopen.size);
+    setStoredSize(reopen.size);
   });
 
   useLayoutEffect(() => {
@@ -1025,9 +1035,7 @@ function LayoutPanel(
 
   // Reset to default size on double-click
   const handleResetSize = useCallback(() => {
-    const resetSize =
-      typeof defaultSize === 'number' ? defaultSize : parseInt(defaultSize, 10);
-    const clampedSize = clampValue(resetSize || 280);
+    const clampedSize = clampValue(parseDefaultSize(defaultSize));
     setSize(clampedSize);
     onSizeChange?.(clampedSize);
     setStoredSize(clampedSize);
