@@ -1,6 +1,7 @@
 import { page } from 'vitest/browser';
 
 import { renderWithRoot, screen } from '../../test';
+import { contrast } from '../../test/contrast';
 
 import { Banner } from './Banner';
 
@@ -118,5 +119,77 @@ describe('Banner shape', () => {
     );
 
     expect(borderOf('Sharp')).toBe('0px');
+  });
+});
+
+/**
+ * A banner action's white label sits on its chip, which sits on the banner
+ * fill. The fills clear white by a hair, so the label stays at WCAG AA only
+ * while the chip darkens the fill rather than lightening it. Axe sees the
+ * resting state only; this measures hover, focus, press and selection too.
+ * The colors come from the scheme's tokens, which only a real engine
+ * resolves.
+ */
+describe('Banner action contrast', () => {
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-scheme');
+    document.documentElement.removeAttribute('data-contrast');
+  });
+
+  const THEMES = ['danger', 'warning', 'note', 'success'] as const;
+  const STATES = {
+    rest: {},
+    hovered: { hovered: true },
+    focused: { focused: true },
+    pressed: { pressed: true },
+    selected: { selected: true },
+  };
+
+  it.each([
+    ['light', 'normal'],
+    ['dark', 'normal'],
+    ['light', 'high'],
+    ['dark', 'high'],
+  ])('keeps AA on every action state in %s / %s contrast', (scheme, level) => {
+    document.documentElement.setAttribute('data-scheme', scheme);
+    document.documentElement.setAttribute('data-contrast', level);
+
+    for (const theme of THEMES) {
+      const view = renderWithRoot(
+        <Banner
+          qa="Banner"
+          theme={theme}
+          actions={Object.entries(STATES).map(([name, mods]) => (
+            <Banner.Action
+              key={name}
+              qa={name}
+              mods={mods}
+              styles={{ transition: 'none' }}
+            >
+              Upgrade
+            </Banner.Action>
+          ))}
+        >
+          Message
+        </Banner>,
+      );
+
+      const banner = getComputedStyle(screen.getByTestId('Banner'));
+
+      for (const name of Object.keys(STATES)) {
+        const action = getComputedStyle(screen.getByTestId(name));
+
+        expect(
+          contrast(
+            action.color,
+            banner.backgroundColor,
+            action.backgroundColor,
+          ),
+          `${theme}: ${name}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+
+      view.unmount();
+    }
   });
 });
