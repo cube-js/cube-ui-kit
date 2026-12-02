@@ -1477,6 +1477,31 @@ function buildPalette(
       tuning: { reach: 0.86, objectInfluence: 0.33 },
       inherit: false,
     },
+    // A primary button's shadow (`$button-primary-shadow`). Cast by the accent
+    // fill, so the object factor deepens it on the light surface, which the
+    // fill is far darker than, and fades it on the dark one, which the fill is
+    // lighter than: under a solid fill `shadow-sm` is lost in light, and a
+    // light-strength shadow reads too heavy in dark.
+    'shadow-accent': {
+      type: 'shadow',
+      bg: 'surface',
+      fg: 'accent-surface',
+      intensity: [3.8, 4.2],
+      tuning: { reach: 0.86, objectInfluence: 1.18 },
+      inherit: false,
+    },
+    // A Banner action's shadow. It falls on the banner's accent fill, not on
+    // the page, and the fill keeps its tone in dark (`mode: 'fixed'`), so this
+    // shadow looks the same in every scheme, as the banner does. Solved over
+    // the brand fill, which the status fills share the tone of. 3 tones is what
+    // `$button-primary-shadow` paints on the fill in light.
+    'accent-surface-shadow': {
+      type: 'shadow',
+      bg: 'accent-surface',
+      intensity: [3, 3.3],
+      tuning: { reach: 0.86 },
+      inherit: false,
+    },
 
     // Backdrop overlay (translucent)
     overlay: { tone: 10, opacity: 0.5, inherit: false, hue: baseHue },

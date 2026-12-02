@@ -32,6 +32,7 @@ function buttonLook(button: HTMLElement): Look {
     radius: `${style.borderTopLeftRadius} ${style.borderTopRightRadius} ${style.borderBottomRightRadius} ${style.borderBottomLeftRadius}`,
     margin: style.marginLeft,
     zIndex: style.zIndex,
+    shadow: style.boxShadow,
     font: `${style.fontSize} / ${style.lineHeight} ${style.fontWeight}`,
     size: `${button.getBoundingClientRect().width}x${button.getBoundingClientRect().height}`,
   };
@@ -40,7 +41,11 @@ function buttonLook(button: HTMLElement): Look {
 function groupLook(group: HTMLElement): Look {
   let style = getComputedStyle(group);
 
-  return { gap: style.columnGap, isolation: style.isolation };
+  return {
+    gap: style.columnGap,
+    isolation: style.isolation,
+    shadow: style.boxShadow,
+  };
 }
 
 /** Lets hover and selection transitions finish before anything is read. */
@@ -133,7 +138,7 @@ describe.each(CASES)(
       await settle();
 
       expect(groupLook(toggleGroup)).toEqual(groupLook(radioGroup));
-      expect(groupLook(toggleGroup)).toEqual({
+      expect(groupLook(toggleGroup)).toMatchObject({
         gap: '0px',
         isolation: 'isolate',
       });

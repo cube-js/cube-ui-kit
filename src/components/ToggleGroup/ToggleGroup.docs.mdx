@@ -86,7 +86,7 @@ These properties allow direct style application without using the `styles` prop.
 
 The `mods` property accepts the following modifiers you can override:
 
-- **`joined`** `boolean` — Always set: the joined look, shared with `Radio.Group type="button"`, applies to the group and to each item. The items share their borders, the selected one is raised above its neighbours and a keyboard-focused one above that, and the group isolates its stacking so the raise stays inside it
+- **`joined`** `boolean` — Always set: the joined look, shared with `Radio.Group type="button"`, applies to the group and to each item. The items share their borders, the selected one is raised above its neighbours and a keyboard-focused one above that, and the group isolates its stacking so the raise stays inside it. An `outline` or `outline-2` group casts one `$button-shadow` under the whole row, and its items cast none
 - **`fill-width`** `boolean` — Set when the group's style props size its field's width; the group then fills it
 
 Each item also carries **`selected`**, **`hovered`**, **`pressed`**, **`focused`** (keyboard focus only) and **`readonly`**.

@@ -74,9 +74,10 @@ const PaginationElement = tasty({
   styleProps: OUTER_STYLES,
 });
 
+// Bordered like the current page, so raised like it too.
 const NavButton = tasty(Button, {
   type: 'clear',
-  styles: { border: true },
+  styles: { border: true, shadow: '$button-shadow' },
 });
 
 // Page buttons are borderless so the current page — which renders as `outline`

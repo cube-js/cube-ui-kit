@@ -254,9 +254,24 @@
     "customColor": "Anpassad färg"
   },
   "hotKeys": {
-    "ariaLabel": "Kortkommandon",
-    "combination": "Tangentkombination {{index}}",
-    "key": "Tangent {{key}}",
+    "keys": {
+      "alt": "Alt",
+      "backspace": "Backsteg",
+      "command": "Kommando",
+      "control": "Kontroll",
+      "delete": "Delete",
+      "down": "Nedpil",
+      "enter": "Enter",
+      "escape": "Escape",
+      "left": "Vänsterpil",
+      "option": "Alternativ",
+      "return": "Retur",
+      "right": "Högerpil",
+      "shift": "Skift",
+      "space": "Mellanslag",
+      "up": "Uppil",
+      "windows": "Windows"
+    },
     "or": "eller"
   },
   "panelToggle": {

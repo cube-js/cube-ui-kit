@@ -254,9 +254,24 @@
     "customColor": "Colore personalizzato"
   },
   "hotKeys": {
-    "ariaLabel": "Scorciatoie da tastiera",
-    "combination": "Combinazione di tasti {{index}}",
-    "key": "Tasto {{key}}",
+    "keys": {
+      "alt": "Alt",
+      "backspace": "Backspace",
+      "command": "Comando",
+      "control": "Ctrl",
+      "delete": "Canc",
+      "down": "Freccia giù",
+      "enter": "Invio",
+      "escape": "Esc",
+      "left": "Freccia sinistra",
+      "option": "Opzione",
+      "return": "A capo",
+      "right": "Freccia destra",
+      "shift": "Maiusc",
+      "space": "Spazio",
+      "up": "Freccia su",
+      "windows": "Windows"
+    },
     "or": "o"
   },
   "panelToggle": {

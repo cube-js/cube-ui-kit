@@ -77,6 +77,69 @@ describe('<Button /> shape', () => {
   });
 });
 
+/**
+ * A split of outline buttons casts its shadow from its own box, so the box has
+ * to keep to its buttons: a stretched one would shade empty space beside or
+ * below them. It still shrinks to a narrow parent, and a split given a size
+ * (`width` or `inlineSize`) takes it, filled by a button with `flexGrow={1}`.
+ */
+describe('<Button.Split /> box', () => {
+  it('keeps to its buttons when a parent stretches it, and takes a given size', () => {
+    renderWithRoot(
+      <>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <ButtonSplit qa="InRow">
+            <Button>Save</Button>
+            <Button aria-label="More" />
+          </ButtonSplit>
+          <div style={{ width: 20, height: 56 }} />
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', width: 240 }}>
+          <ButtonSplit qa="InColumn">
+            <Button>Save</Button>
+            <Button aria-label="More" />
+          </ButtonSplit>
+          <ButtonSplit qa="Width" width="100%">
+            <Button flexGrow={1}>Add rule</Button>
+            <Button aria-label="More" />
+          </ButtonSplit>
+          <ButtonSplit inlineSize="100%" qa="InlineSize">
+            <Button flexGrow={1}>Add rule</Button>
+            <Button aria-label="More" />
+          </ButtonSplit>
+        </div>
+        <div style={{ width: 120 }}>
+          <ButtonSplit qa="Narrow">
+            <Button>A label longer than the room it gets</Button>
+            <Button aria-label="More" />
+          </ButtonSplit>
+        </div>
+      </>,
+    );
+
+    for (let qa of ['InRow', 'InColumn', 'Width', 'InlineSize', 'Narrow']) {
+      let split = screen.getByTestId(qa).getBoundingClientRect();
+      let [first, last] = Array.from(
+        screen.getByTestId(qa).querySelectorAll('button'),
+        (button) => button.getBoundingClientRect(),
+      );
+
+      expect(split.height, qa).toBeCloseTo(first.height, 1);
+      expect(split.width, qa).toBeCloseTo(last.right - first.left, 1);
+    }
+
+    for (let [qa, width] of [
+      ['Width', 240],
+      ['InlineSize', 240],
+      ['Narrow', 120],
+    ] as const) {
+      expect(screen.getByTestId(qa).getBoundingClientRect().width, qa).toBe(
+        width,
+      );
+    }
+  });
+});
+
 describe('<Button /> disabled focusability', () => {
   /**
    * A truncated label turns the automatic tooltip on, and an active tooltip

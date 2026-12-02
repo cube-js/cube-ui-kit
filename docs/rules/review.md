@@ -85,7 +85,7 @@ Flag adaptive content on fixed fills, accent-fill tokens used as adaptive text o
 
 ### Preserve supported consumer selector behavior
 
-Flag new selectors that break supported consumers, even when this repo's newer jsdom accepts them. In particular, avoid `:has(~ X)`, which throws in Cloud's jsdom 26. Use a supported selector or mod; see [Styling](coding.md#styling-keep-components-customizable).
+Flag new selectors that break supported consumers, even when this repo's newer jsdom accepts them. In particular, avoid `:has(~ X)`, which throws in Cloud's jsdom 26, and a `:has()` that shares a selector list with another alternative (`:is(:has(> [a]), :has(> [b]))`, `:is(:has(> [a]), :hover)`), which that jsdom either throws on or never matches. It never matches a lone `:has(> [a])` either: write `:has(> :is([a]))`. Use a supported selector or mod; see [Styling](coding.md#styling-keep-components-customizable).
 
 ## Interaction and state
 
