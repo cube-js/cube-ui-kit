@@ -496,7 +496,7 @@ Customize how the selected items are displayed in the trigger button using a cus
 
 ### Action Row
 
-When the popover opens, the list focuses the first selected option, as listboxes do. A list that leads with an action, such as "Create chart" above the charts, names that row with `defaultFocusedKey`, so that Enter right after opening runs the action instead of unchecking a selected chart. It is focused on every open, wherever `sortSelectedToTop` puts it, as long as it is among the options when the popover opens. `FilterPicker` takes the same prop.
+When the popover opens, the list focuses the first selected option, as listboxes do. A list that leads with an action, such as "Create chart" above the charts, names that row with `defaultFocusedKey`, so that Enter right after opening runs the action instead of unchecking a selected chart. It is focused on every open, as long as it is among the options when the popover opens. With `items`, `sortSelectedToTop` moves the selected options above it, and it is still the one focused; pass `sortSelectedToTop={false}` to keep it first. `FilterPicker` takes the same prop.
 
 ```jsx
 <Picker

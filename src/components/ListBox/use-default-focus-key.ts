@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { isItemDisabled } from '../../utils/disabled-behavior';
 
@@ -62,7 +62,10 @@ export function useDefaultFocusKey<T>(
   // What React Aria's autofocus does, for the named option. Marked as keyboard
   // navigation so the list scrolls to it however it opened, as React Aria
   // scrolls to its own.
+  const isScrollMarkedRef = useRef(false);
+
   const focusAutoFocusKey = useEffectEvent((key: Key) => {
+    isScrollMarkedRef.current = true;
     lastFocusSourceRef.current = 'keyboard';
     state.selectionManager.setFocused(true);
     state.selectionManager.setFocusedKey(key);
@@ -71,6 +74,18 @@ export function useDefaultFocusKey<T>(
   useEffect(() => {
     if (autoFocusKey != null) focusAutoFocusKey(autoFocusKey);
   }, [autoFocusKey]);
+
+  // The render that focuses the option runs ListBox's scroll effect, a layout
+  // effect, before this one. The mark comes down then, so a later pointer move
+  // with `focusOnHover` isn't scrolled to as keyboard navigation.
+  const { focusedKey } = state.selectionManager;
+
+  useEffect(() => {
+    if (!isScrollMarkedRef.current || focusedKey == null) return;
+
+    isScrollMarkedRef.current = false;
+    lastFocusSourceRef.current = 'other';
+  }, [focusedKey, lastFocusSourceRef]);
 
   // React Aria picks the first selected option for focus that enters the list
   // with none focused. With the named one already focused, it focuses that one
