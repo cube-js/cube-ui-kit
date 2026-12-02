@@ -43,6 +43,10 @@ A combobox component that combines a text input with a dropdown list, allowing u
 - **`filter`** `((textValue: string, inputValue: string) => boolean) | false` — Custom filter function or false to disable filtering. If not provided, uses default contains filter
 - **`emptyLabel`** `ReactNode` — The status the list shows when it has no options: typed text that matches none, no items, or a load with none yet. With it set, the list stays open and shows the label instead of closing, see **emptyLabel** below
 - **`isLoading`** `boolean` (default: `false`) — Whether the options are loading: the input shows a spinner. With `emptyLabel`, a load also keeps an empty list open
+- **`onLoadMore`** `() => void` — Called when the end of the list comes within `loadMoreMargin` of view, or the options are too few to fill the list, while `hasMore` is true and `isLoadingMore` is false. Append the next page to `items`
+- **`hasMore`** `boolean` (default: `false`) — Whether there are options left for `onLoadMore` to load
+- **`isLoadingMore`** `boolean` (default: `false`) — Whether the page `onLoadMore` asked for is loading. Shows a loading row after the last option and holds `onLoadMore` back. The input's spinner stays for `isLoading`
+- **`loadMoreMargin`** `number` (default: the list's height, at least `200`) — How far before the end of the list to call `onLoadMore`, in pixels
 - **`hideTrigger`** `boolean` (default: `false`) — Whether to hide the trigger button
 - **`size`** `'small' | 'medium' | 'large'` (default: `medium`) — ComboBox size, which the options in the list share
 - **`listGap`** `number` — Space between options, in pixels. Defaults to a hairline (`$item-gap`, `1px`)
@@ -496,6 +500,37 @@ const { results, isSearching } = useUserSearch(query);
   {(user) => <ComboBox.Item key={user.key}>{user.name}</ComboBox.Item>}
 </ComboBox>;
 ```
+
+### Loading More on Scroll
+
+<Story of={ComboBoxStories.LoadMoreOnScroll} />
+
+For a list too long to load at once, pass the pages loaded so far as `items` and load the next one in `onLoadMore`. It fires once the end of the list comes within `loadMoreMargin` pixels of view, when the options are too few to fill the list, and when the arrow keys or `End` reach the last options loaded. A loading row follows the last option while `isLoadingMore` is true, and screen readers hear that more options are loading. A page that arrives keeps the list where the viewer scrolled it, and the option `Enter` picks. The props match [ListBox](/docs/forms-listbox--docs)'s and [FilterPicker](/docs/forms-filterpicker--docs)'s.
+
+```jsx
+const [query, setQuery] = useState('');
+const { data, isFetching, hasNextPage, isFetchingNextPage, fetchNextPage } =
+  useCustomerSearch(query);
+
+<ComboBox
+  label="Customer"
+  filter={false}
+  inputValue={query}
+  onInputChange={setQuery}
+  items={data}
+  isLoading={isFetching && !isFetchingNextPage}
+  hasMore={hasNextPage}
+  isLoadingMore={isFetchingNextPage}
+  onLoadMore={fetchNextPage}
+>
+  {(customer) => (
+    <ComboBox.Item key={customer.id}>{customer.name}</ComboBox.Item>
+  )}
+</ComboBox>;
+```
+
+- **Server search**: with `filter={false}`, the search goes to your server; start again from its first page. Keep `isLoading` for a new search, so the input's spinner doesn't flash with every page.
+- **Margin**: set `loadMoreMargin` to about as many pixels as the rows a page takes to arrive (`1600` is about 50 rows), so the next page is there before the viewer reaches the end.
 
 ### Disabled State
 

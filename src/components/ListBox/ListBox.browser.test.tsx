@@ -1,9 +1,16 @@
-import { ComponentProps, useEffect, useLayoutEffect, useState } from 'react';
+import {
+  ComponentProps,
+  ReactElement,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from 'react';
 
 import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import { ComboBox } from '../ComboBox/ComboBox';
 import { FilterListBox } from '../FilterListBox/FilterListBox';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
+import { Picker } from '../Picker/Picker';
 import { SearchComboBox } from '../SearchComboBox/SearchComboBox';
 import { Select } from '../Select/Select';
 
@@ -1678,6 +1685,182 @@ describe('ListBox load more', () => {
     );
     expect(isInView(option)).toBe(true);
   });
+});
+
+/**
+ * Picker and ComboBox pass the paging props to their ListBox, so a popover list
+ * loads more as ListBox does: near its end, at once while too short to fill
+ * the popover, and from the keyboard, with a loading row while a page loads
+ * and the scroll kept when it arrives.
+ */
+describe('Picker and ComboBox load more', () => {
+  interface Value {
+    key: string;
+    label: string;
+  }
+
+  /** Labels all as long, so the list keeps its first rows rendered. */
+  const values = (count: number): Value[] =>
+    Array.from({ length: count }, (_, index) => ({
+      key: `v${index}`,
+      label: `Value ${String(index).padStart(3, '0')}`,
+    }));
+
+  type FieldProps = Pick<
+    CubeListBoxProps<Value>,
+    'onLoadMore' | 'hasMore' | 'isLoadingMore' | 'loadMoreMargin'
+  > & { count?: number };
+
+  const fields: [
+    string,
+    (props: FieldProps) => ReactElement,
+    () => Promise<void>,
+  ][] = [
+    [
+      'Picker',
+      ({ count = 40, ...props }) => (
+        <Picker aria-label="Values" items={values(count)} hasMore {...props}>
+          {(item: Value) => (
+            <Picker.Item key={item.key}>{item.label}</Picker.Item>
+          )}
+        </Picker>
+      ),
+      // With nothing selected, the list itself takes focus as it opens.
+      async () => {
+        await userEvent.click(screen.getByTestId('PickerTrigger'));
+        await waitFor(() => expect(screen.getByRole('listbox')).toHaveFocus());
+      },
+    ],
+    [
+      'ComboBox',
+      ({ count = 40, ...props }) => (
+        <ComboBox aria-label="Values" items={values(count)} hasMore {...props}>
+          {(item: Value) => (
+            <ComboBox.Item key={item.key}>{item.label}</ComboBox.Item>
+          )}
+        </ComboBox>
+      ),
+      // A press in the input opens the list, which highlights its first option.
+      async () => {
+        await userEvent.click(screen.getByRole('combobox'));
+        await waitFor(() =>
+          expect(screen.getByRole('combobox')).toHaveAttribute(
+            'aria-activedescendant',
+            screen.getByRole('option', { name: 'Value 000' }).id,
+          ),
+        );
+      },
+    ],
+  ];
+
+  const scroller = () => screen.getByRole('listbox').parentElement!;
+
+  /** One frame to lay the scroll out, one for the observer to report it. */
+  async function settle() {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
+  async function scrollToEnd(distance = 0) {
+    const element = scroller();
+
+    act(() => {
+      element.scrollTop =
+        element.scrollHeight - element.clientHeight - distance;
+      element.dispatchEvent(new Event('scroll'));
+    });
+    await settle();
+  }
+
+  it.each(fields)(
+    'loads more at once when the options are too few to fill the list, in %s',
+    async (_, Field, open) => {
+      const onLoadMore = vi.fn();
+
+      renderWithRoot(<Field count={3} onLoadMore={onLoadMore} />);
+      await open();
+
+      await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  it.each(fields)(
+    'loads more once the end comes within loadMoreMargin, in %s',
+    async (_, Field, open) => {
+      const onLoadMore = vi.fn();
+
+      renderWithRoot(<Field loadMoreMargin={100} onLoadMore={onLoadMore} />);
+      await open();
+      await settle();
+
+      expect(onLoadMore).not.toHaveBeenCalled();
+
+      await scrollToEnd(150);
+
+      expect(onLoadMore).not.toHaveBeenCalled();
+
+      await scrollToEnd(50);
+
+      await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  it.each(fields)(
+    'loads more when End reaches the last loaded option, with no margin, in %s',
+    async (_, Field, open) => {
+      const onLoadMore = vi.fn();
+
+      renderWithRoot(<Field loadMoreMargin={0} onLoadMore={onLoadMore} />);
+      await open();
+      await settle();
+
+      expect(onLoadMore).not.toHaveBeenCalled();
+
+      await userEvent.keyboard('{End}');
+
+      await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(1));
+    },
+  );
+
+  it.each(fields)(
+    'shows a loading row while a page loads, in %s',
+    async (_, Field, open) => {
+      renderWithRoot(<Field isLoadingMore onLoadMore={() => {}} />);
+      await open();
+      // It is the row after the last option.
+      await scrollToEnd();
+
+      expect(
+        screen
+          .getByRole('listbox')
+          .contains(screen.getByTestId('ListBoxLoadingMore')),
+      ).toBe(true);
+    },
+  );
+
+  it.each(fields)(
+    'keeps the scroll position when a page arrives, in %s',
+    async (_, Field, open) => {
+      const { rerender } = renderWithRoot(
+        <Field isLoadingMore onLoadMore={() => {}} />,
+      );
+
+      await open();
+      await scrollToEnd(300);
+
+      const scrollTop = scroller().scrollTop;
+
+      // Scrolled away from the first option, which is still rendered.
+      expect(isInView(screen.getByRole('option', { name: 'Value 000' }))).toBe(
+        false,
+      );
+
+      rerender(<Field count={80} onLoadMore={() => {}} />);
+      await settle();
+
+      expect(scroller().scrollTop).toBe(scrollTop);
+    },
+  );
 });
 
 /**

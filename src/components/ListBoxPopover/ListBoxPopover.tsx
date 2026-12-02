@@ -91,6 +91,11 @@ export interface ListBoxPopoverProps {
    * Forwarded to the inner ListBox.
    */
   emptyLabel?: ReactNode;
+  /** Paging, forwarded to the inner ListBox: see its props of the same names. */
+  onLoadMore?: () => void;
+  hasMore?: boolean;
+  isLoadingMore?: boolean;
+  loadMoreMargin?: number;
   /**
    * Element to anchor the overlay to geometrically. Defaults to `triggerRef`.
    * Use this to anchor to something other than the trigger (e.g. the caret in
@@ -233,6 +238,10 @@ export const ListBoxPopover = function ListBoxPopover(
     filter,
     size = 'medium',
     emptyLabel,
+    onLoadMore,
+    hasMore,
+    isLoadingMore,
+    loadMoreMargin,
     positionTargetRef,
     positionApiRef,
   } = props;
@@ -438,6 +447,10 @@ export const ListBoxPopover = function ListBoxPopover(
                 stateRef={listStateRef}
                 shape="popover"
                 emptyLabel={emptyLabel}
+                onLoadMore={onLoadMore}
+                hasMore={hasMore}
+                isLoadingMore={isLoadingMore}
+                loadMoreMargin={loadMoreMargin}
                 onSelectionChange={onSelectionChange}
               >
                 {children as any}

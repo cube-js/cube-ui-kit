@@ -135,6 +135,29 @@ const meta = {
         type: { summary: 'ReactNode' },
       },
     },
+    hasMore: {
+      control: { type: 'boolean' },
+      description: 'Whether there are options left for `onLoadMore` to load',
+      table: {
+        defaultValue: { summary: false },
+      },
+    },
+    isLoadingMore: {
+      control: { type: 'boolean' },
+      description:
+        'Whether the page `onLoadMore` asked for is loading. Shows a loading row after the last option and holds `onLoadMore` back',
+      table: {
+        defaultValue: { summary: false },
+      },
+    },
+    loadMoreMargin: {
+      control: { type: 'number' },
+      description:
+        'How far before the end of the list to call `onLoadMore`, in pixels',
+      table: {
+        defaultValue: { summary: "the list's height, at least 200" },
+      },
+    },
     filter: {
       control: { type: null },
       description:
@@ -224,6 +247,12 @@ const meta = {
       action: 'open-change',
       description:
         'Callback fired when the list shows or hides. Not called on mount',
+      control: { type: null },
+    },
+    onLoadMore: {
+      action: 'load more',
+      description:
+        'Called when the end of the list comes within `loadMoreMargin` of view, or the options are too few to fill the list, while `hasMore` is true and `isLoadingMore` is false',
       control: { type: null },
     },
     onFocus: {
@@ -749,6 +778,88 @@ export const ServerSearchWithEmptyLabel = () => {
 // A closed field at rest, the same as `Default`; the story is about what
 // happens while the user types and the search runs.
 ServerSearchWithEmptyLabel.parameters = NO_SNAPSHOT;
+
+const CUSTOMERS = Array.from({ length: 300 }, (_, index) => ({
+  key: `customer-${index + 1}`,
+  name: `Customer ${index + 1}`,
+}));
+
+const PAGE_SIZE = 50;
+
+export const LoadMoreOnScroll = () => {
+  const [query, setQuery] = useState('');
+  const [customers, setCustomers] = useState(() =>
+    CUSTOMERS.slice(0, PAGE_SIZE),
+  );
+  const [hasMore, setHasMore] = useState(true);
+  const [isSearching, setIsSearching] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // A fake server that takes 800 ms for each page of the customers matching
+  // the text. A new search drops the page in flight and starts from the first.
+  const load = (text: string, offset: number) => {
+    const term = text.trim().toLowerCase();
+
+    clearTimeout(timerRef.current);
+
+    if (offset === 0) {
+      setIsSearching(true);
+    } else {
+      setIsLoadingMore(true);
+    }
+
+    timerRef.current = setTimeout(() => {
+      const matches = CUSTOMERS.filter((customer) =>
+        customer.name.toLowerCase().includes(term),
+      );
+      const page = matches.slice(offset, offset + PAGE_SIZE);
+
+      setCustomers((current) => (offset === 0 ? page : [...current, ...page]));
+      setHasMore(offset + PAGE_SIZE < matches.length);
+      setIsSearching(false);
+      setIsLoadingMore(false);
+    }, 800);
+  };
+
+  return (
+    <ComboBox
+      fieldStyles={{ width: '0 30x 100%' }}
+      label="Customer"
+      placeholder="Search customers..."
+      filter={false}
+      inputValue={query}
+      isLoading={isSearching}
+      // Not while a search is replacing the list.
+      hasMore={hasMore && !isSearching}
+      isLoadingMore={isLoadingMore}
+      items={customers}
+      selectedKey={selectedKey}
+      onInputChange={(text) => {
+        setQuery(text);
+        load(text, 0);
+      }}
+      onLoadMore={() => load(query, customers.length)}
+      onSelectionChange={setSelectedKey}
+    >
+      {(customer) => (
+        <ComboBox.Item key={customer.key}>{customer.name}</ComboBox.Item>
+      )}
+    </ComboBox>
+  );
+};
+LoadMoreOnScroll.parameters = {
+  // A closed field at rest, the same as `Default`: the paging happens in the
+  // open list. `ListBox / LoadingMore` captures the loading row.
+  ...NO_SNAPSHOT,
+  docs: {
+    description: {
+      story:
+        'Loads 50 customers at a time from a simulated server (800 ms) as the list scrolls near its end, with `hasMore`, `isLoadingMore` and `onLoadMore`. The search goes to the server too (`filter={false}`) and starts again from the first page, with the input’s spinner (`isLoading`). A loading row follows the last option while a page loads.',
+    },
+  },
+};
 
 export const Disabled = () => (
   <ComboBox
