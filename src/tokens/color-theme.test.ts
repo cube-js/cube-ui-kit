@@ -1,10 +1,4 @@
-import {
-  contrastRatioFromLuminance,
-  glaze,
-  okhslToLinearSrgb,
-  relativeLuminanceFromLinearRgb,
-  variantToOkhsl,
-} from '@tenphi/glaze';
+import { glaze } from '@tenphi/glaze';
 
 import { colorThemeSeed, getColorTheme } from './color-theme';
 import {
@@ -16,19 +10,7 @@ import {
 const SCHEMES = ['', '@dark', '@hc', '@dark & @hc'] as const;
 
 function wcag(background: string, foreground: string): number {
-  const luminance = (value: string) => {
-    // A resolved variant stores the canonical tone `t`, not an OKHSL lightness —
-    // `variantToOkhsl` is Glaze's own adapter for the luminance edge. Reading
-    // `.l` off the variant silently yields `undefined` and then `NaN`.
-    const { h, s, l } = variantToOkhsl(glaze.color(value).resolve().light);
-
-    return relativeLuminanceFromLinearRgb(okhslToLinearSrgb(h, s, l));
-  };
-
-  return contrastRatioFromLuminance(
-    luminance(background),
-    luminance(foreground),
-  );
+  return glaze.contrast(foreground, background).wcag;
 }
 
 describe('getColorTheme', () => {

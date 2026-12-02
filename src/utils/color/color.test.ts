@@ -4,6 +4,7 @@ import {
   detectFormat,
   formatColor,
   fromOklch,
+  getContrastingColor,
   maxChroma,
   parseColor,
   toHex,
@@ -184,6 +185,19 @@ describe('color model', () => {
   describe('toRgb', () => {
     it('returns 0-255 integers', () => {
       expect(toRgb(parseColor('#26fcb2')!)).toEqual({ r: 38, g: 252, b: 178 });
+    });
+  });
+
+  describe('getContrastingColor', () => {
+    it.each([
+      ['#ffffff', '#000000'],
+      ['#ffeb3b', '#000000'],
+      ['#26fcb2', '#000000'],
+      ['#000000', '#ffffff'],
+      ['#0000ff', '#ffffff'],
+      ['#7a4dbf', '#ffffff'],
+    ])('labels %s with %s, the side WCAG favors', (fill, label) => {
+      expect(getContrastingColor(parseColor(fill)!)).toBe(label);
     });
   });
 });

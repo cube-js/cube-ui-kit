@@ -1,6 +1,7 @@
 import { userEvent as realInput } from 'vitest/browser';
 
 import { renderWithRoot, screen, userEvent } from '../../test';
+import { contrast } from '../../test/contrast';
 import { Menu } from '../Menu';
 
 import { DataTable } from './DataTable';
@@ -631,23 +632,6 @@ describe('DataTable column colors', () => {
     return [r, g, b, a / 255];
   }
 
-  /** WCAG 2 contrast between two computed colors, in any color syntax. */
-  function contrast(a: string, b: string): number {
-    const channel = (value: number) => {
-      const c = value / 255;
-
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    };
-    const luminance = (color: string) => {
-      const [r, g, blue] = srgb(color);
-
-      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(blue);
-    };
-    const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
-
-    return (x + 0.05) / (y + 0.05);
-  }
-
   const cellsOf = (key: string) =>
     Array.from(
       grid().querySelectorAll<HTMLElement>(
@@ -728,7 +712,7 @@ describe('DataTable column colors', () => {
         const style = getComputedStyle(element);
 
         expect(
-          contrast(style.backgroundColor, style.color),
+          contrast(style.color, style.backgroundColor),
         ).toBeGreaterThanOrEqual(4.5);
       }
     } finally {
