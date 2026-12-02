@@ -258,5 +258,11 @@
     "combination": "Combinazione di tasti {{index}}",
     "key": "Tasto {{key}}",
     "or": "o"
+  },
+  "panelToggle": {
+    "toggleLeftPanel": "Mostra o nascondi il pannello sinistro",
+    "toggleTopPanel": "Mostra o nascondi il pannello superiore",
+    "toggleRightPanel": "Mostra o nascondi il pannello destro",
+    "toggleBottomPanel": "Mostra o nascondi il pannello inferiore"
   }
 }

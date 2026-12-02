@@ -258,5 +258,11 @@
     "combination": "Tangentkombination {{index}}",
     "key": "Tangent {{key}}",
     "or": "eller"
+  },
+  "panelToggle": {
+    "toggleLeftPanel": "Visa eller dölj vänster panel",
+    "toggleTopPanel": "Visa eller dölj övre panel",
+    "toggleRightPanel": "Visa eller dölj höger panel",
+    "toggleBottomPanel": "Visa eller dölj nedre panel"
   }
 }

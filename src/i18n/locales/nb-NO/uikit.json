@@ -258,5 +258,11 @@
     "combination": "Tastekombinasjon {{index}}",
     "key": "Tast {{key}}",
     "or": "eller"
+  },
+  "panelToggle": {
+    "toggleLeftPanel": "Vis eller skjul venstre panel",
+    "toggleTopPanel": "Vis eller skjul øvre panel",
+    "toggleRightPanel": "Vis eller skjul høyre panel",
+    "toggleBottomPanel": "Vis eller skjul nedre panel"
   }
 }

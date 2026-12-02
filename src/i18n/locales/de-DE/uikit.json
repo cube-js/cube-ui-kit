@@ -258,5 +258,11 @@
     "combination": "Tastenkombination {{index}}",
     "key": "Taste {{key}}",
     "or": "oder"
+  },
+  "panelToggle": {
+    "toggleLeftPanel": "Linkes Panel ein- oder ausblenden",
+    "toggleTopPanel": "Oberes Panel ein- oder ausblenden",
+    "toggleRightPanel": "Rechtes Panel ein- oder ausblenden",
+    "toggleBottomPanel": "Unteres Panel ein- oder ausblenden"
   }
 }

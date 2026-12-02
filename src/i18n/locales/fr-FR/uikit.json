@@ -258,5 +258,11 @@
     "combination": "Combinaison de touches {{index}}",
     "key": "Touche {{key}}",
     "or": "ou"
+  },
+  "panelToggle": {
+    "toggleLeftPanel": "Afficher ou masquer le panneau gauche",
+    "toggleTopPanel": "Afficher ou masquer le panneau supérieur",
+    "toggleRightPanel": "Afficher ou masquer le panneau droit",
+    "toggleBottomPanel": "Afficher ou masquer le panneau inférieur"
   }
 }

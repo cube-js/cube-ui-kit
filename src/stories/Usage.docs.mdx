@@ -591,6 +591,7 @@ Icons live in `src/icons/`. Use existing icons when possible; otherwise use `@ta
 
 - **`<Icon>`** — wrapper component for sizing and coloring icons. Props: `size`, `stroke`, plus style props.
 - **`wrapIcon(name, icon)`** — creates a Cube icon component from a tabler icon.
+- **Self-animating icons** — `DirectionIcon` (`to`) and `SidebarIcon` (`side`, `isOpen`) animate a change of their own props. A `Button` or `IconSwitch` keeps such an icon in place when only its props change, and cross-fades only to an icon of another type.
 - Always wrap tabler icons with `<Icon>` for custom size/color. Never add props directly to tabler icons.
 - To add new icons run: `pnpm add-icons`
 

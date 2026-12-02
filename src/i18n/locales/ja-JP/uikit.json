@@ -258,5 +258,11 @@
     "combination": "キーの組み合わせ {{index}}",
     "key": "キー {{key}}",
     "or": "または"
+  },
+  "panelToggle": {
+    "toggleLeftPanel": "左パネルの表示を切り替え",
+    "toggleTopPanel": "上パネルの表示を切り替え",
+    "toggleRightPanel": "右パネルの表示を切り替え",
+    "toggleBottomPanel": "下パネルの表示を切り替え"
   }
 }
