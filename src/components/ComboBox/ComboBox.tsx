@@ -497,6 +497,7 @@ function useComboBoxKeyboard({
 
     markKeyboardFocus(listState);
     listState.selectionManager.setFocusedKey(key);
+    listState.scrollToFocusedOption?.();
     onVirtualFocus(key);
   };
 

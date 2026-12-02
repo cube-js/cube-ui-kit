@@ -889,6 +889,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
         if (nextKey != null) {
           markKeyboardFocus(listState);
           setVirtualFocus(nextKey);
+          listState.scrollToFocusedOption?.();
         }
       } else if (
         e.key === 'Home' ||
@@ -910,6 +911,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
 
         markKeyboardFocus(listState);
         setVirtualFocus(targetKey);
+        listState.scrollToFocusedOption?.();
       } else if (e.key === 'Enter' || (e.key === ' ' && !searchValue)) {
         const listState = listStateRef.current;
 

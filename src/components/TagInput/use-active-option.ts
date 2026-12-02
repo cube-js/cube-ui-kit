@@ -61,6 +61,8 @@ export function useActiveOption({
 
       markKeyboardFocus(listState);
       listState.selectionManager.setFocusedKey(key);
+      // A key shows the option even when it already had focus.
+      if (source === 'user') listState.scrollToFocusedOption?.();
       setActiveOption({ key, term: forTerm, source });
     },
   );

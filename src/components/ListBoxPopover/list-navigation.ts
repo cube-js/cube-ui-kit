@@ -15,6 +15,13 @@ export interface ListStateLike {
   collection: Iterable<any>;
   disabledKeys?: Set<Key>;
   lastFocusSourceRef?: { current: 'keyboard' | 'mouse' | 'other' };
+  /**
+   * Scrolls the focused option into view. Call it after a navigation key
+   * moves focus: the list scrolls by itself when its focused key changes, but
+   * a key that lands on the option already focused (Home on the first one
+   * after the viewer scrolled away) changes nothing. ListBox exposes it.
+   */
+  scrollToFocusedOption?: () => void;
 }
 
 export type NavigationDirection = 1 | -1;

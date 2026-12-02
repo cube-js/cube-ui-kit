@@ -1,8 +1,10 @@
 import { ComponentProps, useEffect, useLayoutEffect, useState } from 'react';
 
 import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import { ComboBox } from '../ComboBox/ComboBox';
 import { FilterListBox } from '../FilterListBox/FilterListBox';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
+import { SearchComboBox } from '../SearchComboBox/SearchComboBox';
 import { Select } from '../Select/Select';
 
 import { ListBox } from './ListBox';
@@ -927,6 +929,231 @@ describe('ListBox focus outside the rendered window', () => {
     expect(scroller.scrollTop).toBe(0);
     expect(screen.getByRole('option', { name: 'Item 0' })).toBeInTheDocument();
   });
+});
+
+/**
+ * A navigation key shows the option it focuses, also when that option already
+ * had focus (CUB-9407). Its focused key doesn't change then, so after the
+ * viewer scrolled away, `Home` on the focused first option, or `End` on the
+ * focused last one, left the list where it was.
+ *
+ * The client labels are all as long, so the list keeps its first rows rendered
+ * wherever it is scrolled, and scrolls a rendered option into view. The value
+ * labels grow, so the first option is unrendered once scrolled away, and the
+ * list scrolls to it by index. A plain list holds DOM focus on the option, so
+ * its focused option must stay rendered: the first, or the last scrolled out
+ * of view into the overscan.
+ */
+describe('ListBox navigation key on the option that has focus', () => {
+  interface Value {
+    key: string;
+    label: string;
+  }
+
+  const clients: Value[] = Array.from({ length: 100 }, (_, index) => ({
+    key: `c${index + 1}`,
+    label: `Client ${String(index + 1).padStart(4, '0')}`,
+  }));
+
+  const values: Value[] = Array.from({ length: 100 }, (_, index) => ({
+    key: `v${index}`,
+    label: `Value ${index}`,
+  }));
+
+  const scroller = () => screen.getByRole('listbox').parentElement!;
+
+  async function scrollTo(top: number) {
+    act(() => {
+      scroller().scrollTop = top;
+      scroller().dispatchEvent(new Event('scroll'));
+    });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
+  /** Scrolled to `distance` above the end. */
+  const scrollToEnd = (distance: number) =>
+    scrollTo(scroller().scrollHeight - scroller().clientHeight - distance);
+
+  async function expectInView(name: string) {
+    await waitFor(
+      () => expect(isInView(screen.getByRole('option', { name }))).toBe(true),
+      { timeout: 3000 },
+    );
+  }
+
+  function renderFilterList(items: Value[]) {
+    renderWithRoot(
+      <FilterListBox aria-label="Values" height="25x" items={items}>
+        {(item: Value) => (
+          <FilterListBox.Item key={item.key}>{item.label}</FilterListBox.Item>
+        )}
+      </FilterListBox>,
+    );
+  }
+
+  async function expectActive(name: string) {
+    await waitFor(
+      () =>
+        expect(screen.getByRole('combobox')).toHaveAttribute(
+          'aria-activedescendant',
+          screen.getByRole('option', { name }).id,
+        ),
+      { timeout: 3000 },
+    );
+  }
+
+  it.each(['{Home}', '{PageUp}'])(
+    'scrolls to the focused first option on %s, from a search input',
+    async (key) => {
+      renderFilterList(clients);
+
+      await userEvent.click(screen.getByRole('combobox'));
+      await expectActive('Client 0001');
+      await scrollTo(2000);
+
+      expect(
+        isInView(screen.getByRole('option', { name: 'Client 0001' })),
+      ).toBe(false);
+
+      await userEvent.keyboard(key);
+
+      await expectInView('Client 0001');
+      await expectActive('Client 0001');
+    },
+  );
+
+  it.each(['{End}', '{PageDown}'])(
+    'scrolls to the focused last option the list unrendered on %s, from a search input',
+    async (key) => {
+      renderFilterList(clients);
+
+      await userEvent.click(screen.getByRole('combobox'));
+      await userEvent.keyboard('{End}');
+      await expectInView('Client 0100');
+      await scrollTo(0);
+
+      expect(screen.queryByRole('option', { name: 'Client 0100' })).toBeNull();
+
+      await userEvent.keyboard(key);
+
+      await expectInView('Client 0100');
+      await expectActive('Client 0100');
+    },
+  );
+
+  it('scrolls to the focused first option the list unrendered, from a search input', async () => {
+    renderFilterList(values);
+
+    await userEvent.click(screen.getByRole('combobox'));
+    await expectActive('Value 0');
+    await scrollTo(2000);
+
+    expect(screen.queryByRole('option', { name: 'Value 0' })).toBeNull();
+
+    await userEvent.keyboard('{Home}');
+
+    await expectInView('Value 0');
+  });
+
+  // Their keys move focus as FilterListBox's search input does.
+  it.each([
+    [
+      'ComboBox',
+      () => (
+        <ComboBox aria-label="Clients" items={clients}>
+          {(item: Value) => (
+            <ComboBox.Item key={item.key}>{item.label}</ComboBox.Item>
+          )}
+        </ComboBox>
+      ),
+    ],
+    [
+      'SearchComboBox',
+      () => (
+        <SearchComboBox aria-label="Clients" items={clients}>
+          {(item: Value) => (
+            <SearchComboBox.Item key={item.key}>
+              {item.label}
+            </SearchComboBox.Item>
+          )}
+        </SearchComboBox>
+      ),
+    ],
+  ])(
+    'scrolls to the focused option on Home and End, in %s',
+    async (_, renderField) => {
+      renderWithRoot(renderField());
+
+      await userEvent.click(screen.getByRole('combobox'));
+      await userEvent.keyboard('{ArrowDown}');
+      await screen.findByRole('listbox');
+
+      // The last option, unrendered once the list is back at the top.
+      await userEvent.keyboard('{End}');
+      await expectActive('Client 0100');
+      await scrollTo(0);
+
+      expect(screen.queryByRole('option', { name: 'Client 0100' })).toBeNull();
+
+      await userEvent.keyboard('{End}');
+
+      await expectInView('Client 0100');
+
+      // The first option, which the list keeps rendered.
+      await userEvent.keyboard('{Home}');
+      await expectInView('Client 0001');
+      await scrollTo(2000);
+
+      expect(
+        isInView(screen.getByRole('option', { name: 'Client 0001' })),
+      ).toBe(false);
+
+      await userEvent.keyboard('{Home}');
+
+      await expectInView('Client 0001');
+      await expectActive('Client 0001');
+    },
+  );
+
+  it.each<[string, string, () => Promise<void>]>([
+    ['{Home}', 'Client 0001', () => scrollTo(2000)],
+    ['{PageUp}', 'Client 0001', () => scrollTo(2000)],
+    ['{End}', 'Client 0100', () => scrollToEnd(300)],
+    ['{PageDown}', 'Client 0100', () => scrollToEnd(300)],
+  ])(
+    'scrolls to the focused option on %s, in a plain list',
+    async (key, name, scrollAway) => {
+      renderWithRoot(
+        <ListBox aria-label="Clients" height="25x" items={clients}>
+          {(item: Value) => (
+            <ListBox.Item key={item.key}>{item.label}</ListBox.Item>
+          )}
+        </ListBox>,
+      );
+
+      await userEvent.click(
+        screen.getByRole('option', { name: 'Client 0001' }),
+      );
+
+      if (name !== 'Client 0001') {
+        await userEvent.keyboard('{End}');
+        await expectInView(name);
+      }
+
+      await scrollAway();
+
+      const option = screen.getByRole('option', { name });
+
+      expect(option).toHaveFocus();
+      expect(isInView(option)).toBe(false);
+
+      await userEvent.keyboard(key);
+
+      await expectInView(name);
+      expect(screen.getByRole('option', { name })).toHaveFocus();
+    },
+  );
 });
 
 /**
