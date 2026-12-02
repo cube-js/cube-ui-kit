@@ -498,9 +498,9 @@ export interface CubeListBoxProps<T>
    * list autofocuses (`autoFocus`, as Picker's list does each time it opens)
    * and when focus enters it with no option focused yet (Tab or Shift+Tab).
    * For example an action row at the top of the list, so that Enter runs it
-   * rather than unchecking a selected option. While it is disabled or missing,
-   * the list focuses the first selected option, as without it. Focusing it
-   * never selects it.
+   * rather than unchecking a selected option. While it is disabled or missing
+   * (on autofocus: missing when the list mounts), the list focuses what it
+   * would without it. Focusing it never selects it.
    */
   defaultFocusedKey?: Key;
   /**

@@ -1269,9 +1269,6 @@ describe('<Picker />', () => {
     });
   });
 
-  // The popover used to keep focus until its exit ended, so a key pressed right
-  // after `Escape` landed in the closing list: `Enter` cleared the selection
-  // instead of reopening (CUB-8552).
   describe('defaultFocusedKey', () => {
     // An action row that leads the list, as in Cloud's Charts dropdown.
     const charts = [
@@ -1367,6 +1364,9 @@ describe('<Picker />', () => {
     });
   });
 
+  // The popover used to keep focus until its exit ended, so a key pressed right
+  // after `Escape` landed in the closing list: `Enter` cleared the selection
+  // instead of reopening (CUB-8552).
   describe('Closing and reopening from the keyboard', () => {
     it('reopens on Enter right after Escape and keeps the selection', async () => {
       const onSelectionChange = vi.fn();

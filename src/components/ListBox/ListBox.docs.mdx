@@ -47,7 +47,7 @@ A versatile list selection component that allows users to select one or more ite
 - **`isFocusWithin`** `boolean` — For a list whose focused option is moved from an input outside it: whether focus is within that input's component
 - **`isCheckable`** `boolean` (default: `false`) — Whether to show checkboxes for multiple selection mode
 - **`shouldFocusWrap`** `boolean` (default: `false`) — Whether keyboard navigation should wrap around
-- **`defaultFocusedKey`** `Key` — The option focused first, instead of the first selected option: when the list autofocuses, and when `Tab` or `Shift+Tab` enters it before any option has had focus. Such as an action row, so that Enter runs it. While it is disabled or missing, the list focuses the first selected option. Focusing it never selects it
+- **`defaultFocusedKey`** `Key` — The option focused first, instead of the first selected option: when the list autofocuses, and when `Tab` or `Shift+Tab` enters it before any option has had focus. Such as an action row, so that Enter runs it. While it is disabled or missing (on autofocus: missing when the list mounts), the list focuses what it would without it. Focusing it never selects it
 - **`description`** `string` — Field description
 - **`message`** `string` — Help or error message
 - **`showSelectAll`** `boolean` (default: `false`) — Whether to show the "Select All" checkbox in multiple selection mode
@@ -231,7 +231,8 @@ The `mods` property accepts the following modifiers you can override:
 - The option focused when the list autofocuses (Picker's list does each time it opens), or when `Tab` / `Shift+Tab` enters it before any option has had focus, instead of the first selected option
 - For a list that leads with an action row, so that Enter runs the action rather than unchecking a selected option
 - Once the user has moved focus, a later `Tab` returns to the option they left, as without it
-- While it is disabled or missing, the list focuses the first selected option. Focusing it never selects it
+- While it is disabled or missing, the list focuses what it would without it. On autofocus the list decides when it mounts, so an option that loads later is not focused
+- Focusing it never selects it
 
 ### Event Handlers
 
@@ -811,7 +812,7 @@ const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = useValues();
 
 ### Keyboard Navigation
 
-- `Tab` - Moves focus to/from the ListBox. Focus returns to the option focused last; the first time, it goes to the option `defaultFocusedKey` names, else the first selected one. A disabled ListBox is not in the Tab order
+- `Tab` - Moves focus to/from the ListBox. The first time, focus goes to the option `defaultFocusedKey` names, if any. A disabled ListBox is not in the Tab order
 - `Tab` / `Shift+Tab` - Reach the "Select All" checkbox (with `showSelectAll`), which `Space` toggles
 - `Arrow Keys` - Navigate between options. A disabled option is reached too, as WAI-ARIA keeps it focusable, so a screen reader says why it is unavailable; it can't be selected. With `selectionBehavior="replace"`, where focus selects, the arrow keys skip it
 - `Space/Enter` - Select/deselect the focused option

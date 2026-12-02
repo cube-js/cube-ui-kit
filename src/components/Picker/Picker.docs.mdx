@@ -52,7 +52,7 @@ Choose a different component when the interaction has another shape:
 - **`hotkeys`** `string` — Keyboard shortcut that triggers the picker when pressed
 - **`shape`** `'rectangle' | 'round'` — Shape of the trigger button
 - **`isCheckable`** `boolean` (default: `false`) — Whether to show checkboxes for multiple selection mode
-- **`defaultFocusedKey`** `Key` — The option focused each time the popover opens, instead of the first selected option, such as an action row so that Enter runs it. While it is disabled or missing, the list focuses the first selected option. See [Action Row](#action-row)
+- **`defaultFocusedKey`** `Key` — The option focused each time the popover opens, instead of the first selected option, such as an action row so that Enter runs it. While it is disabled, or missing when the popover opens, the list focuses the first selected option. See [Action Row](#action-row)
 - **`showSelectAll`** `boolean` (default: `false`) — Whether to show "Select All" option in multiple selection mode
 - **`selectAllLabel`** `ReactNode` (default: `Select All`) — Label for the "Select All" option
 - **`disallowEmptySelection`** `boolean` (default: `false`) — Whether to disallow empty selection. In single selection mode, re-selecting the current item becomes a no-op: `onSelectionChange` is not fired and the popover closes
@@ -496,7 +496,7 @@ Customize how the selected items are displayed in the trigger button using a cus
 
 ### Action Row
 
-When the popover opens, the list focuses the first selected option, as listboxes do. A list that leads with an action, such as "Create chart" above the charts, names that row with `defaultFocusedKey`, so that Enter right after opening runs the action instead of unchecking a selected chart. It is focused on every open, wherever `sortSelectedToTop` puts it. `FilterPicker` takes the same prop, so a list can switch between the two without changing what Enter does.
+When the popover opens, the list focuses the first selected option, as listboxes do. A list that leads with an action, such as "Create chart" above the charts, names that row with `defaultFocusedKey`, so that Enter right after opening runs the action instead of unchecking a selected chart. It is focused on every open, wherever `sortSelectedToTop` puts it, as long as it is among the options when the popover opens. `FilterPicker` takes the same prop.
 
 ```jsx
 <Picker

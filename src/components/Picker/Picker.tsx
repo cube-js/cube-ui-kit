@@ -111,8 +111,8 @@ export interface CubePickerProps<T>
    * The option focused each time the popover opens, instead of the first
    * selected option: for example an action row at the top of the list, so
    * that Enter runs it rather than unchecking a selected option. While it is
-   * disabled or missing, the list focuses the first selected option. Focusing
-   * it never selects it.
+   * disabled, or missing when the popover opens, the list focuses the first
+   * selected option, as without it. Focusing it never selects it.
    */
   defaultFocusedKey?: Key;
   /** Whether to flip the popover placement */

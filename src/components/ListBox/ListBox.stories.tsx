@@ -152,7 +152,7 @@ const meta: any = {
     defaultFocusedKey: {
       control: { type: 'text' },
       description:
-        'The option focused first, instead of the first selected option: when the list autofocuses, and when Tab or Shift+Tab enters it before any option has had focus. Falls back to the first selected option while it is disabled or missing.',
+        'The option focused first, instead of the first selected option: when the list autofocuses, and when Tab or Shift+Tab enters it before any option has had focus. While it is disabled or missing, the list focuses what it would without it.',
       table: {
         type: { summary: 'Key' },
       },
