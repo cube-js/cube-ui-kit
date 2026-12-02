@@ -254,7 +254,6 @@
     "customColor": "Cor personalizada"
   },
   "hotKeys": {
-    "ariaLabel": "Atalhos de teclado",
     "keys": {
       "alt": "Alt",
       "backspace": "Backspace",

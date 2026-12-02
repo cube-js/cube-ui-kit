@@ -254,7 +254,6 @@
     "customColor": "Colore personalizzato"
   },
   "hotKeys": {
-    "ariaLabel": "Scorciatoie da tastiera",
     "keys": {
       "alt": "Alt",
       "backspace": "Backspace",

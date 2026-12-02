@@ -43,7 +43,6 @@ const CASES: [string, ReactElement, string, string][] = [
     'progressbar',
     'Befehle werden geladen',
   ],
-  ['HotKeys', <HotKeys>mod+k</HotKeys>, 'group', 'Tastenkürzel'],
   [
     'HotKeys combination',
     <HotKeys>mod+shift+k</HotKeys>,

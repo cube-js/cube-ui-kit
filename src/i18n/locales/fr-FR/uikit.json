@@ -254,7 +254,6 @@
     "customColor": "Couleur personnalisée"
   },
   "hotKeys": {
-    "ariaLabel": "Raccourcis clavier",
     "keys": {
       "alt": "Alt",
       "backspace": "Retour arrière",

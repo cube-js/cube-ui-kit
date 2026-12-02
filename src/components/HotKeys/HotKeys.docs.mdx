@@ -24,7 +24,7 @@ A component that displays keyboard shortcuts as key caps. Each key combination i
 
 ### Properties
 
-- **`children`** `string | (string | number)[]` — Key combination string (e.g., "mod+k, ctrl+k"). An array of text, such as the one `<Trans>` passes to a component slot, is joined into one string first.
+- **`children`** `string | (string | number)[]` — Key combination string (e.g., "mod+k, /"). An array of text, such as the one `<Trans>` passes to a component slot, is joined into one string first.
 - **`type`** `'default' | 'primary' | 'inherit'` (default: `default`) — Visual appearance type: default (subtle), primary (high contrast), or inherit (adapts to parent color)
 
 ### Base Properties
@@ -56,7 +56,7 @@ These properties allow direct style application without using the `styles` prop:
 
 #### label
 
-Provides an accessible label for the keyboard shortcuts. If not provided, defaults to "Keyboard shortcuts".
+Names the group of shortcuts. Leave it out when the hint sits in a tooltip, a menu item or a button: they read their text from the hint, and a name on the group would replace the keys ("Redo, Search" instead of "Redo, Command Z"). Name it when the hint stands alone, such as in a list of shortcuts.
 
 #### description
 
@@ -164,7 +164,7 @@ The inherit type is particularly useful when the HotKeys component needs to matc
   aria-label="Search"
   aria-description="Opens the search dialog"
 >
-  mod+k, ctrl+k
+  mod+k, /
 </HotKeys>
 ```
 
@@ -177,7 +177,7 @@ The inherit type is particularly useful when the HotKeys component needs to matc
   aria-label="Quick actions"
   aria-description="Multiple ways to access quick actions menu"
 >
-  mod+shift+p, ctrl+shift+p, alt+space
+  mod+shift+p, alt+space
 </HotKeys>
 ```
 
@@ -247,7 +247,7 @@ The inherit type is particularly useful when the HotKeys component needs to matc
     radius: '1r',
   }}
 >
-  mod+k, ctrl+k
+  mod+k, /
 </HotKeys>
 ```
 
@@ -257,7 +257,7 @@ The keys (a string, or text children joined into one string) use the following f
 
 - **Single key**: `"enter"`, `"space"`, `"a"`
 - **Key combinations** (keys held together, one cap): `"mod+k"`, `"ctrl+shift+p"`. Write the modifiers in any order: the cap sorts them in the platform's order, so `"shift+mod+f"` and `"mod+shift+f"` both show `⇧⌘F` on macOS and `Ctrl+Shift+F` elsewhere.
-- **Multiple alternatives**: `"mod+k, ctrl+k"` (separated by commas, one cap each)
+- **Multiple alternatives**: `"mod+k, /"` (separated by commas, one cap each)
 
 ### Supported Modifiers
 
@@ -291,19 +291,19 @@ The HotKeys component is designed with comprehensive accessibility support:
 - **One name per combination**: each cap is read as the names of its keys, in the order shown ("Shift Command Z", "Control Enter"), rather than as its glyphs
 - **Translated key names**: the names come from UI Kit's locale strings, so a German screen reader hears "Strg Umschalt Z"
 - **Alternatives**: the "or" between two caps is read out, so two shortcuts don't sound like one sequence
-- **Contextual Information**: `aria-label` and `aria-description` on the component say what the shortcuts do
+- **Contextual Information**: on a hint that stands alone, `aria-label` and `aria-description` say what the shortcuts do
 
 ### ARIA Attributes
 
 - `role="group"` - Identifies the component as a group of related keyboard shortcuts
-- `aria-label` - Provides an accessible name for the shortcuts group (defaults to "Keyboard shortcuts")
+- `aria-label` - Names the shortcuts group; unnamed unless you pass one
 - `aria-description` - Provides additional context about what the shortcuts do
 - `role="text"` and `aria-label` on each cap - Read the combination as one phrase in words
 
 ### Keyboard Navigation
 
 - The component itself is not focusable as it's for display purposes only
-- Individual keys are presented as non-interactive elements using semantic `<kbd>` tags
+- Each key combination is one non-interactive `<kbd>` cap
 - Screen readers can navigate through the shortcuts using standard reading commands
 
 ### Semantic HTML
@@ -313,7 +313,7 @@ The HotKeys component is designed with comprehensive accessibility support:
 
 ## Best Practices
 
-1. **Provide meaningful labels**: Always use the `aria-label` prop to describe what the shortcuts do
+1. **Label a standalone hint, not one inside a control**: give `aria-label` to a hint that stands alone, to say what the shortcuts do. Leave it off a hint in a tooltip, a menu item or a button, which already says what it does: there the keys are its text
 
    ```jsx
    <HotKeys
@@ -338,7 +338,7 @@ The HotKeys component is designed with comprehensive accessibility support:
      aria-label="Search"
      aria-description="Opens search dialog"
    >
-     mod+k, ctrl+k
+     mod+k, /
    </HotKeys> // Good: Shows alternatives with context
    ```
 

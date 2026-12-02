@@ -254,7 +254,6 @@
     "customColor": "Anpassad färg"
   },
   "hotKeys": {
-    "ariaLabel": "Kortkommandon",
     "keys": {
       "alt": "Alt",
       "backspace": "Backsteg",

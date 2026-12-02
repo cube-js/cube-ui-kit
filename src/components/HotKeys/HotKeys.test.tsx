@@ -1,17 +1,16 @@
 import { Trans } from 'react-i18next';
 
 import { renderWithRoot, screen } from '../../test';
+import { Menu } from '../Menu';
 
 import { HotKeys } from './HotKeys';
 
 /** Each rendered cap, as `[what it shows, what a screen reader says]`. */
 const caps = () =>
-  Array.from(
-    screen
-      .getByRole('group', { name: 'Keyboard shortcuts' })
-      .querySelectorAll('kbd'),
-    (cap) => [cap.textContent, cap.getAttribute('aria-label')],
-  );
+  Array.from(screen.getByTestId('HotKeys').querySelectorAll('kbd'), (cap) => [
+    cap.textContent,
+    cap.getAttribute('aria-label'),
+  ]);
 
 describe('<HotKeys />', () => {
   describe('on macOS', () => {
@@ -73,6 +72,28 @@ describe('<HotKeys />', () => {
       ['Alt+K', 'Alt K'],
     ]);
     expect(screen.getByRole('group')).toHaveTextContent(/^Ctrl\+Kor\s*Alt\+K$/);
+  });
+
+  // A name on the group would stand in for the keys wherever a tooltip, a
+  // menu item or a button reads its text from the hint: Chromium described
+  // Redo as "Redo Keyboard shortcuts". jsdom's name computation reads the
+  // caps' text instead, so it can't show that; the unnamed group is the fix.
+  it('leaves the group unnamed, so text read from the hint says the keys', () => {
+    renderWithRoot(
+      <Menu aria-label="Edit">
+        <Menu.Item key="redo" hotkeys="mod+shift+z">
+          Redo
+        </Menu.Item>
+      </Menu>,
+    );
+
+    expect(screen.getByTestId('HotKeys')).not.toHaveAccessibleName();
+  });
+
+  it('names the group when asked to', () => {
+    renderWithRoot(<HotKeys aria-label="Search">mod+k</HotKeys>);
+
+    expect(screen.getByRole('group', { name: 'Search' })).toBeInTheDocument();
   });
 
   it('joins an array of text children before parsing', () => {

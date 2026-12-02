@@ -59,7 +59,7 @@ const KeyElement = tasty({
 export interface CubeHotKeysProps
   extends BasePropsWithoutChildren, ContainerStyleProps {
   /**
-   * Key combinations, such as `"mod+k, ctrl+k"`. An array of text, which
+   * Key combinations, such as `"mod+k, /"`. An array of text, which
    * `<Trans>` passes to a component slot, is joined into one string first.
    */
   children?: string | readonly (string | number)[];
@@ -72,10 +72,12 @@ function HotKeys(props: CubeHotKeysProps, ref) {
   const combinations = useKeySymbols(Children.toArray(children).join(''));
   const styles = extractStyles(otherProps, CONTAINER_STYLES);
 
+  // The group has a name only when the caller gives it one. A tooltip, a menu
+  // item or a button that reads its text from the hint would otherwise say
+  // that name in place of the keys ("Redo, Keyboard shortcuts").
   return (
     <StyledHotKeys
       qa="HotKeys"
-      aria-label={t('hotKeys.ariaLabel', 'Keyboard shortcuts')}
       {...filterBaseProps(otherProps, { eventProps: true, labelable: true })}
       ref={ref}
       styles={styles}
