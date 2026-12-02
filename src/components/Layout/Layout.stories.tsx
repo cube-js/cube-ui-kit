@@ -309,7 +309,8 @@ export const ResizablePanel: Story = {
 /**
  * `isCollapsible` lets the user collapse a resizable panel from its edge: a
  * click on it, or a drag past the minimum size to the Layout's edge. After a
- * click it opens again at the size it had; after a drag, at its minimum.
+ * click it opens again at the size it had; after a drag, at its default
+ * size. Rest the mouse on the edge for a hint.
  */
 export const CollapsiblePanel: Story = {
   render: function CollapsiblePanelStory() {
@@ -343,9 +344,7 @@ export const CollapsiblePanel: Story = {
     );
   },
   // At rest it shows a resizable panel, as `ResizablePanel` does. The hint
-  // needs a held press, and a `play` that left one held would let the
-  // viewer's own mouse drag the edge (`useMove` follows pointer id 1, a real
-  // mouse's too): the browser spec checks the hint instead.
+  // shows only while a mouse rests on the edge: the browser spec checks it.
   parameters: NO_SNAPSHOT,
 };
 

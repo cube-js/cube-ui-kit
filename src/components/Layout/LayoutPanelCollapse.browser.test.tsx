@@ -5,7 +5,6 @@ import { act, renderWithRoot, screen, waitFor } from '../../test';
 import {
   centerOf,
   nativePosition,
-  tapAt,
   touchHold,
   useTouchEmulation,
 } from '../../test/touch';
@@ -28,7 +27,8 @@ function CollapsibleLayout({
 }: {
   isCollapsible?: boolean;
   hasTransition?: boolean;
-  defaultSize?: number;
+  /** `null` renders the panel with no `defaultSize`. */
+  defaultSize?: number | null;
   minSize?: number;
   /** A consumer that refuses to close the panel. */
   keepsOpen?: boolean;
@@ -47,7 +47,7 @@ function CollapsibleLayout({
             isCollapsible={isCollapsible}
             qa="panel"
             side="left"
-            defaultSize={defaultSize}
+            defaultSize={defaultSize ?? undefined}
             minSize={minSize}
             isOpen={isOpen}
             onSizeChange={onSizeChange}
@@ -225,10 +225,27 @@ describe('Layout.Panel isCollapsible', () => {
     expect(onSizeChange).toHaveBeenCalledExactlyOnceWith(MIN_SIZE);
     expect(onOpenChange).toHaveBeenCalledTimes(1);
 
+    // It opens again at its defaultSize, from its first frame, and says so.
+    const widths: number[] = [];
+    let isSampling = true;
+    const sample = () => {
+      const panel = screen.queryByTestId('panel');
+
+      if (panel) widths.push(panel.offsetWidth);
+      if (isSampling) requestAnimationFrame(sample);
+    };
+
+    requestAnimationFrame(sample);
     await act(async () => {
       screen.getByRole('button', { name: 'Open panel' }).click();
     });
-    await waitFor(() => expect(panelWidth()).toBe(MIN_SIZE));
+    await wait(200);
+    isSampling = false;
+
+    expect(widths.length).toBeGreaterThan(0);
+    expect(new Set(widths)).toEqual(new Set([DEFAULT_SIZE]));
+    expect(onSizeChange).toHaveBeenLastCalledWith(DEFAULT_SIZE);
+    expect(onSizeChange).toHaveBeenCalledTimes(2);
   });
 
   it('leaves a panel its consumer keeps open at the size it was dragged to', async () => {
@@ -310,11 +327,14 @@ describe('Layout.Panel isCollapsible', () => {
     expect(insets.at(-1)).toBe(0);
   });
 
-  it('collapses at the minimum when one move takes the pointer from above it to the edge', async () => {
+  it('collapses at the minimum when one move takes the pointer from above it to the edge, and opens there without a defaultSize', async () => {
     const onSizeChange = vi.fn();
 
-    renderWithRoot(<CollapsibleLayout onSizeChange={onSizeChange} />);
-    await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
+    renderWithRoot(
+      <CollapsibleLayout defaultSize={null} onSizeChange={onSizeChange} />,
+    );
+    // The panel's own fallback size.
+    await waitFor(() => expect(panelWidth()).toBe(280));
 
     const start = await pressHandle();
     const edge = layoutLeft();
@@ -332,46 +352,50 @@ describe('Layout.Panel isCollapsible', () => {
     await waitFor(() => expect(panelWidth()).toBe(MIN_SIZE));
   });
 
-  it('shows a hint while a press rests on the handle, and the release does not collapse', async () => {
-    const onOpenChange = vi.fn();
-
-    // Room for the hint beside the press, so it does not flip.
+  it('shows a hint once the mouse rests on the handle, beside the pointer', async () => {
+    // Room for the hint beside the pointer, so it does not flip.
     await page.viewport(1024, 768);
-    renderWithRoot(<CollapsibleLayout onOpenChange={onOpenChange} />);
+    renderWithRoot(<CollapsibleLayout />);
     await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
 
-    const { x, y } = await pressHandle();
+    const { x, y } = handlePoint();
+
+    await mouse('mouseMoved', x, y);
     expect(screen.queryByRole('tooltip')).toBeNull();
 
     const hint = await screen.findByRole('tooltip', {}, { timeout: 1500 });
     expect(hint).toHaveTextContent(
       /Drag to resize\s*Click to collapse\s*Double-click to reset size/,
     );
-    // It points at the press, not at the middle of the edge, from the side
+    // It points at the pointer, not at the middle of the edge, from the side
     // away from the panel.
     const hintRect = hint.getBoundingClientRect();
     expect(hintRect.left).toBeGreaterThan(x - 1);
     expect(Math.abs(hintRect.y + hintRect.height / 2 - y)).toBeLessThan(2);
 
-    await mouse('mouseReleased', x, y);
+    // Gone when the pointer leaves.
+    await mouse('mouseMoved', x + 100, y);
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
-    await wait(500);
-    expect(onOpenChange).not.toHaveBeenCalled();
-    expect(screen.getByTestId('panel')).toBeInTheDocument();
   });
 
-  it('hides the hint once the held press starts to drag', async () => {
+  it('hides the hint on a press, until the pointer leaves the handle', async () => {
     renderWithRoot(<CollapsibleLayout />);
     await waitFor(() => expect(panelWidth()).toBe(DEFAULT_SIZE));
 
-    const start = await pressHandle();
+    const { x, y } = handlePoint();
+
+    await mouse('mouseMoved', x, y);
     await screen.findByRole('tooltip', {}, { timeout: 1500 });
 
-    await dragTo(start, start.x + 30);
+    await mouse('mousePressed', x, y);
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull());
+    await dragTo({ x, y }, x + 30);
+    await mouse('mouseReleased', x + 30, y);
     expect(panelWidth()).toBe(DEFAULT_SIZE + 30);
 
-    await mouse('mouseReleased', start.x + 30, start.y);
+    // Still on the handle, which moved with it: no hint after the drag.
+    await wait(1000);
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
   it('ignores a click no pointer press made', async () => {
@@ -499,7 +523,7 @@ describe('Layout.Panel isCollapsible', () => {
 describe('Layout.Panel isCollapsible under a finger', () => {
   useTouchEmulation();
 
-  it('shows no hint, does not collapse on a held touch, and collapses on a tap', async () => {
+  it('shows no hint under a finger, which collapses the panel with a tap', async () => {
     const onOpenChange = vi.fn();
 
     renderWithRoot(<CollapsibleLayout onOpenChange={onOpenChange} />);
@@ -507,14 +531,10 @@ describe('Layout.Panel isCollapsible under a finger', () => {
 
     const point = handlePoint();
 
+    // A touch has no hover: a finger resting on the handle shows nothing.
     await touchHold(point, 800, () => {
       expect(screen.queryByRole('tooltip')).toBeNull();
     });
-    // Chromium still clicks after a long hold: a held touch is no tap.
-    await wait(500);
-    expect(onOpenChange).not.toHaveBeenCalled();
-
-    await tapAt(point);
     await waitFor(() => expect(screen.queryByTestId('panel')).toBeNull());
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
   });

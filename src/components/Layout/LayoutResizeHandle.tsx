@@ -193,6 +193,10 @@ const ResizeHandleElement = tasty({
 
 type Limit = 'min' | 'max';
 
+// How long a mouse rests on the handle before its hint shows: longer than a
+// tooltip's, as the pointer passes over an edge on its way to drag it.
+const HINT_DELAY = 600;
+
 export interface LayoutResizeHandleProps {
   /** The side of the handle the resized box is on. */
   side: Side;
@@ -234,12 +238,11 @@ export interface LayoutResizeHandleProps {
   onClick?: (event: MouseEvent<HTMLElement>) => void;
   onDoubleClick?: () => void;
   /**
-   * How to use the handle, one gesture per line. Shown beside the point the
-   * user pressed, away from `side`, while `isHintShown`; the owner decides
-   * when.
+   * How to use the handle, one gesture per line. Shown beside the pointer,
+   * away from `side`, once a mouse rests on the handle, until it presses or
+   * leaves.
    */
   hint?: string;
-  isHintShown?: boolean;
   onHoverChange?: (isHovered: boolean) => void;
   /** Whether the handle has keyboard focus. */
   onFocusChange?: (isFocusVisible: boolean) => void;
@@ -270,7 +273,6 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
     onClick,
     onDoubleClick,
     hint,
-    isHintShown = false,
     onHoverChange,
     onFocusChange,
     qa,
@@ -280,7 +282,26 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
     'data-element': dataElement,
   } = props;
   const isHorizontal = side === 'left' || side === 'right';
-  const { hoverProps, isHovered } = useHover({ onHoverChange });
+  // The hint: shown once a mouse rests on the handle, beside the pointer,
+  // until it presses or leaves. Touch has no hover, so it shows none. It is
+  // not the handle's description: it names pointer gestures only.
+  // Typed as `TooltipTrigger` types its own: filled before the hint can open.
+  const hintAnchorRef = useRef<HTMLDivElement>(null!);
+  const pointerAtRef = useRef({ x: 0, y: 0 });
+  const [hintAt, setHintAt] = useState({ x: 0, y: 0 });
+  const [isHintOpen, setIsHintOpen] = useState(false);
+  // Pressed since the pointer came: no hint until it leaves.
+  const [isHintDismissed, setIsHintDismissed] = useState(false);
+  const { hoverProps, isHovered } = useHover({
+    onHoverChange(isHovering) {
+      if (!isHovering) {
+        setIsHintOpen(false);
+        setIsHintDismissed(false);
+      }
+
+      onHoverChange?.(isHovering);
+    },
+  });
   const { focusProps, isFocusVisible } = useFocusRing();
   const localIsHovered = useDebouncedValue(isHovered, 150);
 
@@ -310,25 +331,46 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
         ? 'max'
         : undefined;
 
-  // The hint, positioned against the point the user pressed. It is not the
-  // handle's description: it names pointer gestures only, and opens only
-  // under a held press.
-  // Typed as `TooltipTrigger` types its own: filled before the hint can open.
-  const hintAnchorRef = useRef<HTMLDivElement>(null!);
-  const [hintAt, setHintAt] = useState({ x: 0, y: 0 });
+  useEffect(() => {
+    if (!hint || !isHovered || isHintDismissed || isDragging) return;
+
+    const timer = setTimeout(() => {
+      // Where the pointer rests, as a tall edge would otherwise centre the
+      // hint far from it.
+      setHintAt(pointerAtRef.current);
+      setIsHintOpen(true);
+    }, HINT_DELAY);
+
+    return () => clearTimeout(timer);
+  }, [hint, isHovered, isHintDismissed, isDragging]);
+
   const { renderTooltip } = useTooltipTriggerBinding(
-    { isOpen: isHintShown && !!hint, targetRef: hintAnchorRef },
+    {
+      isOpen:
+        !!hint && isHintOpen && isHovered && !isHintDismissed && !isDragging,
+      targetRef: hintAnchorRef,
+    },
     <Tooltip>{hint ?? ''}</Tooltip>,
   );
+
+  const onPointerMove = (event: PointerEvent<HTMLElement>) => {
+    if (!hint) return;
+
+    const rect = event.currentTarget.getBoundingClientRect();
+
+    pointerAtRef.current = {
+      x: event.clientX - rect.left,
+      y: event.clientY - rect.top,
+    };
+  };
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     onOwnerPointerDown?.(event);
 
     if (!hint) return;
 
-    const rect = event.currentTarget.getBoundingClientRect();
-
-    setHintAt({ x: event.clientX - rect.left, y: event.clientY - rect.top });
+    setIsHintOpen(false);
+    setIsHintDismissed(true);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -391,6 +433,9 @@ export function LayoutResizeHandle(props: LayoutResizeHandleProps) {
           onDoubleClick,
         },
       )}
+      // Not merged above: none of those hooks handles it, and it writes a
+      // ref, which the compiler reads a merge in render as touching.
+      onPointerMove={onPointerMove}
     >
       <div data-element="TouchArea" />
       <div data-element="Line" />
