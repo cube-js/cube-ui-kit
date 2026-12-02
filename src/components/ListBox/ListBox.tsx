@@ -6,6 +6,7 @@ import {
   elementScroll,
   observeElementOffset,
   useVirtualizer,
+  Virtualizer,
 } from '@tanstack/react-virtual';
 import { mergeStyles, Styles, tasty } from '@tenphi/tasty';
 import {
@@ -696,6 +697,51 @@ function isAppendedTo(
   );
 }
 
+/** The element of the option keyed `key`, when the list has rendered it. */
+function getOptionElement(
+  scrollElement: HTMLElement,
+  key: Key,
+): HTMLElement | null {
+  return scrollElement.querySelector(`[data-key="${CSS.escape(String(key))}"]`);
+}
+
+/**
+ * Brings the option keyed `key` wholly into view, scrolling as little as it
+ * takes. One a virtualized list hasn't rendered is scrolled to by its index,
+ * which renders it.
+ */
+function scrollToOption(
+  scrollElement: HTMLElement,
+  key: Key,
+  items: readonly CollectionNode<unknown>[],
+  virtualizer: Virtualizer<HTMLDivElement, Element> | null,
+): void {
+  const itemElement = getOptionElement(scrollElement, key);
+
+  if (!itemElement) {
+    const index = items.findIndex((item) => item.key === key);
+
+    if (virtualizer && index !== -1) {
+      virtualizer.scrollToIndex(index, { align: 'auto' });
+    }
+
+    return;
+  }
+
+  const scrollTop = scrollElement.scrollTop;
+  const viewportBottom = scrollTop + scrollElement.clientHeight;
+  const itemRect = itemElement.getBoundingClientRect();
+  const scrollRect = scrollElement.getBoundingClientRect();
+
+  // The option's position in the scroll element.
+  const itemTop = itemRect.top - scrollRect.top + scrollTop;
+  const itemBottom = itemTop + itemRect.height;
+
+  if (itemTop < scrollTop || itemBottom > viewportBottom) {
+    itemElement.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  }
+}
+
 /** The loading row's key, for the virtualizer and React. */
 const LOADING_ROW_KEY = '__ListBoxLoadingMore__';
 
@@ -1159,14 +1205,6 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   // Track whether the last focus change was due to keyboard navigation
   const lastFocusSourceRef = useRef<'keyboard' | 'mouse' | 'other'>('other');
 
-  // Expose the list state instance via the provided ref (if any)
-  if (stateRef) {
-    stateRef.current = {
-      ...listState,
-      lastFocusSourceRef,
-    };
-  }
-
   // Warn if isCheckable is false in single selection mode
   useWarn(isCheckable === false && props.selectionMode === 'single', {
     key: ['listbox-checkable-single-mode'],
@@ -1183,7 +1221,8 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     onKeyDown: (e) => {
       allowOverlayKeysToPropagate(e);
 
-      // Mark focus changes from keyboard navigation
+      // Mark focus changes from keyboard navigation. React Aria has already
+      // moved focus: this handler runs after its own.
       if (
         e.key === 'ArrowDown' ||
         e.key === 'ArrowUp' ||
@@ -1193,6 +1232,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
         e.key === 'PageDown'
       ) {
         lastFocusSourceRef.current = 'keyboard';
+        scrollToFocusedOption();
       }
 
       if (e.key === 'Escape') {
@@ -1378,46 +1418,21 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     const scrollElement = scrollRef.current;
     if (!scrollElement) return;
 
-    const itemElement = scrollElement.querySelector(
-      `[data-key="${CSS.escape(String(focusedKey))}"]`,
-    ) as HTMLElement;
+    if (getOptionElement(scrollElement, focusedKey)) {
+      if (!hasFocusMoved && isPageAppended) return;
 
-    if (!itemElement) {
-      const index = shouldVirtualize
-        ? itemsArray.findIndex((item) => item.key === focusedKey)
-        : -1;
-
-      if (index !== -1 && hasFocusMoved) {
-        rowVirtualizer.scrollToIndex(index, { align: 'auto' });
-      }
-
+      // Only scroll on keyboard navigation
+      if (lastFocusSourceRef.current !== 'keyboard') return;
+    } else if (!hasFocusMoved) {
       return;
     }
 
-    if (!hasFocusMoved && isPageAppended) return;
-
-    // Only scroll on keyboard navigation
-    if (lastFocusSourceRef.current !== 'keyboard') return;
-
-    const scrollTop = scrollElement.scrollTop;
-    const viewportHeight = scrollElement.clientHeight;
-    const viewportBottom = scrollTop + viewportHeight;
-
-    const itemRect = itemElement.getBoundingClientRect();
-    const scrollRect = scrollElement.getBoundingClientRect();
-
-    // Calculate item position relative to scroll container
-    const itemTop = itemRect.top - scrollRect.top + scrollTop;
-    const itemBottom = itemTop + itemRect.height;
-
-    // Check if the item is fully visible in the viewport
-    const isAlreadyVisible =
-      itemTop >= scrollTop && itemBottom <= viewportBottom;
-
-    if (!isAlreadyVisible) {
-      // Use scrollIntoView with block: 'nearest' to minimize scroll jumps
-      itemElement.scrollIntoView({ block: 'nearest', behavior: 'auto' });
-    }
+    scrollToOption(
+      scrollElement,
+      focusedKey,
+      itemsArray,
+      shouldVirtualize ? rowVirtualizer : null,
+    );
   }, [
     listState.selectionManager.focusedKey,
     itemsArray,
@@ -1425,6 +1440,40 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     rowVirtualizer,
     canLoadMore,
   ]);
+
+  // Shows the focused option after a navigation key. A key that moves focus
+  // re-renders the list, and the effect above scrolls to the option; one that
+  // lands on the option already focused, as Home on the first one after the
+  // viewer scrolled away, changes nothing, so it scrolls here. The lists that
+  // move focus from an input call it through `stateRef`.
+  const scrollToFocusedOption = () => {
+    const focusedKey = listState.selectionManager.focusedKey;
+    const scrollElement = scrollRef.current;
+
+    if (
+      focusedKey == null ||
+      focusedKey !== lastFocusedKeyRef.current ||
+      !scrollElement
+    ) {
+      return;
+    }
+
+    scrollToOption(
+      scrollElement,
+      focusedKey,
+      itemsArray,
+      shouldVirtualize ? rowVirtualizer : null,
+    );
+  };
+
+  // Expose the list state instance via the provided ref (if any)
+  if (stateRef) {
+    stateRef.current = {
+      ...listState,
+      lastFocusSourceRef,
+      scrollToFocusedOption,
+    };
+  }
 
   // ----- Load more -----
   // An `IntersectionObserver` on a sentinel at the end of the list, as in

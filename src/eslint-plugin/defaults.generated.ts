@@ -128,10 +128,12 @@ export const DEFAULTS: DefaultsRegistry = {
         clearOnBlur: { kind: 'default', value: false },
         containerPadding: { kind: 'default', value: 8 },
         direction: { kind: 'default', value: 'bottom' },
+        hasMore: { kind: 'default', value: false },
         hideTrigger: { kind: 'default', value: false },
         isClearable: { kind: 'default', value: false },
         isIdentifier: { kind: 'default', value: false },
         isLoading: { kind: 'default', value: false },
+        isLoadingMore: { kind: 'default', value: false },
         overlayOffset: { kind: 'default', value: 8 },
         popoverTrigger: { kind: 'default', value: 'input' },
         shouldCommitOnBlur: { kind: 'default', value: true },
@@ -608,8 +610,10 @@ export const DEFAULTS: DefaultsRegistry = {
     Picker: {
       props: {
         disallowEmptySelection: { kind: 'default', value: false },
+        hasMore: { kind: 'default', value: false },
         isCheckable: { kind: 'default', value: false },
         isClearable: { kind: 'default', value: false },
+        isLoadingMore: { kind: 'default', value: false },
         selectionMode: { kind: 'default', value: 'single' },
         showSelectAll: { kind: 'default', value: false },
         size: { kind: 'default', value: 'medium' },

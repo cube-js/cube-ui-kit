@@ -669,6 +669,7 @@ function CommandTextArea<T extends object>(
         if (nextKey != null) {
           markKeyboardFocus(listState);
           listState.selectionManager.setFocusedKey(nextKey);
+          listState.scrollToFocusedOption?.();
           bumpFocus();
         }
       } else if (e.key === 'Home' || e.key === 'End') {
@@ -681,6 +682,7 @@ function CommandTextArea<T extends object>(
         if (edgeKey != null) {
           markKeyboardFocus(listState);
           listState.selectionManager.setFocusedKey(edgeKey);
+          listState.scrollToFocusedOption?.();
           bumpFocus();
         }
       } else if (e.key === 'Enter' || e.key === 'Tab') {

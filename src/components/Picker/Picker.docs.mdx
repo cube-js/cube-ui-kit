@@ -61,6 +61,10 @@ Choose a different component when the interaction has another shape:
 - **`onClear`** `() => void` — Callback called when the clear button is pressed
 - **`actions`** `ReactNode` — Custom actions rendered inside the trigger, to the left of the built-in clear button and dropdown caret
 - **`sortSelectedToTop`** `boolean` — Sort selected items to the top when the popover opens. Only works with the `items` prop, where it is on by default
+- **`onLoadMore`** `() => void` — Called when the end of the list comes within `loadMoreMargin` of view, or the options are too few to fill the list, while `hasMore` is true and `isLoadingMore` is false. Append the next page to `items`
+- **`hasMore`** `boolean` (default: `false`) — Whether there are options left for `onLoadMore` to load
+- **`isLoadingMore`** `boolean` (default: `false`) — Whether the page `onLoadMore` asked for is loading. Shows a loading row after the last option and holds `onLoadMore` back
+- **`loadMoreMargin`** `number` (default: the list's height, at least `200`) — How far before the end of the list to call `onLoadMore`, in pixels
 - **`renderSummary`** `((args: { selectedLabels, selectedKeys, selectionMode }) => ReactNode) | false` — Custom renderer for the summary shown inside the trigger
 - **`header`** `ReactNode` — Custom header content in the popover
 - **`footer`** `ReactNode` — Custom footer content in the popover
@@ -636,6 +640,29 @@ Add helpful description text below the label.
   <Picker.Item key="banana">Banana</Picker.Item>
 </Picker>
 ```
+
+### Loading More on Scroll
+
+<Story of={PickerStories.LoadMoreOnScroll} />
+
+For a list too long to load at once, pass the pages loaded so far as `items` and load the next one in `onLoadMore`. It fires once the end of the list comes within `loadMoreMargin` pixels of view, when the options are too few to fill the list, and when the keyboard reaches the last options loaded. A loading row follows the last option while `isLoadingMore` is true, and screen readers hear that more options are loading. A page added after the options keeps the list where the viewer scrolled it. The props match [ListBox](/docs/forms-listbox--docs)'s and [FilterPicker](/docs/forms-filterpicker--docs)'s.
+
+```jsx
+const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = useCustomers();
+
+<Picker
+  label="Customer"
+  items={data}
+  hasMore={hasNextPage}
+  isLoadingMore={isFetchingNextPage}
+  onLoadMore={fetchNextPage}
+>
+  {(item) => <Picker.Item key={item.id}>{item.name}</Picker.Item>}
+</Picker>
+```
+
+- **Selected options**: with `sortSelectedToTop`, the selection the popover opened with goes to the top of the options loaded so far. A selected option that only arrives in a later page joins the top when it loads, which moves the options below it down a row and can scroll the list back to the focused option. Until then the trigger shows its key instead of its label. To show its label and place it at the top from the start, load the selected values with the first page.
+- **Margin**: set `loadMoreMargin` to about as many pixels as the rows a page takes to arrive (`1600` is about 50 rows), so the next page is there before the viewer reaches the end.
 
 ## Accessibility
 

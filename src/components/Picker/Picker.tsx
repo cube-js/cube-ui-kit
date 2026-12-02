@@ -50,18 +50,10 @@ import type { KeyboardEvent as RAKeyboardEvent } from '@react-types/shared';
 import type { FieldBaseProps } from '../../types';
 
 export interface CubePickerProps<T>
-  // Picker loads no more options as its list scrolls.
   extends
     Omit<
       CubeListBoxProps<T>,
-      | 'size'
-      | 'shape'
-      | 'emptyLabel'
-      | 'isFocusWithin'
-      | 'onLoadMore'
-      | 'hasMore'
-      | 'isLoadingMore'
-      | 'loadMoreMargin'
+      'size' | 'shape' | 'emptyLabel' | 'isFocusWithin'
     >,
     // `tooltip` is declared below, for the trigger; the label's info badge is
     // `labelTooltip`. Of the item's style props, only the field layout ones
@@ -317,6 +309,10 @@ export const Picker = forwardRef(function Picker<T extends object>(
     onClear,
     sortSelectedToTop,
     onOpenChange,
+    onLoadMore,
+    hasMore,
+    isLoadingMore,
+    loadMoreMargin,
     listStateRef: externalListStateRef,
     ...otherProps
   } = props;
@@ -917,6 +913,10 @@ export const Picker = forwardRef(function Picker<T extends object>(
                 footerStyles={footerStyles}
                 qa={`${props.qa || 'Picker'}ListBox`}
                 allValueProps={allValueProps}
+                onLoadMore={onLoadMore}
+                hasMore={hasMore}
+                isLoadingMore={isLoadingMore}
+                loadMoreMargin={loadMoreMargin}
                 onEscape={handleEscape}
                 onOptionClick={handleOptionClick}
                 onSelectionChange={handleSelectionChange}

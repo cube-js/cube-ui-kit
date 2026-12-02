@@ -229,6 +229,26 @@ export interface CubeComboBoxProps<T>
    * copied into that status.
    */
   emptyLabel?: ReactNode;
+  /**
+   * Called when the end of the list comes within `loadMoreMargin` of view, or
+   * the options are too few to fill the list, while `hasMore` is true and
+   * `isLoadingMore` is false. Append the next page to the options.
+   */
+  onLoadMore?: () => void;
+  /** Whether there are options left for `onLoadMore` to load. */
+  hasMore?: boolean;
+  /**
+   * Whether the page `onLoadMore` asked for is loading. The list shows a
+   * loading row after the last option, screen readers hear that more options
+   * are loading, and `onLoadMore` waits until it is false again. The input's
+   * spinner stays for `isLoading`, a load of new options.
+   */
+  isLoadingMore?: boolean;
+  /**
+   * How far before the end of the list to call `onLoadMore`, in pixels.
+   * Defaults to the list's visible height, at least 200, as in ItemTable.
+   */
+  loadMoreMargin?: number;
   /** Keys of disabled items */
   disabledKeys?: Iterable<Key>;
   /** Whether to flip the popover placement */
@@ -497,6 +517,7 @@ function useComboBoxKeyboard({
 
     markKeyboardFocus(listState);
     listState.selectionManager.setFocusedKey(key);
+    listState.scrollToFocusedOption?.();
     onVirtualFocus(key);
   };
 
@@ -829,6 +850,10 @@ export const ComboBox = forwardRef(function ComboBox<T extends object>(
     listBoxRef,
     isLoading,
     emptyLabel,
+    onLoadMore,
+    hasMore,
+    isLoadingMore,
+    loadMoreMargin,
     inputStyles,
     optionStyles,
     triggerStyles,
@@ -1559,6 +1584,10 @@ export const ComboBox = forwardRef(function ComboBox<T extends object>(
         filter={hasResults ? filterFn : () => []}
         size={size}
         emptyLabel={emptyLabel}
+        onLoadMore={onLoadMore}
+        hasMore={hasMore}
+        isLoadingMore={isLoadingMore}
+        loadMoreMargin={loadMoreMargin}
         onSelectionChange={handleSelectionChange}
         onClose={() => setIsPopoverOpen(false)}
       >
