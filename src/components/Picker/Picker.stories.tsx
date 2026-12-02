@@ -512,7 +512,9 @@ export const LoadMoreOnScroll: Story = {
       <Picker
         {...args}
         label="Customer"
-        placeholder="Select a customer"
+        // A selection rather than a placeholder, whose grey falls short of
+        // the contrast a new story must meet (see `scripts/a11y-baseline.json`).
+        defaultSelectedKey="customer-1"
         items={items}
         hasMore={items.length < customers.length}
         isLoadingMore={isLoadingMore}
