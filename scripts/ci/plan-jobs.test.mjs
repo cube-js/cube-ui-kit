@@ -289,6 +289,12 @@ describe('the command', () => {
   };
 
   beforeEach(() => {
+    // A git hook exports GIT_DIR and GIT_INDEX_FILE, which would point every
+    // git command here at the repository being committed instead of `dir`.
+    for (const name of Object.keys(process.env)) {
+      if (name.startsWith('GIT_')) vi.stubEnv(name, undefined);
+    }
+
     dir = mkdtempSync(join(tmpdir(), 'plan-jobs-'));
     git('init', '-q', '-b', 'main');
     write('src/Button.tsx', 'export const Button = 1;\n');
@@ -296,7 +302,10 @@ describe('the command', () => {
     git('add', '.');
     git('commit', '-qm', 'base');
   });
-  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+    vi.unstubAllEnvs();
+  });
 
   /** Commit `change` on a branch and merge it the way GitHub's merge ref does. */
   const pullRequest = (change) => {

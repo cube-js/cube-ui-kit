@@ -83,10 +83,9 @@ const BannerElement = tasty(Item, {
 //
 // `current` is the right color source: a banner labels itself `#white` in both
 // schemes (see `BannerLinkElement` and `*_PRIMARY_STYLES`), so the action mixes
-// its chip, border and label from that white — label cr 4.3-5.0 against every
-// banner theme, with the chip a subtle 1.06 off the banner. That is what an
-// action on a saturated surface should be: the banner carries the emphasis, the
-// button just has to be findable.
+// its border and label from that white (the chip fill is the exception, see
+// below). That is what an action on a saturated surface should be: the banner
+// carries the emphasis, the button just has to be findable.
 //
 // `outline` rather than `Item.Action`'s `clear` default because a banner action
 // is a call to action, and `clear` paints nothing at rest — on a busy banner it
@@ -95,17 +94,30 @@ const BannerElement = tasty(Item, {
 // written when `outline` meant `note.outline` and friends, whose border is the
 // opaque `#note-border` — a pale line built for a `#surface-2` chip on a light
 // page and plainly wrong on a saturated banner. On the `current` theme the
-// border IS the chip, and the 3% fill cannot carry one alone.
+// border IS the chip, and the faint fill cannot carry one alone.
 //
 // `type="primary"` is deliberately not used. It would fill with the inherited
 // white and punch `#current-fill` out of it, which defaults to `#surface` —
 // white in light mode, so the label would collapse into its own chip. A banner
 // that wants a filled action has to set `#current-fill` to its own surface
 // color; see `CURRENT_PRIMARY_STYLES` in `item-themes`.
+//
+// The chip darkens the banner instead of tinting it with `current`. The banner
+// fills clear white by a hair (4.55-4.66:1 in light mode), so a white tint over
+// them drops the white label below WCAG AA (3.9-4.4:1). Black at .06 / .1 /
+// .14 keeps it at 5.0-6.6:1 at rest, hovered or focused, pressed or selected,
+// in every theme and scheme. The `current` border still draws the button.
 const BannerActionElement = tasty(Item.Action, {
   type: 'outline',
   styles: {
     preset: 't3m',
+    fill: {
+      '': '#black.06',
+      'hovered | focused': '#black.1',
+      pressed: '#black.14',
+      selected: '#black.1',
+      disabled: '#current.06',
+    },
   },
 });
 

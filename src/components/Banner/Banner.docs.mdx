@@ -230,6 +230,11 @@ import { IconBell } from '@tabler/icons-react';
 - `role="status"` - Announces the banner as a status message
 - Action buttons inherit proper focus management from Item.Action
 
+### Color Contrast
+
+- `Banner.Action` labels meet WCAG AA (4.5:1) on every theme, in light and dark, at rest, on hover or focus, and when pressed: the action chip darkens the banner rather than lightening it
+- The description is secondary text at reduced opacity and measures below 4.5:1 (about 3.3–3.7:1)
+
 ## Best Practices
 
 1. **Do**: Use appropriate theme for the message severity
