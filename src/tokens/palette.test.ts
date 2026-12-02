@@ -170,9 +170,10 @@ function contrastOf(a: string, b: string): number {
  *
  * `accent-surface` is a `surface` role, which `roleToPolarity` maps to `'bg'` — so
  * Glaze scores it as `apcaContrast(yBase, yCandidate)`, and this reads it back the
- * same way: `glaze.contrast()` takes the base as its first argument. The sign
- * carries the polarity (negative in light, where the base is the lighter of the
- * two), so callers compare the magnitude.
+ * same way: the base goes in `glaze.contrast(text, background)`'s `text` slot,
+ * which is where the solver puts it for a `bg`-polarity color. The sign carries
+ * the polarity (negative in light, where the base is the lighter of the two), so
+ * callers compare the magnitude.
  *
  * Glaze searches to `target + 0.5` for APCA, so a solved floor lands just above its
  * target rather than exactly on it.
