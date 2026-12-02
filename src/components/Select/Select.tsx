@@ -137,6 +137,16 @@ export const ListBoxElement = tasty({
   },
 });
 
+// A raised outline or primary trigger, as `Picker`'s `ItemButton` is. The
+// first layer, so `inputStyles` and `triggerStyles` still replace it.
+const TRIGGER_STYLES: Styles = {
+  shadow: {
+    '': false,
+    'type=outline | type=outline-2': '$button-shadow',
+    'type=primary': '$button-primary-shadow',
+  },
+};
+
 // Use Item for options to unify item visuals and reduce custom styling
 const OptionItem = tasty(Item, {
   as: 'li',
@@ -702,7 +712,11 @@ function Select<T extends object>(
             data-popover-trigger
             showActions={showActions}
             skipActionsWidthTransition={skipActionsWidthTransition}
-            styles={mergeStyleLayers(inputStyles, triggerStyles)}
+            styles={mergeStyleLayers(
+              TRIGGER_STYLES,
+              inputStyles,
+              triggerStyles,
+            )}
             theme={theme}
             size={size}
             shape={shape}

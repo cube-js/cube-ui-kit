@@ -49,6 +49,12 @@ const StyledItem = tasty(Item, {
   styles: {
     recipe: 'reset button',
     placeContent: 'center stretch',
+    // A raised outline or primary button, as `Button` is.
+    shadow: {
+      '': false,
+      'type=outline | type=outline-2': '$button-shadow',
+      'type=primary': '$button-primary-shadow',
+    },
   },
 });
 

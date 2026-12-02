@@ -98,7 +98,7 @@ The `mods` property accepts the following modifiers you can override:
 
 ### Banner.Action
 
-Action button styled to match the banner's theme. Use for primary calls-to-action.
+Action button styled to match the banner's theme. Use for primary calls-to-action. It is raised with `$banner-action-shadow`, which falls on the banner's fill and so looks the same in light and dark, as the banner does. Pass `styles={{ shadow: false }}` to keep one flat.
 
 ```jsx
 <Banner theme="warning" actions={<Banner.Action to="/upgrade">Upgrade Plan</Banner.Action>}>

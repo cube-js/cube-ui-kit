@@ -118,7 +118,7 @@ The `mods` property accepts the following modifiers you can override:
 - **`horizontal`** `boolean` — Whether the radio group is oriented horizontally
 - **`tabs`** `boolean` — Whether the radio group uses tabs styling
 - **`segmented`** `boolean` — Set with `tabs`: the segmented control look, shared with `Tabs type="radio"`, applies to it. Each `Radio` in the group carries it too
-- **`joined`** `boolean` — Set for `type="button"`: the joined look, shared with [ToggleGroup](/docs/forms-togglegroup--docs), applies to it. The buttons share their borders, the selected one is raised above its neighbours, and the group isolates its stacking so that raise stays inside it. Each `Radio` in the group carries it too
+- **`joined`** `boolean` — Set for `type="button"`: the joined look, shared with [ToggleGroup](/docs/forms-togglegroup--docs), applies to it. The buttons share their borders, the selected one is raised above its neighbours, and the group isolates its stacking so that raise stays inside it. A group of `outline`, `outline-2` or `primary` buttons casts one `$button-shadow` under the whole row (with `buttonType="primary"` the other buttons stay `outline`, so the row keeps the outline shadow), and its buttons cast none. Each `Radio` in the group carries it too
 - **`inside-form`** `boolean` — Whether the radio group is inside a form field
 - **`side-label`** `boolean` — Whether the label is positioned at the side
 - **`fill-width`** `boolean` — Set when the group's style props size its field's width (`width`, `inlineSize`, `flex*`); the group then fills it
