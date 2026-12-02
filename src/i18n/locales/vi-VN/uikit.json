@@ -258,5 +258,11 @@
     "combination": "Tổ hợp phím {{index}}",
     "key": "Phím {{key}}",
     "or": "hoặc"
+  },
+  "panelToggle": {
+    "toggleLeftPanel": "Hiện hoặc ẩn bảng điều khiển bên trái",
+    "toggleTopPanel": "Hiện hoặc ẩn bảng điều khiển phía trên",
+    "toggleRightPanel": "Hiện hoặc ẩn bảng điều khiển bên phải",
+    "toggleBottomPanel": "Hiện hoặc ẩn bảng điều khiển phía dưới"
   }
 }

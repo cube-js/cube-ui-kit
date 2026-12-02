@@ -249,6 +249,7 @@ type       CubePaginationItem
 type       CubePaginationProps
 type       CubePaginationType
 type       CubePanelProps
+type       CubePanelToggleProps
 type       CubeParagraphProps
 type       CubePasswordInputProps
 type       CubePasswordManagerIgnoreProps
@@ -568,6 +569,7 @@ type       PaletteNumericSeed
 type       PaletteSeed
 type       PaletteThemeName
 value      Panel
+value      PanelToggle
 value      Paragraph
 value      parseAbsoluteDate
 value      parseTo
@@ -664,6 +666,8 @@ type       SetValueOptions
 value      SHADOW_TOKENS
 value      ShieldFilledIcon
 value      ShieldIcon
+value      SidebarIcon
+type       SidebarIconProps
 value      SIZE_NAME_TO_KEY
 value      SIZE_TOKENS
 type       SizeKey

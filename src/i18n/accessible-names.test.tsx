@@ -8,6 +8,7 @@ import { ColorSwatchGroup } from '../components/ColorSwatchGroup/ColorSwatchGrou
 import { CommandMenu } from '../components/CommandMenu/CommandMenu';
 import { HotKeys } from '../components/HotKeys/HotKeys';
 import { Layout } from '../components/Layout';
+import { PanelToggle } from '../components/PanelToggle/PanelToggle';
 import { TextInputMapper } from '../components/TextInputMapper/TextInputMapper';
 import { Tree } from '../components/Tree/Tree';
 import { renderWithRoot, screen, userEvent } from '../test';
@@ -66,6 +67,12 @@ const CASES: [string, ReactElement, string, string][] = [
     </Layout>,
     'separator',
     'Bereichsgröße ändern (rechts)',
+  ],
+  [
+    'PanelToggle',
+    <PanelToggle side="right" />,
+    'button',
+    'Rechtes Panel ein- oder ausblenden',
   ],
   [
     'Tree',
