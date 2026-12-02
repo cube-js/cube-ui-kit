@@ -136,8 +136,8 @@ importers:
         specifier: ^0.33.0
         version: 0.33.0
       '@harnesspm/cli':
-        specifier: ^0.18.2
-        version: 0.18.2
+        specifier: ^0.19.0
+        version: 0.19.0
       '@ianvs/prettier-plugin-sort-imports':
         specifier: ^4.7.1
         version: 4.7.1(prettier@3.9.10)
@@ -922,8 +922,8 @@ packages:
     resolution: {integrity: sha512-CXMkIx19oFZ7BS7TcvDibXn6A2RsEs8nVX9IijHW7HQ0qTGHgc2WErkaMi12YPQi1Zypxr36NfRYWgBxUNvMtQ==}
     engines: {node: '>=20'}
 
-  '@harnesspm/cli@0.18.2':
-    resolution: {integrity: sha512-w+7a5hPDvhSguVgfdUBjk/GO3m6yJg3Hn8QmfrleNMa6yWdAg3HAf9jZcIQL22QTUuviluYRdMIj8xQMs07I3w==}
+  '@harnesspm/cli@0.19.0':
+    resolution: {integrity: sha512-sr3pC2FU1ftPTk/+CwMEZNVmvg+hd1up7FnODv14by7fRVJiMiVvEnlT3VkHKRQFOje9gDlDXHu8JT90RcJprg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -6420,7 +6420,7 @@ snapshots:
       dom-accessibility-api: 0.7.1
       html-aria: 0.5.3
 
-  '@harnesspm/cli@0.18.2':
+  '@harnesspm/cli@0.19.0':
     dependencies:
       yaml: 2.9.1
 

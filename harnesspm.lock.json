@@ -6,9 +6,9 @@
       "project": true
     },
     "@harnesspm/cli": {
-      "version": "0.18.2",
+      "version": "0.19.0",
       "plugin": "harnesspm",
-      "integrity": "sha512-w+7a5hPDvhSguVgfdUBjk/GO3m6yJg3Hn8QmfrleNMa6yWdAg3HAf9jZcIQL22QTUuviluYRdMIj8xQMs07I3w=="
+      "integrity": "sha512-sr3pC2FU1ftPTk/+CwMEZNVmvg+hd1up7FnODv14by7fRVJiMiVvEnlT3VkHKRQFOje9gDlDXHu8JT90RcJprg=="
     },
     "@tenphi/eslint-plugin-tasty": {
       "version": "1.21.5",
@@ -57,7 +57,7 @@
     },
     "harnesspm:docs": {
       "kind": "docs",
-      "hash": "4e867a2315317b8c"
+      "hash": "888cc0103efb4eba"
     },
     "harnesspm:rules/generated-files": {
       "kind": "rules",
@@ -73,7 +73,7 @@
     },
     "harnesspm:skills/harnesspm-import": {
       "kind": "skills",
-      "hash": "4bd4672ad9609f77"
+      "hash": "7c7f2f9573aee9fc"
     },
     "harnesspm:skills/harnesspm-improve": {
       "kind": "skills",
