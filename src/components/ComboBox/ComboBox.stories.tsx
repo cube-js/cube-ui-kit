@@ -145,7 +145,7 @@ const meta = {
     isLoadingMore: {
       control: { type: 'boolean' },
       description:
-        'Whether the page `onLoadMore` asked for is loading. Shows a loading row after the last option and holds `onLoadMore` back',
+        "Whether the page `onLoadMore` asked for is loading. Shows a loading row after the last option and holds `onLoadMore` back. The input's spinner stays for `isLoading`",
       table: {
         defaultValue: { summary: false },
       },
@@ -252,7 +252,7 @@ const meta = {
     onLoadMore: {
       action: 'load more',
       description:
-        'Called when the end of the list comes within `loadMoreMargin` of view, or the options are too few to fill the list, while `hasMore` is true and `isLoadingMore` is false',
+        'Called when the end of the list comes within `loadMoreMargin` of view, or the options are too few to fill the list, while `hasMore` is true and `isLoadingMore` is false. Append the next page to `items`',
       control: { type: null },
     },
     onFocus: {

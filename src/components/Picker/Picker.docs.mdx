@@ -645,7 +645,7 @@ Add helpful description text below the label.
 
 <Story of={PickerStories.LoadMoreOnScroll} />
 
-For a list too long to load at once, pass the pages loaded so far as `items` and load the next one in `onLoadMore`. It fires once the end of the list comes within `loadMoreMargin` pixels of view, when the options are too few to fill the list, and when the keyboard reaches the last options loaded. A loading row follows the last option while `isLoadingMore` is true, and screen readers hear that more options are loading. A page that arrives keeps the list where the viewer scrolled it. The props match [ListBox](/docs/forms-listbox--docs)'s and [FilterPicker](/docs/forms-filterpicker--docs)'s.
+For a list too long to load at once, pass the pages loaded so far as `items` and load the next one in `onLoadMore`. It fires once the end of the list comes within `loadMoreMargin` pixels of view, when the options are too few to fill the list, and when the keyboard reaches the last options loaded. A loading row follows the last option while `isLoadingMore` is true, and screen readers hear that more options are loading. A page added after the options keeps the list where the viewer scrolled it. The props match [ListBox](/docs/forms-listbox--docs)'s and [FilterPicker](/docs/forms-filterpicker--docs)'s.
 
 ```jsx
 const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = useCustomers();
@@ -661,7 +661,7 @@ const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = useCustomers();
 </Picker>
 ```
 
-- **Selected options**: with `sortSelectedToTop`, the selection the popover opened with goes to the top of the options loaded so far. A selected option that only arrives in a later page joins the top when it loads, which moves the options below it down a row. Until then the trigger shows its key instead of its label. To show its label and place it at the top from the start, load the selected values with the first page.
+- **Selected options**: with `sortSelectedToTop`, the selection the popover opened with goes to the top of the options loaded so far. A selected option that only arrives in a later page joins the top when it loads, which moves the options below it down a row and can scroll the list back to the focused option. Until then the trigger shows its key instead of its label. To show its label and place it at the top from the start, load the selected values with the first page.
 - **Margin**: set `loadMoreMargin` to about as many pixels as the rows a page takes to arrive (`1600` is about 50 rows), so the next page is there before the viewer reaches the end.
 
 ## Accessibility

@@ -505,7 +505,7 @@ const { results, isSearching } = useUserSearch(query);
 
 <Story of={ComboBoxStories.LoadMoreOnScroll} />
 
-For a list too long to load at once, pass the pages loaded so far as `items` and load the next one in `onLoadMore`. It fires once the end of the list comes within `loadMoreMargin` pixels of view, when the options are too few to fill the list, and when the arrow keys or `End` reach the last options loaded. A loading row follows the last option while `isLoadingMore` is true, and screen readers hear that more options are loading. A page that arrives keeps the list where the viewer scrolled it, and the option `Enter` picks. The props match [ListBox](/docs/forms-listbox--docs)'s and [FilterPicker](/docs/forms-filterpicker--docs)'s.
+For a list too long to load at once, pass the pages loaded so far as `items` and load the next one in `onLoadMore`. It fires once the end of the list comes within `loadMoreMargin` pixels of view, when the options are too few to fill the list, and when the arrow keys or `End` reach the last options loaded. A loading row follows the last option while `isLoadingMore` is true, and screen readers hear that more options are loading. A page added after the options keeps the list where the viewer scrolled it, and the option `Enter` picks. The props match [ListBox](/docs/forms-listbox--docs)'s and [FilterPicker](/docs/forms-filterpicker--docs)'s.
 
 ```jsx
 const [query, setQuery] = useState('');
@@ -530,6 +530,7 @@ const { data, isFetching, hasNextPage, isFetchingNextPage, fetchNextPage } =
 ```
 
 - **Server search**: with `filter={false}`, the search goes to your server; start again from its first page. Keep `isLoading` for a new search, so the input's spinner doesn't flash with every page.
+- **Selected option**: with `sortSelectedToTop`, the selected option goes to the top of the options loaded so far. One that only arrives in a later page moves there when it loads, which can scroll the list back to the highlighted option. To keep it at the top from the start, load it with the first page.
 - **Margin**: set `loadMoreMargin` to about as many pixels as the rows a page takes to arrive (`1600` is about 50 rows), so the next page is there before the viewer reaches the end.
 
 ### Disabled State
