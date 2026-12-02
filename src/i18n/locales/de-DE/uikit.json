@@ -255,8 +255,24 @@
   },
   "hotKeys": {
     "ariaLabel": "Tastenkürzel",
-    "combination": "Tastenkombination {{index}}",
-    "key": "Taste {{key}}",
+    "keys": {
+      "alt": "Alt",
+      "backspace": "Rücktaste",
+      "command": "Befehl",
+      "control": "Strg",
+      "delete": "Entfernen",
+      "down": "Pfeil nach unten",
+      "enter": "Eingabe",
+      "escape": "Escape",
+      "left": "Pfeil nach links",
+      "option": "Wahl",
+      "return": "Zeilenschalter",
+      "right": "Pfeil nach rechts",
+      "shift": "Umschalt",
+      "space": "Leertaste",
+      "up": "Pfeil nach oben",
+      "windows": "Windows"
+    },
     "or": "oder"
   },
   "panelToggle": {

@@ -255,8 +255,24 @@
   },
   "hotKeys": {
     "ariaLabel": "Phím tắt",
-    "combination": "Tổ hợp phím {{index}}",
-    "key": "Phím {{key}}",
+    "keys": {
+      "alt": "Alt",
+      "backspace": "Backspace",
+      "command": "Command",
+      "control": "Control",
+      "delete": "Delete",
+      "down": "Mũi tên xuống",
+      "enter": "Enter",
+      "escape": "Esc",
+      "left": "Mũi tên trái",
+      "option": "Option",
+      "return": "Return",
+      "right": "Mũi tên phải",
+      "shift": "Shift",
+      "space": "Phím cách",
+      "up": "Mũi tên lên",
+      "windows": "Windows"
+    },
     "or": "hoặc"
   },
   "panelToggle": {

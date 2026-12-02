@@ -69,7 +69,7 @@ export interface CubeHotKeysProps
 function HotKeys(props: CubeHotKeysProps, ref) {
   const { children, type, ...otherProps } = props;
   const { t } = useI18n();
-  const parsedKeys = useKeySymbols(Children.toArray(children).join(''));
+  const combinations = useKeySymbols(Children.toArray(children).join(''));
   const styles = extractStyles(otherProps, CONTAINER_STYLES);
 
   return (
@@ -80,33 +80,19 @@ function HotKeys(props: CubeHotKeysProps, ref) {
       ref={ref}
       styles={styles}
     >
-      {parsedKeys.map((keyGroup, groupIndex) => (
-        <Fragment key={groupIndex}>
-          {groupIndex > 0 && (
-            <Text color="#dark-03" role="separator" aria-hidden="true">
-              {t('hotKeys.or', 'or')}
-            </Text>
-          )}
-          <Space
-            flow="row"
-            gap="0.25x"
-            role="group"
-            aria-label={t('hotKeys.combination', 'Key combination {{index}}', {
-              index: groupIndex + 1,
-            })}
+      {/* One cap per combination: its keys are pressed together. "or" is
+          read out, so two alternatives don't sound like one sequence. */}
+      {combinations.map((combination, index) => (
+        <Fragment key={index}>
+          {index > 0 && <Text color="#dark-03">{t('hotKeys.or', 'or')}</Text>}
+          <KeyElement
+            data-type={type}
+            as="kbd"
+            role="text"
+            aria-label={combination.label}
           >
-            {keyGroup.map((key, keyIndex) => (
-              <KeyElement
-                key={keyIndex}
-                data-type={type}
-                as="kbd"
-                role="text"
-                aria-label={t('hotKeys.key', 'Key {{key}}', { key })}
-              >
-                {key}
-              </KeyElement>
-            ))}
-          </Space>
+            {combination.text}
+          </KeyElement>
         </Fragment>
       ))}
     </StyledHotKeys>

@@ -255,8 +255,24 @@
   },
   "hotKeys": {
     "ariaLabel": "キーボードショートカット",
-    "combination": "キーの組み合わせ {{index}}",
-    "key": "キー {{key}}",
+    "keys": {
+      "alt": "Alt",
+      "backspace": "バックスペース",
+      "command": "コマンド",
+      "control": "コントロール",
+      "delete": "デリート",
+      "down": "下矢印",
+      "enter": "Enter",
+      "escape": "エスケープ",
+      "left": "左矢印",
+      "option": "オプション",
+      "return": "リターン",
+      "right": "右矢印",
+      "shift": "シフト",
+      "space": "スペース",
+      "up": "上矢印",
+      "windows": "Windows"
+    },
     "or": "または"
   },
   "panelToggle": {

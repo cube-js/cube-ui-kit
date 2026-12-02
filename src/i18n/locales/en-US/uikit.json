@@ -255,8 +255,24 @@
   },
   "hotKeys": {
     "ariaLabel": "Keyboard shortcuts",
-    "combination": "Key combination {{index}}",
-    "key": "Key {{key}}",
+    "keys": {
+      "alt": "Alt",
+      "backspace": "Backspace",
+      "command": "Command",
+      "control": "Control",
+      "delete": "Delete",
+      "down": "Down Arrow",
+      "enter": "Enter",
+      "escape": "Escape",
+      "left": "Left Arrow",
+      "option": "Option",
+      "return": "Return",
+      "right": "Right Arrow",
+      "shift": "Shift",
+      "space": "Space",
+      "up": "Up Arrow",
+      "windows": "Windows"
+    },
     "or": "or"
   },
   "panelToggle": {

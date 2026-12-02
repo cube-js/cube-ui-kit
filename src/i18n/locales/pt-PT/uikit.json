@@ -255,8 +255,24 @@
   },
   "hotKeys": {
     "ariaLabel": "Atalhos de teclado",
-    "combination": "Combinação de teclas {{index}}",
-    "key": "Tecla {{key}}",
+    "keys": {
+      "alt": "Alt",
+      "backspace": "Retrocesso",
+      "command": "Comando",
+      "control": "Control",
+      "delete": "Delete",
+      "down": "Seta para baixo",
+      "enter": "Enter",
+      "escape": "Esc",
+      "left": "Seta para a esquerda",
+      "option": "Opção",
+      "return": "Return",
+      "right": "Seta para a direita",
+      "shift": "Shift",
+      "space": "Espaço",
+      "up": "Seta para cima",
+      "windows": "Windows"
+    },
     "or": "ou"
   },
   "panelToggle": {
