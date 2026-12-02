@@ -1,9 +1,4 @@
-import {
-  apcaContrast,
-  glaze,
-  okhslToLinearSrgb,
-  variantToOkhsl,
-} from '@tenphi/glaze';
+import { glaze } from '@tenphi/glaze';
 
 import { HAIRLINE_STATE } from './base';
 import { lazyStyles } from './lazy-styles';
@@ -23,6 +18,7 @@ import type {
   GlazeTheme,
   RegularColorDef,
   RelativeValue,
+  ResolvedColorVariant,
 } from '@tenphi/glaze';
 import type { Styles, Tokens } from '@tenphi/tasty';
 import type {
@@ -341,19 +337,8 @@ const accentCapCache = new Map<string, number>();
 const ACCENT_CAP_CACHE_LIMIT = 256;
 
 /** APCA Lc of pure white on one resolved variant. */
-function labelLcOf(variant: Parameters<typeof variantToOkhsl>[0]): number {
-  const { h, s, l } = variantToOkhsl(variant);
-  const gamma = (c: number) =>
-    c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
-  const y = (rgb: number[]) => {
-    const [r, g, b] = rgb.map((c) => Math.max(0, Math.min(1, gamma(c))));
-
-    return 0.2126 * r ** 2.4 + 0.7152 * g ** 2.4 + 0.0722 * b ** 2.4;
-  };
-
-  return Math.abs(
-    apcaContrast(y([1, 1, 1]), y(okhslToLinearSrgb(h, s, l, false))),
-  );
+function labelLcOf(variant: ResolvedColorVariant): number {
+  return Math.abs(glaze.contrast('#ffffff', variant).apca);
 }
 
 /**

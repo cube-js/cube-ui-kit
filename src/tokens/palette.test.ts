@@ -1,14 +1,4 @@
-import {
-  apcaContrast,
-  contrastRatioFromLuminance,
-  glaze,
-  okhslToLinearSrgb,
-  okhslToOkhst,
-  okhslToSrgb,
-  relativeLuminanceFromLinearRgb,
-  srgbToHex,
-  variantToOkhsl,
-} from '@tenphi/glaze';
+import { glaze, okhslToOkhst, variantToOkhsl } from '@tenphi/glaze';
 
 import { HAIRLINE_STATE } from './base';
 import { colorSeed } from './color-seed';
@@ -132,16 +122,14 @@ function statesOf(tokens: Styles): string[] {
 /**
  * An emitted `oklch(…)` token value, back as a hex string.
  *
- * The palette emits absolute colors, so this reads them at face value —
- * `pastel: false` on the way out is not a claim about the palette, just the identity
- * mapping for a color that has already been gamut-mapped. Rounding in the emitted
- * four-decimal oklch can move a channel by 1/255, so compare with
- * {@link expectSameColor} rather than string equality.
+ * The palette emits absolute colors, so this reads them at face value: a value
+ * token is not pastel, which is the identity mapping for a color that has
+ * already been gamut-mapped. Rounding in the emitted four-decimal oklch can move
+ * a channel by 1/255, so compare with {@link expectSameColor} rather than string
+ * equality.
  */
 function hexOf(value: string): string {
-  const okhsl = variantToOkhsl(glaze.color(value).resolve().light);
-
-  return srgbToHex(okhslToSrgb(okhsl.h, okhsl.s, okhsl.l, false));
+  return glaze.format(glaze.color(value).resolve().light, 'hex');
 }
 
 /**
@@ -174,39 +162,23 @@ function chromaOf(value: string): number {
 
 /** WCAG contrast ratio between two emitted token values. */
 function contrastOf(a: string, b: string): number {
-  const luminance = (value: string) => {
-    const { h, s, l } = variantToOkhsl(glaze.color(value).resolve().light);
-
-    return relativeLuminanceFromLinearRgb(okhslToLinearSrgb(h, s, l, false));
-  };
-
-  return contrastRatioFromLuminance(luminance(a), luminance(b));
+  return glaze.contrast(a, b).wcag;
 }
 
 /**
  * APCA Lc of a candidate color against its base, as the palette solves it.
  *
  * `accent-surface` is a `surface` role, which `roleToPolarity` maps to `'bg'` — so
- * Glaze scores it as `apcaContrast(yBase, yCandidate)` and this has to use the same
- * argument order to read back what the solver targeted. The sign carries the polarity
- * (negative in light, where the base is the lighter of the two), so callers compare
- * the magnitude.
+ * Glaze scores it as `apcaContrast(yBase, yCandidate)`, and this reads it back the
+ * same way: `glaze.contrast()` takes the base as its first argument. The sign
+ * carries the polarity (negative in light, where the base is the lighter of the
+ * two), so callers compare the magnitude.
  *
  * Glaze searches to `target + 0.5` for APCA, so a solved floor lands just above its
  * target rather than exactly on it.
  */
 function apcaOf(base: string, candidate: string): number {
-  const luminance = (value: string) => {
-    const { h, s, l } = variantToOkhsl(glaze.color(value).resolve().light);
-    const linear = okhslToLinearSrgb(h, s, l, false);
-    const gamma = (c: number) =>
-      c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
-    const [r, g, b] = linear.map((c) => Math.max(0, Math.min(1, gamma(c))));
-
-    return 0.2126 * r ** 2.4 + 0.7152 * g ** 2.4 + 0.0722 * b ** 2.4;
-  };
-
-  return Math.abs(apcaContrast(luminance(base), luminance(candidate)));
+  return Math.abs(glaze.contrast(base, candidate).apca);
 }
 
 /**

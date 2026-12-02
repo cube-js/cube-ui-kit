@@ -1,6 +1,7 @@
 import { userEvent as realInput } from 'vitest/browser';
 
 import { act, renderWithRoot, screen } from '../../test';
+import { contrast } from '../../test/contrast';
 
 import { ItemTable } from './ItemTable';
 
@@ -53,25 +54,8 @@ describe('ItemTable section layout', () => {
         '[data-element="SectionCell"]',
       )!;
       const styles = getComputedStyle(cell);
-      const canvas = document.createElement('canvas').getContext('2d')!;
-      function luminance(color: string) {
-        canvas.fillStyle = color;
-        canvas.fillRect(0, 0, 1, 1);
-        const rgb = Array.from(canvas.getImageData(0, 0, 1, 1).data)
-          .slice(0, 3)
-          .map((value) => {
-            const channel = value / 255;
-            return channel <= 0.04045
-              ? channel / 12.92
-              : ((channel + 0.055) / 1.055) ** 2.4;
-          });
-        return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
-      }
-      const foreground = luminance(styles.color);
-      const background = luminance(styles.backgroundColor);
       expect(
-        (Math.max(foreground, background) + 0.05) /
-          (Math.min(foreground, background) + 0.05),
+        contrast(styles.color, styles.backgroundColor),
       ).toBeGreaterThanOrEqual(4.5);
     } finally {
       if (previous == null) delete root.dataset.scheme;

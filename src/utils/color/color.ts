@@ -1,18 +1,16 @@
 import {
-  contrastRatioFromLuminance,
   formatHsl,
   formatOkhsl,
   formatOkhst,
   formatOklch,
   formatRgb,
+  glaze,
   hslToSrgb,
-  okhslToLinearSrgb,
   okhslToOkhst,
   okhslToOklch,
   okhslToSrgb,
   okhstToOkhsl,
   parseHexAlpha,
-  relativeLuminanceFromLinearRgb,
   srgbToHex,
   srgbToOkhsl,
 } from '@tenphi/glaze';
@@ -282,12 +280,8 @@ export function detectFormat(input: string): ColorFormat | null {
  * exact fill and must not adapt with the color scheme.
  */
 export function getContrastingColor(color: ColorValue): '#000000' | '#ffffff' {
-  const luminance = relativeLuminanceFromLinearRgb(
-    okhslToLinearSrgb(color.h, color.s, color.l),
-  );
-
-  return contrastRatioFromLuminance(luminance, 0) >=
-    contrastRatioFromLuminance(1, luminance)
+  return glaze.contrast('#000000', color).wcag >=
+    glaze.contrast('#ffffff', color).wcag
     ? '#000000'
     : '#ffffff';
 }
