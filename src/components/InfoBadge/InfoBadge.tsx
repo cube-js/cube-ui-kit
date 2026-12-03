@@ -17,6 +17,7 @@ import {
 import { useInteractOutside } from 'react-aria';
 
 import { CubeUseActionProps } from '../../hooks/use-action';
+import { useFrameFocusDismiss } from '../../hooks/use-frame-focus-dismiss';
 import { useWarn } from '../../hooks/use-warn';
 import { useI18n } from '../../i18n/use-i18n';
 import { InfoCircleIcon } from '../../icons/InfoCircleIcon';
@@ -285,6 +286,14 @@ export const InfoBadge = forwardRef(function InfoBadge(
     ref: guardRef,
     isDisabled: !isTapped,
     onInteractOutside: () => setOpen(false),
+  });
+
+  // ...and so does a tap inside an `<iframe>`, which React Aria never sees.
+  useFrameFocusDismiss({
+    ref: guardRef,
+    isOpen: isTapped,
+    isDismissable: true,
+    onClose: () => setOpen(false),
   });
 
   const suffix =

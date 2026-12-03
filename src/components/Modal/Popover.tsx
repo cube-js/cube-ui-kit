@@ -4,6 +4,7 @@ import { ForwardedRef, forwardRef, HTMLAttributes } from 'react';
 import { AriaOverlayProps, useModal, useOverlay } from 'react-aria';
 
 import { mergeRefs } from '../../hooks/use-combined-refs';
+import { useFrameFocusDismiss } from '../../hooks/use-frame-focus-dismiss';
 import { useOverlayEscapeGuard } from '../../hooks/use-overlay-escape-guard';
 import { mergeProps } from '../../utils/merge-props';
 
@@ -84,6 +85,15 @@ function Popover(props: CubePopoverProps, ref: ForwardedRef<HTMLElement>) {
     { ...props, isDismissable: isDismissable && props.isOpen },
     domRef,
   );
+
+  // React Aria never sees a press inside an `<iframe>` on the page.
+  useFrameFocusDismiss({
+    ref: domRef,
+    isOpen: props.isOpen,
+    isDismissable,
+    onClose: props.onClose,
+    shouldCloseOnInteractOutside: props.shouldCloseOnInteractOutside,
+  });
 
   // ...and a popover that has already closed must not answer for `Escape`
   // while it animates out — see `useOverlayEscapeGuard`.

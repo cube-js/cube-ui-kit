@@ -1,0 +1,5 @@
+---
+'@cube-dev/ui-kit': patch
+---
+
+A press inside an `<iframe>` on the page now closes an open menu, submenu, `Select` list, popover dialog, panel or tapped `InfoBadge` tooltip, as a press anywhere else on the page does. Before, the press landed in the frame's own document and the overlay stayed open. An overlay keeps open for a frame inside it, inside a popover opened from it, inside a `data-popover-keep` area, or when it doesn't close on an outside press. Focus stays in the frame.
