@@ -9,6 +9,7 @@ import {
 } from 'react-aria';
 
 import { mergeRefs } from '../../hooks/use-combined-refs';
+import { useFrameFocusDismiss } from '../../hooks/use-frame-focus-dismiss';
 import { useOverlayEscapeGuard } from '../../hooks/use-overlay-escape-guard';
 import { mergeProps } from '../../utils/merge-props';
 
@@ -96,6 +97,11 @@ function Tray(props: CubeTrayProps, ref: ForwardedRef<HTMLElement>) {
     { ...props, isDismissable: true, shouldCloseOnInteractOutside },
     domRef,
   );
+
+  // Its underlay covers the page, so no press reaches a frame outside it. It
+  // joins the hook's stack only, so a frame inside it keeps open the overlay it
+  // was opened from.
+  useFrameFocusDismiss({ isOpen: props.isOpen, coversPage: true }, domRef);
 
   // Same as `Modal`: a tray pressed while it closes must not take `Escape`.
   const overlayProps = useOverlayEscapeGuard(rawOverlayProps, props.isOpen);

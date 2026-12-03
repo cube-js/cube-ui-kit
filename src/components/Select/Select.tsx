@@ -36,6 +36,7 @@ import {
 } from 'react-stately';
 
 import { mergeRefs, useCombinedRefs } from '../../hooks/use-combined-refs';
+import { useFrameFocusDismiss } from '../../hooks/use-frame-focus-dismiss';
 import { useOpenKey } from '../../hooks/use-open-key';
 import { useOverlayEscapeGuard } from '../../hooks/use-overlay-escape-guard';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
@@ -797,42 +798,48 @@ export function ListBoxPopup({
 }) {
   // Handle events that should cause the popup to close,
   // e.g. blur, clicking outside, or pressing the escape key.
-  let { overlayProps: rawOverlayProps } = useOverlay(
-    {
-      onClose: () => state.close(),
-      shouldCloseOnBlur: true,
-      isOpen: state.isOpen,
-      isDismissable: true,
-      shouldCloseOnInteractOutside: (el) => {
-        // The trigger owns interactive controls of its own — the clear button
-        // and any custom `actions`. They sit in the actions run, a SIBLING of
-        // the trigger, so the lookup below would read them as a press outside
-        // and dismiss, swallowing the press: the first press on `Reset` while
-        // the list was open only closed the list and the action never ran. Same
-        // guard as `DialogTrigger`, which `Picker` / `FilterPicker` go through.
-        if (isOwnActionsPress(el, triggerRef?.current)) return false;
+  const shouldCloseOnInteractOutside = (el: Element) => {
+    // The trigger owns interactive controls of its own — the clear button
+    // and any custom `actions`. They sit in the actions run, a SIBLING of
+    // the trigger, so the lookup below would read them as a press outside
+    // and dismiss, swallowing the press: the first press on `Reset` while
+    // the list was open only closed the list and the action never ran. Same
+    // guard as `DialogTrigger`, which `Picker` / `FilterPicker` go through.
+    if (isOwnActionsPress(el, triggerRef?.current)) return false;
 
-        const menuTriggerEl = el.closest('[data-popover-trigger]');
-        if (!menuTriggerEl) {
-          if (el.closest('[data-popover-keep]')) return false;
-          // Plain interactive controls (Button, ItemButton) opt in via
-          // `data-popover-dismiss` to dismiss us without losing their click
-          // to useOverlay's stopPropagation. Schedule the close after the
-          // click finishes so the button's onPress runs first.
-          if (el.closest('[data-popover-dismiss]')) {
-            setTimeout(() => state.close(), 0);
-            return false;
-          }
-          return true;
-        }
-        // If the same trigger that opened this select was clicked, allow closing
-        if (menuTriggerEl === triggerRef?.current) return true;
-        // Otherwise, don't close (let event mechanism handle it)
+    const menuTriggerEl = el.closest('[data-popover-trigger]');
+    if (!menuTriggerEl) {
+      if (el.closest('[data-popover-keep]')) return false;
+      // Plain interactive controls (Button, ItemButton) opt in via
+      // `data-popover-dismiss` to dismiss us without losing their click
+      // to useOverlay's stopPropagation. Schedule the close after the
+      // click finishes so the button's onPress runs first.
+      if (el.closest('[data-popover-dismiss]')) {
+        setTimeout(() => state.close(), 0);
         return false;
-      },
-    },
+      }
+      return true;
+    }
+    // If the same trigger that opened this select was clicked, allow closing
+    if (menuTriggerEl === triggerRef?.current) return true;
+    // Otherwise, don't close (let event mechanism handle it)
+    return false;
+  };
+
+  const overlayOptions = {
+    onClose: () => state.close(),
+    shouldCloseOnBlur: true,
+    isOpen: state.isOpen,
+    isDismissable: true,
+    shouldCloseOnInteractOutside,
+  };
+  let { overlayProps: rawOverlayProps } = useOverlay(
+    overlayOptions,
     popoverRef,
   );
+
+  // React Aria never sees a press inside an `<iframe>` on the page.
+  useFrameFocusDismiss(overlayOptions, popoverRef);
 
   // A list that has already closed must not swallow the `Escape` meant for
   // whatever surrounds it — see `useOverlayEscapeGuard`.

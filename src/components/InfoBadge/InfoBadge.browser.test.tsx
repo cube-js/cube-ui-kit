@@ -48,4 +48,35 @@ describe('<InfoBadge /> on a touch screen', () => {
     );
     expect(onPress).not.toHaveBeenCalled();
   });
+
+  /**
+   * A tap inside an `<iframe>` lands in the frame's own document, so the tap
+   * outside the tooltip that closes it never reached the page.
+   */
+  it('closes on a tap inside an iframe', async () => {
+    renderWithRoot(
+      <div style={{ padding: 20, width: 320 }}>
+        <iframe
+          title="App"
+          sandbox="allow-scripts"
+          srcDoc="<body style='margin:0'><button style='width:100%;height:120px'>In frame</button></body>"
+          style={{ display: 'block', width: 240, height: 120, border: 'none' }}
+        />
+        <TextInput label="Scopes" labelTooltip="Space-separated scopes." />
+      </div>,
+    );
+
+    await tapAt(centerOf(screen.getByTestId('InfoBadge')));
+    await screen.findByRole('tooltip');
+
+    await tapAt(centerOf(screen.getByTitle('App')));
+
+    // The tap reached the frame, not the tooltip, which closes on a tap too.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTitle('App')),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
+    );
+  });
 });
