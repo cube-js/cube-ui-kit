@@ -78,6 +78,16 @@ const STATIC_CSS = `
     }
   }
 
+  /*
+   * \`hidden\` (and Tasty's \`isHidden\`) must hide the element. The browser's
+   * own \`[hidden]\` rule loses to any author rule that sets \`display\`, as a
+   * component's styles do. \`until-found\` is left to the browser, which hides
+   * it with \`content-visibility\` so find-in-page can still reveal it.
+   */
+  [hidden]:not([hidden='until-found' i]) {
+    display: none !important;
+  }
+
   b, strong {
     font-weight: var(--bold-font-weight, 700);
   }
