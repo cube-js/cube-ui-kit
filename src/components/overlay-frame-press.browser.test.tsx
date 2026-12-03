@@ -11,6 +11,7 @@ import { Dialog } from './Dialog/Dialog';
 import { DialogTrigger } from './Dialog/DialogTrigger';
 import { Menu } from './Menu/Menu';
 import { MenuTrigger } from './Menu/MenuTrigger';
+import { EXIT_DURATION } from './Modal/Overlay';
 import { Select } from './Select/Select';
 
 /**
@@ -37,8 +38,12 @@ async function pressInFrame(title = 'App') {
   await waitFor(() => expect(document.activeElement).toBe(frame));
 }
 
-/** Time for a close, or a focus hand-back, that the press would cause. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+/**
+ * Time for a close, or a focus hand-back, that the press would cause. Longer
+ * than the exit animation, so an overlay that closed has unmounted.
+ */
+const settle = () =>
+  new Promise((resolve) => setTimeout(resolve, EXIT_DURATION + 150));
 
 function ActionsMenu() {
   return (
@@ -151,7 +156,7 @@ describe('a press inside an iframe outside an open overlay', () => {
         </div>
         <DialogTrigger type="panel">
           <Button>Filters</Button>
-          <Dialog aria-label="Filters" styles={{ width: '120px' }}>
+          <Dialog aria-label="Filters" styles={{ width: '15x' }}>
             Filters
           </Dialog>
         </DialogTrigger>
@@ -244,6 +249,36 @@ describe('a press inside an iframe leaves an overlay open', () => {
     expect(screen.getByRole('dialog', { name: 'Confirm' })).toBeVisible();
   });
 
+  it('when a frame behind a modal takes focus by script, for the panel it was opened from', async () => {
+    renderWithRoot(
+      <>
+        <Frame />
+        <DialogTrigger type="panel">
+          <Button>Settings</Button>
+          <Dialog aria-label="Settings" styles={{ width: '15x' }}>
+            <DialogTrigger type="modal" isDismissable>
+              <Button>Confirm</Button>
+              <Dialog aria-label="Confirm">Confirm</Dialog>
+            </DialogTrigger>
+          </Dialog>
+        </DialogTrigger>
+      </>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await screen.findByRole('dialog', { name: 'Settings' });
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await screen.findByRole('dialog', { name: 'Confirm' });
+
+    await act(() => screen.getByTitle('App').focus());
+    await settle();
+
+    expect(screen.getByRole('dialog', { name: 'Confirm' })).toBeVisible();
+    // The modal hides the page from assistive tech, the panel included.
+    expect(
+      screen.getByRole('dialog', { name: 'Settings', hidden: true }),
+    ).toBeVisible();
+  });
+
   it('when the frame is inside a tray opened from the overlay', async () => {
     renderWithRoot(
       <DialogTrigger type="panel">
@@ -305,4 +340,38 @@ describe('a press inside an iframe leaves an overlay open', () => {
       expect(screen.getByRole('dialog', { name: 'Settings' })).toBeVisible();
     },
   );
+});
+
+describe('Tab into an iframe', () => {
+  /**
+   * A panel doesn't trap focus: Tab past its last control moves on to what
+   * follows its trigger. Tab to a button there leaves the panel open, and so
+   * does Tab to a frame.
+   */
+  it('leaves open an overlay that stays open when focus leaves it', async () => {
+    renderWithRoot(
+      <>
+        <DialogTrigger type="panel">
+          <Button>Filters</Button>
+          <Dialog aria-label="Filters" styles={{ width: '15x' }}>
+            <Button>Apply</Button>
+          </Dialog>
+        </DialogTrigger>
+        <div style={{ paddingLeft: 200 }}>
+          <Frame />
+        </div>
+      </>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    await screen.findByRole('dialog', { name: 'Filters' });
+    await act(() => screen.getByRole('button', { name: 'Apply' }).focus());
+
+    await userEvent.keyboard('{Tab}');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTitle('App')),
+    );
+    await settle();
+
+    expect(screen.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+  });
 });

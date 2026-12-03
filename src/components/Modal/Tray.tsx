@@ -101,7 +101,7 @@ function Tray(props: CubeTrayProps, ref: ForwardedRef<HTMLElement>) {
   // Its underlay covers the page, so no press reaches a frame outside it. It
   // joins the hook's stack only, so a frame inside it keeps open the overlay it
   // was opened from.
-  useFrameFocusDismiss({ isOpen: props.isOpen }, domRef);
+  useFrameFocusDismiss({ isOpen: props.isOpen, coversPage: true }, domRef);
 
   // Same as `Modal`: a tray pressed while it closes must not take `Escape`.
   const overlayProps = useOverlayEscapeGuard(rawOverlayProps, props.isOpen);

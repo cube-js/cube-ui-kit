@@ -72,7 +72,9 @@ describe('<InfoBadge /> on a touch screen', () => {
     await tapAt(centerOf(screen.getByTitle('App')));
 
     // The tap reached the frame, not the tooltip, which closes on a tap too.
-    expect(document.activeElement).toBe(screen.getByTitle('App'));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTitle('App')),
+    );
     await waitFor(() =>
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
     );
