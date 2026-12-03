@@ -2,11 +2,13 @@
  * Needs a browser for a press inside an `<iframe>`: only a real press lands in
  * the frame's own document and moves focus into it, which jsdom can't do.
  */
+import { CalendarDate } from '@internationalized/date';
 import { userEvent } from 'vitest/browser';
 
-import { act, renderWithRoot, screen, waitFor } from '../test';
+import { act, renderWithRoot, screen, waitFor, within } from '../test';
 
 import { Button } from './Button/Button';
+import { DateRangePicker } from './DatePicker/DateRangePicker';
 import { Dialog } from './Dialog/Dialog';
 import { DialogTrigger } from './Dialog/DialogTrigger';
 import { Menu } from './Menu/Menu';
@@ -354,5 +356,41 @@ describe('Tab into an iframe', () => {
     await settle();
 
     expect(screen.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+  });
+
+  /**
+   * This calendar keeps focus in its field and closes when Tab leaves the field,
+   * but the field reads focus moving into a frame as focus going nowhere.
+   */
+  it('closes an overlay that closes when focus leaves it, as Tab to a button does', async () => {
+    renderWithRoot(
+      <>
+        <DateRangePicker
+          hideTrigger
+          aria-label="Range"
+          qa="Range"
+          defaultValue={{
+            start: new CalendarDate(2025, 6, 10),
+            end: new CalendarDate(2025, 6, 20),
+          }}
+        />
+        <Frame />
+      </>,
+    );
+    const segments = within(screen.getByTestId('Range')).getAllByRole(
+      'spinbutton',
+    );
+    const calendar = () =>
+      document.querySelector('[data-qa="CalendarPopover"]');
+
+    await userEvent.click(segments[segments.length - 1]);
+    await waitFor(() => expect(calendar()).not.toBeNull());
+
+    await userEvent.keyboard('{Tab}');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByTitle('App')),
+    );
+
+    await waitFor(() => expect(calendar()).toBeNull());
   });
 });
