@@ -12,15 +12,18 @@ interface OpenOverlay {
 /** Open overlays that use this hook, in the order they opened. */
 const openOverlays: OpenOverlay[] = [];
 
+/**
+ * How long after a Tab a frame that takes focus was tabbed into. Focus lands
+ * in a frame within a few milliseconds of the Tab, a little later when the
+ * frame runs in another process, while a press needs the pointer moved first.
+ */
+const TAB_FOCUS_MS = 250;
+
 export interface FrameFocusDismissProps extends Pick<
   AriaOverlayProps,
-  | 'isOpen'
-  | 'isDismissable'
-  | 'onClose'
-  | 'shouldCloseOnBlur'
-  | 'shouldCloseOnInteractOutside'
+  'isOpen' | 'isDismissable' | 'onClose' | 'shouldCloseOnInteractOutside'
 > {
-  /** The overlay covers the rest of the page, so no press reaches a frame behind it. */
+  /** The overlay covers the rest of the page, as a modal or a tray does. */
   coversPage?: boolean;
 }
 
@@ -45,66 +48,59 @@ export interface FrameFocusDismissProps extends Pick<
  * The same `blur` comes from focus that no press moved:
  * - A frame behind an overlay that covers the page can't be pressed, so it
  *   closes nothing: it focused itself by script.
- * - Tab into a frame is focus leaving the overlay, which closes only an
- *   overlay that closes on blur, as React Aria's own blur check would.
+ * - Tab into a frame moves focus without a press, so it closes nothing, as in
+ *   React Aria's blur check. The overlays that close when focus leaves them
+ *   handle Tab themselves: a `Select` list and the `DatePicker` calendar.
  */
 export function useFrameFocusDismiss(
   {
     isOpen,
     isDismissable = false,
     onClose,
-    shouldCloseOnBlur,
     shouldCloseOnInteractOutside,
     coversPage = false,
   }: FrameFocusDismissProps,
   ref: RefObject<Element | null>,
 ) {
-  const onFrameFocus = useEffectEvent(
-    (frame: HTMLIFrameElement, byTab: boolean) => {
-      if (!isDismissable || !onClose) return;
-      if (byTab && !shouldCloseOnBlur) return;
-      // React Aria ignores a press in the top layer too: a notification, or an
-      // overlay that is fading out.
-      if (frame.closest('[data-react-aria-top-layer]')) return;
+  const onFrameFocus = useEffectEvent((frame: HTMLIFrameElement) => {
+    if (!isDismissable || !onClose) return;
+    // React Aria ignores a press in the top layer too: a notification, or an
+    // overlay that is fading out.
+    if (frame.closest('[data-react-aria-top-layer]')) return;
 
-      const owner = openOverlays.findLastIndex((overlay) =>
-        nodeContains(overlay.ref.current, frame),
-      );
-      const cover = openOverlays.findLastIndex((overlay) => overlay.coversPage);
-      const index = openOverlays.findIndex((overlay) => overlay.ref === ref);
+    const owner = openOverlays.findLastIndex((overlay) =>
+      nodeContains(overlay.ref.current, frame),
+    );
+    const cover = openOverlays.findLastIndex((overlay) => overlay.coversPage);
+    const index = openOverlays.findIndex((overlay) => overlay.ref === ref);
 
-      // Behind the cover, or in this overlay or one opened after it.
-      if (owner < cover || owner >= index) return;
-      if (
-        shouldCloseOnInteractOutside &&
-        !shouldCloseOnInteractOutside(frame)
-      ) {
-        return;
-      }
+    // Behind the cover, or in this overlay or one opened after it.
+    if (owner < cover || owner >= index) return;
+    if (shouldCloseOnInteractOutside && !shouldCloseOnInteractOutside(frame)) {
+      return;
+    }
 
-      onClose();
-    },
-  );
+    onClose();
+  });
 
   useEffect(() => {
     if (!isOpen) return;
 
     const win = getOwnerWindow(ref.current);
     const overlay = { ref, coversPage };
-    // Tab moves focus during its `keydown`, as the browser's default action or
-    // in React Aria's `FocusScope`: the `blur` comes before this resets.
-    let byTab = false;
+    let tabAt = -Infinity;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab') return;
-
-      byTab = true;
-      win.setTimeout(() => (byTab = false));
+      if (event.key === 'Tab') tabAt = win.performance.now();
     };
     const onBlur = () => {
       const focused = win.document.activeElement;
+      const byTab = win.performance.now() - tabAt < TAB_FOCUS_MS;
 
-      if (focused instanceof win.HTMLIFrameElement) {
-        onFrameFocus(focused, byTab);
+      // One Tab moves focus once.
+      tabAt = -Infinity;
+
+      if (!byTab && focused instanceof win.HTMLIFrameElement) {
+        onFrameFocus(focused);
       }
     };
 

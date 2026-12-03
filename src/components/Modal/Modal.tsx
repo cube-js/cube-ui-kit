@@ -99,24 +99,25 @@ export interface CubeModalProps
 function Modal(props: CubeModalProps, ref: ForwardedRef<HTMLElement>) {
   let { qa, children, onClose, type, styles, ...otherProps } = props;
   let domRef = useObjectRef(ref);
+  // A panel leaves the page readable; every other type covers it and hides it.
+  const coversPage = type !== 'panel';
 
   let { overlayProps: rawOverlayProps, underlayProps } = useOverlay(
     { ...props },
     domRef,
   );
 
-  // React Aria never sees a press inside an `<iframe>` on the page. Every type
-  // but a panel covers the page, so no press reaches a frame behind it.
-  useFrameFocusDismiss({ ...props, coversPage: type !== 'panel' }, domRef);
+  // React Aria never sees a press inside an `<iframe>` on the page. No press
+  // reaches a frame behind a type that covers the page.
+  useFrameFocusDismiss({ ...props, coversPage }, domRef);
 
   // Focus can stay in a modal while it closes, after a press on it or a close
   // that restores focus nowhere; it must not answer for `Escape` meanwhile —
   // see `useOverlayEscapeGuard`.
   const overlayProps = useOverlayEscapeGuard(rawOverlayProps, props.isOpen);
 
-  // A panel leaves the page readable; every other type hides it while open.
   const { containment, ref: containmentRef } = useModalContainment(
-    type !== 'panel',
+    coversPage,
     !!props.isOpen,
   );
 

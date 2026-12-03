@@ -345,10 +345,10 @@ describe('a press inside an iframe leaves an overlay open', () => {
 describe('Tab into an iframe', () => {
   /**
    * A panel doesn't trap focus: Tab past its last control moves on to what
-   * follows its trigger. Tab to a button there leaves the panel open, and so
-   * does Tab to a frame.
+   * follows its trigger. Tab moves focus without a press, so a frame there
+   * leaves the panel open, as a button there does.
    */
-  it('leaves open an overlay that stays open when focus leaves it', async () => {
+  it('leaves an open overlay open', async () => {
     renderWithRoot(
       <>
         <DialogTrigger type="panel">
