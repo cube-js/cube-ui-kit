@@ -42,8 +42,6 @@ Name a file in `src/` by its main export:
 
 `repo/filename-case` (`scripts/oxlint-repo-rules.mjs`) checks the files Oxlint reads (`.ts`, `.tsx`, `.jsx`): the case of every part of the name, that a barrel is `index.ts`, that a PascalCase `Name.ts(x)` exports a PascalCase value, that a kebab-case one exports no context or provider of its own, and that a kebab-case spec, story or fixture isn't named after the component beside it. Lint can't tell which export is a file's main one, or read a doc's or a data file's name, so those are for review.
 
-`scripts/move-files.json` lists the files renamed or moved to follow these rules. A branch that started before a rename rebases and runs `node scripts/move-files.mjs`, which makes the same renames in the branch and rewrites what its own files import. The script and its ledger are temporary: they go once the open branches have caught up with the restructure.
-
 # Imports
 
 **Inside `src/`, import the file that defines the thing, not the barrel that re-exports it.** `import { ItemButton } from '../..'` and `import { ItemButton } from '../ItemButton/ItemButton'` compile to the same component, but the first one also puts the whole library into the importer's dependency graph. Barrels are the public API for consumers; within the library they are a way to accidentally depend on everything.
