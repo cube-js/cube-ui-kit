@@ -1,5 +1,15 @@
 # @cube-dev/ui-kit
 
+## 0.228.0
+
+### Minor Changes
+
+- [#1767](https://github.com/cube-js/cube-ui-kit/pull/1767) [`b01b3af7a`](https://github.com/cube-js/cube-ui-kit/commit/b01b3af7ae1fc4d7b81e2bfed7368637b833c467) Thanks [@tenphi](https://github.com/tenphi)! - UI Kit now pins Glaze 3.3.0 (was 3.2.1) and re-exports its new APIs: the `'hex'` format, `keepAlpha` and `backdrop` on `glaze.color()`, `glaze.contrast()`, `glaze.composite()`, `glaze.isColor()`, `GlazeError`, and partial tone windows such as `{ darkTone: { hi: 100 } }`. Through UI Kit's harness, agents get Glaze's new "Colors at runtime" rule and the `glaze:audit` tool, which finds color math written by hand. No palette color changes.
+
+### Patch Changes
+
+- [#1770](https://github.com/cube-js/cube-ui-kit/pull/1770) [`626856b6f`](https://github.com/cube-js/cube-ui-kit/commit/626856b6fe9a3af1153d2ed2450561ac5809ff71) Thanks [@tenphi](https://github.com/tenphi)! - A press inside an `<iframe>` on the page now closes an open menu, submenu, `Select` list, `DatePicker` calendar, popover dialog, panel or tapped `InfoBadge` tooltip, as a press anywhere else on the page does. Before, the press landed in the frame's own document and the overlay stayed open. An overlay stays open for a frame inside it, inside an overlay opened from it, inside a `data-popover-keep` area, or when it doesn't close on an outside press. Focus stays in the frame. Tab from a `DateRangePicker` field with `hideTrigger` into a frame now closes its calendar too, as Tab to any other element does.
+
 ## 0.227.0
 
 ### Minor Changes
