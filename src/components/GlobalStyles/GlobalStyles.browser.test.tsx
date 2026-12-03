@@ -1,9 +1,8 @@
 import { tasty } from '@tenphi/tasty';
-import { render, screen } from '@testing-library/react';
 import { useLayoutEffect, useRef } from 'react';
 
+import { renderWithRoot, screen } from '../../test';
 import { Block } from '../Block/Block';
-import { Root } from '../Root/Root';
 
 const FlexBox = tasty({ styles: { display: 'flex' } });
 
@@ -37,8 +36,8 @@ function UntilFound() {
 
 describe('GlobalStyles [hidden] rule', () => {
   it('hides a component whose styles set display', () => {
-    render(
-      <Root>
+    renderWithRoot(
+      <>
         <Block qa="IsHidden" isHidden>
           Hidden block
         </Block>
@@ -46,7 +45,7 @@ describe('GlobalStyles [hidden] rule', () => {
           Hidden flex box
         </FlexBox>
         <Block qa="Shown">Shown block</Block>
-      </Root>,
+      </>,
     );
 
     expect(displayOf('IsHidden')).toBe('none');
@@ -55,12 +54,10 @@ describe('GlobalStyles [hidden] rule', () => {
   });
 
   it('keeps the hidden and data-hidden attributes', () => {
-    render(
-      <Root>
-        <Block qa="IsHidden" isHidden>
-          Hidden block
-        </Block>
-      </Root>,
+    renderWithRoot(
+      <Block qa="IsHidden" isHidden>
+        Hidden block
+      </Block>,
     );
 
     const element = screen.getByTestId('IsHidden');
@@ -70,11 +67,7 @@ describe('GlobalStyles [hidden] rule', () => {
   });
 
   it('leaves hidden="until-found" to the browser', () => {
-    render(
-      <Root>
-        <UntilFound />
-      </Root>,
-    );
+    renderWithRoot(<UntilFound />);
 
     const element = screen.getByTestId('UntilFound');
 

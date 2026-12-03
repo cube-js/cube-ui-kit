@@ -6,6 +6,8 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 The root application wrapper. Provides theme context, global styles, portal container, modal/toast providers, and navigation. Wrap your app with `Root` at the top level.
 
+The global styles include `[hidden] { display: none !important }` for every element on the page, so `hidden` and `isHidden` hide an element even when its styles set `display`. `hidden="until-found"` is left to the browser.
+
 ## When to Use
 
 - Top-level app component (required)
