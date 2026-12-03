@@ -2,24 +2,20 @@ import { getOwnerWindow, nodeContains } from '@react-aria/utils';
 import { useEffect, useEffectEvent } from 'react';
 
 import type { RefObject } from 'react';
+import type { AriaOverlayProps } from 'react-aria';
 
 /** Open overlays that use this hook, in the order they opened. */
 const openOverlays: RefObject<Element | null>[] = [];
 
-export interface FrameFocusDismissOptions {
-  /** The overlay's element: a frame inside it never closes it. */
-  ref: RefObject<Element | null>;
-  isOpen?: boolean;
-  /** Whether the overlay closes on an outside press. As in React Aria, it doesn't by default. */
-  isDismissable?: boolean;
-  onClose?: () => void;
-  /** Asked with the `<iframe>`, as React Aria asks it with an element pressed outside. */
-  shouldCloseOnInteractOutside?: (element: Element) => boolean;
-}
+export type FrameFocusDismissProps = Pick<
+  AriaOverlayProps,
+  'isOpen' | 'isDismissable' | 'onClose' | 'shouldCloseOnInteractOutside'
+>;
 
 /**
  * Closes an open overlay when the user presses inside an `<iframe>` outside it,
- * as a press anywhere else on the page does.
+ * as a press anywhere else on the page does. Takes the options the overlay
+ * gives React Aria's `useOverlay`, which mean the same here.
  *
  * React Aria never sees that press: it happens in the frame's own document,
  * and `useInteractOutside` listens only on the overlay's. Its blur check can't
@@ -31,18 +27,24 @@ export interface FrameFocusDismissOptions {
  * Since that one signal must do, every overlay the frame doesn't belong to
  * closes, not only the topmost one. A frame belongs to an overlay when it sits
  * in that overlay or in one opened after it, such as a popover opened from a
- * menu: those stay open, as they would for a press inside them.
+ * menu: those stay open, as they would for a press inside them. So every open
+ * overlay joins the stack, one that never closes on an outside press included.
  */
-export function useFrameFocusDismiss({
-  ref,
-  isOpen,
-  isDismissable = false,
-  onClose,
-  shouldCloseOnInteractOutside,
-}: FrameFocusDismissOptions) {
-  const isActive = Boolean(isOpen && isDismissable && onClose);
-
+export function useFrameFocusDismiss(
+  {
+    isOpen,
+    isDismissable = false,
+    onClose,
+    shouldCloseOnInteractOutside,
+  }: FrameFocusDismissProps,
+  ref: RefObject<Element | null>,
+) {
   const onFrameFocus = useEffectEvent((frame: HTMLIFrameElement) => {
+    if (!isDismissable || !onClose) return;
+    // React Aria ignores a press in the top layer too: a notification, or an
+    // overlay that is fading out.
+    if (frame.closest('[data-react-aria-top-layer]')) return;
+
     const index = openOverlays.indexOf(ref);
     const ownsFrame = openOverlays
       .slice(index)
@@ -53,11 +55,11 @@ export function useFrameFocusDismiss({
       return;
     }
 
-    onClose?.();
+    onClose();
   });
 
   useEffect(() => {
-    if (!isActive) return;
+    if (!isOpen) return;
 
     const win = getOwnerWindow(ref.current);
     const onBlur = () => {
@@ -73,5 +75,5 @@ export function useFrameFocusDismiss({
       win.removeEventListener('blur', onBlur);
       openOverlays.splice(openOverlays.indexOf(ref), 1);
     };
-  }, [isActive, ref]);
+  }, [isOpen, ref]);
 }

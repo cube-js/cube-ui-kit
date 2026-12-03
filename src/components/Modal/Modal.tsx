@@ -106,14 +106,14 @@ function Modal(props: CubeModalProps, ref: ForwardedRef<HTMLElement>) {
   );
 
   // React Aria never sees a press inside an `<iframe>` on the page. Only a
-  // panel can lose focus to one: every other type covers or hides the page.
-  useFrameFocusDismiss({
-    ref: domRef,
-    isOpen: props.isOpen,
-    isDismissable: props.isDismissable,
-    onClose,
-    shouldCloseOnInteractOutside: props.shouldCloseOnInteractOutside,
-  });
+  // panel leaves the page for such a press: every other type covers it, so
+  // only a frame focusing itself by script could close one. Each type still
+  // joins the hook's stack, so a frame inside it keeps open the overlay it was
+  // opened from.
+  useFrameFocusDismiss(
+    { ...props, isDismissable: type === 'panel' && props.isDismissable },
+    domRef,
+  );
 
   // Focus can stay in a modal while it closes, after a press on it or a close
   // that restores focus nowhere; it must not answer for `Escape` meanwhile —

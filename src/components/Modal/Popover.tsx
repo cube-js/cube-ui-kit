@@ -81,19 +81,14 @@ function Popover(props: CubePopoverProps, ref: ForwardedRef<HTMLElement>) {
   // frames, and `Escape` silently does nothing until the popover finishes
   // animating in. `Modal` and `Tray` call it from the same place for the same
   // reason.
-  let { overlayProps: rawOverlayProps } = useOverlay(
-    { ...props, isDismissable: isDismissable && props.isOpen },
-    domRef,
-  );
+  const overlayOptions = {
+    ...props,
+    isDismissable: isDismissable && props.isOpen,
+  };
+  let { overlayProps: rawOverlayProps } = useOverlay(overlayOptions, domRef);
 
   // React Aria never sees a press inside an `<iframe>` on the page.
-  useFrameFocusDismiss({
-    ref: domRef,
-    isOpen: props.isOpen,
-    isDismissable,
-    onClose: props.onClose,
-    shouldCloseOnInteractOutside: props.shouldCloseOnInteractOutside,
-  });
+  useFrameFocusDismiss(overlayOptions, domRef);
 
   // ...and a popover that has already closed must not answer for `Escape`
   // while it animates out — see `useOverlayEscapeGuard`.

@@ -289,12 +289,10 @@ export const InfoBadge = forwardRef(function InfoBadge(
   });
 
   // ...and so does a tap inside an `<iframe>`, which React Aria never sees.
-  useFrameFocusDismiss({
-    ref: guardRef,
-    isOpen: isTapped,
-    isDismissable: true,
-    onClose: () => setOpen(false),
-  });
+  useFrameFocusDismiss(
+    { isOpen: isTapped, isDismissable: true, onClose: () => setOpen(false) },
+    guardRef,
+  );
 
   const suffix =
     tooltipSuffix === undefined

@@ -826,25 +826,20 @@ export function ListBoxPopup({
     return false;
   };
 
+  const overlayOptions = {
+    onClose: () => state.close(),
+    shouldCloseOnBlur: true,
+    isOpen: state.isOpen,
+    isDismissable: true,
+    shouldCloseOnInteractOutside,
+  };
   let { overlayProps: rawOverlayProps } = useOverlay(
-    {
-      onClose: () => state.close(),
-      shouldCloseOnBlur: true,
-      isOpen: state.isOpen,
-      isDismissable: true,
-      shouldCloseOnInteractOutside,
-    },
+    overlayOptions,
     popoverRef,
   );
 
   // React Aria never sees a press inside an `<iframe>` on the page.
-  useFrameFocusDismiss({
-    ref: popoverRef,
-    isOpen: state.isOpen,
-    isDismissable: true,
-    onClose: () => state.close(),
-    shouldCloseOnInteractOutside,
-  });
+  useFrameFocusDismiss(overlayOptions, popoverRef);
 
   // A list that has already closed must not swallow the `Escape` meant for
   // whatever surrounds it — see `useOverlayEscapeGuard`.

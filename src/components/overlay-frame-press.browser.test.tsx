@@ -4,13 +4,14 @@
  */
 import { userEvent } from 'vitest/browser';
 
-import { Button } from '../components/Button/Button';
-import { Dialog } from '../components/Dialog/Dialog';
-import { DialogTrigger } from '../components/Dialog/DialogTrigger';
-import { Menu } from '../components/Menu/Menu';
-import { MenuTrigger } from '../components/Menu/MenuTrigger';
-import { Select } from '../components/Select/Select';
 import { act, renderWithRoot, screen, waitFor } from '../test';
+
+import { Button } from './Button/Button';
+import { Dialog } from './Dialog/Dialog';
+import { DialogTrigger } from './Dialog/DialogTrigger';
+import { Menu } from './Menu/Menu';
+import { MenuTrigger } from './Menu/MenuTrigger';
+import { Select } from './Select/Select';
 
 /**
  * A sandboxed frame, as an app or an embed runs in: its document isn't the
@@ -28,8 +29,12 @@ function Frame({ title = 'App' }: { title?: string }) {
   );
 }
 
+/** Presses the frame, and checks the press reached it rather than an overlay. */
 async function pressInFrame(title = 'App') {
-  await userEvent.click(screen.getByTitle(title));
+  const frame = screen.getByTitle(title);
+
+  await userEvent.click(frame);
+  await waitFor(() => expect(document.activeElement).toBe(frame));
 }
 
 /** Time for a close, or a focus hand-back, that the press would cause. */
@@ -218,12 +223,33 @@ describe('a press inside an iframe leaves an overlay open', () => {
     expect(screen.getByRole('dialog', { name: 'Preview' })).toBeVisible();
   });
 
-  it('when the frame is inside a popover opened from the overlay', async () => {
+  it('when it is a modal and a frame behind it takes focus by script', async () => {
     renderWithRoot(
-      <DialogTrigger type="popover">
+      <>
+        <Frame />
+        <DialogTrigger type="modal" isDismissable>
+          <Button>Confirm</Button>
+          <Dialog aria-label="Confirm">Confirm</Dialog>
+        </DialogTrigger>
+      </>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await screen.findByRole('dialog', { name: 'Confirm' });
+
+    // No press reaches a frame behind a modal, but an embed can still reload
+    // and focus itself.
+    await act(() => screen.getByTitle('App').focus());
+    await settle();
+
+    expect(screen.getByRole('dialog', { name: 'Confirm' })).toBeVisible();
+  });
+
+  it('when the frame is inside a tray opened from the overlay', async () => {
+    renderWithRoot(
+      <DialogTrigger type="panel">
         <Button>Settings</Button>
         <Dialog aria-label="Settings">
-          <DialogTrigger type="popover">
+          <DialogTrigger type="tray">
             <Button>Preview</Button>
             <Dialog aria-label="Preview">
               <Frame title="Embed" />
@@ -241,6 +267,42 @@ describe('a press inside an iframe leaves an overlay open', () => {
     await settle();
 
     expect(screen.getByRole('dialog', { name: 'Preview' })).toBeVisible();
-    expect(screen.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+    // The tray hides the page from assistive tech, the panel included.
+    expect(
+      screen.getByRole('dialog', { name: 'Settings', hidden: true }),
+    ).toBeVisible();
   });
+
+  // The child joins the stack even when an outside press never closes it.
+  it.each([
+    ['closes', true],
+    ['never closes', false],
+  ])(
+    'when the frame is inside a popover opened from the overlay that %s on an outside press',
+    async (_, isDismissable) => {
+      renderWithRoot(
+        <DialogTrigger type="popover">
+          <Button>Settings</Button>
+          <Dialog aria-label="Settings">
+            <DialogTrigger type="popover" isDismissable={isDismissable}>
+              <Button>Preview</Button>
+              <Dialog aria-label="Preview">
+                <Frame title="Embed" />
+              </Dialog>
+            </DialogTrigger>
+          </Dialog>
+        </DialogTrigger>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+      await screen.findByRole('dialog', { name: 'Settings' });
+      await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
+      await screen.findByRole('dialog', { name: 'Preview' });
+
+      await pressInFrame('Embed');
+      await settle();
+
+      expect(screen.getByRole('dialog', { name: 'Preview' })).toBeVisible();
+      expect(screen.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+    },
+  );
 });
