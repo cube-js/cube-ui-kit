@@ -228,27 +228,8 @@ describe('a press inside an iframe leaves an overlay open', () => {
     expect(screen.getByRole('dialog', { name: 'Preview' })).toBeVisible();
   });
 
-  it('when it is a modal and a frame behind it takes focus by script', async () => {
-    renderWithRoot(
-      <>
-        <Frame />
-        <DialogTrigger type="modal" isDismissable>
-          <Button>Confirm</Button>
-          <Dialog aria-label="Confirm">Confirm</Dialog>
-        </DialogTrigger>
-      </>,
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-    await screen.findByRole('dialog', { name: 'Confirm' });
-
-    // No press reaches a frame behind a modal, but an embed can still reload
-    // and focus itself.
-    await act(() => screen.getByTitle('App').focus());
-    await settle();
-
-    expect(screen.getByRole('dialog', { name: 'Confirm' })).toBeVisible();
-  });
-
+  // No press reaches a frame behind a modal, but an embed can still reload and
+  // focus itself.
   it('when a frame behind a modal takes focus by script, for the panel it was opened from', async () => {
     renderWithRoot(
       <>

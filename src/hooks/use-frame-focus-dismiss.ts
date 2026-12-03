@@ -96,9 +96,6 @@ export function useFrameFocusDismiss(
       const focused = win.document.activeElement;
       const byTab = win.performance.now() - tabAt < TAB_FOCUS_MS;
 
-      // One Tab moves focus once.
-      tabAt = -Infinity;
-
       if (!byTab && focused instanceof win.HTMLIFrameElement) {
         onFrameFocus(focused);
       }
