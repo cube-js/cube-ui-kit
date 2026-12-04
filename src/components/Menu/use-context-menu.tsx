@@ -378,6 +378,8 @@ export function useContextMenu<
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', onScroll, true);
+      // Don't hold a row that a virtualized list may since have dropped.
+      openedOnRef.current = null;
     };
   }, [isOpen, close]);
 

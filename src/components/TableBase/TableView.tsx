@@ -2443,7 +2443,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     )
       return;
 
-    if (origin.target?.isConnected) origin.target.focus();
+    // A scroll may have closed the menu: keep the table where it was scrolled.
+    if (origin.target?.isConnected)
+      origin.target.focus({ preventScroll: true });
     else {
       const currentIndex = rowIndexForKey(origin.key);
       const index =
