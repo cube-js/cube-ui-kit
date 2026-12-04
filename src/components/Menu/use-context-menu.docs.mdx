@@ -118,6 +118,10 @@ No setup is needed: every `targetRef` gets it. A long press is not discoverable,
    - Useful for **programmatic menu opening** from buttons or keyboard shortcuts
    - Respects **element padding and borders** for accurate centering
 
+### Closing on Scroll
+
+An open menu closes when its target scrolls away from it: a scroll of the `targetRef` element, of an element inside it (a grid body, a list) or of any ancestor (a dashboard, the page). A scroll inside the menu leaves it open, and so does the scroll that brings a partly hidden row into view when the right-click focuses it.
+
 ### Props Merging Strategy
 
 The hook provides flexible prop management:

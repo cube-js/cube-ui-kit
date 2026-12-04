@@ -133,6 +133,182 @@ describe('useContextMenu positioning', () => {
   );
 });
 
+describe('useContextMenu on scroll', () => {
+  function LongMenu() {
+    return (
+      <Menu aria-label="Context actions">
+        {Array.from({ length: 40 }, (_, index) => (
+          <Menu.Item key={`item-${index}`}>{`Item ${index + 1}`}</Menu.Item>
+        ))}
+      </Menu>
+    );
+  }
+
+  // The target sits in a scroller, holds a scroller of its own, scrolls itself,
+  // and the page under it scrolls too.
+  function Page({ onOpenState }: { onOpenState?: (isOpen: boolean) => void }) {
+    const { targetRef, isOpen, rendered } =
+      useContextMenu<HTMLDivElement>(LongMenu);
+
+    useEffect(() => onOpenState?.(isOpen), [onOpenState, isOpen]);
+
+    return (
+      <div style={{ height: 3000 }}>
+        <div data-qa="Outer" style={{ height: 300, overflow: 'auto' }}>
+          <div
+            ref={targetRef}
+            data-qa="ContextTarget"
+            style={{ height: 200, overflow: 'auto' }}
+          >
+            {rendered}
+            <div data-qa="Inner" style={{ height: 60, overflow: 'auto' }}>
+              <div style={{ height: 300 }} />
+            </div>
+            <div style={{ height: 600 }}>Right-click for context actions</div>
+          </div>
+          <div style={{ height: 1000 }} />
+        </div>
+        <div data-qa="Unrelated" style={{ height: 100, overflow: 'auto' }}>
+          <div style={{ height: 500 }} />
+        </div>
+      </div>
+    );
+  }
+
+  afterEach(() => window.scrollTo(0, 0));
+
+  async function openMenu() {
+    const target = screen.getByTestId('ContextTarget');
+    const rect = target.getBoundingClientRect();
+
+    await userEvent.pointer({
+      keys: '[MouseRight]',
+      target,
+      coords: { clientX: rect.left + 40, clientY: rect.top + 100 },
+    });
+
+    const menu = await screen.findByRole('menu');
+
+    // The menu starts listening for scrolls a frame after it opens.
+    await nextFrame();
+    await nextFrame();
+
+    return menu;
+  }
+
+  function nextFrame() {
+    return act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  }
+
+  /** Scrolls an element, or the page, and waits until the scroll is reported. */
+  async function scroll(element: Element | null, top: number) {
+    const reported = new Promise<void>((resolve) => {
+      (element ?? window).addEventListener('scroll', () => resolve(), {
+        once: true,
+      });
+    });
+
+    await act(async () => {
+      (element ?? window).scrollTo({ top });
+      await reported;
+    });
+    await nextFrame();
+  }
+
+  it.each([
+    ['an ancestor of the target', 'Outer'],
+    ['the target itself', 'ContextTarget'],
+    ['an element inside the target', 'Inner'],
+  ])('closes the menu when %s scrolls', async (_, qa) => {
+    renderWithRoot(<Page />);
+    await openMenu();
+
+    await scroll(screen.getByTestId(qa), 40);
+
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  });
+
+  it('closes the menu when the page scrolls', async () => {
+    renderWithRoot(<Page />);
+    await openMenu();
+
+    await scroll(null, 200);
+
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  });
+
+  it('keeps the menu open when the menu itself scrolls', async () => {
+    renderWithRoot(<Page />);
+    const menu = await openMenu();
+    const popover = screen.getByTestId('Popover');
+    const scroller = [popover, ...popover.querySelectorAll('*')].find(
+      (element) => element.scrollHeight > element.clientHeight + 1,
+    );
+
+    expect(scroller).toBeDefined();
+    await scroll(scroller!, 100);
+
+    expect(screen.getByRole('menu')).toBe(menu);
+  });
+
+  it('keeps the menu open when an unrelated element scrolls', async () => {
+    renderWithRoot(<Page />);
+    const menu = await openMenu();
+
+    await scroll(screen.getByTestId('Unrelated'), 100);
+
+    expect(screen.getByRole('menu')).toBe(menu);
+  });
+
+  it('opens on a row that is only partly in view and keeps it open', async () => {
+    const onOpenState = vi.fn();
+
+    function Rows() {
+      const { targetRef, isOpen, rendered } =
+        useContextMenu<HTMLDivElement>(LongMenu);
+
+      useEffect(() => onOpenState(isOpen), [isOpen]);
+
+      return (
+        <div data-qa="List" style={{ height: 100, overflow: 'auto' }}>
+          <div style={{ height: 80 }} />
+          <div
+            ref={targetRef}
+            data-qa="Row"
+            tabIndex={0}
+            style={{ height: 40 }}
+          >
+            {rendered}
+            Half-visible row
+          </div>
+          <div style={{ height: 400 }} />
+        </div>
+      );
+    }
+
+    renderWithRoot(<Rows />);
+    const row = screen.getByTestId('Row');
+    const rect = row.getBoundingClientRect();
+
+    await userEvent.pointer({
+      keys: '[MouseRight]',
+      target: row,
+      coords: { clientX: rect.left + 20, clientY: rect.top + 10 },
+    });
+    const menu = await screen.findByRole('menu');
+    // Long enough for the scroll that focusing the row caused to be reported.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+
+    // The browser scrolled the focused row into view.
+    expect(screen.getByTestId('List').scrollTop).toBeGreaterThan(0);
+    expect(screen.getByRole('menu')).toBe(menu);
+    expect(onOpenState.mock.calls.map(([value]) => value)).toEqual([
+      false,
+      true,
+    ]);
+  });
+});
+
 describe('useContextMenu on a touch screen', () => {
   useTouchEmulation();
 

@@ -333,6 +333,46 @@ export function useContextMenu<
     [],
   );
 
+  // React Aria closes a popover when an element containing its anchor
+  // scrolls, but this anchor sits in a fixed host in `body`, so a scroll that
+  // moves the target away from the menu goes unseen. Close on a scroll of the
+  // target, of an element inside it, or of any ancestor of it, but never on a
+  // scroll inside the menu itself.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const onScroll = (event: Event) => {
+      const target = targetRef.current;
+      const scrolled =
+        event.target === document ? document.documentElement : event.target;
+
+      if (
+        target &&
+        scrolled instanceof Node &&
+        !popoverRef.current?.contains(scrolled) &&
+        (scrolled.contains(target) || target.contains(scrolled))
+      ) {
+        close();
+      }
+    };
+
+    // Listen from the next frame on. The press that opened the menu may have
+    // focused a row that was partly out of view, and the browser reports the
+    // scroll that brought it in on the next frame, before animation frame
+    // callbacks run. That scroll must not close the menu it opened.
+    const frame = requestAnimationFrame(() => {
+      window.addEventListener('scroll', onScroll, {
+        capture: true,
+        passive: true,
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [isOpen, close]);
+
   // Render the menu only when it has been opened at least once
   const renderedMenu = useMemo(() => {
     if (!runtimeProps || !anchorPosition) return null;
