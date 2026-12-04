@@ -41,7 +41,7 @@ Project-specific working rules for AI agents. Not published with the package.
 - [screen-reader.md](docs/rules/screen-reader.md) — the virtual screen reader: `pnpm probe render --sr` and the spec helpers, with the limits that make a silence the simulator's rather than the component's
 - [commands.md](docs/rules/commands.md) — the commands not under [Commands](#commands), and the environment: Node, pnpm, the two TypeScripts, Git hooks, the cloud Setup script. Read it before you run one of those commands or change the toolchain
 - [commit-changes.md](docs/rules/commit-changes.md) — commit message convention
-- [linear.md](docs/rules/linear.md) — Linear issues and PR bodies. Read it before you name a branch, open or update a PR, or change a Linear issue: a PR names its issues as `Part of <issue ID>`, never in its title or branch name
+- [linear.md](docs/rules/linear.md) — Linear issues and PR bodies. Read it before you read an issue for a task, name a branch, open or update a PR, or change a Linear issue or its documents: a PR names its issues as `Part of <issue ID>`, never in its title or branch name
 - [ci.md](docs/rules/ci.md) — which CI jobs a PR runs, and the bundle-size gate. Read it before you change a workflow, the job planner or a bundle baseline, or when a job fails or is skipped
 - [eslint-plugin.md](docs/rules/eslint-plugin.md) — the shipped lint rule + the defaults registry it checks against
 - [harness.md](docs/rules/harness.md) — the harness UI Kit ships for consumers' coding agents, and harnesspm in this repo. Read it before you change `harness/`, `harnesspm.json` or `harnesspm/patches/`
