@@ -614,6 +614,44 @@ describe('ItemTable flat virtual focus', () => {
   });
 });
 
+describe('ItemTable row menu on scroll', () => {
+  it('closes the row menu when the table body scrolls', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        rowContextMenu="context-only"
+        rowMenu={(record) => (
+          <Menu.Item key="open">Open {record.name}</Menu.Item>
+        )}
+        height="140px"
+        isVirtualized
+        paginationMode="off"
+      />,
+    );
+    await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
+
+    await act(() => realInput.click(cell('r1', 'name'), { button: 'right' }));
+    await screen.findByRole('menuitem', { name: 'Open Record 1' });
+    // The menu listens for scrolls from the frame after it opens.
+    for (let frame = 0; frame < 2; frame++) {
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    }
+
+    let scroller: HTMLElement | null = row('r1');
+
+    while (scroller && scroller.scrollHeight <= scroller.clientHeight) {
+      scroller = scroller.parentElement;
+    }
+
+    await act(() => scroller!.scrollTo({ top: 200 }));
+
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+  });
+});
+
 describe('ItemTable native row links', () => {
   it.each(
     (['text', 'whitespace'] as const).flatMap((area) =>
