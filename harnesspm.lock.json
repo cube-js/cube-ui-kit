@@ -16,9 +16,9 @@
       "integrity": "sha512-Euak2FqbV75xW8eh0U7SD+LmlOGjyehFTNNC/CXZP97N3/yW645LwKq8+ce7C4hvRxMr/F9jH5h43QYTjQ0ARw=="
     },
     "@tenphi/glaze": {
-      "version": "0.0.0-snapshot.76bfe64",
+      "version": "3.4.0",
       "plugin": "glaze",
-      "integrity": "sha512-ZTzLSumAHvm9Qhr/gNo8NzFm2c2BnK2lZvv6DZwtUm5yVPwAXxXMlGy1p2OhklP+Exz2bnZSucIzTkUeXR5dZg=="
+      "integrity": "sha512-2tYkB2RHQjLXFYPPR+eR4XXdD+zOmNkvGRTU2HREo10JYavtn0+KeDhrdb/kS2jC/il8pkWdpgE4UpUbSZmS0g=="
     },
     "@tenphi/tasty": {
       "version": "3.19.3",
