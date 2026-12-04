@@ -10,10 +10,16 @@ Cloud consumes the published package, so a UI Kit fix reaches users only when a 
 
 File new issues with the [`create-ticket`](../../.claude/skills/create-ticket/SKILL.md) skill. `implement` runs it for a task that has no issue.
 
+**Reading an issue.** When you read an issue to work on it, read its description, comments, images, attachments and documents. `get_issue` lists documents by title only: read each with `get_document`, with its comments (`list_comments` with `documentId`), and the parent issue's documents whose titles bear on the task. The design and findings behind a task live there.
+
 **Tracking a task.** Update the issue and the PR body when the work moves, not on every event, and edit them in place rather than append:
 
 - **Status:** In Progress when work starts. Linear's GitHub integration attaches each PR that names the issue and moves its status when the PR opens: don't repeat that by hand or in a comment.
 - **Description:** the task as it stands now. When the scope or approach changes, edit the sections it changes and comment one line on what changed and why. No progress log. On an issue someone else is working on, propose the edit in a comment instead.
+- **Documents:** work that is shaped and updated while the task runs, such as a design, findings with their evidence, the options studied or a user-impact report, lives in a Linear document attached to the issue (`save_document` with `issue`), not in a comment or in the description's "Agent notes", so the thread stays short. One document per kind, titled `<issue ID> — <Kind>: <topic>`, kept current like the description. Confirm each save by its `updatedAt`.
+- **Document changes:** creating a document, or changing its findings, conclusion or recommendation, gets a comment of one to three lines on what changed, with the document's link. A wording fix gets none.
+- **Interactive parts:** a document holds text, tables, Mermaid diagrams and images. When a design needs what it can't render, such as a clickable prototype or an interactive chart, build it as an artifact and link it from the document with a screenshot beside the link: the document stays the source of truth, and other agents read only the document. An artifact starts private and an agent can't share it, so ask the user to share it with the whole organization, and mark the link "not shared yet" until they confirm.
+- **Someone else's document** stays theirs, as history: never rewrite it. To add to it or go another way, write your own document of that kind, link theirs from it, and say in the change comment what differs.
 - **PR body:** what the diff does now, rewritten after a push that changes it.
-- **Comments:** what a reader acts on, such as a question or blocker waiting on a person or another issue, or a follow-up issue.
+- **Comments:** what a reader acts on, such as a question or blocker waiting on a person or another issue, a follow-up issue, or a document change. A question for a person gives its options in brief (screenshots for a visual one) and links the document that holds the analysis, when there is one.
 - **Not tracked:** CI runs and their test failures, reruns, flakes and outages, review rounds and their findings, pushes and rebases. When one changes the scope or approach, record that change, not the event.

@@ -2,7 +2,7 @@
 name: create-ticket
 description: "File a Linear issue for a UI Kit or Tasty problem, gap or task: verify it, search every status for duplicates, run the Entropy task assessment and file only on pass, with the Entropy labels. Use when asked to file a ticket, create an issue or open a Linear ticket about UI Kit, and from implement when a task has no issue."
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # Create a UI Kit ticket
@@ -30,9 +30,9 @@ File one Linear issue for the requested UI Kit or Tasty problem, gap or task.
 
 ## 3. Search for duplicates
 
-Search Linear in **every status**: Triage, Backlog, To Do, In Progress, Done, Canceled and Duplicate alike. Search by component, prop, file, symptom and error text, not one phrase. A closed ticket is the most important hit, not one to skip. For each plausible match, read the description **and the comments**: the reason a ticket was closed is usually only in a comment.
+Search Linear in **every status**: Triage, Backlog, To Do, In Progress, Done, Canceled and Duplicate alike. Search by component, prop, file, symptom and error text, not one phrase. A closed ticket is the most important hit, not one to skip. For each plausible match, read the description, its documents **and the comments**: the reason a ticket was closed is usually only in a comment.
 
-- **Open:** don't file. Add the new evidence as a comment and use that issue. If it covers only part, file a new one that links it and says what differs.
+- **Open:** don't file. Add the new evidence to that issue, a short fact as a comment and anything longer as your own document with a change comment ([Tracking a task](../../../docs/rules/linear.md)), and use that issue. If it covers only part, file a new one that links it and says what differs.
 - **Canceled:** if its reason still applies (by design, misuse, a supported alternative), don't file: follow that answer and tell the user. If the reason doesn't cover this case, file a new one that links it and says why. With no reason recorded, ask the user.
 - **Done:** if its fix is in a release Cloud doesn't resolve yet, it needs a Cloud bump, not a ticket, and the issue went Done too early: move it back to In Progress with a comment ([Linear issues](../../../docs/rules/linear.md)). If it shipped and the problem remains, file a new ticket that links it, with the version and a reproduction.
 - **Duplicate:** follow it to the canonical ticket and apply these rules there.
