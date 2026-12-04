@@ -24,7 +24,10 @@ type KeyName =
 interface Key {
   /** What the cap shows for this key. */
   symbol: string;
-  /** Its spoken name. A key without one is spoken as the cap shows it. */
+  /**
+   * Its spoken name. A key without one is spoken as the cap shows it, with
+   * each glyph in it spoken by its key's name (see `GLYPHS`).
+   */
   name?: KeyName;
 }
 
@@ -53,7 +56,7 @@ const MODIFIERS: Record<Platform, [aliases: string[], key: Key][]> = {
   ],
 };
 
-const RETURN: Record<Platform, Key> = {
+const RETURN: Record<Platform, Required<Key>> = {
   mac: { symbol: '↩', name: 'return' },
   pc: { symbol: 'Enter', name: 'enter' },
 };
@@ -75,6 +78,32 @@ const KEYS: Record<string, Key> = {
   arrowright: { symbol: '→', name: 'right' },
 };
 
+/**
+ * The key glyphs a caller may write in place of a key's name: the cap draws
+ * the glyph as written and speaks the key's name. A modifier glyph is Apple's
+ * own, so it keeps its Apple name on every platform.
+ */
+const GLYPHS: Record<string, KeyName> = {
+  '↵': 'enter',
+  '↩': 'enter',
+  '⌫': 'backspace',
+  '⌦': 'delete',
+  '↑': 'up',
+  '↓': 'down',
+  '←': 'left',
+  '→': 'right',
+  '␣': 'space',
+  '⌘': 'command',
+  '⇧': 'shift',
+  '⌥': 'option',
+  '⌃': 'control',
+};
+
+const MODIFIER_GLYPHS = MODIFIERS.mac.map(([, key]) => key.symbol);
+
+/** Splits text around each glyph: "⌘K" → "⌘", "K"; "↑↓" → "↑", "↓". */
+const GLYPH = new RegExp(`([${Object.keys(GLYPHS).join('')}])`);
+
 export interface KeyCombination {
   /** The whole combination as one cap shows it: `⇧⌘Z` on macOS, `Ctrl+Shift+Z` elsewhere. */
   text: string;
@@ -90,6 +119,8 @@ export interface KeyCombination {
  * into one entry per alternative, its modifiers sorted in the platform's order:
  *   macOS: ⇧⌘Z ("Shift Command Z"), ⌃K ("Control K")
  *   other: Ctrl+Shift+Z ("Control Shift Z"), Ctrl+K ("Control K")
+ * Glyphs are drawn as written and spoken by name: "↑↓, ⌫" gives ↑↓
+ * ("Up Arrow, Down Arrow") and ⌫ ("Backspace").
  */
 export function useKeySymbols(combo: string): KeyCombination[] {
   const isDarwin = useIsDarwin(); // ⌘ by default during SSR
@@ -114,6 +145,32 @@ export function useKeySymbols(combo: string): KeyCombination[] {
     left: t('hotKeys.keys.left', 'Left Arrow'),
     right: t('hotKeys.keys.right', 'Right Arrow'),
   };
+
+  /**
+   * What a screen reader says for a key HotKeys has no name for, written as
+   * the cap shows it: each glyph by its key's name, the rest as written. A
+   * modifier glyph is held with the key after it ("⌘K": "Command K"); other
+   * keys side by side are separate keys ("↑↓": "Up Arrow, Down Arrow").
+   */
+  const speak = (text: string) =>
+    text
+      .split(GLYPH)
+      .map((piece) => piece.trim())
+      .filter(Boolean)
+      .map((piece, index, pieces) => {
+        const name = GLYPHS[piece];
+        // the Enter key is Return on a Mac, as it is when written `enter`
+        const spoken = name
+          ? names[name === 'enter' ? RETURN[platform].name : name]
+          : piece;
+
+        if (index === 0) return spoken;
+
+        return MODIFIER_GLYPHS.includes(pieces[index - 1])
+          ? ` ${spoken}`
+          : `, ${spoken}`;
+      })
+      .join('');
 
   /** split on commas, trim each alternative */
   return combo
@@ -145,7 +202,7 @@ export function useKeySymbols(combo: string): KeyCombination[] {
       return {
         text: keys.map((key) => key.symbol).join(platform === 'mac' ? '' : '+'),
         label: keys
-          .map((key) => (key.name ? names[key.name] : key.symbol))
+          .map((key) => (key.name ? names[key.name] : speak(key.symbol)))
           .join(' '),
       };
     });

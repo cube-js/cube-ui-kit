@@ -6,7 +6,7 @@ import * as HotKeysStories from './HotKeys.stories';
 
 # HotKeys
 
-A component that displays keyboard shortcuts as key caps. Each key combination is one cap in the platform's own notation (`⇧⌘P` on macOS, `Ctrl+Shift+P` on Windows and Linux), alternative shortcuts are separated with "or", and screen readers hear each combination in words ("Shift Command P").
+A component that displays keyboard shortcuts as key caps. Each key combination is one cap in the platform's own notation (`⇧⌘P` on macOS, `Ctrl+Shift+P` on Windows and Linux), alternative shortcuts are separated with "or", and screen readers hear each combination in words ("Shift Command P"). A key can also be written as its glyph (`↵`, `↑↓`): the cap draws it as written, and screen readers hear the key's name.
 
 ## When to Use
 
@@ -24,7 +24,7 @@ A component that displays keyboard shortcuts as key caps. Each key combination i
 
 ### Properties
 
-- **`children`** `string | (string | number)[]` — Key combination string (e.g., "mod+k, /"). An array of text, such as the one `<Trans>` passes to a component slot, is joined into one string first.
+- **`children`** `string | (string | number)[]` — Key combination string (e.g., "mod+k, /"), with key names or [glyphs](#glyphs). An array of text, such as the one `<Trans>` passes to a component slot, is joined into one string first.
 - **`type`** `'default' | 'primary' | 'inherit'` (default: `default`) — Visual appearance type: default (subtle), primary (high contrast), or inherit (adapts to parent color)
 
 ### Base Properties
@@ -282,13 +282,38 @@ The keys (a string, or text children joined into one string) use the following f
 
 Any other key shows upper-cased (`k` → `K`, `f1` → `F1`) and is spoken as shown.
 
+### Glyphs
+
+A key can be written as its glyph. The cap draws the glyph exactly as written, so it stays as narrow as the glyph, and screen readers hear the key's name in the user's language:
+
+| Glyph     | Spoken                                        |
+| --------- | --------------------------------------------- |
+| `↵`, `↩`  | Return on macOS, Enter elsewhere              |
+| `⌫`       | Backspace                                     |
+| `⌦`       | Delete                                        |
+| `↑ ↓ ← →` | Up Arrow, Down Arrow, Left Arrow, Right Arrow |
+| `␣`       | Space                                         |
+| `⌘ ⇧ ⌥ ⌃` | Command, Shift, Option, Control               |
+
+Glyphs written side by side stay one cap. A modifier glyph is read with the key after it, and other keys one by one:
+
+```jsx
+<HotKeys>↑↓</HotKeys>  // shows ↑↓, reads "Up Arrow, Down Arrow"
+<HotKeys>⌘K</HotKeys>  // shows ⌘K, reads "Command K"
+<HotKeys>↵</HotKeys>   // shows ↵, reads "Return" on macOS, "Enter" elsewhere
+```
+
+A glyph is drawn as written on every platform, so `⌘K` shows ⌘ on Windows too, and a modifier glyph keeps its Apple name there. Write key names (`mod+k`) when the cap should follow the platform's notation, and glyphs when it must stay narrow. Any other character shows upper-cased and is spoken as shown.
+
+Glyphs only label a hint. The `hotkeys` prop of `Item` and `Menu.Item` also registers its keys as a shortcut, which understands key names only, so write key names there.
+
 ## Accessibility
 
 The HotKeys component is designed with comprehensive accessibility support:
 
 ### Screen Reader Support
 
-- **One name per combination**: each cap is read as the names of its keys, in the order shown ("Shift Command Z", "Control Enter"), rather than as its glyphs
+- **One name per combination**: each cap is read as the names of its keys, in the order shown ("Shift Command Z", "Control Enter"), rather than as its glyphs, including glyphs you write (`⌫` reads "Backspace")
 - **Translated key names**: the names come from UI Kit's locale strings, so a German screen reader hears "Strg Umschalt Z"
 - **Alternatives**: the "or" between two caps is read out, so two shortcuts don't sound like one sequence
 - **Contextual Information**: on a hint that stands alone, `aria-label` and `aria-description` say what the shortcuts do
@@ -298,7 +323,7 @@ The HotKeys component is designed with comprehensive accessibility support:
 - `role="group"` - Identifies the component as a group of related keyboard shortcuts
 - `aria-label` - Names the shortcuts group; unnamed unless you pass one
 - `aria-description` - Provides additional context about what the shortcuts do
-- `role="text"` and `aria-label` on each cap - Read the combination as one phrase in words
+- On each cap, the drawing is `aria-hidden` and the keys' names are visually hidden text inside the `<kbd>`, so a screen reader reads the names and never the glyphs
 
 ### Keyboard Navigation
 

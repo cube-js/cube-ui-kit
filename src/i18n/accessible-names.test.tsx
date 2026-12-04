@@ -44,12 +44,6 @@ const CASES: [string, ReactElement, string, string][] = [
     'Befehle werden geladen',
   ],
   [
-    'HotKeys combination',
-    <HotKeys>mod+shift+k</HotKeys>,
-    'text',
-    'Strg Umschalt K',
-  ],
-  [
     'Layout.Panel resize handle',
     <Layout>
       <Layout.Panel isResizable side="left" size={200}>
@@ -142,6 +136,17 @@ describe('accessible names in another language', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('radiogroup', { name: 'Farbraum' }),
+    ).toBeInTheDocument();
+  });
+
+  // A cap's drawing is hidden from screen readers, and its keys' names are
+  // text inside it, for a key name and a glyph alike.
+  it('translates the key names a HotKeys combination speaks', () => {
+    renderWithRoot(<HotKeys>mod+shift+k, ↑↓</HotKeys>);
+
+    expect(screen.getByText('Strg Umschalt K')).toBeInTheDocument();
+    expect(
+      screen.getByText('Pfeil nach oben, Pfeil nach unten'),
     ).toBeInTheDocument();
   });
 
