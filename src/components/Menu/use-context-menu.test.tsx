@@ -1260,6 +1260,40 @@ describe('useContextMenu with several targets', () => {
     expect(screen.getByRole('menu')).toBeInTheDocument();
   });
 
+  it('treats a target nested in its own target as another target', async () => {
+    function Inner() {
+      const { targetRef, rendered } = useContextMenu<HTMLDivElement>(RowMenu);
+
+      return (
+        <div ref={targetRef} data-qa="Inner">
+          {rendered}
+          Inner
+        </div>
+      );
+    }
+
+    function Outer() {
+      const { targetRef, rendered } = useContextMenu<HTMLDivElement>(RowMenu);
+
+      return (
+        <div ref={targetRef}>
+          {rendered}
+          <span data-qa="OuterText">Outer</span>
+          <Inner />
+        </div>
+      );
+    }
+
+    renderWithRoot(<Outer />);
+    await openByRightClick(screen.getByTestId('OuterText'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Inner'));
+    });
+
+    await expectNoMenu();
+  });
+
   it('moves to another target on a right-click there', async () => {
     renderWithRoot(<Inbox onPress={() => {}} />);
     await openByRightClick(screen.getByTestId('Text1'));

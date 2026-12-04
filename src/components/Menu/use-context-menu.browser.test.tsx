@@ -336,11 +336,11 @@ describe('useContextMenu across targets on a touch screen', () => {
 
   function Row({
     id,
-    top,
+    offset,
     onPress,
   }: {
     id: string;
-    top: number;
+    offset: number;
     onPress: (id: string) => void;
   }) {
     const { targetRef, rendered } = useContextMenu<HTMLDivElement>(ContextMenu);
@@ -348,7 +348,7 @@ describe('useContextMenu across targets on a touch screen', () => {
     return (
       <div
         ref={targetRef}
-        style={{ position: 'fixed', left: 20, top, width: 300 }}
+        style={{ position: 'fixed', left: 20, top: offset, width: 300 }}
       >
         {rendered}
         <ItemButton qa={`Row${id}`} onPress={() => onPress(id)}>
@@ -361,8 +361,8 @@ describe('useContextMenu across targets on a touch screen', () => {
   function Inbox({ onPress }: { onPress: (id: string) => void }) {
     return (
       <>
-        <Row id="1" top={20} onPress={onPress} />
-        <Row id="2" top={300} onPress={onPress} />
+        <Row id="1" offset={20} onPress={onPress} />
+        <Row id="2" offset={300} onPress={onPress} />
       </>
     );
   }
