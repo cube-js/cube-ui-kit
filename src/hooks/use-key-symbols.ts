@@ -99,7 +99,7 @@ const GLYPHS: Record<string, KeyName> = {
   '⌃': 'control',
 };
 
-const MODIFIER_GLYPHS = ['⌘', '⇧', '⌥', '⌃'];
+const MODIFIER_GLYPHS = MODIFIERS.mac.map(([, key]) => key.symbol);
 
 /** Splits text around each glyph: "⌘K" → "⌘", "K"; "↑↓" → "↑", "↓". */
 const GLYPH = new RegExp(`([${Object.keys(GLYPHS).join('')}])`);

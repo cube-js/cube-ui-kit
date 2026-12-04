@@ -29,6 +29,10 @@ const KeyElement = tasty({
   as: 'kbd',
   styles: {
     display: 'inline-flex',
+    // Holds the visually hidden name, which is absolutely positioned: without
+    // it, the name escapes a scroller that isn't positioned and makes an
+    // outer one scroll.
+    position: 'relative',
     placeContent: 'center',
     placeItems: 'center start',
     radius: '1r',

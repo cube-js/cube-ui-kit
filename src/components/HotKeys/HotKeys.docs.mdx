@@ -6,7 +6,7 @@ import * as HotKeysStories from './HotKeys.stories';
 
 # HotKeys
 
-A component that displays keyboard shortcuts as key caps. Each key combination is one cap in the platform's own notation (`⇧⌘P` on macOS, `Ctrl+Shift+P` on Windows and Linux), alternative shortcuts are separated with "or", and screen readers hear each combination in words ("Shift Command P"). A key can also be written as the glyph a cap draws (`↵`, `↑↓`): the cap draws it as written, and screen readers hear the key's name.
+A component that displays keyboard shortcuts as key caps. Each key combination is one cap in the platform's own notation (`⇧⌘P` on macOS, `Ctrl+Shift+P` on Windows and Linux), alternative shortcuts are separated with "or", and screen readers hear each combination in words ("Shift Command P"). A key can also be written as its glyph (`↵`, `↑↓`): the cap draws it as written, and screen readers hear the key's name.
 
 ## When to Use
 
@@ -284,7 +284,7 @@ Any other key shows upper-cased (`k` → `K`, `f1` → `F1`) and is spoken as sh
 
 ### Glyphs
 
-A key can be written as the glyph a cap draws for it. The cap draws the glyph exactly as written, so it stays as narrow as the glyph, and screen readers hear the key's name in the user's language:
+A key can be written as its glyph. The cap draws the glyph exactly as written, so it stays as narrow as the glyph, and screen readers hear the key's name in the user's language:
 
 | Glyph     | Spoken                                        |
 | --------- | --------------------------------------------- |
@@ -303,7 +303,9 @@ Glyphs written side by side stay one cap. A modifier glyph is read with the key 
 <HotKeys>↵</HotKeys>   // shows ↵, reads "Return" on macOS, "Enter" elsewhere
 ```
 
-A glyph is drawn as written on every platform, so `⌘K` shows ⌘ on Windows too, and a modifier glyph keeps its Apple name there. Write key names (`mod+k`) when the cap should follow the platform's notation, and glyphs when it must stay narrow. Any other character is drawn and spoken as written.
+A glyph is drawn as written on every platform, so `⌘K` shows ⌘ on Windows too, and a modifier glyph keeps its Apple name there. Write key names (`mod+k`) when the cap should follow the platform's notation, and glyphs when it must stay narrow. Any other character shows upper-cased and is spoken as shown.
+
+Glyphs only label a hint. The `hotkeys` prop of `Item` and `Menu.Item` also registers its keys as a shortcut, which understands key names only, so write key names there.
 
 ## Accessibility
 

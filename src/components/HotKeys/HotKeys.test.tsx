@@ -105,6 +105,24 @@ describe('<HotKeys />', () => {
     );
   });
 
+  it('hides the drawing from screen readers and the name from sight', () => {
+    renderWithRoot(<HotKeys>↵</HotKeys>);
+
+    const cap = screen.getByTestId('HotKeys').querySelector('kbd');
+    const name = screen.getByText('Enter');
+
+    // The name is the cap's text, not a label on a role.
+    expect(cap).not.toHaveAttribute('role');
+    expect(cap).not.toHaveAttribute('aria-label');
+    expect(cap?.querySelector('[aria-hidden="true"]')).toHaveTextContent('↵');
+    expect(cap).toContainElement(name);
+    // The name is visually hidden with `position: absolute`. Unless the cap
+    // holds it, it escapes a scroller that isn't positioned and makes an
+    // outer one scroll: Chromium showed it, and jsdom has no layout to show it.
+    expect(name).toHaveStyle({ position: 'absolute' });
+    expect(cap).toHaveStyle({ position: 'relative' });
+  });
+
   // Each glyph family HotKeys draws: the cap keeps the glyph the caller wrote,
   // so it is as wide as before, and a screen reader says the key's name.
   describe('speaks a glyph by its key name', () => {
