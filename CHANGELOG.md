@@ -1,5 +1,15 @@
 # @cube-dev/ui-kit
 
+## 0.228.1
+
+### Patch Changes
+
+- [#1772](https://github.com/cube-js/cube-ui-kit/pull/1772) [`13fad2549`](https://github.com/cube-js/cube-ui-kit/commit/13fad254940f12e485f331d8d2191d91567654bc) Thanks [@tenphi](https://github.com/tenphi)! - `hidden` and `isHidden` hide the element again, even when its styles set `display` (for example `Block` or `Flow`). `Root` adds a global `[hidden] { display: none !important }` rule, restoring the behavior UI Kit had before v0.75.0. The rule applies to every element on a page that renders `Root`, not only UI Kit components, so author CSS can no longer show an element that has `hidden`. `hidden="until-found"` stays with the browser, so find-in-page can still reveal it.
+
+- [#1777](https://github.com/cube-js/cube-ui-kit/pull/1777) [`0ee53e0f6`](https://github.com/cube-js/cube-ui-kit/commit/0ee53e0f649058333e029f76fc42609bda233331) Thanks [@tenphi](https://github.com/tenphi)! - `HotKeys` speaks a key written as a glyph by its name. `↵` and `↩` read "Return" on macOS and "Enter" elsewhere, as `enter` does; `⌫`, `⌦`, `↑`, `↓`, `←`, `→` and `␣` read "Backspace", "Delete", the arrow keys and "Space"; and `⌘`, `⇧`, `⌥` and `⌃` read "Command", "Shift", "Option" and "Control". The cap still draws the glyph as written, so its width doesn't change, and glyphs side by side stay one cap: `↑↓` reads "Up Arrow, Down Arrow", `⌘K` reads "Command K". Before, a screen reader read the glyph itself ("↵"). Each cap's drawing is now hidden from screen readers and its keys' names are visually hidden text inside the `<kbd>`, in place of `role="text"` and `aria-label`, so a test that read a cap's `aria-label` finds the name as its text instead. A cap's text is now its drawing followed by its name (`Ctrl+KControl K`), which changes an exact text match on a cap or on anything that holds one.
+
+- [#1775](https://github.com/cube-js/cube-ui-kit/pull/1775) [`f970b4080`](https://github.com/cube-js/cube-ui-kit/commit/f970b408001585d12f0945ccf258b14d592e27c7) Thanks [@tenphi](https://github.com/tenphi)! - An open menu now closes when you press or tap another `useContextMenu` target, such as the next row of a list, and that press still reaches the row. A press inside the menu's own target keeps it open, and a right-click or long press on another target still moves the menu there.
+
 ## 0.228.0
 
 ### Minor Changes
