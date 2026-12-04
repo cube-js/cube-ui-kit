@@ -107,6 +107,21 @@ function findOwningPopover(
 }
 
 /**
+ * The trigger of the open popover whose container is `containerEl`, or `null`
+ * when no open popover registered that container. For a `useContextMenu`
+ * menu this is the hook's target.
+ */
+export function getOpenPopoverTrigger(
+  containerEl: Element | null,
+): Element | null {
+  if (!containerEl) return null;
+  for (const [, entry] of openPopovers) {
+    if (entry.getContainerEl() === containerEl) return entry.getTriggerEl();
+  }
+  return null;
+}
+
+/**
  * Returns `true` when `target` is nested inside the overlay identified by
  * `ancestorMenuId` — either as a direct DOM descendant of `ancestorContainer`
  * or as a descendant of a chain of popovers whose triggers eventually land

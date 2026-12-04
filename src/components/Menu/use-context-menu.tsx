@@ -22,7 +22,6 @@ import { useI18n } from '../../i18n/use-i18n';
 import { mergeProps } from '../../utils/merge-props';
 import { generateRandomId } from '../../utils/random';
 
-import { linkContextMenuTarget } from './context-menu-target';
 import { MenuTrigger } from './MenuTrigger';
 import {
   bindTouchContextMenu,
@@ -158,12 +157,6 @@ export function useContextMenu<
   );
   const popoverRef = useRef<HTMLDivElement>(null);
   const setupRef = useRef(false);
-
-  // Lets the menu tell its own target from other context-menu targets when
-  // deciding whether a press outside it dismisses it.
-  useEffect(() => {
-    linkContextMenuTarget(popoverRef, targetRef);
-  }, []);
 
   // Generate a unique ID for this menu instance
   const menuId = useMemo(() => generateRandomId(), []);

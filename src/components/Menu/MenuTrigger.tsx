@@ -25,15 +25,18 @@ import { MenuTriggerState, useMenuTriggerState } from 'react-stately';
 import { useEvent } from '../../hooks/use-event';
 import { useOpenKey } from '../../hooks/use-open-key';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
-import { usePopoverSync } from '../../hooks/use-popover-sync';
+import {
+  getOpenPopoverTrigger,
+  usePopoverSync,
+} from '../../hooks/use-popover-sync';
 import { SlotProvider } from '../../providers/SlotProvider';
 import { isOwnActionsPress } from '../../utils/actions-run';
 import { generateRandomId } from '../../utils/random';
 import { Popover } from '../Modal/Popover';
 import { Tray } from '../Modal/Tray';
 
-import { isOtherContextMenuTarget } from './context-menu-target';
 import { MenuContext, MenuContextValue } from './MenuContext';
+import { TOUCH_CONTEXT_MENU_ATTRIBUTE } from './touch-context-menu';
 
 export type { AriaMenuTriggerProps };
 
@@ -291,7 +294,12 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
     // of a list, dismisses like `data-popover-dismiss` does: after the press,
     // so the target still gets it. A right-click never reaches this predicate,
     // and a long press there opens that target's menu, which closes this one.
-    if (isOtherContextMenuTarget(menuTriggerEl, menuPopoverRef)) {
+    // The menu's own target (its registered trigger) keeps it open, so a
+    // consumer can move the menu to a new point inside it.
+    if (
+      menuTriggerEl.hasAttribute(TOUCH_CONTEXT_MENU_ATTRIBUTE) &&
+      menuTriggerEl !== getOpenPopoverTrigger(menuPopoverRef.current)
+    ) {
       setTimeout(() => state.close(), 0);
       return false;
     }
