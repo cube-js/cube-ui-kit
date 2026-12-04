@@ -330,3 +330,76 @@ describe('useContextMenu on a touch screen', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });
+
+describe('useContextMenu across targets on a touch screen', () => {
+  useTouchEmulation();
+
+  function Row({
+    id,
+    top,
+    onPress,
+  }: {
+    id: string;
+    top: number;
+    onPress: (id: string) => void;
+  }) {
+    const { targetRef, rendered } = useContextMenu<HTMLDivElement>(ContextMenu);
+
+    return (
+      <div
+        ref={targetRef}
+        style={{ position: 'fixed', left: 20, top, width: 300 }}
+      >
+        {rendered}
+        <ItemButton qa={`Row${id}`} onPress={() => onPress(id)}>
+          Row {id}
+        </ItemButton>
+      </div>
+    );
+  }
+
+  function Inbox({ onPress }: { onPress: (id: string) => void }) {
+    return (
+      <>
+        <Row id="1" top={20} onPress={onPress} />
+        <Row id="2" top={300} onPress={onPress} />
+      </>
+    );
+  }
+
+  async function longPressRow(id: string) {
+    const point = pointIn(screen.getByTestId(`Row${id}`));
+
+    await touchHold(point, 700);
+    await screen.findByRole('menu', {}, { timeout: 2000 });
+
+    return point;
+  }
+
+  it('closes the open menu on a tap on another row, and taps that row', async () => {
+    const onPress = vi.fn();
+
+    renderWithRoot(<Inbox onPress={onPress} />);
+    await longPressRow('1');
+
+    await touchHold(pointIn(screen.getByTestId('Row2')), 100);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledWith('2');
+  });
+
+  it('moves the menu to another row on a long press there', async () => {
+    const onPress = vi.fn();
+
+    renderWithRoot(<Inbox onPress={onPress} />);
+    await longPressRow('1');
+    const point = await longPressRow('2');
+
+    await expectPosition(point);
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+});

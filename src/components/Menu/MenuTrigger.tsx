@@ -32,6 +32,7 @@ import { generateRandomId } from '../../utils/random';
 import { Popover } from '../Modal/Popover';
 import { Tray } from '../Modal/Tray';
 
+import { isOtherContextMenuTarget } from './context-menu-target';
 import { MenuContext, MenuContextValue } from './MenuContext';
 
 export type { AriaMenuTriggerProps };
@@ -285,6 +286,14 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
         return false;
       }
       return true;
+    }
+    // An ordinary press on another context-menu target, such as the next row
+    // of a list, dismisses like `data-popover-dismiss` does: after the press,
+    // so the target still gets it. A right-click never reaches this predicate,
+    // and a long press there opens that target's menu, which closes this one.
+    if (isOtherContextMenuTarget(menuTriggerEl, menuPopoverRef)) {
+      setTimeout(() => state.close(), 0);
+      return false;
     }
     if (
       isDummy &&
