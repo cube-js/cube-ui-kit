@@ -123,7 +123,7 @@ describe('<HotKeys />', () => {
     expect(cap).toHaveStyle({ position: 'relative' });
   });
 
-  // Each glyph family HotKeys draws: the cap keeps the glyph the caller wrote,
+  // Each family of key glyphs: the cap keeps the glyph the caller wrote,
   // so it is as wide as before, and a screen reader says the key's name.
   describe('speaks a glyph by its key name', () => {
     it.each([

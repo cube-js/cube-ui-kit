@@ -79,9 +79,9 @@ const KEYS: Record<string, Key> = {
 };
 
 /**
- * The glyphs HotKeys draws, which a caller may also write in place of a key's
- * name: the cap draws the glyph as written and speaks the key's name. A
- * modifier glyph is Apple's own, so it keeps its Apple name on every platform.
+ * The key glyphs a caller may write in place of a key's name: the cap draws
+ * the glyph as written and speaks the key's name. A modifier glyph is Apple's
+ * own, so it keeps its Apple name on every platform.
  */
 const GLYPHS: Record<string, KeyName> = {
   '↵': 'enter',
