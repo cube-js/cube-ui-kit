@@ -96,6 +96,12 @@ A touch held still on the target for 500 ms opens the menu at the touch point, o
 
 No setup is needed: every `targetRef` gets it. A long press is not discoverable, and screen reader users on touch screens can't perform it, so keep a visible way to the same actions, such as a `⋯` button, where they matter.
 
+### Closing on a Press Elsewhere
+
+- **A press on another target closes the menu.** A click or tap on another `useContextMenu` target, such as the next row of a list, closes the open menu, and the press still reaches that row. The same goes for a menu opened by a plain `MenuTrigger`, such as a row's `⋯` button. Like any press on a `Button` inside an open popover, the menu closes when the press starts, so a swipe that starts on another row closes it too.
+- **A press inside the menu's own target keeps it open.** Call `open()` again with a new event to move the menu to a new point inside the target. The nearest target to the press decides: a target nested inside the menu's own target counts as another target.
+- **A right-click or long press on another target moves the menu there**, as that target's own menu.
+
 ### Flexible Positioning
 
 `useContextMenu` supports two positioning modes:

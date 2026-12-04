@@ -8,12 +8,16 @@ import {
   render,
   renderHook,
   renderWithRoot,
+  screen,
   userEvent,
   waitFor,
 } from '../../test';
+import { Button } from '../Button/Button';
 import { CommandMenu } from '../CommandMenu/CommandMenu';
+import { ItemButton } from '../ItemButton/ItemButton';
 
 import { Menu } from './Menu';
+import { MenuTrigger } from './MenuTrigger';
 import { useContextMenu } from './use-context-menu';
 
 vi.mock('../../hooks/use-warn');
@@ -1161,5 +1165,162 @@ describe('useContextMenu', () => {
 
     expect(runtimeAction).toHaveBeenCalledWith('edit');
     expect(defaultAction).not.toHaveBeenCalled();
+  });
+});
+
+describe('useContextMenu with several targets', () => {
+  function RowMenu() {
+    return (
+      <Menu aria-label="Row actions">
+        <Menu.Item key="edit">Edit</Menu.Item>
+        <Menu.Item key="copy">Copy</Menu.Item>
+      </Menu>
+    );
+  }
+
+  // An inbox row: the whole row is the context-menu target, the title is an
+  // `ItemButton`, and a "⋯" button opens a regular `MenuTrigger` menu.
+  function Row({ id, onPress }: { id: string; onPress: (id: string) => void }) {
+    const { targetRef, rendered } = useContextMenu<HTMLDivElement>(RowMenu);
+
+    return (
+      <div ref={targetRef} data-qa={`Row${id}`}>
+        {rendered}
+        <ItemButton qa={`Title${id}`} onPress={() => onPress(id)}>
+          Row {id}
+        </ItemButton>
+        <span data-qa={`Text${id}`}>Text {id}</span>
+        <MenuTrigger>
+          <Button qa={`More${id}`} aria-label={`More ${id}`} />
+          <RowMenu />
+        </MenuTrigger>
+      </div>
+    );
+  }
+
+  function Inbox({ onPress }: { onPress: (id: string) => void }) {
+    return (
+      <>
+        <Row id="1" onPress={onPress} />
+        <Row id="2" onPress={onPress} />
+      </>
+    );
+  }
+
+  async function openByRightClick(element: HTMLElement) {
+    await act(async () => {
+      fireEvent.contextMenu(element, { clientX: 10, clientY: 10 });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+  }
+
+  async function expectNoMenu() {
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+  }
+
+  it('closes the open menu on a press on another target, and presses it', async () => {
+    const onPress = vi.fn();
+
+    renderWithRoot(<Inbox onPress={onPress} />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Title2'));
+    });
+
+    await expectNoMenu();
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledWith('2');
+  });
+
+  it('closes the open menu on a press on plain content of another target', async () => {
+    renderWithRoot(<Inbox onPress={() => {}} />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Text2'));
+    });
+
+    await expectNoMenu();
+  });
+
+  it('keeps the menu open on a press inside its own target', async () => {
+    renderWithRoot(<Inbox onPress={() => {}} />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Text1'));
+    });
+
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+  });
+
+  it('treats a target nested in its own target as another target', async () => {
+    function Inner() {
+      const { targetRef, rendered } = useContextMenu<HTMLDivElement>(RowMenu);
+
+      return (
+        <div ref={targetRef} data-qa="Inner">
+          {rendered}
+          Inner
+        </div>
+      );
+    }
+
+    function Outer() {
+      const { targetRef, rendered } = useContextMenu<HTMLDivElement>(RowMenu);
+
+      return (
+        <div ref={targetRef}>
+          {rendered}
+          <span data-qa="OuterText">Outer</span>
+          <Inner />
+        </div>
+      );
+    }
+
+    renderWithRoot(<Outer />);
+    await openByRightClick(screen.getByTestId('OuterText'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Inner'));
+    });
+
+    await expectNoMenu();
+  });
+
+  it('moves to another target on a right-click there', async () => {
+    renderWithRoot(<Inbox onPress={() => {}} />);
+    await openByRightClick(screen.getByTestId('Text1'));
+    await openByRightClick(screen.getByTestId('Text2'));
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('menu')).toHaveLength(1);
+    });
+  });
+
+  it('closes a row\'s "⋯" menu on a press on another target', async () => {
+    const onPress = vi.fn();
+
+    renderWithRoot(<Inbox onPress={onPress} />);
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('More1'));
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Title2'));
+    });
+
+    await expectNoMenu();
+    expect(onPress).toHaveBeenCalledWith('2');
   });
 });
