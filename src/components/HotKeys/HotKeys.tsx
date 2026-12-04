@@ -6,6 +6,7 @@ import {
   tasty,
 } from '@tenphi/tasty';
 import { Children, forwardRef, Fragment } from 'react';
+import { VisuallyHidden } from 'react-aria';
 
 import { useKeySymbols } from '../../hooks/use-key-symbols';
 import { useI18n } from '../../i18n/use-i18n';
@@ -26,7 +27,6 @@ const StyledHotKeys = tasty(Space, {
 
 const KeyElement = tasty({
   as: 'kbd',
-  role: 'text',
   styles: {
     display: 'inline-flex',
     placeContent: 'center',
@@ -89,13 +89,13 @@ function HotKeys(props: CubeHotKeysProps, ref) {
       {combinations.map((combination, index) => (
         <Fragment key={index}>
           {index > 0 && <Text color="#dark-03">{t('hotKeys.or', 'or')}</Text>}
-          <KeyElement
-            data-type={type}
-            as="kbd"
-            role="text"
-            aria-label={combination.label}
-          >
-            {combination.text}
+          {/* A screen reader reads the keys' names, not the drawing: a glyph
+              read out ("↵") doesn't say which key to press. */}
+          <KeyElement data-type={type}>
+            <span aria-hidden="true">{combination.text}</span>
+            <VisuallyHidden elementType="span">
+              {combination.label}
+            </VisuallyHidden>
           </KeyElement>
         </Fragment>
       ))}
