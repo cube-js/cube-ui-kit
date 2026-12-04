@@ -156,6 +156,9 @@ export function useContextMenu<
     [anchorPosition],
   );
   const popoverRef = useRef<HTMLDivElement>(null);
+  // The element the menu was opened on when no target is attached: `TableView`
+  // opens one shared, target-less menu from each row's own handler.
+  const openedOnRef = useRef<Element | null>(null);
   const setupRef = useRef(false);
 
   // Generate a unique ID for this menu instance
@@ -249,6 +252,8 @@ export function useContextMenu<
 
       const { x, y } = calculatePosition(event);
       setAnchorPosition({ x, y });
+      openedOnRef.current =
+        event?.target instanceof Element ? event.target : null;
 
       // Overrides only — `defaultMenuProps` is merged in on render.
       setRuntimeProps(props);
@@ -337,18 +342,21 @@ export function useContextMenu<
   // scrolls, but this anchor sits in a fixed host in `body`, so a scroll that
   // moves the target away from the menu goes unseen. Close on a scroll of the
   // target, of an element inside it, or of any ancestor of it, but never on a
-  // scroll inside the menu itself.
+  // scroll inside the menu itself, or of a text field keeping its caret in
+  // view (React Aria skips those too).
   useEffect(() => {
     if (!isOpen) return;
 
     const onScroll = (event: Event) => {
-      const target = targetRef.current;
+      const target = targetRef.current ?? openedOnRef.current;
       const scrolled =
         event.target === document ? document.documentElement : event.target;
 
       if (
         target &&
         scrolled instanceof Node &&
+        !(scrolled instanceof HTMLInputElement) &&
+        !(scrolled instanceof HTMLTextAreaElement) &&
         !popoverRef.current?.contains(scrolled) &&
         (scrolled.contains(target) || target.contains(scrolled))
       ) {

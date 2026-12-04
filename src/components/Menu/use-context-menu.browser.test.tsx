@@ -146,11 +146,8 @@ describe('useContextMenu on scroll', () => {
 
   // The target sits in a scroller, holds a scroller of its own, scrolls itself,
   // and the page under it scrolls too.
-  function Page({ onOpenState }: { onOpenState?: (isOpen: boolean) => void }) {
-    const { targetRef, isOpen, rendered } =
-      useContextMenu<HTMLDivElement>(LongMenu);
-
-    useEffect(() => onOpenState?.(isOpen), [onOpenState, isOpen]);
+  function Page() {
+    const { targetRef, rendered } = useContextMenu<HTMLDivElement>(LongMenu);
 
     return (
       <div style={{ height: 3000 }}>

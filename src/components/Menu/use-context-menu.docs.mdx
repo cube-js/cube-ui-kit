@@ -114,7 +114,7 @@ No setup is needed: every `targetRef` gets it. A long press is not discoverable,
 
 ### Closing on Scroll
 
-An open menu closes when its target scrolls away from it: a scroll of the `targetRef` element, of an element inside it (a grid body, a list) or of any ancestor (a dashboard, the page). A scroll inside the menu leaves it open, and so does the scroll that brings a partly hidden row into view when the right-click focuses it.
+An open menu closes when its target scrolls away from it: a scroll of the `targetRef` element, of an element inside it (a grid body, a list) or of any ancestor (a dashboard, the page). Opened with `open()` and no attached target, it takes the element the event landed on as the target. A scroll inside the menu leaves it open, and so does the scroll of a container that brings a partly hidden row into view when the right-click focuses it.
 
 ### Props Merging Strategy
 
