@@ -1426,14 +1426,13 @@ function buildPalette(
     // ---- Shadows (default-only) ----
     //
     // Glaze measures `intensity` in lighting tone, on which one step reads
-    // alike on the white light surface and the dark one. Each intensity keeps
-    // the dark shadow it painted before (α 0.452 / 0.765 / 0.907 for sm / md /
-    // lg), and light gets the same step: α 0.124 / 0.189 / 0.212 on white.
-    // High contrast asks for about 11% more.
+    // alike on the white light surface and the dark one. Dark is the
+    // reference: each intensity is fitted to its dark α (0.452 / 0.765 / 0.907
+    // for sm / md / lg), and light gets the same step: α 0.124 / 0.189 / 0.212
+    // on white. High contrast asks for about 11% more.
     //
-    // `reach` parks the pigment 86% of the way from the surface's tone to
-    // black: tone 14 on the white surface, about where Glaze 2's dark gray
-    // sat.
+    // `reach` makes the pigment a dark gray rather than black: 86% of the way
+    // from the surface's tone to black, tone 14 on the white surface.
     'shadow-sm': {
       type: 'shadow',
       bg: 'surface',
@@ -1459,8 +1458,8 @@ function buildPalette(
     // fill, so the object factor deepens it on the light surface, which the
     // fill is far darker than, and fades it on the dark one, which the fill is
     // lighter than: under a solid fill `shadow-sm` is lost in light, and a
-    // light-strength shadow reads too heavy in dark. Keeps its dark shadow
-    // (α 0.221); light is α 0.179, about 1.45× `shadow-sm` as before.
+    // light-strength shadow reads too heavy in dark. Fitted to its dark α
+    // (0.221); light is α 0.179, about 1.44× `shadow-sm`.
     'shadow-accent': {
       type: 'shadow',
       bg: 'surface',
@@ -1473,8 +1472,10 @@ function buildPalette(
     // the page, and the fill keeps its tone in dark (`mode: 'fixed'`), so this
     // shadow looks the same in every scheme, as the banner does. Solved over
     // the brand fill, which the status fills share the tone of. 5.67 tones is
-    // the step `shadow-accent`'s light color makes when painted on the fill,
-    // so a Banner action's shadow reads like a primary button's.
+    // measured, not shared with `shadow-accent`'s own intensity: it is the
+    // step `shadow-accent`'s light color makes when painted on the fill, so a
+    // Banner action's shadow reads like a primary button's. Measure it again
+    // when either changes. High contrast asks for 10% more.
     'accent-surface-shadow': {
       type: 'shadow',
       bg: 'accent-surface',
