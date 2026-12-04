@@ -614,6 +614,56 @@ describe('ItemTable flat virtual focus', () => {
   });
 });
 
+describe('ItemTable row menu on scroll', () => {
+  it.each([200, 2000])(
+    'closes the row menu when the table body scrolls to %i',
+    async (top) => {
+      renderWithRoot(
+        <ItemTable
+          data={ROWS}
+          columns={COLUMNS}
+          rowContextMenu="context-only"
+          rowMenu={(record) => (
+            <Menu.Item key="open">Open {record.name}</Menu.Item>
+          )}
+          height="140px"
+          isVirtualized
+          paginationMode="off"
+        />,
+      );
+      await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
+
+      await act(() => realInput.click(cell('r1', 'name'), { button: 'right' }));
+      await screen.findByRole('menuitem', { name: 'Open Record 1' });
+      // The menu listens for scrolls from the frame after it opens.
+      for (let frame = 0; frame < 2; frame++) {
+        await act(
+          () => new Promise((resolve) => requestAnimationFrame(resolve)),
+        );
+      }
+
+      let scroller: HTMLElement | null = row('r1');
+
+      while (scroller && scroller.scrollHeight <= scroller.clientHeight + 1) {
+        scroller = scroller.parentElement;
+      }
+
+      await act(() => scroller!.scrollTo({ top }));
+
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+      );
+      // Restoring focus to the row must not scroll the table back to it.
+      for (let frame = 0; frame < 3; frame++) {
+        await act(
+          () => new Promise((resolve) => requestAnimationFrame(resolve)),
+        );
+      }
+      expect(scroller!.scrollTop).toBe(top);
+    },
+  );
+});
+
 describe('ItemTable native row links', () => {
   it.each(
     (['text', 'whitespace'] as const).flatMap((area) =>
