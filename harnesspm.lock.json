@@ -16,9 +16,9 @@
       "integrity": "sha512-Euak2FqbV75xW8eh0U7SD+LmlOGjyehFTNNC/CXZP97N3/yW645LwKq8+ce7C4hvRxMr/F9jH5h43QYTjQ0ARw=="
     },
     "@tenphi/glaze": {
-      "version": "3.3.0",
+      "version": "0.0.0-snapshot.76bfe64",
       "plugin": "glaze",
-      "integrity": "sha512-PS6uBTQ+nJX5ZIt1c8h28OE0lAxh20mxJo5wm+n7IdWPu//5GEqIOzkOiK97pw0CZHXS5ciykJSqGUHqtMZ8NQ=="
+      "integrity": "sha512-ZTzLSumAHvm9Qhr/gNo8NzFm2c2BnK2lZvv6DZwtUm5yVPwAXxXMlGy1p2OhklP+Exz2bnZSucIzTkUeXR5dZg=="
     },
     "@tenphi/tasty": {
       "version": "3.19.3",
@@ -29,7 +29,7 @@
   "units": {
     "glaze:docs": {
       "kind": "docs",
-      "hash": "4aba279433ee03a7"
+      "hash": "7c71bab5e9c0dc38"
     },
     "glaze:rules/colors": {
       "kind": "rules",
