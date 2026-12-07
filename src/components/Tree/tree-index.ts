@@ -37,6 +37,15 @@ export function isTreeLeaf(node: CubeTreeNodeData): boolean {
   return node.isLeaf === true || (node.isLeaf !== false && !node.children);
 }
 
+/** Whether any node of the tree can expand, so its rows need a chevron slot. */
+export function hasExpandableNode(index: TreeIndex): boolean {
+  for (const node of index.byKey.values()) {
+    if (!isTreeLeaf(node)) return true;
+  }
+
+  return false;
+}
+
 /** The keys of a node's ancestors, nearest first. */
 export function getTreeAncestorKeys(index: TreeIndex, key: string): string[] {
   const keys: string[] = [];

@@ -173,6 +173,8 @@ const data = [
 
 <Story of={TreeStories.Checkable} />
 
+A leaf keeps an empty slot as wide as the expand chevron, so it lines up with the rows that have one. When no row in the tree can expand, there is no slot, and a checkbox sits where a checkable `ListBox` puts it.
+
 ### Controlled Checked
 
 To match AntD's object-shape API, pass `checkedKeys` as `{ checked, halfChecked }`. `onCheck` returns the same shape.

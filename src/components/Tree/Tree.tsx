@@ -14,7 +14,11 @@ import { extractStyles } from '../../utils/styles';
 import { getLongestRows, rangeWithRows } from '../../utils/virtual-width';
 
 import { TreeElement, TreeScrollContainer, TreeSizer } from './styled';
-import { buildTreeIndex, getTreeNodeText } from './tree-index';
+import {
+  buildTreeIndex,
+  getTreeNodeText,
+  hasExpandableNode,
+} from './tree-index';
 import { TreeNode } from './TreeNode';
 import { useCheckboxTree } from './use-checkbox-tree';
 import { useLoadData } from './use-load-data';
@@ -141,6 +145,7 @@ function TreeBase(props: CubeTreeProps, ref: ForwardedRef<HTMLDivElement>) {
     _activeKey: activeKey,
     _selectedKey: outsideSelectedKey,
     _onRowAction: onRowAction,
+    _hasToggles: outsideHasToggles,
     ...otherProps
   } = props;
 
@@ -152,6 +157,7 @@ function TreeBase(props: CubeTreeProps, ref: ForwardedRef<HTMLDivElement>) {
   const treeIndex = useMemo(() => buildTreeIndex(treeData), [treeData]);
   const nodesByKey = treeIndex.byKey;
   const parentOf = treeIndex.parentOf;
+  const hasToggles = outsideHasToggles ?? hasExpandableNode(treeIndex);
 
   const disabledKeys = useMemo(
     () => collectDisabledKeys(treeData, isDisabled),
@@ -537,6 +543,7 @@ function TreeBase(props: CubeTreeProps, ref: ForwardedRef<HTMLDivElement>) {
                 data={data}
                 state={state}
                 isCheckable={isCheckable}
+                hasToggles={hasToggles}
                 isExpanded={state.expandedKeys.has(node.key)}
                 isChecked={checkbox.checkedSet.has(keyStr)}
                 isIndeterminate={checkbox.halfCheckedSet.has(keyStr)}

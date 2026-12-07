@@ -241,7 +241,8 @@ export interface CubeTreeProps extends ComponentBaseProps, OuterStyleProps {
    * `rightIcon`, `tooltip`, `highlight`, `highlightCaseSensitive`,
    * `highlightStyles`.
    *
-   * The `icon` slot is reserved for the expand/collapse toggle.
+   * The `icon` slot is reserved for the expand/collapse toggle, and in a
+   * checkable tree where no row can expand, for the checkbox.
    * Use `prefix` for custom node icons.
    */
   itemProps?:
@@ -317,6 +318,14 @@ export interface CubeTreeProps extends ComponentBaseProps, OuterStyleProps {
    * @internal
    */
   _selectedKey?: string | null;
+
+  /**
+   * Whether rows keep a chevron slot, in place of working it out from
+   * `treeData`. FilterPicker passes it from its whole tree, so the rows
+   * don't shift while a search narrows the tree to rows that can't expand.
+   * @internal
+   */
+  _hasToggles?: boolean;
 
   /**
    * Called when a row is pressed or Enter is pressed on it, in place of

@@ -49,6 +49,11 @@ export interface TreeNodeProps {
 
   /** Whether the tree as a whole renders checkboxes. */
   isCheckable: boolean;
+  /**
+   * Whether any row of the tree can expand. Only then does a leaf keep an
+   * empty slot where a chevron sits, to line up with the rows that have one.
+   */
+  hasToggles: boolean;
   /** Whether this row is currently expanded. */
   isExpanded: boolean;
   /** Whether the row is in an indeterminate (half-checked) state. */
@@ -111,6 +116,7 @@ function TreeNodeInner(props: TreeNodeProps) {
     data,
     state,
     isCheckable,
+    hasToggles,
     isExpanded,
     isIndeterminate,
     isChecked,
@@ -366,9 +372,13 @@ function TreeNodeInner(props: TreeNodeProps) {
 
   // ---- Toggle (chevron) and checkbox slots --------------------------------
 
-  // Leaf rows get a placeholder so sibling indents align.
+  // Leaf rows get a placeholder so sibling indents align. A tree with no
+  // chevron at all needs none: its checkbox takes the icon slot instead, as a
+  // checkable ListBox's does, so its rows start where a list's do.
   const toggleNode = isLeaf ? (
-    <TreeNodeTogglePlaceholder aria-hidden data-element="Toggle" />
+    hasToggles ? (
+      <TreeNodeTogglePlaceholder aria-hidden data-element="Toggle" />
+    ) : null
   ) : (
     <TreeNodeToggle {...expandButtonProps} tabIndex={-1} data-element="Toggle">
       {isLoading ? (
@@ -412,10 +422,11 @@ function TreeNodeInner(props: TreeNodeProps) {
     ...restUserProps
   } = resolvedItemProps ?? {};
 
+  const prefixCheckbox = toggleNode ? checkboxNode : null;
   const composedPrefix =
-    checkboxNode || userPrefix ? (
+    prefixCheckbox || userPrefix ? (
       <>
-        {checkboxNode}
+        {prefixCheckbox}
         {userPrefix}
       </>
     ) : null;
@@ -476,7 +487,7 @@ function TreeNodeInner(props: TreeNodeProps) {
         isSelected={isSelected}
         isDisabled={isDisabled}
         mods={itemMods}
-        icon={toggleNode}
+        icon={toggleNode ?? checkboxNode}
         prefix={composedPrefix}
         actions={composedActions}
         styles={rowStyles}
