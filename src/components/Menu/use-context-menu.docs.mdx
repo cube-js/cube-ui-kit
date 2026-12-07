@@ -166,6 +166,16 @@ No setup is needed: every `targetRef` gets it. A long press is not discoverable,
 2. **An element: anchored to it.** The menu is placed against the element's box with the trigger's `placement` (`bottom start` by default), as `useAnchoredMenu` places its menu, and closes when an ancestor of the element scrolls. A keyboard opening uses the focused element; a `⋮` button can pass itself.
 3. **Nothing: at the target's centre.**
 
+### Closing on Scroll
+
+An open menu closes when its target scrolls away from it: a scroll of the `targetRef` element, of an element inside it (a grid body, a list) or of any ancestor (a dashboard, the page). Opened with `open()` and no attached target, it takes as the target the element passed to `open()`, the element the event landed on, or the focused element when there is no dispatched event. Open it while focus is on the element the menu is about.
+
+These scrolls leave it open:
+
+- A scroll inside the menu.
+- A text field inside the target scrolling to keep its caret in view.
+- A scroll in the frame the menu opens in, such as a list bringing the row the right-click focused into view. A page scroll closes the menu even then.
+
 ### Props Merging Strategy
 
 The hook provides flexible prop management:

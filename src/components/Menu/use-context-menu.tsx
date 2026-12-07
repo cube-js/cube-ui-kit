@@ -107,7 +107,7 @@ export interface UseContextMenuReturn<
    *
    * @param props - Props to pass to the menu component (optional, defaults to defaultMenuProps)
    * @param triggerProps - Additional props for MenuTrigger (merged with defaultTriggerProps)
-   * @param origin - Where to open: a pointer event opens at its point; an element anchors the menu to its box with the trigger's placement. Without one, the menu opens at the target's centre.
+   * @param origin - Where to open: a pointer event opens at its point; an element anchors the menu to its box with the trigger's placement. Without one, the menu opens at the target's centre. With no attached target, the element given, the element the event landed on, or the focused element when the event was never dispatched stands in for the target when a scroll closes the menu.
    */
   open(props?: P, triggerProps?: T, origin?: ContextMenuOrigin): void;
 
@@ -184,6 +184,10 @@ export function useContextMenu<
     [anchor],
   );
   const popoverRef = useRef<HTMLDivElement>(null);
+  // The element the menu was opened on when no target is attached: `TableView`
+  // opens one shared, target-less menu from each row's own handler. Only the
+  // scroll close below reads it.
+  const openedOnRef = useRef<Element | null>(null);
   const setupRef = useRef(false);
   // Whether the pressed element held selected text when the press began. A
   // context click on macOS selects the word under the pointer before its
@@ -261,6 +265,19 @@ export function useContextMenu<
       }
 
       setAnchor(anchorOf(origin));
+      // The element given, the one the event landed on, or the focused one for
+      // an event that was never dispatched, such as the one a keyboard opening
+      // builds.
+      const openedOn =
+        origin instanceof Element
+          ? origin
+          : origin?.target instanceof Element
+            ? origin.target
+            : document.activeElement;
+      openedOnRef.current =
+        openedOn instanceof Element && openedOn !== document.body
+          ? openedOn
+          : null;
 
       // Overrides only — `defaultMenuProps` is merged in on render.
       setRuntimeProps(props);
@@ -431,6 +448,52 @@ export function useContextMenu<
     },
     [],
   );
+
+  // React Aria closes a popover when an element containing its anchor
+  // scrolls, but a point's anchor sits in a fixed host in `body`, so a scroll
+  // that moves the target away from the menu goes unseen. Close on a scroll of the
+  // target, of an element inside it, or of any ancestor of it, but never on a
+  // scroll inside the menu itself, or of a text field keeping its caret in
+  // view (React Aria skips those too).
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const onScroll = (event: Event) => {
+      const target = targetRef.current ?? openedOnRef.current;
+      // `document` for a page scroll, which contains every target.
+      const scrolled = event.target;
+
+      if (
+        target &&
+        scrolled instanceof Node &&
+        !(scrolled instanceof HTMLInputElement) &&
+        !(scrolled instanceof HTMLTextAreaElement) &&
+        !popoverRef.current?.contains(scrolled) &&
+        (scrolled.contains(target) || target.contains(scrolled))
+      ) {
+        close();
+      }
+    };
+
+    // Listen from the next frame on. As the menu opens, a list may scroll the
+    // row the press focused into view (`Tree`'s virtualizer does, from a layout
+    // effect). The browser reports that scroll on the next frame, before
+    // animation frame callbacks run, so a listener added in the first callback
+    // misses it. That scroll must not close the menu it opened.
+    const frame = requestAnimationFrame(() => {
+      window.addEventListener('scroll', onScroll, {
+        capture: true,
+        passive: true,
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', onScroll, true);
+      // Don't hold a row that a virtualized list may since have dropped.
+      openedOnRef.current = null;
+    };
+  }, [isOpen, close]);
 
   // Render the menu only when it has been opened at least once
   const renderedMenu = useMemo(() => {
