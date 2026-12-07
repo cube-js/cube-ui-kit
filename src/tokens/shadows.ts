@@ -17,16 +17,15 @@ export const SHADOW_TOKENS: Styles = {
   '$item-shadow': '0 1px .375x #shadow-sm',
   /**
    * Raised button: an outline button, and once under a joined group of them.
-   * Fitted to Linear's button shadow in light and dark, so it is device-pixel
-   * geometry that does not scale with `--gap`. The negative spread keeps it
-   * off the top edge.
+   * Its geometry is fitted to Linear's button shadow, in device pixels that do
+   * not scale with `--gap`. The negative spread keeps it off the top edge.
    */
   '$button-shadow': '0 1px 2px -.5px #shadow-sm',
   /**
    * Raised primary button: a tight line and a soft tail in `#shadow-accent`,
    * which the accent fill casts. A solid fill's own edge drowns out
-   * `$button-shadow` in light, so this one is deeper there, and about as light
-   * as `$button-shadow` in dark. Same device-pixel geometry.
+   * `$button-shadow` in light, so this one is deeper there, and about half as
+   * deep as `$button-shadow` in dark. Same device-pixel geometry.
    */
   '$button-primary-shadow':
     '0 1px 2px -.5px #shadow-accent, 0 2px 4px -1px #shadow-accent',
