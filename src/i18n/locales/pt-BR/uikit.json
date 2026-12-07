@@ -182,6 +182,9 @@
     "actions": "Ações",
     "ariaLabel": "Árvore"
   },
+  "itemButton": {
+    "actions": "Ações"
+  },
   "banner": {
     "hideBanner": "Ocultar banner"
   },

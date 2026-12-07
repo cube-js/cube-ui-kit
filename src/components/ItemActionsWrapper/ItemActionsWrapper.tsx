@@ -3,6 +3,7 @@ import { mergeStyles, Mods, Styles, tasty } from '@tenphi/tasty';
 import {
   HTMLAttributes,
   ReactNode,
+  Ref,
   RefObject,
   useEffectEvent,
   useLayoutEffect,
@@ -330,6 +331,8 @@ export interface ItemActionsWrapperProps {
   styles?: Styles;
   /** Extra props spread on the run's container, e.g. event handlers. */
   actionsProps?: HTMLAttributes<HTMLDivElement>;
+  /** The wrapper element: the row's layout box, around the row and its run. */
+  ref?: Ref<HTMLDivElement>;
 }
 
 /**
@@ -350,6 +353,7 @@ export function ItemActionsWrapper(props: ItemActionsWrapperProps) {
     mods,
     styles,
     actionsProps,
+    ref,
   } = props;
 
   const actionsRef = useRef<HTMLDivElement>(null);
@@ -465,6 +469,7 @@ export function ItemActionsWrapper(props: ItemActionsWrapperProps) {
 
   return (
     <ItemActionsWrapperElement
+      ref={ref}
       {...hoverProps}
       // The same resolver `Item` uses, so the wrapper cannot land on a
       // different variant than the row it wraps.

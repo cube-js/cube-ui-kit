@@ -182,6 +182,9 @@
     "actions": "Åtgärder",
     "ariaLabel": "Träd"
   },
+  "itemButton": {
+    "actions": "Åtgärder"
+  },
   "banner": {
     "hideBanner": "Dölj banner"
   },

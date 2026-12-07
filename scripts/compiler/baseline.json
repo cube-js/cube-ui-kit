@@ -563,10 +563,8 @@
     "optOuts": 0
   },
   "src/components/ItemButton/ItemButton.tsx": {
-    "compiled": 0,
-    "diagnostics": {
-      "Refs": 3
-    },
+    "compiled": 2,
+    "diagnostics": {},
     "optOuts": 0
   },
   "src/components/ItemCard/ItemCard.tsx": {

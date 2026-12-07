@@ -438,6 +438,7 @@ export const DEFAULTS: DefaultsRegistry = {
     },
     ItemButton: {
       props: {
+        contextMenu: { kind: 'default', value: false },
         disableActionsFocus: { kind: 'default', value: false },
         hiddenActionsSpace: {
           kind: 'skip',
@@ -446,6 +447,7 @@ export const DEFAULTS: DefaultsRegistry = {
         },
         highlightCaseSensitive: { kind: 'default', value: false },
         level: { kind: 'default', value: 3 },
+        menuPlacement: { kind: 'default', value: 'right top' },
         preserveActionsSpace: { kind: 'default', value: false },
         shape: { kind: 'default', value: 'button' },
         size: { kind: 'default', value: 'medium' },

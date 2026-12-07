@@ -182,6 +182,9 @@
     "actions": "Azioni",
     "ariaLabel": "Albero"
   },
+  "itemButton": {
+    "actions": "Azioni"
+  },
   "banner": {
     "hideBanner": "Nascondi banner"
   },
