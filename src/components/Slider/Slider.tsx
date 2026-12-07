@@ -43,8 +43,9 @@ function Slider(props: CubeSliderProps, ref: FocusableRef<HTMLDivElement>) {
 
   let baseProps: Omit<SliderBaseProps, 'children'> = {
     ...otherProps,
-    // Normalize `value: number[]` to `value: number`
-    value: value != null ? [value] : undefined,
+    // Normalize `value: number[]` to `value: number`. `null` stays `null`:
+    // `SliderBase` shows it as a controlled empty value.
+    value: value != null ? [value] : value,
     defaultValue: defaultValue != null ? [defaultValue] : undefined,
     onChange: (v: number[]): void => {
       onChange?.(v[0]);

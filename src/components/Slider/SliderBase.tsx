@@ -42,6 +42,8 @@ export interface SliderBaseProps<T = number[]> extends Omit<
 > {
   field?: CubeSliderBaseProps<number | number[]>['field'];
   children: (opts: SliderBaseChildArguments) => ReactNode;
+  /** Two thumbs: a `null` value then shows both at `minValue`. */
+  isRange?: boolean;
 }
 
 const LabelValueElement = tasty(Text, {
@@ -57,10 +59,20 @@ function SliderBase(
   allProps: SliderBaseProps,
   ref: FocusableRef<HTMLDivElement>,
 ) {
+  // `null` is a controlled empty value, as for every other field: the thumbs
+  // sit at `minValue`. React Stately reads `null` as uncontrolled, so a reset
+  // to `null` would switch the slider back and warn.
+  const emptyValue = Array(allProps.isRange ? 2 : 1).fill(
+    allProps.minValue ?? 0,
+  );
+
   let props = useFieldProps(allProps, {
     defaultValidationTrigger: 'onChange',
     valuePropsMapper: ({ value, onChange }) => ({
-      value: value != null ? value : undefined,
+      // A form holds a single slider's value as a number. Keep it one, so
+      // React Stately hands `onChange` a number too.
+      value:
+        value != null ? value : allProps.isRange ? emptyValue : emptyValue[0],
       onChange: onChange,
     }),
   });
@@ -115,8 +127,13 @@ function SliderBase(
 
   const formatter = useNumberFormatter(formatOptions);
 
-  const state = useSliderState({
+  const ariaProps = {
     ...props,
+    value: props.value === null ? emptyValue : props.value,
+  };
+
+  const state = useSliderState({
+    ...ariaProps,
     orientation,
     numberFormatter: formatter,
     minValue,
@@ -126,7 +143,7 @@ function SliderBase(
   const trackRef = useRef<HTMLElement>(null);
 
   let { groupProps, trackProps, labelProps, outputProps } = useSlider(
-    props,
+    ariaProps,
     state,
     trackRef,
   );

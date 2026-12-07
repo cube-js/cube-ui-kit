@@ -117,12 +117,6 @@ describe('nullable modern field models', () => {
   });
 
   it('keeps empty scalar, range, file, and mapping fields null in submitted values', async () => {
-    // Slider and RangeSlider leave their state uncontrolled for a null model,
-    // so a value turns them controlled and the reset back, and React and
-    // React Stately say so (CUB-9611). This fails once they stay controlled:
-    // then drop it.
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const defaults = {
       text: null,
       number: null,
@@ -176,20 +170,40 @@ describe('nullable modern field models', () => {
       await form.submit();
     });
     expect(onSubmit).toHaveBeenLastCalledWith(defaults, expect.anything());
+  });
 
-    expect(warn.mock.calls.map(([message]) => message)).toEqual([
-      'WARN: A component changed from uncontrolled to controlled.',
-      'WARN: A component changed from uncontrolled to controlled.',
-      'WARN: A component changed from controlled to uncontrolled.',
-      'WARN: A component changed from controlled to uncontrolled.',
-    ]);
-    expect(error.mock.calls.map(([message]) => message)).toEqual([
-      expect.stringContaining(
-        'changing an uncontrolled input to be controlled',
-      ),
-      expect.stringContaining('changing a controlled input to be uncontrolled'),
-    ]);
-    warn.mockRestore();
-    error.mockRestore();
+  it('keeps Slider and RangeSlider controlled through null, a value and reset', async () => {
+    const form = createFormController<{
+      slider: number | null;
+      range: [number, number] | null;
+    }>({ defaultValues: { slider: null, range: null } });
+    const view = renderWithRoot(
+      <StrictMode>
+        <Form form={form}>
+          <Slider field={form.field('slider')} label="Slider" minValue={5} />
+          <RangeSlider field={form.field('range')} label="Range" />
+        </Form>
+      </StrictMode>,
+    );
+    const [slider, rangeStart, rangeEnd] = view.getAllByRole('slider');
+
+    // `null` shows every thumb at `minValue`, a range's second one too.
+    expect(slider).toHaveValue('5');
+    expect(rangeStart).toHaveValue('0');
+    expect(rangeEnd).toHaveValue('0');
+
+    act(() => form.setValues({ slider: 10, range: [10, 20] }));
+    expect(slider).toHaveValue('10');
+    expect(rangeEnd).toHaveValue('20');
+
+    act(() => form.reset());
+    expect(form.getValues()).toEqual({ slider: null, range: null });
+    expect(slider).toHaveValue('5');
+    expect(rangeEnd).toHaveValue('0');
+
+    // A change from the empty value keeps each model's shape.
+    await userEvent.type(slider, '{ArrowRight}');
+    await userEvent.type(rangeEnd, '{ArrowRight}');
+    expect(form.getValues()).toEqual({ slider: 6, range: [0, 1] });
   });
 });

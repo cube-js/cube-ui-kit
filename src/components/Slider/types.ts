@@ -8,10 +8,12 @@ import type { ComponentBasePropsWithoutChildren } from '../../utils/component-ba
 
 export interface CubeSliderBaseProps<T>
   extends
-    Omit<AriaSliderProps<T>, 'label' | 'form' | 'name'>,
+    Omit<AriaSliderProps<T>, 'label' | 'form' | 'name' | 'value'>,
     ComponentBasePropsWithoutChildren,
     FieldLayoutStyleProps,
     FieldBaseProps<T | null | undefined> {
+  /** The current value (controlled). `null` is a controlled empty value: the thumbs sit at `minValue`. */
+  value?: T | null;
   inputStyles?: Styles;
   gradation?: string[];
   // onChange?: (range: T) => void;
