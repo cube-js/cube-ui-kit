@@ -127,6 +127,7 @@ value      CommandTextArea
 type       CommandTextAreaFilterFn
 type       CommandTrigger
 value      Content
+type       ContextMenuOrigin
 value      copy
 value      CopyIcon
 value      CopyPasteBlock
@@ -784,6 +785,7 @@ value      useCheckbox
 value      useColorTheme
 value      useCombinedRefs
 value      useContextMenu
+type       UseContextMenuOptions
 type       UseContextMenuReturn
 value      useControlledFocusVisible
 type       UseControlledFocusVisibleResult

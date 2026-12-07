@@ -1,0 +1,5 @@
+---
+"@cube-dev/ui-kit": minor
+---
+
+`useContextMenu` can give each element inside its target its own menu: pass `{ getMenuProps }` as a fourth argument, and it gets the element pressed or focused on a right-click, a long press or a menu key, and returns that element's menu props, or `null` to leave the browser's own menu. Shift+F10 and the Menu key now open the menu of any target, anchored to the focused element, unless something inside the target handled the key; the `contextmenu` some browsers also send for the key opens nothing more. `open()` takes an element as its third argument and anchors the menu to it, closing it when an ancestor scrolls. A link inside a target, a text field and selected text now keep the browser's own menu on a right-click, a long press and a menu key, and a link gets iOS's long-press callout back; the same goes for a long press on a link inside an `ItemTable` row. A link that is the item itself keeps opening the menu when it carries `data-context-menu`, as `ItemTable`'s row links do. `rendered` can go anywhere in the tree, including outside a `<button>` target, and `open()` no longer sets `position: relative` on the target.

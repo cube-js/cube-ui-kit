@@ -35,8 +35,8 @@ import { generateRandomId } from '../../utils/random';
 import { Popover } from '../Modal/Popover';
 import { Tray } from '../Modal/Tray';
 
+import { TOUCH_CONTEXT_MENU_ATTRIBUTE } from './context-menu-target';
 import { MenuContext, MenuContextValue } from './MenuContext';
-import { TOUCH_CONTEXT_MENU_ATTRIBUTE } from './touch-context-menu';
 
 export type { AriaMenuTriggerProps };
 

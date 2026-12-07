@@ -1,3 +1,9 @@
+import {
+  hasSelectedTextIn,
+  isNativeMenuTarget,
+  TOUCH_CONTEXT_MENU_ATTRIBUTE,
+} from './context-menu-target';
+
 /** React Aria's `useLongPress` threshold. */
 const LONG_PRESS_DELAY = 500;
 
@@ -9,16 +15,6 @@ const LATE_CLICK_WINDOW = 100;
 
 /** How far a finger may drift and still count as held still (iOS allows 10 pt). */
 const MOVE_TOLERANCE = 10;
-
-/** A text field keeps its own long press: placing the caret, selecting, pasting. */
-const TEXT_FIELD =
-  'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
-
-/**
- * Marks an element whose touch long press opens its context menu. `GlobalStyles`
- * turns iOS's own long-press callout off on it.
- */
-export const TOUCH_CONTEXT_MENU_ATTRIBUTE = 'data-context-menu';
 
 interface Press {
   down: PointerEvent;
@@ -43,7 +39,9 @@ interface Press {
  * swallowed, so lifting the finger does not also activate the row. A text
  * selection can't start during the press.
  *
- * No long press starts in a text field, moves more than 10 px, or starts on a
+ * No long press starts where the browser's own menu belongs
+ * (`isNativeMenuTarget`: a text field, or a link inside the target that is not
+ * marked as one) or on selected text, moves more than 10 px, or starts on a
  * handle that took the press itself by preventing its `pointerdown`, such as
  * React Aria's `useMove` on a column resizer or a slider.
  *
@@ -107,13 +105,12 @@ export function bindTouchContextMenu(container: HTMLElement): () => void {
   function onPointerDown(event: PointerEvent) {
     if (event.pointerType !== 'touch' || !event.isPrimary) return;
 
-    const target =
-      event.target instanceof Element
-        ? event.target.closest(`[${TOUCH_CONTEXT_MENU_ATTRIBUTE}]`)
-        : null;
+    const origin = event.target instanceof Element ? event.target : null;
+    const target = origin?.closest(`[${TOUCH_CONTEXT_MENU_ATTRIBUTE}]`);
 
-    if (!target || !container.contains(target)) return;
-    if ((event.target as Element).closest(TEXT_FIELD)) return;
+    if (!origin || !target || !container.contains(target)) return;
+    // The browser's own long press: a field's caret, a link's menu, a selection's.
+    if (isNativeMenuTarget(origin, target) || hasSelectedTextIn(origin)) return;
 
     release();
     clearTimeout(clickTimer);
@@ -122,14 +119,8 @@ export function bindTouchContextMenu(container: HTMLElement): () => void {
     const current: Press = { down: event, isClaimed: false };
 
     current.timer = setTimeout(() => {
-      const origin = event.target;
-
       // A handle that took the press, such as `useMove`'s, prevented it.
-      if (
-        event.defaultPrevented ||
-        !(origin instanceof Element) ||
-        !origin.isConnected
-      ) {
+      if (event.defaultPrevented || !origin.isConnected) {
         release();
 
         return;

@@ -140,6 +140,60 @@ describe('ItemTable on a touch screen', () => {
     expect(isSelectionAllowed).toBe(true);
   });
 
+  it('opens a linked row’s menu on a long press on the row’s own link', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        paginationMode="off"
+        // The test server answers 204, so a stray click keeps the frame.
+        rowLink={(record) => `/__menu-link-test/touch/${record.id}`}
+        rowMenu={<Menu.Item key="open">Open</Menu.Item>}
+        rowContextMenu
+      />,
+    );
+    const point = pointIn(row('r1'));
+
+    expect(document.elementFromPoint(point.x, point.y)?.closest('a')).not.toBe(
+      null,
+    );
+
+    await touchHold(point, 700);
+
+    expect(await expectMenuAt(point)).toHaveTextContent('Open');
+  });
+
+  it('leaves a link a cell renders to its own long press', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={[
+          ...COLUMNS,
+          {
+            key: 'docs',
+            title: 'Docs',
+            width: 160,
+            render: () => <a href="/__menu-link-test/touch/docs">Docs</a>,
+          },
+        ]}
+        paginationMode="off"
+        rowMenu={<Menu.Item key="open">Open</Menu.Item>}
+        rowContextMenu
+      />,
+    );
+    const link = row('r1').querySelector('a[href$="/docs"]')!;
+    let isSelectionAllowed = false;
+
+    await touchHold(pointIn(link, 4), 700, () => {
+      isSelectionAllowed = link.dispatchEvent(
+        new Event('selectstart', { bubbles: true, cancelable: true }),
+      );
+    });
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(isSelectionAllowed).toBe(true);
+  });
+
   it('leaves a column resizer to its own drag', async () => {
     renderWithRoot(
       <ItemTable

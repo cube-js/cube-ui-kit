@@ -133,6 +133,101 @@ describe('useContextMenu positioning', () => {
   );
 });
 
+describe('useContextMenu anchored to an element', () => {
+  function Scroller() {
+    const { targetRef, rendered } = useContextMenu<HTMLDivElement>(ContextMenu);
+
+    return (
+      <div
+        data-qa="Scroller"
+        style={{
+          position: 'fixed',
+          left: 20,
+          top: 20,
+          width: 300,
+          height: 160,
+          overflow: 'auto',
+        }}
+      >
+        <div ref={targetRef} style={{ height: 600, paddingTop: 20 }}>
+          <button
+            data-qa="Row"
+            style={{ display: 'block', width: 200, height: 30 }}
+          >
+            Row
+          </button>
+        </div>
+        {rendered}
+      </div>
+    );
+  }
+
+  it('opens under the focused element on Shift+F10, and closes when its scroller scrolls', async () => {
+    renderWithRoot(<Scroller />);
+
+    const row = screen.getByTestId('Row');
+
+    act(() => row.focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    await screen.findByRole('menu');
+
+    await waitFor(() => {
+      const rowRect = row.getBoundingClientRect();
+      const rect = screen.getByTestId('Popover').getBoundingClientRect();
+
+      expect(Math.abs(rect.left - rowRect.left)).toBeLessThan(2);
+      // MenuTrigger's own gap under its anchor.
+      expect(rect.top).toBeGreaterThanOrEqual(rowRect.bottom);
+      expect(rect.top - rowRect.bottom).toBeLessThan(12);
+    });
+
+    await act(async () => {
+      screen.getByTestId('Scroller').scrollTop = 80;
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+  });
+
+  it('opens at the pointer with a <button> target and `rendered` outside it', async () => {
+    function ButtonTarget() {
+      const { targetRef, rendered } =
+        useContextMenu<HTMLButtonElement>(ContextMenu);
+
+      return (
+        <>
+          <button
+            ref={targetRef}
+            data-qa="ButtonTarget"
+            style={{
+              position: 'fixed',
+              left: 40,
+              top: 60,
+              width: 300,
+              height: 40,
+            }}
+          >
+            Row
+          </button>
+          {rendered}
+        </>
+      );
+    }
+
+    renderWithRoot(<ButtonTarget />);
+
+    await userEvent.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByTestId('ButtonTarget'),
+      coords: { clientX: 120, clientY: 75 },
+    });
+
+    await screen.findByRole('menu');
+    await expectPosition({ x: 120, y: 75 });
+  });
+});
+
 describe('useContextMenu on a touch screen', () => {
   useTouchEmulation();
 

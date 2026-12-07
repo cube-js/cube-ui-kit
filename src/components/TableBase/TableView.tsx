@@ -24,12 +24,10 @@ import { SIZE_NAME_TO_KEY, SIZES } from '../../tokens/sizes';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { Checkbox } from '../Checkbox/Checkbox';
 import { ItemAction } from '../ItemAction/ItemAction';
+import { TOUCH_CONTEXT_MENU_ATTRIBUTE } from '../Menu/context-menu-target';
 import { Menu } from '../Menu/Menu';
 import { MenuTrigger } from '../Menu/MenuTrigger';
-import {
-  bindTouchContextMenu,
-  TOUCH_CONTEXT_MENU_ATTRIBUTE,
-} from '../Menu/touch-context-menu';
+import { bindTouchContextMenu } from '../Menu/touch-context-menu';
 import { useContextMenu } from '../Menu/use-context-menu';
 import {
   Placeholder,
@@ -1899,7 +1897,20 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         }
       >
         {(treeItemAria) =>
-          renderRowCells(row, rowIndex, treeItemAria, nativeLinkProps)
+          renderRowCells(
+            row,
+            rowIndex,
+            treeItemAria,
+            // A row with a menu marks its own link as a menu target, so a long
+            // press there opens the row menu; a link a cell renders keeps the
+            // browser's (`isNativeMenuTarget`).
+            nativeLinkProps && hasRowMenu(row, rowIndex, rowKey)
+              ? ({
+                  ...nativeLinkProps,
+                  [TOUCH_CONTEXT_MENU_ATTRIBUTE]: '',
+                } as AnchorHTMLAttributes<HTMLAnchorElement>)
+              : nativeLinkProps,
+          )
         }
       </TableRow>
     );
