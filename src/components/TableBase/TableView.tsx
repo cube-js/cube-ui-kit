@@ -24,7 +24,10 @@ import { SIZE_NAME_TO_KEY, SIZES } from '../../tokens/sizes';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { Checkbox } from '../Checkbox/Checkbox';
 import { ItemAction } from '../ItemAction/ItemAction';
-import { TOUCH_CONTEXT_MENU_ATTRIBUTE } from '../Menu/context-menu-target';
+import {
+  CONTEXT_MENU_TARGET_ATTRIBUTE,
+  isNativeMenuTarget,
+} from '../Menu/context-menu-target';
 import { Menu } from '../Menu/Menu';
 import { MenuTrigger } from '../Menu/MenuTrigger';
 import { bindTouchContextMenu } from '../Menu/touch-context-menu';
@@ -1499,7 +1502,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             columnMenu.openColumnContextMenu(column, sortState, event)
         : undefined,
       // ...and to a touch long press, through `bindTouchContextMenu`.
-      [TOUCH_CONTEXT_MENU_ATTRIBUTE]: hasMenu ? '' : undefined,
+      [CONTEXT_MENU_TARGET_ATTRIBUTE]: hasMenu ? '' : undefined,
       onKeyDown:
         isSortable || hasMenu
           ? (event: ReactKeyboardEvent) => {
@@ -1852,7 +1855,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       // A touch long press opens it too, through `bindTouchContextMenu`. Only
       // where a menu opens: a row whose resolver gives none keeps its own long
       // press (text selection, link callout).
-      [TOUCH_CONTEXT_MENU_ATTRIBUTE]:
+      [CONTEXT_MENU_TARGET_ATTRIBUTE]:
         !isDisabled && hasRowMenu(row, rowIndex, rowKey) ? '' : undefined,
       ...Object.fromEntries(
         Object.entries(extra?.mods ?? {})
@@ -1907,7 +1910,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             nativeLinkProps && hasRowMenu(row, rowIndex, rowKey)
               ? ({
                   ...nativeLinkProps,
-                  [TOUCH_CONTEXT_MENU_ATTRIBUTE]: '',
+                  [CONTEXT_MENU_TARGET_ATTRIBUTE]: '',
                 } as AnchorHTMLAttributes<HTMLAnchorElement>)
               : nativeLinkProps,
           )
@@ -2535,6 +2538,17 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       // No items means no menu — falling through to the browser's own context
       // menu is more useful than opening an empty popover.
       if (selection?.isRowDisabled(rowKey) || isMenuEmpty(items)) return;
+
+      // A link a cell renders, or a field, keeps the browser's menu, as its
+      // long press does (`bindTouchContextMenu`). The row's own link is marked
+      // as a menu target, so it opens the row menu.
+      if (
+        event.type === 'contextmenu' &&
+        event.target instanceof Element &&
+        isNativeMenuTarget(event.target, event.currentTarget as Element)
+      ) {
+        return;
+      }
 
       event.preventDefault();
       if (!tree) rememberRowMenuOrigin(rowKey, rowIndex, true);

@@ -1379,6 +1379,11 @@ describe('useContextMenu: a menu per item, menu keys and the browser’s menu', 
             Docs
           </a>
           <input data-qa="Field" aria-label="Field" />
+          <input type="checkbox" data-qa="Check" aria-label="Check" />
+          {/* React Aria stops a key's propagation once it has an `onKeyDown`. */}
+          <Button qa="AriaButton" onKeyDown={() => {}}>
+            Aria button
+          </Button>
         </div>
         {/* Outside the target: it needs no particular place. */}
         {rendered}
@@ -1499,15 +1504,86 @@ describe('useContextMenu: a menu per item, menu keys and the browser’s menu', 
 
     act(() => screen.getByTestId('ItemA').focus());
     await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    // The hook decides after the page's handlers: give it that turn.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('opens on a key from a control that stops its propagation, as React Aria’s onKeyDown does', async () => {
+    renderWithRoot(<List />);
+
+    act(() => screen.getByTestId('AriaButton').focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+
+    expect(await screen.findByRole('menu')).toHaveTextContent('Default');
+  });
+
+  it('opens on a checkbox: only fields you type into keep the browser’s menu', async () => {
+    renderWithRoot(<List />);
+
+    expect(rightClick(screen.getByTestId('Check'))).toBe(false);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+  });
+
+  it('clears the word a context click selected, so the next right-click opens the menu too', async () => {
+    renderWithRoot(<List />);
+
+    const plain = screen.getByTestId('Plain');
+
+    /** A macOS context click: the word is selected before `contextmenu`. */
+    function macRightClick() {
+      let isBrowserMenu = true;
+
+      act(() => {
+        fireEvent.pointerDown(plain, { button: 2, pointerType: 'mouse' });
+        document.getSelection()!.selectAllChildren(plain);
+        isBrowserMenu = fireEvent.contextMenu(plain, { button: 2 });
+      });
+
+      return isBrowserMenu;
+    }
+
+    expect(macRightClick()).toBe(false);
+    await screen.findByRole('menu');
+    expect(document.getSelection()!.isCollapsed).toBe(true);
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    expect(macRightClick()).toBe(false);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+  });
+
+  it('swallows only the key’s own contextmenu, then leaves the browser’s menu alone', async () => {
+    renderWithRoot(<List getMenuProps={itemMenu} />);
+
+    act(() => screen.getByTestId('ItemA').focus());
+    // Held while the echo arrives: the guard's time limit starts at the release.
+    await userEvent.keyboard('{Shift>}{F10>}');
+    await screen.findByRole('menu');
+
+    let echo = true;
+    let later = true;
+
+    act(() => {
+      echo = fireEvent.contextMenu(screen.getByTestId('Plain'), { button: 0 });
+      later = fireEvent.contextMenu(document.body, { button: 0 });
+    });
+    await userEvent.keyboard('{/F10}{/Shift}');
+
+    expect(echo).toBe(false);
+    expect(later).toBe(true);
   });
 
   it('swallows the contextmenu the browser sends for the key that opened the menu', async () => {
     renderWithRoot(<List getMenuProps={itemMenu} />);
 
     act(() => screen.getByTestId('ItemA').focus());
-    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    // Held while the echo arrives: the guard's time limit starts at the release.
+    await userEvent.keyboard('{Shift>}{F10>}');
     await screen.findByRole('menu');
 
     let isBrowserMenu = true;
@@ -1518,6 +1594,7 @@ describe('useContextMenu: a menu per item, menu keys and the browser’s menu', 
         button: 0,
       });
     });
+    await userEvent.keyboard('{/F10}{/Shift}');
 
     expect(isBrowserMenu).toBe(false);
     // Not moved to item B either.

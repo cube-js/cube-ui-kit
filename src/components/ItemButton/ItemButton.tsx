@@ -24,8 +24,8 @@ import {
   ItemActionsWrapperProps,
 } from '../ItemActionsWrapper/ItemActionsWrapper';
 import { ItemBadge } from '../ItemBadge/ItemBadge';
-import { isMenuKey } from '../Menu/context-menu-keys';
-import { TOUCH_CONTEXT_MENU_ATTRIBUTE } from '../Menu/context-menu-target';
+import { isMenuKey, swallowMenuKeyEcho } from '../Menu/context-menu-keys';
+import { CONTEXT_MENU_TARGET_ATTRIBUTE } from '../Menu/context-menu-target';
 import { CubeMenuProps, Menu } from '../Menu/Menu';
 import { CubeMenuTriggerProps, MenuTrigger } from '../Menu/MenuTrigger';
 import { useContextMenu } from '../Menu/use-context-menu';
@@ -240,8 +240,13 @@ const ItemButton = forwardRef(function ItemButton(
   const hasMenuAction = hasMenu && contextMenu !== 'context-only';
   const isContextMenuEnabled =
     hasMenu && contextMenu !== false && !finalIsDisabled;
-  // Controlled, so Shift+F10 on the row can open the `⋮` menu.
+  // Controlled, so Shift+F10 on the row can open the `⋮` menu. Closed when the
+  // `⋮` goes away, so it doesn't open by itself when the `⋮` comes back.
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  if (isMenuOpen && !hasMenuAction) {
+    setIsMenuOpen(false);
+  }
 
   // Once a row has a context menu it keeps the wrapper that binds it, for the
   // same reason it keeps its actions wrapper (below): swapping it would
@@ -288,6 +293,12 @@ const ItemButton = forwardRef(function ItemButton(
 
           event.preventDefault();
           setIsMenuOpen(true);
+
+          // The browser may also send a `contextmenu` for the key, which
+          // would open its own menu over this one.
+          const view = event.currentTarget.ownerDocument.defaultView;
+
+          if (view) swallowMenuKeyEcho(view);
         }
       : undefined;
 
@@ -356,7 +367,7 @@ const ItemButton = forwardRef(function ItemButton(
       // the menu rather than keeping the browser's link menu
       // (`isNativeMenuTarget`).
       {...{
-        [TOUCH_CONTEXT_MENU_ATTRIBUTE]:
+        [CONTEXT_MENU_TARGET_ATTRIBUTE]:
           isContextMenuEnabled && actionProps.as === 'a' ? '' : undefined,
       }}
       htmlType={actionProps.type}
@@ -393,7 +404,13 @@ const ItemButton = forwardRef(function ItemButton(
     return hasHadContextMenu ? (
       <ContextMenuActionsWrapper
         {...wrapperProps}
-        menuProps={{ ...menuProps, children: menu }}
+        // Named like the `⋮` that labels the other menu: this one has no
+        // trigger to take a name from.
+        menuProps={{
+          'aria-label': t('itemButton.actions', 'Actions'),
+          ...menuProps,
+          children: menu,
+        }}
         placement={menuPlacement}
         isEnabled={isContextMenuEnabled}
       />

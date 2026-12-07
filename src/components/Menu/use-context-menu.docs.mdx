@@ -125,17 +125,18 @@ A left click is not a context gesture: to open a menu on a click, call `open()` 
 
 With focus inside the target, **Shift+F10** and the **Menu key** open the menu anchored to the focused element, with `getMenuProps` asked for that element's menu.
 
+- **Every target gets the keys**, including one whose `contextmenu` you stop yourself to keep the browser's menu on a right-click: Shift+F10 and the Menu key now open its default menu. Where that is wrong, call `preventDefault()` on the key, or pass `getMenuProps` and return `null` there.
 - **The nearest target wins.** A target inside another one gets the key for its own content.
-- **A key handled elsewhere is left alone.** A component that opens its own menu on the key calls `preventDefault()` (`Tree` and `Tabs` do, for their `⋮` menu), and the hook does nothing.
-- **One menu per key.** Some browsers also send a `contextmenu` for the key, at whatever element has focus by then. The hook swallows it until the next pointer press, so neither the browser's menu nor a second menu opens.
+- **A key handled elsewhere is left alone.** A component that opens its own menu on the key calls `preventDefault()` (`Tree`, `Tabs` and `ItemButton` do, for their `⋮` menu), and the hook does nothing. Stopping propagation alone doesn't count: React Aria's `onKeyDown` stops it by default. So the hook listens in the capture phase, and opens the menu only once the page's own handlers have run; `getMenuProps` is asked first, so keep it free of side effects.
+- **One menu per key.** Some browsers also send a `contextmenu` for the key, on its press or its release, at whatever element has focus by then. The hook swallows that one event, so neither the browser's menu nor a second menu opens; the guard ends with it, at the next pointer press, or just after the key's release.
 
 ### Where the Browser Keeps Its Menu
 
 Some context gestures belong to the browser, on every target, for a right-click, a long press and a menu key alike:
 
 - **A link inside the target** keeps "Open in new tab" and "Copy link", and on iOS its own long-press callout. A link that is the item itself, such as a list row rendered as a link, opens the menu when it carries `data-context-menu`: `ItemButton` and `ItemTable` mark their own row links.
-- **A text field** keeps its caret, selection and paste.
-- **Selected text** keeps Copy. It is read as it was when the press began: macOS selects the word under a context click before its `contextmenu` fires.
+- **A field you type into** keeps its caret, selection and paste. A checkbox, radio, slider or button input inside the target does not: its right-click and keys open the target's menu.
+- **Selected text** keeps Copy. It is read as it was when the press began: macOS selects the word under a context click before its `contextmenu` fires, and when that click opens the target's menu instead, the hook clears the word, so the next right-click there is not taken for a selection.
 
 While a menu is open, a gesture that the browser keeps closes it.
 
@@ -240,7 +241,7 @@ For a row with a `⋮` button and the same menu on a right-click, use `ItemButto
 ### Event Handling
 
 - **Automatic binding** occurs via `useEffect` on the `targetRef`, for `contextmenu`, the touch long press and the menu keys. It follows the element `targetRef` holds after each render of the component that calls the hook, so a target attached, swapped or detached on a later render is followed. A target attached by a child's own state update is not seen until the calling component renders again
-- **The menu keys** use one `keydown` listener on the document for every target, which runs after the page's own handlers
+- **The menu keys** use one capture-phase `keydown` listener on the document for every target, which opens the menu once the page's own handlers have run
 - **Event listeners** are properly cleaned up on unmount
 - **`preventDefault()`** is called automatically for context menu events, except where the browser keeps its menu
 - **Manual `open()` calls** can still prevent default if an event is provided
@@ -254,7 +255,7 @@ For a row with a `⋮` button and the same menu on a right-click, use `ItemButto
 
 ### Rendered Element Placement
 
-The `{rendered}` element holds the `MenuTrigger` and a visually hidden button; the menu itself is portaled, and a point anchor sits in a fixed host in `body`. So `rendered` can go anywhere in the tree: inside the target, beside it, or outside a target that is itself a `<button>`, which can't hold the hidden button. The hook never changes the target's own styles.
+The `{rendered}` element holds the `MenuTrigger`, which renders no trigger of its own here: the menu is portaled, and a point anchor sits in a fixed host in `body`. So `rendered` adds nothing to the DOM where it stands and can go anywhere in the tree, inside the target or beside it. The hook never changes the target's own styles.
 
 ---
 

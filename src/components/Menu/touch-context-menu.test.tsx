@@ -1,7 +1,7 @@
 import { act, fireEvent, renderWithRoot, screen, userEvent } from '../../test';
 import { ItemButton } from '../ItemButton/ItemButton';
 
-import { TOUCH_CONTEXT_MENU_ATTRIBUTE } from './context-menu-target';
+import { CONTEXT_MENU_TARGET_ATTRIBUTE } from './context-menu-target';
 import { Menu } from './Menu';
 import { useContextMenu } from './use-context-menu';
 
@@ -46,7 +46,7 @@ it('turns iOS’s callout off on the elements a long press opens a menu on', () 
   const rule = rules.find(
     (candidate) =>
       candidate instanceof CSSStyleRule &&
-      candidate.selectorText === `[${TOUCH_CONTEXT_MENU_ATTRIBUTE}]`,
+      candidate.selectorText === `[${CONTEXT_MENU_TARGET_ATTRIBUTE}]`,
   );
 
   // jsdom's CSSOM drops `-webkit-touch-callout` as unknown and keeps the rule,
@@ -63,7 +63,7 @@ it('gives a link inside a target its callout back, unless it is a target itself'
     .map((rule) => (rule as CSSStyleRule).selectorText);
 
   expect(selectors).toContain(
-    `[${TOUCH_CONTEXT_MENU_ATTRIBUTE}] a[href]:not([${TOUCH_CONTEXT_MENU_ATTRIBUTE}])`,
+    `[${CONTEXT_MENU_TARGET_ATTRIBUTE}] a[href]:not([${CONTEXT_MENU_TARGET_ATTRIBUTE}])`,
   );
 });
 
@@ -93,7 +93,7 @@ describe('a touch long press on what the browser owns', () => {
         <a
           href="#docs"
           data-qa="Link"
-          {...(isLinkMarked ? { [TOUCH_CONTEXT_MENU_ATTRIBUTE]: '' } : {})}
+          {...(isLinkMarked ? { [CONTEXT_MENU_TARGET_ATTRIBUTE]: '' } : {})}
         >
           Docs
         </a>

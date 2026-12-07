@@ -1,7 +1,7 @@
 import {
+  CONTEXT_MENU_TARGET_ATTRIBUTE,
   hasSelectedTextIn,
   isNativeMenuTarget,
-  TOUCH_CONTEXT_MENU_ATTRIBUTE,
 } from './context-menu-target';
 
 /** React Aria's `useLongPress` threshold. */
@@ -106,7 +106,7 @@ export function bindTouchContextMenu(container: HTMLElement): () => void {
     if (event.pointerType !== 'touch' || !event.isPrimary) return;
 
     const origin = event.target instanceof Element ? event.target : null;
-    const target = origin?.closest(`[${TOUCH_CONTEXT_MENU_ATTRIBUTE}]`);
+    const target = origin?.closest(`[${CONTEXT_MENU_TARGET_ATTRIBUTE}]`);
 
     if (!origin || !target || !container.contains(target)) return;
     // The browser's own long press: a field's caret, a link's menu, a selection's.

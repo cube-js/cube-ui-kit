@@ -1,15 +1,23 @@
 /**
- * Marks an element whose right-click, touch long press and menu keys open its
- * context menu. `useContextMenu` sets it on its target; a component may set it
- * on a link inside a target to say the link is the item itself, such as a
- * table row's link, so the link opens the menu too. `GlobalStyles` turns iOS's
- * own long-press callout off on it.
+ * Marks a context-menu target: `useContextMenu` sets it on its target, and
+ * `TableView` on a row with a menu. A touch long press on a marked element
+ * opens its menu, and `GlobalStyles` turns iOS's own long-press callout off on
+ * it. A component may also set it on a link inside a target to say the link
+ * is the item itself, such as a table row's link, so the link opens the menu
+ * rather than keeping the browser's (`isNativeMenuTarget`).
  */
-export const TOUCH_CONTEXT_MENU_ATTRIBUTE = 'data-context-menu';
+export const CONTEXT_MENU_TARGET_ATTRIBUTE = 'data-context-menu';
 
-/** A text field keeps its own menu and long press: the caret, selecting, pasting. */
-const TEXT_FIELD =
-  'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+/**
+ * A field you type into keeps its own menu and long press: the caret,
+ * selecting, pasting. Checkboxes, radios, sliders and button inputs don't.
+ */
+const TEXT_FIELD = [
+  'input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"], [type="reset"], [type="image"], [type="file"], [type="color"], [type="hidden"])',
+  'textarea',
+  'select',
+  '[contenteditable]:not([contenteditable="false"])',
+].join(', ');
 
 /**
  * Whether a context gesture on `origin` belongs to the browser rather than to
@@ -31,7 +39,7 @@ export function isNativeMenuTarget(origin: Element, target: Element): boolean {
   return (
     !!link &&
     target.contains(link) &&
-    !link.hasAttribute(TOUCH_CONTEXT_MENU_ATTRIBUTE)
+    !link.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE)
   );
 }
 

@@ -22,11 +22,11 @@ import { useI18n } from '../../i18n/use-i18n';
 import { mergeProps } from '../../utils/merge-props';
 import { generateRandomId } from '../../utils/random';
 
-import { bindMenuKeys, swallowMenuKeyEcho } from './context-menu-keys';
+import { bindMenuKeys } from './context-menu-keys';
 import {
+  CONTEXT_MENU_TARGET_ATTRIBUTE,
   hasSelectedTextIn,
   isNativeMenuTarget,
-  TOUCH_CONTEXT_MENU_ATTRIBUTE,
 } from './context-menu-target';
 import { MenuTrigger } from './MenuTrigger';
 import { bindTouchContextMenu } from './touch-context-menu';
@@ -80,7 +80,9 @@ export interface UseContextMenuOptions<P> {
    * whole list or grid. Called on a right-click, a touch long press, and
    * Shift+F10 or the Menu key, with the element pressed or focused. Returns
    * the props to open the menu with (merged over `defaultMenuProps`), or `null`
-   * for no menu, which leaves the browser's own menu.
+   * for no menu, which leaves the browser's own menu. Keep it free of side
+   * effects: for a menu key it runs before the page's own handlers have had
+   * their say, so it can run for a key a component then takes.
    */
   getMenuProps?: (target: Element) => P | null;
 }
@@ -189,7 +191,6 @@ export function useContextMenu<
   const pressRef = useRef<{ origin: Element; hadSelection: boolean } | null>(
     null,
   );
-  const stopKeyEchoRef = useRef<(() => void) | null>(null);
 
   // Generate a unique ID for this menu instance
   const menuId = useMemo(() => generateRandomId(), []);
@@ -313,6 +314,12 @@ export function useContextMenu<
       return;
     }
 
+    // The word a macOS context click selected is not the user's selection:
+    // left in place, it would hand the next right-click to the browser.
+    if (press && !press.hadSelection && hasSelectedTextIn(origin)) {
+      origin.ownerDocument.getSelection()?.removeAllRanges();
+    }
+
     if (isOpen && !options?.getMenuProps) {
       // Move the open menu. No overrides: the defaults are merged in on every
       // render, so passing them here would freeze the version this right-click
@@ -326,42 +333,26 @@ export function useContextMenu<
     open(props, undefined, event);
   });
 
-  // Shift+F10 or the Menu key with focus inside the target.
+  // Shift+F10 or the Menu key with focus inside the target: the opener, which
+  // `bindMenuKeys` runs once the page's own handlers left the key alone, or
+  // `null` where the browser's menu belongs or there is no menu.
   const onMenuKey = useEvent((event: KeyboardEvent) => {
     const target = targetRef.current;
     const origin = event.target instanceof Element ? event.target : null;
 
-    if (!target || !origin) return;
-    if (isNativeMenuTarget(origin, target) || hasSelectedTextIn(origin)) return;
+    if (!target || !origin) return null;
+    if (isNativeMenuTarget(origin, target) || hasSelectedTextIn(origin)) {
+      return null;
+    }
 
     const props = menuPropsFor(origin);
 
-    if (props === NO_MENU) return;
+    if (props === NO_MENU) return null;
 
-    event.preventDefault();
-    open(props, undefined, origin);
-
-    const view = origin.ownerDocument.defaultView;
-
-    stopKeyEchoRef.current?.();
-    stopKeyEchoRef.current = view ? swallowMenuKeyEcho(view) : null;
+    return () => {
+      if (origin.isConnected) open(props, undefined, origin);
+    };
   });
-
-  // The key's echo can only matter while the menu it opened is open.
-  useEffect(() => {
-    if (isOpen) return;
-
-    stopKeyEchoRef.current?.();
-    stopKeyEchoRef.current = null;
-  }, [isOpen]);
-
-  useEffect(
-    () => () => {
-      stopKeyEchoRef.current?.();
-      stopKeyEchoRef.current = null;
-    },
-    [],
-  );
 
   // Bind to the element `targetRef` holds after each commit, so a target
   // attached, swapped or detached later is followed: a `Tree` row attaches it
@@ -410,7 +401,7 @@ export function useContextMenu<
     element.dataset.popoverTrigger = '';
     element.addEventListener('pointerdown', onPointerDown, true);
     element.addEventListener('contextmenu', onContextMenu as any);
-    element.setAttribute(TOUCH_CONTEXT_MENU_ATTRIBUTE, '');
+    element.setAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE, '');
 
     const unbindTouch = bindTouchContextMenu(element);
     const unbindKeys = bindMenuKeys(element, onMenuKey);
@@ -421,7 +412,7 @@ export function useContextMenu<
         delete element.dataset.popoverTrigger;
         element.removeEventListener('pointerdown', onPointerDown, true);
         element.removeEventListener('contextmenu', onContextMenu as any);
-        element.removeAttribute(TOUCH_CONTEXT_MENU_ATTRIBUTE);
+        element.removeAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE);
         unbindTouch();
         unbindKeys();
       },

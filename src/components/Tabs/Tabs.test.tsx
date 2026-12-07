@@ -1359,6 +1359,30 @@ describe('<Tabs />', () => {
       );
     });
 
+    // The Menu key opens the tab's menu like Shift+F10, and only once: the
+    // context menu's own key binding sees the key handled and stays shut.
+    it('the Menu key opens the overflow menu once', async () => {
+      const { getByRole, findAllByRole } = renderWithRoot(
+        <Tabs contextMenu defaultActiveKey="tab1" menu={menu}>
+          <Tab key="tab1" title="Tab 1">
+            Content
+          </Tab>
+        </Tabs>,
+      );
+
+      act(() => getByRole('tab', { name: 'Tab 1' }).focus());
+      await userEvent.keyboard('{ContextMenu}');
+
+      expect(await findAllByRole('menu')).toHaveLength(1);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(await findAllByRole('menu')).toHaveLength(1);
+      const actionsEl = actionsContainerWithButtons(
+        getByRole('tab', { name: 'Tab 1' }),
+      );
+      const trigger = actionsEl!.querySelector('[aria-haspopup]');
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
     it('contextMenu context-only shows inline close and no overflow trigger', () => {
       const onDelete = vi.fn();
       const { getByRole } = renderWithRoot(

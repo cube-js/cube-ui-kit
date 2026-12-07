@@ -27,6 +27,7 @@ import { createMockDragState } from '../DraggableCollection/DraggableCollection'
 import { CubeInlineInputRef, InlineInput } from '../InlineInput/InlineInput';
 import { CubeItemActionProps, ItemAction } from '../ItemAction/ItemAction';
 import { ItemActionsWrapper } from '../ItemActionsWrapper/ItemActionsWrapper';
+import { isMenuKey } from '../Menu/context-menu-keys';
 import { CubeMenuProps, Menu } from '../Menu/Menu';
 import { MenuTrigger } from '../Menu/MenuTrigger';
 import { useContextMenu } from '../Menu/use-context-menu';
@@ -444,8 +445,8 @@ export function TabButton({
       inlineInputRef.current?.startEditing();
     }
 
-    // Shift+F10 opens the menu (standard context menu shortcut)
-    if (e.key === 'F10' && e.shiftKey && processedMenu) {
+    // Shift+F10 and the Menu key open the menu (the context-menu shortcuts)
+    if (isMenuKey(e) && processedMenu) {
       e.preventDefault();
       e.stopPropagation();
       if (contextMenuOnly) {
