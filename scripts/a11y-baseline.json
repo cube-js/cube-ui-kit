@@ -15,7 +15,7 @@
     "label-title-only": 2,
     "nested-interactive": 9,
     "scrollable-region-focusable": 15,
-    "target-size": 345
+    "target-size": 53
   },
   "stories": {
     "actions-banner--with-description": { "color-contrast": 1 },
@@ -30,16 +30,9 @@
     "actions-commandmenu--with-dialog": { "aria-dialog-name": 1 },
     "actions-commandmenu--with-dialog-container": { "aria-dialog-name": 1 },
     "actions-commandmenu--with-sections": { "color-contrast": 4 },
-    "actions-itemaction--inside-item": { "target-size": 26 },
-    "actions-itemaction--inside-item-button": { "target-size": 24 },
-    "actions-itemaction--interactive-example": { "target-size": 7 },
-    "actions-itembutton--actions-vertical-alignment": { "target-size": 10 },
-    "actions-itembutton--with-actions-hover-behavior": { "target-size": 10 },
-    "actions-itembutton--with-actions-layouts": { "target-size": 42 },
-    "actions-itembutton--with-highlight": {
-      "color-contrast": 1,
-      "target-size": 2
-    },
+    "actions-itemaction--inside-item-button": { "target-size": 2 },
+    "actions-itembutton--with-actions-layouts": { "target-size": 4 },
+    "actions-itembutton--with-highlight": { "color-contrast": 1 },
     "actions-menu--comprehensive-popover-synchronization": {
       "color-contrast": 1
     },
@@ -97,20 +90,17 @@
     "content-item--current-states": { "color-contrast": 26 },
     "content-item--current-theme": {
       "aria-allowed-attr": 7,
-      "color-contrast": 19,
-      "target-size": 2
+      "color-contrast": 19
     },
-    "content-item--description-with-complex-content": { "target-size": 4 },
     "content-item--description-with-types": {
       "aria-allowed-attr": 2,
       "color-contrast": 5
     },
     "content-item--disabled": { "aria-allowed-attr": 1 },
     "content-item--types-and-themes": { "heading-order": 1 },
-    "content-item--with-actions": { "aria-allowed-attr": 1, "target-size": 30 },
-    "content-item--with-actions-on-hover": { "target-size": 2 },
+    "content-item--with-actions": { "aria-allowed-attr": 1, "target-size": 4 },
     "content-item--with-checkbox": { "aria-allowed-attr": 11 },
-    "content-item--with-highlight": { "color-contrast": 1, "target-size": 2 },
+    "content-item--with-highlight": { "color-contrast": 1 },
     "content-item--with-loading": { "aria-allowed-attr": 1 },
     "content-layout--center-golden-ratio": { "heading-order": 1 },
     "content-layout--collapsed-with-warning": {
@@ -164,77 +154,44 @@
     "forms-commandtextarea--with-tooltip": { "aria-allowed-role": 1 },
     "forms-complexform--complex-form-side-label": {
       "color-contrast": 1,
-      "nested-interactive": 1,
-      "target-size": 2
+      "nested-interactive": 1
     },
     "forms-complexform--complex-form-split-label": {
       "color-contrast": 1,
-      "nested-interactive": 1,
-      "target-size": 2
+      "nested-interactive": 1
     },
     "forms-complexform--default": {
       "color-contrast": 1,
-      "nested-interactive": 1,
-      "target-size": 2
+      "nested-interactive": 1
     },
-    "forms-dateinput--default": { "color-contrast": 3, "target-size": 2 },
-    "forms-dateinput--small": { "color-contrast": 3, "target-size": 2 },
-    "forms-dateinput--validation": { "color-contrast": 6, "target-size": 4 },
-    "forms-dateinput--with-default-value": { "target-size": 2 },
-    "forms-dateinput--with-limited-range": {
-      "color-contrast": 3,
-      "target-size": 2
-    },
+    "forms-dateinput--default": { "color-contrast": 3 },
+    "forms-dateinput--small": { "color-contrast": 3 },
+    "forms-dateinput--validation": { "color-contrast": 6 },
+    "forms-dateinput--with-limited-range": { "color-contrast": 3 },
     "forms-dateinput--with-locale": { "color-contrast": 3, "target-size": 2 },
-    "forms-dateinput--with-second-granularity": { "target-size": 5 },
-    "forms-datepicker--default": { "color-contrast": 3, "target-size": 2 },
-    "forms-datepicker--small": { "color-contrast": 3, "target-size": 2 },
-    "forms-datepicker--validation": { "color-contrast": 6, "target-size": 4 },
-    "forms-datepicker--with-default-value": { "target-size": 2 },
-    "forms-datepicker--with-default-value-open": { "target-size": 2 },
-    "forms-datepicker--with-limited-range": {
-      "color-contrast": 3,
-      "target-size": 2
-    },
+    "forms-dateinput--with-second-granularity": { "target-size": 3 },
+    "forms-datepicker--default": { "color-contrast": 3 },
+    "forms-datepicker--small": { "color-contrast": 3 },
+    "forms-datepicker--validation": { "color-contrast": 6 },
+    "forms-datepicker--with-limited-range": { "color-contrast": 3 },
     "forms-datepicker--with-locale": { "color-contrast": 3, "target-size": 2 },
-    "forms-daterangepicker--default": { "color-contrast": 6, "target-size": 4 },
-    "forms-daterangepicker--hide-trigger": { "target-size": 4 },
-    "forms-daterangepicker--narrow": { "target-size": 4 },
-    "forms-daterangepicker--small": { "color-contrast": 6, "target-size": 4 },
-    "forms-daterangepicker--validation": {
-      "color-contrast": 12,
-      "target-size": 8
-    },
-    "forms-daterangepicker--with-default-value": { "target-size": 4 },
-    "forms-daterangepicker--with-default-value-open": { "target-size": 4 },
+    "forms-daterangepicker--default": { "color-contrast": 6 },
+    "forms-daterangepicker--small": { "color-contrast": 6 },
+    "forms-daterangepicker--validation": { "color-contrast": 12 },
     "forms-daterangepicker--with-locale": {
       "color-contrast": 6,
       "target-size": 4
     },
-    "forms-daterangepicker--with-second-granularity": { "target-size": 10 },
-    "forms-daterangeseparatedpicker--default": {
-      "color-contrast": 6,
-      "target-size": 4
-    },
-    "forms-daterangeseparatedpicker--narrow": { "target-size": 4 },
-    "forms-daterangeseparatedpicker--small": {
-      "color-contrast": 6,
-      "target-size": 4
-    },
-    "forms-daterangeseparatedpicker--validation": {
-      "color-contrast": 12,
-      "target-size": 8
-    },
-    "forms-daterangeseparatedpicker--with-default-value": { "target-size": 4 },
-    "forms-daterangeseparatedpicker--with-default-value-open": {
-      "target-size": 4
-    },
+    "forms-daterangepicker--with-second-granularity": { "target-size": 6 },
+    "forms-daterangeseparatedpicker--default": { "color-contrast": 6 },
+    "forms-daterangeseparatedpicker--small": { "color-contrast": 6 },
+    "forms-daterangeseparatedpicker--validation": { "color-contrast": 12 },
     "forms-daterangeseparatedpicker--with-locale": {
       "color-contrast": 6,
       "target-size": 4
     },
     "forms-daterangeseparatedpicker--with-second-granularity": {
-      "target-size": 10
+      "target-size": 6
     },
     "forms-fieldwrapper--backward-compatibility-message": {
       "color-contrast": 1
@@ -313,8 +270,6 @@
     },
     "forms-filterpicker--advanced-trigger-features": { "color-contrast": 4 },
     "forms-filterpicker--async-search": { "color-contrast": 1 },
-    "forms-filterpicker--clearable": { "target-size": 1 },
-    "forms-filterpicker--clearable-themes": { "target-size": 9 },
     "forms-filterpicker--complex-example": {
       "color-contrast": 4,
       "scrollable-region-focusable": 1
@@ -340,7 +295,6 @@
     "forms-filterpicker--virtualized-list": {
       "scrollable-region-focusable": 1
     },
-    "forms-filterpicker--with-actions": { "target-size": 2 },
     "forms-filterpicker--with-checkboxes": { "color-contrast": 2 },
     "forms-filterpicker--with-custom-values": { "color-contrast": 1 },
     "forms-filterpicker--with-descriptions": { "color-contrast": 2 },
@@ -383,16 +337,12 @@
     "forms-periodpicker--small": { "color-contrast": 1 },
     "forms-periodpicker--validation": { "color-contrast": 2 },
     "forms-periodpicker--with-limited-range": { "color-contrast": 1 },
-    "forms-picker--clearable-themes": { "target-size": 9 },
     "forms-picker--controlled": { "color-contrast": 1 },
-    "forms-picker--controlled-multiple": { "target-size": 1 },
     "forms-picker--different-sizes": { "color-contrast": 3 },
     "forms-picker--dynamic-sections": { "color-contrast": 1 },
-    "forms-picker--is-clearable": { "target-size": 2 },
     "forms-picker--multiple-selection": { "color-contrast": 1 },
     "forms-picker--single-selection": { "color-contrast": 1 },
     "forms-picker--validation": { "color-contrast": 1 },
-    "forms-picker--with-actions": { "target-size": 2 },
     "forms-picker--with-description": { "color-contrast": 1 },
     "forms-picker--with-items-array": { "color-contrast": 1 },
     "forms-picker--with-sections": { "color-contrast": 1 },
@@ -407,8 +357,6 @@
     "forms-radiogroup--tabs-group-sizes": { "aria-allowed-attr": 6 },
     "forms-searchcombobox--validation": { "label": 1 },
     "forms-select--clear": { "color-contrast": 1 },
-    "forms-select--clearable": { "target-size": 1 },
-    "forms-select--clearable-themes": { "target-size": 9 },
     "forms-select--default": { "button-name": 1 },
     "forms-select--loading-state": { "color-contrast": 1 },
     "forms-select--outline-2": { "color-contrast": 1 },
@@ -422,7 +370,6 @@
       "aria-input-field-name": 1,
       "color-contrast": 3
     },
-    "forms-select--with-actions": { "target-size": 2 },
     "forms-select--with-description": {
       "aria-input-field-name": 1,
       "color-contrast": 1
@@ -515,10 +462,7 @@
       "aria-required-children": 1,
       "button-name": 2
     },
-    "navigation-tabs--with-tab-actions": {
-      "aria-required-children": 1,
-      "target-size": 1
-    },
+    "navigation-tabs--with-tab-actions": { "aria-required-children": 1 },
     "other-calendar--periods": { "color-contrast": 2 },
     "other-calendar--week-mode": { "color-contrast": 6 },
     "other-calendar--year-panel": { "color-contrast": 2 },
