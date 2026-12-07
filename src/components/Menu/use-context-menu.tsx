@@ -157,7 +157,8 @@ export function useContextMenu<
   );
   const popoverRef = useRef<HTMLDivElement>(null);
   // The element the menu was opened on when no target is attached: `TableView`
-  // opens one shared, target-less menu from each row's own handler.
+  // opens one shared, target-less menu from each row's own handler. Only the
+  // scroll close below reads it.
   const openedOnRef = useRef<Element | null>(null);
   const setupRef = useRef(false);
 
@@ -252,8 +253,16 @@ export function useContextMenu<
 
       const { x, y } = calculatePosition(event);
       setAnchorPosition({ x, y });
+      // The element the event landed on, or the focused one for an event that
+      // was never dispatched, such as the one a keyboard opening builds.
+      const openedOn =
+        event?.target instanceof Element
+          ? event.target
+          : document.activeElement;
       openedOnRef.current =
-        event?.target instanceof Element ? event.target : null;
+        openedOn instanceof Element && openedOn !== document.body
+          ? openedOn
+          : null;
 
       // Overrides only — `defaultMenuProps` is merged in on render.
       setRuntimeProps(props);
@@ -349,8 +358,8 @@ export function useContextMenu<
 
     const onScroll = (event: Event) => {
       const target = targetRef.current ?? openedOnRef.current;
-      const scrolled =
-        event.target === document ? document.documentElement : event.target;
+      // `document` for a page scroll, which contains every target.
+      const scrolled = event.target;
 
       if (
         target &&
@@ -364,10 +373,11 @@ export function useContextMenu<
       }
     };
 
-    // Listen from the next frame on. The press that opened the menu may have
-    // focused a row that was partly out of view, and the browser reports the
-    // scroll that brought it in on the next frame, before animation frame
-    // callbacks run. That scroll must not close the menu it opened.
+    // Listen from the next frame on. As the menu opens, a list may scroll the
+    // row the press focused into view (`Tree`'s virtualizer does, from a layout
+    // effect). The browser reports that scroll on the next frame, before
+    // animation frame callbacks run, so a listener added in the first callback
+    // misses it. That scroll must not close the menu it opened.
     const frame = requestAnimationFrame(() => {
       window.addEventListener('scroll', onScroll, {
         capture: true,
