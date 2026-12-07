@@ -184,7 +184,7 @@ The menu content and behavior are defined in `defaultMenuProps`, eliminating the
 - **`Trigger`** — useAnchoredMenu: Manual (programmatic); useContextMenu: Right-click (automatic)
 - **`Event Binding`** — useAnchoredMenu: Manual event handling; useContextMenu: Automatic `onContextMenu`
 - **`Use Cases`** — useAnchoredMenu: Dropdown menus, action buttons; useContextMenu: Context menus, right-click actions
-- **`Default Placement`** — Both: `"bottom start"`
+- **`Default Placement`** — useAnchoredMenu: `"bottom start"`; useContextMenu: `"bottom start"` at a right-click, `"top"` 24 px above the finger on a touch long press
 - **`Setup Complexity`** — useAnchoredMenu: Manual open calls; useContextMenu: Minimal (auto-binding)
 
 ## Implementation Notes
