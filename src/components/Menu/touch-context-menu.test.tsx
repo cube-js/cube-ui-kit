@@ -2,7 +2,10 @@ import { act, fireEvent, renderWithRoot, screen, userEvent } from '../../test';
 import { ItemButton } from '../ItemButton/ItemButton';
 
 import { Menu } from './Menu';
-import { TOUCH_CONTEXT_MENU_ATTRIBUTE } from './touch-context-menu';
+import {
+  isTouchContextMenu,
+  TOUCH_CONTEXT_MENU_ATTRIBUTE,
+} from './touch-context-menu';
 import { useContextMenu } from './use-context-menu';
 
 function ContextMenu() {
@@ -113,6 +116,32 @@ describe('a touch long press', () => {
     act(() => vi.advanceTimersByTime(200));
 
     expect(onPress).not.toHaveBeenCalled();
+  });
+
+  /** The menu reads the mark to open clear of the finger. */
+  it('marks its `contextmenu` and the platform’s, and not a right-click’s', () => {
+    vi.useFakeTimers();
+    const events: Event[] = [];
+
+    renderWithRoot(<Row onPress={() => {}} />);
+    const row = screen.getByTestId('Row');
+
+    row.addEventListener('contextmenu', (event) => events.push(event));
+
+    // A right-click.
+    fireEvent.contextMenu(row);
+    // Ours, at 500 ms.
+    fireEvent.pointerDown(row, TOUCH);
+    act(() => vi.advanceTimersByTime(500));
+    fireEvent.pointerUp(row, TOUCH);
+    act(() => vi.advanceTimersByTime(200));
+    // The platform's, earlier, as Android fires it.
+    fireEvent.pointerDown(row, TOUCH);
+    act(() => vi.advanceTimersByTime(400));
+    fireEvent.contextMenu(row);
+    fireEvent.pointerUp(row, TOUCH);
+
+    expect(events.map(isTouchContextMenu)).toEqual([false, true, true]);
   });
 
   /**
