@@ -257,6 +257,31 @@ describe('useContextMenu on scroll', () => {
     expect(screen.getByRole('menu')).toBe(menu);
   });
 
+  it('keeps the menu open when a text field inside the target scrolls', async () => {
+    function FieldPage() {
+      const { targetRef, rendered } = useContextMenu<HTMLDivElement>(LongMenu);
+
+      return (
+        <div ref={targetRef} data-qa="ContextTarget" style={{ height: 200 }}>
+          {rendered}
+          <textarea
+            data-qa="Field"
+            rows={2}
+            defaultValue={'A line\n'.repeat(20)}
+          />
+        </div>
+      );
+    }
+
+    renderWithRoot(<FieldPage />);
+    const menu = await openMenu();
+
+    // As a text field does to keep its caret in view.
+    await scroll(screen.getByTestId('Field'), 40);
+
+    expect(screen.getByRole('menu')).toBe(menu);
+  });
+
   it('opens on a row that is only partly in view and keeps it open', async () => {
     const onOpenState = vi.fn();
 
@@ -284,20 +309,26 @@ describe('useContextMenu on scroll', () => {
     }
 
     renderWithRoot(<Rows />);
+    const list = screen.getByTestId('List');
     const row = screen.getByTestId('Row');
     const rect = row.getBoundingClientRect();
+    const reported = new Promise<void>((resolve) => {
+      list.addEventListener('scroll', () => resolve(), { once: true });
+    });
 
+    // `userEvent` focuses the row with `focus()`, which scrolls it into view as
+    // the menu opens, the way a list scrolls the row it focused.
     await userEvent.pointer({
       keys: '[MouseRight]',
       target: row,
       coords: { clientX: rect.left + 20, clientY: rect.top + 10 },
     });
     const menu = await screen.findByRole('menu');
-    // Long enough for the scroll that focusing the row caused to be reported.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
 
-    // The browser scrolled the focused row into view.
-    expect(screen.getByTestId('List').scrollTop).toBeGreaterThan(0);
+    await act(() => reported);
+    await nextFrame();
+
+    expect(list.scrollTop).toBeGreaterThan(0);
     expect(screen.getByRole('menu')).toBe(menu);
     expect(onOpenState.mock.calls.map(([value]) => value)).toEqual([
       false,
