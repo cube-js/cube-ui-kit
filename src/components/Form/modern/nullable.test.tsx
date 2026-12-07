@@ -172,6 +172,31 @@ describe('nullable modern field models', () => {
     expect(onSubmit).toHaveBeenLastCalledWith(defaults, expect.anything());
   });
 
+  it.each([null, 3])(
+    "hands a form-bound Slider's onChange a number, from %s",
+    async (initial) => {
+      const onChange = vi.fn();
+      const form = createFormController<{ slider: number | null }>({
+        defaultValues: { slider: initial },
+      });
+      const view = renderWithRoot(
+        <Form form={form}>
+          <Slider
+            field={form.field('slider')}
+            label="Slider"
+            onChange={onChange}
+          />
+        </Form>,
+      );
+
+      await userEvent.type(view.getByRole('slider'), '{ArrowRight}');
+
+      const next = (initial ?? 0) + 1;
+      expect(onChange).toHaveBeenLastCalledWith(next);
+      expect(form.getValues()).toEqual({ slider: next });
+    },
+  );
+
   it('keeps Slider and RangeSlider controlled through null, a value and reset', async () => {
     const form = createFormController<{
       slider: number | null;

@@ -47,11 +47,13 @@ function Slider(props: CubeSliderProps, ref: FocusableRef<HTMLDivElement>) {
     // `SliderBase` shows it as a controlled empty value.
     value: value != null ? [value] : value,
     defaultValue: defaultValue != null ? [defaultValue] : undefined,
-    onChange: (v: number[]): void => {
-      onChange?.(v[0]);
+    // React Stately reports a number when its value is one, as a form's
+    // binding passes it, and an array otherwise.
+    onChange: (v: number[] | number): void => {
+      onChange?.(Array.isArray(v) ? v[0] : v);
     },
-    onChangeEnd: (v: number[]): void => {
-      onChangeEnd?.(v[0]);
+    onChangeEnd: (v: number[] | number): void => {
+      onChangeEnd?.(Array.isArray(v) ? v[0] : v);
     },
     getValueLabel: getValueLabel ? ([v]) => getValueLabel(v) : undefined,
   };

@@ -49,7 +49,7 @@ Pass `isValid` or `isInvalid` to tint the track fill and the thumb.
 
 ## Properties
 
-- **`value`** `number` — The current value in controlled mode
+- **`value`** `number | null` — The current value in controlled mode. `null` keeps it controlled with no value: the thumb sits at `minValue`, as does each thumb of a `RangeSlider`
 - **`defaultValue`** `number` — The default value in uncontrolled mode
 - **`minValue`** `number` (default: `0`) — The minimum allowed value
 - **`maxValue`** `number` (default: `100`) — The maximum allowed value
