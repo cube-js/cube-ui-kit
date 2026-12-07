@@ -14,7 +14,11 @@ import { extractStyles } from '../../utils/styles';
 import { getLongestRows, rangeWithRows } from '../../utils/virtual-width';
 
 import { TreeElement, TreeScrollContainer, TreeSizer } from './styled';
-import { buildTreeIndex, getTreeNodeText, isTreeLeaf } from './tree-index';
+import {
+  buildTreeIndex,
+  getTreeNodeText,
+  hasExpandableNode,
+} from './tree-index';
 import { TreeNode } from './TreeNode';
 import { useCheckboxTree } from './use-checkbox-tree';
 import { useLoadData } from './use-load-data';
@@ -141,6 +145,7 @@ function TreeBase(props: CubeTreeProps, ref: ForwardedRef<HTMLDivElement>) {
     _activeKey: activeKey,
     _selectedKey: outsideSelectedKey,
     _onRowAction: onRowAction,
+    _hasToggles: outsideHasToggles,
     ...otherProps
   } = props;
 
@@ -152,13 +157,7 @@ function TreeBase(props: CubeTreeProps, ref: ForwardedRef<HTMLDivElement>) {
   const treeIndex = useMemo(() => buildTreeIndex(treeData), [treeData]);
   const nodesByKey = treeIndex.byKey;
   const parentOf = treeIndex.parentOf;
-  let hasToggles = false;
-  for (const node of nodesByKey.values()) {
-    if (!isTreeLeaf(node)) {
-      hasToggles = true;
-      break;
-    }
-  }
+  const hasToggles = outsideHasToggles ?? hasExpandableNode(treeIndex);
 
   const disabledKeys = useMemo(
     () => collectDisabledKeys(treeData, isDisabled),

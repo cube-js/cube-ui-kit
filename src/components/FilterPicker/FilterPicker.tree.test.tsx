@@ -75,6 +75,31 @@ describe('<FilterPicker treeData />', () => {
     await waitFor(() => expect(search()).toHaveFocus());
   };
 
+  // A search that leaves only rows that can't expand must not drop their
+  // chevron slot: the rows would shift sideways while the user types.
+  it('keeps the chevron slot while a search leaves only leaves', async () => {
+    const { getByRole } = renderWithRoot(
+      <FilterPicker label="Groups" treeData={GROUPS} />,
+    );
+
+    await open(getByRole);
+    await user.type(search(), 'Contractors');
+
+    await waitFor(() => expect(row('engineering')).toBeNull());
+    // The checkbox stays in the prefix, after the chevron slot. With no slot
+    // it would move into the icon slot, where a chevron sits.
+    expect(
+      row('contractors')!.querySelector(
+        '[data-element="Icon"] [type="checkbox"]',
+      ),
+    ).toBeNull();
+    expect(
+      row('contractors')!.querySelector(
+        '[data-element="Prefix"] [type="checkbox"]',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('leaves the search unfocused when a touch opens the popover', async () => {
     const { getByRole } = renderWithRoot(
       <FilterPicker label="Groups" treeData={GROUPS} />,

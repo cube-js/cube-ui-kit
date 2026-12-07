@@ -31,6 +31,7 @@ import { Tree } from '../Tree/Tree';
 import {
   buildTreeIndex,
   getTreeNodeText,
+  hasExpandableNode,
   isTreeLeaf,
 } from '../Tree/tree-index';
 
@@ -562,6 +563,7 @@ export function FilterTree(props: FilterTreeProps) {
             qa="FilterTree"
             ariaLabel={ariaLabel}
             treeData={filtered.nodes}
+            _hasToggles={hasExpandableNode(index)}
             size={size}
             isCheckable={!isSingle}
             isDisabled={isDisabled}

@@ -320,6 +320,14 @@ export interface CubeTreeProps extends ComponentBaseProps, OuterStyleProps {
   _selectedKey?: string | null;
 
   /**
+   * Whether rows keep a chevron slot, in place of working it out from
+   * `treeData`. FilterPicker passes it from its whole tree, so the rows
+   * don't shift while a search narrows the tree to rows that can't expand.
+   * @internal
+   */
+  _hasToggles?: boolean;
+
+  /**
    * Called when a row is pressed or Enter is pressed on it, in place of
    * row selection. Used by FilterPicker to toggle the row's checkbox, or to
    * pick or expand the row in its single tree mode.
