@@ -182,6 +182,9 @@
     "actions": "Hành động",
     "ariaLabel": "Cây"
   },
+  "itemButton": {
+    "actions": "Hành động"
+  },
   "banner": {
     "hideBanner": "Ẩn biểu ngữ"
   },

@@ -1,5 +1,9 @@
 import { Key } from '@react-types/shared';
-import { createRef, useState } from 'react';
+import {
+  createRef,
+  KeyboardEvent as ReactKeyboardEvent,
+  useState,
+} from 'react';
 
 import { EventBusProvider } from '../../providers/EventBusProvider';
 import {
@@ -16,9 +20,9 @@ import { Button } from '../Button/Button';
 import { CommandMenu } from '../CommandMenu/CommandMenu';
 import { ItemButton } from '../ItemButton/ItemButton';
 
-import { Menu } from './Menu';
+import { CubeMenuProps, Menu } from './Menu';
 import { MenuTrigger } from './MenuTrigger';
-import { useContextMenu } from './use-context-menu';
+import { useContextMenu, UseContextMenuReturn } from './use-context-menu';
 
 vi.mock('../../hooks/use-warn');
 
@@ -1322,5 +1326,383 @@ describe('useContextMenu with several targets', () => {
 
     await expectNoMenu();
     expect(onPress).toHaveBeenCalledWith('2');
+  });
+});
+
+describe('useContextMenu: a menu per item, menu keys and the browser’s menu', () => {
+  type ItemMenuProps = CubeMenuProps<object>;
+
+  const DEFAULT_MENU: ItemMenuProps = {
+    'aria-label': 'Actions',
+    children: <Menu.Item key="default">Default</Menu.Item>,
+  };
+
+  /** One menu per `[data-item]`, and none elsewhere. */
+  function itemMenu(target: Element): ItemMenuProps | null {
+    const item = target.closest('[data-item]')?.getAttribute('data-item');
+
+    return item
+      ? {
+          'aria-label': 'Actions',
+          children: <Menu.Item key={item}>{`Open ${item}`}</Menu.Item>,
+        }
+      : null;
+  }
+
+  let openMenu: UseContextMenuReturn<HTMLDivElement, ItemMenuProps>['open'];
+
+  function List({
+    getMenuProps,
+    onKeyDown,
+  }: {
+    getMenuProps?: (target: Element) => ItemMenuProps | null;
+    onKeyDown?: (event: ReactKeyboardEvent) => void;
+  }) {
+    const { targetRef, rendered, open } = useContextMenu<
+      HTMLDivElement,
+      ItemMenuProps
+    >(Menu, undefined, DEFAULT_MENU, getMenuProps ? { getMenuProps } : {});
+
+    openMenu = open;
+
+    return (
+      <>
+        <div ref={targetRef} data-qa="List" onKeyDown={onKeyDown}>
+          <button data-qa="ItemA" data-item="a">
+            Item A
+          </button>
+          <button data-qa="ItemB" data-item="b">
+            Item B
+          </button>
+          <span data-qa="Plain">Plain text</span>
+          <a href="#docs" data-qa="Link">
+            Docs
+          </a>
+          <input data-qa="Field" aria-label="Field" />
+          <input type="checkbox" data-qa="Check" aria-label="Check" />
+          {/* React Aria stops a key's propagation once it has an `onKeyDown`. */}
+          <Button qa="AriaButton" onKeyDown={() => {}}>
+            Aria button
+          </Button>
+        </div>
+        {/* Outside the target: it needs no particular place. */}
+        {rendered}
+      </>
+    );
+  }
+
+  /** A right-click on `element`; whether the browser's menu would show. */
+  function rightClick(element: Element) {
+    let isBrowserMenu = true;
+
+    act(() => {
+      fireEvent.pointerDown(element, { button: 2, pointerType: 'mouse' });
+      isBrowserMenu = fireEvent.contextMenu(element, {
+        button: 2,
+        clientX: 20,
+        clientY: 20,
+      });
+    });
+
+    return isBrowserMenu;
+  }
+
+  afterEach(() => {
+    document.getSelection()?.removeAllRanges();
+    // A key's echo guard outlives its release by up to 100 ms, into the next
+    // test, where it would swallow a `contextmenu` that test means to see. A
+    // pointer press ends it.
+    fireEvent.pointerDown(document.body, { pointerType: 'mouse' });
+  });
+
+  it('opens the menu of the item a right-click lands on, and moves it to another item', async () => {
+    renderWithRoot(<List getMenuProps={itemMenu} />);
+
+    expect(rightClick(screen.getByTestId('ItemA'))).toBe(false);
+    expect(await screen.findByRole('menu')).toHaveTextContent('Open a');
+
+    expect(rightClick(screen.getByTestId('ItemB'))).toBe(false);
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toHaveTextContent('Open b');
+    });
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+  });
+
+  it('leaves the browser’s menu where getMenuProps gives none, and closes an open one', async () => {
+    renderWithRoot(<List getMenuProps={itemMenu} />);
+
+    rightClick(screen.getByTestId('ItemA'));
+    await screen.findByRole('menu');
+
+    expect(rightClick(screen.getByTestId('Plain'))).toBe(true);
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+  });
+
+  it('leaves links, text fields and selected text to the browser', () => {
+    renderWithRoot(<List />);
+
+    expect(rightClick(screen.getByTestId('Link'))).toBe(true);
+    expect(rightClick(screen.getByTestId('Field'))).toBe(true);
+
+    document.getSelection()!.selectAllChildren(screen.getByTestId('Plain'));
+
+    expect(rightClick(screen.getByTestId('Plain'))).toBe(true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('reads the selection as it was when the press began, before a context click selects a word', async () => {
+    renderWithRoot(<List />);
+
+    const plain = screen.getByTestId('Plain');
+    let isBrowserMenu = true;
+
+    act(() => {
+      fireEvent.pointerDown(plain, { button: 2, pointerType: 'mouse' });
+      // What macOS does between the press and its `contextmenu`.
+      document.getSelection()!.selectAllChildren(plain);
+      isBrowserMenu = fireEvent.contextMenu(plain, { button: 2 });
+    });
+
+    expect(isBrowserMenu).toBe(false);
+    expect(await screen.findByRole('menu')).toHaveTextContent('Default');
+  });
+
+  it('opens on Shift+F10 and the Menu key, anchored to the focused element', async () => {
+    renderWithRoot(<List />);
+
+    act(() => screen.getByTestId('ItemA').focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+
+    expect(await screen.findByRole('menu')).toHaveTextContent('Default');
+    // An element anchor: no invisible point in `body`.
+    expect(findAnchor()).toBeNull();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    act(() => screen.getByTestId('ItemB').focus());
+    await userEvent.keyboard('{ContextMenu}');
+
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+  });
+
+  it('asks getMenuProps for the focused element’s menu on a key', async () => {
+    renderWithRoot(<List getMenuProps={itemMenu} />);
+
+    act(() => screen.getByTestId('ItemB').focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+
+    expect(await screen.findByRole('menu')).toHaveTextContent('Open b');
+  });
+
+  it('leaves a key that something inside the target already handled', async () => {
+    renderWithRoot(
+      <List
+        onKeyDown={(event) => event.key === 'F10' && event.preventDefault()}
+      />,
+    );
+
+    act(() => screen.getByTestId('ItemA').focus());
+    // Held while the echo arrives: the guard's time limit starts at the release.
+    await userEvent.keyboard('{Shift>}{F10>}');
+    // The hook decides after the page's handlers: give it that turn.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+    // The component opened a menu of its own: the browser's `contextmenu` for
+    // the key opens neither the target's menu nor the browser's over it.
+    let isBrowserMenu = true;
+
+    act(() => {
+      isBrowserMenu = fireEvent.contextMenu(screen.getByTestId('ItemA'), {
+        button: 0,
+      });
+    });
+    await userEvent.keyboard('{/F10}{/Shift}');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(isBrowserMenu).toBe(false);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('opens on a key from a control that stops its propagation, as React Aria’s onKeyDown does', async () => {
+    renderWithRoot(<List />);
+
+    act(() => screen.getByTestId('AriaButton').focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+
+    expect(await screen.findByRole('menu')).toHaveTextContent('Default');
+  });
+
+  it('opens on a checkbox: only fields you type into keep the browser’s menu', async () => {
+    renderWithRoot(<List />);
+
+    expect(rightClick(screen.getByTestId('Check'))).toBe(false);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+  });
+
+  it('clears the word a context click selected, so the next right-click opens the menu too', async () => {
+    renderWithRoot(<List />);
+
+    const plain = screen.getByTestId('Plain');
+
+    /** A macOS context click: the word is selected before `contextmenu`. */
+    function macRightClick() {
+      let isBrowserMenu = true;
+
+      act(() => {
+        fireEvent.pointerDown(plain, { button: 2, pointerType: 'mouse' });
+        document.getSelection()!.selectAllChildren(plain);
+        isBrowserMenu = fireEvent.contextMenu(plain, { button: 2 });
+      });
+
+      return isBrowserMenu;
+    }
+
+    expect(macRightClick()).toBe(false);
+    await screen.findByRole('menu');
+    expect(document.getSelection()!.isCollapsed).toBe(true);
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    expect(macRightClick()).toBe(false);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+  });
+
+  it('swallows only the key’s own contextmenu, then leaves the browser’s menu alone', async () => {
+    renderWithRoot(<List getMenuProps={itemMenu} />);
+
+    act(() => screen.getByTestId('ItemA').focus());
+    // Held while the echo arrives: the guard's time limit starts at the release.
+    await userEvent.keyboard('{Shift>}{F10>}');
+    await screen.findByRole('menu');
+
+    let echo = true;
+    let later = true;
+
+    act(() => {
+      echo = fireEvent.contextMenu(screen.getByTestId('Plain'), { button: 0 });
+      later = fireEvent.contextMenu(document.body, { button: 0 });
+    });
+    await userEvent.keyboard('{/F10}{/Shift}');
+
+    expect(echo).toBe(false);
+    expect(later).toBe(true);
+  });
+
+  it('swallows the contextmenu the browser sends for the key that opened the menu', async () => {
+    renderWithRoot(<List getMenuProps={itemMenu} />);
+
+    act(() => screen.getByTestId('ItemA').focus());
+    // Held while the echo arrives: the guard's time limit starts at the release.
+    await userEvent.keyboard('{Shift>}{F10>}');
+    await screen.findByRole('menu');
+
+    let isBrowserMenu = true;
+
+    act(() => {
+      // A key's `contextmenu` reports no button, and lands where focus is.
+      isBrowserMenu = fireEvent.contextMenu(screen.getByTestId('ItemB'), {
+        button: 0,
+      });
+    });
+    await userEvent.keyboard('{/F10}{/Shift}');
+
+    expect(isBrowserMenu).toBe(false);
+    // Not moved to item B either.
+    expect(screen.getByRole('menu')).toHaveTextContent('Open a');
+  });
+
+  // A Ctrl+click on Windows (or a tap) records a press that no `contextmenu`
+  // follows. The one a browser sends for a later menu key must not read it.
+  it('reads the selection, not an earlier press, for a key’s contextmenu', async () => {
+    renderWithRoot(<List getMenuProps={itemMenu} />);
+
+    const item = screen.getByTestId('ItemA');
+
+    act(() => {
+      fireEvent.pointerDown(item, {
+        button: 0,
+        ctrlKey: true,
+        pointerType: 'mouse',
+      });
+      item.focus();
+      document.getSelection()!.selectAllChildren(item);
+    });
+    // Declined: the selection keeps the browser's menu.
+    await userEvent.keyboard('{ContextMenu}');
+
+    let isBrowserMenu = false;
+
+    act(() => {
+      isBrowserMenu = fireEvent.contextMenu(item, { button: 0 });
+    });
+
+    expect(isBrowserMenu).toBe(true);
+    expect(document.getSelection()!.isCollapsed).toBe(false);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('passes a key an inner target has no menu for to the target around it, as a right-click', async () => {
+    function Nested() {
+      const outer = useContextMenu<HTMLDivElement, ItemMenuProps>(
+        Menu,
+        undefined,
+        DEFAULT_MENU,
+      );
+      const inner = useContextMenu<HTMLDivElement, ItemMenuProps>(
+        Menu,
+        undefined,
+        DEFAULT_MENU,
+        { getMenuProps: () => null },
+      );
+
+      return (
+        <>
+          <div ref={outer.targetRef}>
+            <div ref={inner.targetRef}>
+              <button data-qa="Inner">Inner</button>
+            </div>
+          </div>
+          {outer.rendered}
+          {inner.rendered}
+        </>
+      );
+    }
+
+    renderWithRoot(<Nested />);
+
+    act(() => screen.getByTestId('Inner').focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    expect(await screen.findByRole('menu')).toHaveTextContent('Default');
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    expect(rightClick(screen.getByTestId('Inner'))).toBe(false);
+    expect(await screen.findByRole('menu')).toHaveTextContent('Default');
+  });
+
+  it('anchors to an element passed to open(), and leaves the target’s position alone', async () => {
+    renderWithRoot(<List />);
+
+    const list = screen.getByTestId('List');
+
+    act(() => openMenu(undefined, undefined, screen.getByTestId('ItemB')));
+
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+    expect(findAnchor()).toBeNull();
+
+    act(() => openMenu(undefined, undefined, undefined));
+
+    expect(list.style.position).toBe('');
   });
 });

@@ -1,22 +1,42 @@
 import { FocusableRef, PressEvent } from '@react-types/shared';
 import { Styles, tasty } from '@tenphi/tasty';
-import { forwardRef, HTMLAttributes, ReactNode, useMemo, useRef } from 'react';
+import {
+  forwardRef,
+  HTMLAttributes,
+  KeyboardEvent,
+  ReactNode,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { CubeUseActionProps, useAction } from '../../hooks/use-action';
 import { mergeRefs } from '../../hooks/use-combined-refs';
 import { useEvent } from '../../hooks/use-event';
 import { useDismissParentPopover } from '../../hooks/use-popover-sync';
+import { useI18n } from '../../i18n/use-i18n';
+import { MoreIcon } from '../../icons/MoreIcon';
 import { mergeProps } from '../../utils/merge-props';
 import { CubeItemProps, Item, ItemGridActionsProps } from '../Item/Item';
 import { CubeItemActionProps, ItemAction } from '../ItemAction/ItemAction';
-import { ItemActionsWrapper } from '../ItemActionsWrapper/ItemActionsWrapper';
+import {
+  ItemActionsWrapper,
+  ItemActionsWrapperProps,
+} from '../ItemActionsWrapper/ItemActionsWrapper';
 import { ItemBadge } from '../ItemBadge/ItemBadge';
+import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
+import { CONTEXT_MENU_TARGET_ATTRIBUTE } from '../Menu/context-menu-target';
+import { CubeMenuProps, Menu } from '../Menu/Menu';
+import { CubeMenuTriggerProps, MenuTrigger } from '../Menu/MenuTrigger';
+import { useContextMenu } from '../Menu/use-context-menu';
+import { isMenuEmpty } from '../TableBase/row-menu';
 
 export interface CubeItemButtonProps
   // The actions run is a sibling of the button: see `ItemGridActionsProps`.
   extends
     Omit<CubeItemProps, 'size' | 'hiddenActionsSpace' | ItemGridActionsProps>,
-    Omit<CubeUseActionProps, keyof CubeItemProps | 'as'> {
+    // `contextMenu` is ours, not the obsolete DOM attribute of that name.
+    Omit<CubeUseActionProps, keyof CubeItemProps | 'as' | 'contextMenu'> {
   /**
    * The row's trailing controls, rendered beside the button rather than inside
    * it. Pass `null` to keep an empty run — the row reserves no space for it, and
@@ -37,9 +57,43 @@ export interface CubeItemButtonProps
   wrapperStyles?: Styles;
   /**
    * Extra props spread on the actions run's container, e.g. event handlers.
-   * Only meaningful together with `actions`.
+   * Only meaningful together with `actions` or `menu`.
    */
   actionsProps?: HTMLAttributes<HTMLDivElement>;
+  /**
+   * The row's menu items (`Menu.Item`, `Menu.Section`). `contextMenu` says how
+   * they are reached: a `⋮` action after the other `actions`, a right-click,
+   * touch long press or Shift+F10 on the row, or both. A menu with no items
+   * shows nothing: give `menu` from the first render, even empty, when its
+   * items arrive later, so the row keeps its button and the focus on it.
+   */
+  menu?: ReactNode;
+  /** Props for the row's `Menu`, such as `onAction`. */
+  menuProps?: Partial<CubeMenuProps<object>>;
+  /**
+   * Props for the `⋮` action, such as its `icon`, `aria-label` or `styles`.
+   * Its `aria-label` names the menu too, opened either way.
+   */
+  menuTriggerProps?: Partial<CubeItemActionProps>;
+  /**
+   * How `menu` is reached, as on `Tabs`:
+   * - `false`: the `⋮` action only.
+   * - `true`: the `⋮` action, and a right-click, touch long press or Shift+F10
+   *   on the row.
+   * - `'context-only'`: the right-click, touch long press and Shift+F10 only.
+   *
+   * Set it from the start rather than later: the row's markup changes when it
+   * first gets a context menu.
+   * @default false
+   */
+  contextMenu?: boolean | 'context-only';
+  /**
+   * Where the menu opens from the `⋮` action and from the keyboard. Beside
+   * the row by default, so it doesn't cover the rows under it. A right-click
+   * or a long press opens it at the pointer.
+   * @default "right top"
+   */
+  menuPlacement?: CubeMenuTriggerProps['placement'];
 }
 
 const StyledItem = tasty(Item, {
@@ -57,6 +111,42 @@ const StyledItem = tasty(Item, {
     },
   },
 });
+
+interface ContextMenuActionsWrapperProps extends ItemActionsWrapperProps {
+  /** The menu's props, its items as `children`. */
+  menuProps: Partial<CubeMenuProps<object>>;
+  placement: CubeMenuTriggerProps['placement'];
+  /** Whether the row answers to a right-click, long press and Shift+F10 now. */
+  isEnabled: boolean;
+}
+
+/**
+ * The actions wrapper of a row with a context menu: the wrapper is the menu's
+ * target, so a right-click, long press or menu key anywhere on the row opens
+ * it. A separate component so that only such rows pay for the hook.
+ */
+function ContextMenuActionsWrapper(props: ContextMenuActionsWrapperProps) {
+  const { menuProps, placement, isEnabled, children, ...wrapperProps } = props;
+  const contextMenu = useContextMenu<HTMLDivElement, CubeMenuProps<object>>(
+    Menu,
+    { placement },
+    menuProps as CubeMenuProps<object>,
+  );
+
+  return (
+    <ItemActionsWrapper
+      {...wrapperProps}
+      ref={isEnabled ? contextMenu.targetRef : undefined}
+    >
+      {(state) => (
+        <>
+          {children(state)}
+          {contextMenu.rendered}
+        </>
+      )}
+    </ItemActionsWrapper>
+  );
+}
 
 const ItemButton = forwardRef(function ItemButton(
   allProps: CubeItemButtonProps,
@@ -89,10 +179,16 @@ const ItemButton = forwardRef(function ItemButton(
     disableActionsFocus = false,
     isDisabled,
     isLoading = false,
+    menu,
+    menuProps,
+    menuTriggerProps,
+    contextMenu = false,
+    menuPlacement = 'right top',
     ...rest
   } = allProps as CubeItemButtonProps & {
     as?: 'a' | 'button' | 'div' | 'span';
   };
+  const { t } = useI18n();
 
   // Loading state makes the component disabled (same logic as Item)
   const finalIsDisabled =
@@ -142,6 +238,68 @@ const ItemButton = forwardRef(function ItemButton(
     [actionProps.ref],
   );
 
+  // ---- Menu ----------------------------------------------------------------
+
+  const hasMenu = !isMenuEmpty(menu);
+  const hasMenuAction = hasMenu && contextMenu !== 'context-only';
+  const isContextMenuEnabled =
+    hasMenu && contextMenu !== false && !finalIsDisabled;
+  // Controlled, so Shift+F10 on the row can open the `⋮` menu. Closed when the
+  // `⋮` goes away, so it doesn't open by itself when the `⋮` comes back.
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+  if (isMenuOpen && !hasMenuAction) {
+    setIsMenuOpen(false);
+  }
+
+  // Once a row has a context menu it keeps the wrapper that binds it, for the
+  // same reason it keeps its actions wrapper (below): swapping it would
+  // remount the button. State set during render, not a ref, so the compiler
+  // can read it.
+  const [hasHadContextMenu, setHasHadContextMenu] = useState(
+    contextMenu !== false,
+  );
+
+  if (contextMenu !== false && !hasHadContextMenu) {
+    setHasHadContextMenu(true);
+  }
+
+  const menuAction = hasMenuAction ? (
+    <MenuTrigger
+      isOpen={isMenuOpen}
+      placement={menuPlacement}
+      onOpenChange={setIsMenuOpen}
+    >
+      <ItemAction
+        icon={<MoreIcon />}
+        aria-label={t('itemButton.actions', 'Actions')}
+        {...menuTriggerProps}
+      />
+      <Menu {...menuProps}>{menu}</Menu>
+    </MenuTrigger>
+  ) : null;
+
+  const allActions = menuAction ? (
+    <>
+      {actions}
+      {menuAction}
+    </>
+  ) : (
+    actions
+  );
+
+  // Shift+F10 and the Menu key open the `⋮` menu when the row has one. Without
+  // it the context menu's target takes the key and opens it beside the row.
+  const onMenuKeyDown =
+    hasMenuAction && !finalIsDisabled && !menuTriggerProps?.isDisabled
+      ? (event: KeyboardEvent) => {
+          if (!isMenuKey(event)) return;
+
+          takeMenuKey(event);
+          setIsMenuOpen(true);
+        }
+      : undefined;
+
   // Once a row has had actions it keeps the wrapper, even after they go away.
   // Adding or removing a DOM level around the button remounts it — losing focus,
   // any running transition, and the element every ref in the tree is holding —
@@ -153,14 +311,17 @@ const ItemButton = forwardRef(function ItemButton(
   // `null` is how a caller asks for the run up front — "there is a run here, it
   // just has nothing in it right now" — so a row that knows its actions are
   // coming never has to remount to receive them. Only `undefined` means the row
-  // has no run at all.
-  const hasHadActions = useRef(false);
+  // has no run at all. `menu` reserves it the same way, even before it has
+  // items, and a context menu needs the wrapper too: it is the target.
+  // State set during render, so React re-renders before it commits and the
+  // first commit with actions already has the wrapper.
+  const needsWrapper =
+    allActions !== undefined || menu !== undefined || hasHadContextMenu;
+  const [withWrapper, setWithWrapper] = useState(needsWrapper);
 
-  if (actions !== undefined) {
-    hasHadActions.current = true;
+  if (needsWrapper && !withWrapper) {
+    setWithWrapper(true);
   }
-
-  const withWrapper = hasHadActions.current;
 
   // `isSelected` on a button is a toggle state, so it reads as `aria-pressed`,
   // as `Button` does. Skipped on a link (`to`), for a call site's own `role` (a
@@ -193,11 +354,22 @@ const ItemButton = forwardRef(function ItemButton(
       showActions={showActions}
       skipActionsWidthTransition={skipActionsWidthTransition}
       hiddenActionsSpace={isActionsSpacePreserved ? 'preserve' : undefined}
-      actions={actions ? true : undefined}
-      {...(mergeProps(rest, actionProps) as any)}
+      actions={allActions ? true : undefined}
+      {...(mergeProps(
+        rest,
+        actionProps,
+        onMenuKeyDown ? { onKeyDown: onMenuKeyDown } : undefined,
+      ) as any)}
       aria-pressed={ariaPressed}
       ref={combinedRef}
       data-popover-dismiss=""
+      // A link row is the item its context menu belongs to: marked, it opens
+      // the menu rather than keeping the browser's link menu
+      // (`isNativeMenuTarget`).
+      {...{
+        [CONTEXT_MENU_TARGET_ATTRIBUTE]:
+          isContextMenuEnabled && actionProps.as === 'a' ? '' : undefined,
+      }}
       htmlType={actionProps.type}
       type={type}
       theme={theme}
@@ -208,24 +380,44 @@ const ItemButton = forwardRef(function ItemButton(
   );
 
   if (withWrapper) {
-    return (
-      <ItemActionsWrapper
-        type={type}
-        theme={theme}
-        size={size as CubeItemProps['size']}
-        mods={mods}
-        styles={wrapperStyles}
-        actions={actions}
-        actionsProps={actionsProps}
-        autoHideActions={autoHideActions}
-        preserveActionsSpace={isActionsSpacePreserved}
-        disableActionsFocus={disableActionsFocus}
-        isDisabled={finalIsDisabled}
-      >
-        {({ showActions, skipActionsWidthTransition }) =>
-          renderButton(showActions, skipActionsWidthTransition)
-        }
-      </ItemActionsWrapper>
+    const wrapperProps = {
+      type,
+      theme,
+      size: size as CubeItemProps['size'],
+      mods,
+      styles: wrapperStyles,
+      actions: allActions,
+      actionsProps,
+      autoHideActions,
+      preserveActionsSpace: isActionsSpacePreserved,
+      disableActionsFocus,
+      isDisabled: finalIsDisabled,
+      children: ({
+        showActions,
+        skipActionsWidthTransition,
+      }: {
+        showActions: boolean;
+        skipActionsWidthTransition: boolean;
+      }) => renderButton(showActions, skipActionsWidthTransition),
+    };
+
+    return hasHadContextMenu ? (
+      <ContextMenuActionsWrapper
+        {...wrapperProps}
+        // Named like the `⋮`, which names the other menu: this one has no
+        // trigger to take a name from.
+        menuProps={{
+          'aria-label':
+            menuTriggerProps?.['aria-label'] ??
+            t('itemButton.actions', 'Actions'),
+          ...menuProps,
+          children: menu,
+        }}
+        placement={menuPlacement}
+        isEnabled={isContextMenuEnabled}
+      />
+    ) : (
+      <ItemActionsWrapper {...wrapperProps} />
     );
   }
 

@@ -182,6 +182,9 @@
     "actions": "Handlinger",
     "ariaLabel": "Tre"
   },
+  "itemButton": {
+    "actions": "Handlinger"
+  },
   "banner": {
     "hideBanner": "Skjul banner"
   },

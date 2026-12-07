@@ -86,7 +86,7 @@
       "react-hooks/exhaustive-deps": 1
     },
     "src/components/Menu/use-context-menu.tsx": {
-      "react-hooks/exhaustive-deps": 2
+      "react-hooks/exhaustive-deps": 1
     },
     "src/components/Modal/Overlay.tsx": { "react-hooks/refs": 2 },
     "src/components/Notifications/Notification.tsx": {
@@ -180,7 +180,7 @@
     "src/providers/Provider.tsx": { "react-hooks/refs": 1 }
   },
   "totals": {
-    "react-hooks/exhaustive-deps": 56,
+    "react-hooks/exhaustive-deps": 55,
     "react-hooks/immutability": 26,
     "react-hooks/incompatible-library": 3,
     "react-hooks/preserve-manual-memoization": 9,

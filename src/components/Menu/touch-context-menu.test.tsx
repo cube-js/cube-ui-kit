@@ -1,11 +1,9 @@
 import { act, fireEvent, renderWithRoot, screen, userEvent } from '../../test';
 import { ItemButton } from '../ItemButton/ItemButton';
 
+import { CONTEXT_MENU_TARGET_ATTRIBUTE } from './context-menu-target';
 import { Menu } from './Menu';
-import {
-  isTouchContextMenu,
-  TOUCH_CONTEXT_MENU_ATTRIBUTE,
-} from './touch-context-menu';
+import { isTouchContextMenu } from './touch-context-menu';
 import { useContextMenu } from './use-context-menu';
 
 function ContextMenu() {
@@ -49,12 +47,104 @@ it('turns iOS’s callout off on the elements a long press opens a menu on', () 
   const rule = rules.find(
     (candidate) =>
       candidate instanceof CSSStyleRule &&
-      candidate.selectorText === `[${TOUCH_CONTEXT_MENU_ATTRIBUTE}]`,
+      candidate.selectorText === `[${CONTEXT_MENU_TARGET_ATTRIBUTE}]`,
   );
 
   // jsdom's CSSOM drops `-webkit-touch-callout` as unknown and keeps the rule,
   // so the selector is what this can check.
   expect(rule).toBeDefined();
+});
+
+it('gives a link inside a target its callout back, unless it is a target itself', () => {
+  renderWithRoot(<div />);
+
+  const selectors = Array.from(document.styleSheets)
+    .flatMap((sheet) => Array.from(sheet.cssRules))
+    .filter((rule) => rule instanceof CSSStyleRule)
+    .map((rule) => (rule as CSSStyleRule).selectorText);
+
+  expect(selectors).toContain(
+    `[${CONTEXT_MENU_TARGET_ATTRIBUTE}] a[href]:not([${CONTEXT_MENU_TARGET_ATTRIBUTE}])`,
+  );
+});
+
+describe('a touch long press on what the browser owns', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const TOUCH = {
+    pointerType: 'touch',
+    pointerId: 2,
+    isPrimary: true,
+    button: 0,
+    width: 10,
+    height: 10,
+    pressure: 0.5,
+    clientX: 10,
+    clientY: 10,
+  };
+
+  function Target({ isLinkMarked = false }: { isLinkMarked?: boolean }) {
+    const { targetRef, rendered } = useContextMenu<HTMLDivElement>(ContextMenu);
+
+    return (
+      <div ref={targetRef} data-qa="Target">
+        <span data-qa="Text">Row title</span>
+        <a
+          href="#docs"
+          data-qa="Link"
+          {...(isLinkMarked ? { [CONTEXT_MENU_TARGET_ATTRIBUTE]: '' } : {})}
+        >
+          Docs
+        </a>
+        {rendered}
+      </div>
+    );
+  }
+
+  /** Holds a touch on `element` for the long-press delay; whether a selection could start. */
+  function hold(element: Element) {
+    fireEvent.pointerDown(element, TOUCH);
+
+    const isSelectionAllowed = element.dispatchEvent(
+      new Event('selectstart', { bubbles: true, cancelable: true }),
+    );
+
+    act(() => vi.advanceTimersByTime(600));
+    fireEvent.pointerUp(element, TOUCH);
+
+    return isSelectionAllowed;
+  }
+
+  it('leaves a link inside the target to its own long press', () => {
+    vi.useFakeTimers();
+    renderWithRoot(<Target />);
+
+    expect(hold(screen.getByTestId('Link'))).toBe(true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('opens the menu on a link marked as a menu target', () => {
+    vi.useFakeTimers();
+    renderWithRoot(<Target isLinkMarked />);
+
+    expect(hold(screen.getByTestId('Link'))).toBe(false);
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+  });
+
+  it('leaves selected text to its own long press', () => {
+    vi.useFakeTimers();
+    renderWithRoot(<Target />);
+
+    const text = screen.getByTestId('Text');
+
+    document.getSelection()!.selectAllChildren(text);
+
+    expect(hold(text)).toBe(true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    document.getSelection()!.removeAllRanges();
+  });
 });
 
 describe('a touch long press', () => {

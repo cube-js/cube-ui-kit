@@ -1359,6 +1359,63 @@ describe('<Tabs />', () => {
       );
     });
 
+    // The Menu key opens the tab's menu like Shift+F10, and only once: the
+    // context menu's own key binding sees the key handled and stays shut, and
+    // the `contextmenu` a browser also sends for the key opens nothing.
+    it('the Menu key opens the overflow menu once', async () => {
+      const { getByRole, findAllByRole } = renderWithRoot(
+        <Tabs contextMenu defaultActiveKey="tab1" menu={menu}>
+          <Tab key="tab1" title="Tab 1">
+            Content
+          </Tab>
+        </Tabs>,
+      );
+
+      act(() => getByRole('tab', { name: 'Tab 1' }).focus());
+      // Held while the echo arrives: the guard's time limit starts at the release.
+      await userEvent.keyboard('{ContextMenu>}');
+
+      const [opened] = await findAllByRole('menu');
+      let isBrowserMenu = true;
+
+      act(() => {
+        isBrowserMenu = fireEvent.contextMenu(opened, { button: 0 });
+      });
+      await userEvent.keyboard('{/ContextMenu}');
+
+      expect(isBrowserMenu).toBe(false);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(await findAllByRole('menu')).toHaveLength(1);
+      const actionsEl = actionsContainerWithButtons(
+        getByRole('tab', { name: 'Tab 1' }),
+      );
+      const trigger = actionsEl!.querySelector('[aria-haspopup]');
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    // While a tab is renamed, the menu keys belong to its text field: the
+    // browser's menu (paste, spelling), not the tab's.
+    it('leaves the menu keys to the title field while a tab is renamed', async () => {
+      const { getByRole, queryByRole } = renderWithRoot(
+        <Tabs contextMenu defaultActiveKey="tab1" menu={menu}>
+          <Tab key="tab1" isEditable title="Tab 1">
+            Content
+          </Tab>
+        </Tabs>,
+      );
+
+      await userEvent.dblClick(getByRole('tab').querySelector('span')!);
+
+      const input = await waitFor(() => getByRole('textbox'));
+
+      act(() => input.focus());
+      await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+      await userEvent.keyboard('{ContextMenu}');
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(queryByRole('menu')).not.toBeInTheDocument();
+    });
+
     it('contextMenu context-only shows inline close and no overflow trigger', () => {
       const onDelete = vi.fn();
       const { getByRole } = renderWithRoot(

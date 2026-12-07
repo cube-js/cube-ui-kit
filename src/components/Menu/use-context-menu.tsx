@@ -22,12 +22,14 @@ import { useI18n } from '../../i18n/use-i18n';
 import { mergeProps } from '../../utils/merge-props';
 import { generateRandomId } from '../../utils/random';
 
-import { MenuTrigger } from './MenuTrigger';
+import { bindMenuKeys } from './context-menu-keys';
 import {
-  bindTouchContextMenu,
-  isTouchContextMenu,
-  TOUCH_CONTEXT_MENU_ATTRIBUTE,
-} from './touch-context-menu';
+  CONTEXT_MENU_TARGET_ATTRIBUTE,
+  hasSelectedTextIn,
+  isNativeMenuTarget,
+} from './context-menu-target';
+import { MenuTrigger } from './MenuTrigger';
+import { bindTouchContextMenu, isTouchContextMenu } from './touch-context-menu';
 
 /**
  * A touch long press opens the menu centred above the finger, which would
@@ -67,32 +69,58 @@ const ContextMenuAnchorElement = tasty({
 type NativeMouseEvent = globalThis.MouseEvent;
 type NativePointerEvent = globalThis.PointerEvent;
 
+/**
+ * Where a menu opens: a pointer event's point, or an element the menu anchors
+ * to (a keyboard opening, a button).
+ */
+export type ContextMenuOrigin =
+  NativeMouseEvent | NativePointerEvent | MouseEvent | PointerEvent | Element;
+
+/**
+ * A point in viewport coordinates, or an element the menu anchors to. A point
+ * a touch long press placed has the finger on it.
+ */
+type Anchor = { x: number; y: number; isTouch: boolean } | { element: Element };
+
+/** `getMenuProps` gave no menu: the browser's own shows. */
+const NO_MENU = Symbol('no menu');
+
+export interface UseContextMenuOptions<P> {
+  /**
+   * Gives each element inside the target its own menu, so one hook serves a
+   * whole list or grid. Called on a right-click, a touch long press, and
+   * Shift+F10 or the Menu key, with the element pressed or focused. Returns
+   * the props to open the menu with (merged over `defaultMenuProps`), or `null`
+   * for no menu here: the browser's own shows, or the menu of a target around
+   * this one. For a menu key it runs before the page's own handlers have had
+   * their say, so it can run for a key a component then takes: keep anything
+   * else it does safe to repeat.
+   */
+  getMenuProps?: (target: Element) => P | null;
+}
+
 export interface UseContextMenuReturn<
   E extends HTMLElement = HTMLElement,
   P extends object = {},
   T = ComponentProps<typeof MenuTrigger>,
 > {
   /**
-   * Container element that receives `contextmenu` events: a right-click or a
-   * touch long press. Attach this ref to your target element.
+   * The target: the element whose right-click, touch long press, Shift+F10 and
+   * Menu key open the menu. Attach this ref to it.
    */
   targetRef: RefObject<E | null>;
 
   /**
-   * Programmatically opens the menu at the specified coordinates or element center.
-   * Runtime props are merged with the CURRENT `defaultMenuProps` on every render
-   * (runtime props take precedence), so defaults that change while the menu is
-   * open reach it without an `update()` call.
+   * Opens the menu. Runtime props are merged with the CURRENT
+   * `defaultMenuProps` on every render (runtime props take precedence), so
+   * defaults that change while the menu is open reach it without an
+   * `update()` call. Called again while open, it moves the open menu.
    *
    * @param props - Props to pass to the menu component (optional, defaults to defaultMenuProps)
    * @param triggerProps - Additional props for MenuTrigger (merged with defaultTriggerProps)
-   * @param event - The pointer/mouse event containing coordinates for positioning (optional, centers on element if not provided). With no attached target, the element it landed on, or the focused element when there is no dispatched event, stands in for the target when a scroll closes the menu
+   * @param origin - Where to open: a pointer event opens at its point; an element anchors the menu to its box with the trigger's placement. Without one, the menu opens at the target's centre. With no attached target, the element given, the element the event landed on, or the focused element when the event was never dispatched stands in for the target when a scroll closes the menu.
    */
-  open(
-    props?: P,
-    triggerProps?: T,
-    event?: NativeMouseEvent | NativePointerEvent | MouseEvent | PointerEvent,
-  ): void;
+  open(props?: P, triggerProps?: T, origin?: ContextMenuOrigin): void;
 
   /**
    * Updates the RUNTIME props of the currently open menu without repositioning.
@@ -108,9 +136,8 @@ export interface UseContextMenuReturn<
   isOpen: boolean;
 
   /**
-   * JSX element that must be rendered in your component tree.
-   * Contains the MenuTrigger and positioning logic.
-   * IMPORTANT: Must be placed directly inside the target container (the element with targetRef).
+   * JSX element that must be rendered in your component tree, anywhere: the
+   * menu is portaled, and its anchor sits in a fixed host in `body`.
    */
   get rendered(): ReactElement | null;
 }
@@ -121,6 +148,7 @@ export interface UseContextMenuReturn<
  * @param Component - A React component that represents the menu content (Menu or CommandMenu).
  * @param defaultTriggerProps - Default props to pass to the MenuTrigger.
  * @param defaultMenuProps - Default props to pass to the Menu component.
+ * @param options - `getMenuProps`, for a different menu per element inside the target.
  * @returns An object with `targetRef` to attach to the container element, `open` function to open the menu at event coordinates, `close` function to close the menu, and `rendered` JSX element to include in your component tree.
  */
 export function useContextMenu<
@@ -134,6 +162,7 @@ export function useContextMenu<
     'children' | 'isOpen' | 'onOpenChange' | 'targetRef'
   >,
   defaultMenuProps?: P,
+  options?: UseContextMenuOptions<P>,
 ): UseContextMenuReturn<E, P, T> {
   const { t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
@@ -152,19 +181,18 @@ export function useContextMenu<
    */
   const [runtimeProps, setRuntimeProps] = useState<P | null>(null);
   const [triggerProps, setTriggerProps] = useState<T | null>(null);
-  const [anchorPosition, setAnchorPosition] = useState<{
-    x: number;
-    y: number;
-    /** A touch long press placed it: the finger is on that point. */
-    isTouch: boolean;
-  } | null>(null);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
   const targetRef = useRef<E>(null);
   // Moving a zero-size anchor does not fire ResizeObserver. A fresh ref for
-  // each point makes MenuTrigger refresh its positioning and observation while
+  // each anchor makes MenuTrigger refresh its positioning and observation while
   // keeping the menu itself mounted, including its current focus and selection.
-  const invisibleAnchorRef = useMemo(
-    () => createRef<HTMLSpanElement>(),
-    [anchorPosition],
+  // An element anchor is the element itself.
+  const anchorRef = useMemo(
+    () =>
+      anchor && 'element' in anchor
+        ? ({ current: anchor.element } as RefObject<HTMLElement | null>)
+        : createRef<HTMLElement>(),
+    [anchor],
   );
   const popoverRef = useRef<HTMLDivElement>(null);
   // The element the menu was opened on when no target is attached: `TableView`
@@ -172,6 +200,13 @@ export function useContextMenu<
   // scroll close below reads it.
   const openedOnRef = useRef<Element | null>(null);
   const setupRef = useRef(false);
+  // Whether the pressed element held selected text when the press began. A
+  // context click on macOS selects the word under the pointer before its
+  // `contextmenu` fires, so reading the selection then would find text there
+  // on every right-click.
+  const pressRef = useRef<{ origin: Element; hadSelection: boolean } | null>(
+    null,
+  );
 
   // Generate a unique ID for this menu instance
   const menuId = useMemo(() => generateRandomId(), []);
@@ -188,7 +223,7 @@ export function useContextMenu<
     isOpen,
     onClose: () => {
       setIsOpen(false);
-      setAnchorPosition(null);
+      setAnchor(null);
     },
     triggerRef: targetRef as RefObject<HTMLElement | null>,
     containerRef: popoverRef,
@@ -203,32 +238,26 @@ export function useContextMenu<
   }
 
   /**
-   * Where to put the invisible anchor, in **viewport** coordinates.
-   *
-   * Viewport rather than container-relative on purpose. The anchor is rendered
-   * into a fixed-position host pinned to the viewport origin (see
-   * `renderedMenu`), so the two agree by construction. Computing coordinates
-   * against the target element while the anchor's containing block was
-   * whichever positioned ancestor happened to enclose `rendered` is what used
-   * to open the menu one ancestor-origin away from the pointer.
+   * Where to anchor the menu. A point is in **viewport** coordinates: the
+   * anchor is rendered into a fixed-position host pinned to the viewport
+   * origin (see `renderedMenu`), so the two agree by construction.
    */
-  const calculatePosition = (
-    event?: NativeMouseEvent | NativePointerEvent | MouseEvent | PointerEvent,
-  ) => {
-    if (event) {
-      const { clientX = 0, clientY = 0 } = event;
+  const anchorOf = (origin?: ContextMenuOrigin): Anchor => {
+    if (origin instanceof Element) return { element: origin };
+
+    if (origin) {
+      const { clientX = 0, clientY = 0 } = origin;
 
       return {
         x: clientX,
         y: clientY,
         isTouch: isTouchContextMenu(
-          'nativeEvent' in event ? event.nativeEvent : event,
+          'nativeEvent' in origin ? origin.nativeEvent : origin,
         ),
       };
     }
 
-    // No event — a keyboard opening, which has no coordinates. Anchor on the
-    // target element's centre instead.
+    // No origin: anchor on the target element's centre.
     const container = targetRef.current;
 
     if (!container) return { x: 0, y: 0, isTouch: false };
@@ -242,43 +271,30 @@ export function useContextMenu<
     };
   };
 
-  // 'open' accepts props, trigger props, and optional event for positioning, then opens the menu
+  // 'open' accepts props, trigger props, and an optional origin, then opens the menu
   const open = useEvent(
-    (
-      props: P = {} as P,
-      triggerProps?: T,
-      event?: NativeMouseEvent | NativePointerEvent | MouseEvent | PointerEvent,
-    ) => {
+    (props: P = {} as P, triggerProps?: T, origin?: ContextMenuOrigin) => {
       setupCheck();
 
-      // Ensure the target element can serve as a positioning context for the
-      // invisible target element. If the consumer hasn't explicitly set
-      // `position: relative | absolute | fixed | sticky` we switch it to
-      // `relative` so that absolutely-positioned children are laid out correctly.
-      if (targetRef.current) {
-        const computedStyle = window.getComputedStyle(targetRef.current);
-
-        if (computedStyle.position === 'static') {
-          targetRef.current.style.position = 'relative';
-        }
-      }
-
-      // Prevent default context menu if it's a context menu event
+      // Prevent the browser's context menu for a context menu event
       if (
-        event &&
-        'preventDefault' in event &&
-        typeof event.preventDefault === 'function'
+        origin &&
+        !(origin instanceof Element) &&
+        typeof origin.preventDefault === 'function'
       ) {
-        event.preventDefault();
+        origin.preventDefault();
       }
 
-      setAnchorPosition(calculatePosition(event));
-      // The element the event landed on, or the focused one for an event that
-      // was never dispatched, such as the one a keyboard opening builds.
+      setAnchor(anchorOf(origin));
+      // The element given, the one the event landed on, or the focused one for
+      // an event that was never dispatched, such as the one a keyboard opening
+      // builds.
       const openedOn =
-        event?.target instanceof Element
-          ? event.target
-          : document.activeElement;
+        origin instanceof Element
+          ? origin
+          : origin?.target instanceof Element
+            ? origin.target
+            : document.activeElement;
       openedOnRef.current =
         openedOn instanceof Element && openedOn !== document.body
           ? openedOn
@@ -300,29 +316,93 @@ export function useContextMenu<
 
   const close = useEvent(() => {
     setIsOpen(false);
-    setAnchorPosition(null);
+    setAnchor(null);
   });
 
-  // Context menu event handler
-  const onContextMenu = useEvent(
-    (event: MouseEvent | PointerEvent | MouseEvent | PointerEvent) => {
+  /**
+   * The menu for `origin`: the props `getMenuProps` gives (`NO_MENU` for
+   * none), or `undefined` for the defaults when there is no `getMenuProps`.
+   */
+  const menuPropsFor = (origin: Element): P | undefined | typeof NO_MENU => {
+    if (!options?.getMenuProps) return undefined;
+
+    return options.getMenuProps(origin) ?? NO_MENU;
+  };
+
+  // A right-click, a touch long press, or Android's own long-press event.
+  const onContextMenu = useEvent((event: NativeMouseEvent) => {
+    const target = targetRef.current;
+    const origin = event.target instanceof Element ? event.target : null;
+    const press = pressRef.current;
+
+    pressRef.current = null;
+
+    if (!target || !origin) return;
+
+    const hadSelection =
+      press?.origin === origin ? press.hadSelection : hasSelectedTextIn(origin);
+    const props =
+      isNativeMenuTarget(origin, target) || hadSelection
+        ? NO_MENU
+        : menuPropsFor(origin);
+
+    // The browser's own menu: close ours rather than leave it under that one.
+    if (props === NO_MENU) {
+      if (isOpen) close();
+
+      return;
+    }
+
+    // The word a macOS context click selected is not the user's selection:
+    // left in place, it would hand the next right-click to the browser.
+    if (press && !press.hadSelection && hasSelectedTextIn(origin)) {
+      origin.ownerDocument.getSelection()?.removeAllRanges();
+    }
+
+    if (isOpen && !options?.getMenuProps) {
+      // Move the open menu. No overrides: the defaults are merged in on every
+      // render, so passing them here would freeze the version this right-click
+      // saw.
       event.preventDefault();
-      if (isOpen) {
-        const pos = calculatePosition(event);
-        setAnchorPosition(pos);
-      } else {
-        // No overrides: the defaults are merged in on every render, so
-        // passing them here would freeze the version this right-click saw.
-        open(undefined, undefined, event);
-      }
-    },
-  );
+      setAnchor(anchorOf(event));
+
+      return;
+    }
+
+    open(props, undefined, event);
+  });
+
+  // Shift+F10 or the Menu key with focus inside the target: the opener, which
+  // `bindMenuKeys` runs once the page's own handlers left the key alone, or
+  // `null` where the browser's menu belongs or there is no menu.
+  const onMenuKey = useEvent((event: KeyboardEvent) => {
+    const target = targetRef.current;
+    const origin = event.target instanceof Element ? event.target : null;
+
+    // The `contextmenu` a browser sends for the key is no press's: a Ctrl+click
+    // or a tap that opened nothing leaves a record it must not read.
+    pressRef.current = null;
+
+    if (!target || !origin) return null;
+    if (isNativeMenuTarget(origin, target) || hasSelectedTextIn(origin)) {
+      return null;
+    }
+
+    const props = menuPropsFor(origin);
+
+    if (props === NO_MENU) return null;
+
+    return () => {
+      if (origin.isConnected) open(props, undefined, origin);
+    };
+  });
 
   // Bind to the element `targetRef` holds after each commit, so a target
   // attached, swapped or detached later is followed: a `Tree` row attaches it
   // only while enabled, and a tab only while its menu is on. The element:
   // - opens the menu on `contextmenu`, which a touch long press fires too, on
   //   iOS as well, so a long press opens it too, clear of the finger;
+  // - opens it on Shift+F10 and the Menu key;
   // - is marked as a popover trigger, so that other open menus' close-on-
   //   outside predicates treat clicks inside it (including programmatic open
   //   buttons rendered alongside a context-menu target) as a legitimate
@@ -342,12 +422,33 @@ export function useContextMenu<
 
     if (!element) return;
 
+    // A secondary press: note the selection before a context click changes it.
+    const onPointerDown = (event: NativePointerEvent) => {
+      if (
+        event.button !== 2 &&
+        !event.ctrlKey &&
+        event.pointerType !== 'touch'
+      ) {
+        return;
+      }
+
+      pressRef.current =
+        event.target instanceof Element
+          ? {
+              origin: event.target,
+              hadSelection: hasSelectedTextIn(event.target),
+            }
+          : null;
+    };
+
     element.dataset.popoverTrigger = '';
-    element.setAttribute(TOUCH_CONTEXT_MENU_ATTRIBUTE, '');
+    element.addEventListener('pointerdown', onPointerDown, true);
+    element.setAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE, '');
 
     // First, so a long press's mark is set before `onContextMenu` reads it
     // without relying on capture listeners running first on the target itself.
     const unbindTouch = bindTouchContextMenu(element);
+    const unbindKeys = bindMenuKeys(element, onMenuKey);
 
     element.addEventListener('contextmenu', onContextMenu as any);
 
@@ -355,9 +456,11 @@ export function useContextMenu<
       element,
       unbind: () => {
         delete element.dataset.popoverTrigger;
+        element.removeEventListener('pointerdown', onPointerDown, true);
         element.removeEventListener('contextmenu', onContextMenu as any);
-        element.removeAttribute(TOUCH_CONTEXT_MENU_ATTRIBUTE);
+        element.removeAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE);
         unbindTouch();
+        unbindKeys();
       },
     };
   });
@@ -371,8 +474,8 @@ export function useContextMenu<
   );
 
   // React Aria closes a popover when an element containing its anchor
-  // scrolls, but this anchor sits in a fixed host in `body`, so a scroll that
-  // moves the target away from the menu goes unseen. Close on a scroll of the
+  // scrolls, but a point's anchor sits in a fixed host in `body`, so a scroll
+  // that moves the target away from the menu goes unseen. Close on a scroll of the
   // target, of an element inside it, or of any ancestor of it, but never on a
   // scroll inside the menu itself, or of a text field keeping its caret in
   // view (React Aria skips those too).
@@ -418,13 +521,14 @@ export function useContextMenu<
 
   // Render the menu only when it has been opened at least once
   const renderedMenu = useMemo(() => {
-    if (!runtimeProps || !anchorPosition) return null;
+    if (!runtimeProps || !anchor) return null;
 
     // Merged here rather than at open time, so the defaults an open menu
     // renders are the CURRENT ones. Runtime props still take precedence.
     const componentProps = defaultMenuProps
       ? { ...defaultMenuProps, ...runtimeProps }
       : runtimeProps;
+    const point = 'element' in anchor ? null : anchor;
     // A placement or offset the caller set wins; one forwarded as `undefined`
     // still gets the default for the input that opened the menu.
     const mergedTriggerProps = mergeProps(
@@ -447,32 +551,39 @@ export function useContextMenu<
              ancestor carrying a transform, filter or `will-change`. A
              virtualized row is usually translated, so the `fixed` host alone
              would still be anchored to the row.
+
+          An element anchor needs neither: the menu is placed against the
+          element, and React Aria closes it when an ancestor of it scrolls.
         */}
-        {createPortal(
-          <ContextMenuHostElement>
-            <ContextMenuAnchorElement
-              ref={invisibleAnchorRef}
-              tokens={{
-                '$anchor-x': `${anchorPosition.x}px`,
-                '$anchor-y': `${anchorPosition.y}px`,
-              }}
-            />
-          </ContextMenuHostElement>,
-          document.body,
-        )}
+        {point
+          ? createPortal(
+              <ContextMenuHostElement>
+                <ContextMenuAnchorElement
+                  ref={anchorRef}
+                  tokens={{
+                    '$anchor-x': `${point.x}px`,
+                    '$anchor-y': `${point.y}px`,
+                  }}
+                />
+              </ContextMenuHostElement>,
+              document.body,
+            )
+          : null}
         <MenuTrigger
           {...mergedTriggerProps}
           placement={
             mergedTriggerProps.placement ??
-            (anchorPosition.isTouch ? TOUCH_PLACEMENT : 'bottom start')
+            (point?.isTouch ? TOUCH_PLACEMENT : 'bottom start')
           }
+          // A point needs no gap, or a fingertip's above a long press; an
+          // element gets MenuTrigger's own.
           offset={
             mergedTriggerProps.offset ??
-            (anchorPosition.isTouch ? TOUCH_OFFSET : 0)
+            (point ? (point.isTouch ? TOUCH_OFFSET : 0) : undefined)
           }
           isDummy
           isOpen={isOpen}
-          targetRef={invisibleAnchorRef}
+          targetRef={anchorRef}
           popoverRef={popoverRef}
           onOpenChange={setIsOpen}
         >
@@ -496,8 +607,8 @@ export function useContextMenu<
     triggerProps,
     isOpen,
     defaultTriggerProps,
-    anchorPosition,
-    invisibleAnchorRef,
+    anchor,
+    anchorRef,
     t,
   ]);
 

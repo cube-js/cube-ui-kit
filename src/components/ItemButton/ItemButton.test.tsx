@@ -1,5 +1,14 @@
-import { render, renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import {
+  act,
+  fireEvent,
+  render,
+  renderWithRoot,
+  screen,
+  userEvent,
+  waitFor,
+} from '../../test';
 import { Disclosure } from '../Disclosure/Disclosure';
+import { Menu } from '../Menu/Menu';
 
 import { ItemButton } from './ItemButton';
 
@@ -202,5 +211,389 @@ describe('<ItemButton /> tooltip description', () => {
         `hint ${tooltip.id}`,
       );
     });
+  });
+});
+
+describe('<ItemButton /> menu', () => {
+  const ITEMS = [
+    <Menu.Item key="rename">Rename</Menu.Item>,
+    <Menu.Item key="delete">Delete</Menu.Item>,
+  ];
+
+  /** A `contextmenu` on `element` with `button`; whether the browser's menu would show. */
+  function rightClickWith(element: Element, button: number) {
+    let isBrowserMenu = true;
+
+    act(() => {
+      isBrowserMenu = fireEvent.contextMenu(element, {
+        button,
+        clientX: 20,
+        clientY: 20,
+      });
+    });
+
+    return isBrowserMenu;
+  }
+
+  /** A right-click on `element`; whether the browser's menu would show. */
+  function rightClick(element: Element) {
+    return rightClickWith(element, 2);
+  }
+
+  it('shows a ⋮ action after the row’s other actions, which opens the menu', async () => {
+    const onAction = vi.fn();
+
+    renderWithRoot(
+      <ItemButton
+        qa="Row"
+        actions={<ItemButton.Action aria-label="Edit" />}
+        menu={ITEMS}
+        menuProps={{ onAction }}
+      >
+        Row
+      </ItemButton>,
+    );
+
+    const edit = screen.getByRole('button', { name: 'Edit' });
+    const more = screen.getByRole('button', { name: 'Actions' });
+
+    expect(
+      edit.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    await userEvent.click(more);
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Rename' }),
+    );
+
+    expect(onAction).toHaveBeenCalledWith('rename');
+    // The ⋮ alone: a right-click keeps the browser's menu.
+    expect(rightClick(screen.getByTestId('Row'))).toBe(true);
+  });
+
+  it('opens beside the row by default, and where menuPlacement says', async () => {
+    const { rerender } = renderWithRoot(
+      <ItemButton qa="Row" menu={ITEMS}>
+        Row
+      </ItemButton>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+
+    expect(await screen.findByTestId('Popover')).toHaveAttribute(
+      'data-placement',
+      'right',
+    );
+
+    await userEvent.keyboard('{Escape}');
+    rerender(
+      <ItemButton qa="Row" menu={ITEMS} menuPlacement="bottom end">
+        Row
+      </ItemButton>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('Popover')).toHaveAttribute(
+        'data-placement',
+        'bottom',
+      );
+    });
+  });
+
+  it('opens the same menu on a right-click with contextMenu, and the ⋮ menu on Shift+F10', async () => {
+    renderWithRoot(
+      <ItemButton qa="Row" menu={ITEMS} contextMenu>
+        Row
+      </ItemButton>,
+    );
+
+    expect(rightClick(screen.getByTestId('Row'))).toBe(false);
+    expect(await screen.findByRole('menu')).toHaveTextContent('Rename');
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    act(() => screen.getByTestId('Row').focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Actions' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+    });
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+  });
+
+  it('shows no ⋮ with contextMenu="context-only", and opens on a right-click and Shift+F10', async () => {
+    renderWithRoot(
+      <ItemButton qa="Row" menu={ITEMS} contextMenu="context-only">
+        Row
+      </ItemButton>,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Actions' }),
+    ).not.toBeInTheDocument();
+
+    act(() => screen.getByTestId('Row').focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+
+    expect(await screen.findByRole('menu')).toHaveTextContent('Rename');
+  });
+
+  it('opens no menu while disabled', () => {
+    renderWithRoot(
+      <ItemButton isDisabled qa="Row" menu={ITEMS} contextMenu>
+        Row
+      </ItemButton>,
+    );
+
+    expect(rightClick(screen.getByTestId('Row'))).toBe(true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('opens its context menu on a link row, which a link inside it would not', async () => {
+    renderWithRoot(
+      <ItemButton qa="Row" to="#records/1" menu={ITEMS} contextMenu>
+        Record
+      </ItemButton>,
+    );
+
+    const row = screen.getByTestId('Row');
+
+    expect(row.tagName).toBe('A');
+    expect(rightClick(row)).toBe(false);
+    expect(await screen.findByRole('menu')).toHaveTextContent('Rename');
+  });
+
+  it('opens a context-only menu on Shift+F10 even with its own onKeyDown', async () => {
+    renderWithRoot(
+      <ItemButton
+        qa="Row"
+        menu={ITEMS}
+        contextMenu="context-only"
+        // React Aria stops the key's propagation once there is a handler.
+        onKeyDown={() => {}}
+      >
+        Row
+      </ItemButton>,
+    );
+
+    act(() => screen.getByTestId('Row').focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+
+    expect(await screen.findByRole('menu')).toHaveTextContent('Rename');
+  });
+
+  it('names its context menu "Actions" by default', async () => {
+    renderWithRoot(
+      <ItemButton qa="Row" menu={ITEMS} contextMenu="context-only">
+        Row
+      </ItemButton>,
+    );
+
+    rightClick(screen.getByTestId('Row'));
+
+    expect(
+      await screen.findByRole('menu', { name: 'Actions' }),
+    ).toBeInTheDocument();
+  });
+
+  // The ⋮ names the menu it opens; the context menu takes the same name, so
+  // one menu has one name whichever way it opens.
+  it('names its context menu after the ⋮', async () => {
+    renderWithRoot(
+      <ItemButton
+        qa="Row"
+        menu={ITEMS}
+        menuTriggerProps={{ 'aria-label': 'File actions' }}
+        contextMenu
+      >
+        Row
+      </ItemButton>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'File actions' }));
+    expect(
+      await screen.findByRole('menu', { name: 'File actions' }),
+    ).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    rightClick(screen.getByTestId('Row'));
+    expect(
+      await screen.findByRole('menu', { name: 'File actions' }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens no menu on Shift+F10 when its ⋮ is disabled', async () => {
+    renderWithRoot(
+      <ItemButton qa="Row" menu={ITEMS} menuTriggerProps={{ isDisabled: true }}>
+        Row
+      </ItemButton>,
+    );
+
+    act(() => screen.getByTestId('Row').focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  // A row whose items come later (after a permission check) keeps its button
+  // element, and the focus on it, as `actions={null}` does.
+  it('keeps its button, and the focus on it, when menu items arrive', () => {
+    const { rerender } = renderWithRoot(
+      <ItemButton qa="Row" menu={[]}>
+        Row
+      </ItemButton>,
+    );
+    const button = screen.getByTestId('Row');
+
+    act(() => button.focus());
+    rerender(
+      <ItemButton qa="Row" menu={ITEMS}>
+        Row
+      </ItemButton>,
+    );
+
+    expect(screen.getByTestId('Row')).toBe(button);
+    expect(button).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Actions' })).toBeInTheDocument();
+  });
+
+  it('keeps the ⋮ menu closed when the ⋮ comes back after leaving while open', async () => {
+    const { rerender } = renderWithRoot(
+      <ItemButton qa="Row" menu={ITEMS}>
+        Row
+      </ItemButton>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
+    await screen.findByRole('menu');
+
+    rerender(
+      <ItemButton qa="Row" menu={[]}>
+        Row
+      </ItemButton>,
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    rerender(
+      <ItemButton qa="Row" menu={ITEMS}>
+        Row
+      </ItemButton>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Actions' })).toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('swallows the key’s own contextmenu after Shift+F10 opens the ⋮ menu', async () => {
+    renderWithRoot(
+      <ItemButton qa="Row" menu={ITEMS} contextMenu>
+        Row
+      </ItemButton>,
+    );
+
+    act(() => screen.getByTestId('Row').focus());
+    // Held while the echo arrives: the guard's time limit starts at the release.
+    await userEvent.keyboard('{Shift>}{F10>}');
+    await screen.findByRole('menu');
+
+    // Where a browser sends it on the key's release: focus is in the menu.
+    expect(rightClickWith(screen.getByRole('menu'), 0)).toBe(false);
+    await userEvent.keyboard('{/F10}{/Shift}');
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+  });
+
+  it('opens its context menu on a long press, on a plain row and on a link row', () => {
+    vi.useFakeTimers();
+
+    try {
+      const TOUCH = {
+        pointerType: 'touch',
+        pointerId: 2,
+        isPrimary: true,
+        button: 0,
+        width: 10,
+        height: 10,
+        pressure: 0.5,
+        clientX: 10,
+        clientY: 10,
+      };
+      const { rerender } = renderWithRoot(
+        <ItemButton qa="Row" menu={ITEMS} contextMenu="context-only">
+          Row
+        </ItemButton>,
+      );
+
+      fireEvent.pointerDown(screen.getByTestId('Row'), TOUCH);
+      act(() => vi.advanceTimersByTime(600));
+      fireEvent.pointerUp(screen.getByTestId('Row'), TOUCH);
+
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+
+      act(() => {
+        rerender(
+          <ItemButton
+            qa="Row"
+            to="#records/1"
+            menu={ITEMS}
+            contextMenu="context-only"
+          >
+            Row
+          </ItemButton>,
+        );
+      });
+      fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+      act(() => vi.advanceTimersByTime(600));
+
+      fireEvent.pointerDown(screen.getByTestId('Row'), TOUCH);
+      act(() => vi.advanceTimersByTime(600));
+      fireEvent.pointerUp(screen.getByTestId('Row'), TOUCH);
+
+      expect(screen.getByTestId('Row').tagName).toBe('A');
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves a link among its actions to the browser', () => {
+    renderWithRoot(
+      <ItemButton
+        qa="Row"
+        menu={ITEMS}
+        contextMenu
+        actions={<a href="#docs">Docs</a>}
+      >
+        Row
+      </ItemButton>,
+    );
+
+    expect(rightClick(screen.getByRole('link', { name: 'Docs' }))).toBe(true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('shows no ⋮ for a menu with no items', () => {
+    renderWithRoot(
+      <ItemButton qa="Row" menu={[]}>
+        Row
+      </ItemButton>,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Actions' }),
+    ).not.toBeInTheDocument();
   });
 });

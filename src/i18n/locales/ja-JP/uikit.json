@@ -182,6 +182,9 @@
     "actions": "アクション",
     "ariaLabel": "ツリー"
   },
+  "itemButton": {
+    "actions": "アクション"
+  },
   "banner": {
     "hideBanner": "バナーを非表示"
   },

@@ -322,4 +322,31 @@ describe('ItemTable rowMenu', () => {
     expect(event).toBe(true);
     expect(screen.queryByRole('menu')).toBeNull();
   });
+
+  it('leaves a link a cell renders to the browser, and opens on the row’s own link', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={[
+          ...COLUMNS,
+          {
+            key: 'docs',
+            title: 'Docs',
+            render: () => <a href="#docs">Docs</a>,
+          },
+        ]}
+        rowLink={(row) => `#rows/${row.id}`}
+        rowContextMenu="context-only"
+        rowMenu={MENU}
+      />,
+    );
+
+    const cellLink = rows()[0].querySelector('a[href="#docs"]')!;
+
+    expect(fireEvent.contextMenu(cellLink)).toBe(true);
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    expect(fireEvent.contextMenu(links()[0])).toBe(false);
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+  });
 });

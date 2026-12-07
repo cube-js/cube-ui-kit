@@ -6,11 +6,16 @@ import {
 } from '@tabler/icons-react';
 import { userEvent, within } from 'storybook/test';
 
-import { openTooltip } from '../../stories/interactions';
+import {
+  openTooltip,
+  waitForOverlay,
+  waitForTransitions,
+} from '../../stories/interactions';
 import { timeout } from '../../utils/promise';
 import { Flow } from '../Flow/Flow';
 import { Grid } from '../Grid/Grid';
 import { ItemAction } from '../ItemAction/ItemAction';
+import { Menu } from '../Menu/Menu';
 import { Paragraph } from '../Paragraph/Paragraph';
 import { Space } from '../Space/Space';
 import { Title } from '../Title/Title';
@@ -123,6 +128,48 @@ const meta: Meta<typeof ItemButton> = {
         'Custom styles for the outer wrapper element when actions are present',
       table: {
         type: { summary: 'Styles' },
+      },
+    },
+    menu: {
+      control: { type: null },
+      description:
+        "The row's menu items (`Menu.Item`, `Menu.Section`), reached as `contextMenu` says",
+      table: {
+        type: { summary: 'ReactNode' },
+      },
+    },
+    menuProps: {
+      control: { type: null },
+      description: "Props for the row's `Menu`, such as `onAction`",
+      table: {
+        type: { summary: 'Partial<CubeMenuProps>' },
+      },
+    },
+    menuTriggerProps: {
+      control: { type: null },
+      description: 'Props for the `⋮` action',
+      table: {
+        type: { summary: 'Partial<CubeItemActionProps>' },
+      },
+    },
+    contextMenu: {
+      control: 'select',
+      options: [false, true, 'context-only'],
+      description:
+        'How `menu` is reached: the `⋮` action, a right-click, long press and Shift+F10 too, or those only',
+      table: {
+        type: { summary: "boolean | 'context-only'" },
+        defaultValue: { summary: 'false' },
+      },
+    },
+    menuPlacement: {
+      control: 'select',
+      options: ['right top', 'bottom start', 'bottom end', 'left top'],
+      description:
+        'Where the menu opens from the `⋮` action and the keyboard; a right-click opens it at the pointer',
+      table: {
+        type: { summary: 'Placement' },
+        defaultValue: { summary: "'right top'" },
       },
     },
   },
@@ -1076,6 +1123,68 @@ export const WithActionsLayouts: Story = {
           'Demonstrates ItemButton with actions in various layouts. Each layout shows a regular version and a truncated version (with long text and limited width). The actions are absolutely positioned on the right side, and the button automatically reserves space for them to prevent content overlap.',
       },
     },
+  },
+};
+
+/**
+ * A row's menu from `menu`: the `⋮` action after the row's other actions, and
+ * the same items on a right-click with `contextMenu`. The snapshot shows the
+ * menu open beside its row, where `menuPlacement` puts it by default.
+ */
+export const WithMenu: Story = {
+  render: () => {
+    const menu = [
+      <Menu.Item key="rename">Rename</Menu.Item>,
+      <Menu.Item key="duplicate">Duplicate</Menu.Item>,
+      <Menu.Item key="delete" theme="danger">
+        Delete
+      </Menu.Item>,
+    ];
+
+    return (
+      <Flow gap="1x" width="max 40x">
+        <ItemButton
+          qa="MenuRow"
+          type="clear"
+          icon={<IconFile />}
+          menu={menu}
+          menuTriggerProps={{ 'aria-label': 'File actions' }}
+          contextMenu
+        >
+          report.csv
+        </ItemButton>
+        <ItemButton
+          type="clear"
+          icon={<IconFile />}
+          actions={<ItemAction icon={<IconEdit />} aria-label="Edit" />}
+          menu={menu}
+          menuTriggerProps={{ 'aria-label': 'File actions' }}
+          contextMenu
+        >
+          summary.pdf
+        </ItemButton>
+        <ItemButton
+          type="clear"
+          icon={<IconFile />}
+          menu={menu}
+          menuTriggerProps={{ 'aria-label': 'File actions' }}
+          contextMenu="context-only"
+        >
+          notes.txt (right-click)
+        </ItemButton>
+      </Flow>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const row = await canvas.findByTestId('MenuRow');
+    const more = within(row.parentElement!).getByRole('button', {
+      name: 'File actions',
+    });
+
+    await userEvent.click(more);
+    await waitForOverlay('menu');
+    await waitForTransitions();
   },
 };
 

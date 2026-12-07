@@ -385,8 +385,9 @@ const ACTIONS_ZONE_STYLES: Styles = {
   boxSizing: 'border-box',
   height: 'min ($size - 2bw)',
 
-  // Size for the action buttons
-  '$action-size': 'min(max((2x + 2bw), ($size - 1x - 2bw)), (3x - 2bw))',
+  // Size for the action buttons: 24px from a medium row up, WCAG 2.2's
+  // minimum target size.
+  '$action-size': 'min(max((2x + 2bw), ($size - 1x)), 3x)',
   // Side padding for the button
   '$side-padding': '(($size - $action-size - 2bw) / 2)',
 };

@@ -48,6 +48,11 @@ An interactive button component built on top of `Item` that provides all the lay
 - **`hiddenActionsSpace`** `'collapse' | 'preserve'` (default: `collapse`) — How auto-hidden actions get their space: `collapse` takes no width while they are hidden, `preserve` keeps their width and only changes opacity. `Item`'s `suffix` mode is not offered: the actions sit beside the button and cannot take the suffix's place inside it
 - **`preserveActionsSpace`** `boolean` (default: `false`) — **Deprecated:** use `hiddenActionsSpace="preserve"`. Preserve the actions width when hidden (only changes opacity, not layout)
 - **`disableActionsFocus`** `boolean` (default: `false`) — Disable focus on action buttons by setting tabIndex to -1
+- **`menu`** `ReactNode` — The row's menu items (`Menu.Item`, `Menu.Section`). `contextMenu` says how they are reached. A menu with no items shows nothing. See [Button with a Menu](#button-with-a-menu)
+- **`menuProps`** `Partial<CubeMenuProps>` — Props for the row's `Menu`, such as `onAction`
+- **`menuTriggerProps`** `Partial<CubeItemActionProps>` — Props for the `⋮` action, such as its `icon`, `aria-label` or `styles`. Its `aria-label` (default "Actions") names the menu too, opened either way
+- **`contextMenu`** `boolean | 'context-only'` (default: `false`) — How `menu` is reached, as on `Tabs`: `false` gives the `⋮` action only; `true` the `⋮` action, and a right-click, touch long press or Shift+F10 on the row; `'context-only'` the right-click, long press and Shift+F10 only. Set it from the start: the row's markup changes when it first gets a context menu
+- **`menuPlacement`** `Placement` (default: `'right top'`) — Where the menu opens from the `⋮` action and from the keyboard: beside the row by default, so it doesn't cover the rows under it. A right-click or long press opens it at the pointer
 - **`level`** `1 | 2 | 3 | 4 | 5 | 6` (default: `3`) — Heading level for the label element when type is "header" or "card"
 - **`highlight`** `string` — String to highlight within children text
 - **`highlightCaseSensitive`** `boolean` (default: `false`) — Whether highlight matching is case-sensitive
@@ -184,6 +189,38 @@ Three consequences worth knowing:
 
 `wrapperStyles` targets that wrapper, which is the row's layout box when actions are present; `styles` targets the button inside it.
 
+### Button with a Menu
+
+Pass the row's menu items as `menu`, and the row gets a `⋮` action after its other `actions` that opens them. `contextMenu` opens the same items on a right-click, a touch long press and Shift+F10 on the row, so one list serves both:
+
+```jsx
+<ItemButton
+  icon={<IconFile />}
+  menu={[
+    <Menu.Item key="rename">Rename</Menu.Item>,
+    <Menu.Item key="delete" theme="danger">
+      Delete
+    </Menu.Item>,
+  ]}
+  menuProps={{ onAction: handleAction }}
+  menuTriggerProps={{ 'aria-label': 'File actions' }}
+  contextMenu
+  onPress={handleOpen}
+>
+  report.csv
+</ItemButton>
+```
+
+- **`contextMenu="context-only"`** drops the `⋮` action, for rows where the menu is a shortcut and a visible action lives elsewhere. A long press is not discoverable and screen reader users on touch screens can't perform it, so keep a visible way to the same actions where they matter.
+- **Shift+F10 and the Menu key** open the `⋮` menu when the row has one, and the context menu otherwise.
+- **The menu opens beside the row** (`menuPlacement`, `'right top'` by default), so a long list stays readable under it. A right-click or long press opens it at the pointer.
+- **A link row** (`to`) opens its context menu too; a link elsewhere keeps the browser's own menu.
+- **A disabled row** opens no menu, and its `⋮` action is disabled with it.
+
+The `⋮` action and the context menu share `menuProps`: put `onAction` there. `menuTriggerProps` styles or relabels the `⋮` action itself; its label, "Actions" by default, names the menu either way.
+
+Give `menu` from the first render, even with no items yet, when they arrive later (after a permission check, say): the row then keeps its button element, and the focus on it, when they do.
+
 ## Accessibility
 
 ### Keyboard Navigation
@@ -191,6 +228,7 @@ Three consequences worth knowing:
 - `Tab` - Moves focus to the button
 - `Space/Enter` - Activates the button
 - Custom hotkeys - Trigger button action when hotkeys are specified
+- `Shift+F10` / Menu key - With `menu`, opens the `⋮` menu, or the context menu when there is no `⋮` action
 - `Escape` - Removes focus when pressed (standard browser behavior)
 
 ### Screen Reader Support

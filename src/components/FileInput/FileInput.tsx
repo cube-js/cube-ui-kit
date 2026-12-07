@@ -76,8 +76,8 @@ const FileInputElement = tasty(Action, {
       display: 'grid',
       placeItems: 'center',
       flexShrink: 0,
-      // The tallest an action gets inside a field (`$action-size`), at every
-      // size, so the label's line fits in a small box too.
+      // One height at every size, so the label's line fits in a small field
+      // too.
       height: '(3x - 2bw)',
       padding: '0 1x',
       preset: 't3m',

@@ -35,8 +35,8 @@ import { generateRandomId } from '../../utils/random';
 import { Popover } from '../Modal/Popover';
 import { Tray } from '../Modal/Tray';
 
+import { CONTEXT_MENU_TARGET_ATTRIBUTE } from './context-menu-target';
 import { MenuContext, MenuContextValue } from './MenuContext';
-import { TOUCH_CONTEXT_MENU_ATTRIBUTE } from './touch-context-menu';
 
 export type { AriaMenuTriggerProps };
 
@@ -297,7 +297,7 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
     // The menu's own target (its registered trigger) keeps it open, so a
     // consumer can move the menu to a new point inside it.
     if (
-      menuTriggerEl.hasAttribute(TOUCH_CONTEXT_MENU_ATTRIBUTE) &&
+      menuTriggerEl.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE) &&
       menuTriggerEl !== getOpenPopoverTrigger(menuPopoverRef.current)
     ) {
       setTimeout(() => state.close(), 0);

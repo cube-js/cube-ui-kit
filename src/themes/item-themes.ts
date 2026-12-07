@@ -40,9 +40,9 @@ export const ITEM_ACTION_BASE_STYLES: Styles = {
 
   // Side padding for the action buttons
   '$side-padding': '(($size - $action-size - 2bw) / 2)',
-  // Size using custom property
-  '$action-size':
-    'min(max((2x + 2bw), (($size, $size-md) - 1x - 2bw)), (3x - 2bw))',
+  // Size using custom property: 24px from a medium row up, WCAG 2.2's minimum
+  // target size.
+  '$action-size': 'min(max((2x + 2bw), (($size, $size-md) - 1x)), 3x)',
 
   // Icon styles
   Icon: {

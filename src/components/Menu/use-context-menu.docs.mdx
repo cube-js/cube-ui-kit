@@ -27,23 +27,27 @@ function useContextMenu<P, T = ComponentProps<typeof MenuTrigger>>(
     'children' | 'isOpen' | 'onOpenChange' | 'targetRef'
   >,
   defaultMenuProps?: P,
+  options?: {
+    /** A menu per element inside the target: its props, or null for the browser's menu. */
+    getMenuProps?: (target: Element) => P | null;
+  },
 ): {
-  /** Container element that receives context menu events. Attach this ref to your target element. */
+  /** The target: its right-click, touch long press, Shift+F10 and Menu key open the menu. */
   targetRef: RefObject<HTMLElement>;
 
   /**
-   * Programmatically opens the menu at the specified coordinates or element center.
+   * Programmatically opens the menu, or moves it while open.
    * Runtime props are merged with the current defaultMenuProps on every render
    * (runtime props take precedence).
    *
    * @param props - Props to pass to the menu component (optional, defaults to defaultMenuProps)
    * @param triggerProps - Additional props for MenuTrigger (merged with defaultTriggerProps)
-   * @param event - The pointer/mouse event containing coordinates for positioning (optional, centers on element if not provided)
+   * @param origin - A pointer event opens at its point; an element anchors the menu to its box. Without one, the menu opens at the target's centre.
    */
   open(
     props?: P,
     triggerProps?: T,
-    event?: MouseEvent | PointerEvent,
+    origin?: MouseEvent | PointerEvent | Element,
   ): void;
 
   /**
@@ -59,9 +63,8 @@ function useContextMenu<P, T = ComponentProps<typeof MenuTrigger>>(
   isOpen: boolean;
 
   /**
-   * JSX element that must be rendered in your component tree.
+   * JSX element that must be rendered in your component tree, anywhere.
    * Contains the MenuTrigger and positioning logic.
-   * IMPORTANT: Must be placed directly inside the target container (the element with targetRef).
    */
   get rendered(): ReactElement | null;
 };
@@ -72,17 +75,70 @@ function useContextMenu<P, T = ComponentProps<typeof MenuTrigger>>(
 - **`Component`** - The menu component to render (`Menu`, `CommandMenu`, etc.)
 - **`defaultTriggerProps`** - Default props passed to `MenuTrigger` for positioning and behavior
 - **`defaultMenuProps`** - Default props passed to the menu component (used for automatic right-click opening)
+- **`options.getMenuProps`** - A different menu for each element inside the target (see [A Menu per Item](#a-menu-per-item))
 
 ## Key Features
 
 ### Automatic Context Menu Binding
 
-The hook automatically binds `onContextMenu` events to the `targetRef` element:
+The hook automatically binds the `targetRef` element:
 
 - **Right-click** automatically opens the menu using `defaultMenuProps`
 - **A touch long press** opens it the same way (see [Touch Screens](#touch-screens))
-- **`event.preventDefault()`** is called automatically to suppress the browser's native context menu
+- **Shift+F10 and the Menu key** open it too (see [Keyboard](#keyboard))
+- **`event.preventDefault()`** is called automatically to suppress the browser's native context menu, except where the browser's menu belongs (see [Where the Browser Keeps Its Menu](#where-the-browser-keeps-its-menu))
 - **No manual event binding required** in most cases
+
+### A Menu per Item
+
+One hook can serve a whole list or grid: pass `getMenuProps` and attach `targetRef` to the container. On a right-click, a long press or a menu key, it gets the element pressed or focused and returns that element's menu props, merged over `defaultMenuProps`, or `null` for no menu there, which leaves the browser's own, or the menu of a target around this one. While the menu is open, a right-click on another item moves it there with that item's props.
+
+```tsx
+const { targetRef, rendered } = useContextMenu(
+  Menu,
+  undefined,
+  { onAction },
+  {
+    getMenuProps: (target) => {
+      const row = target.closest('[data-row-id]');
+
+      return row ? { children: itemsFor(row.getAttribute('data-row-id')) } : null;
+    },
+  },
+);
+
+return (
+  <div ref={targetRef}>
+    {rows.map((row) => (
+      <div key={row.id} data-row-id={row.id}>
+        {row.name}
+      </div>
+    ))}
+    {rendered}
+  </div>
+);
+```
+
+A left click is not a context gesture: to open a menu on a click, call `open()` from the click handler.
+
+### Keyboard
+
+With focus inside the target, **Shift+F10** and the **Menu key** open the menu anchored to the focused element, with `getMenuProps` asked for that element's menu.
+
+- **Every target gets the keys**, including one whose `contextmenu` you stop yourself to keep the browser's menu on a right-click: Shift+F10 and the Menu key now open its default menu. Where that is wrong, call `preventDefault()` on the key, or pass `getMenuProps` and return `null` there.
+- **The nearest target with a menu wins.** A target inside another one gets the key for its own content; where it has no menu (`getMenuProps` returns `null`), the target around it gets the key, as it gets a right-click there.
+- **A key handled elsewhere is left alone.** A component that opens its own menu on the key calls `preventDefault()` (`Tree`, `Tabs` and `ItemButton` do, for their `⋮` menu), and the hook opens nothing. It still swallows the `contextmenu` the browser may send for the key (below), so neither its menu nor the browser's opens over the component's. Stopping propagation alone doesn't count: React Aria's `onKeyDown` stops it by default. So the hook listens in the capture phase, and opens the menu only once the page's own handlers have run. `getMenuProps` is asked first, so it can run for a key a component then takes: keep anything else it does safe to repeat.
+- **One menu per key.** Some browsers also send a `contextmenu` for the key, on its press or its release, at whatever element has focus by then. The hook swallows that one event, so neither the browser's menu nor a second menu opens; the guard ends with it, at the next pointer press, or just after the key's release.
+
+### Where the Browser Keeps Its Menu
+
+Some context gestures belong to the browser, on every target, for a right-click, a long press and a menu key alike:
+
+- **A link inside the target** keeps "Open in new tab" and "Copy link", and on iOS its own long-press callout. A link that is the item itself, such as a list row rendered as a link, opens the menu when it carries `data-context-menu`: `ItemButton` and `ItemTable` mark their own row links.
+- **A field you type into** keeps its caret, selection and paste. A checkbox, radio, slider or button input inside the target does not: its right-click and keys open the target's menu.
+- **Selected text** keeps Copy. It is read as it was when the press began: macOS selects the word under a context click before its `contextmenu` fires, and when that click opens the target's menu instead, the hook clears the word, so the next right-click there is not taken for a selection.
+
+While a menu is open, a gesture that the browser keeps closes it.
 
 ### Touch Screens
 
@@ -91,9 +147,9 @@ A touch held still on the target for 500 ms opens the menu, on every platform. i
 - **The menu opens clear of the finger.** It opens centred above the touch point, 24 px away, and below it when there is no room above, where a right-click opens it with its corner at the pointer. A `placement` or `offset` in the trigger props still wins, on a long press too, and a `placement` alone keeps the 24 px gap. Leave them out unless both inputs need them.
 - **The long press takes over the gesture.** Once the menu opens, lifting the finger does not also press the row or button under it (any React Aria `usePress` in or around the target is cancelled), and a text selection can't start. A long-press handler of your own inside the target, such as React Aria's `useLongPress` or long-press-to-select, no longer fires: the menu replaces it.
 - **Moving the finger cancels it.** A finger that drifts more than 10 px, a touch that turns into a scroll, or a native drag (such as reordering tabs) opens nothing; a tap still reaches the row.
-- **Some presses stay with their own control.** A long press in a text field keeps placing the caret and selecting text, and a handle that takes the press itself (a column resizer, a slider) keeps its drag.
+- **Some presses stay with their own control.** A long press in a text field keeps placing the caret and selecting text, a link and selected text keep the browser's own long press (see [Where the Browser Keeps Its Menu](#where-the-browser-keeps-its-menu)), and a handle that takes the press itself (a column resizer, a slider) keeps its drag.
 - **A mouse long press does nothing.** Right-click is unchanged.
-- **iOS's own callout is off on the target.** A global rule from `Root` sets `-webkit-touch-callout: none` on it, so a link or image inside it does not show its own sheet over the menu.
+- **iOS's own callout is off on the target.** A global rule from `Root` sets `-webkit-touch-callout: none` on it, so an image inside it does not show its own sheet over the menu. A link inside it gets its callout back, unless it is marked as a menu target itself.
 
 No setup is needed: every `targetRef` gets it. A long press is not discoverable, and screen reader users on touch screens can't perform it, so keep a visible way to the same actions, such as a `⋯` button, where they matter.
 
@@ -105,23 +161,15 @@ No setup is needed: every `targetRef` gets it. A long press is not discoverable,
 
 ### Flexible Positioning
 
-`useContextMenu` supports two positioning modes:
+`open()`'s third argument says where the menu opens:
 
-1. **Coordinate-Based Positioning** (when event is provided):
-
-   - Creates an **invisible anchor element** at click coordinates
-   - Supports **collision detection** and automatic repositioning
-   - **Clamps coordinates** to stay within the container bounds
-   - Works with **scrollable containers** by accounting for scroll offset
-
-2. **Center Positioning** (when no event is provided):
-   - Positions the menu at the **center of the target element**
-   - Useful for **programmatic menu opening** from buttons or keyboard shortcuts
-   - Respects **element padding and borders** for accurate centering
+1. **A pointer event: at its point.** An invisible anchor sits at the event's viewport coordinates, in a fixed host portaled to `body`, so the point holds wherever `rendered` is and inside transformed or virtualized rows. A touch long press opens the menu above that point, clear of the finger (see above). `MenuTrigger` still flips and shifts the menu to keep it on screen.
+2. **An element: anchored to it.** The menu is placed against the element's box with the trigger's `placement` (`bottom start` by default), as `useAnchoredMenu` places its menu, and closes when an ancestor of the element scrolls. A keyboard opening uses the focused element; a `⋮` button can pass itself.
+3. **Nothing: at the target's centre.**
 
 ### Closing on Scroll
 
-An open menu closes when its target scrolls away from it: a scroll of the `targetRef` element, of an element inside it (a grid body, a list) or of any ancestor (a dashboard, the page). Opened with `open()` and no attached target, it takes the element the event landed on as the target, or the focused element when there is no dispatched event, as in a keyboard opening. Open it while focus is on the element the menu is about.
+An open menu closes when its target scrolls away from it: a scroll of the `targetRef` element, of an element inside it (a grid body, a list) or of any ancestor (a dashboard, the page). Opened with `open()` and no attached target, it takes as the target the element passed to `open()`, the element the event landed on, or the focused element when there is no dispatched event. Open it while focus is on the element the menu is about.
 
 These scrolls leave it open:
 
@@ -171,22 +219,24 @@ function FileItem({ file }) {
   );
 
   return (
-    <div ref={targetRef} className="file-item">
-      {/* IMPORTANT: rendered must be placed directly inside the target container */}
+    <>
+      <div ref={targetRef} className="file-item">
+        <span>{file.name}</span>
+      </div>
+      {/* Anywhere in the tree: the menu is portaled. */}
       {rendered}
-      <span>{file.name}</span>
-    </div>
+    </>
   );
 }
 ```
 
-> **Important:** The `{rendered}` element must be placed **directly inside** the element that has the `targetRef` attached. This ensures proper coordinate calculation and positioning for the context menu.
+For a row with a `⋮` button and the same menu on a right-click, use `ItemButton`'s `menu` and `contextMenu` props instead of the hook.
 
 ## Comparison with Related Hooks
 
-- **`Positioning`** — useContextMenu: Cursor coordinates or element center; useAnchoredMenu: Element-anchored
-- **`Trigger`** — useContextMenu: Right-click and touch long press (automatic) + programmatic; useAnchoredMenu: Manual (button click)
-- **`Event Binding`** — useContextMenu: Automatic `onContextMenu`; useAnchoredMenu: Manual event handling
+- **`Positioning`** — useContextMenu: Cursor coordinates, an element, or the target's centre; useAnchoredMenu: Element-anchored
+- **`Trigger`** — useContextMenu: Right-click, touch long press and the menu keys (automatic) + programmatic; useAnchoredMenu: Manual (button click)
+- **`Event Binding`** — useContextMenu: Automatic, one menu per target or per item (`getMenuProps`); useAnchoredMenu: Manual event handling
 - **`Use Cases`** — useContextMenu: Context menus, right-click actions, toolbar dropdowns; useAnchoredMenu: Dropdown menus, action buttons
 - **`Default Placement`** — useContextMenu: `"bottom start"` at a right-click, `"top"` 24 px above the finger on a touch long press; useAnchoredMenu: `"bottom start"`
 - **`Setup Complexity`** — useContextMenu: Minimal (auto-binding); useAnchoredMenu: Manual event handling
@@ -195,28 +245,16 @@ function FileItem({ file }) {
 
 ### Coordinate Calculation
 
-The hook calculates menu position differently based on whether an event is provided:
-
-**With Event (Coordinate-Based):**
-
-1. **Getting viewport coordinates** from the pointer event
-2. **Converting to container-relative coordinates** accounting for borders and scroll
-3. **Clamping to container bounds** to ensure the menu stays visible
-4. **Creating an invisible anchor** at the calculated position
-5. **Delegating to MenuTrigger** for collision detection and final positioning
-
-**Without Event (Center-Based):**
-
-1. **Calculating element center** using `clientWidth/2` and `clientHeight/2`
-2. **Accounting for scroll offset** to position relative to content area
-3. **Clamping to container bounds** to ensure proper positioning
-4. **Creating an invisible anchor** at the center position
+- **With an event:** its viewport coordinates place an invisible anchor in a fixed host portaled to `body`; `MenuTrigger` does the collision detection and final positioning.
+- **With an element:** the element is `MenuTrigger`'s anchor, so the menu sits against its box with the trigger's `placement` and offset.
+- **With neither:** the anchor goes at the centre of the target's bounding box.
 
 ### Event Handling
 
-- **Automatic binding** occurs via `useEffect` on the `targetRef`, for both `contextmenu` and the touch long press. It follows the element `targetRef` holds after each render of the component that calls the hook, so a target attached, swapped or detached on a later render is followed. A target attached by a child's own state update is not seen until the calling component renders again
+- **Automatic binding** occurs via `useEffect` on the `targetRef`, for `contextmenu`, the touch long press and the menu keys. It follows the element `targetRef` holds after each render of the component that calls the hook, so a target attached, swapped or detached on a later render is followed. A target attached by a child's own state update is not seen until the calling component renders again
+- **The menu keys** use one capture-phase `keydown` listener on the document for every target, which opens the menu once the page's own handlers have run
 - **Event listeners** are properly cleaned up on unmount
-- **`preventDefault()`** is called automatically for context menu events
+- **`preventDefault()`** is called automatically for context menu events, except where the browser keeps its menu
 - **Manual `open()` calls** can still prevent default if an event is provided
 
 ### Memory Management
@@ -228,27 +266,7 @@ The hook calculates menu position differently based on whether an event is provi
 
 ### Rendered Element Placement
 
-The `{rendered}` element contains the invisible anchor and MenuTrigger components needed for positioning. It **must** be placed directly inside the element with `targetRef` because:
-
-- **Coordinate calculations** are relative to the target container
-- **CSS positioning context** needs to be established correctly
-- **Event coordinate mapping** depends on the proper parent-child relationship
-
-```tsx
-// ✅ Correct placement
-<div ref={targetRef}>
-  {rendered}
-  <content />
-</div>
-
-// ❌ Incorrect placement
-<div>
-  <div ref={targetRef}>
-    <content />
-  </div>
-  {rendered}
-</div>
-```
+The `{rendered}` element holds the `MenuTrigger`, which renders no trigger of its own here: the menu is portaled, and a point anchor sits in a fixed host in `body`. So `rendered` adds nothing to the DOM where it stands and can go anywhere in the tree, inside the target or beside it. The hook never changes the target's own styles.
 
 ---
 
