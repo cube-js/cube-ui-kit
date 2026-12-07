@@ -704,7 +704,7 @@ Keyboard focus emphasizes the row background, including selected rows, matching 
 
 A row whose resolver returns `null` gets no trigger, and right-clicking it falls through to the browser's own context menu — more useful than an empty popover.
 
-On a touch screen, holding a finger still on a row for 500 ms opens its menu at the touch point (iOS included, which fires no `contextmenu` of its own), and lifting the finger does not also run `onRowAction`. A header cell with a `header.menu` does the same without sorting. Rows and headers without a menu keep their own long press: text selection and link callouts.
+On a touch screen, holding a finger still on a row for 500 ms opens its menu just above the finger, 24 px from the touch point, or below it when there is no room above (iOS included, which fires no `contextmenu` of its own), and lifting the finger does not also run `onRowAction`. A header cell with a `header.menu` does the same without sorting. Rows and headers without a menu keep their own long press: text selection and link callouts.
 
 From a focused flat row, Tab reaches its visible `⋮` trigger; Shift+F10 opens its context menu, including in `'context-only'` mode. Closing restores the opening row or control, or a surviving neighbor if the row was removed. A menu action that focuses another control keeps that focus.
 

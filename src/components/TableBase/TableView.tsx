@@ -2401,7 +2401,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
   // iOS fires no `contextmenu` on a touch long press. This fires one on the
   // rows and header cells marked as having a menu, so the handlers below open
-  // it at the touch point; rows without a menu keep their own long press.
+  // it clear of the finger; rows without a menu keep their own long press.
   useEffect(() => {
     if (!scrollerEl) return;
 
