@@ -1,5 +1,11 @@
 import { renderWithRoot, screen } from '../../test';
-import { pointIn, touchHold, useTouchEmulation } from '../../test/touch';
+import {
+  centerOf,
+  expectMenuClearOfFinger,
+  pointIn,
+  touchHold,
+  useTouchEmulation,
+} from '../../test/touch';
 import { Menu } from '../Menu/Menu';
 
 import { ItemTable } from './ItemTable';
@@ -38,56 +44,62 @@ const row = (key: string) =>
       `tbody tr[data-element="Row"][data-key="${key}"]`,
     )!;
 
-async function expectMenuAt(point: { x: number; y: number }) {
+/**
+ * The table opens its menus through `open()` with the event it got, so this
+ * checks that a long press still reads as one there.
+ */
+async function expectMenuAbove(point: { x: number; y: number }) {
   const menu = await screen.findByRole('menu', {}, { timeout: 2000 });
 
-  await vi.waitFor(() => {
-    const rect = screen.getByTestId('Popover').getBoundingClientRect();
-
-    expect(Math.abs(rect.left - point.x)).toBeLessThan(2);
-    expect(Math.abs(rect.top - point.y)).toBeLessThan(2);
-  });
+  await expectMenuClearOfFinger(point);
 
   return menu;
 }
 
+/** Room above the table for a long press's menu. */
+const ROOM_ABOVE = { paddingTop: 200 };
+
 describe('ItemTable on a touch screen', () => {
   useTouchEmulation();
 
-  it('opens a row’s menu at the touch point on a long press, without its action', async () => {
+  it('opens a row’s menu above the finger on a long press, without its action', async () => {
     const onRowAction = vi.fn();
 
     renderWithRoot(
-      <ItemTable
-        data={ROWS}
-        columns={COLUMNS}
-        paginationMode="off"
-        rowMenu={<Menu.Item key="open">Open</Menu.Item>}
-        rowContextMenu
-        onRowAction={onRowAction}
-      />,
+      <div style={ROOM_ABOVE}>
+        <ItemTable
+          data={ROWS}
+          columns={COLUMNS}
+          paginationMode="off"
+          rowMenu={<Menu.Item key="open">Open</Menu.Item>}
+          rowContextMenu
+          onRowAction={onRowAction}
+        />
+      </div>,
     );
-    const point = pointIn(row('r1'));
+    const point = centerOf(row('r1'));
 
     await touchHold(point, 700);
 
-    const menu = await expectMenuAt(point);
+    const menu = await expectMenuAbove(point);
 
     expect(menu).toHaveTextContent('Open');
     // Chromium still sends a click after the lift; the long press swallows it.
     expect(onRowAction).not.toHaveBeenCalled();
   });
 
-  it('opens a column’s menu on a long press on its header, without sorting', async () => {
+  it('opens a column’s menu above the finger on a long press on its header, without sorting', async () => {
     renderWithRoot(
-      <ItemTable data={ROWS} columns={COLUMNS} paginationMode="off" />,
+      <div style={ROOM_ABOVE}>
+        <ItemTable data={ROWS} columns={COLUMNS} paginationMode="off" />
+      </div>,
     );
     const header = screen.getByRole('columnheader', { name: /Name/ });
-    const point = pointIn(header);
+    const point = centerOf(header);
 
     await touchHold(point, 700);
 
-    const menu = await expectMenuAt(point);
+    const menu = await expectMenuAbove(point);
 
     expect(menu).toHaveTextContent('Pin');
     expect(header).not.toHaveAttribute('aria-sort', 'ascending');

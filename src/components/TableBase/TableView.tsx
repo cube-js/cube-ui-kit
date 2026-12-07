@@ -2390,13 +2390,14 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * items depend on which row was right-clicked. The handler below resolves the
    * row first and then opens with that row's items; with no target, the hook
    * positions from the event's viewport coordinates, which is what a
-   * pointer-anchored menu wants anyway.
+   * pointer-anchored menu wants anyway. Its default placement opens a long
+   * press's menu clear of the finger.
    * ──────────────────────────────────────────────────────────────────────── */
   const contextMenu = useContextMenu<
     HTMLDivElement,
     any,
     Omit<CubeMenuTriggerProps, 'children'>
-  >(Menu, { placement: 'bottom start' });
+  >(Menu);
 
   // iOS fires no `contextmenu` on a touch long press. This fires one on the
   // rows and header cells marked as having a menu, so the handlers below open
