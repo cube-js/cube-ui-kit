@@ -80,9 +80,10 @@ export interface UseContextMenuOptions<P> {
    * whole list or grid. Called on a right-click, a touch long press, and
    * Shift+F10 or the Menu key, with the element pressed or focused. Returns
    * the props to open the menu with (merged over `defaultMenuProps`), or `null`
-   * for no menu, which leaves the browser's own menu. For a menu key it runs
-   * before the page's own handlers have had their say, so it can run for a key
-   * a component then takes: keep anything else it does safe to repeat.
+   * for no menu here: the browser's own shows, or the menu of a target around
+   * this one. For a menu key it runs before the page's own handlers have had
+   * their say, so it can run for a key a component then takes: keep anything
+   * else it does safe to repeat.
    */
   getMenuProps?: (target: Element) => P | null;
 }

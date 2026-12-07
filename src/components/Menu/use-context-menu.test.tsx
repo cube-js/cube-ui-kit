@@ -1409,6 +1409,10 @@ describe('useContextMenu: a menu per item, menu keys and the browser’s menu', 
 
   afterEach(() => {
     document.getSelection()?.removeAllRanges();
+    // A key's echo guard outlives its release by up to 100 ms, into the next
+    // test, where it would swallow a `contextmenu` that test means to see. A
+    // pointer press ends it.
+    fireEvent.pointerDown(document.body, { pointerType: 'mouse' });
   });
 
   it('opens the menu of the item a right-click lands on, and moves it to another item', async () => {
@@ -1503,10 +1507,24 @@ describe('useContextMenu: a menu per item, menu keys and the browser’s menu', 
     );
 
     act(() => screen.getByTestId('ItemA').focus());
-    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    // Held while the echo arrives: the guard's time limit starts at the release.
+    await userEvent.keyboard('{Shift>}{F10>}');
     // The hook decides after the page's handlers: give it that turn.
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
 
+    // The component opened a menu of its own: the browser's `contextmenu` for
+    // the key opens neither the target's menu nor the browser's over it.
+    let isBrowserMenu = true;
+
+    act(() => {
+      isBrowserMenu = fireEvent.contextMenu(screen.getByTestId('ItemA'), {
+        button: 0,
+      });
+    });
+    await userEvent.keyboard('{/F10}{/Shift}');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(isBrowserMenu).toBe(false);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 

@@ -445,8 +445,9 @@ export function TabButton({
       inlineInputRef.current?.startEditing();
     }
 
-    // Shift+F10 and the Menu key open the menu (the context-menu shortcuts)
-    if (isMenuKey(e) && processedMenu) {
+    // Shift+F10 and the Menu key open the menu (the context-menu shortcuts),
+    // except while the title is edited: they belong to its text field then.
+    if (isMenuKey(e) && processedMenu && !isEditing) {
       takeMenuKey(e);
       e.stopPropagation();
       if (contextMenuOnly) {

@@ -57,14 +57,15 @@ export interface CubeItemButtonProps
   wrapperStyles?: Styles;
   /**
    * Extra props spread on the actions run's container, e.g. event handlers.
-   * Only meaningful together with `actions`.
+   * Only meaningful together with `actions` or `menu`.
    */
   actionsProps?: HTMLAttributes<HTMLDivElement>;
   /**
    * The row's menu items (`Menu.Item`, `Menu.Section`). `contextMenu` says how
    * they are reached: a `⋮` action after the other `actions`, a right-click,
    * touch long press or Shift+F10 on the row, or both. A menu with no items
-   * shows nothing.
+   * shows nothing: give `menu` from the first render, even empty, when its
+   * items arrive later, so the row keeps its button and the focus on it.
    */
   menu?: ReactNode;
   /** Props for the row's `Menu`, such as `onAction`. */

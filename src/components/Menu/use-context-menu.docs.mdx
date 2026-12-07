@@ -91,7 +91,7 @@ The hook automatically binds the `targetRef` element:
 
 ### A Menu per Item
 
-One hook can serve a whole list or grid: pass `getMenuProps` and attach `targetRef` to the container. On a right-click, a long press or a menu key, it gets the element pressed or focused and returns that element's menu props, merged over `defaultMenuProps`, or `null` for no menu, which leaves the browser's own. While the menu is open, a right-click on another item moves it there with that item's props.
+One hook can serve a whole list or grid: pass `getMenuProps` and attach `targetRef` to the container. On a right-click, a long press or a menu key, it gets the element pressed or focused and returns that element's menu props, merged over `defaultMenuProps`, or `null` for no menu there, which leaves the browser's own, or the menu of a target around this one. While the menu is open, a right-click on another item moves it there with that item's props.
 
 ```tsx
 const { targetRef, rendered } = useContextMenu(
@@ -127,7 +127,7 @@ With focus inside the target, **Shift+F10** and the **Menu key** open the menu a
 
 - **Every target gets the keys**, including one whose `contextmenu` you stop yourself to keep the browser's menu on a right-click: Shift+F10 and the Menu key now open its default menu. Where that is wrong, call `preventDefault()` on the key, or pass `getMenuProps` and return `null` there.
 - **The nearest target with a menu wins.** A target inside another one gets the key for its own content; where it has no menu (`getMenuProps` returns `null`), the target around it gets the key, as it gets a right-click there.
-- **A key handled elsewhere is left alone.** A component that opens its own menu on the key calls `preventDefault()` (`Tree`, `Tabs` and `ItemButton` do, for their `⋮` menu), and the hook does nothing. Stopping propagation alone doesn't count: React Aria's `onKeyDown` stops it by default. So the hook listens in the capture phase, and opens the menu only once the page's own handlers have run. `getMenuProps` is asked first, so it can run for a key a component then takes: keep anything else it does safe to repeat.
+- **A key handled elsewhere is left alone.** A component that opens its own menu on the key calls `preventDefault()` (`Tree`, `Tabs` and `ItemButton` do, for their `⋮` menu), and the hook opens nothing. It still swallows the `contextmenu` the browser may send for the key (below), so neither its menu nor the browser's opens over the component's. Stopping propagation alone doesn't count: React Aria's `onKeyDown` stops it by default. So the hook listens in the capture phase, and opens the menu only once the page's own handlers have run. `getMenuProps` is asked first, so it can run for a key a component then takes: keep anything else it does safe to repeat.
 - **One menu per key.** Some browsers also send a `contextmenu` for the key, on its press or its release, at whatever element has focus by then. The hook swallows that one event, so neither the browser's menu nor a second menu opens; the guard ends with it, at the next pointer press, or just after the key's release.
 
 ### Where the Browser Keeps Its Menu

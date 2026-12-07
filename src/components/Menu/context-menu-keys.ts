@@ -53,18 +53,14 @@ function onKeyDown(event: KeyboardEvent) {
   const view = (event.target as Element).ownerDocument.defaultView;
 
   // From now on: the browser may send its own `contextmenu` for the key while
-  // the page's handlers still run.
-  const stopEcho = view ? swallowMenuKeyEcho(view) : () => {};
+  // the page's handlers still run. The guard stays when a handler takes the
+  // key, as it then opens a menu of its own.
+  if (view) swallowMenuKeyEcho(view);
+
   const open = openMenu;
 
   setTimeout(() => {
-    if (event.defaultPrevented) {
-      stopEcho();
-
-      return;
-    }
-
-    open();
+    if (!event.defaultPrevented) open();
   });
 }
 
