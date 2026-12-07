@@ -120,7 +120,7 @@ No setup is needed: every `targetRef` gets it. A long press is not discoverable,
 
 ### Closing on Scroll
 
-An open menu closes when its target scrolls away from it: a scroll of the `targetRef` element, of an element inside it (a grid body, a list) or of any ancestor (a dashboard, the page). Opened with `open()` and no attached target, it takes the element the event landed on as the target, or the focused element when the event was never dispatched, as in a keyboard opening.
+An open menu closes when its target scrolls away from it: a scroll of the `targetRef` element, of an element inside it (a grid body, a list) or of any ancestor (a dashboard, the page). Opened with `open()` and no attached target, it takes the element the event landed on as the target, or the focused element when there is no dispatched event, as in a keyboard opening. Open it while focus is on the element the menu is about.
 
 These scrolls leave it open:
 

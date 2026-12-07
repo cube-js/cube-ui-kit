@@ -77,7 +77,7 @@ export interface UseContextMenuReturn<
    *
    * @param props - Props to pass to the menu component (optional, defaults to defaultMenuProps)
    * @param triggerProps - Additional props for MenuTrigger (merged with defaultTriggerProps)
-   * @param event - The pointer/mouse event containing coordinates for positioning (optional, centers on element if not provided)
+   * @param event - The pointer/mouse event containing coordinates for positioning (optional, centers on element if not provided). With no attached target, the element it landed on, or the focused element when there is no dispatched event, stands in for the target when a scroll closes the menu
    */
   open(
     props?: P,
