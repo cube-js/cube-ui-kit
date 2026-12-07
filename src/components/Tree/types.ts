@@ -241,7 +241,8 @@ export interface CubeTreeProps extends ComponentBaseProps, OuterStyleProps {
    * `rightIcon`, `tooltip`, `highlight`, `highlightCaseSensitive`,
    * `highlightStyles`.
    *
-   * The `icon` slot is reserved for the expand/collapse toggle.
+   * The `icon` slot is reserved for the expand/collapse toggle, and in a
+   * checkable tree where no row can expand, for the checkbox.
    * Use `prefix` for custom node icons.
    */
   itemProps?:
