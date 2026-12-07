@@ -24,7 +24,7 @@ import {
   ItemActionsWrapperProps,
 } from '../ItemActionsWrapper/ItemActionsWrapper';
 import { ItemBadge } from '../ItemBadge/ItemBadge';
-import { isMenuKey, swallowMenuKeyEcho } from '../Menu/context-menu-keys';
+import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import { CONTEXT_MENU_TARGET_ATTRIBUTE } from '../Menu/context-menu-target';
 import { CubeMenuProps, Menu } from '../Menu/Menu';
 import { CubeMenuTriggerProps, MenuTrigger } from '../Menu/MenuTrigger';
@@ -67,9 +67,12 @@ export interface CubeItemButtonProps
    * shows nothing.
    */
   menu?: ReactNode;
-  /** Props for the row's `Menu`, such as `onAction` and `aria-label`. */
+  /** Props for the row's `Menu`, such as `onAction`. */
   menuProps?: Partial<CubeMenuProps<object>>;
-  /** Props for the `⋮` action, such as its `icon`, `aria-label` or `styles`. */
+  /**
+   * Props for the `⋮` action, such as its `icon`, `aria-label` or `styles`.
+   * Its `aria-label` names the menu too, opened either way.
+   */
   menuTriggerProps?: Partial<CubeItemActionProps>;
   /**
    * How `menu` is reached, as on `Tabs`:
@@ -287,18 +290,12 @@ const ItemButton = forwardRef(function ItemButton(
   // Shift+F10 and the Menu key open the `⋮` menu when the row has one. Without
   // it the context menu's target takes the key and opens it beside the row.
   const onMenuKeyDown =
-    hasMenuAction && !finalIsDisabled
+    hasMenuAction && !finalIsDisabled && !menuTriggerProps?.isDisabled
       ? (event: KeyboardEvent) => {
           if (!isMenuKey(event)) return;
 
-          event.preventDefault();
+          takeMenuKey(event);
           setIsMenuOpen(true);
-
-          // The browser may also send a `contextmenu` for the key, which
-          // would open its own menu over this one.
-          const view = event.currentTarget.ownerDocument.defaultView;
-
-          if (view) swallowMenuKeyEcho(view);
         }
       : undefined;
 
@@ -313,10 +310,12 @@ const ItemButton = forwardRef(function ItemButton(
   // `null` is how a caller asks for the run up front — "there is a run here, it
   // just has nothing in it right now" — so a row that knows its actions are
   // coming never has to remount to receive them. Only `undefined` means the row
-  // has no run at all. A context menu needs the wrapper too: it is the target.
+  // has no run at all. `menu` reserves it the same way, even before it has
+  // items, and a context menu needs the wrapper too: it is the target.
   // State set during render, so React re-renders before it commits and the
   // first commit with actions already has the wrapper.
-  const needsWrapper = allActions !== undefined || hasHadContextMenu;
+  const needsWrapper =
+    allActions !== undefined || menu !== undefined || hasHadContextMenu;
   const [withWrapper, setWithWrapper] = useState(needsWrapper);
 
   if (needsWrapper && !withWrapper) {
@@ -404,10 +403,12 @@ const ItemButton = forwardRef(function ItemButton(
     return hasHadContextMenu ? (
       <ContextMenuActionsWrapper
         {...wrapperProps}
-        // Named like the `⋮` that labels the other menu: this one has no
+        // Named like the `⋮`, which names the other menu: this one has no
         // trigger to take a name from.
         menuProps={{
-          'aria-label': t('itemButton.actions', 'Actions'),
+          'aria-label':
+            menuTriggerProps?.['aria-label'] ??
+            t('itemButton.actions', 'Actions'),
           ...menuProps,
           children: menu,
         }}

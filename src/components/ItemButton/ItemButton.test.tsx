@@ -389,7 +389,7 @@ describe('<ItemButton /> menu', () => {
     expect(await screen.findByRole('menu')).toHaveTextContent('Rename');
   });
 
-  it('names its context menu "Actions" unless menuProps names it', async () => {
+  it('names its context menu "Actions" by default', async () => {
     renderWithRoot(
       <ItemButton qa="Row" menu={ITEMS} contextMenu="context-only">
         Row
@@ -401,6 +401,72 @@ describe('<ItemButton /> menu', () => {
     expect(
       await screen.findByRole('menu', { name: 'Actions' }),
     ).toBeInTheDocument();
+  });
+
+  // The ⋮ names the menu it opens; the context menu takes the same name, so
+  // one menu has one name whichever way it opens.
+  it('names its context menu after the ⋮', async () => {
+    renderWithRoot(
+      <ItemButton
+        qa="Row"
+        menu={ITEMS}
+        menuTriggerProps={{ 'aria-label': 'File actions' }}
+        contextMenu
+      >
+        Row
+      </ItemButton>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'File actions' }));
+    expect(
+      await screen.findByRole('menu', { name: 'File actions' }),
+    ).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    rightClick(screen.getByTestId('Row'));
+    expect(
+      await screen.findByRole('menu', { name: 'File actions' }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens no menu on Shift+F10 when its ⋮ is disabled', async () => {
+    renderWithRoot(
+      <ItemButton qa="Row" menu={ITEMS} menuTriggerProps={{ isDisabled: true }}>
+        Row
+      </ItemButton>,
+    );
+
+    act(() => screen.getByTestId('Row').focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  // A row whose items come later (after a permission check) keeps its button
+  // element, and the focus on it, as `actions={null}` does.
+  it('keeps its button, and the focus on it, when menu items arrive', () => {
+    const { rerender } = renderWithRoot(
+      <ItemButton qa="Row" menu={[]}>
+        Row
+      </ItemButton>,
+    );
+    const button = screen.getByTestId('Row');
+
+    act(() => button.focus());
+    rerender(
+      <ItemButton qa="Row" menu={ITEMS}>
+        Row
+      </ItemButton>,
+    );
+
+    expect(screen.getByTestId('Row')).toBe(button);
+    expect(button).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Actions' })).toBeInTheDocument();
   });
 
   it('keeps the ⋮ menu closed when the ⋮ comes back after leaving while open', async () => {

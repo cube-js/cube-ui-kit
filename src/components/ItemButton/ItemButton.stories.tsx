@@ -1148,7 +1148,7 @@ export const WithMenu: Story = {
           type="clear"
           icon={<IconFile />}
           menu={menu}
-          menuProps={{ 'aria-label': 'File actions' }}
+          menuTriggerProps={{ 'aria-label': 'File actions' }}
           contextMenu
         >
           report.csv
@@ -1158,7 +1158,7 @@ export const WithMenu: Story = {
           icon={<IconFile />}
           actions={<ItemAction icon={<IconEdit />} aria-label="Edit" />}
           menu={menu}
-          menuProps={{ 'aria-label': 'File actions' }}
+          menuTriggerProps={{ 'aria-label': 'File actions' }}
           contextMenu
         >
           summary.pdf
@@ -1167,7 +1167,7 @@ export const WithMenu: Story = {
           type="clear"
           icon={<IconFile />}
           menu={menu}
-          menuProps={{ 'aria-label': 'File actions' }}
+          menuTriggerProps={{ 'aria-label': 'File actions' }}
           contextMenu="context-only"
         >
           notes.txt (right-click)
@@ -1179,7 +1179,7 @@ export const WithMenu: Story = {
     const canvas = within(canvasElement);
     const row = await canvas.findByTestId('MenuRow');
     const more = within(row.parentElement!).getByRole('button', {
-      name: 'Actions',
+      name: 'File actions',
     });
 
     await userEvent.click(more);

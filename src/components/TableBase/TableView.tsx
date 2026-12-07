@@ -1907,7 +1907,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             // A row with a menu marks its own link as a menu target, so a long
             // press there opens the row menu; a link a cell renders keeps the
             // browser's (`isNativeMenuTarget`).
-            nativeLinkProps && hasRowMenu(row, rowIndex, rowKey)
+            nativeLinkProps &&
+              rowProps[CONTEXT_MENU_TARGET_ATTRIBUTE] !== undefined
               ? ({
                   ...nativeLinkProps,
                   [CONTEXT_MENU_TARGET_ATTRIBUTE]: '',

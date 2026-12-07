@@ -1134,6 +1134,41 @@ describe('<Tree />', () => {
       },
     );
 
+    // The Menu key opens the row's `⋮` menu like Shift+F10, and only once:
+    // the `contextmenu` a browser also sends for the key opens nothing.
+    it('opens the ⋮ menu once on the Menu key', async () => {
+      const data: CubeTreeNodeData[] = [{ key: 'a', title: 'Alpha' }];
+      const { getByRole, findAllByRole } = renderWithRoot(
+        <Tree
+          aria-label="Files"
+          contextMenu
+          treeData={data}
+          menu={TREE_MENU}
+        />,
+      );
+      const row = getByRole('row');
+
+      await act(async () => row.focus());
+      // Held while the echo arrives: the guard's time limit starts at the release.
+      await userEvent.keyboard('{ContextMenu>}');
+
+      const [opened] = await findAllByRole('menu');
+      let isBrowserMenu = true;
+
+      act(() => {
+        isBrowserMenu = fireEvent.contextMenu(opened, { button: 0 });
+      });
+      await userEvent.keyboard('{/ContextMenu}');
+
+      expect(isBrowserMenu).toBe(false);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(await findAllByRole('menu')).toHaveLength(1);
+      expect(row.querySelector('button[aria-label="Actions"]')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+    });
+
     // Rows keep their element when `isDisabled` changes, so the right-click
     // menu has to follow the change rather than what the row was at mount.
     it('follows a row that becomes disabled or enabled', async () => {

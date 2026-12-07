@@ -1601,6 +1601,78 @@ describe('useContextMenu: a menu per item, menu keys and the browser’s menu', 
     expect(screen.getByRole('menu')).toHaveTextContent('Open a');
   });
 
+  // A Ctrl+click on Windows (or a tap) records a press that no `contextmenu`
+  // follows. The one a browser sends for a later menu key must not read it.
+  it('reads the selection, not an earlier press, for a key’s contextmenu', async () => {
+    renderWithRoot(<List getMenuProps={itemMenu} />);
+
+    const item = screen.getByTestId('ItemA');
+
+    act(() => {
+      fireEvent.pointerDown(item, {
+        button: 0,
+        ctrlKey: true,
+        pointerType: 'mouse',
+      });
+      item.focus();
+      document.getSelection()!.selectAllChildren(item);
+    });
+    // Declined: the selection keeps the browser's menu.
+    await userEvent.keyboard('{ContextMenu}');
+
+    let isBrowserMenu = false;
+
+    act(() => {
+      isBrowserMenu = fireEvent.contextMenu(item, { button: 0 });
+    });
+
+    expect(isBrowserMenu).toBe(true);
+    expect(document.getSelection()!.isCollapsed).toBe(false);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('passes a key an inner target has no menu for to the target around it, as a right-click', async () => {
+    function Nested() {
+      const outer = useContextMenu<HTMLDivElement, ItemMenuProps>(
+        Menu,
+        undefined,
+        DEFAULT_MENU,
+      );
+      const inner = useContextMenu<HTMLDivElement, ItemMenuProps>(
+        Menu,
+        undefined,
+        DEFAULT_MENU,
+        { getMenuProps: () => null },
+      );
+
+      return (
+        <>
+          <div ref={outer.targetRef}>
+            <div ref={inner.targetRef}>
+              <button data-qa="Inner">Inner</button>
+            </div>
+          </div>
+          {outer.rendered}
+          {inner.rendered}
+        </>
+      );
+    }
+
+    renderWithRoot(<Nested />);
+
+    act(() => screen.getByTestId('Inner').focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    expect(await screen.findByRole('menu')).toHaveTextContent('Default');
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    expect(rightClick(screen.getByTestId('Inner'))).toBe(false);
+    expect(await screen.findByRole('menu')).toHaveTextContent('Default');
+  });
+
   it('anchors to an element passed to open(), and leaves the target’s position alone', async () => {
     renderWithRoot(<List />);
 

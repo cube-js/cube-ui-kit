@@ -1360,7 +1360,8 @@ describe('<Tabs />', () => {
     });
 
     // The Menu key opens the tab's menu like Shift+F10, and only once: the
-    // context menu's own key binding sees the key handled and stays shut.
+    // context menu's own key binding sees the key handled and stays shut, and
+    // the `contextmenu` a browser also sends for the key opens nothing.
     it('the Menu key opens the overflow menu once', async () => {
       const { getByRole, findAllByRole } = renderWithRoot(
         <Tabs contextMenu defaultActiveKey="tab1" menu={menu}>
@@ -1371,9 +1372,18 @@ describe('<Tabs />', () => {
       );
 
       act(() => getByRole('tab', { name: 'Tab 1' }).focus());
-      await userEvent.keyboard('{ContextMenu}');
+      // Held while the echo arrives: the guard's time limit starts at the release.
+      await userEvent.keyboard('{ContextMenu>}');
 
-      expect(await findAllByRole('menu')).toHaveLength(1);
+      const [opened] = await findAllByRole('menu');
+      let isBrowserMenu = true;
+
+      act(() => {
+        isBrowserMenu = fireEvent.contextMenu(opened, { button: 0 });
+      });
+      await userEvent.keyboard('{/ContextMenu}');
+
+      expect(isBrowserMenu).toBe(false);
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(await findAllByRole('menu')).toHaveLength(1);
       const actionsEl = actionsContainerWithButtons(

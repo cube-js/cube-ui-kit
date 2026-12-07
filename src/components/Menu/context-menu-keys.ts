@@ -21,17 +21,19 @@ export function isMenuKey(
     : event.key === 'F10' && event.shiftKey;
 }
 
-/** Each menu target's key handler, the latest one bound last. */
-const handlers = new Map<Element, MenuKeyHandler[]>();
+/** Each menu target's key handler. */
+const handlers = new Map<Element, MenuKeyHandler>();
 /** How many targets each document holds, to drop its listener with the last. */
 const documents = new Map<Document, number>();
 
 /**
  * One capture listener per document for every target. The nearest target to
- * the focused element gets the key. It decides only once the page's own
- * handlers have run, so a component that took the key (`preventDefault`, as
- * `Tree` and `Tabs` do to open their ⋮ menu) wins. A handler that only stopped
- * propagation, as React Aria's `onKeyDown` does by default, has not.
+ * the focused element that has a menu for it gets the key; one that declines
+ * passes it to the target around it, as a right-click's `contextmenu` bubbles
+ * on. It decides only once the page's own handlers have run, so a component
+ * that took the key (`takeMenuKey`, as `Tree`, `Tabs` and `ItemButton` do to
+ * open their ⋮ menu) wins. A handler that only stopped propagation, as React
+ * Aria's `onKeyDown` does by default, has not.
  */
 function onKeyDown(event: KeyboardEvent) {
   if (event.defaultPrevented || !isMenuKey(event)) return;
@@ -40,15 +42,10 @@ function onKeyDown(event: KeyboardEvent) {
 
   for (
     let node = event.target instanceof Element ? event.target : null;
-    node;
+    node && !openMenu;
     node = node.parentElement
   ) {
-    const bound = handlers.get(node);
-
-    if (bound) {
-      openMenu = bound[bound.length - 1](event);
-      break;
-    }
+    openMenu = handlers.get(node)?.(event) ?? null;
   }
 
   if (!openMenu) return;
@@ -84,13 +81,10 @@ export function bindMenuKeys(
 
   if (!count) doc.addEventListener('keydown', onKeyDown, true);
   documents.set(doc, count + 1);
-  handlers.set(element, [...(handlers.get(element) ?? []), handler]);
+  handlers.set(element, handler);
 
   return () => {
-    const left = (handlers.get(element) ?? []).filter((h) => h !== handler);
-
-    if (left.length) handlers.set(element, left);
-    else handlers.delete(element);
+    if (handlers.get(element) === handler) handlers.delete(element);
 
     const remaining = (documents.get(doc) ?? 1) - 1;
 
@@ -104,6 +98,21 @@ export function bindMenuKeys(
 }
 
 /**
+ * Takes a menu key for a component's own menu, from the handler that opens
+ * it: the hook's targets leave the key alone, and the `contextmenu` a browser
+ * may also send for it opens nothing over the menu.
+ */
+export function takeMenuKey(
+  event: Pick<KeyboardEvent, 'preventDefault' | 'target'>,
+): void {
+  event.preventDefault();
+
+  const view = (event.target as Node | null)?.ownerDocument?.defaultView;
+
+  if (view) swallowMenuKeyEcho(view);
+}
+
+/**
  * Swallows the `contextmenu` a browser may also send for a menu key that
  * opens a menu, on the key's press or its release, at whatever element has
  * focus by then. Without it, the browser's own menu, or a target's, would open
@@ -113,7 +122,7 @@ export function bindMenuKeys(
  * It ends after the first echo, at the next pointer press, or shortly after
  * the key's release, so it never outlives the key. Returns the cleanup.
  */
-export function swallowMenuKeyEcho(view: Window): () => void {
+function swallowMenuKeyEcho(view: Window): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const stop = () => {

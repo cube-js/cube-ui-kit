@@ -11,7 +11,7 @@ import { mergeProps } from '../../utils/merge-props';
 import { allowOverlayKeysToPropagate } from '../../utils/overlay-key-propagation';
 import { Checkbox } from '../Checkbox/Checkbox';
 import { CubeItemActionProps, ItemAction } from '../ItemAction/ItemAction';
-import { isMenuKey } from '../Menu/context-menu-keys';
+import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import { CubeMenuProps, Menu } from '../Menu/Menu';
 import { MenuTrigger } from '../Menu/MenuTrigger';
 import { useContextMenu } from '../Menu/use-context-menu';
@@ -267,7 +267,7 @@ function TreeNodeInner(props: TreeNodeProps) {
 
     // Shift+F10 and the Menu key open the row menu (the context-menu shortcuts).
     if (isMenuKey(e) && canOpenMenu) {
-      e.preventDefault();
+      takeMenuKey(e);
       e.stopPropagation();
       if (contextMenuOnly) {
         rowContextMenu.open();

@@ -49,8 +49,8 @@ An interactive button component built on top of `Item` that provides all the lay
 - **`preserveActionsSpace`** `boolean` (default: `false`) — **Deprecated:** use `hiddenActionsSpace="preserve"`. Preserve the actions width when hidden (only changes opacity, not layout)
 - **`disableActionsFocus`** `boolean` (default: `false`) — Disable focus on action buttons by setting tabIndex to -1
 - **`menu`** `ReactNode` — The row's menu items (`Menu.Item`, `Menu.Section`). `contextMenu` says how they are reached. A menu with no items shows nothing. See [Button with a Menu](#button-with-a-menu)
-- **`menuProps`** `Partial<CubeMenuProps>` — Props for the row's `Menu`, such as `onAction` and `aria-label`
-- **`menuTriggerProps`** `Partial<CubeItemActionProps>` — Props for the `⋮` action, such as its `icon`, `aria-label` or `styles`
+- **`menuProps`** `Partial<CubeMenuProps>` — Props for the row's `Menu`, such as `onAction`
+- **`menuTriggerProps`** `Partial<CubeItemActionProps>` — Props for the `⋮` action, such as its `icon`, `aria-label` or `styles`. Its `aria-label` (default "Actions") names the menu too, opened either way
 - **`contextMenu`** `boolean | 'context-only'` (default: `false`) — How `menu` is reached, as on `Tabs`: `false` gives the `⋮` action only; `true` the `⋮` action, and a right-click, touch long press or Shift+F10 on the row; `'context-only'` the right-click, long press and Shift+F10 only. Set it from the start: the row's markup changes when it first gets a context menu
 - **`menuPlacement`** `Placement` (default: `'right top'`) — Where the menu opens from the `⋮` action and from the keyboard: beside the row by default, so it doesn't cover the rows under it. A right-click or long press opens it at the pointer
 - **`level`** `1 | 2 | 3 | 4 | 5 | 6` (default: `3`) — Heading level for the label element when type is "header" or "card"
@@ -202,7 +202,8 @@ Pass the row's menu items as `menu`, and the row gets a `⋮` action after its o
       Delete
     </Menu.Item>,
   ]}
-  menuProps={{ 'aria-label': 'File actions', onAction: handleAction }}
+  menuProps={{ onAction: handleAction }}
+  menuTriggerProps={{ 'aria-label': 'File actions' }}
   contextMenu
   onPress={handleOpen}
 >
@@ -216,7 +217,9 @@ Pass the row's menu items as `menu`, and the row gets a `⋮` action after its o
 - **A link row** (`to`) opens its context menu too; a link elsewhere keeps the browser's own menu.
 - **A disabled row** opens no menu, and its `⋮` action is disabled with it.
 
-The `⋮` action and the context menu share `menuProps`: put `onAction` there. `menuTriggerProps` styles or relabels the `⋮` action itself; its default label is "Actions".
+The `⋮` action and the context menu share `menuProps`: put `onAction` there. `menuTriggerProps` styles or relabels the `⋮` action itself; its label, "Actions" by default, names the menu either way.
+
+Give `menu` from the first render, even with no items yet, when they arrive later (after a permission check, say): the row then keeps its button element, and the focus on it, when they do.
 
 ## Accessibility
 
