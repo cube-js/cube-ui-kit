@@ -322,7 +322,7 @@ export function useContextMenu<
   // attached, swapped or detached later is followed: a `Tree` row attaches it
   // only while enabled, and a tab only while its menu is on. The element:
   // - opens the menu on `contextmenu`, which a touch long press fires too, on
-  //   iOS as well, so the menu opens at the touch point, clear of the finger;
+  //   iOS as well, so a long press opens it too, clear of the finger;
   // - is marked as a popover trigger, so that other open menus' close-on-
   //   outside predicates treat clicks inside it (including programmatic open
   //   buttons rendered alongside a context-menu target) as a legitimate
@@ -343,10 +343,13 @@ export function useContextMenu<
     if (!element) return;
 
     element.dataset.popoverTrigger = '';
-    element.addEventListener('contextmenu', onContextMenu as any);
     element.setAttribute(TOUCH_CONTEXT_MENU_ATTRIBUTE, '');
 
+    // First, so a long press's mark is set before `onContextMenu` reads it
+    // without relying on capture listeners running first on the target itself.
     const unbindTouch = bindTouchContextMenu(element);
+
+    element.addEventListener('contextmenu', onContextMenu as any);
 
     boundTargetRef.current = {
       element,
@@ -422,6 +425,12 @@ export function useContextMenu<
     const componentProps = defaultMenuProps
       ? { ...defaultMenuProps, ...runtimeProps }
       : runtimeProps;
+    // A placement or offset the caller set wins; one forwarded as `undefined`
+    // still gets the default for the input that opened the menu.
+    const mergedTriggerProps = mergeProps(
+      defaultTriggerProps,
+      triggerProps || undefined,
+    ) as Partial<ComponentProps<typeof MenuTrigger>>;
 
     return (
       <>
@@ -452,13 +461,15 @@ export function useContextMenu<
           document.body,
         )}
         <MenuTrigger
-          offset={anchorPosition.isTouch ? TOUCH_OFFSET : 0}
+          {...mergedTriggerProps}
           placement={
-            (triggerProps as ComponentProps<typeof MenuTrigger>)?.placement ||
-            defaultTriggerProps?.placement ||
+            mergedTriggerProps.placement ??
             (anchorPosition.isTouch ? TOUCH_PLACEMENT : 'bottom start')
           }
-          {...mergeProps(defaultTriggerProps, triggerProps || undefined)}
+          offset={
+            mergedTriggerProps.offset ??
+            (anchorPosition.isTouch ? TOUCH_OFFSET : 0)
+          }
           isDummy
           isOpen={isOpen}
           targetRef={invisibleAnchorRef}

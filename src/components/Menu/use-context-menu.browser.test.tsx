@@ -452,6 +452,21 @@ describe('useContextMenu on a touch screen', () => {
     await expectMenuClearOfFinger(point);
   });
 
+  it('keeps the touch default for a placement and offset forwarded as undefined', async () => {
+    renderWithRoot(
+      <Row
+        triggerProps={{ placement: undefined, offset: undefined }}
+        onPress={() => {}}
+      />,
+    );
+    const point = centerOf(screen.getByTestId('Row'));
+
+    await touchHold(point, 700);
+
+    await screen.findByRole('menu', {}, { timeout: 2000 });
+    await expectMenuClearOfFinger(point);
+  });
+
   it('keeps the placement and offset the consumer set', async () => {
     renderWithRoot(
       <Row
