@@ -29,7 +29,15 @@ import {
   isNativeMenuTarget,
 } from './context-menu-target';
 import { MenuTrigger } from './MenuTrigger';
-import { bindTouchContextMenu } from './touch-context-menu';
+import { bindTouchContextMenu, isTouchContextMenu } from './touch-context-menu';
+
+/**
+ * A touch long press opens the menu centred above the finger, which would
+ * cover a menu opened at the touch point as a right-click's is. It flips below
+ * when there is no room above. The gap is about a fingertip.
+ */
+const TOUCH_PLACEMENT = 'top';
+const TOUCH_OFFSET = 24;
 
 // A zero-size `fixed` host, so the anchor's coordinates are viewport ones.
 const ContextMenuHostElement = tasty({
@@ -68,8 +76,11 @@ type NativePointerEvent = globalThis.PointerEvent;
 export type ContextMenuOrigin =
   NativeMouseEvent | NativePointerEvent | MouseEvent | PointerEvent | Element;
 
-/** A point in viewport coordinates, or an element the menu anchors to. */
-type Anchor = { x: number; y: number } | { element: Element };
+/**
+ * A point in viewport coordinates, or an element the menu anchors to. A point
+ * a touch long press placed has the finger on it.
+ */
+type Anchor = { x: number; y: number; isTouch: boolean } | { element: Element };
 
 /** `getMenuProps` gave no menu: the browser's own shows. */
 const NO_MENU = Symbol('no menu');
@@ -237,17 +248,27 @@ export function useContextMenu<
     if (origin) {
       const { clientX = 0, clientY = 0 } = origin;
 
-      return { x: clientX, y: clientY };
+      return {
+        x: clientX,
+        y: clientY,
+        isTouch: isTouchContextMenu(
+          'nativeEvent' in origin ? origin.nativeEvent : origin,
+        ),
+      };
     }
 
     // No origin: anchor on the target element's centre.
     const container = targetRef.current;
 
-    if (!container) return { x: 0, y: 0 };
+    if (!container) return { x: 0, y: 0, isTouch: false };
 
     const rect = container.getBoundingClientRect();
 
-    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    return {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      isTouch: false,
+    };
   };
 
   // 'open' accepts props, trigger props, and an optional origin, then opens the menu
@@ -380,7 +401,7 @@ export function useContextMenu<
   // attached, swapped or detached later is followed: a `Tree` row attaches it
   // only while enabled, and a tab only while its menu is on. The element:
   // - opens the menu on `contextmenu`, which a touch long press fires too, on
-  //   iOS as well, so the menu opens at the touch point;
+  //   iOS as well, so a long press opens it too, clear of the finger;
   // - opens it on Shift+F10 and the Menu key;
   // - is marked as a popover trigger, so that other open menus' close-on-
   //   outside predicates treat clicks inside it (including programmatic open
@@ -422,11 +443,14 @@ export function useContextMenu<
 
     element.dataset.popoverTrigger = '';
     element.addEventListener('pointerdown', onPointerDown, true);
-    element.addEventListener('contextmenu', onContextMenu as any);
     element.setAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE, '');
 
+    // First, so a long press's mark is set before `onContextMenu` reads it
+    // without relying on capture listeners running first on the target itself.
     const unbindTouch = bindTouchContextMenu(element);
     const unbindKeys = bindMenuKeys(element, onMenuKey);
+
+    element.addEventListener('contextmenu', onContextMenu as any);
 
     boundTargetRef.current = {
       element,
@@ -505,6 +529,12 @@ export function useContextMenu<
       ? { ...defaultMenuProps, ...runtimeProps }
       : runtimeProps;
     const point = 'element' in anchor ? null : anchor;
+    // A placement or offset the caller set wins; one forwarded as `undefined`
+    // still gets the default for the input that opened the menu.
+    const mergedTriggerProps = mergeProps(
+      defaultTriggerProps,
+      triggerProps || undefined,
+    ) as Partial<ComponentProps<typeof MenuTrigger>>;
 
     return (
       <>
@@ -540,14 +570,17 @@ export function useContextMenu<
             )
           : null}
         <MenuTrigger
-          // A point needs no gap; an element gets MenuTrigger's own.
-          offset={point ? 0 : undefined}
+          {...mergedTriggerProps}
           placement={
-            (triggerProps as ComponentProps<typeof MenuTrigger>)?.placement ||
-            defaultTriggerProps?.placement ||
-            'bottom start'
+            mergedTriggerProps.placement ??
+            (point?.isTouch ? TOUCH_PLACEMENT : 'bottom start')
           }
-          {...mergeProps(defaultTriggerProps, triggerProps || undefined)}
+          // A point needs no gap, or a fingertip's above a long press; an
+          // element gets MenuTrigger's own.
+          offset={
+            mergedTriggerProps.offset ??
+            (point ? (point.isTouch ? TOUCH_OFFSET : 0) : undefined)
+          }
           isDummy
           isOpen={isOpen}
           targetRef={anchorRef}

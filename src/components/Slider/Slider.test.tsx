@@ -1,6 +1,12 @@
 import { createRef } from 'react';
 
-import { act, renderWithForm, renderWithRoot, screen } from '../../test';
+import {
+  act,
+  renderWithForm,
+  renderWithRoot,
+  screen,
+  userEvent,
+} from '../../test';
 
 import { HueSlider } from './HueSlider';
 import { RangeSlider } from './RangeSlider';
@@ -135,5 +141,40 @@ describe.each([
     });
 
     expectDisabled(isDisabled);
+  });
+});
+
+describe('Slider value={null}', () => {
+  it('keeps a Slider controlled, with its thumb at minValue', async () => {
+    const onChange = vi.fn();
+
+    renderWithRoot(
+      <Slider label="Volume" value={null} minValue={5} onChange={onChange} />,
+    );
+    const thumb = screen.getByRole('slider');
+
+    expect(thumb).toHaveValue('5');
+
+    await userEvent.type(thumb, '{ArrowRight}');
+
+    expect(onChange).toHaveBeenLastCalledWith(6);
+    expect(thumb).toHaveValue('5');
+  });
+
+  it('shows both thumbs of a RangeSlider at minValue', async () => {
+    const onChange = vi.fn();
+
+    renderWithRoot(
+      <RangeSlider label="Range" value={null} onChange={onChange} />,
+    );
+    const [start, end] = screen.getAllByRole('slider');
+
+    expect(start).toHaveValue('0');
+    expect(end).toHaveValue('0');
+
+    await userEvent.type(end, '{ArrowRight}');
+
+    expect(onChange).toHaveBeenLastCalledWith([0, 1]);
+    expect(end).toHaveValue('0');
   });
 });

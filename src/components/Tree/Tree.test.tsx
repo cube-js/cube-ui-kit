@@ -143,6 +143,53 @@ describe('<Tree />', () => {
       expect(checkboxes.length).toBeGreaterThanOrEqual(3);
     });
 
+    // A leaf keeps an empty chevron slot only to line up with rows that have
+    // a chevron. A tree with none puts the checkbox where a checkable
+    // ListBox's sits, so a tree-mode FilterPicker lines up with a list.
+    it('keeps no empty chevron slot when no row can expand', () => {
+      const { container } = renderWithRoot(
+        <Tree
+          isCheckable
+          treeData={[
+            { key: 'a', title: 'Admins' },
+            { key: 'b', title: 'Analysts' },
+          ]}
+        />,
+      );
+
+      expect(
+        container.querySelector('[data-element="Toggle"]'),
+      ).not.toBeInTheDocument();
+      expect(
+        container.querySelector('[data-element="Prefix"] [type="checkbox"]'),
+      ).not.toBeInTheDocument();
+      expect(
+        container.querySelectorAll('[data-element="Icon"] [type="checkbox"]'),
+      ).toHaveLength(2);
+    });
+
+    it('keeps the chevron slot on leaves next to a row that can expand', () => {
+      const { container } = renderWithRoot(
+        <Tree isCheckable treeData={SAMPLE} defaultExpandedKeys={['fruits']} />,
+      );
+      const leafRow = container.querySelector(
+        '[data-qa-key="apple"]',
+      ) as HTMLElement;
+      const parentRow = container.querySelector(
+        '[data-qa-key="fruits"]',
+      ) as HTMLElement;
+
+      expect(
+        leafRow.querySelector('[data-element="Toggle"]'),
+      ).toBeInTheDocument();
+      expect(
+        parentRow.querySelector('[data-element="Toggle"]'),
+      ).toBeInTheDocument();
+      expect(
+        leafRow.querySelector('[data-element="Prefix"] [type="checkbox"]'),
+      ).toBeInTheDocument();
+    });
+
     it('cascades a parent check to all children (uncontrolled)', async () => {
       const onCheck = vi.fn();
       const { getAllByRole } = renderWithRoot(

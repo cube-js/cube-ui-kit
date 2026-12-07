@@ -16,6 +16,18 @@ const LATE_CLICK_WINDOW = 100;
 /** How far a finger may drift and still count as held still (iOS allows 10 pt). */
 const MOVE_TOLERANCE = 10;
 
+/** The `contextmenu` events a touch long press fired: ours and the platform's. */
+const touchContextMenus = new WeakSet<Event>();
+
+/**
+ * Whether a touch long press fired `event`, so the menu it opens can keep
+ * clear of the finger. The event can't say so itself: ours is a plain
+ * `MouseEvent`, and only Chromium's own carries a `pointerType`.
+ */
+export function isTouchContextMenu(event: Event): boolean {
+  return touchContextMenus.has(event);
+}
+
 interface Press {
   down: PointerEvent;
   timer?: ReturnType<typeof setTimeout>;
@@ -31,7 +43,8 @@ interface Press {
  * touch held still for 500 ms on an element marked `data-context-menu` fires
  * one at the touch point, and the menu opens through the same handler as a
  * right-click. Android fires its own earlier (~400 ms); that one claims the
- * press instead, so the menu opens once.
+ * press instead, so the menu opens once. Either one passes
+ * `isTouchContextMenu`, so the menu can open clear of the finger.
  *
  * Once a menu opens, the long press owns the gesture, as React Aria's
  * `useLongPress` does: a bubbling `pointercancel` ends every `usePress` in and
@@ -160,6 +173,8 @@ export function bindTouchContextMenu(container: HTMLElement): () => void {
     // This press has its `contextmenu` now: ours, a nested binding's, or the
     // platform's. A native one is the platform's long press; when no handler
     // takes it, the browser shows its own menu and ends the touch anyway.
+    // This capture listener sees it before the menu's own listener does.
+    touchContextMenus.add(event);
     clearTimeout(press.timer);
     if (event.isTrusted) claim(press);
   }

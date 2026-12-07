@@ -31,7 +31,11 @@ function RangeSlider(
   const maxThumbInputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <SliderBase ref={ref} {...(otherProps as CubeSliderBaseProps<number[]>)}>
+    <SliderBase
+      ref={ref}
+      {...(otherProps as CubeSliderBaseProps<number[]>)}
+      isRange
+    >
       {({
         trackRef,
         inputRef,
