@@ -215,7 +215,7 @@ function TreeNodeInner(props: TreeNodeProps) {
   });
 
   // No placement: the hook's default opens a long press's menu clear of the
-  // finger, and a right-click's at the pointer.
+  // finger, and a right-click's at the pointer (`Tree.touch.browser.test.tsx`).
   const rowContextMenu = useContextMenu<HTMLDivElement, CubeMenuProps<object>>(
     Menu,
     undefined,
