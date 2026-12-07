@@ -1436,11 +1436,9 @@ export const MenuSynchronization = () => {
     open: open3,
     isOpen: isOpen3,
     rendered: rendered3,
-  } = useContextMenu(
-    MyContextMenuComponent,
-    { placement: 'bottom start' },
-    { onAction: handleAction },
-  );
+  } = useContextMenu(MyContextMenuComponent, undefined, {
+    onAction: handleAction,
+  });
 
   return (
     <Flow gap="4x" placeContent="start" padding="4x">
@@ -2001,11 +1999,9 @@ export const ComprehensivePopoverSynchronization = () => {
     open: open2,
     isOpen: isOpen2,
     rendered: rendered2,
-  } = useContextMenu(
-    MyMenuComponent,
-    { placement: 'bottom start' },
-    { onAction: handleAction },
-  );
+  } = useContextMenu(MyMenuComponent, undefined, {
+    onAction: handleAction,
+  });
 
   const FooterModalDialog = () => (
     <Dialog>

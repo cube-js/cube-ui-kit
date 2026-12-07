@@ -1,13 +1,14 @@
 /**
  * Trusted touch input for the browser suite (`*.browser.test.tsx` only: it
- * drives Chromium through CDP, which jsdom has no equivalent of).
+ * drives Chromium through CDP, which jsdom has no equivalent of), and where a
+ * long press's menu lands.
  *
  * Chromium's touch emulation turns these into real pointer events, but its
  * gesture recognizer reads every touch as a tap: a long hold fires neither the
  * `contextmenu` Android would nor a long-press gesture, and still ends in a
  * `click`. So a held touch here behaves like iOS plus a late click.
  */
-import { act } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { cdp } from 'vitest/browser';
 
 export interface Point {
@@ -102,4 +103,31 @@ export function centerOf(element: Element): Point {
 /** A tap at `point`: a touch that lifts at once, and the click Chromium sends after. */
 export function tapAt(point: Point) {
   return touchHold(point, 0);
+}
+
+/** How far a long press's menu keeps from the touch point: a fingertip. */
+const FINGER_GAP = 24;
+
+/**
+ * Waits for the open menu to sit where a long press at `point` puts it:
+ * centred on the finger and clear of it, above it, or below it where there is
+ * no room above.
+ */
+export async function expectMenuClearOfFinger(
+  point: Point,
+  side: 'above' | 'below' = 'above',
+) {
+  await waitFor(
+    () => {
+      const rect = screen.getByTestId('Popover').getBoundingClientRect();
+
+      expect(Math.abs(rect.left + rect.width / 2 - point.x)).toBeLessThan(2);
+      if (side === 'above') {
+        expect(Math.abs(rect.bottom - (point.y - FINGER_GAP))).toBeLessThan(2);
+      } else {
+        expect(Math.abs(rect.top - (point.y + FINGER_GAP))).toBeLessThan(2);
+      }
+    },
+    { timeout: 2000 },
+  );
 }

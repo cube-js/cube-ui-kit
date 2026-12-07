@@ -25,8 +25,17 @@ import { generateRandomId } from '../../utils/random';
 import { MenuTrigger } from './MenuTrigger';
 import {
   bindTouchContextMenu,
+  isTouchContextMenu,
   TOUCH_CONTEXT_MENU_ATTRIBUTE,
 } from './touch-context-menu';
+
+/**
+ * A touch long press opens the menu centred above the finger, which would
+ * cover a menu opened at the touch point as a right-click's is. It flips below
+ * when there is no room above. The gap is about a fingertip.
+ */
+const TOUCH_PLACEMENT = 'top';
+const TOUCH_OFFSET = 24;
 
 // A zero-size `fixed` host, so the anchor's coordinates are viewport ones.
 const ContextMenuHostElement = tasty({
@@ -146,6 +155,8 @@ export function useContextMenu<
   const [anchorPosition, setAnchorPosition] = useState<{
     x: number;
     y: number;
+    /** A touch long press placed it: the finger is on that point. */
+    isTouch: boolean;
   } | null>(null);
   const targetRef = useRef<E>(null);
   // Moving a zero-size anchor does not fire ResizeObserver. A fresh ref for
@@ -207,18 +218,28 @@ export function useContextMenu<
     if (event) {
       const { clientX = 0, clientY = 0 } = event;
 
-      return { x: clientX, y: clientY };
+      return {
+        x: clientX,
+        y: clientY,
+        isTouch: isTouchContextMenu(
+          'nativeEvent' in event ? event.nativeEvent : event,
+        ),
+      };
     }
 
     // No event — a keyboard opening, which has no coordinates. Anchor on the
     // target element's centre instead.
     const container = targetRef.current;
 
-    if (!container) return { x: 0, y: 0 };
+    if (!container) return { x: 0, y: 0, isTouch: false };
 
     const rect = container.getBoundingClientRect();
 
-    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    return {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2,
+      isTouch: false,
+    };
   };
 
   // 'open' accepts props, trigger props, and optional event for positioning, then opens the menu
@@ -251,8 +272,7 @@ export function useContextMenu<
         event.preventDefault();
       }
 
-      const { x, y } = calculatePosition(event);
-      setAnchorPosition({ x, y });
+      setAnchorPosition(calculatePosition(event));
       // The element the event landed on, or the focused one for an event that
       // was never dispatched, such as the one a keyboard opening builds.
       const openedOn =
@@ -302,7 +322,7 @@ export function useContextMenu<
   // attached, swapped or detached later is followed: a `Tree` row attaches it
   // only while enabled, and a tab only while its menu is on. The element:
   // - opens the menu on `contextmenu`, which a touch long press fires too, on
-  //   iOS as well, so the menu opens at the touch point;
+  //   iOS as well, so a long press opens it too, clear of the finger;
   // - is marked as a popover trigger, so that other open menus' close-on-
   //   outside predicates treat clicks inside it (including programmatic open
   //   buttons rendered alongside a context-menu target) as a legitimate
@@ -323,10 +343,13 @@ export function useContextMenu<
     if (!element) return;
 
     element.dataset.popoverTrigger = '';
-    element.addEventListener('contextmenu', onContextMenu as any);
     element.setAttribute(TOUCH_CONTEXT_MENU_ATTRIBUTE, '');
 
+    // First, so a long press's mark is set before `onContextMenu` reads it
+    // without relying on capture listeners running first on the target itself.
     const unbindTouch = bindTouchContextMenu(element);
+
+    element.addEventListener('contextmenu', onContextMenu as any);
 
     boundTargetRef.current = {
       element,
@@ -402,6 +425,12 @@ export function useContextMenu<
     const componentProps = defaultMenuProps
       ? { ...defaultMenuProps, ...runtimeProps }
       : runtimeProps;
+    // A placement or offset the caller set wins; one forwarded as `undefined`
+    // still gets the default for the input that opened the menu.
+    const mergedTriggerProps = mergeProps(
+      defaultTriggerProps,
+      triggerProps || undefined,
+    ) as Partial<ComponentProps<typeof MenuTrigger>>;
 
     return (
       <>
@@ -432,13 +461,15 @@ export function useContextMenu<
           document.body,
         )}
         <MenuTrigger
-          offset={0}
+          {...mergedTriggerProps}
           placement={
-            (triggerProps as ComponentProps<typeof MenuTrigger>)?.placement ||
-            defaultTriggerProps?.placement ||
-            'bottom start'
+            mergedTriggerProps.placement ??
+            (anchorPosition.isTouch ? TOUCH_PLACEMENT : 'bottom start')
           }
-          {...mergeProps(defaultTriggerProps, triggerProps || undefined)}
+          offset={
+            mergedTriggerProps.offset ??
+            (anchorPosition.isTouch ? TOUCH_OFFSET : 0)
+          }
           isDummy
           isOpen={isOpen}
           targetRef={invisibleAnchorRef}

@@ -3,6 +3,8 @@ import { cdp } from 'vitest/browser';
 
 import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import {
+  centerOf,
+  expectMenuClearOfFinger,
   nativePosition,
   pointIn,
   touchHold,
@@ -12,7 +14,10 @@ import {
 import { ItemButton } from '../ItemButton/ItemButton';
 
 import { Menu } from './Menu';
+import { MenuTrigger } from './MenuTrigger';
 import { useContextMenu, UseContextMenuReturn } from './use-context-menu';
+
+import type { ComponentProps } from 'react';
 
 // Moving a zero-size anchor does not notify ResizeObserver. Only a browser can
 // verify that the visible popover follows it while the menu stays mounted.
@@ -343,19 +348,31 @@ describe('useContextMenu on a touch screen', () => {
   function Row({
     onPress,
     onOpenState,
+    isAtTop = false,
+    triggerProps,
   }: {
     onPress: () => void;
     onOpenState?: (isOpen: boolean) => void;
+    /** At the top of the page, with no room for a menu above it. */
+    isAtTop?: boolean;
+    triggerProps?: Partial<ComponentProps<typeof MenuTrigger>>;
   }) {
-    const { targetRef, isOpen, rendered } =
-      useContextMenu<HTMLDivElement>(ContextMenu);
+    const { targetRef, isOpen, rendered } = useContextMenu<HTMLDivElement>(
+      ContextMenu,
+      triggerProps,
+    );
 
     useEffect(() => onOpenState?.(isOpen), [onOpenState, isOpen]);
 
     return (
       <div
         ref={targetRef}
-        style={{ position: 'fixed', left: 20, top: 20, width: 300 }}
+        style={{
+          position: 'fixed',
+          left: 20,
+          top: isAtTop ? 20 : 300,
+          width: 300,
+        }}
       >
         {rendered}
         <ItemButton qa="Row" onPress={onPress}>
@@ -380,20 +397,89 @@ describe('useContextMenu on a touch screen', () => {
     }
   }
 
-  it('opens the menu at the touch point on a long press, without pressing the row', async () => {
+  it('opens the menu above the finger on a long press, without pressing the row', async () => {
     const onPress = vi.fn();
 
     renderWithRoot(<Row onPress={onPress} />);
-    const point = pointIn(screen.getByTestId('Row'));
+    const point = centerOf(screen.getByTestId('Row'));
 
     await touchHold(point, 700);
 
     expect(
       await screen.findByRole('menu', {}, { timeout: 2000 }),
     ).toBeInTheDocument();
-    await expectPosition(point);
+    await expectMenuClearOfFinger(point);
     // Chromium still sends a click after the lift; the long press swallows it.
     expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('opens the menu below the finger when there is no room above', async () => {
+    renderWithRoot(<Row isAtTop onPress={() => {}} />);
+    const point = centerOf(screen.getByTestId('Row'));
+
+    await touchHold(point, 700);
+
+    await screen.findByRole('menu', {}, { timeout: 2000 });
+    await expectMenuClearOfFinger(point, 'below');
+  });
+
+  it('opens above the finger through `open()` with the React event of a long press', async () => {
+    // A consumer that picks the items for the point pressed opens the menu
+    // itself, with the event its own handler got.
+    function Consumer() {
+      const { targetRef, open, rendered } =
+        useContextMenu<HTMLDivElement>(ContextMenu);
+
+      return (
+        <div
+          ref={targetRef}
+          data-qa="Consumer"
+          style={{ position: 'fixed', left: 20, top: 300, width: 300 }}
+          onContextMenu={(event) => open(undefined, undefined, event)}
+        >
+          {rendered}
+          Row title
+        </div>
+      );
+    }
+
+    renderWithRoot(<Consumer />);
+    const point = centerOf(screen.getByTestId('Consumer'));
+
+    await touchHold(point, 700);
+
+    await screen.findByRole('menu', {}, { timeout: 2000 });
+    await expectMenuClearOfFinger(point);
+  });
+
+  it('keeps the touch default for a placement and offset forwarded as undefined', async () => {
+    renderWithRoot(
+      <Row
+        triggerProps={{ placement: undefined, offset: undefined }}
+        onPress={() => {}}
+      />,
+    );
+    const point = centerOf(screen.getByTestId('Row'));
+
+    await touchHold(point, 700);
+
+    await screen.findByRole('menu', {}, { timeout: 2000 });
+    await expectMenuClearOfFinger(point);
+  });
+
+  it('keeps the placement and offset the consumer set', async () => {
+    renderWithRoot(
+      <Row
+        triggerProps={{ placement: 'bottom start', offset: 0 }}
+        onPress={() => {}}
+      />,
+    );
+    const point = pointIn(screen.getByTestId('Row'));
+
+    await touchHold(point, 700);
+
+    await screen.findByRole('menu', {}, { timeout: 2000 });
+    await expectPosition(point);
   });
 
   it('leaves a tap to the row', async () => {
@@ -427,7 +513,7 @@ describe('useContextMenu on a touch screen', () => {
     const onOpenState = vi.fn();
 
     renderWithRoot(<Row onPress={onPress} onOpenState={onOpenState} />);
-    const point = pointIn(screen.getByTestId('Row'));
+    const point = centerOf(screen.getByTestId('Row'));
 
     await touchHold(point, 300, async () => {
       await nativeContextMenu(point);
@@ -436,7 +522,8 @@ describe('useContextMenu on a touch screen', () => {
     });
 
     await screen.findByRole('menu', {}, { timeout: 2000 });
-    await expectPosition(point);
+    // Android's own `contextmenu` is a long press's too.
+    await expectMenuClearOfFinger(point);
     expect(onOpenState.mock.calls.map(([value]) => value)).toEqual([
       false,
       true,
@@ -572,7 +659,7 @@ describe('useContextMenu across targets on a touch screen', () => {
   }
 
   async function longPressRow(id: string) {
-    const point = pointIn(screen.getByTestId(`Row${id}`));
+    const point = centerOf(screen.getByTestId(`Row${id}`));
 
     await touchHold(point, 700);
     await screen.findByRole('menu', {}, { timeout: 2000 });
@@ -602,7 +689,7 @@ describe('useContextMenu across targets on a touch screen', () => {
     await longPressRow('1');
     const point = await longPressRow('2');
 
-    await expectPosition(point);
+    await expectMenuClearOfFinger(point);
     expect(screen.getAllByRole('menu')).toHaveLength(1);
     expect(onPress).not.toHaveBeenCalled();
   });
