@@ -1425,65 +1425,61 @@ function buildPalette(
 
     // ---- Shadows (default-only) ----
     //
-    // Tuned to keep the shadows Glaze 2 drew. Each one darkens the white
-    // light surface by 4 / 8 / 12.3 tones (4.4 / 9 / 13.8 in high contrast)
-    // and the dark surface by 4 / 6 / 6.7.
+    // Glaze measures `intensity` in lighting tone, on which one step reads
+    // alike on the white light surface and the dark one. Dark is the
+    // reference: each intensity is fitted to its dark α (0.452 / 0.765 / 0.907
+    // for sm / md / lg), and light gets the same step: α 0.124 / 0.189 / 0.212
+    // on white. High contrast asks for about 11% more.
     //
-    // `reach` parks the pigment 86% of the way from the surface's tone to
-    // black: tone 14 on the white surface, about where Glaze 2's dark gray
-    // sat, which keeps the light opacities within 0.001 of Glaze 2's.
-    //
-    // `objectInfluence` scales each step by how far `surface-text` sits from
-    // the surface: it deepens the light shadows, where the text is darker,
-    // and weakens the dark ones, where it is lighter. It is 0 for `sm` and
-    // larger for the bigger two, with the intensities set to match. That
-    // keeps `lg` within what the pigment can reach on the dark surface.
+    // `reach` makes the pigment a dark gray rather than black: 86% of the way
+    // from the surface's tone to black, tone 14 on the white surface.
     'shadow-sm': {
       type: 'shadow',
       bg: 'surface',
-      fg: 'surface-text',
-      intensity: [3.95, 4.4],
-      tuning: { reach: 0.86, objectInfluence: 0 },
+      intensity: [6.07, 6.76],
+      tuning: { reach: 0.86 },
       inherit: false,
     },
     'shadow-md': {
       type: 'shadow',
       bg: 'surface',
-      fg: 'surface-text',
-      intensity: [6.97, 7.73],
-      tuning: { reach: 0.86, objectInfluence: 0.165 },
+      intensity: [9.47, 10.51],
+      tuning: { reach: 0.86 },
       inherit: false,
     },
     'shadow-lg': {
       type: 'shadow',
       bg: 'surface',
-      fg: 'surface-text',
-      intensity: [9.39, 10.37],
-      tuning: { reach: 0.86, objectInfluence: 0.33 },
+      intensity: [10.74, 11.87],
+      tuning: { reach: 0.86 },
       inherit: false,
     },
     // A primary button's shadow (`$button-primary-shadow`). Cast by the accent
     // fill, so the object factor deepens it on the light surface, which the
     // fill is far darker than, and fades it on the dark one, which the fill is
     // lighter than: under a solid fill `shadow-sm` is lost in light, and a
-    // light-strength shadow reads too heavy in dark.
+    // light-strength shadow reads too heavy in dark. Fitted to its dark α
+    // (0.221); light is α 0.179, about 1.44× `shadow-sm`.
     'shadow-accent': {
       type: 'shadow',
       bg: 'surface',
       fg: 'accent-surface',
-      intensity: [3.8, 4.2],
+      intensity: [5.67, 6.27],
       tuning: { reach: 0.86, objectInfluence: 1.18 },
       inherit: false,
     },
     // A Banner action's shadow. It falls on the banner's accent fill, not on
     // the page, and the fill keeps its tone in dark (`mode: 'fixed'`), so this
     // shadow looks the same in every scheme, as the banner does. Solved over
-    // the brand fill, which the status fills share the tone of. 3 tones is what
-    // `$button-primary-shadow` paints on the fill in light.
+    // the brand fill, which the status fills share the tone of. 5.67 tones is
+    // measured, not shared with `shadow-accent`'s own intensity: it is the
+    // step `shadow-accent`'s light color makes when painted on the fill, so a
+    // Banner action's shadow reads like a primary button's. Measure it again
+    // when either changes. High contrast asks for 10% more.
     'accent-surface-shadow': {
       type: 'shadow',
       bg: 'accent-surface',
-      intensity: [3, 3.3],
+      intensity: [5.67, 6.24],
       tuning: { reach: 0.86 },
       inherit: false,
     },
