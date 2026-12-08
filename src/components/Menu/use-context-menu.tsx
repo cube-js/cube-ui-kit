@@ -24,9 +24,13 @@ import { generateRandomId } from '../../utils/random';
 
 import { bindMenuKeys } from './context-menu-keys';
 import {
+  clearContextClickWord,
   CONTEXT_MENU_TARGET_ATTRIBUTE,
-  hasSelectedTextIn,
-  isNativeMenuTarget,
+  ContextPress,
+  declinesLongPress,
+  keepsBrowserMenu,
+  NO_LONG_PRESS,
+  noteContextPress,
 } from './context-menu-target';
 import { MenuTrigger } from './MenuTrigger';
 import { bindTouchContextMenu, isTouchContextMenu } from './touch-context-menu';
@@ -97,6 +101,22 @@ export interface UseContextMenuOptions<P> {
    * else it does safe to repeat.
    */
   getMenuProps?: (target: Element) => P | null;
+  /**
+   * Where the menu opens when it anchors to an element: on Shift+F10 or the
+   * Menu key, or from `open()` with an element. A right-click and a long press
+   * keep their own placement at the point. It wins over a `placement` in
+   * `defaultTriggerProps`, and one passed to `open()` wins over it.
+   */
+  elementPlacement?: ComponentProps<typeof MenuTrigger>['placement'];
+  /**
+   * `false` leaves a touch long press anywhere inside the target to the
+   * browser: text selection and iOS's callout, and no menu, even inside an
+   * outer target that has its own. A right-click and the menu keys still open
+   * the menu. Keep another way to the actions on touch screens, such as a `⋯`
+   * button.
+   * @default true
+   */
+  longPress?: boolean;
 }
 
 export interface UseContextMenuReturn<
@@ -148,7 +168,7 @@ export interface UseContextMenuReturn<
  * @param Component - A React component that represents the menu content (Menu or CommandMenu).
  * @param defaultTriggerProps - Default props to pass to the MenuTrigger.
  * @param defaultMenuProps - Default props to pass to the Menu component.
- * @param options - `getMenuProps`, for a different menu per element inside the target.
+ * @param options - `getMenuProps`, for a different menu per element inside the target; `elementPlacement`, where a menu anchored to an element opens; `longPress: false`, to leave the touch long press to the browser.
  * @returns An object with `targetRef` to attach to the container element, `open` function to open the menu at event coordinates, `close` function to close the menu, and `rendered` JSX element to include in your component tree.
  */
 export function useContextMenu<
@@ -165,6 +185,7 @@ export function useContextMenu<
   options?: UseContextMenuOptions<P>,
 ): UseContextMenuReturn<E, P, T> {
   const { t } = useI18n();
+  const { elementPlacement, longPress = true } = options ?? {};
   const [isOpen, setIsOpen] = useState(false);
   /**
    * The props the CALLER passed to `open()`/`update()`, on their own — never
@@ -204,9 +225,7 @@ export function useContextMenu<
   // context click on macOS selects the word under the pointer before its
   // `contextmenu` fires, so reading the selection then would find text there
   // on every right-click.
-  const pressRef = useRef<{ origin: Element; hadSelection: boolean } | null>(
-    null,
-  );
+  const pressRef = useRef<ContextPress | null>(null);
 
   // Generate a unique ID for this menu instance
   const menuId = useMemo(() => generateRandomId(), []);
@@ -338,13 +357,14 @@ export function useContextMenu<
     pressRef.current = null;
 
     if (!target || !origin) return;
+    // Android's own long-press `contextmenu` where the long press is the
+    // browser's (`longPress: false`, here or on a target around `origin`).
+    if (press?.isTouch && press.origin === origin && declinesLongPress(origin))
+      return;
 
-    const hadSelection =
-      press?.origin === origin ? press.hadSelection : hasSelectedTextIn(origin);
-    const props =
-      isNativeMenuTarget(origin, target) || hadSelection
-        ? NO_MENU
-        : menuPropsFor(origin);
+    const props = keepsBrowserMenu(origin, target, press)
+      ? NO_MENU
+      : menuPropsFor(origin);
 
     // The browser's own menu: close ours rather than leave it under that one.
     if (props === NO_MENU) {
@@ -353,11 +373,7 @@ export function useContextMenu<
       return;
     }
 
-    // The word a macOS context click selected is not the user's selection:
-    // left in place, it would hand the next right-click to the browser.
-    if (press && !press.hadSelection && hasSelectedTextIn(origin)) {
-      origin.ownerDocument.getSelection()?.removeAllRanges();
-    }
+    clearContextClickWord(origin, press);
 
     if (isOpen && !options?.getMenuProps) {
       // Move the open menu. No overrides: the defaults are merged in on every
@@ -383,8 +399,7 @@ export function useContextMenu<
     // or a tap that opened nothing leaves a record it must not read.
     pressRef.current = null;
 
-    if (!target || !origin) return null;
-    if (isNativeMenuTarget(origin, target) || hasSelectedTextIn(origin)) {
+    if (!target || !origin || keepsBrowserMenu(origin, target, null)) {
       return null;
     }
 
@@ -408,14 +423,18 @@ export function useContextMenu<
   //   buttons rendered alongside a context-menu target) as a legitimate
   //   trigger interaction instead of a generic outside click. This mirrors
   //   the pattern in `useAnchoredMenu`.
-  const boundTargetRef = useRef<{ element: E; unbind: () => void } | null>(
-    null,
-  );
+  // `longPress: false` marks the target so, and binds no long press.
+  const boundTargetRef = useRef<{
+    element: E;
+    longPress: boolean;
+    unbind: () => void;
+  } | null>(null);
 
   useEffect(() => {
     const element = targetRef.current;
+    const bound = boundTargetRef.current;
 
-    if (boundTargetRef.current?.element === element) return;
+    if (bound?.element === element && bound.longPress === longPress) return;
 
     boundTargetRef.current?.unbind();
     boundTargetRef.current = null;
@@ -424,36 +443,26 @@ export function useContextMenu<
 
     // A secondary press: note the selection before a context click changes it.
     const onPointerDown = (event: NativePointerEvent) => {
-      if (
-        event.button !== 2 &&
-        !event.ctrlKey &&
-        event.pointerType !== 'touch'
-      ) {
-        return;
-      }
-
-      pressRef.current =
-        event.target instanceof Element
-          ? {
-              origin: event.target,
-              hadSelection: hasSelectedTextIn(event.target),
-            }
-          : null;
+      pressRef.current = noteContextPress(event);
     };
 
     element.dataset.popoverTrigger = '';
     element.addEventListener('pointerdown', onPointerDown, true);
-    element.setAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE, '');
+    element.setAttribute(
+      CONTEXT_MENU_TARGET_ATTRIBUTE,
+      longPress ? '' : NO_LONG_PRESS,
+    );
 
     // First, so a long press's mark is set before `onContextMenu` reads it
     // without relying on capture listeners running first on the target itself.
-    const unbindTouch = bindTouchContextMenu(element);
+    const unbindTouch = longPress ? bindTouchContextMenu(element) : () => {};
     const unbindKeys = bindMenuKeys(element, onMenuKey);
 
     element.addEventListener('contextmenu', onContextMenu as any);
 
     boundTargetRef.current = {
       element,
+      longPress,
       unbind: () => {
         delete element.dataset.popoverTrigger;
         element.removeEventListener('pointerdown', onPointerDown, true);
@@ -535,6 +544,13 @@ export function useContextMenu<
       defaultTriggerProps,
       triggerProps || undefined,
     ) as Partial<ComponentProps<typeof MenuTrigger>>;
+    // `open()`'s own placement, then `elementPlacement` for an element, then
+    // the default trigger props.
+    const placement =
+      (triggerProps as Partial<ComponentProps<typeof MenuTrigger>> | null)
+        ?.placement ??
+      (point ? undefined : elementPlacement) ??
+      mergedTriggerProps.placement;
 
     return (
       <>
@@ -572,8 +588,7 @@ export function useContextMenu<
         <MenuTrigger
           {...mergedTriggerProps}
           placement={
-            mergedTriggerProps.placement ??
-            (point?.isTouch ? TOUCH_PLACEMENT : 'bottom start')
+            placement ?? (point?.isTouch ? TOUCH_PLACEMENT : 'bottom start')
           }
           // A point needs no gap, or a fingertip's above a long press; an
           // element gets MenuTrigger's own.
@@ -607,6 +622,7 @@ export function useContextMenu<
     triggerProps,
     isOpen,
     defaultTriggerProps,
+    elementPlacement,
     anchor,
     anchorRef,
     t,

@@ -14,7 +14,7 @@ Wraps a `Menu.Item` and a nested `Menu` to create hierarchical menus. Opens on h
 
 ## Properties
 
-- **`placement`** `Placement` (default: `'right top'`) — Sub-menu position relative to trigger
+- **`placement`** `Placement` (default: `'right top'`) — Sub-menu position relative to trigger. With neither `placement` nor `offset` set, a sub-menu that fits on neither side of its item, as on a phone, opens over the parent menu instead: flush below the item, or above it when there is no room below
 - **`offset`** `number` (default: `4`) — Distance from trigger in pixels
 - **`crossOffset`** `number` (default: `-5`) — Cross-axis offset in pixels
 - **`shouldFlip`** `boolean` (default: `true`) — Flip when overflowing viewport
@@ -25,6 +25,8 @@ Wraps a `Menu.Item` and a nested `Menu` to create hierarchical menus. Opens on h
 - **`autoFocus`** `boolean | 'first' | 'last'` (default: `'first'`) — Focus behavior when sub-menu opens
 
 Extends React Aria `AriaMenuTriggerProps`.
+
+Like every menu in a popover, a sub-menu is never wider than the viewport, less 12 px on each side (see `width` in [Menu](/docs/actions-menu--docs)).
 
 ### Base Properties
 

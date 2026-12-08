@@ -262,9 +262,9 @@ export interface CubeItemTableProps<T = any>
    * Where the menu is exposed, matching `Tree#contextMenu`:
    * - `false` — no menu, even when `rowMenu` is set.
    * - `true` — a `⋮` trigger column **and** right-click / touch long press /
-   *   Shift+F10.
-   * - `'context-only'` — right-click / touch long press / Shift+F10 only, no
-   *   trigger column.
+   *   Shift+F10 / the Menu key.
+   * - `'context-only'` — right-click / touch long press / Shift+F10 / the
+   *   Menu key only, no trigger column.
    * @default false
    */
   rowContextMenu?: boolean | 'context-only';
@@ -356,8 +356,8 @@ export interface CubeItemTableProps<T = any>
    * Where a column's `header.menu` is exposed.
    *
    * - `true` — a `⋮` trigger in the header, plus right-click, touch long
-   *   press and Shift+F10.
-   * - `'context-only'` — right-click, touch long press and Shift+F10 only, no
+   *   press, Shift+F10 and the Menu key.
+   * - `'context-only'` — right-click, touch long press, Shift+F10 and the Menu key only, no
    *   trigger.
    * - `false` — suppressed entirely.
    *

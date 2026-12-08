@@ -30,6 +30,8 @@ import { SubmenuTriggerContext } from './SubmenuTriggerContext';
 const DEFAULT_PLACEMENT: Placement = 'right top';
 const DEFAULT_OFFSET = 4;
 const DEFAULT_CROSS_OFFSET = -5;
+// React Aria's default space between an overlay and the viewport's edges.
+const CONTAINER_PADDING = 12;
 
 // Takes no box of its own: it only listens for the pointer entering and
 // leaving the sub-menu.
@@ -87,6 +89,10 @@ interface InternalSubMenuTriggerProps extends CubeSubMenuTriggerProps {
  * from the collection system and wraps it with submenu behavior.
  */
 function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
+  // Where the consumer placed the submenu, it stays; otherwise it may open
+  // over the parent when there is no room beside it.
+  const isPlacedByConsumer =
+    props.placement !== undefined || props.offset !== undefined;
   const {
     children,
     placement = DEFAULT_PLACEMENT,
@@ -143,18 +149,63 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     ...menuTriggerProps
   } = rawTriggerProps;
 
+  // With no room beside its item on either side, as on a phone, the submenu
+  // opens over the parent menu: flush below the item, or above it when there
+  // is no room below. It stays there until it closes.
+  const [isOverParent, setIsOverParent] = useState(false);
+
+  if (isOverParent && !state.isOpen) setIsOverParent(false);
+
   const { overlayProps: positionProps, placement: resolvedPlacement } =
     useOverlayPosition({
       targetRef: domTriggerRef,
       overlayRef: popoverRef,
       scrollRef: menuRef,
-      placement,
-      offset: offset as number,
-      crossOffset: crossOffset as number,
+      placement: isOverParent ? 'bottom start' : placement,
+      offset: isOverParent ? 0 : (offset as number),
+      crossOffset: isOverParent ? 0 : (crossOffset as number),
       shouldFlip,
       isOpen: state.isOpen,
       onClose: state.close,
     });
+
+  // Measured on every size change while open: the submenu mounts hidden for
+  // its enter transition, so its first layout has no width yet.
+  useEffect(() => {
+    const popover = popoverRef.current;
+
+    if (
+      !state.isOpen ||
+      isOverParent ||
+      isPlacedByConsumer ||
+      !popover ||
+      typeof ResizeObserver === 'undefined'
+    ) {
+      return;
+    }
+
+    const check = () => {
+      const trigger = domTriggerRef.current;
+      const width = popover.getBoundingClientRect().width;
+
+      if (!trigger || !width) return;
+
+      const { left, right } = trigger.getBoundingClientRect();
+      const viewport = trigger.ownerDocument.documentElement.clientWidth;
+      const room =
+        Math.max(viewport - right, left) -
+        (offset as number) -
+        CONTAINER_PADDING;
+
+      if (width > room) setIsOverParent(true);
+    };
+    const observer = new ResizeObserver(check);
+
+    observer.observe(popover);
+    check();
+
+    return () => observer.disconnect();
+  }, [state.isOpen, isOverParent, isPlacedByConsumer, offset]);
 
   /**
    * Build a MenuContext for the nested menu so it behaves just like a regular

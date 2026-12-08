@@ -30,6 +30,10 @@ function useContextMenu<P, T = ComponentProps<typeof MenuTrigger>>(
   options?: {
     /** A menu per element inside the target: its props, or null for the browser's menu. */
     getMenuProps?: (target: Element) => P | null;
+    /** Where a menu anchored to an element opens: a menu key's, or open() with an element. */
+    elementPlacement?: Placement;
+    /** false leaves the touch long press inside the target to the browser. Default: true. */
+    longPress?: boolean;
   },
 ): {
   /** The target: its right-click, touch long press, Shift+F10 and Menu key open the menu. */
@@ -76,6 +80,8 @@ function useContextMenu<P, T = ComponentProps<typeof MenuTrigger>>(
 - **`defaultTriggerProps`** - Default props passed to `MenuTrigger` for positioning and behavior
 - **`defaultMenuProps`** - Default props passed to the menu component (used for automatic right-click opening)
 - **`options.getMenuProps`** - A different menu for each element inside the target (see [A Menu per Item](#a-menu-per-item))
+- **`options.elementPlacement`** - Where the menu opens when it anchors to an element, without changing a right-click's or a long press's placement (see [Flexible Positioning](#flexible-positioning))
+- **`options.longPress`** - `false` leaves the touch long press to the browser (see [Leaving the Long Press to the Browser](#leaving-the-long-press-to-the-browser))
 
 ## Key Features
 
@@ -144,7 +150,7 @@ While a menu is open, a gesture that the browser keeps closes it.
 
 A touch held still on the target for 500 ms opens the menu, on every platform. iOS fires no `contextmenu` event on a long press, so the hook fires one itself; Android fires its own a little earlier, and the menu opens once either way.
 
-- **The menu opens clear of the finger.** It opens centred above the touch point, 24 px away, and below it when there is no room above, where a right-click opens it with its corner at the pointer. A `placement` or `offset` in the trigger props still wins, on a long press too, and a `placement` alone keeps the 24 px gap. Leave them out unless both inputs need them.
+- **The menu opens clear of the finger.** It opens centred above the touch point, 24 px away, and below it when there is no room above, where a right-click opens it with its corner at the pointer. A `placement` or `offset` in the trigger props still wins, on a long press too, and a `placement` alone keeps the 24 px gap. Leave them out unless both inputs need them; `elementPlacement` places a keyboard opening without them.
 - **The long press takes over the gesture.** Once the menu opens, lifting the finger does not also press the row or button under it (any React Aria `usePress` in or around the target is cancelled), and a text selection can't start. A long-press handler of your own inside the target, such as React Aria's `useLongPress` or long-press-to-select, no longer fires: the menu replaces it.
 - **Moving the finger cancels it.** A finger that drifts more than 10 px, a touch that turns into a scroll, or a native drag (such as reordering tabs) opens nothing; a tap still reaches the row.
 - **Some presses stay with their own control.** A long press in a text field keeps placing the caret and selecting text, a link and selected text keep the browser's own long press (see [Where the Browser Keeps Its Menu](#where-the-browser-keeps-its-menu)), and a handle that takes the press itself (a column resizer, a slider) keeps its drag.
@@ -152,6 +158,24 @@ A touch held still on the target for 500 ms opens the menu, on every platform. i
 - **iOS's own callout is off on the target.** A global rule from `Root` sets `-webkit-touch-callout: none` on it, so an image inside it does not show its own sheet over the menu. A link inside it gets its callout back, unless it is marked as a menu target itself.
 
 No setup is needed: every `targetRef` gets it. A long press is not discoverable, and screen reader users on touch screens can't perform it, so keep a visible way to the same actions, such as a `⋯` button, where they matter.
+
+#### Leaving the Long Press to the Browser
+
+Pass `longPress: false` when a touch long press on the target should do what the browser does, such as selecting a cell's text or showing iOS's callout, while a right-click and the menu keys still open the menu:
+
+```tsx
+const { targetRef, rendered } = useContextMenu(Menu, undefined, menuProps, {
+  getMenuProps: rowMenuProps,
+  longPress: false,
+});
+```
+
+- **A long press opens no menu** anywhere inside the target, on iOS and on Android, and a text selection can start.
+- **iOS shows its callout** on the target and everything in it.
+- **It holds inside an outer target** that has its own long press: a long press inside this target opens neither menu. A target nested inside this one keeps its own long press.
+- **Everything else is unchanged:** a right-click, Ctrl+click on a Mac, Shift+F10 and the Menu key open the menu, and links, text fields and selected text keep the browser's menu.
+
+Touch users then need another way to the actions, such as a `⋯` button.
 
 ### Closing on a Press Elsewhere
 
@@ -164,8 +188,10 @@ No setup is needed: every `targetRef` gets it. A long press is not discoverable,
 `open()`'s third argument says where the menu opens:
 
 1. **A pointer event: at its point.** An invisible anchor sits at the event's viewport coordinates, in a fixed host portaled to `body`, so the point holds wherever `rendered` is and inside transformed or virtualized rows. A touch long press opens the menu above that point, clear of the finger (see above). `MenuTrigger` still flips and shifts the menu to keep it on screen.
-2. **An element: anchored to it.** The menu is placed against the element's box with the trigger's `placement` (`bottom start` by default), as `useAnchoredMenu` places its menu, and closes when an ancestor of the element scrolls. A keyboard opening uses the focused element; a `⋮` button can pass itself.
+2. **An element: anchored to it.** The menu is placed against the element's box with `elementPlacement`, else the trigger's `placement` (`bottom start` by default), as `useAnchoredMenu` places its menu, and closes when an ancestor of the element scrolls. A keyboard opening uses the focused element; a `⋮` button can pass itself.
 3. **Nothing: at the target's centre.**
+
+A `placement` in `defaultTriggerProps` places every opening, at a point too. To place only the openings anchored to an element, such as a row's menu beside the row on Shift+F10, pass `elementPlacement` instead: a right-click then opens at the pointer and a long press above the finger. A `placement` passed to `open()` wins over both.
 
 ### Closing on Scroll
 
@@ -246,7 +272,7 @@ For a row with a `⋮` button and the same menu on a right-click, use `ItemButto
 ### Coordinate Calculation
 
 - **With an event:** its viewport coordinates place an invisible anchor in a fixed host portaled to `body`; `MenuTrigger` does the collision detection and final positioning.
-- **With an element:** the element is `MenuTrigger`'s anchor, so the menu sits against its box with the trigger's `placement` and offset.
+- **With an element:** the element is `MenuTrigger`'s anchor, so the menu sits against its box with `elementPlacement`, else the trigger's `placement`, and the trigger's offset.
 - **With neither:** the anchor goes at the centre of the target's bounding box.
 
 ### Event Handling

@@ -1,10 +1,15 @@
 import { act, fireEvent, renderWithRoot, screen, userEvent } from '../../test';
 import { ItemButton } from '../ItemButton/ItemButton';
 
-import { CONTEXT_MENU_TARGET_ATTRIBUTE } from './context-menu-target';
+import {
+  CONTEXT_MENU_TARGET_ATTRIBUTE,
+  NO_LONG_PRESS,
+} from './context-menu-target';
 import { Menu } from './Menu';
 import { isTouchContextMenu } from './touch-context-menu';
 import { useContextMenu } from './use-context-menu';
+
+import type { ReactNode } from 'react';
 
 function ContextMenu() {
   return (
@@ -262,5 +267,201 @@ describe('a touch long press', () => {
     } finally {
       globalThis.PointerEvent = PointerEvent;
     }
+  });
+});
+
+describe('a touch long press with longPress: false', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const TOUCH = {
+    pointerType: 'touch',
+    pointerId: 2,
+    isPrimary: true,
+    button: 0,
+    width: 10,
+    height: 10,
+    pressure: 0.5,
+    clientX: 10,
+    clientY: 10,
+  };
+
+  function menuNamed(label: string) {
+    return function NamedMenu() {
+      return (
+        <Menu aria-label={label}>
+          <Menu.Item key="edit">Edit</Menu.Item>
+        </Menu>
+      );
+    };
+  }
+
+  const OuterMenu = menuNamed('Outer actions');
+  const RowMenu = menuNamed('Row actions');
+  const InnerMenu = menuNamed('Inner actions');
+
+  function Inner() {
+    const { targetRef, rendered } = useContextMenu<HTMLDivElement>(InnerMenu);
+
+    return (
+      <div ref={targetRef} data-qa="Inner">
+        Inner
+        {rendered}
+      </div>
+    );
+  }
+
+  function OptedOut({
+    onPress = () => {},
+    hasInner = false,
+  }: {
+    onPress?: () => void;
+    hasInner?: boolean;
+  }) {
+    const { targetRef, rendered } = useContextMenu<HTMLDivElement>(
+      RowMenu,
+      undefined,
+      undefined,
+      { longPress: false },
+    );
+
+    return (
+      <div ref={targetRef} data-qa="OptedOut">
+        <ItemButton qa="Cell" onPress={onPress}>
+          Cell text
+        </ItemButton>
+        {hasInner ? <Inner /> : null}
+        {rendered}
+      </div>
+    );
+  }
+
+  function Outer({ children }: { children: ReactNode }) {
+    const { targetRef, rendered } = useContextMenu<HTMLDivElement>(OuterMenu);
+
+    return (
+      <div ref={targetRef} data-qa="Outer">
+        {children}
+        {rendered}
+      </div>
+    );
+  }
+
+  /** Holds a touch on `element` for the long-press delay; whether a selection could start. */
+  function hold(element: Element) {
+    fireEvent.pointerDown(element, TOUCH);
+
+    const isSelectionAllowed = element.dispatchEvent(
+      new Event('selectstart', { bubbles: true, cancelable: true }),
+    );
+
+    act(() => vi.advanceTimersByTime(600));
+    fireEvent.pointerUp(element, TOUCH);
+
+    return isSelectionAllowed;
+  }
+
+  it('gives the target iOS’s callout back', () => {
+    renderWithRoot(<OptedOut />);
+
+    const selectors = Array.from(document.styleSheets)
+      .flatMap((sheet) => Array.from(sheet.cssRules))
+      .filter((rule) => rule instanceof CSSStyleRule)
+      .map((rule) => (rule as CSSStyleRule).selectorText);
+
+    expect(
+      screen
+        .getByTestId('OptedOut')
+        .getAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE),
+    ).toBe(NO_LONG_PRESS);
+    expect(selectors).toContain(
+      `[${CONTEXT_MENU_TARGET_ATTRIBUTE}='${NO_LONG_PRESS}']`,
+    );
+  });
+
+  it('opens no menu, and lets a text selection start', () => {
+    vi.useFakeTimers();
+    renderWithRoot(<OptedOut />);
+
+    expect(hold(screen.getByTestId('Cell'))).toBe(true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('leaves Android’s own long-press `contextmenu` to the browser', () => {
+    vi.useFakeTimers();
+    renderWithRoot(<OptedOut />);
+
+    const cell = screen.getByTestId('Cell');
+
+    fireEvent.pointerDown(cell, TOUCH);
+    act(() => vi.advanceTimersByTime(400));
+
+    // `true`: nothing prevented it, so the browser shows its own menu.
+    expect(fireEvent.contextMenu(cell)).toBe(true);
+    fireEvent.pointerUp(cell, TOUCH);
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('still lets a tap press the row', () => {
+    vi.useFakeTimers();
+    const onPress = vi.fn();
+
+    renderWithRoot(<OptedOut onPress={onPress} />);
+    const cell = screen.getByTestId('Cell');
+
+    fireEvent.pointerDown(cell, TOUCH);
+    act(() => vi.advanceTimersByTime(100));
+    fireEvent.pointerUp(cell, TOUCH);
+    act(() => vi.advanceTimersByTime(200));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('still opens the menu on a right-click and on Shift+F10', async () => {
+    renderWithRoot(<OptedOut />);
+
+    const cell = screen.getByTestId('Cell');
+
+    act(() => {
+      fireEvent.pointerDown(cell, { button: 2, pointerType: 'mouse' });
+    });
+    expect(fireEvent.contextMenu(cell, { button: 2 })).toBe(false);
+    expect(
+      await screen.findByRole('menu', { name: 'Row actions' }),
+    ).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    act(() => cell.focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+
+    expect(
+      await screen.findByRole('menu', { name: 'Row actions' }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens neither menu inside an outer target with a long press, and keeps a nested target’s own', () => {
+    vi.useFakeTimers();
+    renderWithRoot(
+      <Outer>
+        <OptedOut hasInner />
+      </Outer>,
+    );
+
+    expect(hold(screen.getByTestId('Cell'))).toBe(true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    // Android's own, which the outer target's listener sees too.
+    fireEvent.pointerDown(screen.getByTestId('Cell'), TOUCH);
+    act(() => vi.advanceTimersByTime(400));
+    expect(fireEvent.contextMenu(screen.getByTestId('Cell'))).toBe(true);
+    fireEvent.pointerUp(screen.getByTestId('Cell'), TOUCH);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    expect(hold(screen.getByTestId('Inner'))).toBe(false);
+    expect(
+      screen.getByRole('menu', { name: 'Inner actions' }),
+    ).toBeInTheDocument();
   });
 });

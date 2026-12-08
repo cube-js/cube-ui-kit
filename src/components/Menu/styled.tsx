@@ -19,7 +19,8 @@ export const StyledMenuWrapper = tasty({
     radius: '(1cr + 1bw)',
     width: {
       '': 'auto',
-      popover: 'max-content',
+      // Never wider than the viewport, as a submenu over its parent on a phone.
+      popover: 'initial max-content (100vw - 3x)',
       tray: '100%',
     },
     shadow: {

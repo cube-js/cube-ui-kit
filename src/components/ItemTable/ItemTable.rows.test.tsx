@@ -1,6 +1,6 @@
 import { fireEvent } from '@testing-library/react';
 
-import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import { Menu } from '../Menu/Menu';
 
 import { ItemTable } from './ItemTable';
@@ -292,10 +292,8 @@ describe('ItemTable rowMenu', () => {
       />,
     );
 
-    fireEvent.keyDown(screen.getByText('row-0'), {
-      key: 'F10',
-      shiftKey: true,
-    });
+    act(() => (rows()[0] as HTMLElement).focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
 
     // The only way to reach the menu from the keyboard when there is no
     // trigger column.
@@ -316,7 +314,7 @@ describe('ItemTable rowMenu', () => {
       />,
     );
 
-    const event = fireEvent.contextMenu(rows()[0]);
+    const event = fireEvent.contextMenu(rows()[0], { button: 2 });
 
     // Not prevented, so the browser's own context menu still appears.
     expect(event).toBe(true);
@@ -343,10 +341,139 @@ describe('ItemTable rowMenu', () => {
 
     const cellLink = rows()[0].querySelector('a[href="#docs"]')!;
 
-    expect(fireEvent.contextMenu(cellLink)).toBe(true);
+    expect(fireEvent.contextMenu(cellLink, { button: 2 })).toBe(true);
     expect(screen.queryByRole('menu')).toBeNull();
 
-    expect(fireEvent.contextMenu(links()[0])).toBe(false);
+    expect(fireEvent.contextMenu(links()[0], { button: 2 })).toBe(false);
     expect(await screen.findByRole('menu')).toBeInTheDocument();
+  });
+});
+
+describe('ItemTable row menu: the browser’s menu and the keyboard', () => {
+  const openRowMenu = (row: Row) => (
+    <Menu.Item key="open">{`Open ${row.name}`}</Menu.Item>
+  );
+
+  /** A right-click as a browser sends it: the press, then its `contextmenu`. */
+  function rightClick(element: Element) {
+    fireEvent.pointerDown(element, { button: 2, pointerType: 'mouse' });
+
+    return fireEvent.contextMenu(element, { button: 2 });
+  }
+
+  it('leaves selected text to the browser on a right-click', () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        rowContextMenu="context-only"
+        rowMenu={openRowMenu}
+      />,
+    );
+
+    const text = screen.getByText('row-1');
+
+    document.getSelection()!.selectAllChildren(text);
+
+    try {
+      // Not prevented: the browser's own menu, with Copy, shows.
+      expect(rightClick(text)).toBe(true);
+      expect(screen.queryByRole('menu')).toBeNull();
+    } finally {
+      document.getSelection()!.removeAllRanges();
+    }
+
+    // Without a selection, the same right-click opens the row menu.
+    expect(rightClick(text)).toBe(false);
+  });
+
+  it('leaves the menu keys to the browser on a row with no menu', () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        rowContextMenu="context-only"
+        rowMenu={(row) => (row.id === 'r1' ? null : openRowMenu(row))}
+      />,
+    );
+
+    // Not prevented: the browser's own menu, or a target around the table,
+    // may still take the key.
+    expect(
+      fireEvent.keyDown(screen.getByText('row-1'), { key: 'ContextMenu' }),
+    ).toBe(true);
+    fireEvent.keyUp(screen.getByText('row-1'), { key: 'ContextMenu' });
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('opens the row menu on a macOS context click, and clears the word it selected', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        rowContextMenu="context-only"
+        rowMenu={openRowMenu}
+      />,
+    );
+
+    const text = screen.getByText('row-1');
+
+    fireEvent.pointerDown(text, { button: 2, pointerType: 'mouse' });
+    // macOS selects the word under the pointer before `contextmenu` fires.
+    document.getSelection()!.selectAllChildren(text);
+
+    expect(fireEvent.contextMenu(text, { button: 2 })).toBe(false);
+    expect(document.getSelection()!.isCollapsed).toBe(true);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('menuitem', { name: 'Open row-1' }),
+      ).toBeVisible(),
+    );
+  });
+
+  it('opens on the Menu key', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        rowContextMenu="context-only"
+        rowMenu={openRowMenu}
+      />,
+    );
+
+    act(() => (rows()[1] as HTMLElement).focus());
+    await userEvent.keyboard('{ContextMenu}');
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('menuitem', { name: 'Open row-1' }),
+      ).toBeVisible(),
+    );
+  });
+
+  it('anchors a keyboard menu to the focused row, and closes it when the table scrolls', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        rowContextMenu="context-only"
+        rowMenu={openRowMenu}
+      />,
+    );
+
+    act(() => (rows()[1] as HTMLElement).focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('menuitem', { name: 'Open row-1' }),
+      ).toBeVisible(),
+    );
+    // No point anchor: the menu sits against the row itself.
+    expect(document.querySelector('[data-qa="ContextMenuAnchor"]')).toBeNull();
+
+    fireEvent.scroll(screen.getByRole('grid').parentElement!);
+
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   });
 });

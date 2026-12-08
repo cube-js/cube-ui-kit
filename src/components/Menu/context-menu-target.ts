@@ -9,6 +9,26 @@
 export const CONTEXT_MENU_TARGET_ATTRIBUTE = 'data-context-menu';
 
 /**
+ * The marker's value on a target whose touch long press is the browser's
+ * (`useContextMenu`'s `longPress: false`). `GlobalStyles` gives iOS's callout
+ * back to it.
+ */
+export const NO_LONG_PRESS = 'no-long-press';
+
+/**
+ * Whether a touch long press on `origin` belongs to the browser: the nearest
+ * menu target around it opted out of the long press. A target nested inside
+ * that one keeps its own.
+ */
+export function declinesLongPress(origin: Element): boolean {
+  return (
+    origin
+      .closest(`[${CONTEXT_MENU_TARGET_ATTRIBUTE}]`)
+      ?.getAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE) === NO_LONG_PRESS
+  );
+}
+
+/**
  * A field you type into keeps its own menu and long press: the caret,
  * selecting, pasting. Checkboxes, radios, sliders and button inputs don't.
  */
@@ -41,6 +61,65 @@ export function isNativeMenuTarget(origin: Element, target: Element): boolean {
     target.contains(link) &&
     !link.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE)
   );
+}
+
+/**
+ * What a press that may end in a `contextmenu` found where it landed: a
+ * right-button press, Ctrl+click or a touch.
+ */
+export interface ContextPress {
+  origin: Element;
+  /** Whether `origin` held selected text when the press began. */
+  hadSelection: boolean;
+  isTouch: boolean;
+}
+
+/**
+ * Notes a press on `pointerdown`, or `null` for a press no `contextmenu`
+ * follows. Read then, because a context click on macOS selects the word under
+ * the pointer before its `contextmenu` fires.
+ */
+export function noteContextPress(event: PointerEvent): ContextPress | null {
+  const isTouch = event.pointerType === 'touch';
+
+  if (event.button !== 2 && !event.ctrlKey && !isTouch) return null;
+  if (!(event.target instanceof Element)) return null;
+
+  return {
+    origin: event.target,
+    hadSelection: hasSelectedTextIn(event.target),
+    isTouch,
+  };
+}
+
+/**
+ * Whether a context gesture on `origin`, inside the menu target `target`,
+ * belongs to the browser: `isNativeMenuTarget`, or text the user selected,
+ * as `press` found it when the press began.
+ */
+export function keepsBrowserMenu(
+  origin: Element,
+  target: Element,
+  press: ContextPress | null,
+): boolean {
+  const hadSelection =
+    press?.origin === origin ? press.hadSelection : hasSelectedTextIn(origin);
+
+  return hadSelection || isNativeMenuTarget(origin, target);
+}
+
+/**
+ * Clears the word a macOS context click selected, once a menu opens in place
+ * of the browser's: it is not the user's selection, and left in place it
+ * would hand the next right-click to the browser.
+ */
+export function clearContextClickWord(
+  origin: Element,
+  press: ContextPress | null,
+): void {
+  if (press && !press.hadSelection && hasSelectedTextIn(origin)) {
+    origin.ownerDocument.getSelection()?.removeAllRanges();
+  }
 }
 
 /**
