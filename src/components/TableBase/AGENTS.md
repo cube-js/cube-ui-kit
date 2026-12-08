@@ -71,7 +71,7 @@ Keep headers and the complete colgroup/layout mounted: native Tab, menu anchors,
 
 ## Content-width columns
 
-`use-content-widths.ts` measures `width: 'content'` columns from their mounted cells and remeasures only when, compared by identity, the adapter's source data (`contentWidthsSource`), the pinned rows, a content column's `title`/`header`/`render`/`format`/`getValue` or `isHeaderWrapped` change, or fonts load: scrolling, paging, sorting and expanding must not change any of these. `freezeColumnWidths` skips content columns, or a resize elsewhere would pin them to a px width. The 150px cap on a wrapped header's measured width and a content column's floor both come from `DEFAULT_MIN_WIDTH`.
+`use-content-widths.ts` measures `width: 'content'` columns from their mounted cells and remeasures only when, compared by identity, the adapter's source data (`contentWidthsSource`, where an append counts as no change), the pinned rows, a content column's `title`/`header`/`render`/`format`/`getValue` or `isHeaderWrapped` change, or fonts load once the rows are mounted: scrolling, client paging, sorting, search and expanding must not change any of these. `freezeColumnWidths` skips content columns, or a resize elsewhere would pin them to a px width. `DEFAULT_MIN_WIDTH` (150) is the auto-layout floor, an unmeasured content column's included, and the cap on a wrapped header's measured width; every resize gesture stops at `resizeMinWidth` instead, the declared `minWidth` or `RESIZE_MIN_WIDTH` (40), never a width derived from the current one.
 
 ## Column reordering excludes pinned columns
 
