@@ -1,5 +1,5 @@
 import { CalendarDate } from '@internationalized/date';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { CalendarState, RangeCalendarState } from 'react-stately';
 
 export interface AdjacentMonthDaysOptions {
@@ -14,7 +14,8 @@ export interface AdjacentMonthDaysOptions {
  * React Stately disables the days of the adjacent months that fill the grid's
  * first and last weeks. UI Kit lets a user pick one whenever the calendar would
  * accept it: enabled, and within `minValue` / `maxValue`. Focus then moves to
- * it, so the grid shows its month, as the arrow keys do at a month's edge.
+ * it, so the grid shows its month, as the arrow keys do at a month's edge. One
+ * in the selection, or in the range being picked, is marked selected.
  *
  * Wrap the state before `useCalendar` / `useRangeCalendar`: React Aria keys the
  * data its cells share by the state object those hooks receive.
@@ -33,12 +34,17 @@ export function useAdjacentMonthDays<
   // the day it was headed for waits here.
   let holdsFocus = useRef(false);
   let pendingFocus = useRef<CalendarDate | null>(null);
+  // React Stately draws the range being picked from its anchor to the focused
+  // day. While focus stops at the month's edge for an adjacent day (hovered,
+  // or under a press), the range reaches that day instead.
+  let [adjacentEnd, setAdjacentEnd] = useState<CalendarDate | null>(null);
 
   let showPendingFocus = useEffectEvent(() => {
     let date = pendingFocus.current;
 
     holdsFocus.current = false;
     pendingFocus.current = null;
+    setAdjacentEnd(null);
 
     if (date) {
       state.setFocusedDate(date);
@@ -102,16 +108,14 @@ export function useAdjacentMonthDays<
   let toVisibleMonth = (date: CalendarDate) =>
     date.compare(start) < 0 ? start : date.compare(end) > 0 ? end : date;
 
+  // The single-date state's `isSelected` calls `this.isCellDisabled`, so a value
+  // on an adjacent day is selected through this override.
   let calendar = {
     ...state,
     isCellDisabled: (date: CalendarDate) =>
       state.isDisabled ||
       state.isInvalid(date) ||
       (!allowsPreviousMonth && date.compare(start) < 0),
-    // Delegate: the single-date state's `isSelected` calls
-    // `this.isCellDisabled`, and the original still disables adjacent days, so
-    // a value on one isn't marked selected, matching how the cell looks.
-    isSelected: (date: CalendarDate) => state.isSelected(date),
   };
 
   if (!isRange) {
@@ -119,9 +123,29 @@ export function useAdjacentMonthDays<
   }
 
   let range = state as RangeCalendarState;
+  let { anchorDate, focusedDate } = range;
+  // Only while focus is still on the edge day `adjacentEnd` stands for: a
+  // change of month or a move by key hands the range back to focus.
+  let highlightedRange =
+    anchorDate &&
+    adjacentEnd &&
+    focusedDate.compare(toVisibleMonth(adjacentEnd)) === 0
+      ? anchorDate.compare(adjacentEnd) < 0
+        ? { start: anchorDate, end: adjacentEnd }
+        : { start: adjacentEnd, end: anchorDate }
+      : range.highlightedRange;
 
   return {
     ...calendar,
+    highlightedRange,
+    // The range state's own `isSelected` reads its own `highlightedRange` and
+    // the original `isCellDisabled`, which disables adjacent days.
+    isSelected: (date: CalendarDate) =>
+      !!highlightedRange &&
+      date.compare(highlightedRange.start) >= 0 &&
+      date.compare(highlightedRange.end) <= 0 &&
+      !calendar.isCellDisabled(date) &&
+      !range.isCellUnavailable(date),
     // Such a press calls one of these before it focuses the day:
     // `setAnchorDate` when it grabs the range's start or end, `setDragging(true)`
     // when it starts a range (on touch, once held for 200ms). Any other press
@@ -145,19 +169,32 @@ export function useAdjacentMonthDays<
     setFocusedDate(date: CalendarDate) {
       if (holdsFocus.current && isOutsideMonth(date)) {
         pendingFocus.current = date;
+        setAdjacentEnd(date);
         range.setFocusedDate(toVisibleMonth(date));
-      } else {
-        range.setFocusedDate(date);
+
+        return;
       }
+
+      // Every day calls this once it takes DOM focus, as when an arrow key
+      // moves to it: focus moving off the month's edge hands the range back to
+      // the focused day. The edge day's own call keeps it on the adjacent day.
+      if (adjacentEnd && date.compare(toVisibleMonth(adjacentEnd)) !== 0) {
+        setAdjacentEnd(null);
+      }
+
+      range.setFocusedDate(date);
     },
     // Hovering a day mid-range highlights it by focusing it, so an adjacent
-    // day highlights up to the visible month's edge. During a held drag, the
-    // adjacent day under the pointer waits to be shown when the press ends;
-    // back in the month, nothing waits.
+    // day is focused at the visible month's edge, and the range reaches it
+    // through `adjacentEnd`. During a held drag, the adjacent day under the
+    // pointer waits to be shown when the press ends; back in the month,
+    // nothing waits.
     highlightDate(date: CalendarDate) {
       if (range.anchorDate) {
-        pendingFocus.current =
-          holdsFocus.current && isOutsideMonth(date) ? date : null;
+        let isAdjacent = isOutsideMonth(date);
+
+        setAdjacentEnd(isAdjacent ? date : null);
+        pendingFocus.current = holdsFocus.current && isAdjacent ? date : null;
       }
 
       range.highlightDate(toVisibleMonth(date));

@@ -51,12 +51,10 @@ export function CalendarCell(props: CubeCalendarCellProps) {
     formattedDate,
   } = useCalendarCell({ date }, state, ref);
 
-  const isFinalSelected =
-    !isOutsideVisibleRange &&
-    (selectedRange
-      ? date.compare(selectedRange.start) >= 0 &&
-        date.compare(selectedRange.end) <= 0
-      : isSelected);
+  const isFinalSelected = selectedRange
+    ? date.compare(selectedRange.start) >= 0 &&
+      date.compare(selectedRange.end) <= 0
+    : isSelected;
 
   return (
     <CalendarCellElement {...cellProps}>

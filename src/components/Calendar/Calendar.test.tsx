@@ -18,6 +18,23 @@ vi.mock('../../hooks/use-warn');
 const heading = (container: HTMLElement) =>
   within(container).getByRole('heading', { level: 6 });
 
+// Which of these days are marked selected, checking that a screen reader hears
+// the same. A range end's name starts with the range, and a selected day's ends
+// with "selected".
+const selectedOf = (container: HTMLElement, days: string[]) =>
+  days.filter((name) => {
+    const day = within(container).getByRole('button', {
+      name: new RegExp(`${name}( selected)?$`),
+    });
+    const isMarked = day.hasAttribute('data-selected');
+
+    expect(
+      day.closest('[role="gridcell"]')?.hasAttribute('aria-selected'),
+    ).toBe(isMarked);
+
+    return isMarked;
+  });
+
 describe('<Calendar />', () => {
   const user = userEvent.setup({ delay: null });
 
@@ -151,8 +168,8 @@ describe('<Calendar />', () => {
     });
   });
 
-  it('does not mark a value on an adjacent-month day as selected', () => {
-    const { getByRole } = renderWithRoot(
+  it('marks a value on an adjacent-month day as selected', () => {
+    const { container } = renderWithRoot(
       <Calendar
         aria-label="Date"
         defaultValue={new CalendarDate(2026, 7, 30)}
@@ -160,12 +177,9 @@ describe('<Calendar />', () => {
       />,
     );
 
-    // It looks like any other adjacent day, so it isn't announced as selected.
-    expect(
-      getByRole('button', { name: /^Thursday, July 30, 2026/ }).closest(
-        '[role="gridcell"]',
-      ),
-    ).not.toHaveAttribute('aria-selected', 'true');
+    expect(selectedOf(container, ['Thursday, July 30, 2026'])).toEqual([
+      'Thursday, July 30, 2026',
+    ]);
   });
 
   it('keeps adjacent-month days outside minValue / maxValue disabled', () => {
@@ -243,20 +257,79 @@ describe('<RangeCalendar />', () => {
       getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
     );
 
-    // Hovering highlights a range by moving focus, which would page the grid,
-    // so the highlight stops at the month's edge.
+    // Hovering highlights a range by moving focus, which would page the grid:
+    // focus stops at the month's edge, and the range still reaches the day.
     expect(heading(container)).toHaveTextContent('August');
     expect(
-      getByRole('button', { name: /^Monday, August 31, 2026/ }).closest(
-        '[role="gridcell"]',
-      ),
-    ).toHaveAttribute('aria-selected', 'true');
+      selectedOf(container, [
+        'Monday, August 31, 2026',
+        'Tuesday, September 1, 2026',
+        'Wednesday, September 2, 2026',
+        'Thursday, September 3, 2026',
+      ]),
+    ).toEqual([
+      'Monday, August 31, 2026',
+      'Tuesday, September 1, 2026',
+      'Wednesday, September 2, 2026',
+    ]);
 
     await user.click(
       getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
     );
 
     expect(rangeOf(onChange)).toEqual(['2026-08-20 – 2026-09-02']);
+  });
+
+  it('marks the days of a range shown in an adjacent month', async () => {
+    const { container } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultValue={{
+          start: new CalendarDate(2026, 8, 20),
+          end: new CalendarDate(2026, 9, 2),
+        }}
+        defaultFocusedValue={new CalendarDate(2026, 9, 10)}
+      />,
+    );
+
+    expect(
+      selectedOf(container, [
+        'Sunday, August 30, 2026',
+        'Monday, August 31, 2026',
+        'Wednesday, September 2, 2026',
+        'Thursday, September 3, 2026',
+      ]),
+    ).toEqual([
+      'Sunday, August 30, 2026',
+      'Monday, August 31, 2026',
+      'Wednesday, September 2, 2026',
+    ]);
+  });
+
+  it('hands a range reaching a day of the next month back to focus on a key press', async () => {
+    const { getByRole, container } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultFocusedValue={new CalendarDate(2026, 8, 12)}
+      />,
+    );
+
+    await user.click(
+      getByRole('button', { name: /^Thursday, August 20, 2026/ }),
+    );
+    await user.hover(
+      getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
+    );
+    // Focus leaves the month's edge and comes back to it.
+    await user.keyboard('{ArrowLeft}{ArrowRight}');
+
+    expect(heading(container)).toHaveTextContent('August');
+    expect(
+      selectedOf(container, [
+        'Monday, August 31, 2026',
+        'Tuesday, September 1, 2026',
+      ]),
+    ).toEqual(['Monday, August 31, 2026']);
   });
 
   it('starts a range on a day of the next month', async () => {
@@ -304,6 +377,12 @@ describe('<RangeCalendar />', () => {
 
     // September has a row less: paging now would leave the pointer over no day.
     expect(heading(container)).toHaveTextContent('August');
+    expect(
+      selectedOf(container, [
+        'Monday, August 31, 2026',
+        'Wednesday, September 2, 2026',
+      ]),
+    ).toEqual(['Wednesday, September 2, 2026']);
 
     await mouse.pointer({ keys: '[/MouseLeft]', target: day });
 
@@ -392,7 +471,7 @@ describe('<RangeCalendar />', () => {
     );
 
     await user.click(
-      getByRole('button', { name: /, Saturday, August 1, 2026$/ }),
+      getByRole('button', { name: /, Saturday, August 1, 2026 selected$/ }),
     );
 
     expect(onChange).not.toHaveBeenCalled();
@@ -418,7 +497,7 @@ describe('<RangeCalendar />', () => {
     );
 
     await user.click(
-      getByRole('button', { name: /, Thursday, July 30, 2026$/ }),
+      getByRole('button', { name: /, Thursday, July 30, 2026 selected$/ }),
     );
 
     expect(onChange).not.toHaveBeenCalled();
@@ -445,7 +524,9 @@ describe('<RangeCalendar />', () => {
         onChange={onChange}
       />,
     );
-    const day = getByRole('button', { name: /, Saturday, August 1, 2026$/ });
+    const day = getByRole('button', {
+      name: /, Saturday, August 1, 2026 selected$/,
+    });
     const touch = {
       pointerType: 'touch',
       pointerId: 1,
@@ -474,7 +555,9 @@ describe('<RangeCalendar />', () => {
         }}
       />,
     );
-    const day = getByRole('button', { name: /, Saturday, August 1, 2026$/ });
+    const day = getByRole('button', {
+      name: /, Saturday, August 1, 2026 selected$/,
+    });
     const touch = {
       pointerType: 'touch',
       pointerId: 1,
@@ -508,7 +591,7 @@ describe('<RangeCalendar />', () => {
       {
         keys: '[MouseLeft>]',
         target: getByRole('button', {
-          name: /, Wednesday, September 2, 2026$/,
+          name: /, Wednesday, September 2, 2026 selected$/,
         }),
       },
       { keys: '[/MouseLeft]', target: document.body },
