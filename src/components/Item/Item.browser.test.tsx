@@ -5,8 +5,10 @@ import { act, renderWithRoot, screen, waitFor } from '../../test';
 import { centerOf, tapAt, useTouchEmulation } from '../../test/touch';
 import { Button } from '../Button/Button';
 import { ItemButton } from '../ItemButton/ItemButton';
+import { ListBox } from '../ListBox/ListBox';
 import { Menu } from '../Menu/Menu';
 import { MenuTrigger } from '../Menu/MenuTrigger';
+import { Radio } from '../RadioGroup/Radio';
 import { Text } from '../Text/Text';
 
 import { CubeItemProps, Item } from './Item';
@@ -1106,5 +1108,40 @@ describe('Item suffix after the label', () => {
 
     expect(suffix.left).toBeCloseTo(label.right, 0);
     expect(row.right - suffix.right).toBeGreaterThan(100);
+  });
+});
+
+// A pressable item's label is not text to select (CUB-7176): a double-click
+// beside it no longer picks it as the nearest word, and copying the text
+// around it leaves it out, as with a native button. A static item's text is
+// still copied with the rest.
+describe('Item text selection', () => {
+  it('leaves pressable labels out of a copied selection and keeps static text', () => {
+    renderWithRoot(
+      <div data-qa="Area">
+        Before
+        <Item>Static text</Item>
+        <ItemButton>Button label</ItemButton>
+        <Radio.ButtonGroup aria-label="Size" defaultValue="small">
+          <Radio.Button value="small">Radio label</Radio.Button>
+        </Radio.ButtonGroup>
+        <ListBox aria-label="Fruits">
+          <ListBox.Item key="apple">Option label</ListBox.Item>
+        </ListBox>
+        After
+      </div>,
+    );
+
+    getSelection()?.selectAllChildren(screen.getByTestId('Area'));
+
+    let copied = getSelection()?.toString() ?? '';
+
+    expect(copied).toContain('Before');
+    expect(copied).toContain('Static text');
+    expect(copied).toContain('After');
+
+    for (let label of ['Button label', 'Radio label', 'Option label']) {
+      expect(copied).not.toContain(label);
+    }
   });
 });

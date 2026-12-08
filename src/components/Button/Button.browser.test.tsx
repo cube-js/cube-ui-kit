@@ -669,3 +669,40 @@ describe('<Button autoCollapse />', () => {
     expect(isSquare(screen.getByRole('button'))).toBe(true);
   });
 });
+
+// A button's label is not text to select (CUB-7176): copying a sentence around
+// it leaves the label out. A link button keeps its words in the sentence.
+describe('<Button /> text selection', () => {
+  it('leaves its label out of a copied sentence, unless it is a link', () => {
+    renderWithRoot(
+      <p data-qa="Sentence">
+        Start <Button>Press label</Button> middle{' '}
+        <Button type="link">Link words</Button> end
+      </p>,
+    );
+
+    getSelection()?.selectAllChildren(screen.getByTestId('Sentence'));
+
+    let copied = getSelection()?.toString() ?? '';
+
+    expect(copied).toContain('Start');
+    expect(copied).toContain('Link words');
+    expect(copied).toContain('end');
+    expect(copied).not.toContain('Press label');
+  });
+
+  // Tasty writes `-webkit-user-select` from `userSelect`, so the one key
+  // overrides both. A hand-written prefixed copy in the button's styles would
+  // win over it in Chromium, which reads the two as one property.
+  it('keeps its label in a copied sentence when styles make it selectable', () => {
+    renderWithRoot(
+      <p data-qa="Sentence">
+        Start <Button styles={{ userSelect: 'text' }}>Press label</Button> end
+      </p>,
+    );
+
+    getSelection()?.selectAllChildren(screen.getByTestId('Sentence'));
+
+    expect(getSelection()?.toString()).toContain('Press label');
+  });
+});
