@@ -16,11 +16,9 @@ import { ItemTableFooter } from '../ItemTable/ItemTableFooter';
 import { clampPage, getPageInfo } from '../Pagination/use-pagination';
 import { RowCollection } from '../TableBase/RowCollection';
 import {
-  bodyRowContext,
   buildTableTree,
   reindexTableTree,
   sortTableTree,
-  treeRowState,
 } from '../TableBase/table-tree';
 import { TableView } from '../TableBase/TableView';
 import { selectionRowKey } from '../TableBase/types';
@@ -42,8 +40,12 @@ import { useTableSorts } from '../TableBase/use-table-sorts';
 import { useTableStorage } from '../TableBase/use-table-storage';
 import { useTableTreeState } from '../TableBase/use-table-tree-state';
 
+import {
+  getFullWidthRows,
+  getRowNumberOffset,
+  getRowNumbers,
+} from './full-width-rows';
 import { getMergedCellRuns } from './merged-cells';
-import { getRowNumberOffset } from './row-numbers';
 
 import type { Key } from '@react-types/shared';
 import type { Styles } from '@tenphi/tasty';
@@ -436,6 +438,8 @@ function DataTable<T = any>(
     if (pageSizeProp === undefined) storage.write({ pageSize: next });
   });
 
+  // Kept stable: TableView's `getItemKey` follows `rows`, and TanStack drops
+  // every cached row position when that callback changes.
   const flatVisibleRows = useMemo(
     () =>
       paginationMode === 'client'
@@ -478,107 +482,47 @@ function DataTable<T = any>(
     ariaLabel,
   });
 
-  // The page's rows only change with the data, sort, page or expansion, so
-  // everything derived from them below is worked out once per change.
-  const visibleTreeEntries = treeModel ? treeState.visibleEntries : undefined;
-  const visibleRows = useMemo(
-    () => visibleTreeEntries?.map((entry) => entry.row) ?? flatVisibleRows,
-    [visibleTreeEntries, flatVisibleRows],
-  );
-  const visibleRowKeys = useMemo(
-    () => visibleTreeEntries?.map((entry) => entry.key),
-    [visibleTreeEntries],
-  );
+  const visibleTreeEntries = treeModel ? treeState.visibleEntries : [];
+  const visibleRows = treeModel
+    ? visibleTreeEntries.map((entry) => entry.row)
+    : flatVisibleRows;
+  const visibleRowKeys = treeModel
+    ? visibleTreeEntries.map((entry) => entry.key)
+    : undefined;
 
-  // Asked once per change of the page's rows, so the rendering, the row
-  // numbers, the cell-range skip and the merged runs all agree on which rows
-  // span the table.
-  const fullWidthRows = useMemo(() => {
-    if (!isFullWidthRow) return undefined;
-
-    const indices = new Set<number>();
-
-    visibleRows.forEach((row, index) => {
-      const entry = treeModel ? treeState.visibleEntries[index] : undefined;
-      const isFullWidth = isFullWidthRow(
-        bodyRowContext(
-          row,
-          entry?.key ?? resolvedGetRowKey(row, index),
-          index,
-          false,
-          entry ? treeRowState(entry, treeState.expandedKeys) : undefined,
-        ),
-      );
-
-      if (isFullWidth) indices.add(index);
-    });
-
-    return indices.size ? indices : undefined;
-  }, [
+  // Asked once per render, so the rendering, the row numbers, the cell-range
+  // skip and the merged runs all agree on which rows span the table.
+  const fullWidthRows = getFullWidthRows({
+    rows: visibleRows,
+    nodes: treeModel ? visibleTreeEntries : undefined,
+    expandedKeys: treeState.expandedKeys,
+    getRowKey: resolvedGetRowKey,
     isFullWidthRow,
+  });
+  const mergedCellRuns = getMergedCellRuns(
+    orderedColumns,
     visibleRows,
-    treeModel,
-    treeState.visibleEntries,
-    treeState.expandedKeys,
-    resolvedGetRowKey,
-  ]);
-
-  const mergedCellRuns = useMemo(
-    () => getMergedCellRuns(orderedColumns, visibleRows, fullWidthRows),
-    [orderedColumns, visibleRows, fullWidthRows],
+    fullWidthRows,
   );
 
   // Data rows are numbered and full-width rows are not, as Cube Cloud's tables
-  // do. The count is continuous across pages: on a client page it carries on
-  // from the data rows of the pages before; a server page cannot see them, so
-  // it carries on from every row before. `'off'` and a server tree page start
-  // at 1.
-  //
-  // The earlier pages are asked only when the data, sort, page, page size,
-  // expansion or predicate changes. The inputs a mode does not use stay
-  // `undefined`, so their identity cannot rerun it.
-  const countedRows = treeModel ? undefined : sortedRows;
-  const countedRoots = treeModel ? processedTreeRoots : undefined;
-  const countedExpandedKeys = treeModel ? treeState.expandedKeys : undefined;
-  const rowNumberOffset = useMemo(
-    () =>
-      showRowNumbers
-        ? getRowNumberOffset({
-            paginationMode,
-            page: pageInfo.page,
-            pageSize,
-            rows: countedRows,
-            treeRoots: countedRoots,
-            expandedKeys: countedExpandedKeys,
-            getRowKey: resolvedGetRowKey,
-            isFullWidthRow,
-          })
-        : 0,
-    [
-      showRowNumbers,
-      paginationMode,
-      pageInfo.page,
-      pageSize,
-      countedRows,
-      countedRoots,
-      countedExpandedKeys,
-      resolvedGetRowKey,
-      isFullWidthRow,
-    ],
-  );
-  const rowNumbers = useMemo(() => {
-    if (!showRowNumbers) return undefined;
-
-    let count = rowNumberOffset;
-
-    return visibleRows.map((_, index) => {
-      if (fullWidthRows?.has(index)) return undefined;
-
-      count += 1;
-
-      return count;
-    });
-  }, [showRowNumbers, rowNumberOffset, visibleRows, fullWidthRows]);
+  // do. See `getRowNumberOffset` for where a page's count starts.
+  const rowNumbers = showRowNumbers
+    ? getRowNumbers(
+        getRowNumberOffset({
+          paginationMode,
+          page: pageInfo.page,
+          pageSize,
+          rows: sortedRows,
+          treeRoots: treeModel ? processedTreeRoots : undefined,
+          expandedKeys: treeState.expandedKeys,
+          getRowKey: resolvedGetRowKey,
+          isFullWidthRow,
+        }),
+        visibleRows.length,
+        fullWidthRows,
+      )
+    : undefined;
 
   const [ownColumnWidths, setOwnColumnWidths] = useState<
     Record<string, number>
@@ -930,7 +874,7 @@ function DataTable<T = any>(
               state: treeState.state,
               ariaProps: treeState.ariaProps,
               nodes: treeState.visibleNodes,
-              entries: treeState.visibleEntries,
+              entries: visibleTreeEntries,
               columnKey: resolvedTreeColumnKey!,
             }
           : undefined

@@ -53,7 +53,7 @@ There is a regression test asserting a `selected + hovered` row computes a diffe
 
 ## Cell selection skips full-width rows
 
-The selection row order (`rows`, `rowKeys` and `rowIndices` of `useCellSelection`) leaves out full-width rows, so a position in it is not a row index: `rowIndices`, which the hook also returns, maps each entry to its virtual row index (a pinned row's to its index among its pinned rows).
+The selection row order (`rows`, `rowKeys` and `rowIndices` of `useCellSelection`) leaves out full-width rows, so a position in it is not a row index: `rowIndices`, which the hook also returns, maps each entry to its index in the page's `rows`, the `rowIndex` its cells render with (a pinned row's to its index among its pinned rows). That is not TableView's `virtualIndex`, the virtualizer's item index, which ItemTable's section captions shift.
 
 ## `Item` goes inside the `<th>`, never as the `<th>`
 

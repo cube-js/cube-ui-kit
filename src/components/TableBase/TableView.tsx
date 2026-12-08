@@ -2055,9 +2055,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
     if (column) {
       // The row is one line tall whatever the column does, so the label
-      // truncates with an ellipsis and a tooltip rather than wrapping.
+      // truncates with an ellipsis and a tooltip rather than wrapping. The
+      // column itself passes through otherwise, so its text can be retained.
       content = renderCellContent(
-        { ...column, autoHeight: false },
+        column.autoHeight ? { ...column, autoHeight: false } : column,
         row,
         rowIndex,
         {

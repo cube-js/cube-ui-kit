@@ -41,7 +41,7 @@ export interface CubeDataTableColumn<T = any> extends CubeTableColumn<T> {
    * The merge is drawn, not structural: a continuing cell hides its value
    * (screen readers still read it), drops the separator above it while the
    * column divider stays, and takes its run's band. Every row keeps its own
-   * cell, so selection, copy, sorting and search use each row's own value.
+   * cell, so selection, copy and sorting use each row's own value.
    *
    * What a screen reader hears in a continuing cell is the column's text
    * value, from `format` or the raw value, never `render`: a column that maps
@@ -141,13 +141,8 @@ export interface CubeDataTableProps<T = any>
    */
   isRowMoveAnimated?: boolean;
   /**
-   * Numbers the data rows down the side. A full-width row shows no number and
-   * takes none, and pinned rows show none.
-   *
-   * The count is continuous across pages. A client page carries on from the
-   * data rows of the pages before it. A server page cannot see those, so it
-   * starts at `(page - 1) * pageSize + 1`, and a server tree page starts at 1.
-   * @default false
+   * Numbers the data rows down the side, continuously across pages; see Row
+   * Numbers in the DataTable docs. @default false
    */
   showRowNumbers?: boolean;
 
@@ -313,8 +308,8 @@ export interface CubeDataTableProps<T = any>
    * Renders a body row as one cell across every column, holding the tree
    * column's content — toggle, indent and label (without a tree, the first
    * visible column's). For group rows whose label would otherwise be cut at
-   * its column. The cell spans the row-number column too: the row shows no
-   * number, and the row numbers count data rows only.
+   * its column. The cell spans the row-number column too, and the row shows
+   * no number; see Row Numbers in the DataTable docs.
    *
    * The column's `render` or `format` draws the label; its `cellStyles` and
    * `cellProps` don't apply. A text label stays on one line, cut with an
@@ -326,8 +321,8 @@ export interface CubeDataTableProps<T = any>
    * The row keeps its treegrid semantics and keyboard expand/collapse, holds
    * no values for cell selection or copy, and breaks every merged-cell run.
    * Pinned rows are never asked. With row numbers on a later client page, the
-   * rows of the earlier pages are asked too, again when the predicate's
-   * identity changes, so keep it stable.
+   * rows of the earlier pages are asked too, to count them. `ctx.isSelected`
+   * is always `false`: a row's shape doesn't follow its selection.
    */
   isFullWidthRow?: (ctx: CubeTableRowContext<T>) => boolean;
 
