@@ -1,6 +1,7 @@
 import { CalendarDate } from '@internationalized/date';
 
 import {
+  act,
   fireEvent,
   renderWithRoot,
   userEvent,
@@ -283,6 +284,69 @@ describe('<RangeCalendar />', () => {
     );
 
     expect(rangeOf(onChange)).toEqual(['2026-09-02 – 2026-09-10']);
+  });
+
+  it('holds the grid while a press on a day of the next month lasts', async () => {
+    const onChange = vi.fn();
+    const { getByRole, container } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultFocusedValue={new CalendarDate(2026, 8, 12)}
+        onChange={onChange}
+      />,
+    );
+    const day = getByRole('button', { name: /^Wednesday, September 2, 2026/ });
+    // Its own pointer: a failure while the button is down can't leave it
+    // down for the specs after this one.
+    const mouse = userEvent.setup({ delay: null });
+
+    await mouse.pointer({ keys: '[MouseLeft>]', target: day });
+
+    // September has a row less: paging now would leave the pointer over no day.
+    expect(heading(container)).toHaveTextContent('August');
+
+    await mouse.pointer({ keys: '[/MouseLeft]', target: day });
+
+    await waitFor(() =>
+      expect(heading(container)).toHaveTextContent('September'),
+    );
+
+    await mouse.click(
+      getByRole('button', { name: /^Thursday, September 10, 2026/ }),
+    );
+
+    expect(rangeOf(onChange)).toEqual(['2026-09-02 – 2026-09-10']);
+  });
+
+  it('ends a drag from a day of the next month on the day it is released on', async () => {
+    const onChange = vi.fn();
+    const { getByRole, container } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultFocusedValue={new CalendarDate(2026, 8, 12)}
+        onChange={onChange}
+      />,
+    );
+    const sep2 = getByRole('button', {
+      name: /^Wednesday, September 2, 2026/,
+    });
+    const aug25 = getByRole('button', { name: /^Tuesday, August 25, 2026/ });
+    // Its own pointer, as in the spec above.
+    const mouse = userEvent.setup({ delay: null });
+
+    await mouse.pointer([
+      { keys: '[MouseLeft>]', target: sep2 },
+      { target: aug25 },
+      { keys: '[/MouseLeft]', target: aug25 },
+    ]);
+
+    expect(rangeOf(onChange)).toEqual(['2026-08-25 – 2026-09-02']);
+
+    // The press is over 100ms after the release at most: the grid stays on the
+    // month the drag ended in.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+
+    expect(heading(container)).toHaveTextContent('August');
   });
 
   it('starts a range on a day of the next month a screen reader clicks', async () => {

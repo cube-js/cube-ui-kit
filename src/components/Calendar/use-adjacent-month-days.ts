@@ -23,14 +23,14 @@ export function useAdjacentMonthDays<
   T extends CalendarState | RangeCalendarState,
 >(state: T, { allowsPreviousMonth = true }: AdjacentMonthDaysOptions = {}): T {
   let isRange = 'anchorDate' in state;
-  // A range calendar focuses the pressed day as a mouse or touch press on a
-  // day starts, and focusing an adjacent day pages the grid under the
-  // pointer. React Aria's `usePress` ends the press on the click that follows
-  // (`onClick`, not `onPointerUp`), and the cell reads its date then; cells
-  // are keyed by position, so after paging the press would end on whatever
-  // day took its place, or on none. So from such a press's start until it
-  // ends, focus stops at the visible month's edge, and the day it was headed
-  // for waits here.
+  // A mouse or touch press that starts a range on a day, or grabs the
+  // range's start or end, focuses that day at once, and focusing an adjacent
+  // day pages the grid under the pointer. React Aria's `usePress` ends the
+  // press on the click that follows (`onClick`, not `onPointerUp`), and the
+  // cell reads its date then; cells are keyed by position, so after paging the
+  // press would end on whatever day took its place, or on none. So from such a
+  // press's start until it ends, focus stops at the visible month's edge, and
+  // the day it was headed for waits here.
   let holdsFocus = useRef(false);
   let pendingFocus = useRef<CalendarDate | null>(null);
 
@@ -122,10 +122,11 @@ export function useAdjacentMonthDays<
 
   return {
     ...calendar,
-    // React Aria starts a mouse or touch press on a day with one of these two,
-    // before it focuses the day: `setAnchorDate` on the range's start or end,
-    // `setDragging(true)` elsewhere. A press on anything else, such as the
-    // month list, moves focus at once.
+    // Such a press calls one of these before it focuses the day:
+    // `setAnchorDate` when it grabs the range's start or end, `setDragging(true)`
+    // when it starts a range (on touch, once held for 200ms). Any other press
+    // on a day focuses it on the click, after reading its date, and a press
+    // elsewhere (the month list) moves focus at once: neither needs the hold.
     setAnchorDate(date: CalendarDate | null) {
       if (date) {
         holdsFocus.current = true;
@@ -149,7 +150,9 @@ export function useAdjacentMonthDays<
       }
     },
     // Hovering a day mid-range highlights it by focusing it, so an adjacent
-    // day highlights up to the visible month's edge.
+    // day highlights up to the visible month's edge. During a held drag, the
+    // adjacent day under the pointer waits to be shown when the press ends;
+    // back in the month, nothing waits.
     highlightDate(date: CalendarDate) {
       if (range.anchorDate) {
         pendingFocus.current =
