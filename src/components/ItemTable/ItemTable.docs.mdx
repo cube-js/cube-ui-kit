@@ -143,7 +143,7 @@ interface CubeItemTableColumn<T> {
 
   width?: number | 'content'; // fixed px, or as wide as its content; not with `flex`
   flex?: number;            // weight for the leftover space (default 1)
-  minWidth?: number;        // auto-layout floor (default 150); resizing stops here, else at 40px
+  minWidth?: number;        // auto-layout floor (default 150); resizing stops here, else at 40px, or a narrower declared `width`
   maxWidth?: number;
   pin?: 'start' | 'end';    // sticky to an edge during horizontal scroll
   isHidden?: boolean;

@@ -214,7 +214,7 @@ describe('ItemTable column resize', () => {
       await waitFor(() => expect(colWidths()[0]).toBe(56));
     });
 
-    it('goes to the floor with Home, and reads it out as the minimum', async () => {
+    it('goes to the floor with Home, and reads out the range', async () => {
       renderWithRoot(
         <ItemTable
           isResizable
@@ -227,10 +227,26 @@ describe('ItemTable column resize', () => {
       expect(resizers()[0]).toHaveAttribute('aria-valuenow', '88');
       expect(resizers()[0]).toHaveAttribute('aria-valuemin', '40');
       expect(resizers()[1]).toHaveAttribute('aria-valuemin', '40');
+      // Where End goes, not ARIA's implicit 100.
+      expect(resizers()[0]).toHaveAttribute('aria-valuemax', '1000');
 
       fireEvent.keyDown(resizers()[0], { key: 'Home' });
       await waitFor(() => expect(colWidths()[0]).toBe(40));
       expect(resizers()[0]).toHaveAttribute('aria-valuemin', '40');
+    });
+
+    it('keeps a width dragged past 1000 within the maximum it reads out', () => {
+      renderWithRoot(
+        <ItemTable
+          isResizable
+          data={ROWS}
+          columns={columns}
+          defaultColumnWidths={{ name: 1200 }}
+        />,
+      );
+
+      expect(resizers()[0]).toHaveAttribute('aria-valuenow', '1200');
+      expect(resizers()[0]).toHaveAttribute('aria-valuemax', '1200');
     });
 
     it('keeps a declared width under 40 as its floor, never widening it', async () => {

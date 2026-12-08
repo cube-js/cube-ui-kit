@@ -74,7 +74,7 @@ function px(value: string) {
  * most `DEFAULT_MIN_WIDTH`, the width an undeclared column gets: a short label
  * still fits on one line, and a long one wraps instead of widening the column.
  */
-export function measureColumnContents(
+function measureColumnContents(
   table: HTMLTableElement,
   columnKeys: readonly string[],
 ): Record<string, number> {
@@ -255,8 +255,6 @@ export function useContentWidths<T>({
     isHeaderWrapped: boolean;
   } | null>(null);
   const reportedRef = useRef<Record<string, number> | null>(null);
-  // Counts measurements, so a late one can tell whether another came since.
-  const measureCountRef = useRef(0);
 
   const measure = useEffectEvent(() => {
     const table = bodyRef.current?.parentElement;
@@ -318,16 +316,12 @@ export function useContentWidths<T>({
     measuredRef.current = next;
     measure();
 
-    const count = ++measureCountRef.current;
+    // Text measured in a fallback font widens once its web font lands, so
+    // measure once more then. A face that starts loading later, for a weight
+    // or a script first seen on another page or further down, does not
+    // measure that page again.
     const fonts = document.fonts;
 
-    // Text measured in a fallback font widens once its web font lands, so
-    // measure once more then, unless another measurement came since. A face
-    // that starts loading later, for a weight or a script first seen on
-    // another page or further down, does not measure that page again.
-    if (fonts?.status !== 'loading') return;
-    fonts.ready.then(() => {
-      if (measureCountRef.current === count) measure();
-    });
+    if (fonts?.status === 'loading') fonts.ready.then(() => measure());
   });
 }

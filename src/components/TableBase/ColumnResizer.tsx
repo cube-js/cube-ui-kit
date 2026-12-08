@@ -8,6 +8,12 @@ import { measureColumnContent } from './use-content-widths';
 
 import type { CubeResolvedColumn } from './types';
 
+/**
+ * Where End takes a column without `maxWidth`, and the maximum its separator
+ * reports, which would otherwise default to ARIA's 100.
+ */
+const RESIZE_MAX_WIDTH = 1000;
+
 export interface ColumnResizerProps<T> {
   column: CubeResolvedColumn<T>;
   label: string;
@@ -120,7 +126,7 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
         column.key,
         event.key === 'Home'
           ? column.resizeMinWidth
-          : (column.maxWidth ?? 1000),
+          : (column.maxWidth ?? RESIZE_MAX_WIDTH),
       );
       onResizeEnd(column.key);
     },
@@ -138,7 +144,10 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
       aria-orientation="vertical"
       aria-valuenow={column.width ?? undefined}
       aria-valuemin={column.resizeMinWidth}
-      aria-valuemax={column.maxWidth ?? undefined}
+      // A drag has no cap without `maxWidth`, so the maximum keeps above it.
+      aria-valuemax={
+        column.maxWidth ?? Math.max(RESIZE_MAX_WIDTH, column.width ?? 0)
+      }
     >
       <div data-element="ResizerLine" />
     </div>

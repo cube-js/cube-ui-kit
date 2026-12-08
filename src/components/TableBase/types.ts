@@ -276,8 +276,9 @@ export interface CubeTableColumn<T = any> {
   /**
    * Fixed width in px, or `'content'`: as wide as the header and the widest
    * rendered cell, within `minWidth` and `maxWidth`. A content column is
-   * measured when the table's data or its definition change (keep it stable),
-   * from the rows rendered then — every row with `isVirtualized={false}`.
+   * measured when the table's data, its pinned rows or its definition change
+   * (keep the columns and the pinned rows stable), from the rows rendered
+   * then — every row with `isVirtualized={false}`.
    * Scrolling, expanding rows, client-side paging, sorting and search, and
    * rows appended to the end of the data (infinite loading, a load-more) keep
    * the width, and cut a longer value that comes into view later; any other
