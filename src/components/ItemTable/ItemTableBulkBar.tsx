@@ -4,7 +4,10 @@ import { useState } from 'react';
 import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
 import { CloseIcon } from '../../icons/CloseIcon';
+import { DirectionIcon } from '../../icons/DirectionIcon';
 import { Button } from '../Button/Button';
+import { Menu } from '../Menu/Menu';
+import { MenuTrigger } from '../Menu/MenuTrigger';
 import { Text } from '../Text/Text';
 
 import { useItemTableChrome } from './ItemTableToolbar';
@@ -28,6 +31,10 @@ const BarElement = tasty({
      * would move the very row the user is about to click.
      */
     position: { '': 'static', floating: 'absolute' },
+    // The body's grid area: positioned against the whole table, the bar would
+    // cover the footer's page control. The end line is explicit because an
+    // absolute item's `auto` end is the table's edge, not the next line.
+    gridRow: { '': 'auto', floating: '2 / 3' },
     inset: { '': 'auto', floating: 'auto auto 2x 50%' },
     translate: { '': false, floating: '-50% 0' },
     zIndex: { '': 'auto', floating: 10 },
@@ -39,7 +46,9 @@ const BarElement = tasty({
     radius: { '': 0, floating: '1cr' },
     shadow: { '': false, floating: '0 1x 3x #shadow' },
     padding: { '': 0, floating: '1x 1.5x' },
-    width: { '': 'auto', floating: 'max (100% - 4x)' },
+    // `max-content`, not `auto`: an absolute box with `left: 50%` would shrink
+    // to the half of the table right of its left edge and cut every label.
+    width: { '': 'auto', floating: 'initial max-content (100% - 4x)' },
   },
 });
 
@@ -61,7 +70,7 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
   const { actions, placement = 'floating', styles } = props;
   const { t } = useI18n();
   const chrome = useItemTableChrome('ItemTable.BulkBar');
-  const { selectedRows, selectedCount, clearSelection } = chrome;
+  const { selectedRows, selectedCount, clearSelection, isNarrow } = chrome;
 
   // Per-action, so one slow request cannot disable the others.
   const [loadingKeys, setLoadingKeys] = useState<Record<string, boolean>>({});
@@ -84,6 +93,14 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
 
   if (selectedCount === 0) return null;
 
+  const isDisabledFor = (action: CubeTableBulkAction<T>) =>
+    action.isDisabled?.(selectedRows as T[]) ?? false;
+
+  // A narrow table has no room for a row of labelled buttons: two or more
+  // actions fold into one menu, opening away from the edge the bar sits on.
+  const isFolded = isNarrow && actions.length > 1;
+  const menuPlacement = placement === 'floating' ? 'top' : 'bottom';
+
   return (
     <BarElement
       role="toolbar"
@@ -97,32 +114,77 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
         })}
       </Text>
 
-      {actions.map((action) => {
-        const isDisabled = action.isDisabled?.(selectedRows as T[]) ?? false;
-
-        return (
+      {isFolded ? (
+        <MenuTrigger placement={menuPlacement}>
           <Button
-            key={action.key}
+            qa="ItemTableBulkActionsMenu"
             size="small"
-            type={action.type ?? 'outline'}
-            theme={action.theme}
-            icon={action.icon}
-            isDisabled={isDisabled}
-            isLoading={loadingKeys[action.key]}
-            // The button's own prop rather than a wrapping `TooltipProvider`:
-            // that is what lets it stay hoverable while disabled, which is the
-            // only state this tooltip is shown in.
-            tooltip={
-              isDisabled && action.disabledTooltip
-                ? action.disabledTooltip
-                : undefined
-            }
-            onPress={() => run(action)}
+            rightIcon={<DirectionIcon to={menuPlacement} />}
+            // The menu closes on press, so the trigger is where a running
+            // action shows.
+            isLoading={Object.values(loadingKeys).some(Boolean)}
           >
-            {action.label}
+            {t('itemTable.bulkActionsMenu', 'Actions')}
           </Button>
-        );
-      })}
+          <Menu
+            disabledKeys={actions
+              .filter(isDisabledFor)
+              .map((action) => action.key)}
+            onAction={(key) => {
+              const action = actions.find((entry) => entry.key === key);
+
+              if (action) run(action);
+            }}
+          >
+            {actions.map((action) => (
+              <Menu.Item
+                key={action.key}
+                icon={action.icon}
+                theme={action.theme}
+                textValue={
+                  typeof action.label === 'string' ? action.label : undefined
+                }
+                // Menu's own way to give a disabled item's reason, and one a
+                // touch screen shows: a tooltip needs a hover.
+                description={
+                  isDisabledFor(action) ? action.disabledTooltip : undefined
+                }
+              >
+                {action.label}
+              </Menu.Item>
+            ))}
+          </Menu>
+        </MenuTrigger>
+      ) : null}
+
+      {isFolded
+        ? null
+        : actions.map((action) => {
+            const isDisabled = isDisabledFor(action);
+
+            return (
+              <Button
+                key={action.key}
+                size="small"
+                type={action.type ?? 'outline'}
+                theme={action.theme}
+                icon={action.icon}
+                isDisabled={isDisabled}
+                isLoading={loadingKeys[action.key]}
+                // The button's own prop rather than a wrapping `TooltipProvider`:
+                // that is what lets it stay hoverable while disabled, which is the
+                // only state this tooltip is shown in.
+                tooltip={
+                  isDisabled && action.disabledTooltip
+                    ? action.disabledTooltip
+                    : undefined
+                }
+                onPress={() => run(action)}
+              >
+                {action.label}
+              </Button>
+            );
+          })}
 
       <Button
         size="small"

@@ -226,6 +226,7 @@
     "selectedCount_one": "{{count}} sélectionné",
     "selectedCount_other": "{{count}} sélectionnés",
     "bulkActions": "Actions groupées",
+    "bulkActionsMenu": "Actions",
     "clearSelection": "Effacer la sélection",
     "rowActions": "Actions de ligne",
     "resizeColumn": "Redimensionner la colonne",
