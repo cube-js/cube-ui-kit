@@ -279,9 +279,10 @@ export interface CubeTableColumn<T = any> {
    * measured when the table's data or its definition change (keep it stable),
    * from the rows rendered then — every row with `isVirtualized={false}`.
    * Scrolling, expanding rows, client-side paging, sorting and search, and
-   * infinite loading keep the width, and cut a longer value that comes into
-   * view later; a new server page, sort or search is new data, measured
-   * again. Mutually exclusive with `flex`.
+   * rows appended to the end of the data (infinite loading, a load-more) keep
+   * the width, and cut a longer value that comes into view later; any other
+   * change to the data, such as a new server page, sort or search, is
+   * measured again. Mutually exclusive with `flex`.
    */
   width?: number | 'content';
   /** Weight for the leftover space. @default 1 when `width` is unset */
@@ -289,8 +290,8 @@ export interface CubeTableColumn<T = any> {
   /**
    * Auto layout never shrinks the column below this. A drag, the arrow keys,
    * Home or a fit (double-click or Enter on the handle) go down to a declared
-   * `minWidth`, else 40px.
-   * @default 150 for auto layout, or the declared px `width`
+   * `minWidth`, else 40px, or a declared px `width` under that.
+   * @default 150
    */
   minWidth?: number;
   maxWidth?: number;
@@ -396,7 +397,8 @@ export interface CubeResolvedColumn<T = any>
   minWidth: number;
   /**
    * Where every resize gesture stops, the fit included: the declared
-   * `minWidth`, else 40px. Never derived from the current width.
+   * `minWidth`, else 40px, or a declared px `width` under that. Never derived
+   * from the current width.
    */
   resizeMinWidth: number;
   maxWidth: number | null;

@@ -424,11 +424,11 @@ const columns = [
 ];
 ```
 
-A content column is measured from the rows rendered at the time, when `data` or the columns change, when the pinned rows or `isHeaderWrapped` change, and when web fonts finish loading. Scrolling, expanding rows and client-side paging, sorting and search keep the widths, so they do not jump: a longer value that comes into view later is cut, with the usual ellipsis and tooltip. A new server page, sort or search is new `data`, and is measured again from the rows rendered then. In a virtualized grid only the rows in view count; with `isVirtualized={false}` every row renders and every row is measured, which is what a print layout wants. A cell that fills whatever width it gets, such as a bar, has no content width of its own. Until it is measured, while the skeleton shows, a content column shares the space like a flex column.
+A content column is measured from the rows rendered at the time, when `data` or the columns change, and when the pinned rows or `isHeaderWrapped` change. If web fonts were still loading then, it is measured once more when they land. Scrolling, expanding rows, client-side paging, sorting and search, and rows appended to the end of `data` (infinite loading, a load-more) keep the widths, so they do not jump: a longer value that comes into view later is cut, with the usual ellipsis and tooltip. Any other change to `data`, such as a new server page, sort or search, is measured again from the rows rendered then. In a virtualized grid only the rows in view count; with `isVirtualized={false}` every row renders and every row is measured, which is what a print layout wants. A cell that fills whatever width it gets, such as a bar, has no content width of its own. Until it is measured, while the skeleton shows, a content column shares the space like a flex column.
 
-Keep `columns` stable, at module level or memoized: a new `title`, `header`, `render`, `format` or `getValue` on a content column counts as a change and measures it again.
+Keep `columns` stable, at module level or memoized: a new `title`, `header`, `render`, `format`, `getValue` or `cellStyles` on a content column counts as a change and measures it again.
 
-Auto layout never shrinks a column below its `minWidth` (150px by default). A drag, the arrow keys, Home or a fit go down to a declared `minWidth`, else 40px, whatever width the column starts from.
+Auto layout never shrinks a column below its `minWidth` (150px by default). A drag, the arrow keys, Home or a fit go down to a declared `minWidth`, else 40px or a narrower px `width` the column declares, whatever width the column starts from.
 
 Double-click a resize handle, or press Enter on it, to fit that column to its content the same way. A fit narrows to the content, within the same floor and `maxWidth`. The fit goes through `onColumnResize` and storage exactly as a drag does, so a consumer that stores drags stores the fit too. A width the user set, by dragging or fitting, wins over `width: 'content'`.
 
@@ -437,6 +437,10 @@ Double-click a resize handle, or press Enter on it, to fit that column to its co
 ### Headers
 
 A header label that does not fit is cut, and gets an automatic tooltip. `isHeaderWrapped` wraps labels at word boundaries instead. Each header row, group rows included, grows to its tallest label, and `headerHeight` becomes its minimum. The sticky header and the pinned-top rows follow the grown height, including after a column or the container is resized. One long word that still does not fit is cut and keeps its tooltip.
+
+```tsx
+<DataTable isHeaderWrapped headerHeight={32} columns={columns} data={data} />
+```
 
 With wrapped headers, a `width: 'content'` column's header asks for at most 150px: a short label stays on one line, and a long one wraps instead of widening a column of short values.
 
