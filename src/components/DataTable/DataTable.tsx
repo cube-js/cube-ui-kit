@@ -238,6 +238,7 @@ function DataTable<T = any>(
     virtualizeThreshold,
     overscan,
     getRowProps,
+    isFullWidthRow,
     storageKey,
     styles,
     headerStyles,
@@ -478,6 +479,44 @@ function DataTable<T = any>(
     ? visibleTreeEntries.map((entry) => entry.key)
     : undefined;
 
+  // Asked once per render, so the rendering and the cell-range skip agree on
+  // which rows span the table.
+  const fullWidthRows = useMemo(() => {
+    if (!isFullWidthRow) return undefined;
+
+    const indices = new Set<number>();
+
+    visibleRows.forEach((row, index) => {
+      const entry = treeModel ? treeState.visibleEntries[index] : undefined;
+      const isFullWidth = isFullWidthRow({
+        row,
+        rowKey: entry?.key ?? resolvedGetRowKey(row, index),
+        rowIndex: index,
+        section: 'body',
+        isSelected: false,
+        tree: entry
+          ? {
+              level: entry.level,
+              parentKey: entry.parentKey,
+              hasChildren: entry.children.length > 0,
+              isExpanded: treeState.expandedKeys.has(entry.key),
+            }
+          : undefined,
+      });
+
+      if (isFullWidth) indices.add(index);
+    });
+
+    return indices.size ? indices : undefined;
+  }, [
+    isFullWidthRow,
+    visibleRows,
+    treeModel,
+    treeState.visibleEntries,
+    treeState.expandedKeys,
+    resolvedGetRowKey,
+  ]);
+
   const [ownColumnWidths, setOwnColumnWidths] = useState<
     Record<string, number>
   >(
@@ -556,13 +595,17 @@ function DataTable<T = any>(
   // The keys are built here rather than inside the hook so they cannot disagree
   // with the ones the renderer stamps — a pinned row is keyed by its own index
   // within its group, exactly as `renderPinnedRow` keys it.
+  //
+  // A full-width row holds no values, so a range steps over it.
   const selectionRows = useMemo(
     () => [
       ...(pinnedTopRows ?? []),
-      ...visibleRows,
+      ...(fullWidthRows
+        ? visibleRows.filter((_, index) => !fullWidthRows.has(index))
+        : visibleRows),
       ...(pinnedBottomRows ?? []),
     ],
-    [pinnedTopRows, visibleRows, pinnedBottomRows],
+    [pinnedTopRows, visibleRows, fullWidthRows, pinnedBottomRows],
   );
   const selectionRowKeys = useMemo(
     () => [
@@ -572,9 +615,10 @@ function DataTable<T = any>(
       ...(pinnedTopRows ?? []).map((row, index) =>
         selectionRowKey('pinnedTop', resolvedGetRowKey(row, index)),
       ),
-      ...visibleRows.map(
-        (row, index) =>
-          visibleRowKeys?.[index] ?? resolvedGetRowKey(row, index),
+      ...visibleRows.flatMap((row, index) =>
+        fullWidthRows?.has(index)
+          ? []
+          : [visibleRowKeys?.[index] ?? resolvedGetRowKey(row, index)],
       ),
       ...(pinnedBottomRows ?? []).map((row, index) =>
         selectionRowKey('pinnedBottom', resolvedGetRowKey(row, index)),
@@ -584,6 +628,7 @@ function DataTable<T = any>(
       pinnedTopRows,
       visibleRows,
       visibleRowKeys,
+      fullWidthRows,
       pinnedBottomRows,
       resolvedGetRowKey,
     ],
@@ -598,10 +643,12 @@ function DataTable<T = any>(
 
       const index = selectionRowKeys.indexOf(rowKey);
       const topCount = pinnedTopRows?.length ?? 0;
+      const bottomStart =
+        selectionRowKeys.length - (pinnedBottomRows?.length ?? 0);
       const section: CubeTableRowSection =
         index < topCount
           ? 'pinnedTop'
-          : index < topCount + visibleRows.length
+          : index < bottomStart
             ? 'body'
             : 'pinnedBottom';
 
@@ -722,6 +769,8 @@ function DataTable<T = any>(
       qa={qa || 'DataTable'}
       rows={visibleRows}
       rowKeys={visibleRowKeys}
+      viewportWidth={containerWidth}
+      fullWidthRows={fullWidthRows}
       pinnedTopRows={pinnedTopRows}
       pinnedBottomRows={pinnedBottomRows}
       // Continuous across pages: row 101 is row 101, not row 1 of page two.

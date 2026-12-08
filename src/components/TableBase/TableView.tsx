@@ -229,6 +229,17 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   rowKeys?: readonly Key[];
   /** Flat-list captions and their document-absolute presentation positions. */
   sectionLayout?: TableBodySections;
+  /**
+   * The scroller's measured content width. Bounds the sticky label of a
+   * section caption or a full-width row to the visible part of the row.
+   */
+  viewportWidth?: number | null;
+  /**
+   * Indices into `rows` rendered as one cell across every column, holding the
+   * tree column's content. Resolved by the adapter, which also keeps them out
+   * of cell selection.
+   */
+  fullWidthRows?: ReadonlySet<number>;
   getRowKey: (row: T, index: number) => Key;
   layout: CubeTableColumnLayout<T>;
   /** Group path for each leaf column, from the outermost header inward. */
@@ -563,16 +574,22 @@ function pinStyle(column: CubeResolvedColumn): CSSProperties | undefined {
   return { ['--pin-offset' as any]: `${column.pinOffset}px` };
 }
 
-/** Reuse the adapter's measured scrollport; captions need no width observer. */
+/**
+ * The geometry a row-spanning caption keeps its label sticky in: section
+ * captions and full-width rows, and only when the table has one. Reuses the
+ * adapter's measured scrollport, so they need no width observer of their own.
+ */
 function sectionCaptionTokens(
-  layout: TableBodySections | undefined,
+  hasCaptions: boolean,
+  viewportWidth: number | null | undefined,
   tableWidth: number | null,
 ) {
-  if (!layout) return undefined;
+  if (!hasCaptions) return null;
+
   return {
     '$section-table-width': tableWidth != null ? `${tableWidth}px` : '100%',
     '$section-viewport-width':
-      layout.viewportWidth != null ? `${layout.viewportWidth}px` : '100%',
+      viewportWidth != null ? `${viewportWidth}px` : '100%',
   };
 }
 
@@ -709,6 +726,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     rows,
     rowKeys,
     sectionLayout,
+    viewportWidth,
+    fullWidthRows,
     getRowKey,
     layout,
     columnHeaderPaths,
@@ -1959,6 +1978,85 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   }
 
   /**
+   * A full-width row's one cell: the tree column's content (or, without a
+   * tree, the first data column's) across every column, pinned ones included.
+   * Its label stays at the start of the scrollport, in the section caption's
+   * sticky layout. Native spans stop at 1000 columns, so hidden spacers cover
+   * the rest and the label's containing block is widened across them.
+   *
+   * Not windowed and never selectable: it is one cell, and it holds no values.
+   */
+  function renderFullWidthCells(
+    row: T,
+    rowIndex: number,
+    treeItemAria?: ReturnType<typeof useTreeItem>,
+  ) {
+    const rowKey = bodyRowKey(row, rowIndex);
+    const isLastRow = rowIndex === rows.length - 1;
+    const span = Math.max(columnCount, 1);
+    const column =
+      columns.find((entry) => entry.key === tree?.columnKey) ??
+      columns.find((entry) => !entry.isStructural);
+    const treeEntry = tree?.entries[rowIndex];
+    let content: ReactNode = null;
+
+    if (column) {
+      content = renderCellContent(column, row, rowIndex, {
+        row,
+        rowKey,
+        rowIndex,
+        columnKey: column.key,
+        columnIndex: column.index,
+        section: 'body',
+        isSelected: selection?.isSelected(rowKey) ?? false,
+        tree: treeRowState(rowIndex),
+      });
+
+      if (treeEntry) {
+        content = renderTreeCellContent(
+          treeEntry,
+          tree!.state.expandedKeys.has(treeEntry.key),
+          treeItemAria?.expandButtonProps,
+          content,
+        );
+      }
+    }
+
+    const cells = [
+      <td
+        key="full-width"
+        data-element="Cell"
+        data-full-width=""
+        // It ends at the table's edge, so it draws no column rule.
+        data-last-column=""
+        data-last-row={isLastRow ? '' : undefined}
+        data-odd={cellBandFlag(rowIndex)}
+        role="gridcell"
+        colSpan={Math.min(span, 1000)}
+        aria-colindex={1}
+        aria-colspan={span}
+      >
+        <div data-element="FullWidthContent">
+          <div data-element="FullWidthLabel">{content}</div>
+        </div>
+      </td>,
+    ];
+
+    for (let start = 1000; start < span; start += 1000) {
+      cells.push(
+        renderColumnSpacer(
+          `full-width-gap:${start}`,
+          Math.min(span - start, 1000),
+          undefined,
+          isLastRow,
+        ),
+      );
+    }
+
+    return cells;
+  }
+
+  /**
    * The `<tr>` shell. Virtuoso owns the element in the virtualized path (it
    * needs its own `style` and measurement attributes), so this returns the
    * props rather than the element.
@@ -1985,6 +2083,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       'data-row-index': rowIndex,
       'data-qa': extra?.qa,
       'data-odd': isStriped && rowIndex % 2 === 1 ? '' : undefined,
+      'data-full-width': fullWidthRows?.has(rowIndex) ? '' : undefined,
       'data-dimmed': extra?.isDimmed ? '' : undefined,
       'data-selected': isSelected ? '' : undefined,
       'data-disabled': isDisabled ? '' : undefined,
@@ -2078,21 +2177,23 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         }
       >
         {(treeItemAria) =>
-          renderRowCells(
-            row,
-            rowIndex,
-            treeItemAria,
-            // A row with a menu marks its own link as a menu target, so a long
-            // press there opens the row menu; a link a cell renders keeps the
-            // browser's (`isNativeMenuTarget`).
-            nativeLinkProps &&
-              rowProps[CONTEXT_MENU_TARGET_ATTRIBUTE] !== undefined
-              ? ({
-                  ...nativeLinkProps,
-                  [CONTEXT_MENU_TARGET_ATTRIBUTE]: '',
-                } as AnchorHTMLAttributes<HTMLAnchorElement>)
-              : nativeLinkProps,
-          )
+          fullWidthRows?.has(rowIndex)
+            ? renderFullWidthCells(row, rowIndex, treeItemAria)
+            : renderRowCells(
+                row,
+                rowIndex,
+                treeItemAria,
+                // A row with a menu marks its own link as a menu target, so a long
+                // press there opens the row menu; a link a cell renders keeps the
+                // browser's (`isNativeMenuTarget`).
+                nativeLinkProps &&
+                  rowProps[CONTEXT_MENU_TARGET_ATTRIBUTE] !== undefined
+                  ? ({
+                      ...nativeLinkProps,
+                      [CONTEXT_MENU_TARGET_ATTRIBUTE]: '',
+                    } as AnchorHTMLAttributes<HTMLAnchorElement>)
+                  : nativeLinkProps,
+              )
         }
       </TableRow>
     );
@@ -3345,7 +3446,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       qa={qa || 'Table'}
       styles={mergedStyles}
       tokens={{
-        ...sectionCaptionTokens(sectionLayout, layout.totalWidth),
+        ...sectionCaptionTokens(
+          !!(sectionLayout ?? fullWidthRows?.size),
+          viewportWidth,
+          layout.totalWidth,
+        ),
         ...headHeightToken,
         ...props.customizationProps?.tokens,
       }}

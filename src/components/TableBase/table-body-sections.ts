@@ -16,8 +16,6 @@ export interface TableBodySections {
   /** Document-absolute body positions, parallel to the page's records. */
   rowIndices: readonly number[];
   rowCount: number;
-  /** Existing scroller measurement, used to bound the horizontal caption. */
-  viewportWidth?: number | null;
 }
 
 export type TableBodyItem =

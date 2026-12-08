@@ -281,6 +281,17 @@ export interface CubeDataTableProps<T = any>
   getRowProps?: (
     ctx: CubeTableRowContext<T>,
   ) => Record<string, any> | undefined;
+  /**
+   * Renders a body row as one cell across every column, holding the tree
+   * column's content — toggle, indent and label (without a tree, the first
+   * visible column's). For group rows whose label would otherwise be cut at
+   * its column.
+   *
+   * The label stays at the start of the scrollport under horizontal scroll.
+   * The row keeps its treegrid semantics and keyboard expand/collapse, holds
+   * no values for cell selection or copy. Pinned rows are never asked.
+   */
+  isFullWidthRow?: (ctx: CubeTableRowContext<T>) => boolean;
 
   /* ── persistence ──────────────────────────────────────────────────── */
   storageKey?: string;

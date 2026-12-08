@@ -678,7 +678,9 @@ export const TableElement = tasty({
      * together as one row label.
      */
     TreeContent: {
-      $: '> Scroller > Table > Body > Row > Cell >',
+      // Descendant, not child: a full-width row holds it inside its sticky
+      // `FullWidthLabel`.
+      $: '> Scroller > Table > Body > Row > Cell',
       display: 'flex',
       alignItems: 'center',
       gap: '.5x',
@@ -688,7 +690,7 @@ export const TableElement = tasty({
     },
 
     TreeValue: {
-      $: '> Scroller > Table > Body > Row > Cell > TreeContent >',
+      $: '> Scroller > Table > Body > Row > Cell TreeContent >',
       flexGrow: 1,
       flexShrink: 1,
       flexBasis: 0,
@@ -697,7 +699,7 @@ export const TableElement = tasty({
     },
 
     TreeToggle: {
-      $: '> Scroller > Table > Body > Row > Cell > TreeContent >',
+      $: '> Scroller > Table > Body > Row > Cell TreeContent >',
       flexGrow: 0,
       flexShrink: 0,
       flexBasis: 'auto',
@@ -939,7 +941,29 @@ export const TableElement = tasty({
         // and a total sitting at the frame's edge needs nothing below.
         '@own(pinned=bottom)': '1bw #border top, $column-divider #border right',
       },
+      // A full-width row's label is sticky, and sticky stops at the nearest
+      // clipping ancestor. Its content keeps its own width inside the cell.
+      overflow: { '': 'hidden', '@own(full-width)': 'visible' },
     }),
+
+    /**
+     * A full-width row's content box, as wide as the table so the sticky label
+     * inside it can travel across every column, past the 1000-column cap on a
+     * native span. The same layout `SectionContent` gives a section caption.
+     */
+    FullWidthContent: {
+      $: '> Scroller > Table > Body > Row > Cell >',
+      width: '($section-table-width - 2 * $cell-padding-x)',
+    },
+    /** Holds the tree column's content at the start of the scrollport. */
+    FullWidthLabel: {
+      $: '> Scroller > Table > Body > Row > Cell > FullWidthContent >',
+      position: 'sticky',
+      insetInlineStart: '$cell-padding-x',
+      width: 'fit-content',
+      maxWidth: '($section-viewport-width - 2 * $cell-padding-x)',
+      overflow: 'hidden',
+    },
 
     ColumnSpacer: {
       $: '> Scroller > Table > Body > Row >',

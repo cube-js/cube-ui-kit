@@ -365,17 +365,14 @@ function ItemTable<T = any>(
     () =>
       sectionModel
         ? {
-            layout: {
-              ...sectionPageLayout(sectionModel, pageStart, visibleRowCount),
-              viewportWidth: containerWidth,
-            },
+            layout: sectionPageLayout(sectionModel, pageStart, visibleRowCount),
             keys: sectionModel.keys.slice(
               pageStart,
               pageStart + visibleRowCount,
             ),
           }
         : undefined,
-    [sectionModel, pageStart, visibleRowCount, containerWidth],
+    [sectionModel, pageStart, visibleRowCount],
   );
   const visibleRowKeys = treeModel
     ? visibleTreeEntries.map((entry) => entry.key)
@@ -581,6 +578,7 @@ function ItemTable<T = any>(
       rows={visibleRows}
       rowKeys={visibleRowKeys}
       sectionLayout={sectionPage?.layout}
+      viewportWidth={containerWidth}
       // `aria-rowindex` is document-absolute by contract: on page 3 a screen
       // reader should hear "row 51 of 240", not "row 1 of 25". Infinite scroll
       // never offsets — every loaded row is already in `visibleRows`.
