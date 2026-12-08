@@ -124,15 +124,25 @@ export function useAdjacentMonthDays<
 
   let range = state as RangeCalendarState;
   let { anchorDate, focusedDate } = range;
+
+  // A range that ends or is dropped (Escape, a blur) takes the day with it.
+  if (!anchorDate && adjacentEnd) {
+    setAdjacentEnd(null);
+  }
+
   // Only while focus is still on the edge day `adjacentEnd` stands for: a
   // change of month or a move by key hands the range back to focus.
-  let highlightedRange =
+  let reachedEnd =
     anchorDate &&
     adjacentEnd &&
     focusedDate.compare(toVisibleMonth(adjacentEnd)) === 0
-      ? anchorDate.compare(adjacentEnd) < 0
-        ? { start: anchorDate, end: adjacentEnd }
-        : { start: adjacentEnd, end: anchorDate }
+      ? adjacentEnd
+      : null;
+  let highlightedRange =
+    anchorDate && reachedEnd
+      ? anchorDate.compare(reachedEnd) < 0
+        ? { start: anchorDate, end: reachedEnd }
+        : { start: reachedEnd, end: anchorDate }
       : range.highlightedRange;
 
   return {
@@ -199,11 +209,17 @@ export function useAdjacentMonthDays<
 
       range.highlightDate(toVisibleMonth(date));
     },
-    // A press released off the calendar ends the range on the focused day:
-    // the day the press was headed for, when it waits.
+    // A press released off the calendar, or a click or Tab away from it, ends
+    // the range on the focused day: on the range drawn to an adjacent day
+    // instead, or on the day a press was headed for, when it waits.
     commitSelection() {
-      if (range.isDragging && pendingFocus.current) {
-        range.selectDate(pendingFocus.current);
+      let date =
+        range.isDragging && pendingFocus.current
+          ? pendingFocus.current
+          : reachedEnd;
+
+      if (date) {
+        range.selectDate(date);
       } else {
         range.commitSelection();
       }
