@@ -226,6 +226,7 @@
     "selectedCount_one": "{{count}} valgt",
     "selectedCount_other": "{{count}} valgt",
     "bulkActions": "Massehandlinger",
+    "bulkActionsMenu": "Handlinger",
     "clearSelection": "Tøm utvalg",
     "rowActions": "Radhandlinger",
     "resizeColumn": "Endre kolonnebredde",

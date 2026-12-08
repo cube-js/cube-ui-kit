@@ -73,6 +73,11 @@ export interface ItemTableFooterProps {
     onPageChange: (page: number) => void;
     onPageSizeChange?: (pageSize: number) => void;
   };
+  /**
+   * The narrow page control: "‹ 3 of 25 ›", without the first and last
+   * buttons. The table also leaves out the page size options then.
+   */
+  isCompact?: boolean;
   styles?: Styles;
 }
 
@@ -81,6 +86,7 @@ export function ItemTableFooter({
   center,
   end,
   pagination,
+  isCompact,
   styles,
 }: ItemTableFooterProps) {
   return (
@@ -94,6 +100,8 @@ export function ItemTableFooter({
             // The footer is chrome around the data, not part of it — its
             // controls sit a step below the toolbar's.
             size="xsmall"
+            type={isCompact ? 'compact' : undefined}
+            isCompact={isCompact}
             page={pagination.page}
             pageSize={pagination.pageSize}
             total={pagination.total}

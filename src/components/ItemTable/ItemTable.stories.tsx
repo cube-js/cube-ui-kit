@@ -953,6 +953,49 @@ export const BulkActions: Story = {
 };
 
 /**
+ * Below 600px of inner width the table lays out its chrome for a phone: the
+ * search drops under the buttons when they do not fit beside it, two or more
+ * bulk actions fold into one menu, and the footer pages with "‹ 1 of 14 ›"
+ * and no page size picker.
+ */
+export const NarrowWidth: Story = {
+  render: (args) => (
+    // oxlint-disable-next-line tasty/consistent-token-usage -- a phone's width, the narrowest Cube Cloud supports
+    <Flow width="390px">
+      <ItemTable
+        {...args}
+        shape="card"
+        data={MANY}
+        height="60x"
+        defaultPageSize={10}
+        pageSizeOptions={[10, 20]}
+        defaultSelectedKeys={['row-0', 'row-1']}
+        isSearchable
+        actions={
+          <>
+            <Button type="primary" size="small" icon={<PlusIcon />}>
+              Create deployment
+            </Button>
+            <Button size="small">Import</Button>
+          </>
+        }
+        bulkActions={[
+          { key: 'restart', label: 'Restart', onAction: () => {} },
+          { key: 'export', label: 'Export', onAction: () => {} },
+          {
+            key: 'delete',
+            label: 'Delete',
+            theme: 'danger',
+            onAction: () => {},
+          },
+        ]}
+        onRefresh={() => {}}
+      />
+    </Flow>
+  ),
+};
+
+/**
  * `selectAllMode` decides what the header checkbox reaches. `page` (the default)
  * takes the current page, `filtered` takes every row passing the search across
  * pages, and `all` emits the `'all'` sentinel for the consumer's query to

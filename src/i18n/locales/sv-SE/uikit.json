@@ -226,6 +226,7 @@
     "selectedCount_one": "{{count}} markerad",
     "selectedCount_other": "{{count}} markerade",
     "bulkActions": "Massåtgärder",
+    "bulkActionsMenu": "Åtgärder",
     "clearSelection": "Rensa markering",
     "rowActions": "Radåtgärder",
     "resizeColumn": "Ändra kolumnbredd",

@@ -26,11 +26,25 @@ export interface CubeItemTableChromeState<T = any> {
   selectedRows: T[];
   selectedCount: number;
   clearSelection: () => void;
+  /**
+   * The table is narrower than its full chrome fits, as on a phone or in a side
+   * panel: the toolbar, the bulk bar and the footer switch to their narrow
+   * layouts.
+   */
+  isNarrow: boolean;
 }
 
 const ChromeContext = createContext<CubeItemTableChromeState | null>(null);
 
 export const ItemTableChromeProvider = ChromeContext.Provider;
+
+/**
+ * Whether the table around this part is narrow. `false` outside an `ItemTable`,
+ * so a part that needs no other table state still renders on its own.
+ */
+function useItemTableNarrow() {
+  return useContext(ChromeContext)?.isNarrow ?? false;
+}
 
 export function useItemTableChrome(component: string) {
   const context = useContext(ChromeContext);
@@ -50,10 +64,11 @@ const ToolbarElement = tasty({
   styles: {
     gridRow: 1,
     display: 'flex',
-    flow: 'row',
+    // The groups wrap rather than squeeze, so a button label is never cut.
+    // Narrow, the search drops below the buttons, beside the table it filters.
+    flexWrap: { '': 'wrap', narrow: 'wrap-reverse' },
     gap: '1x',
     placeItems: 'center',
-    placeContent: 'space-between',
     padding: '1x',
     border: '1bw #border bottom',
 
@@ -61,25 +76,36 @@ const ToolbarElement = tasty({
     Start: {
       $: '>',
       display: 'flex',
-      flow: 'row',
+      flow: 'row wrap',
       gap: '1x',
       placeItems: 'center',
+      // Narrow, the search shares the row with the buttons down to 15x and
+      // takes the room they leave. Filters beside it never fit there, so a
+      // search with filters takes a row of its own.
+      flexGrow: { '': 0, narrow: 1 },
+      flexBasis: { '': 'auto', narrow: '15x', 'narrow & filters': '100%' },
       width: 'min 0',
     },
-    // Right group: arbitrary consumer actions, then refresh.
+    // Right group: arbitrary consumer actions, then refresh. The auto margin
+    // keeps it at the end, beside the search or on a row of its own.
     End: {
       $: '>',
       display: 'flex',
-      flow: 'row',
+      flow: 'row wrap',
       gap: '1x',
       placeItems: 'center',
+      placeContent: 'center end',
+      inlineMargin: 'auto start',
     },
   },
 });
 
 const SearchElement = tasty(SearchInput, {
   qa: 'ItemTableSearchInput',
-  styles: { width: 'max 37.5x' },
+  styles: {
+    width: { '': 'max 37.5x', narrow: 'auto' },
+    flexGrow: { '': 0, narrow: 1 },
+  },
 });
 
 /** The table's search input, bound to the table's own state. */
@@ -88,7 +114,7 @@ export function ItemTableSearch(props: {
   styles?: Styles;
   qa?: string;
 }) {
-  const { searchValue, setSearchValue, searchPlaceholder } =
+  const { searchValue, setSearchValue, searchPlaceholder, isNarrow } =
     useItemTableChrome('ItemTable.Search');
   const { t } = useI18n();
 
@@ -96,6 +122,7 @@ export function ItemTableSearch(props: {
     <SearchElement
       isBare
       qa={props.qa}
+      mods={{ narrow: isNarrow }}
       size="small"
       isClearable
       aria-label={t('itemTable.search', 'Search')}
@@ -109,6 +136,11 @@ export function ItemTableSearch(props: {
       onChange={setSearchValue}
     />
   );
+}
+
+/** Whether React renders anything for this node: `false` and `''` render nothing. */
+export function hasContent(node: ReactNode) {
+  return node != null && node !== false && node !== '';
 }
 
 export interface ItemTableToolbarProps {
@@ -131,26 +163,38 @@ export function ItemTableToolbar({
   searchStyles,
 }: ItemTableToolbarProps) {
   const { t } = useI18n();
+  const isNarrow = useItemTableNarrow();
+  const hasFilters = hasContent(filters);
 
+  // An empty group would still take its share of a narrow row, so each one
+  // renders only with something in it.
   return (
-    <ToolbarElement styles={styles} role="toolbar">
-      <div data-element="Start">
-        {isSearchable ? <ItemTableSearch styles={searchStyles} /> : null}
-        {filters}
-      </div>
-      <div data-element="End">
-        {actions}
-        {onRefresh ? (
-          <Button
-            qa="ItemTableRefreshButton"
-            size="small"
-            icon={<ReloadIcon />}
-            isLoading={isLoading}
-            aria-label={t('itemTable.refresh', 'Refresh')}
-            onPress={onRefresh}
-          />
-        ) : null}
-      </div>
+    <ToolbarElement
+      styles={styles}
+      role="toolbar"
+      mods={{ narrow: isNarrow, filters: hasFilters }}
+    >
+      {isSearchable || hasFilters ? (
+        <div data-element="Start">
+          {isSearchable ? <ItemTableSearch styles={searchStyles} /> : null}
+          {filters}
+        </div>
+      ) : null}
+      {hasContent(actions) || onRefresh ? (
+        <div data-element="End">
+          {actions}
+          {onRefresh ? (
+            <Button
+              qa="ItemTableRefreshButton"
+              size="small"
+              icon={<ReloadIcon />}
+              isLoading={isLoading}
+              aria-label={t('itemTable.refresh', 'Refresh')}
+              onPress={onRefresh}
+            />
+          ) : null}
+        </div>
+      ) : null}
     </ToolbarElement>
   );
 }

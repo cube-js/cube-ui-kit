@@ -33,6 +33,7 @@ import {
 import { ItemTableBulkBar } from './ItemTableBulkBar';
 import { ItemTableFooter } from './ItemTableFooter';
 import {
+  hasContent,
   ItemTableChromeProvider,
   ItemTableSearch,
   ItemTableToolbar,
@@ -48,6 +49,14 @@ import type { Key } from '@react-types/shared';
 import type { ForwardedRef, ReactElement, ReactNode } from 'react';
 import type { CubeTableRowContext } from '../TableBase/types';
 import type { CubeItemTableProps } from './types';
+
+/**
+ * Below this table width the toolbar, the bulk bar and the footer switch to
+ * their narrow layouts. The widest part sets it: the full pagination footer
+ * takes about 570px for a five-digit total, and overlaps when squeezed. It is
+ * the scroller's inner width, so a reserved scrollbar gutter does not count.
+ */
+const NARROW_TABLE_WIDTH = 600;
 
 function defaultGetRowKey<T>(rowKey: string) {
   return (row: T, index: number): Key => {
@@ -187,6 +196,9 @@ function ItemTable<T = any>(
   // re-derive once it does.
   const [scrollerEl, setScrollerEl] = useState<HTMLDivElement | null>(null);
   const containerWidth = useContainerWidth(scrollerEl);
+  // The table's own width, not the window's, so a table in a narrow side panel
+  // gets the narrow chrome too. 0 is a hidden table (or jsdom), not a narrow one.
+  const isNarrow = !!containerWidth && containerWidth < NARROW_TABLE_WIDTH;
 
   // Style props (`height`, `maxHeight`, `margin`, …) land on the root frame.
   // `height` matters most: there is no page-scroll mode, so bounding the table
@@ -306,7 +318,9 @@ function ItemTable<T = any>(
     pageSize: pageSizeProp,
     defaultPageSize,
     onPageSizeChange,
-    pageSizeOptions,
+    // A narrow footer has no room for the page size picker. Without one, a
+    // single page has nothing left to page, so the footer hides with it.
+    pageSizeOptions: isNarrow ? undefined : pageSizeOptions,
     page: pageProp,
     defaultPage,
     onPageChange,
@@ -483,8 +497,8 @@ function ItemTable<T = any>(
   const hasToolbar =
     toolbar !== undefined ||
     isSearchable ||
-    filters != null ||
-    actions != null ||
+    hasContent(filters) ||
+    hasContent(actions) ||
     onRefresh != null ||
     isBulkBarInToolbar;
 
@@ -520,6 +534,7 @@ function ItemTable<T = any>(
           end={footerEnd}
           styles={footerStyles}
           pagination={pagination.control}
+          isCompact={isNarrow}
         />
       ))
     : null;
@@ -691,6 +706,7 @@ function ItemTable<T = any>(
         selectedRows: selection.selectedRows,
         selectedCount: selection.selectedCount,
         clearSelection: selection.clearSelection,
+        isNarrow,
       }}
     >
       {table}

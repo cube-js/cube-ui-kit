@@ -226,6 +226,7 @@
     "selectedCount_one": "{{count}} 件選択中",
     "selectedCount_other": "{{count}} 件選択中",
     "bulkActions": "一括操作",
+    "bulkActionsMenu": "アクション",
     "clearSelection": "選択を解除",
     "rowActions": "行の操作",
     "resizeColumn": "列の幅を変更",
