@@ -1,0 +1,228 @@
+import { act } from 'react';
+import { userEvent as realInput } from 'vitest/browser';
+
+import { renderWithRoot, screen } from '../../test';
+
+import { DataTable } from './DataTable';
+
+import type { CubeDataTableColumn } from './types';
+
+interface Row {
+  id: string;
+  name: string;
+  note: string;
+  count: number;
+}
+
+const rows = (count: number, name = (i: number) => `Name ${i}`): Row[] =>
+  Array.from({ length: count }, (_, i) => ({
+    id: `r${i}`,
+    name: name(i),
+    note: 'note',
+    count: i,
+  }));
+
+const grid = () => screen.getByRole('grid');
+const scroller = () =>
+  grid().closest<HTMLElement>('[data-element="Scroller"]')!;
+const headerCell = (key: string) =>
+  grid().querySelector<HTMLElement>(
+    `thead [data-element="HeaderCell"][data-key="${key}"]`,
+  )!;
+const columnWidth = (key: string) =>
+  Math.round(headerCell(key).getBoundingClientRect().width);
+const bodyTexts = (key: string) =>
+  Array.from(
+    grid().querySelectorAll<HTMLElement>(
+      `tbody [data-element="Cell"][data-key="${key}"] [data-qa="TextItem"]`,
+    ),
+  );
+const headerLabel = (key: string) =>
+  headerCell(key).querySelector<HTMLElement>('[data-element="Label"]')!;
+
+/** Shown in full, and so snugly that one pixel less would cut it. */
+function expectSnug(elements: HTMLElement[]) {
+  expect(elements.length).toBeGreaterThan(0);
+  for (const element of elements) {
+    expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+  }
+  const widest = Math.max(...elements.map((e) => e.scrollWidth));
+  const owner = elements.find((e) => e.scrollWidth === widest)!;
+  expect(owner.clientWidth - owner.scrollWidth).toBeLessThanOrEqual(1);
+}
+
+describe("DataTable width: 'content'", () => {
+  it('fits a column to its widest cell', async () => {
+    const data = rows(5, (i) => (i === 3 ? 'A noticeably longer name' : 'Ann'));
+
+    renderWithRoot(
+      <DataTable
+        data={data}
+        width="900px"
+        paginationMode="off"
+        columns={[
+          { key: 'name', title: 'Name', width: 'content' },
+          { key: 'note', title: 'Note' },
+        ]}
+      />,
+    );
+
+    await vi.waitFor(() => expectSnug(bodyTexts('name')));
+    // The flex column takes the rest.
+    expect(columnWidth('name') + columnWidth('note')).toBe(
+      scroller().clientWidth,
+    );
+  });
+
+  it('fits a column to its header when the header is wider', async () => {
+    renderWithRoot(
+      <DataTable
+        data={rows(3)}
+        width="900px"
+        paginationMode="off"
+        columns={[
+          {
+            key: 'count',
+            title: 'A considerably long column title',
+            dataType: 'number',
+            width: 'content',
+          },
+          { key: 'note', title: 'Note' },
+        ]}
+      />,
+    );
+
+    await vi.waitFor(() => expectSnug([headerLabel('count')]));
+    for (const text of bodyTexts('count')) {
+      expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+    }
+  });
+
+  it('stops at maxWidth', async () => {
+    renderWithRoot(
+      <DataTable
+        data={rows(3, () => 'A value far too long for the cap it has')}
+        width="900px"
+        paginationMode="off"
+        columns={[
+          { key: 'name', title: 'Name', width: 'content', maxWidth: 120 },
+          { key: 'note', title: 'Note' },
+        ]}
+      />,
+    );
+
+    await vi.waitFor(() => expect(columnWidth('name')).toBe(120));
+  });
+
+  it('measures the rendered rows once, not again while scrolling', async () => {
+    // The long name is far below the first window.
+    const long = 'The longest name, rendered only at the bottom';
+    const data = rows(1000, (i) => (i === 990 ? long : `Name ${i}`));
+    const COLUMNS: CubeDataTableColumn<Row>[] = [
+      { key: 'name', title: 'Name', width: 'content' },
+      { key: 'note', title: 'Note' },
+    ];
+
+    const { rerender } = renderWithRoot(
+      <DataTable
+        data={data}
+        width="900px"
+        height="300px"
+        paginationMode="off"
+        columns={COLUMNS}
+      />,
+    );
+
+    await vi.waitFor(() => expectSnug(bodyTexts('name')));
+    const initial = columnWidth('name');
+
+    await act(async () => {
+      scroller().scrollTop = scroller().scrollHeight;
+    });
+    await vi.waitFor(() =>
+      expect(grid().textContent).toContain('The longest name'),
+    );
+    // A frame for anything that would react to the new rows.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(columnWidth('name')).toBe(initial);
+
+    // New data is measured again, from the rows rendered then.
+    rerender(
+      <DataTable
+        data={data.map((row) => ({ ...row }))}
+        width="900px"
+        height="300px"
+        paginationMode="off"
+        columns={COLUMNS}
+      />,
+    );
+
+    await vi.waitFor(() =>
+      expect(columnWidth('name')).toBeGreaterThan(initial),
+    );
+    expectSnug(bodyTexts('name'));
+  });
+
+  it('measures every row when the body is not virtualized', async () => {
+    const data = rows(300, (i) =>
+      i === 290 ? 'The longest name sits near the end' : `Name ${i}`,
+    );
+
+    renderWithRoot(
+      <DataTable
+        data={data}
+        width="900px"
+        height="300px"
+        isVirtualized={false}
+        paginationMode="off"
+        columns={[
+          { key: 'name', title: 'Name', width: 'content' },
+          { key: 'note', title: 'Note' },
+        ]}
+      />,
+    );
+
+    await vi.waitFor(() => expect(bodyTexts('name')).toHaveLength(300));
+    await vi.waitFor(() => expectSnug(bodyTexts('name')));
+  });
+});
+
+describe('DataTable resize handle double-click', () => {
+  it('fits the column and reports it as a resize', async () => {
+    const onColumnResize = vi.fn();
+
+    renderWithRoot(
+      <DataTable
+        isResizable
+        data={rows(3, (i) => (i === 1 ? 'A rather long name' : 'Bo'))}
+        width="900px"
+        paginationMode="off"
+        defaultColumnWidths={{ name: 400 }}
+        columns={[
+          { key: 'name', title: 'Name', minWidth: 40 },
+          { key: 'note', title: 'Note' },
+        ]}
+        onColumnResize={onColumnResize}
+      />,
+    );
+
+    await vi.waitFor(() => expect(columnWidth('name')).toBe(400));
+
+    const resizer = headerCell('name').querySelector<HTMLElement>(
+      '[data-element="Resizer"]',
+    )!;
+
+    await realInput.dblClick(resizer);
+
+    // Narrower than the resized 400: the floor no longer ratchets up to it.
+    await vi.waitFor(() => expectSnug(bodyTexts('name')));
+    const fitted = columnWidth('name');
+
+    expect(fitted).toBeLessThan(400);
+    expect(onColumnResize).toHaveBeenLastCalledWith(
+      'name',
+      fitted,
+      expect.objectContaining({ name: fitted }),
+    );
+  });
+});

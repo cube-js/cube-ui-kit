@@ -4,6 +4,8 @@ import { useMove } from 'react-aria';
 import { useEvent } from '../../hooks/use-event';
 import { mergeProps } from '../../utils/merge-props';
 
+import { measureColumnContent } from './use-content-widths';
+
 import type { CubeResolvedColumn } from './types';
 
 export interface ColumnResizerProps<T> {
@@ -21,7 +23,8 @@ export interface ColumnResizerProps<T> {
  * `useMove` rather than raw pointer events: it normalises pointer, touch and
  * **keyboard** into one stream, so arrow keys resize without any extra work —
  * an affordance ag-grid never gave Cloud. The same hook drives `ResizablePanel`,
- * so the interaction model matches.
+ * so the interaction model matches. A double-click fits the column to its
+ * content.
  */
 export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
   const { column, label, onResize, onResizeEnd } = props;
@@ -73,6 +76,21 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
     // The header cell sorts on click; a press on the handle is not a sort.
     onClick(event: { stopPropagation: () => void }) {
       event.stopPropagation();
+    },
+    // Fits the column to its header and its widest mounted cell, through the
+    // same path as a drag, so `onColumnResize` reports and stores it.
+    onDoubleClick(event: {
+      currentTarget: Element;
+      stopPropagation: () => void;
+    }) {
+      event.stopPropagation();
+
+      const table = event.currentTarget.closest('table');
+      const width = table ? measureColumnContent(table, column.key) : null;
+
+      if (width == null) return;
+      onResize(column.key, clamp(width, currentWidth));
+      onResizeEnd(column.key);
     },
     onKeyDown(event: {
       key: string;

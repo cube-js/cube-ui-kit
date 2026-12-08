@@ -9,6 +9,11 @@ import type {
 /** @default when a column declares neither `width` nor `minWidth`. */
 export const DEFAULT_MIN_WIDTH = 150;
 
+/** `true` for a column that is as wide as its content. */
+function isContentWidthColumn<T>(column: CubeTableColumn<T>): boolean {
+  return column.width === 'content';
+}
+
 /**
  * Every column's current width, so a resize can change exactly one of them.
  *
@@ -23,7 +28,9 @@ export const DEFAULT_MIN_WIDTH = 150;
  * along, which is what being after it means, and the table grows or shrinks
  * rather than the neighbours absorbing the difference.
  *
- * Structural columns are skipped — they are sized by the table, not the user.
+ * Structural columns are skipped — they are sized by the table, not the user —
+ * and so are content columns, which would otherwise stop following their
+ * content the moment a neighbour was dragged.
  */
 export function freezeColumnWidths<T>(
   layout: CubeTableColumnLayout<T> | null,
@@ -31,7 +38,11 @@ export function freezeColumnWidths<T>(
 ): Record<string, number> {
   return (layout?.columns ?? []).reduce<Record<string, number>>(
     (widths, column) => {
-      if (!column.isStructural && column.width != null) {
+      if (
+        !column.isStructural &&
+        !column.isContentWidth &&
+        column.width != null
+      ) {
         widths[column.key] = Math.round(column.width);
       }
 
@@ -112,6 +123,11 @@ export interface UseTableColumnsOptions<T> {
   containerWidth: number | null;
   /** User-resized widths, keyed by column key. Wins over `column.width`. */
   columnWidths?: Record<string, number>;
+  /**
+   * Measured widths of `width: 'content'` columns, keyed by column key. A
+   * content column without one shares the leftover like a flex column.
+   */
+  contentWidths?: Record<string, number>;
   /** Extra leading columns owned by the table (selection, drag handle). */
   leadingColumns?: CubeTableColumn<T>[];
   /** Extra trailing columns owned by the table (row menu). */
@@ -147,20 +163,30 @@ function toColumnSpec<T>(
   column: CubeTableColumn<T>,
   isStructural: boolean,
   columnWidths: Record<string, number> | undefined,
+  contentWidths: Record<string, number> | undefined,
 ): ColumnSpec<T> {
-  const explicit = columnWidths?.[column.key] ?? column.width;
+  const isContent = isContentWidthColumn(column);
+  const declared = typeof column.width === 'number' ? column.width : null;
   // The floor comes from the declaration only. Deriving it from a resized
   // width made it ratchet: once dragged wider, a column could never be made
-  // narrower again, by a drag or Home.
+  // narrower again, by a drag, Home or a fit.
   const minWidth =
-    column.minWidth ?? column.width ?? (isStructural ? 0 : DEFAULT_MIN_WIDTH);
+    column.minWidth ??
+    declared ??
+    (isStructural || isContent ? 0 : DEFAULT_MIN_WIDTH);
+  const maxWidth = column.maxWidth ?? null;
+  const measured = isContent ? contentWidths?.[column.key] : undefined;
+  const explicit =
+    columnWidths?.[column.key] ??
+    declared ??
+    (measured != null ? clamp(measured, minWidth, maxWidth) : null);
 
   return {
     column,
     isStructural,
-    fixed: explicit ?? null,
+    fixed: explicit,
     minWidth,
-    maxWidth: column.maxWidth ?? null,
+    maxWidth,
     flex: explicit != null ? null : (column.flex ?? 1),
   };
 }
@@ -293,6 +319,7 @@ function resolveColumnLayout<T>({
   columns,
   containerWidth,
   columnWidths,
+  contentWidths,
   leadingColumns,
   trailingColumns,
 }: UseTableColumnsOptions<T>): CubeTableColumnLayout<T> {
@@ -301,7 +328,12 @@ function resolveColumnLayout<T>({
   const structuralKeys = new Set([...leading, ...trailing].map((c) => c.key));
   const specs = orderColumns([...leading, ...columns, ...trailing]).map(
     (column) =>
-      toColumnSpec(column, structuralKeys.has(column.key), columnWidths),
+      toColumnSpec(
+        column,
+        structuralKeys.has(column.key),
+        columnWidths,
+        contentWidths,
+      ),
   );
   const { resolved, isOverflowing } = resolveWidths(specs, containerWidth);
 
@@ -317,6 +349,7 @@ function resolveColumnLayout<T>({
     pinOffset: null,
     isPinEdge: false,
     isStructural: spec.isStructural,
+    isContentWidth: isContentWidthColumn(spec.column),
   }));
 
   const { pinnedStartWidth, pinnedEndWidth } = applyPinOffsets(out);
@@ -349,6 +382,7 @@ export function useTableColumns<T>({
   columns,
   containerWidth,
   columnWidths,
+  contentWidths,
   leadingColumns,
   trailingColumns,
 }: UseTableColumnsOptions<T>): CubeTableColumnLayout<T> {
@@ -358,9 +392,17 @@ export function useTableColumns<T>({
         columns,
         containerWidth,
         columnWidths,
+        contentWidths,
         leadingColumns,
         trailingColumns,
       }),
-    [columns, containerWidth, columnWidths, leadingColumns, trailingColumns],
+    [
+      columns,
+      containerWidth,
+      columnWidths,
+      contentWidths,
+      leadingColumns,
+      trailingColumns,
+    ],
   );
 }

@@ -533,10 +533,14 @@ function DataTable<T = any>(
     [showRowNumbers],
   );
 
+  // What `TableView` measured for the `width: 'content'` columns.
+  const [contentWidths, setContentWidths] = useState<Record<string, number>>();
+
   const layout = useTableColumns<T>({
     columns: orderedColumns,
     containerWidth,
     columnWidths,
+    contentWidths,
     leadingColumns,
   });
 
@@ -791,6 +795,7 @@ function DataTable<T = any>(
       isResizable={isResizable}
       onColumnResize={handleColumnResize}
       onColumnResizeEnd={handleColumnResizeEnd}
+      onContentWidthsChange={setContentWidths}
       getRowProps={getRowProps}
       ariaLabel={ariaLabel}
       styles={rootStyles}

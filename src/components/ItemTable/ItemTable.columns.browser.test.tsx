@@ -282,6 +282,29 @@ describe('ItemTable body column window', () => {
     ).not.toBeInTheDocument();
   });
 
+  it("keeps a width: 'content' column mounted offscreen and fits it to its cells", async () => {
+    const cols = columns();
+    cols[80].width = 'content';
+    const data = rows();
+    data[1].c80 = 'A value much wider than the default column';
+    renderWithRoot(<Table data={data} cols={cols} />);
+    await vi.waitFor(() => expect(cell('c0')).toBeInTheDocument());
+    // Retained while far out of view, so its widest cell is measured.
+    expect(cell('c80')).toBeInTheDocument();
+    expect(cell('c40')).not.toBeInTheDocument();
+    const texts = () =>
+      Array.from(
+        grid().querySelectorAll<HTMLElement>(
+          'tbody [data-key="c80"] [data-qa="TextItem"]',
+        ),
+      );
+    await vi.waitFor(() => {
+      for (const text of texts())
+        expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+    });
+    expect(header('c80').getBoundingClientRect().width).toBeGreaterThan(150);
+  });
+
   it('preserves row height through loading and complete-body transitions', async () => {
     const { rerender } = renderWithRoot(<Table isVirtualized={false} />);
     const height = bodyRow().getBoundingClientRect().height;

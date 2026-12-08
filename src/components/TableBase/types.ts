@@ -273,11 +273,20 @@ export interface CubeTableColumn<T = any> {
   isRowHeader?: boolean;
 
   /* sizing */
-  /** Fixed width in px. Mutually exclusive with `flex`. */
-  width?: number;
+  /**
+   * Fixed width in px, or `'content'`: as wide as the header and the widest
+   * rendered cell, within `minWidth` and `maxWidth`. A content column is
+   * measured when its rows or its definition change, never while scrolling,
+   * and only the rows rendered then count — every row with
+   * `isVirtualized={false}`. Mutually exclusive with `flex`.
+   */
+  width?: number | 'content';
   /** Weight for the leftover space. @default 1 when `width` is unset */
   flex?: number;
-  /** @default 150 */
+  /**
+   * @default 150 — the declared `width` for a px column, and 0 for a
+   * `'content'` one
+   */
   minWidth?: number;
   maxWidth?: number;
   /** Inherits the table's `isResizable`. */
@@ -386,6 +395,8 @@ export interface CubeResolvedColumn<T = any>
   pinOffset: number | null;
   /** `true` for the last pinned-start / first pinned-end column. */
   isPinEdge: boolean;
+  /** `width: 'content'`: measured from its cells, and never windowed. */
+  isContentWidth: boolean;
   /** Structural columns (selection, drag handle, row menu) never enter sorting,
    *  search, copy, or the value pipeline. */
   isStructural: boolean;

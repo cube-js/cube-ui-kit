@@ -19,6 +19,7 @@ const COLUMN: CubeResolvedColumn = {
   pinOffset: null,
   isPinEdge: false,
   isStructural: false,
+  isContentWidth: false,
 };
 const UNSORTED: ColumnSortState = {
   isSortable: true,

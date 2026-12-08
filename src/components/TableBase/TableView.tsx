@@ -72,6 +72,7 @@ import { toTsv } from './use-cell-selection';
 import { useColumnMenu } from './use-column-menu';
 import { getDraggableColumnKeys, isColumnDraggable } from './use-column-order';
 import { canWindowColumns, useColumnWindow } from './use-column-window';
+import { useContentWidths } from './use-content-widths';
 import { useRowMoveAnimation } from './use-row-move-animation';
 import { useScrollability } from './use-scrollability';
 import { getColumnText, getColumnValue } from './use-table-columns';
@@ -357,6 +358,8 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   isResizable?: boolean;
   onColumnResize?: (columnKey: string, width: number) => void;
   onColumnResizeEnd?: (columnKey: string) => void;
+  /** The measured widths of the `width: 'content'` columns, keyed by column key. */
+  onContentWidthsChange?: (widths: Record<string, number>) => void;
   emptyLabel?: ReactNode;
   noResultsLabel?: ReactNode;
   error?: ReactNode;
@@ -728,6 +731,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isResizable = false,
     onColumnResize,
     onColumnResizeEnd,
+    onContentWidthsChange,
     emptyLabel,
     noResultsLabel,
     error,
@@ -2110,6 +2114,18 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     refreshAppearance,
     resetRange,
   );
+  useContentWidths({
+    bodyRef: localBodyRef,
+    columns,
+    rows,
+    pinnedTopRows,
+    pinnedBottomRows,
+    totalWidth: layout.totalWidth,
+    showSkeleton,
+    isVirtualized: shouldVirtualize,
+    virtualRowCount: virtualItems.length,
+    onChange: onContentWidthsChange,
+  });
 
   const focusedTreeKey = tree?.state.selectionManager.focusedKey;
   useEffect(() => {
