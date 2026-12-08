@@ -292,10 +292,8 @@ describe('ItemTable rowMenu', () => {
       />,
     );
 
-    fireEvent.keyDown(screen.getByText('row-0'), {
-      key: 'F10',
-      shiftKey: true,
-    });
+    act(() => (rows()[0] as HTMLElement).focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
 
     // The only way to reach the menu from the keyboard when there is no
     // trigger column.

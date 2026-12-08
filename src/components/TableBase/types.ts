@@ -320,6 +320,10 @@ export interface CubeTableColumn<T = any> {
    * cell.
    */
   cellStyles?: Styles | ((ctx: CubeTableCellContext<T>) => Styles | undefined);
+  /**
+   * Props for each body cell. Event handlers run after the table's own (cell
+   * selection), rather than in place of them.
+   */
   cellProps?: (ctx: CubeTableCellContext<T>) => Record<string, any> | undefined;
 
   /**
