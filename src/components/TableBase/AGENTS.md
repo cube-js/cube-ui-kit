@@ -51,6 +51,10 @@ Tasty preserves authored priority when values repeat; value uniqueness is not a 
 
 There is a regression test asserting a `selected + hovered` row computes a different background than a merely `hovered` one. Keep it.
 
+## Cell selection skips full-width rows
+
+The selection row order (`rows`, `rowKeys` and `rowIndices` of `useCellSelection`) leaves out full-width rows, so a position in it is not a row index: `rowIndices`, which the hook also returns, maps each entry to its virtual row index (a pinned row's to its index among its pinned rows).
+
 ## `Item` goes inside the `<th>`, never as the `<th>`
 
 `Item` emits `aria-selected` whenever `isSelected` is set (in `renderItemElement`, unless the row sets `aria-pressed`), which on a `columnheader` claims the column is _selected_ rather than _sorted_. It is also `inline-grid` with its own intrinsic size, and it paints its own hover/pressed ramp.
