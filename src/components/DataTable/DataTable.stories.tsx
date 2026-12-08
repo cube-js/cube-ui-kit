@@ -735,10 +735,10 @@ export const RowSize: Story = {
  * `width: 'content'` makes a column as wide as its header and its widest
  * rendered cell, within its `minWidth` and `maxWidth`, and the other columns
  * share what is left. It is measured when the data or the columns change, not
- * while scrolling.
+ * while scrolling, paging or sorting.
  *
- * Double-click a resize handle to fit any column the same way. The fit is
- * reported through `onColumnResize`, as a drag is.
+ * Double-click a resize handle, or press Enter on it, to fit any column the
+ * same way. The fit is reported through `onColumnResize`, as a drag is.
  */
 export const ContentWidth: Story = {
   args: {
