@@ -8,11 +8,11 @@ import { RangeCalendar } from './RangeCalendar';
 
 vi.mock('../../hooks/use-warn');
 
+const heading = (container: HTMLElement) =>
+  within(container).getByRole('heading', { level: 6 });
+
 describe('<Calendar />', () => {
   const user = userEvent.setup({ delay: null });
-
-  const heading = (container: HTMLElement) =>
-    within(container).getByRole('heading', { level: 6 });
 
   it('jumps to a month picked from the month panel', async () => {
     const { getByRole, container } = renderWithRoot(
@@ -216,6 +216,9 @@ describe('<Calendar />', () => {
 describe('<RangeCalendar />', () => {
   const user = userEvent.setup({ delay: null });
 
+  const rangeOf = (onChange: ReturnType<typeof vi.fn>) =>
+    onChange.mock.calls.map(([{ start, end }]) => `${start} – ${end}`);
+
   it('ends a range on a day of the next month without paging on hover', async () => {
     const onChange = vi.fn();
     const { getByRole, container } = renderWithRoot(
@@ -225,8 +228,6 @@ describe('<RangeCalendar />', () => {
         onChange={onChange}
       />,
     );
-    const month = () =>
-      within(container).getByRole('heading', { level: 6 }).textContent;
 
     await user.click(
       getByRole('button', { name: /^Thursday, August 20, 2026/ }),
@@ -237,7 +238,7 @@ describe('<RangeCalendar />', () => {
 
     // Hovering highlights a range by moving focus, which would page the grid,
     // so the highlight stops at the month's edge.
-    expect(month()).toContain('August');
+    expect(heading(container)).toHaveTextContent('August');
     expect(
       getByRole('button', { name: /^Monday, August 31, 2026/ }).closest(
         '[role="gridcell"]',
@@ -248,9 +249,7 @@ describe('<RangeCalendar />', () => {
       getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
     );
 
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const { start, end } = onChange.mock.calls[0][0];
-    expect(`${start} – ${end}`).toBe('2026-08-20 – 2026-09-02');
+    expect(rangeOf(onChange)).toEqual(['2026-08-20 – 2026-09-02']);
   });
 
   it('starts a range on a day of the next month', async () => {
@@ -263,57 +262,104 @@ describe('<RangeCalendar />', () => {
       />,
     );
 
-    // The press shows September, which has a row less than August, so the
-    // pointer lifts over no day.
-    await user.pointer([
-      {
-        keys: '[MouseLeft>]',
-        target: getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
-      },
-      { keys: '[/MouseLeft]', target: document.body },
-    ]);
+    await user.click(
+      getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
+    );
 
     expect(onChange).not.toHaveBeenCalled();
-    expect(
-      within(container).getByRole('heading', { level: 6 }).textContent,
-    ).toContain('September');
+    // The grid pages once the press is over.
+    await waitFor(() =>
+      expect(heading(container)).toHaveTextContent('September'),
+    );
 
     await user.click(
       getByRole('button', { name: /^Thursday, September 10, 2026/ }),
     );
 
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const { start, end } = onChange.mock.calls[0][0];
-    expect(`${start} – ${end}`).toBe('2026-09-02 – 2026-09-10');
+    expect(rangeOf(onChange)).toEqual(['2026-09-02 – 2026-09-10']);
   });
 
-  it('starts a range on a day of the previous month', async () => {
+  // Pressing a range's start or end starts a new range from that day. The
+  // press must not page the grid before it ends, or it ends on whatever day
+  // took the pressed one's place.
+  it('starts a new range from a range end shown in the next month', async () => {
     const onChange = vi.fn();
-    const { getByRole } = renderWithRoot(
+    const { getByRole, container } = renderWithRoot(
       <RangeCalendar
         aria-label="Dates"
-        defaultFocusedValue={new CalendarDate(2026, 9, 12)}
+        defaultValue={{
+          start: new CalendarDate(2026, 7, 20),
+          end: new CalendarDate(2026, 8, 1),
+        }}
         onChange={onChange}
       />,
     );
 
-    await user.pointer({
-      keys: '[MouseLeft>]',
-      target: getByRole('button', { name: /^Monday, August 31, 2026/ }),
-    });
-    // The press shows August, and July 27 is now where August 31 was.
-    await user.pointer({
-      keys: '[/MouseLeft]',
-      target: getByRole('button', { name: /^Monday, July 27, 2026/ }),
-    });
+    await user.click(
+      getByRole('button', { name: /, Saturday, August 1, 2026$/ }),
+    );
 
     expect(onChange).not.toHaveBeenCalled();
+    await waitFor(() => expect(heading(container)).toHaveTextContent('August'));
 
     await user.click(getByRole('button', { name: /^Monday, August 10, 2026/ }));
 
-    expect(onChange).toHaveBeenCalledTimes(1);
-    const { start, end } = onChange.mock.calls[0][0];
-    expect(`${start} – ${end}`).toBe('2026-08-10 – 2026-08-31');
+    expect(rangeOf(onChange)).toEqual(['2026-08-01 – 2026-08-10']);
+  });
+
+  it('starts a new range from a range start shown in the previous month', async () => {
+    const onChange = vi.fn();
+    const { getByRole, container } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultValue={{
+          start: new CalendarDate(2026, 7, 30),
+          end: new CalendarDate(2026, 8, 10),
+        }}
+        defaultFocusedValue={new CalendarDate(2026, 8, 10)}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(
+      getByRole('button', { name: /, Thursday, July 30, 2026$/ }),
+    );
+
+    expect(onChange).not.toHaveBeenCalled();
+    await waitFor(() => expect(heading(container)).toHaveTextContent('July'));
+
+    await user.click(
+      getByRole('button', { name: /^Wednesday, July 15, 2026/ }),
+    );
+
+    expect(rangeOf(onChange)).toEqual(['2026-07-15 – 2026-07-30']);
+  });
+
+  it('keeps the range when a press on its end is released off the calendar', async () => {
+    const onChange = vi.fn();
+    const { getByRole } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultValue={{
+          start: new CalendarDate(2026, 8, 20),
+          end: new CalendarDate(2026, 9, 2),
+        }}
+        onChange={onChange}
+      />,
+    );
+
+    // React Aria ends a range released off the calendar on the pressed day.
+    await user.pointer([
+      {
+        keys: '[MouseLeft>]',
+        target: getByRole('button', {
+          name: /, Wednesday, September 2, 2026$/,
+        }),
+      },
+      { keys: '[/MouseLeft]', target: document.body },
+    ]);
+
+    expect(rangeOf(onChange)).toEqual(['2026-08-20 – 2026-09-02']);
   });
 
   it('keeps the previous month disabled when some dates are unavailable', () => {

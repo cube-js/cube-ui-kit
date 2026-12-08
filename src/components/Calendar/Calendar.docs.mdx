@@ -10,7 +10,7 @@ import * as CalendarStories from './Calendar.stories.tsx';
 
 The header title is the navigation: the month and the year are buttons that open a month list and a year list, so reaching a date two years out takes two clicks instead of twenty-four.
 
-The days of the previous and next month that fill the first and last weeks can be picked too, unless they fall outside `minValue` / `maxValue` or are unavailable. A pickable one is lighter than the month's own days, and one that can't be picked is fainter still. Picking one selects it, or starts or ends a range, and shows its month, as the arrow keys do at a month's edge. A `RangeCalendar` with `isDateUnavailable` keeps the previous month's days disabled, since its range selection can't reach before the visible month.
+The days of the previous and next month that fill the first and last weeks can be picked too, unless they fall outside `minValue` / `maxValue` or are unavailable. A pickable one is lighter than the month's own days and darkens on hover, and one that can't be picked is fainter still. Picking one selects it, or starts or ends a range, and shows its month, as the arrow keys do at a month's edge. A `RangeCalendar` with `isDateUnavailable` keeps the previous month's days disabled, since its range selection can't reach before the visible month.
 
 ## When to Use
 
@@ -165,6 +165,7 @@ Month and year lists:
 - Each panel is a `grid`, labelled `Months` / `Quarters` / `Years`
 - The visible month and year are the calendar's `heading`, and their buttons are the controls that open the lists
 - Cells expose `aria-selected`; out-of-range periods are `disabled`
+- A pickable day of the previous or next month is an enabled button with its full date as its name. A value on one isn't `aria-selected`, as it isn't marked on screen
 
 ## Best Practices
 

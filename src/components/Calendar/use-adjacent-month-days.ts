@@ -1,5 +1,5 @@
-import { CalendarDate, isSameDay } from '@internationalized/date';
-import { useRef } from 'react';
+import { CalendarDate } from '@internationalized/date';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { CalendarState, RangeCalendarState } from 'react-stately';
 
 export interface AdjacentMonthDaysOptions {
@@ -22,11 +22,81 @@ export interface AdjacentMonthDaysOptions {
 export function useAdjacentMonthDays<
   T extends CalendarState | RangeCalendarState,
 >(state: T, { allowsPreviousMonth = true }: AdjacentMonthDaysOptions = {}): T {
-  // The adjacent day a press started a range on, until the range ends.
-  let adjacentAnchor = useRef<CalendarDate | null>(null);
+  let isRange = 'anchorDate' in state;
+  // A range calendar focuses the pressed day as the press starts, and
+  // focusing an adjacent day pages the grid under the pointer: React Aria
+  // would then end the press on whatever day took its place, or on none. So
+  // while a press lasts, focus stops at the visible month's edge, and the day
+  // it was headed for waits here until the press ends.
+  let isPressing = useRef(false);
+  let pendingFocus = useRef<CalendarDate | null>(null);
+
+  let showPendingFocus = useEffectEvent(() => {
+    let date = pendingFocus.current;
+
+    isPressing.current = false;
+    pendingFocus.current = null;
+
+    if (date) {
+      state.setFocusedDate(date);
+    }
+  });
+
+  useEffect(() => {
+    if (!isRange) {
+      return;
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    let stopListening = () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      window.removeEventListener('click', click, true);
+    };
+    let endPress = () => {
+      stopListening();
+      showPendingFocus();
+    };
+    // React Aria ends a press on the click that follows the release: wait
+    // until its handlers have run.
+    let click = () => {
+      clearTimeout(timer);
+      timer = setTimeout(endPress);
+    };
+    // A press can also end with no click (a touch that scrolls, a pointer
+    // released off the day), and React Aria clicks a long touch press itself
+    // after 80ms, so the release waits a little longer than that.
+    let release = () => {
+      clearTimeout(timer);
+      timer = setTimeout(endPress, 100);
+    };
+    let press = () => {
+      clearTimeout(timer);
+      stopListening();
+      isPressing.current = true;
+      pendingFocus.current = null;
+      window.addEventListener('pointerup', release);
+      window.addEventListener('pointercancel', release);
+      // Capture phase: React Aria stops the click from bubbling.
+      window.addEventListener('click', click, true);
+    };
+
+    // Capture phase: before the calendar handles the press.
+    window.addEventListener('pointerdown', press, true);
+
+    return () => {
+      clearTimeout(timer);
+      stopListening();
+      window.removeEventListener('pointerdown', press, true);
+    };
+  }, [isRange]);
+
   let { start, end } = state.visibleRange;
   let isAdjacent = (date: CalendarDate) =>
     date.compare(start) < 0 || date.compare(end) > 0;
+  let toVisibleMonth = (date: CalendarDate) =>
+    date.compare(start) < 0 ? start : date.compare(end) > 0 ? end : date;
 
   let calendar = {
     ...state,
@@ -34,53 +104,45 @@ export function useAdjacentMonthDays<
       state.isDisabled ||
       state.isInvalid(date) ||
       (!allowsPreviousMonth && date.compare(start) < 0),
-    // Delegate: a calendar's `isSelected` calls `this.isCellDisabled`, and the
-    // original still disables adjacent days, so a value on one isn't marked
-    // selected, matching how the cell looks.
+    // Delegate: the single-date state's `isSelected` calls
+    // `this.isCellDisabled`, and the original still disables adjacent days, so
+    // a value on one isn't marked selected, matching how the cell looks.
     isSelected: (date: CalendarDate) => state.isSelected(date),
   };
 
-  if (!('anchorDate' in state)) {
+  if (!isRange) {
     return calendar as T;
   }
 
-  let range: RangeCalendarState = state;
+  let range = state as RangeCalendarState;
 
   return {
     ...calendar,
-    selectDate(date: CalendarDate) {
-      // With no anchor, the day starts a range; otherwise it ends one.
-      adjacentAnchor.current =
-        !range.anchorDate && isAdjacent(date) ? date : null;
-      range.selectDate(date);
-    },
-    // A press on an adjacent day starts a range and pages the grid to its
-    // month while the button is still down. When that month has a row less,
-    // the pointer lifts over no day, and React Aria ends the range right
-    // there. Skip that, unless the pointer has moved on to another day, so the
-    // next press ends the range.
-    commitSelection() {
-      let anchor = adjacentAnchor.current;
-
-      if (
-        anchor &&
-        range.isDragging &&
-        range.anchorDate &&
-        isSameDay(range.anchorDate, anchor) &&
-        isSameDay(range.focusedDate, anchor)
-      ) {
-        return;
+    setFocusedDate(date: CalendarDate) {
+      if (isPressing.current && isAdjacent(date)) {
+        pendingFocus.current = date;
       }
 
-      adjacentAnchor.current = null;
-      range.commitSelection();
+      range.setFocusedDate(toVisibleMonth(date));
     },
-    // Hovering a day mid-range highlights it by focusing it, and focusing an
-    // adjacent day would page the grid under the pointer. Highlight up to the
-    // visible month's edge instead.
-    highlightDate: (date: CalendarDate) =>
-      range.highlightDate(
-        date.compare(start) < 0 ? start : date.compare(end) > 0 ? end : date,
-      ),
+    // Hovering a day mid-range highlights it by focusing it, so an adjacent
+    // day highlights up to the visible month's edge.
+    highlightDate(date: CalendarDate) {
+      if (range.anchorDate) {
+        pendingFocus.current =
+          isPressing.current && isAdjacent(date) ? date : null;
+      }
+
+      range.highlightDate(toVisibleMonth(date));
+    },
+    // A press released off the calendar ends the range on the focused day:
+    // the day the press was headed for, when it waits.
+    commitSelection() {
+      if (range.isDragging && pendingFocus.current) {
+        range.selectDate(pendingFocus.current);
+      } else {
+        range.commitSelection();
+      }
+    },
   } as T;
 }
