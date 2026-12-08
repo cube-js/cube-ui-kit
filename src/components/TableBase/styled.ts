@@ -783,11 +783,13 @@ export const TableElement = tasty({
        * stickiness has to be stated here. The top offset is the header's own
        * height — a pinned row sticks *under* the header, not over it: the
        * whole `<thead>`, grouped and wrapped rows included (`$head-height`).
+       * A header that scrolls away leaves nothing to stick under.
        */
       position: { '': 'relative', '@own(pinned)': 'sticky' },
       insetBlockStart: {
         '': 'auto',
         '@own(pinned=top)': '$head-height',
+        '@own(pinned=top) & !sticky-header': 0,
       },
       insetBlockEnd: { '': 'auto', '@own(pinned=bottom)': 0 },
       // Keep cell/link layers inside their row, below pinned rows and the head.

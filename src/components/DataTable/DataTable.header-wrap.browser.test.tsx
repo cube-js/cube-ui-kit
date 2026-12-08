@@ -159,6 +159,36 @@ describe('DataTable isHeaderWrapped', () => {
     await vi.waitFor(expectPinnedUnderHead);
   });
 
+  it('sticks pinned-top rows to the top edge when the header scrolls away', async () => {
+    renderWithRoot(
+      <Table
+        isHeaderWrapped
+        isHeaderSticky={false}
+        data={ROWS}
+        height="320px"
+        pinnedTopRows={[
+          { id: 'total', region: 'Total', orders: 0, revenue: 0 },
+        ]}
+      />,
+    );
+
+    await vi.waitFor(() => expect(height(head())).toBeGreaterThan(33));
+    await act(async () => {
+      scroller().scrollTop = 600;
+    });
+
+    const pinnedRow = grid().querySelector('tbody tr[data-pinned="top"]')!;
+
+    await vi.waitFor(() =>
+      expect(
+        Math.abs(
+          pinnedRow.getBoundingClientRect().top -
+            (scroller().getBoundingClientRect().top + scroller().clientTop),
+        ),
+      ).toBeLessThanOrEqual(0.5),
+    );
+  });
+
   it('keeps the tooltip only for a label that is still cut', async () => {
     renderWithRoot(
       <Table
