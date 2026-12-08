@@ -21,6 +21,15 @@ interface CubeTableNavCell {
   columnKey: string;
 }
 
+/**
+ * The active cell, with the position it was activated at: when its row or
+ * column goes, the cell now at that position takes over.
+ */
+interface CubeTableActiveCell extends CubeTableNavCell {
+  rowIndex: number;
+  columnIndex: number;
+}
+
 interface UseCellNavigationOptions<T> {
   /**
    * The row order and columns navigation moves through, shared with the
@@ -118,7 +127,11 @@ export function useCellNavigation<T>({
   const isEnabled =
     !isTree && !!cellSelection && (cellSelection.isEnabled || hasCellMenu);
   const { columns, pinnedStartWidth, pinnedEndWidth } = layout;
-  const [activeCell, setActiveCell] = useState<CubeTableNavCell | null>(null);
+  const [activeCell, setActiveCell] = useState<CubeTableActiveCell | null>(
+    null,
+  );
+  // Focus is on the scroller itself: parked there, so it draws the ring.
+  const [isParked, setIsParked] = useState(false);
   // A move whose cell was not mounted yet, completed after the windows catch up.
   const pendingRef = useRef<CubeTableNavCell | null>(null);
   // The cell this hook last focused, to notice a window unmounting it.
@@ -196,7 +209,7 @@ export function useCellNavigation<T>({
     return navColumns.findIndex((column) => column.key === columnKey);
   }
 
-  function isValid(cell: CubeTableNavCell | null): cell is CubeTableNavCell {
+  function isValid<C extends CubeTableNavCell>(cell: C | null): cell is C {
     return (
       cell != null &&
       rowIndexOf(cell.rowKey) >= firstRow &&
@@ -204,15 +217,41 @@ export function useCellNavigation<T>({
     );
   }
 
-  // Tab enters at the last active cell, or at the first cell: the first body
-  // cell, or the first header cell of a table with no rows.
+  /**
+   * The cell at the position `cell` was activated at, clamped to the rows and
+   * columns left, as a removed row hands its focus on. Before any cell was
+   * active, the first cell: the first body cell, or the first header cell of
+   * a table with no rows.
+   */
+  function cellNear(cell: CubeTableActiveCell | null): CubeTableNavCell | null {
+    if (!navColumns.length || (!rowCount && !hasHeader)) return null;
+
+    let row = rowCount ? 0 : -1;
+    let column = 0;
+
+    if (cell) {
+      const rowIndex = rowIndexOf(cell.rowKey);
+      const columnIndex = columnIndexOf(cell.columnKey);
+
+      row =
+        rowIndex >= firstRow
+          ? rowIndex
+          : Math.max(Math.min(cell.rowIndex, rowCount - 1), firstRow);
+      column =
+        columnIndex >= 0
+          ? columnIndex
+          : Math.max(Math.min(cell.columnIndex, navColumns.length - 1), 0);
+    }
+
+    return { rowKey: rowKeyAt(row), columnKey: navColumns[column].key };
+  }
+
+  // Tab enters at the last active cell, or at the cell now in its place.
   const tabStop: CubeTableNavCell | null = !isEnabled
     ? null
     : isValid(activeCell)
       ? activeCell
-      : navColumns.length && (rowCount || hasHeader)
-        ? { rowKey: rowKeyAt(rowCount ? 0 : -1), columnKey: navColumns[0].key }
-        : null;
+      : cellNear(activeCell);
 
   function isMounted(cell: CubeTableNavCell) {
     if (cell.rowKey == null) return true;
@@ -243,10 +282,16 @@ export function useCellNavigation<T>({
   }
 
   function activate(rowKey: Key | null, columnKey: string) {
+    const rowIndex = rowIndexOf(rowKey);
+    const columnIndex = columnIndexOf(columnKey);
+
     setActiveCell((current) =>
-      current?.rowKey === rowKey && current.columnKey === columnKey
+      current?.rowKey === rowKey &&
+      current.columnKey === columnKey &&
+      current.rowIndex === rowIndex &&
+      current.columnIndex === columnIndex
         ? current
-        : { rowKey, columnKey },
+        : { rowKey, columnKey, rowIndex, columnIndex },
     );
   }
 
@@ -261,6 +306,16 @@ export function useCellNavigation<T>({
       onFocus: (event: ReactFocusEvent<HTMLElement>) => {
         ownedRef.current = event.currentTarget;
         activate(rowKey, columnKey);
+
+        // Tab scrolls only as far as the scrollport, so a cell under the
+        // sticky header or a pinned column comes clear here. A pointer press
+        // leaves its cell where it is, as flat row focus does.
+        if (
+          event.target === event.currentTarget &&
+          getInteractionModality() !== 'pointer'
+        ) {
+          reveal(event.currentTarget);
+        }
       },
     };
   }
@@ -370,7 +425,10 @@ export function useCellNavigation<T>({
       else if (bounds.bottom > end) dy = bounds.bottom - end;
     }
 
-    if (dx || dy) scroller.scrollBy({ left: dx, top: dy });
+    // Added to the offsets rather than `scrollBy`, the same move: jsdom, where
+    // consumers' tests focus cells too, has no `scrollBy`.
+    if (dx) scroller.scrollLeft += dx;
+    if (dy) scroller.scrollTop += dy;
   }
 
   /**
@@ -406,6 +464,16 @@ export function useCellNavigation<T>({
     isParkingRef.current = true;
     scrollerRef.current?.focus({ preventScroll: true });
     isParkingRef.current = false;
+  }
+
+  /**
+   * Puts focus back in the grid once the cell that had it is gone: on the tab
+   * stop, which is the cell now in its place when its row or column went, or
+   * on the scroller while the windows hold the tab stop out.
+   */
+  function restore() {
+    if (tabStop && !isScrollerTabStop) focusCell(tabStop);
+    else park();
   }
 
   function focusCell(cell: CubeTableNavCell) {
@@ -584,6 +652,8 @@ export function useCellNavigation<T>({
    * scroller and focus parked there stay put.
    */
   function handleScrollerFocus(event: ReactFocusEvent) {
+    if (event.target === event.currentTarget) setIsParked(true);
+
     // Only a scroller that stands in for the tab stop can be reached by Tab;
     // any other focus on it is a park or a caller's own.
     if (!isEnabled || !tabStop || !isScrollerTabStop) return;
@@ -600,9 +670,12 @@ export function useCellNavigation<T>({
    * blur on its way out, and that one must still park.
    */
   function handleScrollerBlur(event: ReactFocusEvent) {
+    if (event.target === event.currentTarget) setIsParked(false);
+
     const owned = ownedRef.current;
 
-    if (!owned || event.target !== owned) return;
+    // Focus can leave from a control inside the cell, a link say.
+    if (!owned || !owned.contains(event.target as Node)) return;
 
     queueMicrotask(() => {
       if (
@@ -637,10 +710,12 @@ export function useCellNavigation<T>({
     if (pending == null) {
       const owned = ownedRef.current;
 
-      // A window unmounted the focused cell without removing it: park focus
-      // where keys still reach the grid, and leave a pointer scroll where it is.
+      // The focused cell left the DOM and took focus with it. A window that
+      // unmounted it parks focus where keys still reach the grid, leaving a
+      // pointer scroll where it is; a removed row hands focus on to the cell
+      // now in its place.
       if (owned && !owned.isConnected && (!active || active === document.body))
-        park();
+        restore();
 
       return;
     }
@@ -660,12 +735,15 @@ export function useCellNavigation<T>({
     isScrollerTabStop,
     /** The scroller's part: forwarding Tab, ownership, and its stand-in ring. */
     scrollerProps: {
-      'data-cell-tab-stop': isScrollerTabStop ? '' : undefined,
+      // The ring, while the scroller stands in for the active cell or holds
+      // parked focus: either way it is the grid's only focus.
+      'data-cell-tab-stop':
+        isEnabled && (isScrollerTabStop || isParked) ? '' : undefined,
       onFocus: handleScrollerFocus,
       onBlur: handleScrollerBlur,
     },
     cellProps,
     handleKeyDown,
-    park,
+    restore,
   };
 }

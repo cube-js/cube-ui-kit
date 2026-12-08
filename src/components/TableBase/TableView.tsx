@@ -2658,7 +2658,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     // A scroll may have closed the menu: keep the table where it was scrolled.
     if (origin.target?.isConnected)
       origin.target.focus({ preventScroll: true });
-    else if (origin.isCell) cellNav.park();
+    else if (origin.isCell) cellNav.restore();
     else {
       const currentIndex = rowIndexForKey(origin.key);
       const index =

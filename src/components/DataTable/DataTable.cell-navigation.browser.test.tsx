@@ -156,8 +156,7 @@ describe('DataTable keyboard cell navigation', () => {
 
     expect(active).toHaveFocus();
     expect(active.matches(':focus-visible')).toBe(true);
-    expect(getComputedStyle(active).boxShadow).not.toBe('none');
-    expect(getComputedStyle(active).outlineStyle).toBe('none');
+    expect(getComputedStyle(active).outlineStyle).toBe('solid');
 
     // One stop for the whole grid: the headers and their resize handles are
     // reached with the arrows, not with Tab.
@@ -330,6 +329,38 @@ describe('DataTable keyboard cell navigation', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it('does not pull focus back after it left from a control inside a cell', async () => {
+    renderWithRoot(
+      <>
+        <Table
+          isVirtualized
+          columns={[
+            COLUMNS[0],
+            {
+              ...COLUMNS[1],
+              render: (_value, record) => (
+                <button type="button">Open {record.id}</button>
+              ),
+            },
+            ...COLUMNS.slice(2),
+          ]}
+        />
+        <p>Outside the grid</p>
+      </>,
+    );
+    await vi.waitFor(() => expect(cell('r2', 'c1')).toBeInTheDocument());
+
+    await act(() => screen.getByRole('button', { name: 'Open r2' }).focus());
+    await act(() => realInput.click(screen.getByText('Outside the grid')));
+    expect(document.activeElement).toBe(document.body);
+
+    await wheelOver(scroller(), 3000);
+    await vi.waitFor(() => expect(row('r2')).toBeNull());
+    await waitFrames(3);
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('tabs back in at the active cell after the window moved away', async () => {
     renderWithRoot(<Table isVirtualized />);
     await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
@@ -342,6 +373,68 @@ describe('DataTable keyboard cell navigation', () => {
 
     await key('{Shift>}{Tab}{/Shift}');
     await vi.waitFor(() => expect(cell('r1', 'name')).toHaveFocus());
+  });
+
+  it('brings the active cell out from under the header and a pinned column when Tab returns', async () => {
+    renderWithRoot(
+      <Table
+        columns={[{ ...COLUMNS[0], pin: 'start' }, ...COLUMNS.slice(1)]}
+      />,
+    );
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowRight}');
+    const target = cell('r3', 'c1')!;
+
+    expect(target).toHaveFocus();
+    await key('{Tab}');
+
+    // A sliver of the cell left showing past the sticky header and the
+    // pinned column.
+    const head = grid().querySelector('thead')!.getBoundingClientRect();
+    const pinned = cell('r3', 'name')!.getBoundingClientRect();
+    const bounds = target.getBoundingClientRect();
+
+    await act(() =>
+      scroller().scrollBy({
+        top: bounds.bottom - head.bottom - 2,
+        left: bounds.right - pinned.right - 30,
+      }),
+    );
+    await waitFrames(2);
+    expect(target.getBoundingClientRect().top).toBeLessThan(head.bottom - 1);
+    expect(target.getBoundingClientRect().left).toBeLessThan(pinned.right - 1);
+
+    await key('{Shift>}{Tab}{/Shift}');
+    expect(target).toHaveFocus();
+    expectClear(target);
+  });
+
+  it('keeps the focus ring in forced colors', async () => {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'active' }],
+    });
+
+    try {
+      renderWithRoot(<Table />);
+      await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+      expect(matchMedia('(forced-colors: active)').matches).toBe(true);
+
+      await enterTable();
+      // Forced colors drop every shadow, so the ring has to be an outline.
+      expect(getComputedStyle(cell('r0', 'name')!).outlineStyle).toBe('solid');
+
+      await key('{ArrowUp}');
+      const header = grid().querySelector<HTMLElement>(
+        'thead [data-key="name"]',
+      )!;
+
+      expect(header).toHaveFocus();
+      expect(getComputedStyle(header).outlineStyle).toBe('solid');
+    } finally {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    }
   });
 });
 

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import {
   fireEvent,
   renderWithRoot,
@@ -471,6 +473,65 @@ describe('DataTable cell menu', () => {
 
     await userEvent.keyboard('{ContextMenu}');
     await menuItem('Copy value');
+  });
+
+  function RemovableTable({
+    data: initial = ROWS,
+    ...props
+  }: Partial<CubeDataTableProps<Row>>) {
+    const [data, setData] = useState(initial);
+
+    return (
+      <DataTable
+        data={data}
+        columns={COLUMNS}
+        getRowKey={(row) => row.id}
+        cellMenu={() => <Menu.Item key="exclude">Exclude row</Menu.Item>}
+        onCellMenuAction={(_, { rowKey }) =>
+          setData((rows) => rows.filter((row) => row.id !== rowKey))
+        }
+        {...props}
+      />
+    );
+  }
+
+  async function excludeFromKeyboard() {
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    const item = await menuItem('Exclude row');
+
+    await waitFor(() => expect(item).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+  }
+
+  it('hands focus to the cell in its place when an action removes its row', async () => {
+    renderWithRoot(<RemovableTable />);
+
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown}{ArrowRight}');
+    await excludeFromKeyboard();
+
+    // The next row moved up into the removed one's place, and keeps the column.
+    await waitFor(() => expect(cell(1, 'orders')).toHaveFocus());
+    expect(cell(1, 'orders')).toHaveTextContent('20');
+    expect(tabStops()).toEqual([cell(1, 'orders')]);
+
+    await userEvent.keyboard('{ArrowRight}');
+    expect(cell(1, 'revenue')).toHaveFocus();
+  });
+
+  it('parks focus on the grid, with a ring, when an action removes the last cell', async () => {
+    renderWithRoot(<RemovableTable data={ROWS.slice(0, 1)} isHeaderHidden />);
+
+    await userEvent.tab();
+    await excludeFromKeyboard();
+
+    const scroller = grid().parentElement!;
+
+    await waitFor(() => expect(scroller).toHaveFocus());
+    expect(scroller).toHaveAttribute('data-cell-tab-stop');
   });
 
   it('moves between cells and opens the menu with selection off', async () => {
