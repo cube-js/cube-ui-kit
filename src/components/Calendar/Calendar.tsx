@@ -16,9 +16,9 @@ import { useCalendarState } from 'react-stately';
 
 import { useProviderProps } from '../../providers/Provider';
 
-import { withAdjacentMonthDays } from './adjacent-month-days';
 import { CalendarPanel } from './CalendarPanel';
 import { CalendarCoreProps, CalendarValueProps } from './types';
+import { useAdjacentMonthDays } from './use-adjacent-month-days';
 
 export interface CubeCalendarProps
   extends AriaCalendarProps<DateValue>, CalendarCoreProps, CalendarValueProps {
@@ -38,7 +38,7 @@ function Calendar(props: CubeCalendarProps, ref: FocusableRef<HTMLElement>) {
   props = useProviderProps(props);
 
   let { locale } = useLocale();
-  let state = withAdjacentMonthDays(
+  let state = useAdjacentMonthDays(
     useCalendarState({
       ...props,
       locale,

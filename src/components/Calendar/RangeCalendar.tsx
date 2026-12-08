@@ -12,9 +12,9 @@ import { useRangeCalendarState } from 'react-stately';
 
 import { useProviderProps } from '../../providers/Provider';
 
-import { withAdjacentMonthDays } from './adjacent-month-days';
 import { CalendarPanel } from './CalendarPanel';
 import { CalendarCoreProps, RangeCalendarValueProps } from './types';
+import { useAdjacentMonthDays } from './use-adjacent-month-days';
 
 export interface CubeRangeCalendarProps<T extends DateValue = DateValue>
   extends
@@ -32,7 +32,7 @@ function RangeCalendar<T extends DateValue>(
   props = useProviderProps(props);
 
   let { locale } = useLocale();
-  let state = withAdjacentMonthDays(
+  let state = useAdjacentMonthDays(
     useRangeCalendarState({
       ...props,
       locale,

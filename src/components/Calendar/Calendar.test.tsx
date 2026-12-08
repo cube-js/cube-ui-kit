@@ -144,6 +144,23 @@ describe('<Calendar />', () => {
     });
   });
 
+  it('does not mark a value on an adjacent-month day as selected', () => {
+    const { getByRole } = renderWithRoot(
+      <Calendar
+        aria-label="Date"
+        defaultValue={new CalendarDate(2026, 7, 30)}
+        defaultFocusedValue={new CalendarDate(2026, 8, 12)}
+      />,
+    );
+
+    // It looks like any other adjacent day, so it isn't announced as selected.
+    expect(
+      getByRole('button', { name: /^Thursday, July 30, 2026/ }).closest(
+        '[role="gridcell"]',
+      ),
+    ).not.toHaveAttribute('aria-selected', 'true');
+  });
+
   it('keeps adjacent-month days outside minValue / maxValue disabled', () => {
     const { getByRole } = renderWithRoot(
       <Calendar
@@ -218,8 +235,14 @@ describe('<RangeCalendar />', () => {
       getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
     );
 
-    // Hovering highlights a range by moving focus, which would page the grid.
+    // Hovering highlights a range by moving focus, which would page the grid,
+    // so the highlight stops at the month's edge.
     expect(month()).toContain('August');
+    expect(
+      getByRole('button', { name: /^Monday, August 31, 2026/ }).closest(
+        '[role="gridcell"]',
+      ),
+    ).toHaveAttribute('aria-selected', 'true');
 
     await user.click(
       getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
@@ -228,6 +251,69 @@ describe('<RangeCalendar />', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
     const { start, end } = onChange.mock.calls[0][0];
     expect(`${start} – ${end}`).toBe('2026-08-20 – 2026-09-02');
+  });
+
+  it('starts a range on a day of the next month', async () => {
+    const onChange = vi.fn();
+    const { getByRole, container } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultFocusedValue={new CalendarDate(2026, 8, 12)}
+        onChange={onChange}
+      />,
+    );
+
+    // The press shows September, which has a row less than August, so the
+    // pointer lifts over no day.
+    await user.pointer([
+      {
+        keys: '[MouseLeft>]',
+        target: getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
+      },
+      { keys: '[/MouseLeft]', target: document.body },
+    ]);
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(
+      within(container).getByRole('heading', { level: 6 }).textContent,
+    ).toContain('September');
+
+    await user.click(
+      getByRole('button', { name: /^Thursday, September 10, 2026/ }),
+    );
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const { start, end } = onChange.mock.calls[0][0];
+    expect(`${start} – ${end}`).toBe('2026-09-02 – 2026-09-10');
+  });
+
+  it('starts a range on a day of the previous month', async () => {
+    const onChange = vi.fn();
+    const { getByRole } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultFocusedValue={new CalendarDate(2026, 9, 12)}
+        onChange={onChange}
+      />,
+    );
+
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: getByRole('button', { name: /^Monday, August 31, 2026/ }),
+    });
+    // The press shows August, and July 27 is now where August 31 was.
+    await user.pointer({
+      keys: '[/MouseLeft]',
+      target: getByRole('button', { name: /^Monday, July 27, 2026/ }),
+    });
+
+    expect(onChange).not.toHaveBeenCalled();
+
+    await user.click(getByRole('button', { name: /^Monday, August 10, 2026/ }));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const { start, end } = onChange.mock.calls[0][0];
+    expect(`${start} – ${end}`).toBe('2026-08-10 – 2026-08-31');
   });
 
   it('keeps the previous month disabled when some dates are unavailable', () => {

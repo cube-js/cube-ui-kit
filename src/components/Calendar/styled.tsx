@@ -50,7 +50,7 @@ export const CALENDAR_CELL_STYLES: Styles = {
   },
   color: {
     '': '#dark',
-    outside: '#dark.30',
+    outside: '#dark-03',
     // The cell that contains today — a hint, not a selection.
     'current & !selected': '#primary-text',
     selected: '#white',
