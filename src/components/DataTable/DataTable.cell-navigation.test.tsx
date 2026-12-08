@@ -1,7 +1,9 @@
-import { renderWithRoot, screen, userEvent } from '../../test';
+import { fireEvent, renderWithRoot, screen, userEvent } from '../../test';
+import { Menu } from '../Menu';
 
 import { DataTable } from './DataTable';
 
+import type { CubeTableCellMenuContext } from '../TableBase/types';
 import type { CubeDataTableColumn, CubeDataTableProps } from './types';
 
 interface Row {
@@ -22,6 +24,9 @@ const ROWS: Row[] = [
   { id: 'r1', region: 'us-east-1', orders: 10, revenue: 100 },
   { id: 'r2', region: 'eu-west-2', orders: 20, revenue: 200 },
 ];
+
+// A real secondary click: a menu key's echo `contextmenu` carries button 0.
+const RIGHT = { button: 2 };
 
 const TOTAL: Row = { id: 'total', region: 'Total', orders: 60, revenue: 600 };
 
@@ -257,5 +262,184 @@ describe('DataTable cell navigation', () => {
     await userEvent.keyboard('{ArrowDown}');
 
     expect(field).toHaveFocus();
+  });
+});
+
+describe('DataTable cell menu', () => {
+  const MENU_ITEMS = (
+    <>
+      <Menu.Item key="copy">Copy value</Menu.Item>
+      <Menu.Item key="filter">Filter by value</Menu.Item>
+    </>
+  );
+
+  function renderWithMenu(props: Partial<CubeDataTableProps<Row>> = {}) {
+    const cellMenu = vi.fn((ctx: CubeTableCellMenuContext<Row>) =>
+      ctx.columnKey === 'revenue' ? null : MENU_ITEMS,
+    );
+    const onCellMenuAction = vi.fn();
+
+    const result = renderTable({ cellMenu, onCellMenuAction, ...props });
+
+    return { ...result, cellMenu, onCellMenuAction };
+  }
+
+  const menuItem = (name: string) => screen.findByRole('menuitem', { name });
+
+  it('opens on a right-click and reports the action with the cell', async () => {
+    const { onCellMenuAction } = renderWithMenu();
+
+    fireEvent.contextMenu(cell(1, 'orders'), RIGHT);
+    await userEvent.click(await menuItem('Filter by value'));
+
+    expect(onCellMenuAction).toHaveBeenCalledWith(
+      'filter',
+      expect.objectContaining({
+        rowKey: 'r1',
+        columnKey: 'orders',
+        section: 'body',
+        row: ROWS[1],
+      }),
+    );
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('selects the cell a right-click lands on outside the range', async () => {
+    const { cellMenu } = renderWithMenu();
+
+    fireEvent.contextMenu(cell(1, 'orders'), RIGHT);
+    await menuItem('Copy value');
+
+    expect(selected()).toEqual(['orders@10']);
+    expect(cellMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        range: {
+          fromRowKey: 'r1',
+          toRowKey: 'r1',
+          fromColumnKey: 'orders',
+          toColumnKey: 'orders',
+        },
+      }),
+    );
+  });
+
+  it('keeps the range on a right-click inside it', async () => {
+    const user = userEvent.setup();
+    const { cellMenu } = renderWithMenu();
+
+    // Shift-click grows the range to two rows and two columns.
+    await user.pointer({ target: cell(1, 'orders'), keys: '[MouseLeft]' });
+    await user.keyboard('{Shift>}');
+    await user.pointer({ target: cell(0, 'region'), keys: '[MouseLeft]' });
+    await user.keyboard('{/Shift}');
+
+    fireEvent.contextMenu(cell(0, 'orders'), RIGHT);
+    await menuItem('Copy value');
+
+    expect(selected()).toHaveLength(4);
+    expect(cellMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        columnKey: 'orders',
+        range: expect.objectContaining({
+          fromColumnKey: 'orders',
+          toColumnKey: 'region',
+        }),
+      }),
+    );
+  });
+
+  it('opens on a click on the selected cell, not on the click that selects it', async () => {
+    renderWithMenu();
+
+    await userEvent.click(cell(1, 'orders'));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(selected()).toEqual(['orders@10']);
+
+    await userEvent.click(cell(1, 'orders'));
+    await menuItem('Copy value');
+  });
+
+  it('opens on Ctrl+click on a Mac and keeps the range', async () => {
+    const platform = vi
+      .spyOn(navigator, 'platform', 'get')
+      .mockReturnValue('MacIntel');
+
+    try {
+      renderWithMenu();
+
+      await userEvent.tab();
+      await userEvent.keyboard('{Shift>}{ArrowDown}{ArrowRight}{/Shift}');
+      expect(selected()).toHaveLength(4);
+
+      // A Mac browser sends Ctrl+click as a primary press and a `contextmenu`.
+      fireEvent.pointerDown(cell(0, 'orders'), {
+        button: 0,
+        ctrlKey: true,
+        pointerType: 'mouse',
+      });
+      fireEvent.contextMenu(cell(0, 'orders'), { ctrlKey: true });
+
+      await menuItem('Copy value');
+      expect(selected()).toHaveLength(4);
+    } finally {
+      platform.mockRestore();
+    }
+  });
+
+  it('opens with Shift+F10 and the Menu key on the focused cell', async () => {
+    renderWithMenu();
+
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown}{Shift>}{F10}{/Shift}');
+    await menuItem('Copy value');
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(cell(1, 'region')).toHaveFocus();
+
+    await userEvent.keyboard('{ContextMenu}');
+    await menuItem('Copy value');
+  });
+
+  it('opens nothing for a cell whose menu is null', async () => {
+    renderWithMenu();
+
+    const event = fireEvent.contextMenu(cell(0, 'revenue'), RIGHT);
+
+    // Not prevented: the browser's own menu shows instead.
+    expect(event).toBe(true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('leaves a link in a cell to the browser', () => {
+    renderWithMenu({
+      columns: [
+        {
+          ...COLUMNS[0],
+          render: (_value, row) => (
+            <a href={`/regions/${row.id}`}>{row.region}</a>
+          ),
+        },
+        ...COLUMNS.slice(1),
+      ],
+    });
+
+    const event = fireEvent.contextMenu(
+      screen.getByRole('link', { name: 'eu-west-1' }),
+      RIGHT,
+    );
+
+    expect(event).toBe(true);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('marks body cells as long-press menu targets only with a cell menu', () => {
+    const { unmount } = renderWithMenu();
+
+    expect(cell(0, 'region')).toHaveAttribute('data-context-menu');
+    unmount();
+
+    renderTable();
+    expect(cell(0, 'region')).not.toHaveAttribute('data-context-menu');
   });
 });

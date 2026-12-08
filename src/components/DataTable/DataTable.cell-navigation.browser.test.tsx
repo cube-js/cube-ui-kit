@@ -2,15 +2,16 @@ import { cdp, userEvent as realInput } from 'vitest/browser';
 
 import { act, renderWithRoot, screen } from '../../test';
 import { nativePosition } from '../../test/touch';
+import { Menu } from '../Menu/Menu';
 
 import { DataTable } from './DataTable';
 
 import type { CubeDataTableColumn, CubeDataTableProps } from './types';
 
 /**
- * Keyboard cell navigation in a real browser: focus, scroll geometry under the
- * sticky header, pinned rows and columns, and both windows are all invisible to
- * jsdom.
+ * Keyboard cell navigation and the cell menu in a real browser: focus, scroll
+ * geometry under the sticky header, pinned rows and columns, both windows, and
+ * where a menu opens are all invisible to jsdom.
  */
 
 interface Row {
@@ -299,5 +300,157 @@ describe('DataTable keyboard cell navigation', () => {
 
     await key('{Shift>}{Tab}{/Shift}');
     await vi.waitFor(() => expect(cell('r1', 'name')).toHaveFocus());
+  });
+});
+
+describe('DataTable cell menu', () => {
+  const ITEMS = (
+    <>
+      <Menu.Item key="copy">Copy value</Menu.Item>
+      <Menu.Item key="filter">Filter by value</Menu.Item>
+    </>
+  );
+
+  function MenuTable(props: Partial<CubeDataTableProps<Row>>) {
+    return (
+      <Table columns={COLUMNS.slice(0, 4)} cellMenu={() => ITEMS} {...props} />
+    );
+  }
+
+  const popover = () => screen.getByTestId('Popover').getBoundingClientRect();
+
+  async function rightClick(element: HTMLElement, x?: number, y?: number) {
+    await act(() =>
+      realInput.click(element, {
+        button: 'right',
+        ...(x != null && y != null ? { position: { x, y } } : {}),
+      }),
+    );
+  }
+
+  it('opens at the pointer on a right-click, and a press elsewhere closes it', async () => {
+    renderWithRoot(<MenuTable />);
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+    const target = cell('r1', 'c1')!;
+    const bounds = target.getBoundingClientRect();
+
+    await rightClick(target, 10, 10);
+    await screen.findByRole('menuitem', { name: 'Copy value' });
+
+    await vi.waitFor(() => {
+      const rect = popover();
+
+      expect(Math.abs(rect.left - (bounds.left + 10))).toBeLessThan(16);
+      expect(Math.abs(rect.top - (bounds.top + 10))).toBeLessThan(16);
+    });
+
+    await act(() =>
+      realInput.click(screen.getByRole('button', { name: 'Before' })),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps the range on a right-click inside it', async () => {
+    renderWithRoot(<MenuTable />);
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{Shift>}{ArrowDown}{ArrowRight}{/Shift}');
+    expect(selectedCount()).toBe(4);
+
+    await rightClick(cell('r0', 'c1')!);
+    await screen.findByRole('menuitem', { name: 'Copy value' });
+    expect(selectedCount()).toBe(4);
+  });
+
+  it('opens on a click on the selected cell', async () => {
+    renderWithRoot(<MenuTable />);
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+    await act(() => realInput.click(cell('r1', 'c1')!));
+    expect(selectedCount()).toBe(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    await act(() => realInput.click(cell('r1', 'c1')!));
+    await screen.findByRole('menuitem', { name: 'Copy value' });
+  });
+
+  it.each([
+    ['Shift+F10', '{Shift>}{F10}{/Shift}'],
+    ['the Menu key', '{ContextMenu}'],
+  ])(
+    'opens at the cell with %s, and focus returns on Escape',
+    async (_, keys) => {
+      renderWithRoot(<MenuTable />);
+      await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+      await enterTable();
+      await key('{ArrowDown}{ArrowRight}');
+      await key(keys);
+
+      await vi.waitFor(() =>
+        expect(
+          screen.getByRole('menuitem', { name: 'Copy value' }),
+        ).toHaveFocus(),
+      );
+
+      const bounds = cell('r1', 'c1')!.getBoundingClientRect();
+      const rect = popover();
+
+      // Anchored to the cell: overlapping it across, and next to it down.
+      expect(rect.left).toBeLessThan(bounds.right);
+      expect(rect.right).toBeGreaterThan(bounds.left);
+      expect(
+        Math.min(
+          Math.abs(rect.top - bounds.bottom),
+          Math.abs(rect.bottom - bounds.top),
+        ),
+      ).toBeLessThan(16);
+      // Only one menu: the key's own `contextmenu` opened nothing over it.
+      expect(screen.getAllByRole('menu')).toHaveLength(1);
+
+      await key('{Escape}');
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+      );
+      expect(cell('r1', 'c1')).toHaveFocus();
+    },
+  );
+
+  it('closes when the table scrolls', async () => {
+    renderWithRoot(<MenuTable />);
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+    await rightClick(cell('r1', 'c1')!);
+    await screen.findByRole('menuitem', { name: 'Copy value' });
+    await waitFrames(2);
+
+    await act(() => scroller().scrollTo({ top: 200 }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('leaves selected text to the browser’s menu', async () => {
+    renderWithRoot(<MenuTable />);
+    await vi.waitFor(() => expect(cell('r1', 'name')).toBeInTheDocument());
+
+    const target = cell('r1', 'name')!;
+    const label = target.querySelector('[data-qa="TextItem"]') ?? target;
+
+    await act(() => {
+      const range = document.createRange();
+
+      range.selectNodeContents(label);
+      document.getSelection()!.removeAllRanges();
+      document.getSelection()!.addRange(range);
+    });
+
+    await rightClick(target);
+    await waitFrames(2);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });

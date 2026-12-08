@@ -5,6 +5,7 @@ import type { SizeName } from '../../tokens';
 import type { ComponentBaseProps } from '../../utils/component-base-props';
 import type { CubeTablePageInfo } from '../Pagination';
 import type {
+  CubeTableCellMenuContext,
   CubeTableCellRange,
   CubeTableColumn,
   CubeTableLayoutProps,
@@ -176,6 +177,23 @@ export interface CubeDataTableProps<T = any>
   selectedCellRange?: CubeTableCellRange | null;
   defaultSelectedCellRange?: CubeTableCellRange | null;
   onCellRangeChange?: (range: CubeTableCellRange | null) => void;
+
+  /* ── cell menu ────────────────────────────────────────────────────── */
+  /**
+   * A body cell's menu: `Menu.Item` children, or `null` for a cell with none.
+   *
+   * It opens by the table menu rules: a click on the selected cell, a secondary
+   * click (right-click, two-finger click, Ctrl+click on a Mac), a touch long
+   * press, and Shift+F10 or the Menu key on the focused cell. A link or selected
+   * text keeps the browser's own menu. A secondary click inside the selected
+   * range keeps the range, and `ctx.range` carries it.
+   *
+   * The click and keyboard openings need a selected or focused cell, so they
+   * need `cellSelectionMode` `'cell'` or `'range'`.
+   */
+  cellMenu?: (ctx: CubeTableCellMenuContext<T>) => ReactNode | null;
+  /** The key of the pressed `Menu.Item`, as written, and the cell it was opened on. */
+  onCellMenuAction?: (action: string, ctx: CubeTableCellMenuContext<T>) => void;
 
   /* ── columns ──────────────────────────────────────────────────────── */
   /** @default true — a result grid is the case resizing exists for. */
