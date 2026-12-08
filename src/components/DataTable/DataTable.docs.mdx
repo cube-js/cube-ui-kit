@@ -196,7 +196,7 @@ Customizes the root frame. Every internal part of the grid is a **sub-element** 
 
 `DataTable` adds `StateCell`, the full-span cell that carries the empty, no-results and error content, and `HeaderGroupCell`, a spanning cell in a multi-row header. `StateCell` is deliberately not a `Cell`, so it takes none of the row's banding or hover paint.
 
-A [group row](#group-rows) is a `Cell` with the `full-width` modifier, so it keeps the row's paint. Inside it, `FullWidthContent` is as wide as the table, and `FullWidthLabel` is the sticky box that holds the label at the start of the scrollport.
+A [group row](#group-rows) is a `Cell` with the `full-width` modifier, so it keeps the row's paint. Inside it, `FullWidthContent` is as wide as the columns the cell spans, and `FullWidthLabel` is the sticky box that holds the label at the start of the scrollport.
 
 #### Targeted slots
 
@@ -301,7 +301,9 @@ The native table exposes `role="treegrid"`, `aria-level`, `aria-expanded`, `aria
 
 The predicate gets the row context, `tree` included, and is asked for body rows only: pinned rows never span. Without a tree, the cell holds the first visible column's content.
 
-A group row keeps its tree semantics: `aria-level` and `aria-expanded` on the row, Right/Left to expand and collapse, and one `gridcell` with `aria-colspan` for its content. It holds no values, so a cell range steps over it and a copy leaves it out. It also spans the row-number column, so a group row has no number.
+With `showRowNumbers`, a group row keeps its number: its row-number cell comes first and the spanning cell starts at the next column, so the count runs on without gaps. When a pinned column comes before the row numbers, the spanning cell covers every column instead.
+
+A group row keeps its tree semantics: `aria-level` and `aria-expanded` on the row, Right/Left to expand and collapse, and one `gridcell` with `aria-colspan` for its content. It holds no values, so a cell range steps over it and a copy leaves it out.
 
 <Canvas of={DataTableStories.GroupRows} />
 

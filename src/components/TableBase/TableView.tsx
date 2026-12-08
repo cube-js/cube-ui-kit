@@ -584,19 +584,36 @@ function pinStyle(column: CubeResolvedColumn): CSSProperties | undefined {
  * The geometry a row-spanning caption keeps its label sticky in: section
  * captions and full-width rows, and only when the table has one. Reuses the
  * adapter's measured scrollport, so they need no width observer of their own.
+ * A full-width row's span starts after its row-number cell, `leadWidth` wide.
  */
 function sectionCaptionTokens(
   hasCaptions: boolean,
   viewportWidth: number | null | undefined,
   tableWidth: number | null,
+  leadWidth?: number | null,
 ) {
   if (!hasCaptions) return null;
 
   return {
     '$section-table-width': tableWidth != null ? `${tableWidth}px` : '100%',
+    '$full-width-span':
+      tableWidth != null ? `${tableWidth - (leadWidth ?? 0)}px` : '100%',
     '$section-viewport-width':
       viewportWidth != null ? `${viewportWidth}px` : '100%',
   };
+}
+
+/**
+ * The row-number column, when it leads the row. A full-width row keeps that
+ * cell, so a group row is counted like any other. A pinned column ahead of it
+ * leaves the span no room to start after it, so the row spans every column.
+ */
+function leadingRowNumberColumn<T>(columns: readonly CubeResolvedColumn<T>[]) {
+  const [first] = columns;
+
+  return columns.length > 1 && first.key === ROW_NUMBER_COLUMN_KEY
+    ? first
+    : undefined;
 }
 
 /** Browsers clamp a native `colspan` to this many columns. */
@@ -867,6 +884,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     rowLink ? NATIVE_CELL_CONTROL_STYLES : undefined,
   );
   const columnCount = columns.length;
+  const fullWidthLead = leadingRowNumberColumn(columns);
   const headerGroupDepth = columns.reduce(
     (depth, column) =>
       Math.max(depth, columnHeaderPaths?.get(column.key)?.length ?? 0),
@@ -2033,10 +2051,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
   /**
    * A full-width row's one cell: the tree column's content (or, without a
-   * tree, the first data column's) across every column, pinned ones included.
-   * Its label stays at the start of the scrollport, in the section caption's
-   * sticky layout. Native spans stop at 1000 columns, so hidden spacers cover
-   * the rest and the label's containing block is widened across them.
+   * tree, the first data column's) across every column, pinned ones included,
+   * after a leading row-number cell. Its label stays at the start of the
+   * scrollport, in the section caption's sticky layout. Native spans stop at
+   * 1000 columns, so hidden spacers cover the rest and the label's containing
+   * block is widened across them.
    *
    * Not windowed and never selectable: it is one cell, and it holds no values.
    */
@@ -2047,7 +2066,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   ) {
     const rowKey = bodyRowKey(row, rowIndex);
     const isLastRow = rowIndex === rows.length - 1;
-    const span = Math.max(columnCount, 1);
+    const leadCount = fullWidthLead ? 1 : 0;
+    const span = Math.max(columnCount - leadCount, 1);
     const column =
       columns.find((entry) => entry.key === tree?.columnKey) ??
       columns.find((entry) => !entry.isStructural);
@@ -2079,6 +2099,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const [firstSpan, ...gapSpans] = captionColSpans(span);
 
     return [
+      fullWidthLead &&
+        renderCell(fullWidthLead, row, rowIndex, rowKey, isLastRow),
       <td
         key="full-width"
         data-element="Cell"
@@ -2089,7 +2111,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         data-odd={cellBandFlag(rowIndex)}
         role="gridcell"
         colSpan={firstSpan}
-        aria-colindex={1}
+        aria-colindex={leadCount + 1}
         aria-colspan={span}
       >
         <div data-element="FullWidthContent">
@@ -3498,6 +3520,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           !!(sectionLayout ?? fullWidthRows?.size),
           viewportWidth,
           layout.totalWidth,
+          fullWidthLead?.width,
         ),
         ...headHeightToken,
         ...props.customizationProps?.tokens,

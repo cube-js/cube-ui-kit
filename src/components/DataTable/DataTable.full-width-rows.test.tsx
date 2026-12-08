@@ -72,26 +72,48 @@ function copyFrom(target: HTMLElement) {
 
 describe('DataTable full-width rows', () => {
   it('renders a group row as one gridcell across every column', () => {
-    renderWithRoot(
-      <DataTable
-        {...treeProps}
-        showRowNumbers
-        defaultExpandedKeys={['emea']}
-      />,
-    );
+    renderWithRoot(<DataTable {...treeProps} defaultExpandedKeys={['emea']} />);
 
     const cells = within(row('emea')).getAllByRole('gridcell');
 
     expect(cells).toHaveLength(1);
     expect(cells[0]).toHaveAttribute('aria-colindex', '1');
-    // The row-number column too: the span is every column the grid counts.
-    expect(cells[0]).toHaveAttribute('aria-colspan', '3');
-    expect(cells[0]).toHaveAttribute('colspan', '3');
-    expect(grid()).toHaveAttribute('aria-colcount', '3');
+    expect(cells[0]).toHaveAttribute('aria-colspan', '2');
+    expect(cells[0]).toHaveAttribute('colspan', '2');
+    expect(grid()).toHaveAttribute('aria-colcount', '2');
     expect(row('emea')).toHaveAttribute('data-full-width');
 
     // A leaf keeps its ordinary cells.
-    expect(within(row('fr')).getAllByRole('gridcell')).toHaveLength(3);
+    expect(within(row('fr')).getAllByRole('gridcell')).toHaveLength(2);
+  });
+
+  it('keeps a group row numbered, and spans the columns after the number', () => {
+    renderWithRoot(
+      <DataTable
+        {...treeProps}
+        showRowNumbers
+        defaultExpandedKeys={['emea', 'apac']}
+      />,
+    );
+
+    const numbers = Array.from(
+      grid().querySelectorAll('tbody [data-kind="row-number"]'),
+    ).map((cell) => cell.textContent);
+
+    // Two group rows among five: the count runs on without gaps.
+    expect(numbers).toEqual(['1', '2', '3', '4', '5']);
+    expect(grid()).toHaveAttribute('aria-colcount', '3');
+
+    for (const key of ['emea', 'apac']) {
+      const [number, span] = within(row(key)).getAllByRole('gridcell');
+
+      expect(number).toHaveAttribute('data-kind', 'row-number');
+      expect(number).toHaveAttribute('aria-colindex', '1');
+      expect(span).toHaveAttribute('data-full-width');
+      expect(span).toHaveAttribute('aria-colindex', '2');
+      expect(span).toHaveAttribute('aria-colspan', '2');
+      expect(span).toHaveAttribute('colspan', '2');
+    }
   });
 
   it('keeps the tree semantics and holds the tree column content', () => {
@@ -191,11 +213,28 @@ describe('DataTable full-width rows', () => {
     const groupRow = screen
       .getByRole('grid')
       .querySelector<HTMLElement>('tbody tr[data-key="g"]')!;
-    const cell = within(groupRow).getByRole('gridcell');
+    const cell = groupRow.querySelector('[data-full-width]');
 
     // The row number is structural, so the label comes from `name`.
     expect(cell).toHaveTextContent(/^Group$/);
-    expect(cell).toHaveAttribute('aria-colspan', '3');
+    expect(cell).toHaveAttribute('aria-colspan', '2');
+  });
+
+  it('spans every column when a pinned column comes before the numbers', () => {
+    renderWithRoot(
+      <DataTable
+        {...treeProps}
+        columns={[{ ...COLUMNS[0], pin: 'start' }, COLUMNS[1]]}
+        showRowNumbers
+        defaultExpandedKeys={['emea']}
+      />,
+    );
+
+    const cells = within(row('emea')).getAllByRole('gridcell');
+
+    expect(cells).toHaveLength(1);
+    expect(cells[0]).toHaveAttribute('aria-colindex', '1');
+    expect(cells[0]).toHaveAttribute('aria-colspan', '3');
   });
 
   it('steps a range over a group row and copies only the values', async () => {

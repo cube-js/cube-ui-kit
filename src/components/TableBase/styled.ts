@@ -974,13 +974,12 @@ export const TableElement = tasty({
     }),
 
     /**
-     * A full-width row's content box, as wide as the table so the sticky label
-     * inside it can travel across every column, past the 1000-column cap on a
-     * native span. The same layout `SectionContent` gives a section caption.
+     * A full-width row's content box, as a section caption's but across the
+     * columns its cell spans: a leading row-number cell stands apart.
      */
     FullWidthContent: {
       $: '> Scroller > Table > Body > Row > Cell >',
-      width: '($section-table-width - 2 * $cell-padding-x)',
+      width: '($full-width-span - 2 * $cell-padding-x)',
     },
     /**
      * Holds the tree column's content at the start of the scrollport. Clips,

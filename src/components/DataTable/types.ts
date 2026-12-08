@@ -300,7 +300,8 @@ export interface CubeDataTableProps<T = any>
    * Renders a body row as one cell across every column, holding the tree
    * column's content — toggle, indent and label (without a tree, the first
    * visible column's). For group rows whose label would otherwise be cut at
-   * its column.
+   * its column. With `showRowNumbers`, the row keeps its number cell and the
+   * span starts after it, unless a pinned column comes before the numbers.
    *
    * The label stays at the start of the scrollport under horizontal scroll.
    * The row keeps its treegrid semantics and keyboard expand/collapse, holds
