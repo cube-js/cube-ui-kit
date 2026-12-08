@@ -80,8 +80,10 @@ describe('Menu.SubMenuTrigger on a touch screen', () => {
     );
 
     // Checked at once, not in a `waitFor`: Chromium's touch emulation sends a
-    // `mouseleave` after the tap, whose hover timer closes the submenu and
-    // hands focus back to the trigger, which would hide the wrong highlight.
+    // `mouseleave` after the tap, whose hover timer closes the submenu about
+    // 300ms later. Whether the emulated `mousedown` focuses the trigger first
+    // is a race, so this spec misses the bug in some runs; the jsdom spec in
+    // `SubMenuTrigger.test.tsx` catches it every time.
     expect(parentItem('Data model')).toHaveAttribute('data-focused');
     expect(parentItem('Schedule')).not.toHaveAttribute('data-focused');
     expect(parentItem('Manual')).not.toHaveAttribute('data-focused');

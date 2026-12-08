@@ -3,6 +3,7 @@ import React from 'react';
 import { EventBusProvider } from '../../providers/EventBusProvider';
 import {
   act,
+  fireEvent,
   render,
   renderWithRoot,
   screen,
@@ -875,6 +876,31 @@ describe('<SubMenuTrigger />', () => {
       await waitFor(() => {
         expect(firstSubmenuItem).toHaveAttribute('data-focused');
       });
+    });
+
+    it('moves the parent highlight to a trigger clicked without a hover, as a tap does', async () => {
+      const { getByText } = renderWithRoot(
+        <MenuTrigger>
+          <Button>Open Menu</Button>
+          {basicSubmenu}
+        </MenuTrigger>,
+      );
+
+      await userEvent.click(getByText('Open Menu'));
+      await waitFor(() => {
+        expect(getByText('Copy').closest('li')).toHaveAttribute('data-focused');
+      });
+
+      // A click event alone: no pointer moves over the item first.
+      fireEvent.click(getByText('Share'));
+
+      await waitFor(() => {
+        expect(getByText('Copy link')).toBeInTheDocument();
+      });
+      expect(getByText('Share').closest('li')).toHaveAttribute('data-focused');
+      expect(getByText('Copy').closest('li')).not.toHaveAttribute(
+        'data-focused',
+      );
     });
   });
 
