@@ -17,7 +17,7 @@ Syntax-highlighted code block using Prism. Supports multiple languages.
 ## Properties
 
 - **`code`** `string` (default: `''`) — The code snippet to highlight
-- **`language`** `string` (default: `'javascript'`) — Language for syntax highlighting (`javascript`, `typescript`, `json`, `yaml`, `bash`, `sql`, `css`, `html`, etc.)
+- **`language`** `string` (default: `'javascript'`) — Language for syntax highlighting (`javascript`, `typescript`, `json`, `yaml`, `bash`, `sql`, `css`, `html`, etc.). Use `text` for a plain value such as an error, an ID, a URL or a log: it renders the code as written, with no highlighting and no diff detection.
 - **`isWrapped`** `boolean` — Soft-wrap long lines onto multiple lines instead of scrolling them horizontally. Unbreakable runs (URLs, tokens, identifiers) wrap too. Useful for error messages and logs.
 
 ### Style Defaults
@@ -46,7 +46,7 @@ Syntax colors are driven by a dedicated, scheme-aware palette of `code-*` tokens
 | `#code-function` | pink | functions, class names, regex, variables |
 | `#code-attribute` | cyan | attribute names, properties, selectors, built-ins, keys |
 
-Diff insertion (`+`) and deletion (`-`) intentionally re-use the existing `#success-*` / `#danger-*` ramps — both the line background tint and the foreground color adapt to the active scheme.
+Diff insertion (`+`) and deletion (`-`) intentionally re-use the existing `#success-*` / `#danger-*` ramps — both the line background tint and the foreground color adapt to the active scheme. Code in which any line starts with `+` or `-` is highlighted as a diff, except with `language="text"`.
 
 ## Examples
 
@@ -57,4 +57,7 @@ Diff insertion (`+`) and deletion (`-`) intentionally re-use the existing `#succ
   code={'function hello() {\n  return "world";\n}'}
   language="typescript"
 />
+
+// A plain value: no keyword, number or diff highlighting
+<PrismCode code={errorMessage} language="text" isWrapped />
 ```

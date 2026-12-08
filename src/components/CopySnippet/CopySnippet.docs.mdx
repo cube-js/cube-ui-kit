@@ -17,7 +17,7 @@ A code block with copy-to-clipboard functionality and syntax highlighting. Exten
 ## Properties
 
 - **`code`** `string` (default: `''`) — The code to display
-- **`language`** `string` (default: `'javascript'`) — Syntax highlighting language
+- **`language`** `string` (default: `'javascript'`) — Syntax highlighting language, as in [PrismCode](/docs/content-prismcode--docs). Use `text` for a plain value such as an error, an ID, a token, a URL or a log: it renders the code as written, with no highlighting.
 - **`title`** `string` (default: `'Code example'`) — Accessible title used in the copy toast message
 - **`prefix`** `string` (default: `''`) — Prefix for each line of code (e.g. `'$ '` for bash snippets)
 - **`nowrap`** `boolean` — Force single-line display even for multi-line code
@@ -64,5 +64,5 @@ These properties allow direct style application without using the `styles` prop:
 />
 
 // Wrap a long single-line error instead of scrolling it sideways
-<CopySnippet code={longErrorMessage} language="bash" isWrapped />
+<CopySnippet code={longErrorMessage} language="text" isWrapped />
 ```

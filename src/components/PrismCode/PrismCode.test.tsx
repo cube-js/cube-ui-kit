@@ -132,4 +132,37 @@ describe('PrismCode component', () => {
     expect(plain.querySelector('pre')).not.toHaveAttribute('data-wrapped');
     expect(wrapped.querySelector('pre')).toHaveAttribute('data-wrapped');
   });
+
+  test('renders text as written, with no grammar tokens', () => {
+    // A keyword, numbers, an IP, a tag and an entity: each would be a token in
+    // some grammar.
+    const code =
+      'Requested Cloud Security Context for user\n2026-12-08 from 34.170.34.26 <b>&amp;</b>';
+
+    const { container } = render(<PrismCode code={code} language="text" />);
+
+    const codeElement = container.querySelector('code');
+    const tokens = Array.from(codeElement?.querySelectorAll('.token') ?? []);
+
+    expect(codeElement).toHaveClass('language-text');
+    expect(tokens.length).toBeGreaterThan(0);
+    expect(tokens.every((token) => token.className === 'token plain')).toBe(
+      true,
+    );
+    expect(codeElement?.textContent).toBe(`${code}\n`);
+  });
+
+  test('does not detect a diff in text', () => {
+    const code = 'Build failed:\n- missing column "id"\n+ retried once';
+
+    const { container } = render(<PrismCode code={code} language="text" />);
+
+    const codeElement = container.querySelector('code');
+
+    expect(codeElement).toHaveClass('language-text');
+    expect(codeElement).not.toHaveClass('diff-highlight');
+    expect(
+      codeElement?.querySelector('.token.deleted, .token.inserted'),
+    ).not.toBeInTheDocument();
+  });
 });
