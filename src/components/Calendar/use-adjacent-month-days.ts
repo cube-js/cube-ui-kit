@@ -23,18 +23,21 @@ export function useAdjacentMonthDays<
   T extends CalendarState | RangeCalendarState,
 >(state: T, { allowsPreviousMonth = true }: AdjacentMonthDaysOptions = {}): T {
   let isRange = 'anchorDate' in state;
-  // A range calendar focuses the pressed day as the press starts, and
-  // focusing an adjacent day pages the grid under the pointer: React Aria
-  // would then end the press on whatever day took its place, or on none. So
-  // while a press lasts, focus stops at the visible month's edge, and the day
-  // it was headed for waits here until the press ends.
-  let isPressing = useRef(false);
+  // A range calendar focuses the pressed day as a mouse or touch press on a
+  // day starts, and focusing an adjacent day pages the grid under the
+  // pointer. React Aria's `usePress` ends the press on the click that follows
+  // (`onClick`, not `onPointerUp`), and the cell reads its date then; cells
+  // are keyed by position, so after paging the press would end on whatever
+  // day took its place, or on none. So from such a press's start until it
+  // ends, focus stops at the visible month's edge, and the day it was headed
+  // for waits here.
+  let holdsFocus = useRef(false);
   let pendingFocus = useRef<CalendarDate | null>(null);
 
   let showPendingFocus = useEffectEvent(() => {
     let date = pendingFocus.current;
 
-    isPressing.current = false;
+    holdsFocus.current = false;
     pendingFocus.current = null;
 
     if (date) {
@@ -65,8 +68,9 @@ export function useAdjacentMonthDays<
       timer = setTimeout(endPress);
     };
     // A press can also end with no click (a touch that scrolls, a pointer
-    // released off the day), and React Aria clicks a long touch press itself
-    // after 80ms, so the release waits a little longer than that.
+    // released off the day). And iOS and Android fire no click after a long
+    // press: `usePress` clicks the day itself 80ms after the release, so the
+    // release waits a little longer than that.
     let release = () => {
       clearTimeout(timer);
       timer = setTimeout(endPress, 100);
@@ -74,7 +78,7 @@ export function useAdjacentMonthDays<
     let press = () => {
       clearTimeout(timer);
       stopListening();
-      isPressing.current = true;
+      holdsFocus.current = false;
       pendingFocus.current = null;
       window.addEventListener('pointerup', release);
       window.addEventListener('pointercancel', release);
@@ -93,7 +97,7 @@ export function useAdjacentMonthDays<
   }, [isRange]);
 
   let { start, end } = state.visibleRange;
-  let isAdjacent = (date: CalendarDate) =>
+  let isOutsideMonth = (date: CalendarDate) =>
     date.compare(start) < 0 || date.compare(end) > 0;
   let toVisibleMonth = (date: CalendarDate) =>
     date.compare(start) < 0 ? start : date.compare(end) > 0 ? end : date;
@@ -118,19 +122,38 @@ export function useAdjacentMonthDays<
 
   return {
     ...calendar,
-    setFocusedDate(date: CalendarDate) {
-      if (isPressing.current && isAdjacent(date)) {
-        pendingFocus.current = date;
+    // React Aria starts a mouse or touch press on a day with one of these two,
+    // before it focuses the day: `setAnchorDate` on the range's start or end,
+    // `setDragging(true)` elsewhere. A press on anything else, such as the
+    // month list, moves focus at once.
+    setAnchorDate(date: CalendarDate | null) {
+      if (date) {
+        holdsFocus.current = true;
       }
 
-      range.setFocusedDate(toVisibleMonth(date));
+      range.setAnchorDate(date);
+    },
+    setDragging(isDragging: boolean) {
+      if (isDragging) {
+        holdsFocus.current = true;
+      }
+
+      range.setDragging(isDragging);
+    },
+    setFocusedDate(date: CalendarDate) {
+      if (holdsFocus.current && isOutsideMonth(date)) {
+        pendingFocus.current = date;
+        range.setFocusedDate(toVisibleMonth(date));
+      } else {
+        range.setFocusedDate(date);
+      }
     },
     // Hovering a day mid-range highlights it by focusing it, so an adjacent
     // day highlights up to the visible month's edge.
     highlightDate(date: CalendarDate) {
       if (range.anchorDate) {
         pendingFocus.current =
-          isPressing.current && isAdjacent(date) ? date : null;
+          holdsFocus.current && isOutsideMonth(date) ? date : null;
       }
 
       range.highlightDate(toVisibleMonth(date));

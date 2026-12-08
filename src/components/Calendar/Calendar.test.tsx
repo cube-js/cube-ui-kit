@@ -1,6 +1,12 @@
 import { CalendarDate } from '@internationalized/date';
 
-import { renderWithRoot, userEvent, waitFor, within } from '../../test';
+import {
+  fireEvent,
+  renderWithRoot,
+  userEvent,
+  waitFor,
+  within,
+} from '../../test';
 
 import { Calendar } from './Calendar';
 import { PeriodCalendar } from './PeriodCalendar';
@@ -279,6 +285,32 @@ describe('<RangeCalendar />', () => {
     expect(rangeOf(onChange)).toEqual(['2026-09-02 – 2026-09-10']);
   });
 
+  it('starts a range on a day of the next month a screen reader clicks', async () => {
+    const onChange = vi.fn();
+    const { getByRole, container } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultFocusedValue={new CalendarDate(2026, 8, 12)}
+        onChange={onChange}
+      />,
+    );
+
+    // A screen reader activates a day with a click and no pointer events.
+    fireEvent.click(
+      getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
+    );
+
+    await waitFor(() =>
+      expect(heading(container)).toHaveTextContent('September'),
+    );
+
+    fireEvent.click(
+      getByRole('button', { name: /^Thursday, September 10, 2026/ }),
+    );
+
+    expect(rangeOf(onChange)).toEqual(['2026-09-02 – 2026-09-10']);
+  });
+
   // Pressing a range's start or end starts a new range from that day. The
   // press must not page the grid before it ends, or it ends on whatever day
   // took the pressed one's place.
@@ -335,6 +367,39 @@ describe('<RangeCalendar />', () => {
     expect(rangeOf(onChange)).toEqual(['2026-07-15 – 2026-07-30']);
   });
 
+  // iOS and Android fire no click after a long press: React Aria clicks the
+  // day itself 80ms after the release, and the grid must wait for that click.
+  it('starts a new range from a range end after a touch press with no click', async () => {
+    const onChange = vi.fn();
+    const { getByRole, container } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultValue={{
+          start: new CalendarDate(2026, 7, 20),
+          end: new CalendarDate(2026, 8, 1),
+        }}
+        onChange={onChange}
+      />,
+    );
+    const day = getByRole('button', { name: /, Saturday, August 1, 2026$/ });
+    const touch = {
+      pointerType: 'touch',
+      pointerId: 1,
+      button: 0,
+      width: 10,
+      height: 10,
+    };
+
+    fireEvent.pointerDown(day, touch);
+    fireEvent.pointerUp(day, touch);
+
+    await waitFor(() => expect(heading(container)).toHaveTextContent('August'));
+
+    await user.click(getByRole('button', { name: /^Monday, August 10, 2026/ }));
+
+    expect(rangeOf(onChange)).toEqual(['2026-08-01 – 2026-08-10']);
+  });
+
   it('keeps the range when a press on its end is released off the calendar', async () => {
     const onChange = vi.fn();
     const { getByRole } = renderWithRoot(
@@ -360,6 +425,25 @@ describe('<RangeCalendar />', () => {
     ]);
 
     expect(rangeOf(onChange)).toEqual(['2026-08-20 – 2026-09-02']);
+  });
+
+  it('jumps to a month picked from the month panel with the keyboard', async () => {
+    const { getByRole, container } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultFocusedValue={new CalendarDate(2026, 8, 12)}
+      />,
+    );
+
+    await user.click(getByRole('button', { name: 'August' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(getByRole('button', { name: 'Aug' })),
+    );
+    await user.keyboard('{ArrowRight}{Enter}');
+
+    await waitFor(() =>
+      expect(heading(container)).toHaveTextContent('September'),
+    );
   });
 
   it('keeps the previous month disabled when some dates are unavailable', () => {
