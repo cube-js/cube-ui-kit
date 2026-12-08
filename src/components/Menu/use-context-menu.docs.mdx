@@ -272,7 +272,7 @@ For a row with a `⋮` button and the same menu on a right-click, use `ItemButto
 ### Coordinate Calculation
 
 - **With an event:** its viewport coordinates place an invisible anchor in a fixed host portaled to `body`; `MenuTrigger` does the collision detection and final positioning.
-- **With an element:** the element is `MenuTrigger`'s anchor, so the menu sits against its box with the trigger's `placement` and offset.
+- **With an element:** the element is `MenuTrigger`'s anchor, so the menu sits against its box with `elementPlacement`, else the trigger's `placement`, and the trigger's offset.
 - **With neither:** the anchor goes at the centre of the target's bounding box.
 
 ### Event Handling

@@ -24,11 +24,13 @@ import { generateRandomId } from '../../utils/random';
 
 import { bindMenuKeys } from './context-menu-keys';
 import {
+  clearContextClickWord,
   CONTEXT_MENU_TARGET_ATTRIBUTE,
+  ContextPress,
   declinesLongPress,
-  hasSelectedTextIn,
-  isNativeMenuTarget,
+  keepsBrowserMenu,
   NO_LONG_PRESS,
+  noteContextPress,
 } from './context-menu-target';
 import { MenuTrigger } from './MenuTrigger';
 import { bindTouchContextMenu, isTouchContextMenu } from './touch-context-menu';
@@ -166,7 +168,7 @@ export interface UseContextMenuReturn<
  * @param Component - A React component that represents the menu content (Menu or CommandMenu).
  * @param defaultTriggerProps - Default props to pass to the MenuTrigger.
  * @param defaultMenuProps - Default props to pass to the Menu component.
- * @param options - `getMenuProps`, for a different menu per element inside the target.
+ * @param options - `getMenuProps`, for a different menu per element inside the target; `elementPlacement`, where a menu anchored to an element opens; `longPress: false`, to leave the touch long press to the browser.
  * @returns An object with `targetRef` to attach to the container element, `open` function to open the menu at event coordinates, `close` function to close the menu, and `rendered` JSX element to include in your component tree.
  */
 export function useContextMenu<
@@ -223,11 +225,7 @@ export function useContextMenu<
   // context click on macOS selects the word under the pointer before its
   // `contextmenu` fires, so reading the selection then would find text there
   // on every right-click.
-  const pressRef = useRef<{
-    origin: Element;
-    hadSelection: boolean;
-    isTouch: boolean;
-  } | null>(null);
+  const pressRef = useRef<ContextPress | null>(null);
 
   // Generate a unique ID for this menu instance
   const menuId = useMemo(() => generateRandomId(), []);
@@ -364,12 +362,9 @@ export function useContextMenu<
     if (press?.isTouch && press.origin === origin && declinesLongPress(origin))
       return;
 
-    const hadSelection =
-      press?.origin === origin ? press.hadSelection : hasSelectedTextIn(origin);
-    const props =
-      isNativeMenuTarget(origin, target) || hadSelection
-        ? NO_MENU
-        : menuPropsFor(origin);
+    const props = keepsBrowserMenu(origin, target, press)
+      ? NO_MENU
+      : menuPropsFor(origin);
 
     // The browser's own menu: close ours rather than leave it under that one.
     if (props === NO_MENU) {
@@ -378,11 +373,7 @@ export function useContextMenu<
       return;
     }
 
-    // The word a macOS context click selected is not the user's selection:
-    // left in place, it would hand the next right-click to the browser.
-    if (press && !press.hadSelection && hasSelectedTextIn(origin)) {
-      origin.ownerDocument.getSelection()?.removeAllRanges();
-    }
+    clearContextClickWord(origin, press);
 
     if (isOpen && !options?.getMenuProps) {
       // Move the open menu. No overrides: the defaults are merged in on every
@@ -408,8 +399,7 @@ export function useContextMenu<
     // or a tap that opened nothing leaves a record it must not read.
     pressRef.current = null;
 
-    if (!target || !origin) return null;
-    if (isNativeMenuTarget(origin, target) || hasSelectedTextIn(origin)) {
+    if (!target || !origin || keepsBrowserMenu(origin, target, null)) {
       return null;
     }
 
@@ -453,22 +443,7 @@ export function useContextMenu<
 
     // A secondary press: note the selection before a context click changes it.
     const onPointerDown = (event: NativePointerEvent) => {
-      if (
-        event.button !== 2 &&
-        !event.ctrlKey &&
-        event.pointerType !== 'touch'
-      ) {
-        return;
-      }
-
-      pressRef.current =
-        event.target instanceof Element
-          ? {
-              origin: event.target,
-              hadSelection: hasSelectedTextIn(event.target),
-              isTouch: event.pointerType === 'touch',
-            }
-          : null;
+      pressRef.current = noteContextPress(event);
     };
 
     element.dataset.popoverTrigger = '';

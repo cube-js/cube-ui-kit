@@ -64,6 +64,65 @@ export function isNativeMenuTarget(origin: Element, target: Element): boolean {
 }
 
 /**
+ * What a press that may end in a `contextmenu` found where it landed: a
+ * right-button press, Ctrl+click or a touch.
+ */
+export interface ContextPress {
+  origin: Element;
+  /** Whether `origin` held selected text when the press began. */
+  hadSelection: boolean;
+  isTouch: boolean;
+}
+
+/**
+ * Notes a press on `pointerdown`, or `null` for a press no `contextmenu`
+ * follows. Read then, because a context click on macOS selects the word under
+ * the pointer before its `contextmenu` fires.
+ */
+export function noteContextPress(event: PointerEvent): ContextPress | null {
+  const isTouch = event.pointerType === 'touch';
+
+  if (event.button !== 2 && !event.ctrlKey && !isTouch) return null;
+  if (!(event.target instanceof Element)) return null;
+
+  return {
+    origin: event.target,
+    hadSelection: hasSelectedTextIn(event.target),
+    isTouch,
+  };
+}
+
+/**
+ * Whether a context gesture on `origin`, inside the menu target `target`,
+ * belongs to the browser: `isNativeMenuTarget`, or text the user selected,
+ * as `press` found it when the press began.
+ */
+export function keepsBrowserMenu(
+  origin: Element,
+  target: Element,
+  press: ContextPress | null,
+): boolean {
+  const hadSelection =
+    press?.origin === origin ? press.hadSelection : hasSelectedTextIn(origin);
+
+  return hadSelection || isNativeMenuTarget(origin, target);
+}
+
+/**
+ * Clears the word a macOS context click selected, once a menu opens in place
+ * of the browser's: it is not the user's selection, and left in place it
+ * would hand the next right-click to the browser.
+ */
+export function clearContextClickWord(
+  origin: Element,
+  press: ContextPress | null,
+): void {
+  if (press && !press.hadSelection && hasSelectedTextIn(origin)) {
+    origin.ownerDocument.getSelection()?.removeAllRanges();
+  }
+}
+
+/**
  * Whether `element` holds text the user selected, which the browser copies on
  * its own. `intersectsNode` rather than `containsNode(element, true)`: a
  * selection that lies inside `element` makes it an ancestor of both ends,

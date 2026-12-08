@@ -389,6 +389,50 @@ describe('ItemTable row menu: the browser’s menu and the keyboard', () => {
     expect(rightClick(text)).toBe(false);
   });
 
+  it('leaves the menu keys to the browser on a row with no menu', () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        rowContextMenu="context-only"
+        rowMenu={(row) => (row.id === 'r1' ? null : openRowMenu(row))}
+      />,
+    );
+
+    // Not prevented: the browser's own menu, or a target around the table,
+    // may still take the key.
+    expect(
+      fireEvent.keyDown(screen.getByText('row-1'), { key: 'ContextMenu' }),
+    ).toBe(true);
+    fireEvent.keyUp(screen.getByText('row-1'), { key: 'ContextMenu' });
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('opens the row menu on a macOS context click, and clears the word it selected', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        rowContextMenu="context-only"
+        rowMenu={openRowMenu}
+      />,
+    );
+
+    const text = screen.getByText('row-1');
+
+    fireEvent.pointerDown(text, { button: 2, pointerType: 'mouse' });
+    // macOS selects the word under the pointer before `contextmenu` fires.
+    document.getSelection()!.selectAllChildren(text);
+
+    expect(fireEvent.contextMenu(text, { button: 2 })).toBe(false);
+    expect(document.getSelection()!.isCollapsed).toBe(true);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('menuitem', { name: 'Open row-1' }),
+      ).toBeVisible(),
+    );
+  });
+
   it('opens on the Menu key', async () => {
     renderWithRoot(
       <ItemTable
@@ -399,7 +443,8 @@ describe('ItemTable row menu: the browser’s menu and the keyboard', () => {
       />,
     );
 
-    fireEvent.keyDown(screen.getByText('row-1'), { key: 'ContextMenu' });
+    act(() => (rows()[1] as HTMLElement).focus());
+    await userEvent.keyboard('{ContextMenu}');
 
     await waitFor(() =>
       expect(
@@ -419,7 +464,7 @@ describe('ItemTable row menu: the browser’s menu and the keyboard', () => {
     );
 
     act(() => (rows()[1] as HTMLElement).focus());
-    fireEvent.keyDown(rows()[1], { key: 'F10', shiftKey: true });
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
 
     await waitFor(() =>
       expect(

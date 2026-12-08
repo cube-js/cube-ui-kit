@@ -460,12 +460,45 @@ describe('DataTable', () => {
         expect(selected()).toEqual(['orders@10']);
       });
 
+      it('grows the range on a tap with Shift held, as on a click', () => {
+        renderWithRoot(<DataTable data={ROWS} columns={COLUMNS} />);
+
+        fireEvent.pointerDown(cell(0, 'region'), TOUCH);
+        fireEvent.click(cell(0, 'region'));
+        fireEvent.pointerDown(cell(1, 'orders'), { ...TOUCH, shiftKey: true });
+        fireEvent.click(cell(1, 'orders'), { shiftKey: true });
+
+        expect(selected()).toHaveLength(4);
+      });
+
+      it('keeps selecting on a tap when a cell has an onClick of its own', () => {
+        const onClick = vi.fn();
+
+        renderWithRoot(
+          <DataTable
+            data={ROWS}
+            columns={COLUMNS.map((column) => ({
+              ...column,
+              cellProps: () => ({ onClick }),
+            }))}
+          />,
+        );
+
+        fireEvent.pointerDown(cell(1, 'orders'), TOUCH);
+        fireEvent.click(cell(1, 'orders'));
+
+        expect(selected()).toEqual(['orders@10']);
+        expect(onClick).toHaveBeenCalledTimes(1);
+      });
+
       it('selects nothing when the touch turns into a scroll', () => {
         renderWithRoot(<DataTable data={ROWS} columns={COLUMNS} />);
 
         fireEvent.pointerDown(cell(1, 'orders'), TOUCH);
         // The browser takes the touch for the scroll: no click follows.
         fireEvent.pointerCancel(cell(1, 'orders'), TOUCH);
+        // A click from elsewhere, such as a script's, selects nothing either.
+        fireEvent.click(cell(1, 'orders'));
 
         expect(selected()).toEqual([]);
       });
