@@ -137,6 +137,47 @@ describe('ItemTable column resize', () => {
     await waitFor(() => expect(colWidths()[1]).toBe(300));
   });
 
+  it('narrows a widened column that declares no minWidth', async () => {
+    const columns: CubeItemTableColumn<Row>[] = [
+      { key: 'name', title: 'Name', isRowHeader: true },
+      { key: 'region', title: 'Region' },
+    ];
+
+    renderWithRoot(<ItemTable isResizable data={ROWS} columns={columns} />);
+
+    const before = colWidths()[0];
+
+    pressArrow(resizers()[0], 'ArrowRight');
+    await waitFor(() => expect(colWidths()[0]).toBe(before + 8));
+
+    // The floor used to ratchet up to the resized width.
+    pressArrow(resizers()[0], 'ArrowLeft');
+    await waitFor(() => expect(colWidths()[0]).toBe(before));
+  });
+
+  it('keeps a stored width under the default floor from snapping wider', async () => {
+    const columns: CubeItemTableColumn<Row>[] = [
+      { key: 'name', title: 'Name', isRowHeader: true },
+      { key: 'region', title: 'Region' },
+    ];
+
+    renderWithRoot(
+      <ItemTable
+        isResizable
+        data={ROWS}
+        columns={columns}
+        defaultColumnWidths={{ name: 80 }}
+      />,
+    );
+
+    // Not below where it starts, and not out to the 150px default floor.
+    pressArrow(resizers()[0], 'ArrowLeft');
+    await waitFor(() => expect(colWidths()[0]).toBe(80));
+
+    pressArrow(resizers()[0], 'ArrowRight');
+    await waitFor(() => expect(colWidths()[0]).toBe(88));
+  });
+
   it('jumps to the bounds with Home and End', async () => {
     renderWithRoot(<ItemTable isResizable data={ROWS} columns={COLUMNS} />);
 

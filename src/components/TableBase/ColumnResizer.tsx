@@ -30,9 +30,15 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
   // does not accumulate rounding the way summing per-move widths would.
   const startWidthRef = useRef(0);
   const widthRef = useRef(0);
+  const currentWidth = column.width ?? column.minWidth;
 
-  const clamp = useEvent((width: number) => {
-    const min = column.minWidth;
+  /**
+   * Within the column's bounds. The floor is the lower of `minWidth` and the
+   * width the gesture starts `from`, so a stored width narrower than the
+   * default floor does not snap wider on the first move.
+   */
+  const clamp = useEvent((width: number, from: number) => {
+    const min = Math.min(column.minWidth, from);
     const max = column.maxWidth;
 
     return Math.max(min, max == null ? width : Math.min(width, max));
@@ -40,7 +46,7 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
 
   const { moveProps } = useMove({
     onMoveStart() {
-      startWidthRef.current = column.width ?? column.minWidth;
+      startWidthRef.current = currentWidth;
       widthRef.current = startWidthRef.current;
     },
     onMove(event) {
@@ -48,7 +54,10 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
       // which would be an imperceptible step, so they are scaled to a grid unit.
       const step = event.pointerType === 'keyboard' ? 8 : 1;
 
-      widthRef.current = clamp(widthRef.current + event.deltaX * step);
+      widthRef.current = clamp(
+        widthRef.current + event.deltaX * step,
+        startWidthRef.current,
+      );
       onResize(column.key, widthRef.current);
     },
     onMoveEnd() {
@@ -82,7 +91,9 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
       event.stopPropagation();
       onResize(
         column.key,
-        event.key === 'Home' ? column.minWidth : (column.maxWidth ?? 1000),
+        event.key === 'Home'
+          ? clamp(0, currentWidth)
+          : (column.maxWidth ?? 1000),
       );
       onResizeEnd(column.key);
     },

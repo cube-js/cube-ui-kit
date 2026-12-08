@@ -149,9 +149,11 @@ function toColumnSpec<T>(
   columnWidths: Record<string, number> | undefined,
 ): ColumnSpec<T> {
   const explicit = columnWidths?.[column.key] ?? column.width;
+  // The floor comes from the declaration only. Deriving it from a resized
+  // width made it ratchet: once dragged wider, a column could never be made
+  // narrower again, by a drag or Home.
   const minWidth =
-    column.minWidth ??
-    (explicit != null ? explicit : isStructural ? 0 : DEFAULT_MIN_WIDTH);
+    column.minWidth ?? column.width ?? (isStructural ? 0 : DEFAULT_MIN_WIDTH);
 
   return {
     column,
