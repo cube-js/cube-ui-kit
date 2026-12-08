@@ -226,6 +226,7 @@
     "selectedCount_one": "Đã chọn {{count}}",
     "selectedCount_other": "Đã chọn {{count}}",
     "bulkActions": "Thao tác hàng loạt",
+    "bulkActionsMenu": "Hành động",
     "clearSelection": "Xóa lựa chọn",
     "rowActions": "Thao tác hàng",
     "resizeColumn": "Đổi kích thước cột",

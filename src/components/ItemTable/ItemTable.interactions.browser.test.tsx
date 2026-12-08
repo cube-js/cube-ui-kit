@@ -596,6 +596,9 @@ describe('ItemTable flat virtual focus', () => {
         defaultPageSize={10}
         pageSizeOptions={[10]}
         isRowMoveAnimated={false}
+        // Wider than the browser frame, so the footer keeps its page buttons
+        // rather than the narrow "1 of 2".
+        width="800px"
       />,
     );
     await act(() => row('r0').focus());
