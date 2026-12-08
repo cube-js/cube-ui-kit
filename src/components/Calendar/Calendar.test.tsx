@@ -464,6 +464,32 @@ describe('<RangeCalendar />', () => {
     expect(rangeOf(onChange)).toEqual(['2026-08-01 – 2026-08-10']);
   });
 
+  it('shows the month of a range end after a touch press on it is cancelled', async () => {
+    const { getByRole, container } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultValue={{
+          start: new CalendarDate(2026, 7, 20),
+          end: new CalendarDate(2026, 8, 1),
+        }}
+      />,
+    );
+    const day = getByRole('button', { name: /, Saturday, August 1, 2026$/ });
+    const touch = {
+      pointerType: 'touch',
+      pointerId: 1,
+      button: 0,
+      width: 10,
+      height: 10,
+    };
+
+    // A cancelled press ends with no click at all.
+    fireEvent.pointerDown(day, touch);
+    fireEvent.pointerCancel(day, touch);
+
+    await waitFor(() => expect(heading(container)).toHaveTextContent('August'));
+  });
+
   it('keeps the range when a press on its end is released off the calendar', async () => {
     const onChange = vi.fn();
     const { getByRole } = renderWithRoot(

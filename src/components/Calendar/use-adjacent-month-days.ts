@@ -67,10 +67,10 @@ export function useAdjacentMonthDays<
       clearTimeout(timer);
       timer = setTimeout(endPress);
     };
-    // A press can also end with no click (a touch that scrolls, a pointer
-    // released off the day). And iOS and Android fire no click after a long
-    // press: `usePress` clicks the day itself 80ms after the release, so the
-    // release waits a little longer than that.
+    // A touch press can also end with no click: cancelled (the page scrolls),
+    // or dragged to another day. And iOS and Android fire no click after a
+    // long press: `usePress` clicks the day itself 80ms after the release, so
+    // the release waits a little longer than that.
     let release = () => {
       clearTimeout(timer);
       timer = setTimeout(endPress, 100);
@@ -125,8 +125,9 @@ export function useAdjacentMonthDays<
     // Such a press calls one of these before it focuses the day:
     // `setAnchorDate` when it grabs the range's start or end, `setDragging(true)`
     // when it starts a range (on touch, once held for 200ms). Any other press
-    // on a day focuses it on the click, after reading its date, and a press
-    // elsewhere (the month list) moves focus at once: neither needs the hold.
+    // on a day focuses it on the click, after reading its date (or, read-only,
+    // selects nothing), and a press elsewhere (the month list) moves focus at
+    // once: none of them needs the hold.
     setAnchorDate(date: CalendarDate | null) {
       if (date) {
         holdsFocus.current = true;
