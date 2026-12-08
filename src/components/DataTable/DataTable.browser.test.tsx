@@ -1,6 +1,6 @@
 import { userEvent as realInput } from 'vitest/browser';
 
-import { renderWithRoot, screen, userEvent } from '../../test';
+import { act, renderWithRoot, screen, userEvent } from '../../test';
 import { contrast } from '../../test/contrast';
 import { Menu } from '../Menu';
 
@@ -179,11 +179,31 @@ describe('cell selection', () => {
     );
   };
 
-  /** A real pointer gesture — the one thing synthetic events cannot stand in for. */
-  async function dragFrom(a: HTMLElement, b: HTMLElement) {
-    a.dispatchEvent(new PointerEvent('pointerdown', { ...OPTS, ...at(a) }));
-    moveOver(a, b);
-    window.dispatchEvent(new PointerEvent('pointerup', { ...OPTS, ...at(b) }));
+  /**
+   * A real pointer gesture — the one thing synthetic events cannot stand in for.
+   *
+   * The window listener that ends the drag is attached by an effect of the
+   * press's render, so the press commits before anything follows it, or the
+   * release arrives first and leaves the drag open for any later hover. And
+   * the whole gesture runs in one task, so the real cursor, resting wherever an
+   * earlier spec left it, cannot hover a cell while the button is down.
+   */
+  function dragFrom(
+    a: HTMLElement,
+    b: HTMLElement,
+    init: PointerEventInit = {},
+  ) {
+    act(() => {
+      a.dispatchEvent(
+        new PointerEvent('pointerdown', { ...OPTS, ...at(a), ...init }),
+      );
+    });
+    act(() => {
+      if (b !== a) moveOver(a, b);
+      window.dispatchEvent(
+        new PointerEvent('pointerup', { ...OPTS, ...at(b) }),
+      );
+    });
   }
 
   it('paints the rectangle a drag sweeps out', async () => {
@@ -193,7 +213,7 @@ describe('cell selection', () => {
 
     await vi.waitFor(() => expect(grid()).toBeInTheDocument());
 
-    await dragFrom(cellAt(0, 'region'), cellAt(2, 'orders'));
+    dragFrom(cellAt(0, 'region'), cellAt(2, 'orders'));
 
     // 3 rows × 3 columns (region, channel, orders) — the block, not the path.
     await vi.waitFor(() => expect(selectedCount()).toBe(9));
@@ -220,7 +240,7 @@ describe('cell selection', () => {
     // The total sits OVER the scrolling rows and is last in the row order, so a
     // downward drag brushes it long before the end of the data — which would
     // otherwise take everything in between.
-    await dragFrom(cellAt(0, 'revenue'), total);
+    dragFrom(cellAt(0, 'revenue'), total);
 
     expect(selectedCount()).toBe(1);
   });
@@ -244,22 +264,10 @@ describe('cell selection', () => {
     )!;
     const first = cellAt(0, 'revenue');
 
-    first.dispatchEvent(
-      new PointerEvent('pointerdown', { ...OPTS, ...at(first) }),
-    );
-    window.dispatchEvent(
-      new PointerEvent('pointerup', { ...OPTS, ...at(first) }),
-    );
-    total.dispatchEvent(
-      new PointerEvent('pointerdown', {
-        ...OPTS,
-        ...at(total),
-        shiftKey: true,
-      }),
-    );
-    window.dispatchEvent(
-      new PointerEvent('pointerup', { ...OPTS, ...at(total) }),
-    );
+    // A press and release on one cell each: clicks, as far as the range is
+    // concerned.
+    dragFrom(first, first);
+    dragFrom(total, total, { shiftKey: true });
 
     // 3 data rows + the total: asked for, not passed through.
     await vi.waitFor(() => expect(selectedCount()).toBe(4));
@@ -272,12 +280,14 @@ describe('cell selection', () => {
 
     await vi.waitFor(() => expect(grid()).toBeInTheDocument());
 
-    await dragFrom(cellAt(0, 'region'), cellAt(1, 'region'));
+    dragFrom(cellAt(0, 'region'), cellAt(1, 'region'));
     await vi.waitFor(() => expect(selectedCount()).toBe(2));
 
     // A hover after mouse-up must not grow the range — the gesture is over, and
     // the release can land anywhere, which is why it is watched on the window.
-    moveOver(cellAt(1, 'region'), cellAt(3, 'revenue'));
+    act(() => {
+      moveOver(cellAt(1, 'region'), cellAt(3, 'revenue'));
+    });
 
     expect(selectedCount()).toBe(2);
   });

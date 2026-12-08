@@ -338,32 +338,41 @@ describe('DataTable full-width rows', () => {
     const group = fullWidthCell('apac');
     const to = cellOf('jp', 'm1');
 
-    from.dispatchEvent(
-      new PointerEvent('pointerdown', { ...options, ...at(from) }),
-    );
-    // Through the group row on the way down.
-    for (const [source, target] of [
-      [from, group],
-      [group, to],
-    ]) {
-      source.dispatchEvent(
-        new PointerEvent('pointerout', {
-          ...options,
-          ...at(source),
-          relatedTarget: target,
-        }),
+    // The window listener that ends the drag is attached by an effect of the
+    // press's render, so the press commits before anything follows it, or the
+    // release arrives first and leaves the drag open. And the whole gesture
+    // runs in one task, so the real cursor, resting wherever an earlier spec
+    // left it, cannot hover a cell while the button is down.
+    act(() => {
+      from.dispatchEvent(
+        new PointerEvent('pointerdown', { ...options, ...at(from) }),
       );
-      target.dispatchEvent(
-        new PointerEvent('pointerover', {
-          ...options,
-          ...at(target),
-          relatedTarget: source,
-        }),
+    });
+    act(() => {
+      // Through the group row on the way down.
+      for (const [source, target] of [
+        [from, group],
+        [group, to],
+      ]) {
+        source.dispatchEvent(
+          new PointerEvent('pointerout', {
+            ...options,
+            ...at(source),
+            relatedTarget: target,
+          }),
+        );
+        target.dispatchEvent(
+          new PointerEvent('pointerover', {
+            ...options,
+            ...at(target),
+            relatedTarget: source,
+          }),
+        );
+      }
+      window.dispatchEvent(
+        new PointerEvent('pointerup', { ...options, ...at(to) }),
       );
-    }
-    window.dispatchEvent(
-      new PointerEvent('pointerup', { ...options, ...at(to) }),
-    );
+    });
 
     await vi.waitFor(() =>
       expect(grid().querySelectorAll('[data-cell-selected]')).toHaveLength(4),
