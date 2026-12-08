@@ -50,7 +50,9 @@ export const CALENDAR_CELL_STYLES: Styles = {
   },
   color: {
     '': '#dark',
-    outside: '#dark.30',
+    outside: '#dark-03',
+    // Darker on the hover fill, to keep AA contrast there.
+    'outside & (:hover | rangeHover)': '#dark-02',
     // The cell that contains today — a hint, not a selection.
     'current & !selected': '#primary-text',
     selected: '#white',
