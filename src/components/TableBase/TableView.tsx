@@ -240,6 +240,12 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
    * of cell selection.
    */
   fullWidthRows?: ReadonlySet<number>;
+  /**
+   * Visually merged cells: per column key, the index into `rows` of the first
+   * row of each row's run. A cell whose run started above it continues that
+   * cell; see `mergePosition`.
+   */
+  mergedCellRuns?: ReadonlyMap<string, readonly number[]>;
   getRowKey: (row: T, index: number) => Key;
   layout: CubeTableColumnLayout<T>;
   /** Group path for each leaf column, from the outermost header inward. */
@@ -593,6 +599,25 @@ function sectionCaptionTokens(
   };
 }
 
+/**
+ * Where a cell sits in its merged run: `first` continues below, `middle` both
+ * ways, `last` only above. A run of one is not merged at all.
+ */
+function mergePosition(
+  runStarts: readonly number[] | undefined,
+  rowIndex: number,
+): 'first' | 'middle' | 'last' | undefined {
+  const start = runStarts?.[rowIndex];
+
+  if (start == null) return undefined;
+
+  const continuesBelow = runStarts![rowIndex + 1] === start;
+
+  if (start !== rowIndex) return continuesBelow ? 'middle' : 'last';
+
+  return continuesBelow ? 'first' : undefined;
+}
+
 /** Default text keeps its tooltip tree while the virtual window moves. */
 function TableCellContent<T>({
   column,
@@ -728,6 +753,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     sectionLayout,
     viewportWidth,
     fullWidthRows,
+    mergedCellRuns,
     getRowKey,
     layout,
     columnHeaderPaths,
@@ -1775,12 +1801,19 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       tree: pinnedEdge == null ? treeRowState(rowIndex) : undefined,
     };
 
-    const content = renderCellContent(
-      column,
-      row,
-      rowIndex,
-      ctx,
-      nativeLinkProps,
+    // A merged run is drawn, not spanned: every row keeps its own cell, and
+    // the ones that continue the cell above hide their value and take the
+    // run's band. Pinned rows never merge.
+    const runStarts =
+      pinnedEdge == null ? mergedCellRuns?.get(column.key) : undefined;
+    const merge = mergePosition(runStarts, rowIndex);
+    const isMergeContinuation = merge === 'middle' || merge === 'last';
+
+    const content = isMergeContinuation ? (
+      // Off screen, not gone: a row read on its own still names its group.
+      <VisuallyHidden>{getColumnText(column, row, rowIndex)}</VisuallyHidden>
+    ) : (
+      renderCellContent(column, row, rowIndex, ctx, nativeLinkProps)
     );
 
     const treeEntry = pinnedEdge == null ? tree?.entries[rowIndex] : undefined;
@@ -1826,7 +1859,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         data-link={isLinkedHeader ? '' : undefined}
         data-last-row={isLastRow ? '' : undefined}
         data-pinned={pinnedEdge}
-        data-odd={cellBandFlag(rowIndex, pinnedEdge)}
+        // A merged cell bands with its run's first row, so the run reads as
+        // one cell; a tint keys its band on this flag too.
+        data-odd={cellBandFlag(runStarts?.[rowIndex] ?? rowIndex, pinnedEdge)}
+        data-merge={merge}
         data-tint={tintSlot(
           tints,
           column.key,

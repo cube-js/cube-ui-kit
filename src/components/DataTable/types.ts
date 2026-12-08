@@ -32,6 +32,21 @@ export interface CubeDataTableColumn<T = any> extends CubeTableColumn<T> {
    * apply and can override them.
    */
   dataType?: 'string' | 'number' | 'boolean' | 'date' | 'unknown';
+  /**
+   * Merges this column's cell into the one above it when `true`: the two rows
+   * continue one group. Asked for each body row with the row displayed just
+   * above it, after the table's own sorting, so a run never crosses a page or
+   * a full-width row.
+   *
+   * The merge is drawn, not structural: a continuing cell hides its value
+   * (screen readers still read it), drops the separator above it while the
+   * column divider stays, and takes its run's band. Every row keeps its own
+   * cell, so selection, copy, sorting and search use each row's own value.
+   *
+   * Merging equal values is `(row, previous) => row.region === previous.region`;
+   * a group key keeps two neighbouring groups with the same label apart.
+   */
+  isMergedWithPrevious?: (row: T, previousRow: T) => boolean;
 }
 
 /**
@@ -289,7 +304,8 @@ export interface CubeDataTableProps<T = any>
    *
    * The label stays at the start of the scrollport under horizontal scroll.
    * The row keeps its treegrid semantics and keyboard expand/collapse, holds
-   * no values for cell selection or copy. Pinned rows are never asked.
+   * no values for cell selection or copy, and breaks every merged-cell run.
+   * Pinned rows are never asked.
    */
   isFullWidthRow?: (ctx: CubeTableRowContext<T>) => boolean;
 

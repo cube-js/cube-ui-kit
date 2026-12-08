@@ -194,6 +194,10 @@ export const TableElement = tasty({
     // Vertical rules between columns: on for a grid read down a column, off for
     // a list read across a row. See `TableView`'s `hasColumnDividers`.
     '$column-rule': { '': '0px', 'column-dividers': '1bw' },
+    // The two row bands. `Row` picks one for its `#row-base`, and a merged
+    // cell picks its run's, so the band colours live in one place.
+    '#row-band': '#surface',
+    '#row-band-odd': '#surface-2',
     // Neutral defaults so a cell rendered outside a row still paints sanely.
     '#row-base': '#surface',
     '#row-overlay': '#surface-text',
@@ -833,8 +837,8 @@ export const TableElement = tasty({
        *   3. `dimmed` and `disabled` choose `#row-text`; `dimmed` drives `$dim`.
        * ────────────────────────────────────────────────────────────────── */
       '#row-base': {
-        '': '#surface',
-        '@own(odd)': '#surface-2',
+        '': '#row-band',
+        '@own(odd)': '#row-band-odd',
         // Opaque and distinct, because scrolling rows pass underneath it.
         '@own(pinned)': '#surface-3',
       },
@@ -940,6 +944,22 @@ export const TableElement = tasty({
         // it — the last scrolling row has already dropped its own bottom edge,
         // and a total sitting at the frame's edge needs nothing below.
         '@own(pinned=bottom)': '1bw #border top, $column-divider #border right',
+        // A merged run reads as one cell: no separator inside it, while the
+        // column rule keeps running down its side. Clear rather than dropped,
+        // so the cell keeps its box and its text stays level with the row's.
+        // `merge` is `first` or `middle` only above a row of the same run.
+        '@own(merge=first) | @own(merge=middle)':
+          '1bw #clear bottom, $column-divider #border right',
+      },
+      // A continuing cell of a merged run takes its run's band, so the run
+      // paints as one block. Otherwise the cell leaves `#row-base` to the row:
+      // `false` emits nothing, so the row's own value keeps inheriting. The
+      // band follows `data-odd`, which the renderer sets from the run's first
+      // row; a column tint keys on the same flag.
+      '#row-base': {
+        '': false,
+        '@own(merge=middle) | @own(merge=last)': '#row-band',
+        '(@own(merge=middle) | @own(merge=last)) & @own(odd)': '#row-band-odd',
       },
       // A full-width row's label is sticky, and sticky stops at the nearest
       // clipping ancestor. Its content keeps its own width inside the cell.

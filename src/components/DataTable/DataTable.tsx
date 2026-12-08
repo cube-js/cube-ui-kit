@@ -41,6 +41,8 @@ import { useTableSorts } from '../TableBase/use-table-sorts';
 import { useTableStorage } from '../TableBase/use-table-storage';
 import { useTableTreeState } from '../TableBase/use-table-tree-state';
 
+import { getMergedCellRuns } from './merged-cells';
+
 import type { Key } from '@react-types/shared';
 import type { Styles } from '@tenphi/tasty';
 import type { ForwardedRef, ReactElement } from 'react';
@@ -479,8 +481,8 @@ function DataTable<T = any>(
     ? visibleTreeEntries.map((entry) => entry.key)
     : undefined;
 
-  // Asked once per render, so the rendering and the cell-range skip agree on
-  // which rows span the table.
+  // Asked once per render, so the rendering, the cell-range skip and the
+  // merged runs all agree on which rows span the table.
   const fullWidthRows = useMemo(() => {
     if (!isFullWidthRow) return undefined;
 
@@ -516,6 +518,11 @@ function DataTable<T = any>(
     treeState.expandedKeys,
     resolvedGetRowKey,
   ]);
+
+  const mergedCellRuns = useMemo(
+    () => getMergedCellRuns(orderedColumns, visibleRows, fullWidthRows),
+    [orderedColumns, visibleRows, fullWidthRows],
+  );
 
   const [ownColumnWidths, setOwnColumnWidths] = useState<
     Record<string, number>
@@ -771,6 +778,7 @@ function DataTable<T = any>(
       rowKeys={visibleRowKeys}
       viewportWidth={containerWidth}
       fullWidthRows={fullWidthRows}
+      mergedCellRuns={mergedCellRuns}
       pinnedTopRows={pinnedTopRows}
       pinnedBottomRows={pinnedBottomRows}
       // Continuous across pages: row 101 is row 101, not row 1 of page two.
