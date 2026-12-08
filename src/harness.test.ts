@@ -6,6 +6,7 @@
  * releases, and the `uikit:colors` tool, which builds on Glaze's measuring
  * module.
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,6 +67,33 @@ describe('harness', () => {
 
     for (const file of Object.values<string>(manifest.patch)) {
       expect(existsSync(join(HARNESS, file))).toBe(true);
+    }
+  });
+
+  it('gives every tool a usage, the line its --help prints', () => {
+    // `harnesspm help <tool>` prints the manifest's usage without running the
+    // script, so it must say what the script's own --help says.
+    const { name } = JSON.parse(
+      readFileSync(join(HARNESS, 'plugin.json'), 'utf8'),
+    );
+    const scripts = Object.entries<{
+      file: string;
+      description?: string;
+      usage?: string;
+    }>(manifest.scripts);
+
+    for (const [script, { file, description, usage }] of scripts) {
+      if (description === undefined) continue;
+
+      const help = execFileSync(
+        process.execPath,
+        [join(HARNESS, file), '--help'],
+        { encoding: 'utf8' },
+      );
+
+      expect(help.split('\n')[0]).toBe(
+        `Usage: npx -y @harnesspm/cli run ${name}:${script} ${usage}`,
+      );
     }
   });
 
