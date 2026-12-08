@@ -16,6 +16,7 @@ import { useCalendarState } from 'react-stately';
 
 import { useProviderProps } from '../../providers/Provider';
 
+import { withAdjacentMonthDays } from './adjacent-month-days';
 import { CalendarPanel } from './CalendarPanel';
 import { CalendarCoreProps, CalendarValueProps } from './types';
 
@@ -37,11 +38,13 @@ function Calendar(props: CubeCalendarProps, ref: FocusableRef<HTMLElement>) {
   props = useProviderProps(props);
 
   let { locale } = useLocale();
-  let state = useCalendarState({
-    ...props,
-    locale,
-    createCalendar,
-  });
+  let state = withAdjacentMonthDays(
+    useCalendarState({
+      ...props,
+      locale,
+      createCalendar,
+    }),
+  );
 
   let domRef = useRef(null);
   useImperativeHandle(ref, () => ({

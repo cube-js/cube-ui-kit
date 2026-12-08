@@ -4,6 +4,7 @@ import { renderWithRoot, userEvent, waitFor, within } from '../../test';
 
 import { Calendar } from './Calendar';
 import { PeriodCalendar } from './PeriodCalendar';
+import { RangeCalendar } from './RangeCalendar';
 
 vi.mock('../../hooks/use-warn');
 
@@ -121,6 +122,56 @@ describe('<Calendar />', () => {
     expect(getByRole('heading', { level: 6 })).toHaveTextContent('August 2026');
   });
 
+  it('selects a day of an adjacent month and shows that month', async () => {
+    const onChange = vi.fn();
+    const { getByRole, container } = renderWithRoot(
+      <Calendar
+        aria-label="Date"
+        defaultValue={new CalendarDate(2026, 8, 12)}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(getByRole('button', { name: 'Thursday, July 30, 2026' }));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(String(onChange.mock.calls[0][0])).toBe('2026-07-30');
+
+    await waitFor(() => {
+      expect(
+        within(heading(container)).getByRole('button', { name: 'July' }),
+      ).toBeTruthy();
+    });
+  });
+
+  it('keeps adjacent-month days outside minValue / maxValue disabled', () => {
+    const { getByRole } = renderWithRoot(
+      <Calendar
+        aria-label="Date"
+        defaultValue={new CalendarDate(2026, 8, 12)}
+        minValue={new CalendarDate(2026, 7, 31)}
+        maxValue={new CalendarDate(2026, 9, 1)}
+      />,
+    );
+
+    // React Aria appends "First / Last available date" to the edge days.
+    const day = (date: string) =>
+      getByRole('button', { name: new RegExp(`^${date}`) });
+
+    expect(day('Thursday, July 30, 2026')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(day('Friday, July 31, 2026')).not.toHaveAttribute('aria-disabled');
+    expect(day('Tuesday, September 1, 2026')).not.toHaveAttribute(
+      'aria-disabled',
+    );
+    expect(day('Wednesday, September 2, 2026')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
   it('moves focus across the year boundary with arrow keys', async () => {
     const { getByRole } = renderWithRoot(
       <Calendar
@@ -142,6 +193,59 @@ describe('<Calendar />', () => {
     );
     expect(getByRole('grid', { name: 'Months' })).toBeTruthy();
     expect(getByRole('button', { name: '2027' })).toBeTruthy();
+  });
+});
+
+describe('<RangeCalendar />', () => {
+  const user = userEvent.setup({ delay: null });
+
+  it('ends a range on a day of the next month without paging on hover', async () => {
+    const onChange = vi.fn();
+    const { getByRole, container } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultFocusedValue={new CalendarDate(2026, 8, 12)}
+        onChange={onChange}
+      />,
+    );
+    const month = () =>
+      within(container).getByRole('heading', { level: 6 }).textContent;
+
+    await user.click(
+      getByRole('button', { name: /^Thursday, August 20, 2026/ }),
+    );
+    await user.hover(
+      getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
+    );
+
+    // Hovering highlights a range by moving focus, which would page the grid.
+    expect(month()).toContain('August');
+
+    await user.click(
+      getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
+    );
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const { start, end } = onChange.mock.calls[0][0];
+    expect(`${start} – ${end}`).toBe('2026-08-20 – 2026-09-02');
+  });
+
+  it('keeps the previous month disabled when some dates are unavailable', () => {
+    // React Stately's range selection can't reach before the visible month then.
+    const { getByRole } = renderWithRoot(
+      <RangeCalendar
+        aria-label="Dates"
+        defaultFocusedValue={new CalendarDate(2026, 8, 12)}
+        isDateUnavailable={(date) => date.day === 15}
+      />,
+    );
+
+    expect(
+      getByRole('button', { name: /^Thursday, July 30, 2026/ }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      getByRole('button', { name: /^Wednesday, September 2, 2026/ }),
+    ).not.toHaveAttribute('aria-disabled');
   });
 });
 
