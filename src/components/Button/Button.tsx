@@ -292,12 +292,7 @@ export const DEFAULT_BUTTON_STYLES: Styles = {
   // A button's label is not text to select, as on a native button: a
   // double-click beside it no longer highlights it, and copying a sentence
   // around it leaves the label out. A link keeps its words in that sentence.
-  // The `-webkit-` twin is for Safari before 27.3 and iOS Safari.
   userSelect: {
-    '': 'none',
-    'type=link': false,
-  },
-  '-webkit-user-select': {
     '': 'none',
     'type=link': false,
   },
