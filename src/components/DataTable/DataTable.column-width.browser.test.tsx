@@ -39,6 +39,10 @@ const bodyTexts = (key: string) =>
   );
 const headerLabel = (key: string) =>
   headerCell(key).querySelector<HTMLElement>('[data-element="Label"]')!;
+const resizer = (key: string) =>
+  headerCell(key).querySelector<HTMLElement>('[data-element="Resizer"]')!;
+const nextFrame = () =>
+  new Promise((resolve) => requestAnimationFrame(resolve));
 
 /** Shown in full, and so snugly that one pixel less would cut it. */
 function expectSnug(elements: HTMLElement[]) {
@@ -143,7 +147,7 @@ describe("DataTable width: 'content'", () => {
       expect(grid().textContent).toContain('The longest name'),
     );
     // A frame for anything that would react to the new rows.
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await nextFrame();
     expect(columnWidth('name')).toBe(initial);
 
     // New data is measured again, from the rows rendered then.
@@ -223,42 +227,105 @@ describe("DataTable width: 'content'", () => {
   });
 });
 
-describe('DataTable resize handle double-click', () => {
-  it('fits the column and reports it as a resize', async () => {
+describe('DataTable resize handle fit', () => {
+  function renderFitTable(minWidth?: number) {
     const onColumnResize = vi.fn();
 
     renderWithRoot(
       <DataTable
         isResizable
-        data={rows(3, (i) => (i === 1 ? 'A rather long name' : 'Bo'))}
+        data={rows(3, (i) => (i === 1 ? 'Bob Smith' : 'Bo'))}
         width="900px"
         paginationMode="off"
         defaultColumnWidths={{ name: 400 }}
         columns={[
-          { key: 'name', title: 'Name', minWidth: 40 },
+          { key: 'name', title: 'Name', minWidth },
           { key: 'note', title: 'Note' },
         ]}
         onColumnResize={onColumnResize}
       />,
     );
 
+    return onColumnResize;
+  }
+
+  it('fits the column on a double-click and reports it as a resize', async () => {
+    const onColumnResize = renderFitTable();
+
     await vi.waitFor(() => expect(columnWidth('name')).toBe(400));
+    await realInput.dblClick(resizer('name'));
 
-    const resizer = headerCell('name').querySelector<HTMLElement>(
-      '[data-element="Resizer"]',
-    )!;
+    // Narrower than the resized 400, and than the 150px a drag stops at: a fit
+    // goes down to the content.
+    await vi.waitFor(() => expect(columnWidth('name')).toBeLessThan(150));
+    expectSnug(bodyTexts('name'));
 
-    await realInput.dblClick(resizer);
-
-    // Narrower than the resized 400: the floor no longer ratchets up to it.
-    await vi.waitFor(() => expectSnug(bodyTexts('name')));
     const fitted = columnWidth('name');
 
-    expect(fitted).toBeLessThan(400);
     expect(onColumnResize).toHaveBeenLastCalledWith(
       'name',
       fitted,
       expect.objectContaining({ name: fitted }),
     );
+  });
+
+  it('fits the column on Enter', async () => {
+    const onColumnResize = renderFitTable();
+
+    await vi.waitFor(() => expect(columnWidth('name')).toBe(400));
+    resizer('name').focus();
+    await realInput.keyboard('{Enter}');
+
+    await vi.waitFor(() => expect(columnWidth('name')).toBeLessThan(150));
+    expectSnug(bodyTexts('name'));
+    expect(onColumnResize).toHaveBeenLastCalledWith(
+      'name',
+      columnWidth('name'),
+      expect.anything(),
+    );
+  });
+
+  it('stops a fit at a declared minWidth', async () => {
+    renderFitTable(160);
+
+    await vi.waitFor(() => expect(columnWidth('name')).toBe(400));
+    await realInput.dblClick(resizer('name'));
+
+    await vi.waitFor(() => expect(columnWidth('name')).toBe(160));
+  });
+
+  it("stops Home on a width: 'content' column at its content, never 0", async () => {
+    const onColumnResize = vi.fn();
+
+    renderWithRoot(
+      <DataTable
+        isResizable
+        data={rows(3, () => 'Ann')}
+        width="900px"
+        paginationMode="off"
+        columns={[
+          { key: 'name', title: 'Name', width: 'content' },
+          { key: 'note', title: 'Note' },
+        ]}
+        onColumnResize={onColumnResize}
+      />,
+    );
+
+    await vi.waitFor(() => expectSnug(bodyTexts('name')));
+
+    const fitted = columnWidth('name');
+
+    expect(fitted).toBeLessThan(150);
+    resizer('name').focus();
+    await realInput.keyboard('{Home}');
+
+    await vi.waitFor(() =>
+      expect(onColumnResize).toHaveBeenLastCalledWith(
+        'name',
+        fitted,
+        expect.anything(),
+      ),
+    );
+    expect(columnWidth('name')).toBe(fitted);
   });
 });

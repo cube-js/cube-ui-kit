@@ -284,8 +284,11 @@ export interface CubeTableColumn<T = any> {
   /** Weight for the leftover space. @default 1 when `width` is unset */
   flex?: number;
   /**
-   * @default 150 — the declared `width` for a px column, and 0 for a
-   * `'content'` one
+   * Where a resize drag stops. A fit to content (double-click or Enter on the
+   * handle) also stops here when declared, and otherwise narrows to the
+   * content.
+   * @default 150 — the declared `width` for a px column, and the content
+   * width for a `'content'` one when that is narrower
    */
   minWidth?: number;
   maxWidth?: number;
@@ -388,6 +391,11 @@ export interface CubeResolvedColumn<T = any>
   /** Resolved pixel width, or `null` while the container is unmeasured. */
   width: number | null;
   minWidth: number;
+  /**
+   * Where a fit to content stops: the declared `minWidth`, else 0. A fit
+   * narrows to the content; a drag stops at `minWidth`.
+   */
+  fitMinWidth: number;
   maxWidth: number | null;
   flex: number | null;
   align: CubeTableAlign;

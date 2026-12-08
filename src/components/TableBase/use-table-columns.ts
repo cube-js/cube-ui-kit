@@ -165,17 +165,22 @@ function toColumnSpec<T>(
   columnWidths: Record<string, number> | undefined,
   contentWidths: Record<string, number> | undefined,
 ): ColumnSpec<T> {
-  const isContent = isContentWidthColumn(column);
   const declared = typeof column.width === 'number' ? column.width : null;
+  const measured = isContentWidthColumn(column)
+    ? contentWidths?.[column.key]
+    : undefined;
   // The floor comes from the declaration only. Deriving it from a resized
   // width made it ratchet: once dragged wider, a column could never be made
-  // narrower again, by a drag, Home or a fit.
+  // narrower again, by a drag, Home or a fit. A content column's floor is its
+  // content width when that is under the default, so it is never padded out
+  // and never dragged to nothing; unmeasured, it is a flex column's.
   const minWidth =
     column.minWidth ??
     declared ??
-    (isStructural || isContent ? 0 : DEFAULT_MIN_WIDTH);
+    (isStructural
+      ? 0
+      : Math.min(DEFAULT_MIN_WIDTH, measured ?? DEFAULT_MIN_WIDTH));
   const maxWidth = column.maxWidth ?? null;
-  const measured = isContent ? contentWidths?.[column.key] : undefined;
   const explicit =
     columnWidths?.[column.key] ??
     declared ??
@@ -343,6 +348,7 @@ function resolveColumnLayout<T>({
     ariaColIndex: index + 1,
     width: resolved.get(spec.column.key) ?? null,
     minWidth: spec.minWidth,
+    fitMinWidth: spec.column.minWidth ?? 0,
     maxWidth: spec.maxWidth,
     flex: spec.flex,
     align: spec.column.align ?? 'start',

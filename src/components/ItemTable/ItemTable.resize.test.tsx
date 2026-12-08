@@ -178,6 +178,28 @@ describe('ItemTable column resize', () => {
     await waitFor(() => expect(colWidths()[0]).toBe(88));
   });
 
+  it('reads out the floor a gesture from the stored width has', () => {
+    const columns: CubeItemTableColumn<Row>[] = [
+      { key: 'name', title: 'Name', isRowHeader: true },
+      { key: 'region', title: 'Region' },
+    ];
+
+    renderWithRoot(
+      <ItemTable
+        isResizable
+        data={ROWS}
+        columns={columns}
+        defaultColumnWidths={{ name: 80 }}
+      />,
+    );
+
+    // Not the 150px default floor, which no gesture from 80 would reach.
+    expect(resizers()[0]).toHaveAttribute('aria-valuenow', '80');
+    expect(resizers()[0]).toHaveAttribute('aria-valuemin', '80');
+    // A column at or above its floor still reads its declared one.
+    expect(resizers()[1]).toHaveAttribute('aria-valuemin', '150');
+  });
+
   it('jumps to the bounds with Home and End', async () => {
     renderWithRoot(<ItemTable isResizable data={ROWS} columns={COLUMNS} />);
 

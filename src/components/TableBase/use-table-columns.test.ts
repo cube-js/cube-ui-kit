@@ -31,7 +31,16 @@ describe('useTableColumns', () => {
       expect(widthOf(layout, 'name')).toBe(400);
       expect(widthOf(layout, 'count')).toBe(400);
       expect(layout.columns[1].isContentWidth).toBe(true);
-      expect(layout.columns[1].minWidth).toBe(0);
+      expect(layout.columns[1].minWidth).toBe(150);
+    });
+
+    it('keeps the flex floor until measured when the table overflows', () => {
+      // While the skeleton shows, an overflowing table gives every column its
+      // floor. A 0 floor would hide the column, header included.
+      const layout = resolve({ columns, containerWidth: 200 });
+
+      expect(layout.isOverflowing).toBe(true);
+      expect(widthOf(layout, 'count')).toBe(150);
     });
 
     it('takes its measured width and leaves the rest to the flex columns', () => {
@@ -39,6 +48,40 @@ describe('useTableColumns', () => {
 
       expect(widthOf(layout, 'count')).toBe(64);
       expect(widthOf(layout, 'name')).toBe(736);
+    });
+
+    it('takes its content width as its floor, up to the default 150', () => {
+      const narrow = resolve({ columns, contentWidths: { count: 64 } });
+      const wide = resolve({ columns, contentWidths: { count: 400 } });
+
+      // Never padded out, and never dragged to nothing.
+      expect(narrow.columns[1].minWidth).toBe(64);
+      expect(wide.columns[1].minWidth).toBe(150);
+      expect(widthOf(wide, 'count')).toBe(400);
+    });
+
+    it('lets a fit go below the drag floor, down to a declared minWidth', () => {
+      const layout = resolve({
+        columns: [
+          { key: 'name' },
+          { key: 'count', width: 'content' },
+          { key: 'note', minWidth: 60 },
+        ],
+      });
+
+      expect(layout.columns.map((c) => c.fitMinWidth)).toEqual([0, 0, 60]);
+      expect(layout.columns.map((c) => c.minWidth)).toEqual([150, 150, 60]);
+    });
+
+    it('keeps a measured width narrower than 150 when the table overflows', () => {
+      const layout = resolve({
+        columns,
+        containerWidth: 200,
+        contentWidths: { count: 64 },
+      });
+
+      expect(layout.isOverflowing).toBe(true);
+      expect(widthOf(layout, 'count')).toBe(64);
     });
 
     it('keeps the measured width within minWidth and maxWidth', () => {

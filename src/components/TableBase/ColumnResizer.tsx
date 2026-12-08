@@ -23,8 +23,8 @@ export interface ColumnResizerProps<T> {
  * `useMove` rather than raw pointer events: it normalises pointer, touch and
  * **keyboard** into one stream, so arrow keys resize without any extra work —
  * an affordance ag-grid never gave Cloud. The same hook drives `ResizablePanel`,
- * so the interaction model matches. A double-click fits the column to its
- * content.
+ * so the interaction model matches. A double-click, or Enter, fits the column
+ * to its content.
  */
 export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
   const { column, label, onResize, onResizeEnd } = props;
@@ -34,6 +34,9 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
   const startWidthRef = useRef(0);
   const widthRef = useRef(0);
   const currentWidth = column.width ?? column.minWidth;
+  // What Home reaches and assistive tech reads as the minimum: the same floor a
+  // gesture starting here has.
+  const floor = Math.min(column.minWidth, currentWidth);
 
   /**
    * Within the column's bounds. The floor is the lower of `minWidth` and the
@@ -46,6 +49,26 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
 
     return Math.max(min, max == null ? width : Math.min(width, max));
   });
+
+  /**
+   * Fits the column to its header and its widest mounted cell, through the
+   * same path as a drag, so `onColumnResize` reports and stores it. Unlike a
+   * drag, it narrows past the default floor, down to a declared `minWidth`.
+   */
+  function fit(handle: Element) {
+    const table = handle.closest('table');
+    const width = table ? measureColumnContent(table, column.key) : null;
+
+    if (width == null) return;
+    onResize(
+      column.key,
+      Math.min(
+        Math.max(width, column.fitMinWidth),
+        column.maxWidth ?? Number.POSITIVE_INFINITY,
+      ),
+    );
+    onResizeEnd(column.key);
+  }
 
   const { moveProps } = useMove({
     onMoveStart() {
@@ -77,41 +100,42 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
     onClick(event: { stopPropagation: () => void }) {
       event.stopPropagation();
     },
-    // Fits the column to its header and its widest mounted cell, through the
-    // same path as a drag, so `onColumnResize` reports and stores it.
     onDoubleClick(event: {
       currentTarget: Element;
       stopPropagation: () => void;
     }) {
       event.stopPropagation();
-
-      const table = event.currentTarget.closest('table');
-      const width = table ? measureColumnContent(table, column.key) : null;
-
-      if (width == null) return;
-      onResize(column.key, clamp(width, currentWidth));
-      onResizeEnd(column.key);
+      fit(event.currentTarget);
     },
     onKeyDown(event: {
       key: string;
+      currentTarget: Element;
       preventDefault: () => void;
       stopPropagation: () => void;
     }) {
-      // `useMove` claims the arrows. Home/End are ours, and they are the
-      // fastest way to reach the extremes.
-      if (event.key !== 'Home' && event.key !== 'End') {
-        event.stopPropagation();
+      event.stopPropagation();
 
+      // `useMove` claims the arrows. Home and End are ours, the fastest way to
+      // reach the extremes, and Enter fits as a double-click does.
+      if (
+        event.key !== 'Home' &&
+        event.key !== 'End' &&
+        event.key !== 'Enter'
+      ) {
         return;
       }
 
       event.preventDefault();
-      event.stopPropagation();
+
+      if (event.key === 'Enter') {
+        fit(event.currentTarget);
+
+        return;
+      }
+
       onResize(
         column.key,
-        event.key === 'Home'
-          ? clamp(0, currentWidth)
-          : (column.maxWidth ?? 1000),
+        event.key === 'Home' ? floor : (column.maxWidth ?? 1000),
       );
       onResizeEnd(column.key);
     },
@@ -128,7 +152,7 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
       aria-label={label}
       aria-orientation="vertical"
       aria-valuenow={column.width ?? undefined}
-      aria-valuemin={column.minWidth}
+      aria-valuemin={floor}
       aria-valuemax={column.maxWidth ?? undefined}
     >
       <div data-element="ResizerLine" />
