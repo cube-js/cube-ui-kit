@@ -286,11 +286,10 @@ export interface CubeTableColumn<T = any> {
   /** Weight for the leftover space. @default 1 when `width` is unset */
   flex?: number;
   /**
-   * Where a resize drag stops. A fit to content (double-click or Enter on the
-   * handle) also stops here when declared, and otherwise narrows to the
-   * content.
-   * @default 150 — the declared `width` for a px column, and the content
-   * width for a `'content'` one when that is narrower
+   * Auto layout never shrinks the column below this. A drag, the arrow keys,
+   * Home or a fit (double-click or Enter on the handle) go down to a declared
+   * `minWidth`, else 40px.
+   * @default 150 for auto layout, or the declared px `width`
    */
   minWidth?: number;
   maxWidth?: number;
@@ -392,12 +391,13 @@ export interface CubeResolvedColumn<T = any>
   ariaColIndex: number;
   /** Resolved pixel width, or `null` while the container is unmeasured. */
   width: number | null;
+  /** The auto-layout floor: the declared `minWidth`, `width`, or 150. */
   minWidth: number;
   /**
-   * Where a fit to content stops: the declared `minWidth`, else 0. A fit
-   * narrows to the content; a drag stops at `minWidth`.
+   * Where every resize gesture stops, the fit included: the declared
+   * `minWidth`, else 40px. Never derived from the current width.
    */
-  fitMinWidth: number;
+  resizeMinWidth: number;
   maxWidth: number | null;
   flex: number | null;
   align: CubeTableAlign;

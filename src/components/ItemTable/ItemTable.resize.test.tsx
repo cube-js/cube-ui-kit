@@ -155,49 +155,83 @@ describe('ItemTable column resize', () => {
     await waitFor(() => expect(colWidths()[0]).toBe(before));
   });
 
-  it('keeps a stored width under the default floor from snapping wider', async () => {
+  describe('without a declared minWidth', () => {
     const columns: CubeItemTableColumn<Row>[] = [
       { key: 'name', title: 'Name', isRowHeader: true },
       { key: 'region', title: 'Region' },
     ];
 
-    renderWithRoot(
-      <ItemTable
-        isResizable
-        data={ROWS}
-        columns={columns}
-        defaultColumnWidths={{ name: 80 }}
-      />,
-    );
+    it('keeps a stored width under 150 from snapping wider', async () => {
+      renderWithRoot(
+        <ItemTable
+          isResizable
+          data={ROWS}
+          columns={columns}
+          defaultColumnWidths={{ name: 80 }}
+        />,
+      );
 
-    // Not below where it starts, and not out to the 150px default floor.
-    pressArrow(resizers()[0], 'ArrowLeft');
-    await waitFor(() => expect(colWidths()[0]).toBe(80));
+      pressArrow(resizers()[0], 'ArrowRight');
+      await waitFor(() => expect(colWidths()[0]).toBe(88));
+    });
 
-    pressArrow(resizers()[0], 'ArrowRight');
-    await waitFor(() => expect(colWidths()[0]).toBe(88));
-  });
+    it('narrows a stored width under 150 down to the 40px floor', async () => {
+      renderWithRoot(
+        <ItemTable
+          isResizable
+          data={ROWS}
+          columns={columns}
+          defaultColumnWidths={{ name: 80 }}
+        />,
+      );
 
-  it('reads out the floor a gesture from the stored width has', () => {
-    const columns: CubeItemTableColumn<Row>[] = [
-      { key: 'name', title: 'Name', isRowHeader: true },
-      { key: 'region', title: 'Region' },
-    ];
+      pressArrow(resizers()[0], 'ArrowLeft');
+      await waitFor(() => expect(colWidths()[0]).toBe(72));
 
-    renderWithRoot(
-      <ItemTable
-        isResizable
-        data={ROWS}
-        columns={columns}
-        defaultColumnWidths={{ name: 80 }}
-      />,
-    );
+      for (let i = 0; i < 10; i++) pressArrow(resizers()[0], 'ArrowLeft');
+      await waitFor(() => expect(colWidths()[0]).toBe(40));
+    });
 
-    // Not the 150px default floor, which no gesture from 80 would reach.
-    expect(resizers()[0]).toHaveAttribute('aria-valuenow', '80');
-    expect(resizers()[0]).toHaveAttribute('aria-valuemin', '80');
-    // A column at or above its floor still reads its declared one.
-    expect(resizers()[1]).toHaveAttribute('aria-valuemin', '150');
+    it('narrows again after widening from under 150', async () => {
+      // As after a fit to 64px: each press is its own gesture, and the floor
+      // used to follow the width each one started from.
+      renderWithRoot(
+        <ItemTable
+          isResizable
+          data={ROWS}
+          columns={columns}
+          defaultColumnWidths={{ name: 64 }}
+        />,
+      );
+
+      pressArrow(resizers()[0], 'ArrowRight');
+      await waitFor(() => expect(colWidths()[0]).toBe(72));
+
+      pressArrow(resizers()[0], 'ArrowLeft');
+      await waitFor(() => expect(colWidths()[0]).toBe(64));
+
+      pressArrow(resizers()[0], 'ArrowLeft');
+      await waitFor(() => expect(colWidths()[0]).toBe(56));
+    });
+
+    it('goes to the floor with Home, and reads it out as the minimum', async () => {
+      renderWithRoot(
+        <ItemTable
+          isResizable
+          data={ROWS}
+          columns={columns}
+          defaultColumnWidths={{ name: 88 }}
+        />,
+      );
+
+      expect(resizers()[0]).toHaveAttribute('aria-valuenow', '88');
+      expect(resizers()[0]).toHaveAttribute('aria-valuemin', '40');
+      expect(resizers()[1]).toHaveAttribute('aria-valuemin', '40');
+
+      fireEvent.keyDown(resizers()[0], { key: 'Home' });
+      await waitFor(() => expect(colWidths()[0]).toBe(40));
+      expect(resizers()[0]).toHaveAttribute('aria-valuemin', '40');
+    });
   });
 
   it('jumps to the bounds with Home and End', async () => {

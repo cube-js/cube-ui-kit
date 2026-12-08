@@ -50,27 +50,12 @@ describe('useTableColumns', () => {
       expect(widthOf(layout, 'name')).toBe(736);
     });
 
-    it('takes its content width as its floor, up to the default 150', () => {
-      const narrow = resolve({ columns, contentWidths: { count: 64 } });
-      const wide = resolve({ columns, contentWidths: { count: 400 } });
+    it('keeps a narrow measured width without padding it out to 150', () => {
+      const layout = resolve({ columns, contentWidths: { count: 64 } });
 
-      // Never padded out, and never dragged to nothing.
-      expect(narrow.columns[1].minWidth).toBe(64);
-      expect(wide.columns[1].minWidth).toBe(150);
-      expect(widthOf(wide, 'count')).toBe(400);
-    });
-
-    it('lets a fit go below the drag floor, down to a declared minWidth', () => {
-      const layout = resolve({
-        columns: [
-          { key: 'name' },
-          { key: 'count', width: 'content' },
-          { key: 'note', minWidth: 60 },
-        ],
-      });
-
-      expect(layout.columns.map((c) => c.fitMinWidth)).toEqual([0, 0, 60]);
-      expect(layout.columns.map((c) => c.minWidth)).toEqual([150, 150, 60]);
+      expect(widthOf(layout, 'count')).toBe(64);
+      // A gesture goes down to the resize floor, as for any column.
+      expect(layout.columns[1].resizeMinWidth).toBe(40);
     });
 
     it('keeps a measured width narrower than 150 when the table overflows', () => {
@@ -115,8 +100,8 @@ describe('useTableColumns', () => {
     });
   });
 
-  describe('the resize floor', () => {
-    it('comes from the declaration, not from a resized width', () => {
+  describe('the floors', () => {
+    it('come from the declaration, not from a resized width', () => {
       const layout = resolve({
         columns: [{ key: 'a' }, { key: 'b', width: 200 }, { key: 'c' }],
         columnWidths: { a: 400, b: 320 },
@@ -125,6 +110,7 @@ describe('useTableColumns', () => {
       // Before, each floor was the resized width, so a column dragged wider
       // could never be narrowed again.
       expect(layout.columns.map((c) => c.minWidth)).toEqual([150, 200, 150]);
+      expect(layout.columns.map((c) => c.resizeMinWidth)).toEqual([40, 40, 40]);
       expect(widthOf(layout, 'a')).toBe(400);
       expect(widthOf(layout, 'b')).toBe(320);
     });
@@ -136,6 +122,7 @@ describe('useTableColumns', () => {
       });
 
       expect(layout.columns[0].minWidth).toBe(60);
+      expect(layout.columns[0].resizeMinWidth).toBe(60);
     });
   });
 });

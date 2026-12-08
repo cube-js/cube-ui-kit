@@ -255,8 +255,8 @@ describe('DataTable resize handle fit', () => {
     await vi.waitFor(() => expect(columnWidth('name')).toBe(400));
     await realInput.dblClick(resizer('name'));
 
-    // Narrower than the resized 400, and than the 150px a drag stops at: a fit
-    // goes down to the content.
+    // Narrower than the resized 400, and than the 150px auto layout keeps: a
+    // fit goes down to the content.
     await vi.waitFor(() => expect(columnWidth('name')).toBeLessThan(150));
     expectSnug(bodyTexts('name'));
 
@@ -285,16 +285,40 @@ describe('DataTable resize handle fit', () => {
     );
   });
 
-  it('stops a fit at a declared minWidth', async () => {
-    renderFitTable(160);
+  it('narrows a fitted column again after widening it', async () => {
+    renderFitTable();
 
     await vi.waitFor(() => expect(columnWidth('name')).toBe(400));
     await realInput.dblClick(resizer('name'));
+    await vi.waitFor(() => expect(columnWidth('name')).toBeLessThan(150));
 
-    await vi.waitFor(() => expect(columnWidth('name')).toBe(160));
+    const fitted = columnWidth('name');
+
+    // Each press is its own gesture; the floor used to follow where it began.
+    resizer('name').focus();
+    await realInput.keyboard('{ArrowRight}');
+    await vi.waitFor(() => expect(columnWidth('name')).toBe(fitted + 8));
+    await realInput.keyboard('{ArrowLeft}{ArrowLeft}');
+    await vi.waitFor(() => expect(columnWidth('name')).toBe(fitted - 8));
   });
 
-  it("stops Home on a width: 'content' column at its content, never 0", async () => {
+  it('stops every gesture, the fit included, at a declared minWidth', async () => {
+    renderFitTable(160);
+
+    await vi.waitFor(() => expect(columnWidth('name')).toBe(400));
+    expect(resizer('name')).toHaveAttribute('aria-valuemin', '160');
+
+    await realInput.dblClick(resizer('name'));
+    await vi.waitFor(() => expect(columnWidth('name')).toBe(160));
+
+    resizer('name').focus();
+    await realInput.keyboard('{ArrowLeft}');
+    await realInput.keyboard('{Home}');
+    await nextFrame();
+    expect(columnWidth('name')).toBe(160);
+  });
+
+  it("takes Home on a width: 'content' column to the 40px floor, never 0", async () => {
     const onColumnResize = vi.fn();
 
     renderWithRoot(
@@ -312,21 +336,19 @@ describe('DataTable resize handle fit', () => {
     );
 
     await vi.waitFor(() => expectSnug(bodyTexts('name')));
+    expect(resizer('name')).toHaveAttribute('aria-valuemin', '40');
 
-    const fitted = columnWidth('name');
-
-    expect(fitted).toBeLessThan(150);
     resizer('name').focus();
     await realInput.keyboard('{Home}');
 
     await vi.waitFor(() =>
       expect(onColumnResize).toHaveBeenLastCalledWith(
         'name',
-        fitted,
+        40,
         expect.anything(),
       ),
     );
-    expect(columnWidth('name')).toBe(fitted);
+    expect(columnWidth('name')).toBe(40);
   });
 });
 

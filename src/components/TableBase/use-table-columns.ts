@@ -6,8 +6,17 @@ import type {
   CubeTableColumnLayout,
 } from './types';
 
-/** @default when a column declares neither `width` nor `minWidth`. */
+/**
+ * How narrow auto layout makes a column that declares neither `width` nor
+ * `minWidth`, when the table overflows.
+ */
 export const DEFAULT_MIN_WIDTH = 150;
+
+/**
+ * Where a drag, the arrow keys, Home and a fit stop unless the column declares
+ * `minWidth`: the header's two 16px paddings and its 8px handle.
+ */
+export const RESIZE_MIN_WIDTH = 40;
 
 /** `true` for a column that is as wide as its content. */
 function isContentWidthColumn<T>(column: CubeTableColumn<T>): boolean {
@@ -140,6 +149,7 @@ interface ColumnSpec<T> {
   isStructural: boolean;
   fixed: number | null;
   minWidth: number;
+  resizeMinWidth: number;
   maxWidth: number | null;
   flex: number | null;
 }
@@ -169,28 +179,25 @@ function toColumnSpec<T>(
   const measured = isContentWidthColumn(column)
     ? contentWidths?.[column.key]
     : undefined;
-  // The floor comes from the declaration only. Deriving it from a resized
-  // width made it ratchet: once dragged wider, a column could never be made
-  // narrower again, by a drag, Home or a fit. A content column's floor is its
-  // content width when that is under the default, so it is never padded out
-  // and never dragged to nothing; unmeasured, it is a flex column's.
+  // Two floors, neither derived from a current width, which made them ratchet.
+  // Auto layout keeps a column without an explicit width at `minWidth`, so an
+  // unmeasured content column does not collapse; a gesture, and a measured
+  // content column, whose width is explicit, go down to `resizeMinWidth`.
   const minWidth =
-    column.minWidth ??
-    declared ??
-    (isStructural
-      ? 0
-      : Math.min(DEFAULT_MIN_WIDTH, measured ?? DEFAULT_MIN_WIDTH));
+    column.minWidth ?? declared ?? (isStructural ? 0 : DEFAULT_MIN_WIDTH);
+  const resizeMinWidth = column.minWidth ?? RESIZE_MIN_WIDTH;
   const maxWidth = column.maxWidth ?? null;
   const explicit =
     columnWidths?.[column.key] ??
     declared ??
-    (measured != null ? clamp(measured, minWidth, maxWidth) : null);
+    (measured != null ? clamp(measured, resizeMinWidth, maxWidth) : null);
 
   return {
     column,
     isStructural,
     fixed: explicit,
     minWidth,
+    resizeMinWidth,
     maxWidth,
     flex: explicit != null ? null : (column.flex ?? 1),
   };
@@ -348,7 +355,7 @@ function resolveColumnLayout<T>({
     ariaColIndex: index + 1,
     width: resolved.get(spec.column.key) ?? null,
     minWidth: spec.minWidth,
-    fitMinWidth: spec.column.minWidth ?? 0,
+    resizeMinWidth: spec.resizeMinWidth,
     maxWidth: spec.maxWidth,
     flex: spec.flex,
     align: spec.column.align ?? 'start',

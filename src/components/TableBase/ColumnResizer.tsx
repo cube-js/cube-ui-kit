@@ -29,61 +29,44 @@ export interface ColumnResizerProps<T> {
 export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
   const { column, label, onResize, onResizeEnd } = props;
 
-  // The width the drag started from. Deltas are relative to it, so a slow drag
-  // does not accumulate rounding the way summing per-move widths would.
-  const startWidthRef = useRef(0);
+  // The width so far in the gesture.
   const widthRef = useRef(0);
   const currentWidth = column.width ?? column.minWidth;
-  // What Home reaches and assistive tech reads as the minimum: the same floor a
-  // gesture starting here has.
-  const floor = Math.min(column.minWidth, currentWidth);
 
   /**
-   * Within the column's bounds. The floor is the lower of `minWidth` and the
-   * width the gesture starts `from`, so a stored width narrower than the
-   * default floor does not snap wider on the first move.
+   * Within the column's bounds: `resizeMinWidth`, the same for every gesture
+   * whatever width it starts from, and `maxWidth`.
    */
-  const clamp = useEvent((width: number, from: number) => {
-    const min = Math.min(column.minWidth, from);
-    const max = column.maxWidth;
-
-    return Math.max(min, max == null ? width : Math.min(width, max));
-  });
+  const clamp = useEvent((width: number) =>
+    Math.min(
+      Math.max(width, column.resizeMinWidth),
+      column.maxWidth ?? Number.POSITIVE_INFINITY,
+    ),
+  );
 
   /**
    * Fits the column to its header and its widest mounted cell, through the
-   * same path as a drag, so `onColumnResize` reports and stores it. Unlike a
-   * drag, it narrows past the default floor, down to a declared `minWidth`.
+   * same path as a drag, so `onColumnResize` reports and stores it.
    */
   function fit(handle: Element) {
     const table = handle.closest('table');
     const width = table ? measureColumnContent(table, column.key) : null;
 
     if (width == null) return;
-    onResize(
-      column.key,
-      Math.min(
-        Math.max(width, column.fitMinWidth),
-        column.maxWidth ?? Number.POSITIVE_INFINITY,
-      ),
-    );
+    onResize(column.key, clamp(width));
     onResizeEnd(column.key);
   }
 
   const { moveProps } = useMove({
     onMoveStart() {
-      startWidthRef.current = currentWidth;
-      widthRef.current = startWidthRef.current;
+      widthRef.current = currentWidth;
     },
     onMove(event) {
       // `pointer` moves carry deltas in px; keyboard moves carry ±1 per press,
       // which would be an imperceptible step, so they are scaled to a grid unit.
       const step = event.pointerType === 'keyboard' ? 8 : 1;
 
-      widthRef.current = clamp(
-        widthRef.current + event.deltaX * step,
-        startWidthRef.current,
-      );
+      widthRef.current = clamp(widthRef.current + event.deltaX * step);
       onResize(column.key, widthRef.current);
     },
     onMoveEnd() {
@@ -135,7 +118,9 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
 
       onResize(
         column.key,
-        event.key === 'Home' ? floor : (column.maxWidth ?? 1000),
+        event.key === 'Home'
+          ? column.resizeMinWidth
+          : (column.maxWidth ?? 1000),
       );
       onResizeEnd(column.key);
     },
@@ -152,7 +137,7 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
       aria-label={label}
       aria-orientation="vertical"
       aria-valuenow={column.width ?? undefined}
-      aria-valuemin={floor}
+      aria-valuemin={column.resizeMinWidth}
       aria-valuemax={column.maxWidth ?? undefined}
     >
       <div data-element="ResizerLine" />

@@ -17,7 +17,7 @@ const columns = (): CubeResolvedColumn[] =>
     ariaColIndex: index + 1,
     width: 150,
     minWidth: 150,
-    fitMinWidth: 0,
+    resizeMinWidth: 40,
     maxWidth: null,
     flex: null,
     align: 'start',
