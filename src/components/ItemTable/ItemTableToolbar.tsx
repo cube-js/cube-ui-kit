@@ -139,7 +139,7 @@ export function ItemTableSearch(props: {
 }
 
 /** Whether React renders anything for this node: `false` and `''` render nothing. */
-function hasContent(node: ReactNode) {
+export function hasContent(node: ReactNode) {
   return node != null && node !== false && node !== '';
 }
 

@@ -33,6 +33,7 @@ import {
 import { ItemTableBulkBar } from './ItemTableBulkBar';
 import { ItemTableFooter } from './ItemTableFooter';
 import {
+  hasContent,
   ItemTableChromeProvider,
   ItemTableSearch,
   ItemTableToolbar,
@@ -52,7 +53,8 @@ import type { CubeItemTableProps } from './types';
 /**
  * Below this table width the toolbar, the bulk bar and the footer switch to
  * their narrow layouts. The widest part sets it: the full pagination footer
- * takes about 570px for a five-digit total, and overlaps when squeezed.
+ * takes about 570px for a five-digit total, and overlaps when squeezed. It is
+ * the scroller's inner width, so a reserved scrollbar gutter does not count.
  */
 const NARROW_TABLE_WIDTH = 600;
 
@@ -495,8 +497,8 @@ function ItemTable<T = any>(
   const hasToolbar =
     toolbar !== undefined ||
     isSearchable ||
-    filters != null ||
-    actions != null ||
+    hasContent(filters) ||
+    hasContent(actions) ||
     onRefresh != null ||
     isBulkBarInToolbar;
 

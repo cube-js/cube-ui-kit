@@ -169,7 +169,8 @@ describe('ItemTable at a narrow width', () => {
     await realInput.click(trigger);
     const menu = await screen.findByRole('menu');
 
-    expect(rect(menu).bottom).toBeLessThanOrEqual(rect(trigger).top);
+    // Above the bar, with a gap between the two raised surfaces.
+    expect(rect(bar).top - rect(menu).bottom).toBeGreaterThanOrEqual(4);
     expect(screen.getByRole('menuitem', { name: /Resume/ })).toHaveAttribute(
       'aria-disabled',
       'true',

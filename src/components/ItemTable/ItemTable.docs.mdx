@@ -751,7 +751,7 @@ Each action drives its own spinner through `setLoading`, so one slow request doe
 
 ### Narrow Widths
 
-The table lays out its chrome by its own width, not the window's, so a table in a narrow side panel gets the same layout as one on a phone. Below 600px wide it is **narrow**, and needs no prop for it:
+The table lays out its chrome by its own width, not the window's, so a table in a narrow side panel gets the same layout as one on a phone. Below 600px of inner width (the scroller's, without its scrollbar gutter) it is **narrow**, and needs no prop for it:
 
 - **Toolbar:** the search shares the row with the buttons while they fit, and takes the room they leave. When they don't fit, the search drops to a full row under the buttons, beside the table it filters. A search with `filters` always takes its own row. At any width the groups wrap rather than squeeze, so a button label is never cut.
 - **Bulk bar:** two or more actions fold into one **Actions** menu, which opens upward from the floating bar. The count and the clear button stay. A disabled action shows its `disabledTooltip` under its label, since a touch screen has no hover. The menu closes when an action starts, so the trigger shows its spinner, and the other actions wait until it settles. A single action stays a button.

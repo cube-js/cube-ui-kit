@@ -245,6 +245,14 @@ describe('ItemTable search', () => {
     expect(toolbar.querySelector('[data-element="End"]')).toBeNull();
   });
 
+  it('renders no toolbar when every slot it has renders nothing', () => {
+    renderWithRoot(
+      <ItemTable data={ROWS} columns={COLUMNS} filters={false} actions="" />,
+    );
+
+    expect(screen.queryByRole('toolbar')).toBeNull();
+  });
+
   it('lets a custom toolbar reuse the bound search input', async () => {
     renderWithRoot(
       <ItemTable

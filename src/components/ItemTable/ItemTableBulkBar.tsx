@@ -116,18 +116,25 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
       </Text>
 
       {isFolded ? (
-        <MenuTrigger placement={menuPlacement}>
-          <Button
-            qa="ItemTableBulkActionsMenu"
-            size="small"
-            rightIcon={<DirectionIcon to={menuPlacement} />}
-            // The menu closes on press, so the trigger is the only place a
-            // running action can show. It blocks the other actions until that
-            // one settles, as one button standing for all of them must.
-            isLoading={Object.values(loadingKeys).some(Boolean)}
-          >
-            {t('itemTable.bulkActionsMenu', 'Actions')}
-          </Button>
+        <MenuTrigger
+          placement={menuPlacement}
+          // From the trigger, so the floating bar's padding and border come
+          // first: without them the menu would sit flush on the bar.
+          offset={placement === 'floating' ? 17 : undefined}
+        >
+          {({ isOpen }) => (
+            <Button
+              qa="ItemTableBulkActionsMenu"
+              size="small"
+              rightIcon={<DirectionIcon to={isOpen ? 'top' : 'bottom'} />}
+              // The menu closes on press, so the trigger is the only place a
+              // running action can show. It blocks the other actions until
+              // that one settles, as one button standing for all of them must.
+              isLoading={Object.values(loadingKeys).some(Boolean)}
+            >
+              {t('itemTable.bulkActionsMenu', 'Actions')}
+            </Button>
+          )}
           <Menu
             onAction={(key) => {
               const action = actions.find((entry) => entry.key === key);
