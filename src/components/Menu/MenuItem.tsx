@@ -275,7 +275,12 @@ function MenuItemContent<T>(
       onAction,
       onClick: (event) => {
         (props.onClick ?? itemProps[COLLECTION_ITEM_CLICK])?.(event);
-        submenuContext?.onAction?.();
+        if (submenuContext?.onAction) {
+          // A tap has no hover to move the highlight first, so the item that
+          // opens the submenu takes it here.
+          state.selectionManager.setFocusedKey(key);
+          submenuContext.onAction();
+        }
       },
     },
     state,
