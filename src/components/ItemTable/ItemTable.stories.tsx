@@ -953,7 +953,7 @@ export const BulkActions: Story = {
 };
 
 /**
- * Below 600px of its own width the table lays out its chrome for a phone: the
+ * Below 600px of inner width the table lays out its chrome for a phone: the
  * search drops under the buttons when they do not fit beside it, two or more
  * bulk actions fold into one menu, and the footer pages with "‹ 1 of 14 ›"
  * and no page size picker.

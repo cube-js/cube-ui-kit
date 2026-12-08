@@ -118,8 +118,10 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
       {isFolded ? (
         <MenuTrigger
           placement={menuPlacement}
-          // From the trigger, so the floating bar's padding and border come
-          // first: without them the menu would sit flush on the bar.
+          // Measured from the trigger, which sits inside the floating bar:
+          // its 1x padding (8px) and border (1px), then Menu's own 8px gap.
+          // Without them the menu sits flush on the bar. Change it with the
+          // bar's padding.
           offset={placement === 'floating' ? 17 : undefined}
         >
           {({ isOpen }) => (
