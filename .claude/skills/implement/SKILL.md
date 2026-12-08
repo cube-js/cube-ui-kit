@@ -3,7 +3,7 @@ name: implement
 description: "Take a UI Kit task from its issue to a merged PR, stage by stage: understand, Entropy gate, ask, build, review rounds, PR, merge, finish. Use when asked to implement, fix or build a UI Kit task end to end from a Linear issue, a Slack thread, a GitHub issue or a description."
 argument-hint: "[Linear issue, Slack thread, GitHub issue or description]"
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # Implement a UI Kit task
@@ -95,6 +95,18 @@ Push the branch: its pre-push hook runs the full suite unless `pnpm test:once` a
 - Report the PR URL, what you verified and how, each review round (found, fixed, declined and why), the bot findings, what stays open, and the next step.
 
 **Done when** each linked issue is in the state _Linear Issues_ calls for and the report is sent.
+
+## Parallel agents
+
+When one task splits into branches that sub-agents build at once, give each agent its own branch and worktree (`git worktree add -b <branch> <path> origin/main`, outside the main checkout), and put these rules in its brief: a sub-agent knows only its brief, and agents in one clone share the scratchpad and the stash.
+
+- Work only in your own worktree. It runs [Before You Start](../../../AGENTS.md#before-you-start) itself, and keeps its own plan.
+- Keep scratch files in your own subfolder of the scratchpad, named after your branch. A folder at its top belongs to nobody, so another agent may overwrite it.
+- Never use `git stash`: one stack serves every worktree of the clone, so a `pop` can take another agent's changes. Set work aside with a WIP commit on your own branch, and squash it before you report.
+- Before you restore a file from any backup, read `git status`, `git diff` and `git log origin/main..HEAD`, so no other branch's code comes in.
+- If you touch another agent's files, say so at once, with the paths.
+
+Before each branch's review round, check that its diff holds none of the other branches' features.
 
 ## Resuming
 
