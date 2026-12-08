@@ -301,6 +301,8 @@ The native table exposes `role="treegrid"`, `aria-level`, `aria-expanded`, `aria
 
 The predicate gets the row context, `tree` included, and is asked for body rows only: pinned rows never span. Without a tree, the cell holds the first visible column's content.
 
+The column's `render` or `format` draws the label, but its `cellStyles` and `cellProps` don't apply to the spanning cell. Style a group row with `@own(full-width)` in `cellStyles` or `rowStyles`, or with `styles.FullWidthLabel`.
+
 With `showRowNumbers`, a group row keeps its number: its row-number cell comes first and the spanning cell starts at the next column, so the count runs on without gaps. When a pinned column comes before the row numbers, the spanning cell covers every column instead.
 
 A group row keeps its tree semantics: `aria-level` and `aria-expanded` on the row, Right/Left to expand and collapse, and one `gridcell` with `aria-colspan` for its content. It holds no values, so a cell range steps over it and a copy leaves it out.
@@ -330,6 +332,10 @@ const columns = [
 ```
 
 The merge is drawn, not spanned. Every row keeps its own cell, with no `rowspan`: a continuing cell hides its value on screen, drops the separator above it and takes the band of its run's first row, while the column divider keeps running down its side. A screen reader still reads the value on every row, and cell selection, copy, sorting and the value pipeline use each row's own value.
+
+A continuing cell renders the column's text value for screen readers, from `format` or the raw value, not `render`. A column that maps codes to labels only in `render` should also give `format`.
+
+A run takes its band from `#row-band` and `#row-band-odd`, as the rows do, so set a band override on those tokens rather than on `#row-base`.
 
 A run never crosses a page or a [group row](#group-rows), and pinned rows never merge.
 

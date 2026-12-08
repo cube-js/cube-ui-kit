@@ -43,6 +43,11 @@ export interface CubeDataTableColumn<T = any> extends CubeTableColumn<T> {
    * column divider stays, and takes its run's band. Every row keeps its own
    * cell, so selection, copy, sorting and search use each row's own value.
    *
+   * What a screen reader hears in a continuing cell is the column's text
+   * value, from `format` or the raw value, never `render`: a column that maps
+   * codes to labels only in `render` should also give `format`. The band comes
+   * from `#row-band` and `#row-band-odd`, so override those, not `#row-base`.
+   *
    * Merging equal values is `(row, previous) => row.region === previous.region`;
    * a group key keeps two neighbouring groups with the same label apart.
    */
@@ -302,6 +307,10 @@ export interface CubeDataTableProps<T = any>
    * visible column's). For group rows whose label would otherwise be cut at
    * its column. With `showRowNumbers`, the row keeps its number cell and the
    * span starts after it, unless a pinned column comes before the numbers.
+   *
+   * The column's `render` or `format` draws the label; its `cellStyles` and
+   * `cellProps` don't apply. Style a group row with `@own(full-width)` in
+   * `cellStyles` or `rowStyles`, or with `styles.FullWidthLabel`.
    *
    * The label stays at the start of the scrollport under horizontal scroll.
    * The row keeps its treegrid semantics and keyboard expand/collapse, holds
