@@ -508,8 +508,9 @@ function DataTable<T = any>(
   // Data rows are numbered and full-width rows are not, as Cube Cloud's tables
   // do. See `getRowNumberOffset` for where a page's count starts.
   //
-  // Memoized so a flat client table doesn't re-ask earlier pages every render;
-  // a tree reruns it whenever its expanded keys change identity.
+  // Memoized so a flat client table doesn't re-ask earlier pages every render,
+  // while `isFullWidthRow`, the row-key resolver and the sorted rows keep their
+  // identity; a tree reruns it whenever its expanded keys change identity.
   const offsetRows = treeModel ? undefined : sortedRows;
   const offsetRoots = treeModel ? processedTreeRoots : undefined;
   const offsetExpandedKeys = treeModel ? treeState.expandedKeys : undefined;

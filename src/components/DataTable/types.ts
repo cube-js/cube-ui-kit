@@ -321,8 +321,9 @@ export interface CubeDataTableProps<T = any>
    * The row keeps its treegrid semantics and keyboard expand/collapse, holds
    * no values for cell selection or copy, and breaks every merged-cell run.
    * Pinned rows are never asked. With row numbers on a later client page, the
-   * rows of the earlier pages are asked too, to count them. `ctx.isSelected`
-   * is always `false`: a row's shape doesn't follow its selection.
+   * rows of the earlier pages are asked too, to count them, and asked again
+   * whenever the predicate changes identity. `ctx.isSelected` is always
+   * `false`: a row's shape doesn't follow its selection.
    */
   isFullWidthRow?: (ctx: CubeTableRowContext<T>) => boolean;
 

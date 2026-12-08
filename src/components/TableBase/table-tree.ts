@@ -203,12 +203,7 @@ export function treeRowState<T>(
   };
 }
 
-/**
- * The context a body row's callbacks receive. `getRowProps` and DataTable's
- * `isFullWidthRow` build it here, so they get the same row, key, index and tree
- * state. `isFullWidthRow` always passes `isSelected: false`, as a row's shape
- * doesn't follow its selection.
- */
+/** The context a body row's callbacks receive, such as `getRowProps`. */
 export function bodyRowContext<T>(
   row: T,
   rowKey: Key,
