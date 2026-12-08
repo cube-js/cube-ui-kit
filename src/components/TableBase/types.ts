@@ -131,13 +131,13 @@ export interface CubeTableCellContext<T = any> {
 
 /**
  * What `cellMenu` and `onCellMenuAction` receive: the cell's own context, plus
- * the selected range when the cell is inside it, so one menu can act on the
- * cell or on the block around it.
+ * the selected range when the cell is one of several selected, so one menu can
+ * act on the cell or on the block around it.
  */
 export interface CubeTableCellMenuContext<
   T = any,
 > extends CubeTableCellContext<T> {
-  /** The selected range, present only when this cell is inside it. */
+  /** The selected range, present only when it covers this cell and others. */
   range?: CubeTableCellRange;
 }
 

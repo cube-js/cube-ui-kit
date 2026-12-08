@@ -516,9 +516,11 @@ export const CellSelection: Story = {
  * on the active one.
  *
  * Like a column menu, the contents are the consumer's: `cellMenu` receives the
- * cell, plus the selected range when the cell is inside it, and the pressed key
- * comes back through `onCellMenuAction`. A right-click inside the range keeps
- * it, so a menu item can act on the whole block.
+ * cell, plus the selected range when the cell is one of several selected, and
+ * the pressed key comes back through `onCellMenuAction`. A right-click inside
+ * the range keeps it, so a menu item can act on the whole block. On a touch
+ * screen, where a long press belongs to the menu, `Copy` stands in for the
+ * browser's text selection.
  */
 export const CellMenu: Story = {
   render: (args) => {

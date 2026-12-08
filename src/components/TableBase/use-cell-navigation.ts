@@ -1,8 +1,6 @@
 import { getInteractionModality } from '@react-aria/interactions';
 import { useLayoutEffect, useRef, useState } from 'react';
 
-import { selectionRowKey } from './types';
-
 import type { Key } from '@react-types/shared';
 import type { VirtualItem, Virtualizer } from '@tanstack/react-virtual';
 import type {
@@ -10,7 +8,7 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   RefObject,
 } from 'react';
-import type { CubeTableColumnLayout, CubeTableRowSection } from './types';
+import type { CubeTableColumnLayout } from './types';
 import type { useCellSelection } from './use-cell-selection';
 
 /**
@@ -18,26 +16,31 @@ import type { useCellSelection } from './use-cell-selection';
  * its range identity (`selectionRowKey`), or a leaf header cell, whose `rowKey`
  * is `null`.
  */
-export interface CubeTableNavCell {
+interface CubeTableNavCell {
   rowKey: Key | null;
   columnKey: string;
 }
 
-export interface UseCellNavigationOptions<T> {
-  /** Navigation is on while cell selection is, in a flat table. */
+interface UseCellNavigationOptions<T> {
+  /**
+   * The row order and columns navigation moves through, shared with the
+   * range so the two never disagree. Navigation is on in a flat table while
+   * cell selection is, or while a cell menu needs a keyboard path to it.
+   */
   cellSelection: ReturnType<typeof useCellSelection<T>> | null | undefined;
+  /** A cell menu: navigation without selection, so Shift+F10 reaches it. */
+  hasCellMenu: boolean;
   /** Tree rows keep React Aria's row focus. */
   isTree: boolean;
   /** Columns in display order (pinned ones at the edges) and pinned widths. */
   layout: CubeTableColumnLayout<T>;
   hasHeader: boolean;
   isHeaderSticky: boolean;
-  /** The body rows as rendered: empty while an error or skeleton replaces them. */
-  rows: readonly T[];
-  rowKeys?: readonly Key[];
-  getRowKey: (row: T, index: number) => Key;
-  pinnedTopRows?: readonly T[];
-  pinnedBottomRows?: readonly T[];
+  /** Rows pinned above and below the body, at the ends of the row order. */
+  pinnedTopCount: number;
+  pinnedBottomCount: number;
+  /** Whether the body rows are on screen: an error or skeleton replaces them. */
+  isBodyShown: boolean;
   /** The row virtualizer and its mounted items, while it windows the body. */
   virtualizer: Virtualizer<HTMLDivElement, Element>;
   virtualItems: readonly VirtualItem[];
@@ -50,14 +53,8 @@ export interface UseCellNavigationOptions<T> {
   bodyRef: RefObject<HTMLTableSectionElement | null>;
 }
 
-/** The record behind a navigation row. */
-export interface CubeTableNavRow<T> {
-  row: T;
-  rowIndex: number;
-  /** The consumer's own key, not the range identity. */
-  rowKey: Key;
-  section: CubeTableRowSection;
-}
+const NO_KEYS: readonly Key[] = [];
+const NO_COLUMNS: readonly never[] = [];
 
 const MOVE_KEYS = new Set([
   'ArrowUp',
@@ -120,15 +117,14 @@ function heightOf(elements: Iterable<Element>) {
  */
 export function useCellNavigation<T>({
   cellSelection,
+  hasCellMenu,
   isTree,
   layout,
   hasHeader,
   isHeaderSticky,
-  rows,
-  rowKeys,
-  getRowKey,
-  pinnedTopRows = [],
-  pinnedBottomRows = [],
+  pinnedTopCount,
+  pinnedBottomCount,
+  isBodyShown,
   virtualizer,
   virtualItems,
   isVirtualized,
@@ -137,7 +133,8 @@ export function useCellNavigation<T>({
   scrollerRef,
   bodyRef,
 }: UseCellNavigationOptions<T>) {
-  const isEnabled = !isTree && !!cellSelection?.isEnabled;
+  const isEnabled =
+    !isTree && !!cellSelection && (cellSelection.isEnabled || hasCellMenu);
   const { columns, pinnedStartWidth, pinnedEndWidth } = layout;
   const [activeCell, setActiveCell] = useState<CubeTableNavCell | null>(null);
   // A move whose cell was not mounted yet, completed after the windows catch up.
@@ -147,31 +144,20 @@ export function useCellNavigation<T>({
   // Set while focus parks on the scroller, which must not bounce it back.
   const isParkingRef = useRef(false);
 
-  // Structural columns are chrome a range already leaves out: the row number,
-  // the checkbox and the row-menu button.
-  const navColumns = columns.filter((column) => !column.isStructural);
-  // Pinned rows are keyed by their section too, as the range keys them: the
-  // same record is routinely pinned at both edges.
-  const pinnedTopKeys = pinnedTopRows.map((row, index) =>
-    selectionRowKey('pinnedTop', getRowKey(row, index)),
-  );
-  const pinnedBottomKeys = pinnedBottomRows.map((row, index) =>
-    selectionRowKey('pinnedBottom', getRowKey(row, index)),
-  );
-  const pinnedTopCount = pinnedTopKeys.length;
-  const bodyRowCount = rows.length;
-  const rowCount = pinnedTopCount + bodyRowCount + pinnedBottomKeys.length;
+  // The range's own row order and columns, never a second derivation: rows in
+  // display order with pinned ones at the ends, keyed by section as the
+  // renderer stamps them, and the columns a range can reach (structural ones,
+  // the row number, checkbox and row-menu button, left out).
+  const selectionKeys = cellSelection?.rowKeys ?? NO_KEYS;
+  const navColumns = cellSelection?.selectableColumns ?? NO_COLUMNS;
+  const allBodyCount =
+    selectionKeys.length - pinnedTopCount - pinnedBottomCount;
+  // Body rows an error or skeleton replaces are not on screen, so the row order
+  // skips them.
+  const hiddenRowCount = isBodyShown ? 0 : allBodyCount;
+  const bodyRowCount = allBodyCount - hiddenRowCount;
+  const rowCount = selectionKeys.length - hiddenRowCount;
   const firstRow = hasHeader ? -1 : 0;
-
-  function bodyKeyAt(index: number) {
-    return rowKeys?.[index] ?? getRowKey(rows[index], index);
-  }
-
-  function bodyIndexOf(key: Key) {
-    return rowKeys
-      ? rowKeys.indexOf(key)
-      : rows.findIndex((row, index) => getRowKey(row, index) === key);
-  }
 
   function isBodyRowMounted(index: number) {
     if (!isVirtualized) return true;
@@ -201,69 +187,26 @@ export function useCellNavigation<T>({
     if (offset != null) virtualizer.scrollToOffset(offset);
   }
 
-  /** The record behind a navigation row, by its range identity. */
-  function rowAt(rowKey: Key): CubeTableNavRow<T> | null {
-    const index = rowIndexOf(rowKey);
-
-    if (index < 0) return null;
-    if (index < pinnedTopCount) {
-      const row = pinnedTopRows[index];
-
-      return {
-        row,
-        rowIndex: index,
-        rowKey: getRowKey(row, index),
-        section: 'pinnedTop',
-      };
-    }
-
-    const bodyIndex = index - pinnedTopCount;
-
-    if (bodyIndex < bodyRowCount) {
-      return {
-        row: rows[bodyIndex],
-        rowIndex: bodyIndex,
-        rowKey: bodyKeyAt(bodyIndex),
-        section: 'body',
-      };
-    }
-
-    const bottomIndex = bodyIndex - bodyRowCount;
-    const row = pinnedBottomRows[bottomIndex];
-
-    return {
-      row,
-      rowIndex: bottomIndex,
-      rowKey: getRowKey(row, bottomIndex),
-      section: 'pinnedBottom',
-    };
-  }
-
   /** The row at a navigation index: -1 is the header row. */
   function rowKeyAt(index: number): Key | null {
     if (index < 0) return null;
-    if (index < pinnedTopCount) return pinnedTopKeys[index];
-    if (index < pinnedTopCount + bodyRowCount)
-      return bodyKeyAt(index - pinnedTopCount);
 
-    return pinnedBottomKeys[index - pinnedTopCount - bodyRowCount];
+    const past = index >= pinnedTopCount + bodyRowCount ? hiddenRowCount : 0;
+
+    return selectionKeys[index + past] ?? null;
   }
 
   /** The navigation index of a row, or `-2` when it is gone. */
   function rowIndexOf(rowKey: Key | null) {
     if (rowKey == null) return hasHeader ? -1 : -2;
 
-    const top = pinnedTopKeys.indexOf(rowKey);
+    const index = selectionKeys.indexOf(rowKey);
 
-    if (top >= 0) return top;
+    if (index < 0) return -2;
+    if (index < pinnedTopCount) return index;
+    if (index < pinnedTopCount + allBodyCount) return isBodyShown ? index : -2;
 
-    const body = bodyIndexOf(rowKey);
-
-    if (body >= 0) return pinnedTopCount + body;
-
-    const bottom = pinnedBottomKeys.indexOf(rowKey);
-
-    return bottom >= 0 ? pinnedTopCount + bodyRowCount + bottom : -2;
+    return index - hiddenRowCount;
   }
 
   function columnIndexOf(columnKey: string) {
@@ -513,7 +456,8 @@ export function useCellNavigation<T>({
   ) {
     activate(next.rowKey, next.columnKey);
 
-    if (next.rowKey != null && cellSelection) {
+    // Without selection (a cell menu's keyboard path), focus moves alone.
+    if (next.rowKey != null && cellSelection?.isEnabled) {
       if (extend && cellSelection.mode === 'range') {
         // Nothing selected yet: the range grows from the cell Shift left.
         if (!cellSelection.range && from.rowKey != null) {
@@ -561,28 +505,40 @@ export function useCellNavigation<T>({
    */
   function handleKeyDown(event: ReactKeyboardEvent): boolean {
     if (!isEnabled || !tabStop || event.defaultPrevented) return false;
-    if (!MOVE_KEYS.has(event.key) || event.altKey) return false;
+
+    const isSpace = event.key === ' ';
+
+    if ((!isSpace && !MOVE_KEYS.has(event.key)) || event.altKey) return false;
 
     const target = event.target as HTMLElement;
     const scroller = scrollerRef.current;
+    const current = tabStop;
+    const element = findCell(current);
 
-    if (
-      target !== scroller &&
-      target.tagName !== 'TD' &&
-      target.tagName !== 'TH'
-    )
-      return false;
+    // Only the active cell (or the one still focused while a move onto an
+    // unmounted cell is pending), or the scroller while focus is parked there.
+    // A cell outside the keyboard order (a group or row-number header) and a
+    // control inside a cell keep their own keys.
+    const isCellTarget = target === element || target === ownedRef.current;
+
+    if (!isCellTarget && (isSpace || target !== scroller)) return false;
+
+    if (isSpace) {
+      // Space would scroll the scroller a page, which can unmount the active
+      // row; a cell has nothing of its own to do with it.
+      event.preventDefault();
+
+      return true;
+    }
 
     const isMod = event.ctrlKey || event.metaKey;
 
     if (isMod && event.key !== 'Home' && event.key !== 'End') return false;
 
-    const current = tabStop;
     const row = rowIndexOf(current.rowKey);
     const column = columnIndexOf(current.columnKey);
     const lastRow = rowCount - 1;
     const lastColumn = navColumns.length - 1;
-    const element = findCell(current);
     const rtl = scroller ? isRtl(scroller) : false;
     let nextRow = row;
     let nextColumn = column;
@@ -666,9 +622,26 @@ export function useCellNavigation<T>({
     focusCell(tabStop);
   }
 
-  /** Focuses the active cell, for a menu that closes or a caller that needs it. */
-  function focusActive() {
-    if (tabStop) focusCell(tabStop);
+  /**
+   * Focus left the grid while the owned cell is still mounted: give up
+   * ownership, so a window unmounting it later does not pull focus back.
+   * Checked after the blur settles, because a cell the window removes can
+   * blur on its way out, and that one must still park.
+   */
+  function handleScrollerBlur(event: ReactFocusEvent) {
+    const owned = ownedRef.current;
+
+    if (!owned || event.target !== owned) return;
+
+    queueMicrotask(() => {
+      if (
+        ownedRef.current === owned &&
+        owned.isConnected &&
+        !scrollerRef.current?.contains(document.activeElement)
+      ) {
+        ownedRef.current = null;
+      }
+    });
   }
 
   // Complete a move once its cell mounts, and park focus when a window
@@ -714,13 +687,14 @@ export function useCellNavigation<T>({
     /** The cell that holds the tab stop, logical or mounted. */
     activeCell: tabStop,
     isScrollerTabStop,
+    /** The scroller's part: forwarding Tab, ownership, and its stand-in ring. */
+    scrollerProps: {
+      'data-cell-tab-stop': isScrollerTabStop ? '' : undefined,
+      onFocus: handleScrollerFocus,
+      onBlur: handleScrollerBlur,
+    },
     cellProps,
-    activate,
-    findCell,
-    focusActive,
     handleKeyDown,
-    handleScrollerFocus,
     park,
-    rowAt,
   };
 }

@@ -281,11 +281,53 @@ describe('DataTable keyboard cell navigation', () => {
     await vi.waitFor(() => expect(sc).toHaveFocus());
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
     expect(sc.scrollTop).toBeGreaterThan(1000);
+    // Parked focus is the grid's only focus, so the scroller draws a ring.
+    expect(sc).toHaveAttribute('data-cell-tab-stop');
+    expect(sc.matches(':focus-visible')).toBe(true);
+    expect(getComputedStyle(sc).outlineStyle).toBe('solid');
 
     // The next key moves from the active cell, which scrolls back into view.
     await key('{ArrowDown}');
     await vi.waitFor(() => expect(cell('r3', 'name')).toHaveFocus());
     expectClear(cell('r3', 'name')!);
+  });
+
+  it('keeps Space from scrolling the grid away from the active cell', async () => {
+    renderWithRoot(<Table isVirtualized />);
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowDown}');
+    await key(' ');
+    await waitFrames(2);
+
+    expect(scroller().scrollTop).toBe(0);
+    expect(cell('r1', 'name')).toHaveFocus();
+    // No ring on a scroller that is not standing in for a cell.
+    expect(scroller()).not.toHaveAttribute('data-cell-tab-stop');
+  });
+
+  it('does not pull focus back once the user has left the grid', async () => {
+    renderWithRoot(
+      <>
+        <Table isVirtualized />
+        <p>Outside the grid</p>
+      </>,
+    );
+    await vi.waitFor(() => expect(cell('r2', 'name')).toBeInTheDocument());
+
+    await act(() => realInput.click(cell('r2', 'name')!));
+    expect(cell('r2', 'name')).toHaveFocus();
+
+    // Not focusable: focus falls to the body, the cell stays mounted.
+    await act(() => realInput.click(screen.getByText('Outside the grid')));
+    expect(document.activeElement).toBe(document.body);
+
+    await wheelOver(scroller(), 3000);
+    await vi.waitFor(() => expect(row('r2')).toBeNull());
+    await waitFrames(3);
+
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('tabs back in at the active cell after the window moved away', async () => {

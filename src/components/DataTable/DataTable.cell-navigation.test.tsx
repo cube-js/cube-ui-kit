@@ -1,4 +1,11 @@
-import { fireEvent, renderWithRoot, screen, userEvent } from '../../test';
+import {
+  fireEvent,
+  renderWithRoot,
+  screen,
+  userEvent,
+  waitFor,
+} from '../../test';
+import { startScreenReader } from '../../test/screen-reader';
 import { Menu } from '../Menu';
 
 import { DataTable } from './DataTable';
@@ -238,6 +245,70 @@ describe('DataTable cell navigation', () => {
     expect(cell(1, 'orders')).toHaveFocus();
   });
 
+  it('tells a screen reader which cells are selected', async () => {
+    renderTable();
+
+    const reader = await startScreenReader();
+
+    await userEvent.tab();
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+
+    await waitFor(async () =>
+      expect(await reader.lastSpokenPhrase()).toBe(
+        'gridcell, 30, column index 2, selected',
+      ),
+    );
+    expect(grid()).toHaveAttribute('aria-multiselectable', 'true');
+    expect(cell(1, 'orders')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('is multiselectable only in range mode', () => {
+    renderTable({ cellSelectionMode: 'cell' });
+
+    expect(grid()).not.toHaveAttribute('aria-multiselectable');
+    expect(cell(0, 'region')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('keeps Space from scrolling the grid, but not from a field in a cell', async () => {
+    renderTable({
+      columns: [
+        {
+          ...COLUMNS[0],
+          render: (_value, row) => <input aria-label={`Edit ${row.id}`} />,
+        },
+        ...COLUMNS.slice(1),
+      ],
+    });
+
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowRight}');
+
+    expect(fireEvent.keyDown(cell(0, 'orders'), { key: ' ' })).toBe(false);
+    expect(
+      fireEvent.keyDown(screen.getByRole('textbox', { name: 'Edit r0' }), {
+        key: ' ',
+      }),
+    ).toBe(true);
+  });
+
+  it('ignores arrows from a header outside the keyboard order', async () => {
+    renderTable({ showRowNumbers: true });
+
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(selected()).toEqual(['region@us-east-1']);
+
+    const rowNumbers = grid().querySelector<HTMLElement>(
+      'thead [data-kind="row-number"]',
+    )!;
+
+    rowNumbers.focus();
+    await userEvent.keyboard('{ArrowDown}');
+
+    expect(rowNumbers).toHaveFocus();
+    expect(selected()).toEqual(['region@us-east-1']);
+  });
+
   it('changes nothing with cellSelectionMode="none"', async () => {
     renderTable({ cellSelectionMode: 'none' });
 
@@ -311,16 +382,9 @@ describe('DataTable cell menu', () => {
     await menuItem('Copy value');
 
     expect(selected()).toEqual(['orders@10']);
-    expect(cellMenu).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        range: {
-          fromRowKey: 'r1',
-          toRowKey: 'r1',
-          fromColumnKey: 'orders',
-          toColumnKey: 'orders',
-        },
-      }),
-    );
+    // One selected cell is the cell itself, not a range to act on.
+    expect(cellMenu.mock.lastCall?.[0]).toMatchObject({ columnKey: 'orders' });
+    expect(cellMenu.mock.lastCall?.[0].range).toBeUndefined();
   });
 
   it('keeps the range on a right-click inside it', async () => {
@@ -387,11 +451,19 @@ describe('DataTable cell menu', () => {
   });
 
   it('opens with Shift+F10 and the Menu key on the focused cell', async () => {
-    renderWithMenu();
+    const { cellMenu } = renderWithMenu();
 
     await userEvent.tab();
     await userEvent.keyboard('{ArrowDown}{Shift>}{F10}{/Shift}');
     await menuItem('Copy value');
+    expect(cellMenu.mock.lastCall?.[0]).toMatchObject({
+      row: ROWS[1],
+      rowKey: 'r1',
+      rowIndex: 1,
+      columnKey: 'region',
+      section: 'body',
+    });
+    expect(cellMenu.mock.lastCall?.[0].range).toBeUndefined();
 
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
@@ -399,6 +471,28 @@ describe('DataTable cell menu', () => {
 
     await userEvent.keyboard('{ContextMenu}');
     await menuItem('Copy value');
+  });
+
+  it('moves between cells and opens the menu with selection off', async () => {
+    const { cellMenu } = renderWithMenu({ cellSelectionMode: 'none' });
+
+    // One roving tab stop, as with selection on.
+    expect(tabStops()).toEqual([cell(0, 'region')]);
+
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown}{ArrowRight}');
+    expect(cell(1, 'orders')).toHaveFocus();
+    // Focus moves alone: nothing is selected or announced as selectable.
+    expect(selected()).toEqual([]);
+    expect(cell(1, 'orders')).not.toHaveAttribute('aria-selected');
+    expect(grid()).not.toHaveAttribute('aria-multiselectable');
+
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    await menuItem('Copy value');
+    expect(cellMenu.mock.lastCall?.[0]).toMatchObject({
+      rowKey: 'r1',
+      columnKey: 'orders',
+    });
   });
 
   it('opens nothing for a cell whose menu is null', async () => {

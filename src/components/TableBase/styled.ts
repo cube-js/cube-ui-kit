@@ -224,25 +224,31 @@ export const TableElement = tasty({
       position: 'relative',
       overflow: 'auto',
       /**
-       * No focus ring of its own.
+       * No focus ring of its own, except while it stands in for a cell.
        *
-       * The scroller takes `tabIndex={-1}` so a cell press can move focus here
-       * and the range's shortcuts (Escape, ⌘/Ctrl+C) have somewhere to land. It
-       * is a mechanism, not a control the user aimed at — but the browser does
-       * not know that, and drew its default `outline: auto` around the whole
-       * scrollport. Three edges are clipped by the frame's `overflow: hidden`,
-       * so what actually shipped was a stray line across the bottom of the
-       * table, right above the footer.
+       * The scroller takes `tabIndex={-1}` so the range's shortcuts (Escape,
+       * ⌘/Ctrl+C) have somewhere to land and focus can park here when a window
+       * unmounts the focused cell or row. It is a mechanism, not a control the
+       * user aimed at — but the browser does not know that, and drew its
+       * default `outline: auto` around the whole scrollport. Three edges are
+       * clipped by the frame's `overflow: hidden`, so what actually shipped was
+       * a stray line across the bottom of the table, right above the footer.
        *
-       * Nothing is lost by removing it: focus only ever arrives here alongside a
-       * selected cell, and that cell draws its own ring.
+       * The exception is keyboard cell navigation with the active cell
+       * unmounted (`cell-tab-stop`): focus parked here is the grid's only
+       * focus, so it gets a ring, drawn inside so the frame cannot clip it.
        *
        * `'none'`, not `false` — tasty reads `false` as "no ring of the kit's
        * own" and emits no declaration at all, which leaves the browser's default
        * in place. Verified: with `false` the Scroller's rule carried no
        * `outline` property.
        */
-      outline: 'none',
+      outline: {
+        '': 'none',
+        '@own(cell-tab-stop) & @own(:focus-visible)':
+          '(2 * $ring-width) #focus',
+      },
+      outlineOffset: '(-2 * $ring-width)',
       // A reserved gutter stops an appearing scrollbar from reflowing every
       // column. With one scroller for head and body there is nothing else to
       // keep in sync — this is the whole reason for the native-table design.
