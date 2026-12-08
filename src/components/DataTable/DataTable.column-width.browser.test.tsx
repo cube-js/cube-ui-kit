@@ -44,6 +44,48 @@ const resizer = (key: string) =>
 const nextFrame = () =>
   new Promise((resolve) => requestAnimationFrame(resolve));
 
+/**
+ * Holds `document.fonts` loading, as while a web font downloads, until `land`
+ * resolves `ready` and fires `loadingdone` as a browser does.
+ */
+function holdFontsLoading() {
+  let resolveReady!: (fonts: FontFaceSet) => void;
+  const ready = new Promise<FontFaceSet>((resolve) => {
+    resolveReady = resolve;
+  });
+  const release = () => {
+    Reflect.deleteProperty(document.fonts, 'status');
+    Reflect.deleteProperty(document.fonts, 'ready');
+  };
+
+  Object.defineProperty(document.fonts, 'status', {
+    configurable: true,
+    get: () => 'loading',
+  });
+  Object.defineProperty(document.fonts, 'ready', {
+    configurable: true,
+    get: () => ready,
+  });
+  onTestFinished(release);
+
+  return async () => {
+    release();
+    resolveReady(document.fonts);
+    await ready;
+    document.fonts.dispatchEvent(new Event('loadingdone'));
+  };
+}
+
+/** What a web font that sets wider than its fallback does to body text. */
+function widenBodyText() {
+  const style = document.createElement('style');
+
+  style.textContent =
+    '[data-element="Cell"] [data-qa="TextItem"] { letter-spacing: 6px !important; }';
+  document.head.append(style);
+  onTestFinished(() => style.remove());
+}
+
 /** Shown in full, and so snugly that one pixel less would cut it. */
 function expectSnug(elements: HTMLElement[]) {
   expect(elements.length).toBeGreaterThan(0);
@@ -190,31 +232,83 @@ describe("DataTable width: 'content'", () => {
     await vi.waitFor(() => expectSnug(bodyTexts('name')));
   });
 
-  it('waits for the rows, even when fonts load while the skeleton shows', async () => {
-    renderWithRoot(
+  it('waits for the rows, then measures once more when loading fonts land', async () => {
+    const COLUMNS: CubeDataTableColumn<Row>[] = [
+      { key: 'name', title: 'Name', width: 'content' },
+      { key: 'note', title: 'Note' },
+    ];
+    const landFonts = holdFontsLoading();
+    const { rerender } = renderWithRoot(
       <DataTable
         isLoading
         data={[]}
         width="900px"
         paginationMode="off"
-        columns={[
-          { key: 'name', title: 'Name', width: 'content' },
-          { key: 'note', title: 'Note' },
-        ]}
+        columns={COLUMNS}
       />,
     );
 
     await vi.waitFor(() => expect(columnWidth('name')).toBeGreaterThan(0));
-    await act(async () => {
-      document.fonts.dispatchEvent(new Event('loadingdone'));
-    });
-    await nextFrame();
-
-    // Still sharing the space, not snapped to its header.
-    expect(columnWidth('name') + columnWidth('note')).toBe(
-      scroller().clientWidth,
-    );
+    // Sharing the space while the skeleton shows, not snapped to its header.
     expect(columnWidth('name')).toBe(columnWidth('note'));
+
+    rerender(
+      <DataTable
+        data={rows(3)}
+        width="900px"
+        paginationMode="off"
+        columns={COLUMNS}
+      />,
+    );
+    await vi.waitFor(() => expectSnug(bodyTexts('name')));
+
+    // Measured in the fallback; the web font sets wider.
+    const fallback = columnWidth('name');
+
+    widenBodyText();
+    await act(landFonts);
+
+    await vi.waitFor(() =>
+      expect(columnWidth('name')).toBeGreaterThan(fallback),
+    );
+    expectSnug(bodyTexts('name'));
+  });
+
+  it('measures a content column again when its cellStyles change', async () => {
+    const PLAIN: CubeDataTableColumn<Row>[] = [
+      { key: 'name', title: 'Name', width: 'content' },
+      { key: 'note', title: 'Note' },
+    ];
+    const BOLD: CubeDataTableColumn<Row>[] = [
+      { ...PLAIN[0], cellStyles: { preset: 't1', fontWeight: 700 } },
+      PLAIN[1],
+    ];
+    // The same data throughout, so only the columns change.
+    const data = rows(5);
+    const { rerender } = renderWithRoot(
+      <DataTable
+        data={data}
+        width="900px"
+        paginationMode="off"
+        columns={PLAIN}
+      />,
+    );
+
+    await vi.waitFor(() => expectSnug(bodyTexts('name')));
+
+    const plain = columnWidth('name');
+
+    rerender(
+      <DataTable
+        data={data}
+        width="900px"
+        paginationMode="off"
+        columns={BOLD}
+      />,
+    );
+
+    await vi.waitFor(() => expect(columnWidth('name')).toBeGreaterThan(plain));
+    expectSnug(bodyTexts('name'));
   });
 
   it('with wrapped headers, wraps a long label rather than widening for it', async () => {
@@ -427,6 +521,30 @@ describe("DataTable width: 'content' across pages", () => {
     );
     // Still on page two; the long name has sorted onto page one.
     await vi.waitFor(() => expect(longText()).toBeUndefined());
+    await nextFrame();
+    expect(columnWidth('name')).toBe(initial);
+  });
+
+  it('keeps the width when a font loads after a page change', async () => {
+    renderWithRoot(<Table data={data} />);
+
+    await vi.waitFor(() => expectSnug(bodyTexts('name')));
+    // Settles a measurement taken while the page's own fonts were loading.
+    await act(async () => {
+      await document.fonts.ready;
+    });
+    await nextFrame();
+
+    const initial = columnWidth('name');
+
+    await realInput.click(screen.getByRole('button', { name: 'Page 2' }));
+    await vi.waitFor(() => expect(longText()).toBeDefined());
+
+    // A face first used on page two, such as a script subset, loads now.
+    const landFonts = holdFontsLoading();
+
+    await act(landFonts);
+    await nextFrame();
     await nextFrame();
     expect(columnWidth('name')).toBe(initial);
   });

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 
 import { DEFAULT_MIN_WIDTH } from './use-table-columns';
 
@@ -173,11 +173,13 @@ function sameItems(a: readonly unknown[], b: readonly unknown[]) {
  * empty source has had nothing measured from it, so its first items count.
  */
 function sameOrAppended(last: readonly unknown[], next: readonly unknown[]) {
-  if (last.length === 0 || last.length > next.length) {
-    return sameItems(last, next);
-  }
+  if (last === next) return true;
+  if (last.length === 0) return next.length === 0;
 
-  return last.every((item, index) => item === next[index]);
+  return (
+    last.length <= next.length &&
+    last.every((item, index) => item === next[index])
+  );
 }
 
 function sameWidths(a: Record<string, number>, b: Record<string, number>) {
@@ -210,7 +212,7 @@ export interface UseContentWidthsOptions<T> {
    */
   isVirtualized: boolean;
   virtualRowCount: number;
-  onChange?: (widths: Record<string, number>) => void;
+  onChange: (widths: Record<string, number>) => void;
 }
 
 /**
@@ -219,11 +221,12 @@ export interface UseContentWidthsOptions<T> {
  *
  * They are measured from the rows mounted at the time, when the source data,
  * the pinned rows, a content column's definition or `isHeaderWrapped` change,
- * and when web fonts finish loading. Scrolling, client-side paging, sorting
- * and search, expanding rows and appending to the source (infinite loading)
- * change none of them, so widths hold: a longer value that comes into view
- * later is cut, with its tooltip. A new server page, sort or search is new
- * source data, measured again.
+ * and once more when web fonts that were loading during that measurement
+ * land. Scrolling, client-side paging, sorting and search, expanding rows and
+ * appending to the end of the source (infinite loading, a load-more) change
+ * none of them, so widths hold: a longer value that comes into view later is
+ * cut, with its tooltip. Any other change to the source, such as a new server
+ * page, sort or search, is measured again.
  */
 export function useContentWidths<T>({
   bodyRef,
@@ -239,7 +242,7 @@ export function useContentWidths<T>({
   onChange,
 }: UseContentWidthsOptions<T>) {
   const contentColumns = columns.filter((column) => column.isContentWidth);
-  const hasContentColumns = onChange != null && contentColumns.length > 0;
+  const hasContentColumns = contentColumns.length > 0;
   // The rows to measure are mounted.
   const isReady =
     totalWidth != null &&
@@ -252,12 +255,20 @@ export function useContentWidths<T>({
     isHeaderWrapped: boolean;
   } | null>(null);
   const reportedRef = useRef<Record<string, number> | null>(null);
+  // Counts measurements, so a late one can tell whether another came since.
+  const measureCountRef = useRef(0);
 
   const measure = useEffectEvent(() => {
     const table = bodyRef.current?.parentElement;
 
-    // Nothing to measure from while the skeleton shows, a font load included.
-    if (!onChange || !isReady || !(table instanceof HTMLTableElement)) return;
+    // Nothing to measure from while the skeleton shows, or once unmounted.
+    if (
+      !isReady ||
+      !(table instanceof HTMLTableElement) ||
+      !table.isConnected
+    ) {
+      return;
+    }
 
     const widths = measureColumnContents(
       table,
@@ -285,6 +296,7 @@ export function useContentWidths<T>({
         column.render,
         column.format,
         column.getValue,
+        column.cellStyles,
       ]),
       isHeaderWrapped,
     };
@@ -305,17 +317,17 @@ export function useContentWidths<T>({
 
     measuredRef.current = next;
     measure();
+
+    const count = ++measureCountRef.current;
+    const fonts = document.fonts;
+
+    // Text measured in a fallback font widens once its web font lands, so
+    // measure once more then, unless another measurement came since. A face
+    // that starts loading later, for a weight or a script first seen on
+    // another page or further down, does not measure that page again.
+    if (fonts?.status !== 'loading') return;
+    fonts.ready.then(() => {
+      if (measureCountRef.current === count) measure();
+    });
   });
-
-  // Text widths change once a web font replaces its fallback.
-  useEffect(() => {
-    if (!hasContentColumns) return;
-
-    const handleFonts = () => measure();
-
-    document.fonts?.addEventListener('loadingdone', handleFonts);
-
-    return () =>
-      document.fonts?.removeEventListener('loadingdone', handleFonts);
-  }, [hasContentColumns]);
 }

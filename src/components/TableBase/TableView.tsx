@@ -362,7 +362,7 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   onColumnResize?: (columnKey: string, width: number) => void;
   onColumnResizeEnd?: (columnKey: string) => void;
   /** The measured widths of the `width: 'content'` columns, keyed by column key. */
-  onContentWidthsChange?: (widths: Record<string, number>) => void;
+  onContentWidthsChange: (widths: Record<string, number>) => void;
   /**
    * The adapter's source data, which the content columns are measured for. A
    * change remeasures them; client-side paging, sorting and search, expanding
