@@ -65,8 +65,13 @@ export interface CubePrismCodeProps extends ContainerStyleProps {
   isWrapped?: boolean;
   /** The code snippet */
   code?: string;
-  /** The language of the code snippet */
+  /**
+   * The language of the code snippet. `text` renders a plain value (an error,
+   * an ID, a URL, a log) as written: no syntax highlighting and no diff
+   * detection.
+   */
   language?:
+    | 'text'
     | 'javascript'
     | 'css'
     | 'sql'
@@ -118,7 +123,9 @@ function PrismCode(props: CubePrismCodeProps, ref) {
     );
   }
 
-  const isDiff = isDiffCode(code || '');
+  // Plain text has no grammar, so a line starting with `-` or `+` is content,
+  // not a diff.
+  const isDiff = language !== 'text' && isDiffCode(code || '');
 
   const grammarLang = isDiff ? `diff-${language}` : language;
 
