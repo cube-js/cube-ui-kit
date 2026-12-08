@@ -223,7 +223,7 @@ export const TableElement = tasty({
       position: 'relative',
       overflow: 'auto',
       /**
-       * No focus ring of its own, except while it stands in for a cell.
+       * No focus ring of its own.
        *
        * The scroller takes `tabIndex={-1}` so the range's shortcuts (Escape,
        * ⌘/Ctrl+C) have somewhere to land and focus can park here when a window
@@ -233,22 +233,16 @@ export const TableElement = tasty({
        * clipped by the frame's `overflow: hidden`, so what actually shipped was
        * a stray line across the bottom of the table, right above the footer.
        *
-       * The exception is keyboard cell navigation (`cell-tab-stop`), while
-       * the scroller stands in for an unmounted active cell or holds parked
-       * focus: that is the grid's only focus, so it gets a ring, drawn inside
-       * so the frame cannot clip it.
+       * Under keyboard cell navigation, focus parked here is the grid's only
+       * focus, so it does get a ring, on `FocusRing`: an outline here would
+       * paint under the sticky header and the pinned cells.
        *
        * `'none'`, not `false` — tasty reads `false` as "no ring of the kit's
        * own" and emits no declaration at all, which leaves the browser's default
        * in place. Verified: with `false` the Scroller's rule carried no
        * `outline` property.
        */
-      outline: {
-        '': 'none',
-        '@own(cell-tab-stop) & @own(:focus-visible)':
-          '(2 * $ring-width) #focus',
-      },
-      outlineOffset: '(-2 * $ring-width)',
+      outline: 'none',
       // A reserved gutter stops an appearing scrollbar from reflowing every
       // column. With one scroller for head and body there is nothing else to
       // keep in sync — this is the whole reason for the native-table design.
@@ -1008,6 +1002,28 @@ export const TableElement = tasty({
       // one thing this behaviour exists to preserve.
       zIndex: 3,
       pointerEvents: 'none',
+    },
+
+    /**
+     * The scroller's focus ring under keyboard cell navigation, while focus
+     * is parked on it (a window unmounted the active cell). A layer over the
+     * scroller, as `Overlay` is, so it neither scrolls nor paints under the
+     * sticky header and the pinned cells, which an outline on the scroller
+     * did. An outline, not a shadow, so forced colors keep it.
+     */
+    FocusRing: {
+      $: '>',
+      gridRow: 2,
+      position: 'absolute',
+      inset: 0,
+      // Above the sticky header and the pinned cells (2), and an overlay (3).
+      zIndex: 4,
+      pointerEvents: 'none',
+      outline: {
+        '': 'none',
+        ':has(> Scroller:focus-visible)': '(2 * $ring-width) #focus',
+      },
+      outlineOffset: '(-2 * $ring-width)',
     },
 
     Foot: {

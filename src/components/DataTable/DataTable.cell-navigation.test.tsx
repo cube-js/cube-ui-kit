@@ -12,6 +12,7 @@ import { Menu } from '../Menu';
 
 import { DataTable } from './DataTable';
 
+import type { Key } from '@react-types/shared';
 import type { CubeTableCellMenuContext } from '../TableBase/types';
 import type { CubeDataTableColumn, CubeDataTableProps } from './types';
 
@@ -276,6 +277,34 @@ describe('DataTable cell navigation', () => {
 
     await userEvent.click(cell(2, 'orders'));
     expect(cell(2, 'orders')).toHaveFocus();
+    expect(tabStops()).toEqual([cell(2, 'orders')]);
+
+    await userEvent.keyboard('{ArrowUp}');
+    expect(cell(1, 'orders')).toHaveFocus();
+  });
+
+  it('keeps the active cell while the skeleton stands in for the body', async () => {
+    const table = (isLoading: boolean) => (
+      <DataTable
+        data={ROWS}
+        columns={COLUMNS}
+        getRowKey={(row) => row.id}
+        isLoading={isLoading}
+        loadingIndicator="skeleton"
+      />
+    );
+    const { rerender } = renderWithRoot(table(false));
+
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowRight}');
+    expect(cell(2, 'orders')).toHaveFocus();
+
+    // A reload: focus parks on the grid, and no header cell takes over.
+    rerender(table(true));
+    await waitFor(() => expect(grid().parentElement).toHaveFocus());
+
+    // The place comes back with the rows.
+    rerender(table(false));
     expect(tabStops()).toEqual([cell(2, 'orders')]);
 
     await userEvent.keyboard('{ArrowUp}');
@@ -573,16 +602,63 @@ describe('DataTable cell menu', () => {
     expect(cell(1, 'revenue')).toHaveFocus();
   });
 
-  it('parks focus on the grid, with a ring, when an action removes the last cell', async () => {
+  it('hands focus to the row now in its place after earlier rows went', async () => {
+    function Refreshed() {
+      const [rows, setRows] = useState(() =>
+        Array.from({ length: 8 }, (_, index) => ({
+          ...ROWS[0],
+          id: `r${index}`,
+          orders: index,
+        })),
+      );
+      const remove = (key: Key) =>
+        setRows((all) => all.filter((row) => row.id !== key));
+
+      return (
+        <>
+          <button type="button" onClick={() => remove('r0')}>
+            Refresh
+          </button>
+          <DataTable
+            data={rows}
+            columns={COLUMNS}
+            getRowKey={(row) => row.id}
+            cellMenu={() => <Menu.Item key="exclude">Exclude row</Menu.Item>}
+            onCellMenuAction={(_, { rowKey }) => remove(rowKey)}
+          />
+        </>
+      );
+    }
+
+    renderWithRoot(<Refreshed />);
+
+    await userEvent.tab();
+    await userEvent.tab();
+    await userEvent.keyboard(
+      '{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowRight}',
+    );
+    expect(cell(4, 'orders')).toHaveFocus();
+
+    // A refresh removes a row above it, focus staying on the same cell.
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(cell(3, 'orders')).toHaveTextContent('4');
+    expect(cell(3, 'orders')).toHaveFocus();
+
+    await excludeFromKeyboard();
+
+    // r5 moved up into r4's place: not r6, at the index r4 was focused at.
+    await waitFor(() => expect(cell(3, 'orders')).toHaveFocus());
+    expect(cell(3, 'orders')).toHaveTextContent('5');
+  });
+
+  it('parks focus on the grid when an action removes the last cell', async () => {
     renderWithRoot(<RemovableTable data={ROWS.slice(0, 1)} isHeaderHidden />);
 
     await userEvent.tab();
     await excludeFromKeyboard();
 
-    const scroller = grid().parentElement!;
-
-    await waitFor(() => expect(scroller).toHaveFocus());
-    expect(scroller).toHaveAttribute('data-cell-tab-stop');
+    // Its ring is paint, which the browser suite checks.
+    await waitFor(() => expect(grid().parentElement).toHaveFocus());
   });
 
   it('moves between cells and opens the menu with selection off', async () => {

@@ -2,11 +2,12 @@ import { userEvent as realInput } from 'vitest/browser';
 
 import { renderWithRoot, screen, userEvent } from '../../test';
 import { contrast } from '../../test/contrast';
+import { colorDistance, rgbOf, screenshotPixels } from '../../test/pixels';
 import { Menu } from '../Menu';
 
 import { DataTable } from './DataTable';
 
-import type { CubeDataTableColumn } from './types';
+import type { CubeDataTableColumn, CubeDataTableProps } from './types';
 
 interface Row {
   id: string;
@@ -969,35 +970,85 @@ describe('DataTable column resize', () => {
 });
 
 describe('DataTable focus', () => {
-  it('draws no focus ring around the scroller', async () => {
-    renderWithRoot(
-      <DataTable
-        data={ROWS.slice(0, 5)}
-        columns={COLUMNS}
-        height="240px"
-        width="700px"
-        paginationMode="off"
-      />,
+  const scroller = () =>
+    document.querySelector<HTMLElement>('[data-element="Scroller"]')!;
+
+  /**
+   * Focus on the scroller as a park puts it there. A real key first, so the
+   * browser's `:focus-visible` heuristic treats the programmatic focus that
+   * follows as keyboard-driven, as a park after a key is.
+   */
+  async function park() {
+    await realInput.keyboard('{Tab}');
+    scroller().focus({ preventScroll: true });
+    expect(scroller().matches(':focus-visible')).toBe(true);
+  }
+
+  /**
+   * Whether a focus ring shows at the scroller's edges, read from the screen
+   * 1px inside its top edge, over the sticky header, and inside its start
+   * edge, over the pinned column. The points really are over them: the ring
+   * takes no pointer.
+   */
+  async function expectRing(isShown: boolean) {
+    const sc = scroller();
+    const { left, top, width, height } = sc.getBoundingClientRect();
+    const points = [
+      [width / 2, 1],
+      [1, height / 2],
+    ] as const;
+    const [head, pinned] = points.map(([x, y]) =>
+      document.elementFromPoint(left + x, top + y),
     );
 
+    expect(head?.closest('thead')).not.toBeNull();
+    expect(pinned?.closest('tbody [data-pin="start"]')).not.toBeNull();
+
+    const pixel = await screenshotPixels(sc);
+    const focus = rgbOf(getComputedStyle(sc).getPropertyValue('--focus-color'));
+
+    for (const [x, y] of points) {
+      if (isShown) expect(colorDistance(pixel(x, y), focus)).toBeLessThan(16);
+      else expect(colorDistance(pixel(x, y), focus)).toBeGreaterThan(48);
+    }
+  }
+
+  function FocusTable(props: Partial<CubeDataTableProps<Row>>) {
+    return (
+      <DataTable
+        data={ROWS.slice(0, 40)}
+        columns={[{ ...COLUMNS[0], pin: 'start' }, ...COLUMNS.slice(1)]}
+        height="240px"
+        width="500px"
+        paginationMode="off"
+        {...props}
+      />
+    );
+  }
+
+  it('rings parked focus above the sticky header and pinned cells', async () => {
+    renderWithRoot(<FocusTable />);
     await vi.waitFor(() => expect(grid()).toBeInTheDocument());
 
-    const scroller = document.querySelector<HTMLElement>(
-      '[data-element="Scroller"]',
-    )!;
+    await park();
 
-    // A real key first, so the browser's `:focus-visible` heuristic treats the
-    // programmatic focus that follows as keyboard-driven — which is exactly the
-    // path a cell press takes.
-    await realInput.keyboard('{Tab}');
-    scroller.focus({ preventScroll: true });
+    // The scroller draws none itself: an outline there painted under the
+    // sticky header and the pinned cells, and the browser's own `outline:
+    // auto`, clipped by the frame, shipped as a stray line above the footer.
+    expect(getComputedStyle(scroller()).outlineStyle).toBe('none');
+    await expectRing(true);
+  });
 
-    expect(scroller.matches(':focus-visible')).toBe(true);
-    // The scroller is focusable only so the range's shortcuts have somewhere to
-    // land. The browser's default `outline: auto` drew a box round the whole
-    // scrollport, and the frame's `overflow: hidden` clipped all but the bottom
-    // edge — which shipped as a stray line above the footer.
-    expect(getComputedStyle(scroller).outlineStyle).toBe('none');
+  it('draws no ring around the scroller without cell navigation', async () => {
+    renderWithRoot(<FocusTable cellSelectionMode="none" />);
+    await vi.waitFor(() => expect(grid()).toBeInTheDocument());
+
+    // Nothing parks focus here without cell navigation, but Chromium focuses
+    // a scroll container even without a `tabIndex`. Nothing rings it.
+    await park();
+
+    expect(getComputedStyle(scroller()).outlineStyle).toBe('none');
+    await expectRing(false);
   });
 });
 

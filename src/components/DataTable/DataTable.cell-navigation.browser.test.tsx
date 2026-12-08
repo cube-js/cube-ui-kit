@@ -1,6 +1,7 @@
 import { cdp, userEvent as realInput } from 'vitest/browser';
 
 import { act, renderWithRoot, screen } from '../../test';
+import { colorDistance, rgbOf, screenshotPixels } from '../../test/pixels';
 import { nativePosition } from '../../test/touch';
 import { Menu } from '../Menu/Menu';
 
@@ -123,6 +124,36 @@ function expectClear(element: HTMLElement) {
   expect(bounds.right).toBeLessThanOrEqual(
     viewport.left + sc.clientLeft + sc.clientWidth + 1,
   );
+}
+
+/**
+ * Whether the ring of focus parked on the scroller shows, read from the
+ * screen 1px inside the scroller's top and start edges: over the sticky
+ * header, and over the first column's cells.
+ */
+async function expectParkedRing(isShown: boolean) {
+  const sc = scroller();
+  const { left, top, width, height } = sc.getBoundingClientRect();
+  const points = [
+    [width / 2, 1],
+    [1, height / 2],
+  ] as const;
+  const pixel = await screenshotPixels(sc);
+  const focus = rgbOf(getComputedStyle(sc).getPropertyValue('--focus-color'));
+
+  // The points are over what the ring must paint above (the ring itself
+  // takes no pointer, so it is not what they hit).
+  const [head, body] = points.map(([x, y]) =>
+    document.elementFromPoint(left + x, top + y),
+  );
+
+  expect(head?.closest('thead')).not.toBeNull();
+  expect(body?.closest('tbody')).not.toBeNull();
+
+  for (const [x, y] of points) {
+    if (isShown) expect(colorDistance(pixel(x, y), focus)).toBeLessThan(16);
+    else expect(colorDistance(pixel(x, y), focus)).toBeGreaterThan(48);
+  }
 }
 
 function Table(props: Partial<CubeDataTableProps<Row>>) {
@@ -265,7 +296,12 @@ describe('DataTable keyboard cell navigation', () => {
   });
 
   it('keeps the active cell when the virtual window unmounts it', async () => {
-    renderWithRoot(<Table isVirtualized />);
+    renderWithRoot(
+      <Table
+        isVirtualized
+        columns={[{ ...COLUMNS[0], pin: 'start' }, ...COLUMNS.slice(1)]}
+      />,
+    );
     await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
 
     await enterTable();
@@ -280,10 +316,10 @@ describe('DataTable keyboard cell navigation', () => {
     await vi.waitFor(() => expect(sc).toHaveFocus());
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
     expect(sc.scrollTop).toBeGreaterThan(1000);
-    // Parked focus is the grid's only focus, so the scroller draws a ring.
-    expect(sc).toHaveAttribute('data-cell-tab-stop');
+    // Parked focus is the grid's only focus, so it shows a ring, above the
+    // sticky header and the pinned column too.
     expect(sc.matches(':focus-visible')).toBe(true);
-    expect(getComputedStyle(sc).outlineStyle).toBe('solid');
+    await expectParkedRing(true);
 
     // The next key moves from the active cell, which scrolls back into view.
     await key('{ArrowDown}');
@@ -302,8 +338,8 @@ describe('DataTable keyboard cell navigation', () => {
 
     expect(scroller().scrollTop).toBe(0);
     expect(cell('r1', 'name')).toHaveFocus();
-    // No ring on a scroller that is not standing in for a cell.
-    expect(scroller()).not.toHaveAttribute('data-cell-tab-stop');
+    // The cell draws the ring, not the scroller around it.
+    await expectParkedRing(false);
   });
 
   it('does not pull focus back once the user has left the grid', async () => {
@@ -554,6 +590,31 @@ describe('DataTable cell menu', () => {
       expect(cell('r1', 'c1')).toHaveFocus();
     },
   );
+
+  it('brings parked focus back to the active cell on Shift+F10, and the next press opens its menu', async () => {
+    renderWithRoot(<MenuTable isVirtualized />);
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowDown}{ArrowDown}{ArrowRight}');
+    await wheelOver(scroller(), 3000);
+    await vi.waitFor(() => expect(row('r2')).toBeNull());
+    await vi.waitFor(() => expect(scroller()).toHaveFocus());
+
+    await key('{Shift>}{F10}{/Shift}');
+    await vi.waitFor(() => expect(cell('r2', 'c1')).toHaveFocus());
+    expectClear(cell('r2', 'c1')!);
+    // Neither a menu of the table's nor the key's own `contextmenu`.
+    await waitFrames(2);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    await key('{Shift>}{F10}{/Shift}');
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('menuitem', { name: 'Copy value' }),
+      ).toHaveFocus(),
+    );
+  });
 
   it('closes when the table scrolls', async () => {
     renderWithRoot(<MenuTable />);

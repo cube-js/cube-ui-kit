@@ -182,11 +182,11 @@ export interface CubeDataTableProps<T = any>
   /**
    * A body cell's menu: `Menu.Item` children, or `null` for a cell with none.
    *
-   * It opens by the table menu rules: a click on the selected cell, a secondary
-   * click (right-click, two-finger click, Ctrl+click on a Mac), a touch long
-   * press, and Shift+F10 or the Menu key on the active cell. A secondary click
-   * inside the selected range keeps the range, and `ctx.range` carries it when
-   * the range covers more than one cell.
+   * It opens by the table menu rules: a click on the cell when it is the only
+   * one selected, a secondary click (right-click, two-finger click, Ctrl+click
+   * on a Mac), a touch long press, and Shift+F10 or the Menu key on the active
+   * cell. A secondary click inside the selected range keeps the range, and
+   * `ctx.range` carries it when the range covers more than one cell.
    *
    * A link or selected text keeps the browser's own menu on a right-click, and
    * so does a `null` menu. On a touch screen a long press on any cell belongs to

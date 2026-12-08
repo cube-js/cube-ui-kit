@@ -1206,6 +1206,11 @@
     "diagnostics": {},
     "optOuts": 0
   },
+  "src/components/TableBase/use-cell-navigation.ts": {
+    "compiled": 1,
+    "diagnostics": {},
+    "optOuts": 0
+  },
   "src/components/TableBase/use-cell-selection.ts": {
     "compiled": 0,
     "diagnostics": {

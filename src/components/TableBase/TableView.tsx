@@ -2792,9 +2792,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
   /* ── cell menu ───────────────────────────────────────────────────────────
    * Shares the `contextMenu` instance as well, and opens by the table menu
-   * rules: a click on the selected cell, a secondary click, a touch long press,
-   * and Shift+F10 or the Menu key on the focused cell. A pointer opening opens
-   * at the pointer, a keyboard opening at the cell.
+   * rules: a click on the sole selected cell, a secondary click, a touch long
+   * press, and Shift+F10 or the Menu key on the focused cell. A pointer opening
+   * opens at the pointer, a keyboard opening at the cell.
    * ──────────────────────────────────────────────────────────────────────── */
 
   // The context-menu hook retains its action handler while open. Resolve
@@ -2893,7 +2893,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     }
   }
 
-  /** A secondary click, a long press, or a click on the selected cell. */
+  /** A secondary click, a long press, or a click on the sole selected cell. */
   function openCellMenuFromPointer(
     event: ReactMouseEvent<HTMLElement>,
     cellCtx: CubeTableCellContext<T>,
@@ -3332,8 +3332,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         ref={handleScrollerRef}
         // Focusable programmatically, so the range's shortcuts land and focus
         // can park here when a window unmounts the focused cell or row. Under
-        // cell navigation it is also the tab stop, with a ring of its own,
-        // while it stands in for an unmounted active cell.
+        // cell navigation it is also the tab stop while it stands in for an
+        // unmounted active cell, and `FocusRing` draws its ring.
         tabIndex={scrollerTabStop(
           cellSelection?.isEnabled,
           hasFlatRowNavigation,
@@ -3514,6 +3514,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           </table>
         )}
       </div>
+      {/* The ring of focus parked on the scroller, drawn over it. */}
+      {cellNav.isEnabled ? (
+        <div data-element="FocusRing" aria-hidden="true" />
+      ) : null}
       {/*
         A refresh is shown by sweeping the table itself, not by parking a
         spinner over it — the rows stay readable, which is the whole point of
