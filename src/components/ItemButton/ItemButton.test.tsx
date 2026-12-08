@@ -345,6 +345,70 @@ describe('<ItemButton /> menu', () => {
     expect(await screen.findByRole('menu')).toHaveTextContent('Rename');
   });
 
+  it('opens a right-click menu at the pointer, and a keyboard one where menuPlacement says', async () => {
+    renderWithRoot(
+      <ItemButton qa="Row" menu={ITEMS} contextMenu="context-only">
+        Row
+      </ItemButton>,
+    );
+
+    expect(rightClick(screen.getByTestId('Row'))).toBe(false);
+    expect(await screen.findByTestId('Popover')).toHaveAttribute(
+      'data-placement',
+      'bottom',
+    );
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    act(() => screen.getByTestId('Row').focus());
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+
+    await waitFor(() => {
+      expect(screen.getByTestId('Popover')).toHaveAttribute(
+        'data-placement',
+        'right',
+      );
+    });
+  });
+
+  it('opens a long-press menu above the finger, not where menuPlacement says', () => {
+    vi.useFakeTimers();
+
+    try {
+      const TOUCH = {
+        pointerType: 'touch',
+        pointerId: 2,
+        isPrimary: true,
+        button: 0,
+        width: 10,
+        height: 10,
+        pressure: 0.5,
+        clientX: 10,
+        clientY: 10,
+      };
+
+      renderWithRoot(
+        <ItemButton qa="Row" menu={ITEMS} contextMenu>
+          Row
+        </ItemButton>,
+      );
+
+      fireEvent.pointerDown(screen.getByTestId('Row'), TOUCH);
+      act(() => vi.advanceTimersByTime(600));
+      fireEvent.pointerUp(screen.getByTestId('Row'), TOUCH);
+
+      expect(screen.getByTestId('Popover')).toHaveAttribute(
+        'data-placement',
+        'top',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('opens no menu while disabled', () => {
     renderWithRoot(
       <ItemButton isDisabled qa="Row" menu={ITEMS} contextMenu>

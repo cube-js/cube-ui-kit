@@ -814,6 +814,76 @@ describe('useContextMenu', () => {
     expect(menu).toBeInTheDocument();
   });
 
+  it('places only an element-anchored opening with elementPlacement', async () => {
+    let api: UseContextMenuReturn<HTMLDivElement> | undefined;
+
+    function Target({ defaultPlacement }: { defaultPlacement?: 'top start' }) {
+      const contextMenu = useContextMenu<HTMLDivElement>(
+        TestMenuComponent,
+        defaultPlacement ? { placement: defaultPlacement } : undefined,
+        undefined,
+        { elementPlacement: 'right top' },
+      );
+
+      api = contextMenu;
+
+      return (
+        <div ref={contextMenu.targetRef}>
+          <button data-qa="Cell">Cell</button>
+          {contextMenu.rendered}
+        </div>
+      );
+    }
+
+    async function placementAfter(openMenu: () => void | Promise<void>) {
+      act(() => api?.close());
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      });
+      await openMenu();
+
+      return (await screen.findByTestId('Popover')).getAttribute(
+        'data-placement',
+      );
+    }
+
+    const rightClick = () => {
+      const cell = screen.getByTestId('Cell');
+
+      // A real press first: it also ends the guard a menu key leaves for the
+      // browser's own `contextmenu`.
+      fireEvent.pointerDown(cell, { button: 2, pointerType: 'mouse' });
+      fireEvent.contextMenu(cell, { button: 2, clientX: 50, clientY: 50 });
+    };
+    const menuKey = async () => {
+      act(() => screen.getByTestId('Cell').focus());
+      await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    };
+
+    const { rerender } = renderWithRoot(<Target />);
+
+    // A point keeps its own placement; an element takes `elementPlacement`.
+    expect(await placementAfter(rightClick)).toBe('bottom');
+    expect(await placementAfter(menuKey)).toBe('right');
+    // `open()`'s own placement wins over it.
+    expect(
+      await placementAfter(() =>
+        act(() =>
+          api?.open(
+            undefined,
+            { placement: 'left' } as never,
+            screen.getByTestId('Cell'),
+          ),
+        ),
+      ),
+    ).toBe('left');
+
+    // A default placement still places a point, and loses to it at an element.
+    rerender(<Target defaultPlacement="top start" />);
+    expect(await placementAfter(menuKey)).toBe('right');
+    expect(await placementAfter(rightClick)).toBe('top');
+  });
+
   it('should automatically bind context menu events with defaultMenuProps', async () => {
     const onAction = vi.fn();
 

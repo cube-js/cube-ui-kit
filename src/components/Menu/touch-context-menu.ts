@@ -1,5 +1,6 @@
 import {
   CONTEXT_MENU_TARGET_ATTRIBUTE,
+  declinesLongPress,
   hasSelectedTextIn,
   isNativeMenuTarget,
 } from './context-menu-target';
@@ -122,6 +123,8 @@ export function bindTouchContextMenu(container: HTMLElement): () => void {
     const target = origin?.closest(`[${CONTEXT_MENU_TARGET_ATTRIBUTE}]`);
 
     if (!origin || !target || !container.contains(target)) return;
+    // The target leaves its long press to the browser (`longPress: false`).
+    if (declinesLongPress(origin)) return;
     // The browser's own long press: a field's caret, a link's menu, a selection's.
     if (isNativeMenuTarget(origin, target) || hasSelectedTextIn(origin)) return;
 

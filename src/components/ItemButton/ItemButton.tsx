@@ -90,7 +90,7 @@ export interface CubeItemButtonProps
   /**
    * Where the menu opens from the `⋮` action and from the keyboard. Beside
    * the row by default, so it doesn't cover the rows under it. A right-click
-   * or a long press opens it at the pointer.
+   * opens it at the pointer, and a long press above the finger.
    * @default "right top"
    */
   menuPlacement?: CubeMenuTriggerProps['placement'];
@@ -127,10 +127,13 @@ interface ContextMenuActionsWrapperProps extends ItemActionsWrapperProps {
  */
 function ContextMenuActionsWrapper(props: ContextMenuActionsWrapperProps) {
   const { menuProps, placement, isEnabled, children, ...wrapperProps } = props;
+  // The row's placement is for a menu key's opening only: a right-click and a
+  // long press open at the pointer, as on every other target.
   const contextMenu = useContextMenu<HTMLDivElement, CubeMenuProps<object>>(
     Menu,
-    { placement },
+    undefined,
     menuProps as CubeMenuProps<object>,
+    { elementPlacement: placement },
   );
 
   return (

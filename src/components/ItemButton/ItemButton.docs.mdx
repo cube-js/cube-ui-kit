@@ -52,7 +52,7 @@ An interactive button component built on top of `Item` that provides all the lay
 - **`menuProps`** `Partial<CubeMenuProps>` — Props for the row's `Menu`, such as `onAction`
 - **`menuTriggerProps`** `Partial<CubeItemActionProps>` — Props for the `⋮` action, such as its `icon`, `aria-label` or `styles`. Its `aria-label` (default "Actions") names the menu too, opened either way
 - **`contextMenu`** `boolean | 'context-only'` (default: `false`) — How `menu` is reached, as on `Tabs`: `false` gives the `⋮` action only; `true` the `⋮` action, and a right-click, touch long press or Shift+F10 on the row; `'context-only'` the right-click, long press and Shift+F10 only. Set it from the start: the row's markup changes when it first gets a context menu
-- **`menuPlacement`** `Placement` (default: `'right top'`) — Where the menu opens from the `⋮` action and from the keyboard: beside the row by default, so it doesn't cover the rows under it. A right-click or long press opens it at the pointer
+- **`menuPlacement`** `Placement` (default: `'right top'`) — Where the menu opens from the `⋮` action and from the keyboard: beside the row by default, so it doesn't cover the rows under it. A right-click opens it at the pointer, and a long press above the finger
 - **`level`** `1 | 2 | 3 | 4 | 5 | 6` (default: `3`) — Heading level for the label element when type is "header" or "card"
 - **`highlight`** `string` — String to highlight within children text
 - **`highlightCaseSensitive`** `boolean` (default: `false`) — Whether highlight matching is case-sensitive
@@ -213,7 +213,7 @@ Pass the row's menu items as `menu`, and the row gets a `⋮` action after its o
 
 - **`contextMenu="context-only"`** drops the `⋮` action, for rows where the menu is a shortcut and a visible action lives elsewhere. A long press is not discoverable and screen reader users on touch screens can't perform it, so keep a visible way to the same actions where they matter.
 - **Shift+F10 and the Menu key** open the `⋮` menu when the row has one, and the context menu otherwise.
-- **The menu opens beside the row** (`menuPlacement`, `'right top'` by default), so a long list stays readable under it. A right-click or long press opens it at the pointer.
+- **The menu opens beside the row** (`menuPlacement`, `'right top'` by default), so a long list stays readable under it. A right-click opens it at the pointer, and a long press above the finger, as on every other context menu.
 - **A link row** (`to`) opens its context menu too; a link elsewhere keeps the browser's own menu.
 - **A disabled row** opens no menu, and its `⋮` action is disabled with it.
 

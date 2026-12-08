@@ -101,10 +101,16 @@ const STATIC_CSS = `
    * Menu/touch-context-menu.ts), so iOS must not show its own link or
    * image callout over it. A link inside it that is not a menu target itself
    * keeps its callout: its long press is the browser's
-   * (\`isNativeMenuTarget\` in Menu/context-menu-target.ts).
+   * (\`isNativeMenuTarget\` in Menu/context-menu-target.ts). So does a target
+   * that leaves its long press to the browser (\`longPress: false\`), with
+   * everything in it but a target of its own.
    */
   [data-context-menu] {
     -webkit-touch-callout: none;
+  }
+
+  [data-context-menu='no-long-press'] {
+    -webkit-touch-callout: default;
   }
 
   [data-context-menu] a[href]:not([data-context-menu]) {

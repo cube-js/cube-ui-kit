@@ -9,6 +9,26 @@
 export const CONTEXT_MENU_TARGET_ATTRIBUTE = 'data-context-menu';
 
 /**
+ * The marker's value on a target whose touch long press is the browser's
+ * (`useContextMenu`'s `longPress: false`). `GlobalStyles` gives iOS's callout
+ * back to it.
+ */
+export const NO_LONG_PRESS = 'no-long-press';
+
+/**
+ * Whether a touch long press on `origin` belongs to the browser: the nearest
+ * menu target around it opted out of the long press. A target nested inside
+ * that one keeps its own.
+ */
+export function declinesLongPress(origin: Element): boolean {
+  return (
+    origin
+      .closest(`[${CONTEXT_MENU_TARGET_ATTRIBUTE}]`)
+      ?.getAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE) === NO_LONG_PRESS
+  );
+}
+
+/**
  * A field you type into keeps its own menu and long press: the caret,
  * selecting, pasting. Checkboxes, radios, sliders and button inputs don't.
  */
