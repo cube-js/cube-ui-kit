@@ -295,31 +295,6 @@ export function useCellNavigation<T>({
     );
   }
 
-  /** Props for a cell in the keyboard order: its tab stop and focus tracking. */
-  function cellProps(rowKey: Key | null, columnKey: string) {
-    if (!isEnabled) return undefined;
-
-    return {
-      tabIndex: isTabStop(rowKey, columnKey) ? 0 : -1,
-      // Pointer focus, Tab and a programmatic move all land here, so this is
-      // what keeps the logical cell in step with the focused one.
-      onFocus: (event: ReactFocusEvent<HTMLElement>) => {
-        ownedRef.current = event.currentTarget;
-        activate(rowKey, columnKey);
-
-        // Tab scrolls only as far as the scrollport, so a cell under the
-        // sticky header or a pinned column comes clear here. A pointer press
-        // leaves its cell where it is, as flat row focus does.
-        if (
-          event.target === event.currentTarget &&
-          getInteractionModality() !== 'pointer'
-        ) {
-          reveal(event.currentTarget);
-        }
-      },
-    };
-  }
-
   function findRow(rowKey: Key) {
     const body = bodyRef.current;
 
@@ -458,22 +433,37 @@ export function useCellNavigation<T>({
     if (next !== offset) scroller.scrollLeft = rtl ? -next : next;
   }
 
+  /** Props for a cell in the keyboard order: its tab stop and focus tracking. */
+  function cellProps(rowKey: Key | null, columnKey: string) {
+    if (!isEnabled) return undefined;
+
+    return {
+      tabIndex: isTabStop(rowKey, columnKey) ? 0 : -1,
+      // Pointer focus, Tab and a programmatic move all land here, so this is
+      // what keeps the logical cell in step with the focused one.
+      onFocus: (event: ReactFocusEvent<HTMLElement>) => {
+        ownedRef.current = event.currentTarget;
+        activate(rowKey, columnKey);
+
+        // Tab scrolls only as far as the scrollport, so a cell under the
+        // sticky header or a pinned column comes clear here. A pointer press
+        // leaves its cell where it is, as flat row focus does.
+        if (
+          event.target === event.currentTarget &&
+          getInteractionModality() !== 'pointer'
+        ) {
+          reveal(event.currentTarget);
+        }
+      },
+    };
+  }
+
   /** Parks focus on the scroller without scrolling or bouncing it back. */
   function park() {
     ownedRef.current = null;
     isParkingRef.current = true;
     scrollerRef.current?.focus({ preventScroll: true });
     isParkingRef.current = false;
-  }
-
-  /**
-   * Puts focus back in the grid once the cell that had it is gone: on the tab
-   * stop, which is the cell now in its place when its row or column went, or
-   * on the scroller while the windows hold the tab stop out.
-   */
-  function restore() {
-    if (tabStop && !isScrollerTabStop) focusCell(tabStop);
-    else park();
   }
 
   function focusCell(cell: CubeTableNavCell) {
@@ -497,6 +487,16 @@ export function useCellNavigation<T>({
     }
 
     if (cell.rowKey != null) revealColumn(cell.columnKey);
+  }
+
+  /**
+   * Puts focus back in the grid once the cell that had it is gone: on the tab
+   * stop, which is the cell now in its place when its row or column went, or
+   * on the scroller while the windows hold the tab stop out.
+   */
+  function restore() {
+    if (tabStop && !isScrollerTabStop) focusCell(tabStop);
+    else park();
   }
 
   /** Moves the active cell, the selection with it, and focus after both. */
