@@ -10,17 +10,38 @@ function attributeValue(value: string) {
   return value.replace(/["\\]/g, '\\$&');
 }
 
-/** A child that takes up room in the cell's line: no absolute resize handle, drop indicator or row link. */
-function isInFlow(node: ChildNode): boolean {
-  if (node.nodeType === Node.TEXT_NODE) return !!node.textContent?.trim();
-  if (!(node instanceof HTMLElement)) return false;
+/** A text run, or an element (SVG included) with its computed `display`. */
+type Part =
+  | { node: Text; display: null }
+  | { node: HTMLElement | SVGElement; display: string };
 
-  const { position } = getComputedStyle(node);
+/**
+ * The nodes that take up room in a cell's line: text and elements, but no
+ * absolute resize handle, drop indicator or row link, and nothing hidden. A
+ * `display: contents` element has no box of its own, so its children stand in
+ * for it.
+ */
+function collectParts(nodes: NodeListOf<ChildNode>, parts: Part[] = []) {
+  for (const node of nodes) {
+    if (node instanceof Text) {
+      if (node.textContent?.trim()) parts.push({ node, display: null });
+      continue;
+    }
 
-  return position !== 'absolute' && position !== 'fixed';
+    if (!(node instanceof HTMLElement || node instanceof SVGElement)) continue;
+
+    const { position, display } = getComputedStyle(node);
+
+    if (position === 'absolute' || position === 'fixed') continue;
+    if (display === 'none') continue;
+    if (display === 'contents') collectParts(node.childNodes, parts);
+    else parts.push({ node, display });
+  }
+
+  return parts;
 }
 
-function rectOf(node: ChildNode): DOMRect | null {
+function rectOf(node: Part['node']): DOMRect | null {
   if (node instanceof Element) return node.getBoundingClientRect();
 
   const range = document.createRange();
@@ -37,57 +58,55 @@ function px(value: string) {
 }
 
 /**
- * The border-box width a column needs to show its header and its widest
- * mounted body cell (pinned rows included) on one line, uncut. `null` when the
- * column has no mounted cell.
+ * The border-box width each column needs to show its header and its widest
+ * mounted body cell (pinned rows included) on one line, uncut, keyed by column
+ * key. A column with no mounted cell is left out.
  *
  * Each cell's in-flow children are laid out at `max-content` (an inline child
  * becomes `inline-block`), their union is read, and the cell's inline padding
  * and borders are added. That covers default text, `render` output, the tree
- * column and custom headers without knowing their structure. Everything is
+ * column and custom headers without knowing their structure. Every column is
  * read, then written, then measured, then restored in one task: one forced
- * layout, and nothing is painted in between.
+ * layout, and nothing is painted in between. `table-layout: fixed` keeps one
+ * column's content from moving another's cells.
  *
  * A header that wraps (`isHeaderWrapped`) asks for its one-line width but at
  * most `DEFAULT_MIN_WIDTH`, the width an undeclared column gets: a short label
  * still fits on one line, and a long one wraps instead of widening the column.
  */
-export function measureColumnContent(
+export function measureColumnContents(
   table: HTMLTableElement,
-  columnKey: string,
-): number | null {
-  const key = attributeValue(columnKey);
-  const cells = Array.from(
-    table.querySelectorAll<HTMLTableCellElement>(
-      `:scope > thead > tr > [data-element="HeaderCell"][data-key="${key}"], ` +
-        `:scope > tbody > tr > [data-element="Cell"][data-key="${key}"]`,
-    ),
-  ).filter((cell) => cell.colSpan === 1);
+  columnKeys: readonly string[],
+): Record<string, number> {
+  const measures = columnKeys.flatMap((columnKey) => {
+    const key = attributeValue(columnKey);
 
-  if (cells.length === 0) return null;
-
-  const measures = cells.map((cell) => {
-    const style = getComputedStyle(cell);
-    const parts = Array.from(cell.childNodes).filter(isInFlow);
-
-    return {
-      cell,
-      parts,
-      inline: parts.filter(
-        (part) =>
-          part instanceof HTMLElement &&
-          getComputedStyle(part).display === 'inline',
+    return Array.from(
+      table.querySelectorAll<HTMLTableCellElement>(
+        `:scope > thead > tr > [data-element="HeaderCell"][data-key="${key}"], ` +
+          `:scope > tbody > tr > [data-element="Cell"][data-key="${key}"]`,
       ),
-      frame:
-        px(style.paddingLeft) +
-        px(style.paddingRight) +
-        px(style.borderLeftWidth) +
-        px(style.borderRightWidth),
-      limit:
-        cell.dataset.element === 'HeaderCell' && style.whiteSpace !== 'nowrap'
-          ? DEFAULT_MIN_WIDTH
-          : Number.POSITIVE_INFINITY,
-    };
+    )
+      .filter((cell) => cell.colSpan === 1)
+      .map((cell) => {
+        const style = getComputedStyle(cell);
+
+        return {
+          columnKey,
+          cell,
+          parts: collectParts(cell.childNodes),
+          frame:
+            px(style.paddingLeft) +
+            px(style.paddingRight) +
+            px(style.borderLeftWidth) +
+            px(style.borderRightWidth),
+          limit:
+            cell.dataset.element === 'HeaderCell' &&
+            style.whiteSpace !== 'nowrap'
+              ? DEFAULT_MIN_WIDTH
+              : Number.POSITIVE_INFINITY,
+        };
+      });
   });
 
   const saved = new Map<HTMLElement, string | null>();
@@ -96,25 +115,27 @@ export function measureColumnContent(
     element.style.setProperty(property, value);
   };
 
-  for (const { cell, parts, inline } of measures) {
+  for (const { cell, parts } of measures) {
     write(cell, 'white-space', 'nowrap');
 
-    for (const part of parts) {
-      if (!(part instanceof HTMLElement)) continue;
-      write(part, 'width', 'max-content');
-      write(part, 'max-width', 'none');
-      if (inline.includes(part)) write(part, 'display', 'inline-block');
+    for (const { node, display } of parts) {
+      // An SVG keeps the size it has: `max-content` would swap a CSS size for
+      // the intrinsic one.
+      if (!(node instanceof HTMLElement)) continue;
+      write(node, 'width', 'max-content');
+      write(node, 'max-width', 'none');
+      if (display === 'inline') write(node, 'display', 'inline-block');
     }
   }
 
-  let width = 0;
+  const widths: Record<string, number> = {};
 
-  for (const { parts, frame, limit } of measures) {
+  for (const { columnKey, parts, frame, limit } of measures) {
     let start = Number.POSITIVE_INFINITY;
     let end = Number.NEGATIVE_INFINITY;
 
-    for (const part of parts) {
-      const rect = rectOf(part);
+    for (const { node } of parts) {
+      const rect = rectOf(node);
 
       if (!rect) continue;
       start = Math.min(start, rect.left);
@@ -122,8 +143,9 @@ export function measureColumnContent(
     }
 
     const content = end > start ? end - start : 0;
+    const width = Math.ceil(Math.min(content + frame, limit));
 
-    width = Math.max(width, Math.min(content + frame, limit));
+    widths[columnKey] = Math.max(widths[columnKey] ?? 0, width);
   }
 
   for (const [element, style] of saved) {
@@ -131,7 +153,15 @@ export function measureColumnContent(
     else element.setAttribute('style', style);
   }
 
-  return Math.ceil(width);
+  return widths;
+}
+
+/** One column's {@link measureColumnContents}; `null` with no mounted cell. */
+export function measureColumnContent(
+  table: HTMLTableElement,
+  columnKey: string,
+): number | null {
+  return measureColumnContents(table, [columnKey])[columnKey] ?? null;
 }
 
 function sameItems(a: readonly unknown[], b: readonly unknown[]) {
@@ -151,6 +181,11 @@ export interface UseContentWidthsOptions<T> {
   bodyRef: RefObject<HTMLTableSectionElement | null>;
   columns: readonly CubeResolvedColumn<T>[];
   rows: readonly T[];
+  /**
+   * What the content columns are measured for: the adapter's source data, not
+   * the page, order or filter on screen. Compared item by item. @default rows
+   */
+  source?: readonly unknown[];
   pinnedTopRows?: readonly T[];
   pinnedBottomRows?: readonly T[];
   isHeaderWrapped?: boolean;
@@ -170,15 +205,17 @@ export interface UseContentWidthsOptions<T> {
  * Measures the `width: 'content'` columns and reports their widths, keyed by
  * column key, for the adapter to resolve the layout with.
  *
- * They are measured when the rows or a content column's definition change,
- * from the rows mounted then, and when web fonts finish loading. Scrolling
- * changes neither, so a virtualized table's widths do not jump as new rows
- * come into view.
+ * They are measured from the rows mounted at the time, when the source data,
+ * the pinned rows, a content column's definition or `isHeaderWrapped` change,
+ * and when web fonts finish loading. Scrolling, paging, sorting, searching and
+ * expanding rows change none of them, so widths hold: a longer value that
+ * comes into view later is cut, with its tooltip.
  */
 export function useContentWidths<T>({
   bodyRef,
   columns,
   rows,
+  source = rows,
   pinnedTopRows,
   pinnedBottomRows,
   isHeaderWrapped = false,
@@ -196,7 +233,7 @@ export function useContentWidths<T>({
     !showSkeleton &&
     (!isVirtualized || virtualRowCount > 0);
   const measuredRef = useRef<{
-    rows: readonly T[];
+    source: readonly unknown[];
     pinned: readonly T[];
     columns: readonly unknown[];
     isHeaderWrapped: boolean;
@@ -208,13 +245,10 @@ export function useContentWidths<T>({
 
     if (!onChange || !(table instanceof HTMLTableElement)) return;
 
-    const widths: Record<string, number> = {};
-
-    for (const column of contentColumns) {
-      const width = measureColumnContent(table, column.key);
-
-      if (width != null) widths[column.key] = width;
-    }
+    const widths = measureColumnContents(
+      table,
+      contentColumns.map((column) => column.key),
+    );
 
     if (reportedRef.current && sameWidths(reportedRef.current, widths)) return;
     reportedRef.current = widths;
@@ -224,10 +258,11 @@ export function useContentWidths<T>({
   useLayoutEffect(() => {
     if (!hasContentColumns || !isReady) return;
 
-    // What a content column draws. A resize, a scroll or a hover changes none
-    // of it, so none of them remeasures.
+    // What a content column draws. A resize, a scroll, a page change or a
+    // hover changes none of it, so none of them remeasures. Every comparison
+    // is by identity: a new row object or a new `render` function remeasures.
     const next = {
-      rows,
+      source,
       pinned: [...(pinnedTopRows ?? []), ...(pinnedBottomRows ?? [])],
       columns: contentColumns.flatMap((column) => [
         column.key,
@@ -244,7 +279,7 @@ export function useContentWidths<T>({
     if (
       last &&
       last.isHeaderWrapped === next.isHeaderWrapped &&
-      sameItems(last.rows, next.rows) &&
+      sameItems(last.source, next.source) &&
       sameItems(last.pinned, next.pinned) &&
       sameItems(last.columns, next.columns)
     ) {

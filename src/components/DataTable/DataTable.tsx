@@ -798,6 +798,7 @@ function DataTable<T = any>(
       onColumnResize={handleColumnResize}
       onColumnResizeEnd={handleColumnResizeEnd}
       onContentWidthsChange={setContentWidths}
+      contentWidthsSource={data}
       getRowProps={getRowProps}
       ariaLabel={ariaLabel}
       styles={rootStyles}

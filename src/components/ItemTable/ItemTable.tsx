@@ -624,6 +624,7 @@ function ItemTable<T = any>(
       onColumnResize={handleColumnResize}
       onColumnResizeEnd={handleColumnResizeEnd}
       onContentWidthsChange={handleContentWidthsChange}
+      contentWidthsSource={data}
       rowMenu={resolveRowMenu}
       rowContextMenu={rowContextMenu}
       onRowMenuAction={onRowMenuAction}

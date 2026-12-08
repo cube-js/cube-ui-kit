@@ -329,3 +329,75 @@ describe('DataTable resize handle fit', () => {
     expect(columnWidth('name')).toBe(fitted);
   });
 });
+
+describe("DataTable width: 'content' across pages", () => {
+  const COLUMNS: CubeDataTableColumn<Row>[] = [
+    { key: 'name', title: 'Name', width: 'content', isSortable: true },
+    { key: 'note', title: 'Note' },
+  ];
+  // The long name is on page two until sorted ascending.
+  const data = rows(10, (i) =>
+    i === 7 ? 'A much longer name than the rest' : `Ann ${i}`,
+  );
+  const longText = () =>
+    bodyTexts('name').find((text) => text.textContent?.includes('longer'));
+
+  function Table(props: {
+    data: Row[];
+    sorts?: { columnKey: string; direction: 'asc' | 'desc' }[];
+  }) {
+    return (
+      <DataTable
+        width="900px"
+        paginationMode="client"
+        defaultPageSize={5}
+        autoHidePagination={false}
+        columns={COLUMNS}
+        sorts={props.sorts ?? []}
+        data={props.data}
+      />
+    );
+  }
+
+  it('keeps the width through a page change and a sort', async () => {
+    const { rerender } = renderWithRoot(<Table data={data} />);
+
+    await vi.waitFor(() => expectSnug(bodyTexts('name')));
+
+    const initial = columnWidth('name');
+
+    await realInput.click(screen.getByRole('button', { name: 'Page 2' }));
+    await vi.waitFor(() => expect(longText()).toBeDefined());
+    await nextFrame();
+    expect(columnWidth('name')).toBe(initial);
+    // Cut, with the usual ellipsis and tooltip.
+    expect(longText()!.scrollWidth).toBeGreaterThan(longText()!.clientWidth);
+
+    rerender(
+      <Table data={data} sorts={[{ columnKey: 'name', direction: 'asc' }]} />,
+    );
+    // Still on page two; the long name has sorted onto page one.
+    await vi.waitFor(() => expect(longText()).toBeUndefined());
+    await nextFrame();
+    expect(columnWidth('name')).toBe(initial);
+  });
+
+  it('measures new data again, from the page on screen', async () => {
+    const { rerender } = renderWithRoot(<Table data={data} />);
+
+    await vi.waitFor(() => expectSnug(bodyTexts('name')));
+
+    const initial = columnWidth('name');
+
+    rerender(
+      <Table
+        data={data.map((row) => ({ ...row, name: `${row.name} and more` }))}
+      />,
+    );
+
+    await vi.waitFor(() =>
+      expect(columnWidth('name')).toBeGreaterThan(initial),
+    );
+    expectSnug(bodyTexts('name'));
+  });
+});
