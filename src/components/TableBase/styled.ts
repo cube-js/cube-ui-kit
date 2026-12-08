@@ -155,6 +155,18 @@ const CELL_STYLES: Styles = {
   transition: 'fill',
 };
 
+/**
+ * A row-spanning caption's label, held at the start of the scrollport so it
+ * stays readable when the row scrolls past its original column. Shared by
+ * section captions and full-width rows, through a const as `CELL_STYLES` is.
+ */
+const CAPTION_LABEL_STYLES: Styles = {
+  position: 'sticky',
+  insetInlineStart: '$cell-padding-x',
+  width: 'fit-content',
+  maxWidth: '($section-viewport-width - 2 * $cell-padding-x)',
+};
+
 export const TableElement = tasty({
   qa: 'Table',
   styles: {
@@ -682,9 +694,9 @@ export const TableElement = tasty({
      * together as one row label.
      */
     TreeContent: {
-      // Descendant, not child: a full-width row holds it inside its sticky
-      // `FullWidthLabel`.
-      $: '> Scroller > Table > Body > Row > Cell',
+      // In a body cell, or in a full-width row's sticky label: a selector list,
+      // which `Styles` types as one string.
+      $: '> Scroller > Table > Body > Row > Cell >, > Scroller > Table > Body > Row > Cell > FullWidthContent > FullWidthLabel >',
       display: 'flex',
       alignItems: 'center',
       gap: '.5x',
@@ -694,7 +706,7 @@ export const TableElement = tasty({
     },
 
     TreeValue: {
-      $: '> Scroller > Table > Body > Row > Cell TreeContent >',
+      $: '> Scroller > Table > Body > Row > Cell > TreeContent >, > Scroller > Table > Body > Row > Cell > FullWidthContent > FullWidthLabel > TreeContent >',
       flexGrow: 1,
       flexShrink: 1,
       flexBasis: 0,
@@ -703,7 +715,7 @@ export const TableElement = tasty({
     },
 
     TreeToggle: {
-      $: '> Scroller > Table > Body > Row > Cell TreeContent >',
+      $: '> Scroller > Table > Body > Row > Cell > TreeContent >, > Scroller > Table > Body > Row > Cell > FullWidthContent > FullWidthLabel > TreeContent >',
       flexGrow: 0,
       flexShrink: 0,
       flexBasis: 'auto',
@@ -776,14 +788,9 @@ export const TableElement = tasty({
       // block across the bounded cells, without affecting fixed column widths.
       width: '($section-table-width - 2 * $cell-padding-x)',
     },
-    SectionLabel: {
+    SectionLabel: mergeStyles(CAPTION_LABEL_STYLES, {
       $: '> Scroller > Table > Body > SectionRow > SectionCell > SectionContent >',
-      // Stay readable when scrolling past the caption's original column.
-      position: 'sticky',
-      insetInlineStart: '$cell-padding-x',
-      width: 'fit-content',
-      maxWidth: '($section-viewport-width - 2 * $cell-padding-x)',
-    },
+    }),
     Row: {
       $: '> Scroller > Table > Body >',
       // Match Item's background focus treatment; a native table-row outline
@@ -975,15 +982,14 @@ export const TableElement = tasty({
       $: '> Scroller > Table > Body > Row > Cell >',
       width: '($section-table-width - 2 * $cell-padding-x)',
     },
-    /** Holds the tree column's content at the start of the scrollport. */
-    FullWidthLabel: {
+    /**
+     * Holds the tree column's content at the start of the scrollport. Clips,
+     * so a label longer than the visible width ends at it.
+     */
+    FullWidthLabel: mergeStyles(CAPTION_LABEL_STYLES, {
       $: '> Scroller > Table > Body > Row > Cell > FullWidthContent >',
-      position: 'sticky',
-      insetInlineStart: '$cell-padding-x',
-      width: 'fit-content',
-      maxWidth: '($section-viewport-width - 2 * $cell-padding-x)',
       overflow: 'hidden',
-    },
+    }),
 
     ColumnSpacer: {
       $: '> Scroller > Table > Body > Row >',

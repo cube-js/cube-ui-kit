@@ -599,6 +599,24 @@ function sectionCaptionTokens(
   };
 }
 
+/** Browsers clamp a native `colspan` to this many columns. */
+const MAX_NATIVE_COLSPAN = 1000;
+
+/**
+ * The native spans that cover a row-spanning caption's `span` columns, in
+ * order: one cell per 1000 columns. A section caption and a full-width row
+ * each fill the extra cells with their own element.
+ */
+function captionColSpans(span: number) {
+  const spans: number[] = [];
+
+  for (let start = 0; start < span; start += MAX_NATIVE_COLSPAN) {
+    spans.push(Math.min(span - start, MAX_NATIVE_COLSPAN));
+  }
+
+  return spans;
+}
+
 /**
  * Where a cell sits in its merged run: `first` continues below, `middle` both
  * ways, `last` only above. A run of one is not merged at all.
@@ -2058,7 +2076,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       }
     }
 
-    const cells = [
+    const [firstSpan, ...gapSpans] = captionColSpans(span);
+
+    return [
       <td
         key="full-width"
         data-element="Cell"
@@ -2068,7 +2088,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         data-last-row={isLastRow ? '' : undefined}
         data-odd={cellBandFlag(rowIndex)}
         role="gridcell"
-        colSpan={Math.min(span, 1000)}
+        colSpan={firstSpan}
         aria-colindex={1}
         aria-colspan={span}
       >
@@ -2076,20 +2096,15 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           <div data-element="FullWidthLabel">{content}</div>
         </div>
       </td>,
-    ];
-
-    for (let start = 1000; start < span; start += 1000) {
-      cells.push(
+      ...gapSpans.map((gapSpan, index) =>
         renderColumnSpacer(
-          `full-width-gap:${start}`,
-          Math.min(span - start, 1000),
+          `full-width-gap:${(index + 1) * MAX_NATIVE_COLSPAN}`,
+          gapSpan,
           undefined,
           isLastRow,
         ),
-      );
-    }
-
-    return cells;
+      ),
+    ];
   }
 
   /**
@@ -3394,26 +3409,23 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         data-index={isVirtual ? index : undefined}
         ref={isVirtual ? virtualizer.measureElement : undefined}
       >
-        {Array.from(
-          { length: Math.ceil(Math.max(columnCount, 1) / 1000) },
-          (_, index) => (
-            <td
-              key={index}
-              data-element="SectionCell"
-              role={index === 0 ? 'gridcell' : 'presentation'}
-              aria-hidden={index > 0 || undefined}
-              colSpan={Math.min(Math.max(columnCount, 1) - index * 1000, 1000)}
-              aria-colindex={index === 0 ? 1 : undefined}
-              aria-colspan={index === 0 ? Math.max(columnCount, 1) : undefined}
-            >
-              {index === 0 ? (
-                <div data-element="SectionContent">
-                  <div data-element="SectionLabel">{section.title}</div>
-                </div>
-              ) : null}
-            </td>
-          ),
-        )}
+        {captionColSpans(Math.max(columnCount, 1)).map((span, index) => (
+          <td
+            key={index}
+            data-element="SectionCell"
+            role={index === 0 ? 'gridcell' : 'presentation'}
+            aria-hidden={index > 0 || undefined}
+            colSpan={span}
+            aria-colindex={index === 0 ? 1 : undefined}
+            aria-colspan={index === 0 ? Math.max(columnCount, 1) : undefined}
+          >
+            {index === 0 ? (
+              <div data-element="SectionContent">
+                <div data-element="SectionLabel">{section.title}</div>
+              </div>
+            ) : null}
+          </td>
+        ))}
       </tr>
     );
   }
