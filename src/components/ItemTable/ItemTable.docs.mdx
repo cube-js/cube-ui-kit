@@ -141,9 +141,9 @@ interface CubeItemTableColumn<T> {
   header?: CubeTableColumnHeader;
   isRowHeader?: boolean;    // renders <th scope="row"> and names the row
 
-  width?: number;           // fixed px; mutually exclusive with `flex`
+  width?: number | 'content'; // fixed px, or as wide as its content; not with `flex`
   flex?: number;            // weight for the leftover space (default 1)
-  minWidth?: number;        // default 150
+  minWidth?: number;        // default 150; 0 for a `'content'` column
   maxWidth?: number;
   pin?: 'start' | 'end';    // sticky to an edge during horizontal scroll
   isHidden?: boolean;
@@ -166,6 +166,8 @@ interface CubeItemTableColumn<T> {
 ```
 
 **`cellStyles` is tasty, not inline CSS.** Tokens, units, presets, recipes and state maps all work, and a state key asks about the cell itself, so `{ color: { '': '#surface-text', '@own(pinned=bottom)': '#surface-text-soft-2' } }` dims only a pinned row. That differs from the table-level `cellStyles` slot, where a bare key asks about the table: a map copied from there that keys on `shape=card` or `column-dividers` matches nothing in a column, while `@own(...)` asks about the cell in both. Values read as tasty too, not CSS: `paddingLeft: 24` sets all four sides (the others to 0), so set one side with the CSS longhand and a unit (`paddingInlineStart: '24px'`); a bare number takes a unit on tasty's own properties (pass `lineHeight: '1.2'` for a unitless one) but not on plain CSS ones (`borderRadius: '4px'`, or `radius`); colors inside `border` / `outline` must be tokens (`'1px solid #red'`); a vendor key needs its CSS name in quotes (`'-webkit-line-clamp': 2`), since a capitalised `WebkitLineClamp` reads as a sub-element; and `textOverflow: 'ellipsis'` also adds `overflow: hidden` and `white-space: nowrap`. The function form runs per cell with the same `ctx` as `render`, for styles that depend on the row: `(ctx) => ctx.row.status === 'failed' ? { color: '#danger-text' } : undefined`. Cells with equal styles share one class, so a function that returns a few distinct objects costs a few classes, not one per cell. A column's own styles win over the table's cell paint, its `color` tint and the table-level `cellStyles`.
+
+**`width: 'content'` sizes a column to what it shows.** The column is as wide as its header and its widest rendered cell, within `minWidth` and `maxWidth`, so a phone list can give each column `width: 'content', maxWidth: 280`. It is measured when the data or the columns change, from the rows rendered then, never while scrolling; with `isVirtualized={false}` every row counts. A width the user set by resizing wins over it. See [DataTable → Column Widths](/docs/data-datatable--docs#column-widths).
 
 **The value pipeline is the escape hatch.** `getValue`, `format` and `compare` exist so a column whose displayed text differs from its raw value stays sortable, searchable and copyable. `render` is for appearance only — sorting and searching never see its output, which is why an object-valued column with no `format` renders empty rather than `"[object Object]"`.
 
@@ -824,9 +826,9 @@ They do compose if you need it — set `isReorderable` as well and a row that re
 <ItemTable isResizable storageKey="deployments" data={rows} columns={columns} />
 ```
 
-It is built on React Aria's `useMove` — the same hook behind `ResizablePanel` — so the handle takes **keyboard** input for free: focus it and use the arrow keys, or Home/End to jump to the column's minimum and maximum. Widths clamp to each column's `minWidth` / `maxWidth`, and a column opts out with `isResizable: false`.
+It is built on React Aria's `useMove` — the same hook behind `ResizablePanel` — so the handle takes **keyboard** input for free: focus it and use the arrow keys, or Home/End to jump to the column's minimum and maximum. A double-click fits the column to its header and its widest rendered cell. Widths clamp to each column's `minWidth` / `maxWidth`, and a column opts out with `isResizable: false`.
 
-`onColumnResize` fires once the gesture ends rather than on every pixel, and `columnWidths` is in the default `persist` list, so pairing `isResizable` with `storageKey` makes a resized table come back the way the user left it.
+`onColumnResize` fires once the gesture ends rather than on every pixel, a fit included, and `columnWidths` is in the default `persist` list, so pairing `isResizable` with `storageKey` makes a resized table come back the way the user left it.
 
 <Canvas of={ItemTableStories.ColumnResize} />
 

@@ -69,7 +69,8 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 - **`size`** `SizeName` (default: `'small'`) — An analytical grid packs more rows than a list.
 - **`rowSize`** `'small' | 'medium' | 'large'` — Row height as a named step: 28px / 32px / 40px. Rows only; the header keeps answering to `size`. Unset, the height comes from `size`.
 - **`rowHeight`** `number` — An exact height, when none of the named steps is the answer. Wins over both `rowSize` and `size`.
-- **`headerHeight`** `number` — Exact height of each header row in px.
+- **`headerHeight`** `number` — Height of each header row in px. With `isHeaderWrapped`, the minimum.
+- **`isHeaderWrapped`** `boolean` (default: `false`) — Wrap header labels at word boundaries instead of cutting them; see [Headers](#headers).
 - **`isStriped`** `boolean` (default: `true`) — Banding is what makes a wide row readable across.
 - **`isHeaderHidden`** `boolean`
 - **`isHeaderSticky`** `boolean` (default: `true`)
@@ -116,13 +117,13 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 - **`isResizable`** `boolean` (default: `true`) — A result grid is the case resizing exists for.
 - **`columnWidths`** `Record<string, number>`
 - **`defaultColumnWidths`** `Record<string, number>`
-- **`onColumnResize`** `(columnKey: string, width: number, all: Record<string, number>) => void`
+- **`onColumnResize`** `(columnKey: string, width: number, all: Record<string, number>) => void` — After a drag, a key press or a double-click fit, once the gesture ends.
 - **`isColumnReorderable`** `boolean` (default: `false`) — Drag column headers sideways to reorder them.
 - **`columnOrder`** `string[]` — Controlled order, as column keys. Works with or without dragging.
 - **`defaultColumnOrder`** `string[]`
 - **`onColumnOrderChange`** `(order: string[]) => void` — The full key list, including hidden and pinned columns.
 
-Per column, on `CubeDataTableColumn`: `isReorderable`, `color` and `colorScope` — see [Column Colors](#column-colors) for the last two.
+Per column, on `CubeDataTableColumn`: `width` (px or `'content'`), `minWidth`, `maxWidth` and `flex` — see [Column Widths](#column-widths) — and `isReorderable`, `color` and `colorScope` — see [Column Colors](#column-colors) for the last two.
 
 #### Column menu
 
@@ -136,7 +137,7 @@ Per column, on `CubeDataTableColumn`: `isReorderable`, `color` and `colorScope` 
 - **`isVirtualized`** `boolean | 'auto'` (default: `'auto'`) — On when the grid is height-bounded and has more rows than the threshold. Ignored when `isAutoHeight` is enabled.
 - **`virtualizeThreshold`** `number`
 
-Wide bounded tables window default text body cells horizontally while retaining all headers and the complete grouped-column layout. Pinned/structural columns, row headers, tree disclosure, wrapping cells, custom renderers and per-column cell styles remain mounted. Custom body/row/cell styles, arbitrary `cellProps` and auto-height or `isVirtualized={false}` retain the complete body layout. Logical cell-range selection and copy include offscreen columns.
+Wide bounded tables window default text body cells horizontally while retaining all headers and the complete grouped-column layout. Pinned/structural columns, row headers, tree disclosure, `width: 'content'` columns, wrapping cells, custom renderers and per-column cell styles remain mounted. Custom body/row/cell styles, arbitrary `cellProps` and auto-height or `isVirtualized={false}` retain the complete body layout. Logical cell-range selection and copy include offscreen columns.
 
 - **`overscan`** `number`
 
@@ -409,6 +410,33 @@ const columns = [
 Pressing the trigger never sorts the column: the header's `Item` swallows the click, which is why it sits _inside_ the `<th>` rather than being it.
 
 <Canvas of={DataTableStories.ColumnMenu} />
+
+### Column Widths
+
+A column without a `width` takes an equal share of the space (`flex: 1` by default, with a 150px `minWidth`). A number fixes its width in px. `width: 'content'` makes it as wide as its header and its widest rendered cell, within its `minWidth` (0 by default) and `maxWidth`:
+
+```tsx
+const columns = [
+  { key: 'region', title: 'Region', width: 'content' },
+  // A long value stops at 280px and is cut there, with a tooltip.
+  { key: 'comment', title: 'Comment', width: 'content', maxWidth: 280 },
+  { key: 'revenue', title: 'Revenue', dataType: 'number' },
+];
+```
+
+A content column is measured when the data or the columns change, from the rows rendered then, and not again while scrolling, so widths do not jump. In a virtualized grid only the rows in view count; with `isVirtualized={false}` every row renders and every row is measured, which is what a print layout wants. A cell that fills whatever width it gets, such as a bar, has no content width of its own. Until it is measured, while the skeleton shows, a content column shares the space like a flex column.
+
+Double-click a resize handle to fit that column to its content the same way, within its bounds. The fit goes through `onColumnResize` and storage exactly as a drag does, so a consumer that stores drags stores the fit too. A width the user set, by dragging or fitting, wins over `width: 'content'`.
+
+<Canvas of={DataTableStories.ContentWidth} />
+
+### Headers
+
+A header label that does not fit is cut, and gets an automatic tooltip. `isHeaderWrapped` wraps labels at word boundaries instead. Each header row, group rows included, grows to its tallest label, and `headerHeight` becomes its minimum. The sticky header and the pinned-top rows follow the grown height, including after a column or the container is resized. One long word that still does not fit is cut and keeps its tooltip.
+
+With wrapped headers, a `width: 'content'` column's header asks for at most 150px: a short label stays on one line, and a long one wraps instead of widening a column of short values.
+
+<Canvas of={DataTableStories.WrappedHeaders} />
 
 ### Column Reordering
 
