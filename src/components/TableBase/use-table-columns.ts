@@ -14,9 +14,10 @@ export const DEFAULT_MIN_WIDTH = 150;
 
 /**
  * Where a drag, the arrow keys, Home and a fit stop unless the column declares
- * `minWidth`: the header's two 16px paddings and its 8px handle.
+ * `minWidth`, or a narrower px `width`: the header's two 16px paddings and its
+ * 8px handle.
  */
-export const RESIZE_MIN_WIDTH = 40;
+const RESIZE_MIN_WIDTH = 40;
 
 /** `true` for a column that is as wide as its content. */
 function isContentWidthColumn<T>(column: CubeTableColumn<T>): boolean {
@@ -182,10 +183,12 @@ function toColumnSpec<T>(
   // Two floors, neither derived from a current width, which made them ratchet.
   // Auto layout keeps a column without an explicit width at `minWidth`, so an
   // unmeasured content column does not collapse; a gesture, and a measured
-  // content column, whose width is explicit, go down to `resizeMinWidth`.
+  // content column, whose width is explicit, go down to `resizeMinWidth`. A
+  // declared px width under 40 is its own floor, so no gesture widens it.
   const minWidth =
     column.minWidth ?? declared ?? (isStructural ? 0 : DEFAULT_MIN_WIDTH);
-  const resizeMinWidth = column.minWidth ?? RESIZE_MIN_WIDTH;
+  const resizeMinWidth =
+    column.minWidth ?? Math.min(RESIZE_MIN_WIDTH, declared ?? RESIZE_MIN_WIDTH);
   const maxWidth = column.maxWidth ?? null;
   const explicit =
     columnWidths?.[column.key] ??

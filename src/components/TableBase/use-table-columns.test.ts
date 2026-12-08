@@ -124,5 +124,19 @@ describe('useTableColumns', () => {
       expect(layout.columns[0].minWidth).toBe(60);
       expect(layout.columns[0].resizeMinWidth).toBe(60);
     });
+
+    it('keep a declared px width under 40 as its own gesture floor', () => {
+      const layout = resolve({
+        columns: [
+          { key: 'a', width: 32 },
+          { key: 'b', width: 32, minWidth: 20 },
+          { key: 'c', width: 60 },
+        ],
+        columnWidths: { a: 200 },
+      });
+
+      // Fixed per declaration: the resized 200 does not move it.
+      expect(layout.columns.map((c) => c.resizeMinWidth)).toEqual([32, 20, 40]);
+    });
   });
 });

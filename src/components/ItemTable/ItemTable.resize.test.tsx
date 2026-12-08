@@ -232,6 +232,26 @@ describe('ItemTable column resize', () => {
       await waitFor(() => expect(colWidths()[0]).toBe(40));
       expect(resizers()[0]).toHaveAttribute('aria-valuemin', '40');
     });
+
+    it('keeps a declared width under 40 as its floor, never widening it', async () => {
+      renderWithRoot(
+        <ItemTable
+          isResizable
+          data={ROWS}
+          columns={[{ key: 'flag', title: 'F', width: 32 }, ...columns]}
+        />,
+      );
+
+      expect(resizers()[0]).toHaveAttribute('aria-valuenow', '32');
+      expect(resizers()[0]).toHaveAttribute('aria-valuemin', '32');
+
+      pressArrow(resizers()[0], 'ArrowLeft');
+      fireEvent.keyDown(resizers()[0], { key: 'Home' });
+      expect(colWidths()[0]).toBe(32);
+
+      pressArrow(resizers()[0], 'ArrowRight');
+      await waitFor(() => expect(colWidths()[0]).toBe(40));
+    });
   });
 
   it('jumps to the bounds with Home and End', async () => {
