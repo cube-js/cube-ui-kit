@@ -258,6 +258,10 @@ const InlineInputRoot = tasty({
         '': '1em $input-width 100%',
         styled: '0 100% initial',
       },
+      // Inside an unselectable control, such as an editable tab's button, the
+      // input would inherit `user-select: none`, which can block selecting and
+      // typing in Safari.
+      userSelect: 'text',
       '&::placeholder': { recipe: 'input-placeholder' },
     },
 

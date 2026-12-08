@@ -289,6 +289,12 @@ export const DEFAULT_BUTTON_STYLES: Styles = {
     'type=link': 'initial',
   },
   whiteSpace: 'nowrap',
+  // A button's label is not text to select: copying a sentence around it
+  // leaves the label out. A link keeps its words in that sentence.
+  userSelect: {
+    '': 'none',
+    'type=link': false,
+  },
   radius: {
     '': true,
     'shape=card': '1cr',
