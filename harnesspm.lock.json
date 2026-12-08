@@ -6,24 +6,24 @@
       "project": true
     },
     "@harnesspm/cli": {
-      "version": "0.19.0",
+      "version": "0.20.0",
       "plugin": "harnesspm",
-      "integrity": "sha512-sr3pC2FU1ftPTk/+CwMEZNVmvg+hd1up7FnODv14by7fRVJiMiVvEnlT3VkHKRQFOje9gDlDXHu8JT90RcJprg=="
+      "integrity": "sha512-B5lzsPJxoPKinmtJEj1LYQzDOU2+GuBaESYnrWn0BLB52d4vfFq4A2JYWDKvNuzNkIiS9OU3dA3rWbOHW7Y3Rg=="
     },
     "@tenphi/eslint-plugin-tasty": {
-      "version": "1.21.5",
+      "version": "1.21.6",
       "plugin": "tasty-lint",
-      "integrity": "sha512-Euak2FqbV75xW8eh0U7SD+LmlOGjyehFTNNC/CXZP97N3/yW645LwKq8+ce7C4hvRxMr/F9jH5h43QYTjQ0ARw=="
+      "integrity": "sha512-g13QBFwKOYAW7gYyyeAiRumk7tuYfHCiYdNvFyxWh5inay6gpI/YYRITQnVxidWFRNFQUi8in0o7k43O4XlJQQ=="
     },
     "@tenphi/glaze": {
-      "version": "3.4.0",
+      "version": "3.4.1",
       "plugin": "glaze",
-      "integrity": "sha512-2tYkB2RHQjLXFYPPR+eR4XXdD+zOmNkvGRTU2HREo10JYavtn0+KeDhrdb/kS2jC/il8pkWdpgE4UpUbSZmS0g=="
+      "integrity": "sha512-fub4V4hbX89HJGyN8MphWn+1Xi3ScQFSLZ8uILTudX5gdAPq8hU5+nvx/ZcEzWsJrqtv5XIST2m9dH+JFnrZgw=="
     },
     "@tenphi/tasty": {
-      "version": "3.19.3",
+      "version": "3.19.4",
       "plugin": "tasty",
-      "integrity": "sha512-KVZWKAMcSj3jr4f0AYxbiTBZRpfsfjt9PhQuS6HuU0cpf8eMo5H7AkpZncSaAfcZkCrfH31fW7enuZLHHUss8g=="
+      "integrity": "sha512-x9XjNPWLSyeXb2DU5NWrlBma/tdGfmFgUE7QrEHaC503j0ZO/BX2+PM5mL9OH0ZYWNzo7VpXowGLnZ+NCiodNA=="
     }
   },
   "units": {
@@ -41,15 +41,15 @@
     },
     "glaze:scripts/color": {
       "kind": "scripts",
-      "hash": "123bd7c4f7267ef4"
+      "hash": "387afa2d7cd05bcc"
     },
     "glaze:scripts/contrast": {
       "kind": "scripts",
-      "hash": "69eeb42b1f80d1ee"
+      "hash": "2cf9df61e86babf6"
     },
     "glaze:scripts/inspect": {
       "kind": "scripts",
-      "hash": "e3de51c647c2eb7b"
+      "hash": "3f9e1fa0c1539152"
     },
     "glaze:skills/glaze-theme": {
       "kind": "skills",
@@ -57,7 +57,7 @@
     },
     "harnesspm:docs": {
       "kind": "docs",
-      "hash": "888cc0103efb4eba"
+      "hash": "b7fdc92d4bb90b37"
     },
     "harnesspm:rules/generated-files": {
       "kind": "rules",
@@ -109,7 +109,7 @@
     },
     "tasty:scripts/styles": {
       "kind": "scripts",
-      "hash": "4780c61c4f3fa5d5"
+      "hash": "18461d8bcdc568a1"
     },
     "uikit:rules/usage": {
       "kind": "rules",
@@ -117,7 +117,7 @@
     },
     "uikit:scripts/colors": {
       "kind": "scripts",
-      "hash": "36af56e184141982"
+      "hash": "cfe00f0d0af6d2d1"
     }
   },
   "patches": {
