@@ -1038,6 +1038,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   function cellSelectionProps(
     rowKey: Key,
     columnKey: string,
+    // `canSelectCell`, asked once by the renderer for this and `aria-selected`.
+    isSelectable: boolean,
     pinnedEdge?: 'top' | 'bottom',
     // Opens the cell's menu on a click; returns whether it opened.
     onSelectedCellClick?: (event: ReactMouseEvent<HTMLElement>) => boolean,
@@ -1045,7 +1047,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     // A vetoed cell gets no handlers at all, so it is inert rather than merely
     // unpainted: pressing it neither starts a range nor disturbs the standing
     // one, which is how ag-grid treats a press on its row-number column.
-    if (!cellSelection?.canSelectCell(rowKey, columnKey)) return undefined;
+    if (!cellSelection || !isSelectable) return undefined;
 
     const isThisCell = (cell: { rowKey: Key; columnKey: string } | null) =>
       cell?.rowKey === rowKey && cell.columnKey === columnKey;
@@ -1125,7 +1127,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         else cellSelection.select(rowKey, columnKey);
         focusPressedCell(event.currentTarget);
       },
-      onPointerEnter: () => {
+      onPointerEnter: (event: ReactPointerEvent<HTMLTableCellElement>) => {
         if (!cellSelection.isDraggingRef.current) return;
 
         // Reachable by press and by shift-click, but never by dragging THROUGH.
@@ -1135,6 +1137,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         if (pinnedEdge) return;
 
         cellSelection.extendTo(rowKey, columnKey);
+        // Focus follows the range's far corner, as on a shift-click, so
+        // `Shift` and an arrow grow the range from there.
+        if (cellSelection.mode === 'range') {
+          focusPressedCell(event.currentTarget);
+        }
       },
     };
   }
@@ -1762,6 +1769,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         : column.cellStyles,
     );
     const extraCellProps = column.cellProps?.(ctx);
+    // Asked once: with `isCellSelectable`, each answer looks the row up.
+    const isSelectable = !!cellSelection?.canSelectCell(rangeKey, column.key);
 
     const CellTag = column.isRowHeader ? 'th' : 'td';
 
@@ -1797,9 +1806,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         // Spoken as well as painted. Only a cell a range can reach says
         // whether it is selected, so none does with cell selection off.
         aria-selected={
-          cellSelection?.canSelectCell(rangeKey, column.key)
-            ? isCellSelected(rangeKey, column.key)
-            : undefined
+          isSelectable ? isCellSelected(rangeKey, column.key) : undefined
         }
         {...(column.isRowHeader
           ? { scope: 'row' as const }
@@ -1814,6 +1821,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           cellSelectionProps(
             rangeKey,
             column.key,
+            isSelectable,
             pinnedEdge,
             cellMenu
               ? (event) => openCellMenuFromPointer(event, ctx, rangeKey)

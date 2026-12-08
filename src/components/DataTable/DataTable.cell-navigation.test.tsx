@@ -169,6 +169,41 @@ describe('DataTable cell navigation', () => {
     expect(cell(1, 'orders')).toHaveFocus();
   });
 
+  it.each([
+    [
+      'a drag',
+      async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.pointer([
+          { keys: '[MouseLeft>]', target: cell(0, 'region') },
+          { target: cell(1, 'orders') },
+          { keys: '[/MouseLeft]' },
+        ]);
+      },
+    ],
+    [
+      'a Shift-click',
+      async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.pointer({ target: cell(0, 'region'), keys: '[MouseLeft]' });
+        await user.keyboard('{Shift>}');
+        await user.pointer({ target: cell(1, 'orders'), keys: '[MouseLeft]' });
+        await user.keyboard('{/Shift}');
+      },
+    ],
+  ])('grows a range built by %s from its far corner', async (_, build) => {
+    const user = userEvent.setup();
+
+    renderTable();
+    await build(user);
+
+    expect(selected()).toHaveLength(4);
+    // Focus is the far corner, so Shift and an arrow move that corner.
+    expect(cell(1, 'orders')).toHaveFocus();
+
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    expect(cell(1, 'revenue')).toHaveFocus();
+    expect(selected()).toHaveLength(6);
+  });
+
   it('moves one cell at a time with Shift in cell mode', async () => {
     renderTable({ cellSelectionMode: 'cell' });
 
@@ -269,6 +304,22 @@ describe('DataTable cell navigation', () => {
 
     expect(grid()).not.toHaveAttribute('aria-multiselectable');
     expect(cell(0, 'region')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('says a cell is selectable in the render that turns selection on', () => {
+    const { rerender } = renderTable({ cellSelectionMode: 'none' });
+
+    expect(cell(0, 'orders')).not.toHaveAttribute('aria-selected');
+
+    rerender(
+      <DataTable
+        data={ROWS}
+        columns={COLUMNS}
+        getRowKey={(row) => row.id}
+        cellSelectionMode="range"
+      />,
+    );
+    expect(cell(0, 'orders')).toHaveAttribute('aria-selected', 'false');
   });
 
   it('keeps Space from scrolling the grid, but not from a field in a cell', async () => {
