@@ -364,10 +364,11 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   /** The measured widths of the `width: 'content'` columns, keyed by column key. */
   onContentWidthsChange?: (widths: Record<string, number>) => void;
   /**
-   * The source data the content columns are measured for. A change remeasures
-   * them; paging, sorting, search and expanding rows do not. @default rows
+   * The adapter's source data, which the content columns are measured for. A
+   * change remeasures them; client-side paging, sorting and search, expanding
+   * rows and an append do not. Not the rows on screen.
    */
-  contentWidthsSource?: readonly unknown[];
+  contentWidthsSource: readonly unknown[];
   emptyLabel?: ReactNode;
   noResultsLabel?: ReactNode;
   error?: ReactNode;
@@ -2127,7 +2128,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   useContentWidths({
     bodyRef: localBodyRef,
     columns,
-    rows,
     source: contentWidthsSource,
     pinnedTopRows,
     pinnedBottomRows,

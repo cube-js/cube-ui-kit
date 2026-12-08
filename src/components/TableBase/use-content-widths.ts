@@ -168,6 +168,18 @@ function sameItems(a: readonly unknown[], b: readonly unknown[]) {
   return a === b || (a.length === b.length && a.every((v, i) => v === b[i]));
 }
 
+/**
+ * The same items, or more appended to them: infinite loading's next page. An
+ * empty source has had nothing measured from it, so its first items count.
+ */
+function sameOrAppended(last: readonly unknown[], next: readonly unknown[]) {
+  if (last.length === 0 || last.length > next.length) {
+    return sameItems(last, next);
+  }
+
+  return last.every((item, index) => item === next[index]);
+}
+
 function sameWidths(a: Record<string, number>, b: Record<string, number>) {
   const keys = Object.keys(a);
 
@@ -180,12 +192,12 @@ export interface UseContentWidthsOptions<T> {
   /** The `<tbody>`; its table is measured. */
   bodyRef: RefObject<HTMLTableSectionElement | null>;
   columns: readonly CubeResolvedColumn<T>[];
-  rows: readonly T[];
   /**
    * What the content columns are measured for: the adapter's source data, not
-   * the page, order or filter on screen. Compared item by item. @default rows
+   * the page, order or filter on screen. Compared item by item, and an append
+   * counts as no change.
    */
-  source?: readonly unknown[];
+  source: readonly unknown[];
   pinnedTopRows?: readonly T[];
   pinnedBottomRows?: readonly T[];
   isHeaderWrapped?: boolean;
@@ -207,15 +219,16 @@ export interface UseContentWidthsOptions<T> {
  *
  * They are measured from the rows mounted at the time, when the source data,
  * the pinned rows, a content column's definition or `isHeaderWrapped` change,
- * and when web fonts finish loading. Scrolling, paging, sorting, searching and
- * expanding rows change none of them, so widths hold: a longer value that
- * comes into view later is cut, with its tooltip.
+ * and when web fonts finish loading. Scrolling, client-side paging, sorting
+ * and search, expanding rows and appending to the source (infinite loading)
+ * change none of them, so widths hold: a longer value that comes into view
+ * later is cut, with its tooltip. A new server page, sort or search is new
+ * source data, measured again.
  */
 export function useContentWidths<T>({
   bodyRef,
   columns,
-  rows,
-  source = rows,
+  source,
   pinnedTopRows,
   pinnedBottomRows,
   isHeaderWrapped = false,
@@ -243,7 +256,8 @@ export function useContentWidths<T>({
   const measure = useEffectEvent(() => {
     const table = bodyRef.current?.parentElement;
 
-    if (!onChange || !(table instanceof HTMLTableElement)) return;
+    // Nothing to measure from while the skeleton shows, a font load included.
+    if (!onChange || !isReady || !(table instanceof HTMLTableElement)) return;
 
     const widths = measureColumnContents(
       table,
@@ -279,10 +293,13 @@ export function useContentWidths<T>({
     if (
       last &&
       last.isHeaderWrapped === next.isHeaderWrapped &&
-      sameItems(last.source, next.source) &&
+      sameOrAppended(last.source, next.source) &&
       sameItems(last.pinned, next.pinned) &&
       sameItems(last.columns, next.columns)
     ) {
+      // Kept up to date, so a change to an appended item still counts.
+      measuredRef.current = next;
+
       return;
     }
 

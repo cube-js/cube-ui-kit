@@ -768,3 +768,61 @@ describe('ItemTable body column window', () => {
     expect(cell('c0')).not.toBeInTheDocument();
   });
 });
+
+describe("ItemTable width: 'content' with infinite loading", () => {
+  const COLUMNS: CubeItemTableColumn<Row>[] = [
+    { key: 'name', title: 'Name', width: 'content' },
+    { key: 'note', title: 'Note' },
+  ];
+  const items = (from: number, count: number, longAt = -1): Row[] =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `r${from + index}`,
+      name:
+        from + index === longAt
+          ? 'A much longer name from the next page'
+          : `Ann ${from + index}`,
+      note: 'note',
+    }));
+  const nameWidth = () =>
+    Math.round(header('name').getBoundingClientRect().width);
+
+  function Infinite({ data }: { data: Row[] }) {
+    return (
+      <ItemTable
+        hasMore
+        data={data}
+        columns={COLUMNS}
+        width="900px"
+        height="300px"
+        paginationMode="infinite"
+        onLoadMore={() => {}}
+      />
+    );
+  }
+
+  it('keeps the widths on an append, and measures replaced data again', async () => {
+    const first = items(0, 20);
+    const { rerender } = renderWithRoot(<Infinite data={first} />);
+
+    // Measured: no longer half of the 900px.
+    await vi.waitFor(() => expect(nameWidth()).toBeLessThan(200));
+
+    const initial = nameWidth();
+    // The next page, its last row longer than anything measured.
+    const appended = [...first, ...items(20, 20, 39)];
+
+    rerender(<Infinite data={appended} />);
+    await act(async () => {
+      scroller().scrollTop = scroller().scrollHeight;
+    });
+    await vi.waitFor(() =>
+      expect(grid().textContent).toContain('A much longer name'),
+    );
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(nameWidth()).toBe(initial);
+
+    // New data is measured again, from the rows rendered then.
+    rerender(<Infinite data={appended.map((row) => ({ ...row }))} />);
+    await vi.waitFor(() => expect(nameWidth()).toBeGreaterThan(initial));
+  });
+});

@@ -190,6 +190,33 @@ describe("DataTable width: 'content'", () => {
     await vi.waitFor(() => expectSnug(bodyTexts('name')));
   });
 
+  it('waits for the rows, even when fonts load while the skeleton shows', async () => {
+    renderWithRoot(
+      <DataTable
+        isLoading
+        data={[]}
+        width="900px"
+        paginationMode="off"
+        columns={[
+          { key: 'name', title: 'Name', width: 'content' },
+          { key: 'note', title: 'Note' },
+        ]}
+      />,
+    );
+
+    await vi.waitFor(() => expect(columnWidth('name')).toBeGreaterThan(0));
+    await act(async () => {
+      document.fonts.dispatchEvent(new Event('loadingdone'));
+    });
+    await nextFrame();
+
+    // Still sharing the space, not snapped to its header.
+    expect(columnWidth('name') + columnWidth('note')).toBe(
+      scroller().clientWidth,
+    );
+    expect(columnWidth('name')).toBe(columnWidth('note'));
+  });
+
   it('with wrapped headers, wraps a long label rather than widening for it', async () => {
     renderWithRoot(
       <DataTable
