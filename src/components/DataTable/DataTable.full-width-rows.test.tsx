@@ -226,6 +226,49 @@ describe('DataTable full-width rows', () => {
     expect(copyFrom(to)['text/plain']).toBe('Germany\t5\nJapan\t7');
   });
 
+  it('copies a value derived from the row index as it shows', async () => {
+    const user = userEvent.setup();
+    const total: Row = { id: 'total', name: 'Total', orders: 15 };
+
+    renderWithRoot(
+      <DataTable
+        {...treeProps}
+        columns={[
+          ...COLUMNS,
+          {
+            key: 'position',
+            title: 'Position',
+            getValue: (_row: Row, rowIndex: number) => rowIndex + 1,
+          },
+        ]}
+        defaultExpandedKeys={['emea', 'apac']}
+        pinnedTopRows={[total]}
+      />,
+    );
+
+    const pinned = grid().querySelector<HTMLElement>(
+      'tr[data-pinned="top"] [data-key="position"]',
+    )!;
+    const to = row('jp').querySelector<HTMLElement>('[data-key="position"]')!;
+
+    await user.pointer({ target: pinned, keys: '[MouseLeft]' });
+    await user.keyboard('{Shift>}');
+    await user.pointer({ target: to, keys: '[MouseLeft]' });
+    await user.keyboard('{/Shift}');
+
+    await waitFor(() =>
+      expect(grid().querySelectorAll('[data-cell-selected]')).toHaveLength(4),
+    );
+
+    const shown = Array.from(
+      grid().querySelectorAll('[data-key="position"][data-cell-selected]'),
+    ).map((cell) => cell.textContent);
+
+    // The pinned row and the rows below each group keep their own index.
+    expect(shown).toEqual(['1', '2', '3', '5']);
+    expect(copyFrom(to)['text/plain']).toBe(shown.join('\n'));
+  });
+
   it('does not start a range from a group row', async () => {
     renderWithRoot(<DataTable {...treeProps} defaultExpandedKeys={['emea']} />);
 

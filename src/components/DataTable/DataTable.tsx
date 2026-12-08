@@ -601,45 +601,58 @@ function DataTable<T = any>(
   //
   // The keys are built here rather than inside the hook so they cannot disagree
   // with the ones the renderer stamps — a pinned row is keyed by its own index
-  // within its group, exactly as `renderPinnedRow` keys it.
+  // within its group, exactly as `renderPinnedRow` keys it. Each row also keeps
+  // the index it renders with, so a copy formats it as it shows.
   //
   // A full-width row holds no values, so a range steps over it.
-  const selectionRows = useMemo(
-    () => [
-      ...(pinnedTopRows ?? []),
-      ...(fullWidthRows
-        ? visibleRows.filter((_, index) => !fullWidthRows.has(index))
-        : visibleRows),
-      ...(pinnedBottomRows ?? []),
-    ],
-    [pinnedTopRows, visibleRows, fullWidthRows, pinnedBottomRows],
-  );
-  const selectionRowKeys = useMemo(
-    () => [
-      // Section-qualified, matching what the renderer stamps: the same record
-      // is routinely pinned at both edges, and one flat key space collapsed the
-      // two into whichever came first.
-      ...(pinnedTopRows ?? []).map((row, index) =>
+  const {
+    rows: selectionRows,
+    keys: selectionRowKeys,
+    indices: selectionRowIndices,
+  } = useMemo(() => {
+    const order = {
+      rows: [] as T[],
+      keys: [] as Key[],
+      indices: [] as number[],
+    };
+    const add = (row: T, key: Key, index: number) => {
+      order.rows.push(row);
+      order.keys.push(key);
+      order.indices.push(index);
+    };
+
+    // Section-qualified, matching what the renderer stamps: the same record is
+    // routinely pinned at both edges, and one flat key space collapsed the two
+    // into whichever came first.
+    pinnedTopRows?.forEach((row, index) =>
+      add(
+        row,
         selectionRowKey('pinnedTop', resolvedGetRowKey(row, index)),
+        index,
       ),
-      ...visibleRows.flatMap((row, index) =>
-        fullWidthRows?.has(index)
-          ? []
-          : [visibleRowKeys?.[index] ?? resolvedGetRowKey(row, index)],
-      ),
-      ...(pinnedBottomRows ?? []).map((row, index) =>
+    );
+    visibleRows.forEach((row, index) => {
+      if (fullWidthRows?.has(index)) return;
+
+      add(row, visibleRowKeys?.[index] ?? resolvedGetRowKey(row, index), index);
+    });
+    pinnedBottomRows?.forEach((row, index) =>
+      add(
+        row,
         selectionRowKey('pinnedBottom', resolvedGetRowKey(row, index)),
+        index,
       ),
-    ],
-    [
-      pinnedTopRows,
-      visibleRows,
-      visibleRowKeys,
-      fullWidthRows,
-      pinnedBottomRows,
-      resolvedGetRowKey,
-    ],
-  );
+    );
+
+    return order;
+  }, [
+    pinnedTopRows,
+    visibleRows,
+    visibleRowKeys,
+    fullWidthRows,
+    pinnedBottomRows,
+    resolvedGetRowKey,
+  ]);
 
   // The hook works in one flat row order; the section a row belongs to is a
   // property of where it sits in that order, so it is resolved here rather than
@@ -668,6 +681,7 @@ function DataTable<T = any>(
     columns: layout.columns,
     rows: selectionRows,
     rowKeys: selectionRowKeys,
+    rowIndices: selectionRowIndices,
     isCellSelectable: isCellSelectable ? resolveCellSelectable : undefined,
     range: selectedCellRange,
     defaultRange: defaultSelectedCellRange,
