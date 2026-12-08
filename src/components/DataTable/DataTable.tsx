@@ -507,21 +507,40 @@ function DataTable<T = any>(
 
   // Data rows are numbered and full-width rows are not, as Cube Cloud's tables
   // do. See `getRowNumberOffset` for where a page's count starts.
+  //
+  // Memoized so a flat client table doesn't re-ask earlier pages every render;
+  // a tree reruns it whenever its expanded keys change identity.
+  const offsetRows = treeModel ? undefined : sortedRows;
+  const offsetRoots = treeModel ? processedTreeRoots : undefined;
+  const offsetExpandedKeys = treeModel ? treeState.expandedKeys : undefined;
+  const rowNumberOffset = useMemo(
+    () =>
+      showRowNumbers
+        ? getRowNumberOffset({
+            paginationMode,
+            page: pageInfo.page,
+            pageSize,
+            rows: offsetRows,
+            treeRoots: offsetRoots,
+            expandedKeys: offsetExpandedKeys,
+            getRowKey: resolvedGetRowKey,
+            isFullWidthRow,
+          })
+        : 0,
+    [
+      showRowNumbers,
+      paginationMode,
+      pageInfo.page,
+      pageSize,
+      offsetRows,
+      offsetRoots,
+      offsetExpandedKeys,
+      resolvedGetRowKey,
+      isFullWidthRow,
+    ],
+  );
   const rowNumbers = showRowNumbers
-    ? getRowNumbers(
-        getRowNumberOffset({
-          paginationMode,
-          page: pageInfo.page,
-          pageSize,
-          rows: sortedRows,
-          treeRoots: treeModel ? processedTreeRoots : undefined,
-          expandedKeys: treeState.expandedKeys,
-          getRowKey: resolvedGetRowKey,
-          isFullWidthRow,
-        }),
-        visibleRows.length,
-        fullWidthRows,
-      )
+    ? getRowNumbers(rowNumberOffset, visibleRows.length, fullWidthRows)
     : undefined;
 
   const [ownColumnWidths, setOwnColumnWidths] = useState<
