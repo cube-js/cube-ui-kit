@@ -73,6 +73,7 @@ import { useColumnMenu } from './use-column-menu';
 import { getDraggableColumnKeys, isColumnDraggable } from './use-column-order';
 import { canWindowColumns, useColumnWindow } from './use-column-window';
 import { useContentWidths } from './use-content-widths';
+import { useHeadHeightToken } from './use-head-height';
 import { useRowMoveAnimation } from './use-row-move-animation';
 import { useScrollability } from './use-scrollability';
 import { getColumnText, getColumnValue } from './use-table-columns';
@@ -234,6 +235,8 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   rowSize?: CubeTableRowSize;
   rowHeight?: number;
   headerHeight?: number;
+  /** Header labels wrap, and each header row grows to its tallest label. */
+  isHeaderWrapped?: boolean;
   isHeaderHidden?: boolean;
   isStriped?: boolean;
   /**
@@ -685,6 +688,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     rowSize,
     rowHeight,
     headerHeight,
+    isHeaderWrapped = false,
     isHeaderHidden = false,
     isStriped = false,
     hasColumnDividers,
@@ -2120,12 +2124,15 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     rows,
     pinnedTopRows,
     pinnedBottomRows,
+    isHeaderWrapped,
     totalWidth: layout.totalWidth,
     showSkeleton,
     isVirtualized: shouldVirtualize,
     virtualRowCount: virtualItems.length,
     onChange: onContentWidthsChange,
   });
+  const [headEl, setHeadEl] = useState<HTMLTableSectionElement | null>(null);
+  const headHeightToken = useHeadHeightToken(headEl, pinnedTopCount > 0);
 
   const focusedTreeKey = tree?.state.selectionManager.focusedKey;
   useEffect(() => {
@@ -2977,7 +2984,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   const tableContent = (
     <>
       {colGroup}
-      {isHeaderHidden ? null : <thead data-element="Head">{headerRows}</thead>}
+      {isHeaderHidden ? null : (
+        <thead data-element="Head" ref={setHeadEl}>
+          {headerRows}
+        </thead>
+      )}
       <tbody data-element="Body" {...collectionProps} ref={handleBodyRef}>
         {pinnedTopRows?.map((row, index) => renderPinnedRow(row, index, 'top'))}
         {bodyContent}
@@ -3033,12 +3044,14 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       styles={mergedStyles}
       tokens={{
         ...sectionCaptionTokens(sectionLayout, layout.totalWidth),
+        ...headHeightToken,
         ...props.customizationProps?.tokens,
       }}
       mods={{
         size,
         shape,
         'sticky-header': isHeaderSticky,
+        'header-wrapped': isHeaderWrapped,
         'column-dividers': hasColumnDividers,
         'range-dragging': isRangeDragging,
         // The footer's top border is the closing edge, so the last row must not

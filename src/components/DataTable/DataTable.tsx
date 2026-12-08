@@ -190,6 +190,7 @@ function DataTable<T = any>(
     rowSize,
     rowHeight,
     headerHeight,
+    isHeaderWrapped = false,
     isStriped = true,
     isHeaderHidden,
     isHeaderSticky,
@@ -769,6 +770,7 @@ function DataTable<T = any>(
       rowSize={rowSize}
       rowHeight={rowHeight}
       headerHeight={headerHeight}
+      isHeaderWrapped={isHeaderWrapped}
       isStriped={isStriped}
       isRowMoveAnimated={isRowMoveAnimated}
       isHeaderHidden={isHeaderHidden}

@@ -185,6 +185,42 @@ describe("DataTable width: 'content'", () => {
     await vi.waitFor(() => expect(bodyTexts('name')).toHaveLength(300));
     await vi.waitFor(() => expectSnug(bodyTexts('name')));
   });
+
+  it('with wrapped headers, wraps a long label rather than widening for it', async () => {
+    renderWithRoot(
+      <DataTable
+        isHeaderWrapped
+        data={rows(3)}
+        width="900px"
+        headerHeight={32}
+        paginationMode="off"
+        columns={[
+          { key: 'name', title: 'Name', width: 'content' },
+          {
+            key: 'count',
+            title: 'A considerably long column title',
+            dataType: 'number',
+            width: 'content',
+          },
+          { key: 'note', title: 'Note' },
+        ]}
+      />,
+    );
+
+    // A long label asks for at most 150px, and wraps within it.
+    await vi.waitFor(() => expect(columnWidth('count')).toBe(150));
+    const label = headerLabel('count');
+    expect(label.scrollHeight).toBeLessThanOrEqual(label.clientHeight);
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    expect(headerCell('count').getBoundingClientRect().height).toBeGreaterThan(
+      33,
+    );
+    // A short one still fits on its line: the column is as wide as its cells.
+    expectSnug(bodyTexts('name'));
+    expect(headerLabel('name').scrollWidth).toBeLessThanOrEqual(
+      headerLabel('name').clientWidth,
+    );
+  });
 });
 
 describe('DataTable resize handle double-click', () => {

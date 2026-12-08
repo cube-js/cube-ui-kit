@@ -97,8 +97,19 @@ export interface CubeDataTableProps<T = any>
   rowSize?: CubeTableRowSize;
   /** An exact height in px, when none of the named steps is the answer. */
   rowHeight?: number;
-  /** Exact height of each header row in px. */
+  /**
+   * Height of each header row in px. With `isHeaderWrapped`, the minimum: a
+   * row grows to its tallest label.
+   */
   headerHeight?: number;
+  /**
+   * Wrap header labels at word boundaries instead of cutting them. Each header
+   * row, group rows included, grows to its tallest label, and the sticky header
+   * and pinned-top rows follow. A label that is still cut, such as one long
+   * word, keeps its tooltip.
+   * @default false
+   */
+  isHeaderWrapped?: boolean;
   /** @default true — banding is what makes a wide row readable across. */
   isStriped?: boolean;
   isHeaderHidden?: boolean;

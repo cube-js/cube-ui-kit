@@ -192,6 +192,7 @@ export const DEFAULTS: DefaultsRegistry = {
         isAutoHeight: { kind: 'default', value: false },
         isColumnReorderable: { kind: 'default', value: false },
         isHeaderSticky: { kind: 'default', value: true },
+        isHeaderWrapped: { kind: 'default', value: false },
         isResizable: { kind: 'default', value: true },
         isRowMoveAnimated: { kind: 'default', value: true },
         isStriped: { kind: 'default', value: true },

@@ -167,6 +167,10 @@ export const TableElement = tasty({
       'size=large': '$size-lg',
       'size=xlarge': '$size-xl',
     },
+    // The whole `<thead>`, where pinned-top rows stick. `TableView` sets the
+    // measured height while there are pinned-top rows, since grouped and
+    // wrapped headers are taller than one row; this is one row and its border.
+    '$head-height': '($header-height + 1bw)',
     // 16px. Matches the `cellHorizontalPadding` the Cloud tables ship (ag-grid's
     // own default is 15px, which is off the 8px grid).
     '$cell-padding-x': '2x',
@@ -336,6 +340,9 @@ export const TableElement = tasty({
       padding: 0,
       paddingInline: 0,
       height: '($header-height + 1bw)',
+      // `isHeaderWrapped`: labels wrap at word boundaries, and the row grows to
+      // the tallest one, since `height` on a cell is only a minimum.
+      whiteSpace: { '': 'nowrap', 'header-wrapped': 'normal' },
       preset: 't3m',
       border: '1bw #border bottom, $column-divider #border right',
       fill: '#surface-3',
@@ -357,6 +364,8 @@ export const TableElement = tasty({
       padding: 0,
       paddingInline: 0,
       height: '($header-height + 1bw)',
+      // As on `HeaderGroupCell`.
+      whiteSpace: { '': 'nowrap', 'header-wrapped': 'normal' },
       // The header's typography lives here rather than on the `Item`, so a
       // consumer can restyle it through `headerCellStyles` / `styles.HeaderCell`.
       // The adapter supplies the real default via `headerPreset`; this is only
@@ -772,12 +781,13 @@ export const TableElement = tasty({
        *
        * They live in `<tbody>` so they keep ordinary row styling, so the
        * stickiness has to be stated here. The top offset is the header's own
-       * height — a pinned row sticks *under* the header, not over it.
+       * height — a pinned row sticks *under* the header, not over it: the
+       * whole `<thead>`, grouped and wrapped rows included (`$head-height`).
        */
       position: { '': 'relative', '@own(pinned)': 'sticky' },
       insetBlockStart: {
         '': 'auto',
-        '@own(pinned=top)': '($header-height + 1bw)',
+        '@own(pinned=top)': '$head-height',
       },
       insetBlockEnd: { '': 'auto', '@own(pinned=bottom)': 0 },
       // Keep cell/link layers inside their row, below pinned rows and the head.
@@ -1110,6 +1120,9 @@ export const TableHeaderItem = tasty(Item, {
       pressed: '#clear',
       selected: '#clear',
     },
+    // The header cell decides whether a label wraps (`isHeaderWrapped`); a
+    // label that is still cut keeps the ellipsis and the automatic tooltip.
+    Label: { whiteSpace: 'inherit' },
     // The default `c2` header preset uppercases its text. That is right for the
     // column name and wrong for the sentence explaining it.
     Description: { textTransform: 'none' },
