@@ -14,6 +14,7 @@ import { useProviderProps } from '../../providers/Provider';
 
 import { CalendarPanel } from './CalendarPanel';
 import { CalendarCoreProps, RangeCalendarValueProps } from './types';
+import { useAdjacentMonthDays } from './use-adjacent-month-days';
 
 export interface CubeRangeCalendarProps<T extends DateValue = DateValue>
   extends
@@ -31,11 +32,16 @@ function RangeCalendar<T extends DateValue>(
   props = useProviderProps(props);
 
   let { locale } = useLocale();
-  let state = useRangeCalendarState({
-    ...props,
-    locale,
-    createCalendar,
-  });
+  let state = useAdjacentMonthDays(
+    useRangeCalendarState({
+      ...props,
+      locale,
+      createCalendar,
+    }),
+    // With unavailable dates, React Stately's range selection can't reach a
+    // day before the visible month.
+    { allowsPreviousMonth: !props.isDateUnavailable },
+  );
 
   let domRef = useRef(null);
   useImperativeHandle(ref, () => ({
