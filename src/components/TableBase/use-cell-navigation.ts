@@ -39,8 +39,8 @@ interface UseCellNavigationOptions<T> {
   /** Rows pinned above and below the body, at the ends of the row order. */
   pinnedTopCount: number;
   pinnedBottomCount: number;
-  /** Whether the body rows are on screen: an error or skeleton replaces them. */
-  isBodyShown: boolean;
+  /** An error, the skeleton or a blank body stands in for the body rows. */
+  isBodyReplaced: boolean;
   /** The row virtualizer and its mounted items, while it windows the body. */
   virtualizer: Virtualizer<HTMLDivElement, Element>;
   virtualItems: readonly VirtualItem[];
@@ -67,33 +67,15 @@ const MOVE_KEYS = new Set([
   'PageDown',
 ]);
 
-/** The first column a cell's span starts at, and how many it covers. */
-function cellSpan(cell: Element) {
-  const start = Number(cell.getAttribute('aria-colindex'));
-  const span =
-    Number(cell.getAttribute('aria-colspan')) ||
-    (cell as HTMLTableCellElement).colSpan ||
-    1;
-
-  return { start, end: start + span };
-}
-
 /**
- * The cell of `row` whose span covers the column at `ariaColIndex`. Read from
- * the row's rendered cells rather than assumed one per column, so a row that
- * renders one cell across several columns is navigable too. Window spacers
- * carry no `aria-colindex` and never match.
+ * The cell of `row` in the column at `ariaColIndex`. Matched by its
+ * `aria-colindex`, not its position: the column window replaces omitted cells
+ * with a spacer, which carries none.
  */
-function cellCovering(row: Element, ariaColIndex: number) {
-  for (const cell of Array.from(row.children)) {
-    if (!cell.hasAttribute('aria-colindex')) continue;
-
-    const { start, end } = cellSpan(cell);
-
-    if (ariaColIndex >= start && ariaColIndex < end) return cell as HTMLElement;
-  }
-
-  return null;
+function cellAt(row: Element, ariaColIndex: number) {
+  return row.querySelector<HTMLElement>(
+    `:scope > [aria-colindex="${ariaColIndex}"]`,
+  );
 }
 
 function heightOf(elements: Iterable<Element>) {
@@ -124,7 +106,7 @@ export function useCellNavigation<T>({
   isHeaderSticky,
   pinnedTopCount,
   pinnedBottomCount,
-  isBodyShown,
+  isBodyReplaced,
   virtualizer,
   virtualItems,
   isVirtualized,
@@ -154,7 +136,7 @@ export function useCellNavigation<T>({
     selectionKeys.length - pinnedTopCount - pinnedBottomCount;
   // Body rows an error or skeleton replaces are not on screen, so the row order
   // skips them.
-  const hiddenRowCount = isBodyShown ? 0 : allBodyCount;
+  const hiddenRowCount = isBodyReplaced ? allBodyCount : 0;
   const bodyRowCount = allBodyCount - hiddenRowCount;
   const rowCount = selectionKeys.length - hiddenRowCount;
   const firstRow = hasHeader ? -1 : 0;
@@ -204,7 +186,8 @@ export function useCellNavigation<T>({
 
     if (index < 0) return -2;
     if (index < pinnedTopCount) return index;
-    if (index < pinnedTopCount + allBodyCount) return isBodyShown ? index : -2;
+    if (index < pinnedTopCount + allBodyCount)
+      return isBodyReplaced ? -2 : index;
 
     return index - hiddenRowCount;
   }
@@ -322,7 +305,7 @@ export function useCellNavigation<T>({
     const column = navColumns[columnIndexOf(cell.columnKey)];
     const row = findRow(cell.rowKey);
 
-    return column && row ? cellCovering(row, column.ariaColIndex) : null;
+    return column && row ? cellAt(row, column.ariaColIndex) : null;
   }
 
   function isRtl(scroller: HTMLElement) {
@@ -543,20 +526,6 @@ export function useCellNavigation<T>({
     let nextRow = row;
     let nextColumn = column;
 
-    // Horizontal steps start past the focused cell's whole span.
-    const span = element
-      ? cellSpan(element)
-      : {
-          start: navColumns[column].ariaColIndex,
-          end: navColumns[column].ariaColIndex + 1,
-        };
-    const after = navColumns.findIndex(
-      (candidate) => candidate.ariaColIndex >= span.end,
-    );
-    const before = navColumns.findLastIndex(
-      (candidate) => candidate.ariaColIndex < span.start,
-    );
-
     switch (event.key) {
       case 'ArrowDown':
         nextRow = Math.min(row + 1, lastRow);
@@ -567,9 +536,11 @@ export function useCellNavigation<T>({
       case 'ArrowRight':
       case 'ArrowLeft': {
         const isForward = (event.key === 'ArrowRight') !== rtl;
-        const step = isForward ? after : before;
 
-        if (step >= 0) nextColumn = step;
+        nextColumn = Math.min(
+          Math.max(column + (isForward ? 1 : -1), 0),
+          lastColumn,
+        );
         break;
       }
       case 'Home':

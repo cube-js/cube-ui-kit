@@ -508,15 +508,6 @@ function ColumnTintRegistrar({ config }: { config: ColorThemeConfig }) {
   return null;
 }
 
-/** Whether the body rows are on screen: an error, skeleton or blank replaces them. */
-function isBodyOnScreen(
-  error: ReactNode,
-  showSkeleton: boolean,
-  showBlank: boolean,
-) {
-  return error == null && !showSkeleton && !showBlank;
-}
-
 /**
  * Content height per size step, mirroring `$row-height` in `styled.ts`. Only the
  * initial estimate — every rendered row is measured, so a wrong guess costs a
@@ -2159,6 +2150,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   // Without rows and without an indicator there is nothing to say yet —
   // rendering the empty state would flash "No items" before the first response.
   const showBlank = isLoading && !hasRows && loadingIndicator === 'none';
+  // The error, the skeleton or the blank stands in for the rows. One condition
+  // for the renderer and keyboard navigation, so the two cannot disagree.
+  const isBodyReplaced = error != null || showSkeleton || showBlank;
 
   const shouldVirtualize =
     !isAutoHeight &&
@@ -2232,7 +2226,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isHeaderSticky,
     pinnedTopCount,
     pinnedBottomCount,
-    isBodyShown: isBodyOnScreen(error, showSkeleton, showBlank),
+    isBodyReplaced,
     virtualizer,
     virtualItems,
     isVirtualized: shouldVirtualize,
@@ -3176,9 +3170,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * precedence.
    */
   function renderBodyContent(): ReactNode {
-    if (error != null) return renderStateRow(error);
-    if (showSkeleton) return renderSkeletonRows();
-    if (showBlank) return null;
+    if (isBodyReplaced) {
+      if (error != null) return renderStateRow(error);
+
+      return showSkeleton ? renderSkeletonRows() : null;
+    }
     if (!hasRows) {
       return renderStateRow(isFiltered ? noResultsLabel : emptyLabel);
     }
