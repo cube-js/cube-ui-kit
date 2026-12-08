@@ -120,6 +120,24 @@ describe('ItemTable at a narrow width', () => {
     }
   });
 
+  it('keeps the buttons at the end of a right-to-left row', async () => {
+    renderWithRoot(
+      <div dir="rtl">
+        {table(800, {
+          isSearchable: true,
+          actions: <Button size="small">Import</Button>,
+        })}
+      </div>,
+    );
+    await act(nextFrame);
+
+    const toolbar = screen.getByTestId('ItemTableToolbar');
+    const button = screen.getByRole('button', { name: 'Import' });
+
+    // The end of a right-to-left row is its left edge, inside the padding.
+    expect(rect(button).left - rect(toolbar).left).toBeLessThan(16);
+  });
+
   it('folds two or more bulk actions into a menu that opens upward', async () => {
     const onDelete = vi.fn();
 
@@ -179,6 +197,28 @@ describe('ItemTable at a narrow width', () => {
 
     expect(screen.queryByTestId('ItemTableBulkActionsMenu')).toBeNull();
     expect(isCut(screen.getByRole('button', { name: 'Delete' }))).toBe(false);
+  });
+
+  it('lets typeahead reach a folded action whose label is a node', async () => {
+    renderWithRoot(
+      table(PHONE, {
+        selectionMode: 'multiple',
+        defaultSelectedKeys: [1],
+        bulkActions: [
+          BULK_ACTIONS[0],
+          { key: 'export', label: <b>Export</b>, onAction: () => {} },
+        ],
+      }),
+    );
+    await act(nextFrame);
+
+    await realInput.click(screen.getByTestId('ItemTableBulkActionsMenu'));
+    await screen.findByRole('menu');
+    await realInput.keyboard('e');
+
+    await vi.waitFor(() =>
+      expect(screen.getByRole('menuitem', { name: 'Export' })).toHaveFocus(),
+    );
   });
 
   it('pages with the compact control and no page size picker', async () => {

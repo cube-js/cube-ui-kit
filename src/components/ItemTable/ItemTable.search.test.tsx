@@ -226,6 +226,25 @@ describe('ItemTable search', () => {
     expect(onRefresh).toHaveBeenCalled();
   });
 
+  it('leaves out a group whose slot renders nothing', () => {
+    // `cond && <Filters />` hands the toolbar `false` when the condition fails.
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        isSearchable
+        filters={false}
+        actions={false}
+      />,
+    );
+
+    const toolbar = screen.getByRole('toolbar');
+
+    expect(toolbar).not.toHaveAttribute('data-filters');
+    expect(toolbar.querySelector('[data-element="Start"]')).toBeInTheDocument();
+    expect(toolbar.querySelector('[data-element="End"]')).toBeNull();
+  });
+
   it('lets a custom toolbar reuse the bound search input', async () => {
     renderWithRoot(
       <ItemTable

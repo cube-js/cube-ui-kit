@@ -42,7 +42,7 @@ export const ItemTableChromeProvider = ChromeContext.Provider;
  * Whether the table around this part is narrow. `false` outside an `ItemTable`,
  * so a part that needs no other table state still renders on its own.
  */
-export function useItemTableNarrow() {
+function useItemTableNarrow() {
   return useContext(ChromeContext)?.isNarrow ?? false;
 }
 
@@ -95,7 +95,7 @@ const ToolbarElement = tasty({
       gap: '1x',
       placeItems: 'center',
       placeContent: 'center end',
-      margin: 'auto left',
+      inlineMargin: 'auto start',
     },
   },
 });
@@ -138,6 +138,11 @@ export function ItemTableSearch(props: {
   );
 }
 
+/** Whether React renders anything for this node: `false` and `''` render nothing. */
+function hasContent(node: ReactNode) {
+  return node != null && node !== false && node !== '';
+}
+
 export interface ItemTableToolbarProps {
   isSearchable?: boolean;
   filters?: ReactNode;
@@ -159,7 +164,7 @@ export function ItemTableToolbar({
 }: ItemTableToolbarProps) {
   const { t } = useI18n();
   const isNarrow = useItemTableNarrow();
-  const hasFilters = filters != null;
+  const hasFilters = hasContent(filters);
 
   // An empty group would still take its share of a narrow row, so each one
   // renders only with something in it.
@@ -175,7 +180,7 @@ export function ItemTableToolbar({
           {filters}
         </div>
       ) : null}
-      {actions != null || onRefresh ? (
+      {hasContent(actions) || onRefresh ? (
         <div data-element="End">
           {actions}
           {onRefresh ? (

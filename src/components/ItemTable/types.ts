@@ -383,6 +383,7 @@ export interface CubeItemTableProps<T = any>
   /**
    * Hides the pagination control when it cannot do anything: a single page
    * whose total even the smallest `pageSizeOptions` entry would not split.
+   * A narrow table shows no page size picker, so there the page size decides.
    * The footer itself still renders if any slot has content.
    * @default true
    */
@@ -407,6 +408,8 @@ export interface CubeTableBulkAction<T = any> {
   /**
    * `rows` holds the loaded rows for the selection. `setLoading` drives this
    * action's own spinner, so one slow request does not freeze the others.
+   * On a narrow table the actions fold into one menu, whose trigger spins
+   * and holds the others while any of them runs.
    */
   onAction: (
     rows: T[],

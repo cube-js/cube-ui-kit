@@ -72,7 +72,8 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
   const chrome = useItemTableChrome('ItemTable.BulkBar');
   const { selectedRows, selectedCount, clearSelection, isNarrow } = chrome;
 
-  // Per-action, so one slow request cannot disable the others.
+  // Per-action, so one slow request cannot disable the other buttons. Folded
+  // into a menu on a narrow table, they share one trigger, and its spinner.
   const [loadingKeys, setLoadingKeys] = useState<Record<string, boolean>>({});
 
   const run = useEvent(async (action: CubeTableBulkAction<T>) => {
@@ -120,71 +121,73 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
             qa="ItemTableBulkActionsMenu"
             size="small"
             rightIcon={<DirectionIcon to={menuPlacement} />}
-            // The menu closes on press, so the trigger is where a running
-            // action shows.
+            // The menu closes on press, so the trigger is the only place a
+            // running action can show. It blocks the other actions until that
+            // one settles, as one button standing for all of them must.
             isLoading={Object.values(loadingKeys).some(Boolean)}
           >
             {t('itemTable.bulkActionsMenu', 'Actions')}
           </Button>
           <Menu
-            disabledKeys={actions
-              .filter(isDisabledFor)
-              .map((action) => action.key)}
             onAction={(key) => {
               const action = actions.find((entry) => entry.key === key);
 
               if (action) run(action);
             }}
           >
-            {actions.map((action) => (
-              <Menu.Item
-                key={action.key}
-                icon={action.icon}
-                theme={action.theme}
-                textValue={
-                  typeof action.label === 'string' ? action.label : undefined
-                }
-                // Menu's own way to give a disabled item's reason, and one a
-                // touch screen shows: a tooltip needs a hover.
-                description={
-                  isDisabledFor(action) ? action.disabledTooltip : undefined
-                }
-              >
-                {action.label}
-              </Menu.Item>
-            ))}
+            {actions.map((action) => {
+              const isDisabled = isDisabledFor(action);
+
+              return (
+                <Menu.Item
+                  key={action.key}
+                  icon={action.icon}
+                  theme={action.theme}
+                  isDisabled={isDisabled}
+                  // Typeahead needs plain text, which a node label lacks.
+                  textValue={
+                    typeof action.label === 'string'
+                      ? action.label
+                      : String(action.key)
+                  }
+                  // Menu's own way to give a disabled item's reason, and one a
+                  // touch screen shows: a tooltip needs a hover.
+                  description={isDisabled ? action.disabledTooltip : undefined}
+                >
+                  {action.label}
+                </Menu.Item>
+              );
+            })}
           </Menu>
         </MenuTrigger>
-      ) : null}
+      ) : (
+        actions.map((action) => {
+          const isDisabled = isDisabledFor(action);
 
-      {isFolded
-        ? null
-        : actions.map((action) => {
-            const isDisabled = isDisabledFor(action);
-
-            return (
-              <Button
-                key={action.key}
-                size="small"
-                type={action.type ?? 'outline'}
-                theme={action.theme}
-                icon={action.icon}
-                isDisabled={isDisabled}
-                isLoading={loadingKeys[action.key]}
-                // The button's own prop rather than a wrapping `TooltipProvider`:
-                // that is what lets it stay hoverable while disabled, which is the
-                // only state this tooltip is shown in.
-                tooltip={
-                  isDisabled && action.disabledTooltip
-                    ? action.disabledTooltip
-                    : undefined
-                }
-                onPress={() => run(action)}
-              >
-                {action.label}
-              </Button>
-            );
-          })}
+          return (
+            <Button
+              key={action.key}
+              size="small"
+              type={action.type ?? 'outline'}
+              theme={action.theme}
+              icon={action.icon}
+              isDisabled={isDisabled}
+              isLoading={loadingKeys[action.key]}
+              // The button's own prop rather than a wrapping `TooltipProvider`:
+              // that is what lets it stay hoverable while disabled, which is the
+              // only state this tooltip is shown in.
+              tooltip={
+                isDisabled && action.disabledTooltip
+                  ? action.disabledTooltip
+                  : undefined
+              }
+              onPress={() => run(action)}
+            >
+              {action.label}
+            </Button>
+          );
+        })
+      )}
 
       <Button
         size="small"
