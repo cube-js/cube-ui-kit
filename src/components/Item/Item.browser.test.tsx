@@ -1113,8 +1113,7 @@ describe('Item suffix after the label', () => {
 
 // A pressable item's label is not text to select (CUB-7176): a double-click
 // beside it no longer picks it as the nearest word, and copying the text
-// around it leaves it out, as with a native button. A static item's text is
-// still copied with the rest.
+// around it leaves it out. A static item's text is still copied with the rest.
 describe('Item text selection', () => {
   it('leaves pressable labels out of a copied selection and keeps static text', () => {
     renderWithRoot(
