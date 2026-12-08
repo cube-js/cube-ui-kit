@@ -32,6 +32,15 @@ export const SEGMENTED_TRACK_STYLES: Styles = {
   // oxlint-disable-next-line tasty/require-default-state -- extends the track's own map (see the header)
   fill: { segmented: '#surface-4' },
   $transition: { segmented: '$tab-transition' },
+  // The whole track is the control: a double-click on its padding or between
+  // two segments selects nothing. With only the segments unselectable, it
+  // selected the next word beyond the track instead. `Radio.Tabs` labels are
+  // plain text, so before this it selected the nearest one. The `-webkit-`
+  // twin is for Safari before 27.3 and iOS Safari.
+  // oxlint-disable-next-line tasty/require-default-state -- extends the track's own map (see the header)
+  userSelect: { segmented: 'none' },
+  // oxlint-disable-next-line tasty/require-default-state -- extends the track's own map (see the header)
+  '-webkit-user-select': { segmented: 'none' },
 };
 
 /**

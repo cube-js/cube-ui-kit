@@ -293,6 +293,68 @@ describe.each(CASES)(
   },
 );
 
+// A double-click on the track's padding or between two segments is no press,
+// so the browser selects the nearest word: it highlighted a `Radio.Tabs`
+// label, which is plain text (CUB-7176). The whole track is unselectable, so
+// it selects nothing, not even the text after the control.
+describe('A double-click on the segmented track', () => {
+  async function doubleClickAt(element: HTMLElement, x: number, y: number) {
+    let rect = element.getBoundingClientRect();
+
+    // `force`: the point is on the track itself, which takes no press.
+    await userEvent.dblClick(element, {
+      force: true,
+      position: { x: x - rect.left, y: y - rect.top },
+    });
+  }
+
+  it.each([
+    { name: 'Tabs', qa: 'SegmentedTabs', segment: '[role="tab"]' },
+    { name: 'Radio.Tabs', qa: 'SegmentedRadios', segment: 'label' },
+  ])('selects no text in $name', async ({ qa, segment }) => {
+    renderWithRoot(
+      <>
+        <Tabs type="radio" qa="SegmentedTabs" defaultActiveKey="workbook">
+          <Tab key="workbook" title="Workbook" />
+          <Tab key="dashboard" title="Dashboard" />
+        </Tabs>
+        <Radio.Tabs
+          qa="SegmentedRadios"
+          aria-label="View"
+          defaultValue="workbook"
+          isBare
+        >
+          <Radio.Button value="workbook">Workbook</Radio.Button>
+          <Radio.Button value="dashboard">Dashboard</Radio.Button>
+        </Radio.Tabs>
+        <p>Text after the controls</p>
+      </>,
+    );
+
+    let control = screen.getByTestId(qa);
+    let track =
+      control.querySelector<HTMLElement>('[data-element="Bar"]') ?? control;
+    let [first, second] = [...control.querySelectorAll(segment)].map((node) =>
+      node.getBoundingClientRect(),
+    );
+    let middle = (first.top + first.bottom) / 2;
+    let points = {
+      gap: [(first.right + second.left) / 2, middle],
+      padding: [track.getBoundingClientRect().left + 1, middle],
+    };
+
+    for (let [where, [x, y]] of Object.entries(points)) {
+      getSelection()?.removeAllRanges();
+      await doubleClickAt(track, x, y);
+
+      expect({ where, selected: getSelection()?.toString() }).toEqual({
+        where,
+        selected: '',
+      });
+    }
+  });
+});
+
 // What only `Radio.Tabs` has: a validated group tints its idle labels, as the
 // `danger` and `success` themes did, and keeps the selected label neutral.
 const DangerSoft = tasty({ styles: { color: '#danger-accent-text-soft' } });

@@ -544,6 +544,19 @@ const ItemElement = tasty({
       ':is(button) | listboxitem | menuitem': '$pointer',
       disabled: 'not-allowed',
     },
+    // A pressable item's label is not text to select. React Aria blocks
+    // selection only while the item itself is pressed, so a double-click
+    // beside it (a list's padding) highlighted the label as the nearest word.
+    // A static item stays selectable. The `-webkit-` twin is for Safari before
+    // 27.3 and iOS Safari, which ignore the unprefixed property.
+    userSelect: {
+      '': false,
+      ':is(a, button, label) | listboxitem | menuitem': 'none',
+    },
+    '-webkit-user-select': {
+      '': false,
+      ':is(a, button, label) | listboxitem | menuitem': 'none',
+    },
 
     $size: {
       '': '$size-md',
