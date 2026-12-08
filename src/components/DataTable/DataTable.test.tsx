@@ -1,4 +1,11 @@
-import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import {
+  act,
+  fireEvent,
+  renderWithRoot,
+  screen,
+  userEvent,
+  waitFor,
+} from '../../test';
 
 import { DataTable } from './DataTable';
 
@@ -427,6 +434,68 @@ describe('DataTable', () => {
       });
 
       expect(selected()).toEqual(['orders@10']);
+    });
+
+    describe('on touch', () => {
+      const TOUCH = {
+        pointerType: 'touch',
+        pointerId: 2,
+        isPrimary: true,
+        button: 0,
+        width: 10,
+        height: 10,
+        pressure: 0.5,
+      };
+
+      it('selects a cell on the tap', () => {
+        renderWithRoot(<DataTable data={ROWS} columns={COLUMNS} />);
+
+        fireEvent.pointerDown(cell(1, 'orders'), TOUCH);
+        // Not yet: the touch may still turn into a scroll.
+        expect(selected()).toEqual([]);
+
+        fireEvent.pointerUp(cell(1, 'orders'), TOUCH);
+        fireEvent.click(cell(1, 'orders'));
+
+        expect(selected()).toEqual(['orders@10']);
+      });
+
+      it('selects nothing when the touch turns into a scroll', () => {
+        renderWithRoot(<DataTable data={ROWS} columns={COLUMNS} />);
+
+        fireEvent.pointerDown(cell(1, 'orders'), TOUCH);
+        // The browser takes the touch for the scroll: no click follows.
+        fireEvent.pointerCancel(cell(1, 'orders'), TOUCH);
+
+        expect(selected()).toEqual([]);
+      });
+    });
+
+    it('keeps the range on Ctrl+click on a Mac, as on a right-click', async () => {
+      const platform = vi
+        .spyOn(navigator, 'platform', 'get')
+        .mockReturnValue('MacIntel');
+      const user = userEvent.setup();
+
+      try {
+        renderWithRoot(<DataTable data={ROWS} columns={COLUMNS} />);
+
+        await user.pointer({ target: cell(0, 'region'), keys: '[MouseLeft]' });
+        await user.keyboard('{Shift>}');
+        await user.pointer({ target: cell(1, 'orders'), keys: '[MouseLeft]' });
+        await user.keyboard('{/Shift}');
+        await waitFor(() => expect(selected()).toHaveLength(4));
+
+        fireEvent.pointerDown(cell(0, 'orders'), {
+          button: 0,
+          ctrlKey: true,
+          pointerType: 'mouse',
+        });
+
+        expect(selected()).toHaveLength(4);
+      } finally {
+        platform.mockRestore();
+      }
     });
 
     it('grows a rectangle on shift-click', async () => {

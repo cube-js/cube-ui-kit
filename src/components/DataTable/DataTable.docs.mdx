@@ -331,6 +331,8 @@ Only rows that were already on screen slide: a row arriving from outside the win
 
 A list is acted on by row; a result grid is read by cell. Click one, shift-click or drag to grow a rectangle, and `⌘/Ctrl+C` copies the block as tab-separated values — the format Excel and Sheets both paste as a grid rather than as one run of text. `Escape` clears it.
 
+On a touch screen a tap selects the cell, and a scroll that starts on a cell selects nothing. A secondary click keeps the range, so a context menu can act on it: a right-click, and Ctrl+click on a Mac.
+
 The range is stored as two opposite corners rather than a set of keys, so it survives sorting and paging the way a keyed row selection does.
 
 A pinned total takes part — a total is a figure like any other, and selecting the column it sums only to copy it separately is the wrong trade. It joins by press or shift-click, but a drag will not sweep through it: a pinned row sits _over_ the scrolling ones and is last in the row order, so brushing it mid-drag would otherwise snap the range to the whole rest of the grid.

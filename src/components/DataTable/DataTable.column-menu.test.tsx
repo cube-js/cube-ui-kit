@@ -211,6 +211,33 @@ describe('DataTable column menu', () => {
     await screen.findByRole('menuitem', { name: 'Pin column' });
   });
 
+  it('opens on the Menu key from the header cell', async () => {
+    renderWithRoot(<DataTable data={ROWS} columns={columns()} />);
+
+    header('region').focus();
+    await userEvent.keyboard('{ContextMenu}');
+
+    await screen.findByRole('menuitem', { name: 'Pin column' });
+  });
+
+  it('anchors a context-only keyboard menu to the header cell', async () => {
+    renderWithRoot(
+      <DataTable
+        data={ROWS}
+        columns={columns()}
+        columnContextMenu="context-only"
+      />,
+    );
+
+    header('region').focus();
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+
+    await screen.findByRole('menuitem', { name: 'Pin column' });
+    // No point anchor, which with no attached target sat at the viewport's
+    // top-left corner: the menu sits against the header cell.
+    expect(document.querySelector('[data-qa="ContextMenuAnchor"]')).toBeNull();
+  });
+
   it('coexists with header.actions, custom actions first', () => {
     renderWithRoot(
       <DataTable

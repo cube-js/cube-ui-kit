@@ -136,7 +136,7 @@ export function useColumnMenu<T>(options: UseColumnMenuOptions) {
       if (items == null) return;
 
       event.preventDefault();
-      // The Scroller listens for Shift+F10 too, for the row menu.
+      // The Scroller listens for the menu keys too, for the row menu.
       event.stopPropagation();
       contextMenu.open(
         {
@@ -149,9 +149,11 @@ export function useColumnMenu<T>(options: UseColumnMenuOptions) {
           onAction: columnMenuActionHandler(column, true),
         },
         undefined,
+        // A keyboard opening anchors to the header cell: the hook has no
+        // attached target whose centre it could use.
         'clientX' in event.nativeEvent
           ? (event.nativeEvent as MouseEvent)
-          : undefined,
+          : (event.currentTarget as Element),
       );
     },
   );
@@ -172,7 +174,7 @@ export function useColumnMenu<T>(options: UseColumnMenuOptions) {
     }
 
     event.preventDefault();
-    // The Scroller listens for Shift+F10 too, for the row menu.
+    // The Scroller listens for the menu keys too, for the row menu.
     event.stopPropagation();
     setOpenMenuColumnKey(column.key);
   }

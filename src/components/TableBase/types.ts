@@ -179,7 +179,7 @@ export interface CubeTableColumnHeader {
   autoHideActions?: boolean;
   /**
    * A column menu, opened from a `⋮` trigger in the header's actions slot and —
-   * unless the table says otherwise — by right-click or Shift+F10.
+   * unless the table says otherwise — by right-click, Shift+F10 or the Menu key.
    *
    * `Menu.Item` children. Opaque: the table mounts the node and reports the
    * pressed key back through `onColumnMenuAction`, so what a "pin" or a "drill
