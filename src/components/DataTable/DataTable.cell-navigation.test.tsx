@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { StrictMode, useState } from 'react';
 
 import {
   fireEvent,
@@ -296,19 +296,89 @@ describe('DataTable cell navigation', () => {
     const { rerender } = renderWithRoot(table(false));
 
     await userEvent.tab();
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowRight}');
-    expect(cell(2, 'orders')).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}{ArrowRight}');
+    expect(cell(1, 'orders')).toHaveFocus();
 
-    // A reload: focus parks on the grid, and no header cell takes over.
+    // A reload: focus parks on the grid, which holds the tab stop, and a key
+    // pressed meanwhile moves nothing: no header cell takes over.
     rerender(table(true));
     await waitFor(() => expect(grid().parentElement).toHaveFocus());
+    expect(tabStops()).toEqual([]);
+    expect(grid().parentElement).toHaveAttribute('tabindex', '0');
+
+    await userEvent.keyboard('{ArrowDown}');
+    expect(grid().parentElement).toHaveFocus();
 
     // The place comes back with the rows.
     rerender(table(false));
-    expect(tabStops()).toEqual([cell(2, 'orders')]);
+    expect(tabStops()).toEqual([cell(1, 'orders')]);
 
-    await userEvent.keyboard('{ArrowUp}');
-    expect(cell(1, 'orders')).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(cell(2, 'orders')).toHaveFocus();
+  });
+
+  it('follows the cell that took over from a removed one by identity', async () => {
+    function Refreshed() {
+      const [rows, setRows] = useState(() =>
+        Array.from({ length: 8 }, (_, index) => ({
+          ...ROWS[0],
+          id: `r${index}`,
+          orders: index,
+        })),
+      );
+
+      return (
+        <>
+          <DataTable
+            data={rows}
+            columns={COLUMNS}
+            getRowKey={(row) => row.id}
+          />
+          <button
+            type="button"
+            onClick={() =>
+              setRows((all) => all.filter((row) => row.id !== 'r4'))
+            }
+          >
+            Drop r4
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setRows((all) => [
+                { ...ROWS[0], id: 'x1', orders: -1 },
+                { ...ROWS[0], id: 'x2', orders: -2 },
+                ...all,
+              ])
+            }
+          >
+            Add two
+          </button>
+        </>
+      );
+    }
+
+    renderWithRoot(
+      <StrictMode>
+        <Refreshed />
+      </StrictMode>,
+    );
+
+    await userEvent.tab();
+    await userEvent.keyboard(
+      '{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowRight}',
+    );
+    expect(cell(4, 'orders')).toHaveFocus();
+
+    // Focus outside the grid while r4 goes: r5, now in its place, is the stop.
+    await userEvent.click(screen.getByRole('button', { name: 'Drop r4' }));
+    expect(tabStops()).toEqual([cell(4, 'orders')]);
+    expect(cell(4, 'orders')).toHaveTextContent('5');
+
+    // Rows added above move the stop with r5, not to the row at its index.
+    await userEvent.click(screen.getByRole('button', { name: 'Add two' }));
+    expect(tabStops()).toEqual([cell(6, 'orders')]);
+    expect(cell(6, 'orders')).toHaveTextContent('5');
   });
 
   it('tells a screen reader which cells are selected', async () => {

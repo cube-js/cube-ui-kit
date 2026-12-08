@@ -1013,15 +1013,27 @@ export const TableElement = tasty({
      */
     FocusRing: {
       $: '>',
-      gridRow: 2,
+      // Both lines: an absolute box's `auto` end line is the frame's padding
+      // edge, which would take the ring around the footer.
+      gridRow: '2 / 3',
       position: 'absolute',
       inset: 0,
-      // Above the sticky header and the pinned cells (2), and an overlay (3).
-      zIndex: 4,
+      // Above the sticky header, the pinned cells and the foot (2); an
+      // overlay, later in tree order, stays above it.
+      zIndex: 3,
       pointerEvents: 'none',
+      // The frame's rounded corners, which the root clips to, as on the
+      // corner cells: all four, or the top two when the footer sits below.
+      radius: {
+        '': 0,
+        'shape=card': '(1cr - 1bw)',
+        'shape=card & has-footer': '(1cr - 1bw) top',
+      },
       outline: {
         '': 'none',
-        ':has(> Scroller:focus-visible)': '(2 * $ring-width) #focus',
+        // The element inside `:is()`: jsdom 26 (nwsapi), which consumers
+        // still run, never matches a lone `:has(> [a])`.
+        ':has(> :is(Scroller:focus-visible))': '(2 * $ring-width) #focus',
       },
       outlineOffset: '(-2 * $ring-width)',
     },

@@ -317,8 +317,11 @@ describe('DataTable keyboard cell navigation', () => {
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
     expect(sc.scrollTop).toBeGreaterThan(1000);
     // Parked focus is the grid's only focus, so it shows a ring, above the
-    // sticky header and the pinned column too.
+    // sticky header and the pinned column too. The scroller draws none of its
+    // own: the browser's `outline: auto`, clipped by the frame, shipped as a
+    // stray line above the footer.
     expect(sc.matches(':focus-visible')).toBe(true);
+    expect(getComputedStyle(sc).outlineStyle).toBe('none');
     await expectParkedRing(true);
 
     // The next key moves from the active cell, which scrolls back into view.
@@ -614,6 +617,29 @@ describe('DataTable cell menu', () => {
         screen.getByRole('menuitem', { name: 'Copy value' }),
       ).toHaveFocus(),
     );
+  });
+
+  it('leaves the table where a scroll that closed a keyboard-opened menu put it', async () => {
+    // Not windowed, so the cell is still there to take focus back.
+    renderWithRoot(<MenuTable isVirtualized={false} />);
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowDown}{ArrowRight}{Shift>}{F10}{/Shift}');
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('menuitem', { name: 'Copy value' }),
+      ).toHaveFocus(),
+    );
+
+    await act(() => scroller().scrollTo({ top: 400 }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toHaveFocus());
+    await waitFrames(2);
+
+    expect(scroller().scrollTop).toBe(400);
   });
 
   it('closes when the table scrolls', async () => {

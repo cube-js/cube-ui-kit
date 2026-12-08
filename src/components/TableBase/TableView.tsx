@@ -161,9 +161,9 @@ function scrollerTabStop(
   restingRow: FlatRowFocus | null,
   tabStopRow: FlatRowFocus | null,
   // Keyboard cell navigation, which parks focus on the scroller.
-  hasCellNavigation = false,
-  // The windows have unmounted the active cell: the scroller forwards Tab to it.
-  isCellTabStop = false,
+  hasCellNavigation: boolean,
+  // The active cell is off screen: the scroller stands in for it.
+  isCellTabStop: boolean,
 ) {
   if (isCellTabStop) return 0;
   if (hasRowNavigation && restingRow && !tabStopRow) return 0;
@@ -2664,9 +2664,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       return;
 
     // A scroll may have closed the menu: keep the table where it was scrolled.
-    if (origin.target?.isConnected)
-      origin.target.focus({ preventScroll: true });
-    else if (origin.isCell) cellNav.restore();
+    // A cell's own focus handler would scroll it back into view, so a cell
+    // goes back through the navigation hook.
+    if (origin.target?.isConnected) {
+      if (origin.isCell) cellNav.refocus(origin.target);
+      else origin.target.focus({ preventScroll: true });
+    } else if (origin.isCell) cellNav.restore();
     else {
       const currentIndex = rowIndexForKey(origin.key);
       const index =

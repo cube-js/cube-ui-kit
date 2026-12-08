@@ -219,35 +219,6 @@ export function useCellNavigation<T>({
   }
 
   /**
-   * The cell's row or column has left the table. A body row an error or the
-   * skeleton hides is still there, and comes back with the body.
-   */
-  function isGone(cell: CubeTableNavCell) {
-    return (
-      (cell.rowKey == null
-        ? !hasHeader
-        : !selectionKeys.includes(cell.rowKey)) ||
-      columnIndexOf(cell.columnKey) < 0
-    );
-  }
-
-  // The active cell's position follows rows and columns added or removed
-  // before it while it is on screen, so the cell that takes over when it
-  // goes is the one now in its place. Adjusted during render, as React
-  // stores information from previous renders.
-  if (isValid(activeCell)) {
-    const rowIndex = rowIndexOf(activeCell.rowKey);
-    const columnIndex = columnIndexOf(activeCell.columnKey);
-
-    if (
-      rowIndex !== activeCell.rowIndex ||
-      columnIndex !== activeCell.columnIndex
-    ) {
-      setActiveCell({ ...activeCell, rowIndex, columnIndex });
-    }
-  }
-
-  /**
    * The cell at the active cell's last position on screen, clamped to the
    * rows and columns left, as a removed row hands its focus on. Before any
    * cell was active, the first cell: the first body cell, or the first header
@@ -276,10 +247,43 @@ export function useCellNavigation<T>({
     return { rowKey: rowKeyAt(row), columnKey: navColumns[column].key };
   }
 
-  // Tab enters at the last active cell, or at the cell now in its place.
+  // While an error or the skeleton stands in for the body, an active body or
+  // pinned cell that is not on screen keeps its place: the scroller holds the
+  // tab stop, the keys wait, and the rows settle it when they come back.
+  const isHeld =
+    isBodyReplaced && activeCell?.rowKey != null && !isValid(activeCell);
+
+  // The active cell follows the rows and columns while it is on screen. Its
+  // position moves with those added or removed before it, and when its row or
+  // column goes, the cell now in its place becomes the active cell, so later
+  // changes follow that one by identity. Adjusted during render, as React
+  // stores information from previous renders.
+  if (isValid(activeCell)) {
+    const rowIndex = rowIndexOf(activeCell.rowKey);
+    const columnIndex = columnIndexOf(activeCell.columnKey);
+
+    if (
+      rowIndex !== activeCell.rowIndex ||
+      columnIndex !== activeCell.columnIndex
+    ) {
+      setActiveCell({ ...activeCell, rowIndex, columnIndex });
+    }
+  } else if (activeCell && !isHeld) {
+    const next = cellNear(activeCell);
+
+    setActiveCell(
+      next && {
+        ...next,
+        rowIndex: rowIndexOf(next.rowKey),
+        columnIndex: columnIndexOf(next.columnKey),
+      },
+    );
+  }
+
+  // Tab enters at the active cell, or at the first cell before there is one.
   const tabStop: CubeTableNavCell | null = !isEnabled
     ? null
-    : isValid(activeCell)
+    : isValid(activeCell) || isHeld
       ? activeCell
       : cellNear(activeCell);
 
@@ -297,10 +301,11 @@ export function useCellNavigation<T>({
   }
 
   /**
-   * The scroller stands in as the tab stop while the windows have unmounted
-   * the active cell, and forwards focus to it.
+   * The scroller stands in as the tab stop while the active cell is off
+   * screen: unmounted by a window, when it forwards focus to the cell, or held
+   * while the body is replaced.
    */
-  const isScrollerTabStop = tabStop != null && !isMounted(tabStop);
+  const isScrollerTabStop = tabStop != null && (isHeld || !isMounted(tabStop));
 
   function isTabStop(rowKey: Key | null, columnKey: string) {
     return (
@@ -524,18 +529,25 @@ export function useCellNavigation<T>({
   }
 
   /**
-   * Puts focus back in the grid once the cell that had it left the DOM. When
-   * its row or column is gone, the cell now in its place takes focus. While a
-   * window has unmounted it, or an error or the skeleton hides its row, focus
-   * parks on the scroller and the active cell stays, so the place comes back
-   * with the row, as flat row focus keeps its row.
+   * Puts focus back in the grid once the cell that had it left the DOM: on
+   * the active cell, which is the cell now in its place when its row or
+   * column went. While a window has unmounted it, or an error or the skeleton
+   * holds it, focus parks on the scroller and the place comes back with the
+   * row, as flat row focus keeps its row.
    */
   function restore() {
-    const isHidden =
-      activeCell != null && !isValid(activeCell) && !isGone(activeCell);
-
-    if (tabStop && !isScrollerTabStop && !isHidden) focusCell(tabStop);
+    if (tabStop && !isScrollerTabStop) focusCell(tabStop);
     else park();
+  }
+
+  /**
+   * Focuses a cell again where it is, as a closing menu hands focus back:
+   * the cell's own focus handler does not scroll it into view either.
+   */
+  function refocus(element: HTMLElement) {
+    isMovingRef.current = true;
+    element.focus({ preventScroll: true });
+    isMovingRef.current = false;
   }
 
   /** Moves the active cell, the selection with it, and focus after both. */
@@ -604,10 +616,10 @@ export function useCellNavigation<T>({
     // key brings it back to the active cell, scrolled into view, where the
     // next press opens the cell's menu. On a cell, the key is the menu's.
     if (isMenuKey(event)) {
-      if (target !== scroller) return false;
+      if (!hasCellMenu || target !== scroller) return false;
 
       takeMenuKey(event);
-      focusCell(tabStop);
+      if (!isHeld) focusCell(tabStop);
 
       return true;
     }
@@ -627,9 +639,10 @@ export function useCellNavigation<T>({
 
     if (!isCellTarget && (isSpace || target !== scroller)) return false;
 
-    if (isSpace) {
-      // Space would scroll the scroller a page, which can unmount the active
-      // row; a cell has nothing of its own to do with it.
+    // Space would scroll the scroller a page, which can unmount the active
+    // row; a cell has nothing of its own to do with it. While the active cell
+    // is held, the other keys wait for the rows too.
+    if (isSpace || isHeld) {
       event.preventDefault();
 
       return true;
@@ -707,7 +720,7 @@ export function useCellNavigation<T>({
   function handleScrollerFocus(event: ReactFocusEvent) {
     // Only a scroller that stands in for the tab stop can be reached by Tab;
     // any other focus on it is a park or a caller's own.
-    if (!isEnabled || !tabStop || !isScrollerTabStop) return;
+    if (!isEnabled || !tabStop || !isScrollerTabStop || isHeld) return;
     if (event.target !== event.currentTarget || isMovingRef.current) return;
     if (getInteractionModality() !== 'keyboard') return;
 
@@ -790,5 +803,6 @@ export function useCellNavigation<T>({
     cellProps,
     handleKeyDown,
     restore,
+    refocus,
   };
 }
