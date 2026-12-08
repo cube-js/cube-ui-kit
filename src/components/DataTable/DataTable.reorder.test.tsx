@@ -89,10 +89,16 @@ describe('DataTable column order', () => {
 
   it('gives a draggable column a tab stop', () => {
     renderWithRoot(
-      <DataTable data={ROWS} columns={COLUMNS} isColumnReorderable />,
+      <DataTable
+        data={ROWS}
+        columns={COLUMNS}
+        isColumnReorderable
+        cellSelectionMode="none"
+      />,
     );
 
-    // Not sortable and no menu, but Alt+Arrow needs somewhere to land.
+    // Not sortable and no menu, but Alt+Arrow needs somewhere to land. With
+    // cell selection on, the header joins the grid's roving tab stop instead.
     expect(header('region')).toHaveAttribute('tabindex', '0');
   });
 

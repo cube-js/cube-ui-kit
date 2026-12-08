@@ -68,6 +68,7 @@ import { TableRow, TableRowDropIndicator } from './TableRow';
 import { TableRowLink } from './TableRowLink';
 import { TreeGridTable } from './TreeGridTable';
 import { selectionRowKey } from './types';
+import { useCellNavigation } from './use-cell-navigation';
 import { toTsv } from './use-cell-selection';
 import { useColumnMenu } from './use-column-menu';
 import { getDraggableColumnKeys, isColumnDraggable } from './use-column-order';
@@ -158,7 +159,10 @@ function scrollerTabStop(
   hasRowNavigation: boolean,
   restingRow: FlatRowFocus | null,
   tabStopRow: FlatRowFocus | null,
+  // The windows have unmounted the active cell: the scroller forwards Tab to it.
+  isCellTabStop = false,
 ) {
+  if (isCellTabStop) return 0;
   if (hasRowNavigation && restingRow && !tabStopRow) return 0;
   return hasCellSelection || hasRowNavigation ? -1 : undefined;
 }
@@ -481,6 +485,18 @@ function ColumnTintRegistrar({ config }: { config: ColorThemeConfig }) {
   useColorTheme(config);
 
   return null;
+}
+
+const NO_ROWS: readonly never[] = [];
+
+/** The body rows on screen: none while an error, skeleton or blank replaces them. */
+function rowsOnScreen<T>(
+  rows: readonly T[],
+  error: ReactNode,
+  showSkeleton: boolean,
+  showBlank: boolean,
+): readonly T[] {
+  return error == null && !showSkeleton && !showBlank ? rows : NO_ROWS;
 }
 
 /**
@@ -979,6 +995,17 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   const tapCellRef = useRef<{ rowKey: Key; columnKey: string } | null>(null);
 
   /**
+   * Focus after a press. The range's keyboard affordances (the arrows, Escape
+   * to clear, ⌘/Ctrl+C to copy) are handled on the scroller, so focus has to
+   * land inside it: on the pressed cell when it is in the keyboard order, on
+   * the scroller itself otherwise.
+   */
+  function focusPressedCell(cell: HTMLElement) {
+    if (cellNav.isEnabled) cell.focus({ preventScroll: true });
+    else scrollerRef.current?.focus({ preventScroll: true });
+  }
+
+  /**
    * Press and drag for the range.
    *
    * `pointerdown` rather than `click`: the range has to start before the drag
@@ -1023,11 +1050,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           cellSelection.select(rowKey, columnKey);
         }
 
-        // The range's keyboard affordances — Escape to clear, ⌘/Ctrl+C to copy
-        // — are handled on the scroller, and a `<td>` takes no focus of its
-        // own, so a press would otherwise leave focus on `<body>` and neither
-        // would ever fire.
-        scrollerRef.current?.focus({ preventScroll: true });
+        focusPressedCell(event.currentTarget);
 
         cellSelection.isDraggingRef.current = true;
         setIsRangeDragging(true);
@@ -1044,7 +1067,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         // Shift with a hardware keyboard grows the range, as on a click.
         if (event.shiftKey) cellSelection.extendTo(rowKey, columnKey);
         else cellSelection.select(rowKey, columnKey);
-        scrollerRef.current?.focus({ preventScroll: true });
+        focusPressedCell(event.currentTarget);
       },
       onPointerEnter: () => {
         if (!cellSelection.isDraggingRef.current) return;
@@ -1456,6 +1479,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     );
 
     const isDraggable = isColumnDraggable(column, isColumnReorderable);
+    const navProps = cellNav.cellProps(null, column.key);
 
     return (
       <TableHeaderCell
@@ -1483,18 +1507,23 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           role: 'columnheader',
           scope: 'col',
           rowSpan: rowSpan > 1 ? rowSpan : undefined,
-          // A sortable header is a control, so it takes a tab stop — and so does
-          // one carrying a menu (Shift+F10 needs somewhere to land) or one that
-          // can be moved with Alt+Arrow. Row/cell keyboard navigation lands in a
-          // follow-up and will move this to the grid's roving-tabindex model.
-          tabIndex: isSortable || hasMenu || isDraggable ? 0 : -1,
+          // With cell navigation the header row joins the grid's one roving
+          // tab stop. Without it, a sortable header is a control, so it takes
+          // a tab stop — and so does one carrying a menu (Shift+F10 needs
+          // somewhere to land) or one that can be moved with Alt+Arrow.
+          tabIndex:
+            navProps?.tabIndex ??
+            (isSortable || hasMenu || isDraggable ? 0 : -1),
           'aria-colindex': column.ariaColIndex,
           'aria-sort': activeSort ? ARIA_SORT[activeSort.direction] : undefined,
           'aria-haspopup': hasMenu ? 'menu' : undefined,
           // A native header cell: TableElement styles it through sub-element
           // selectors, so its measured pin offset has no Tasty element to carry it.
           style: pinStyle(column),
-          ...columnHeaderHandlers(column, sortState, hasMenu, isDraggable),
+          ...mergeProps(
+            columnHeaderHandlers(column, sortState, hasMenu, isDraggable),
+            navProps ? { onFocus: navProps.onFocus } : undefined,
+          ),
         }}
       >
         {content}
@@ -1504,6 +1533,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             label={t('itemTable.resizeColumn', 'Resize column')}
             onResize={onColumnResize!}
             onResizeEnd={onColumnResizeEnd!}
+            // Under cell navigation, Tab reaches the handle from its own active
+            // header cell only, so the grid stays one stop in the Tab order.
+            tabIndex={navProps && navProps.tabIndex !== 0 ? -1 : 0}
           />
         ) : null}
       </TableHeaderCell>
@@ -1717,6 +1749,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         // Chained, so a cell's own handlers don't replace the selection's.
         {...mergeProps(
           cellSelectionProps(rangeKey, column.key, pinnedEdge),
+          cellNav.cellProps(rangeKey, column.key),
           extraCellProps,
         )}
         // Joined rather than replaced, so a `className` from `cellProps` does
@@ -2094,6 +2127,28 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     overscan,
   });
   const virtualItems = shouldVirtualize ? virtualizer.getVirtualItems() : [];
+
+  // Keyboard cell navigation: the grid pattern's roving tab stop, for a flat
+  // table with cell selection on. Tree rows keep React Aria's row focus.
+  const cellNav = useCellNavigation<T>({
+    cellSelection,
+    isTree: tree != null,
+    layout,
+    hasHeader: !isHeaderHidden,
+    isHeaderSticky,
+    rows: rowsOnScreen(rows, error, showSkeleton, showBlank),
+    rowKeys,
+    getRowKey,
+    pinnedTopRows,
+    pinnedBottomRows,
+    virtualizer,
+    virtualItems,
+    isVirtualized: shouldVirtualize,
+    recordIndices: bodyItems?.recordIndices,
+    columnSegments: bodyColumns,
+    scrollerRef,
+    bodyRef: localBodyRef,
+  });
 
   // Key identity no longer resets estimates on every render. Size changes do.
   useLayoutEffect(() => {
@@ -3045,7 +3100,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           hasFlatRowNavigation,
           restingRow,
           tabStopRow,
+          cellNav.isScrollerTabStop,
         )}
+        onFocus={cellNav.handleScrollerFocus}
         onFocusCapture={(event) => {
           if (!hasFlatRowNavigation) return;
           const found = rowFromEvent(event.target);
@@ -3102,6 +3159,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             return;
           }
           if (handleFlatRowNavigation(event, found)) return;
+          if (cellNav.handleKeyDown(event)) return;
           // Shift+F10 and the Menu key are the standard way to reach a context
           // menu from the keyboard, and the only way when there is no `⋮`
           // trigger.

@@ -115,7 +115,17 @@ const CELL_STYLES: Styles = {
       'inset 0 0 0 $ring-width #purple, inset -1bw 0 0 0 #border',
     '@own(cell-selected) & @own(pin-edge) & @own(pin=end)':
       'inset 0 0 0 $ring-width #purple, inset 1bw 0 0 0 #border',
+    // The keyboard's active cell, body or header. Twice the selection ring, so
+    // it still reads inside a selected range.
+    '@own(:focus-visible)': 'inset 0 0 0 (2 * $ring-width) #focus',
+    '@own(:focus-visible) & @own(pin-edge) & @own(pin=start)':
+      'inset 0 0 0 (2 * $ring-width) #focus, inset -1bw 0 0 0 #border',
+    '@own(:focus-visible) & @own(pin-edge) & @own(pin=end)':
+      'inset 0 0 0 (2 * $ring-width) #focus, inset 1bw 0 0 0 #border',
   },
+  // The ring above is the focus indicator; the browser's outline would draw a
+  // second one outside the cell, over its neighbours.
+  outline: 'none',
   // The frame's rounded corner, mirrored onto the cell that meets it. Without
   // it a selected cell there has its ring sliced off at 45°, since the root
   // clips with a radius. One border-width smaller than the frame's, because the

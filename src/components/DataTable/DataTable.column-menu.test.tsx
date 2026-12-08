@@ -99,10 +99,15 @@ describe('DataTable column menu', () => {
 
   it('gives a non-sortable column with a menu a tab stop', () => {
     renderWithRoot(
-      <DataTable data={ROWS} columns={columns(MENU, { isSortable: false })} />,
+      <DataTable
+        data={ROWS}
+        columns={columns(MENU, { isSortable: false })}
+        cellSelectionMode="none"
+      />,
     );
 
     // Shift+F10 has to have somewhere to land, and the trigger is not a tab stop.
+    // With cell selection on, the header joins the grid's roving tab stop.
     expect(header('region')).toHaveAttribute('tabindex', '0');
   });
 
