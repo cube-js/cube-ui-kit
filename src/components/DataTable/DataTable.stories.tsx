@@ -7,6 +7,7 @@ import { StringIcon } from '../../icons/StringIcon';
 import { ThumbsDownIcon } from '../../icons/ThumbsDownIcon';
 import { ThumbsUpIcon } from '../../icons/ThumbsUpIcon';
 import { TimeIcon } from '../../icons/TimeIcon';
+import { NO_SNAPSHOT } from '../../stories/chromatic';
 import { Button } from '../Button/Button';
 import { Flow } from '../Flow/Flow';
 import { Menu } from '../Menu/Menu';
@@ -17,7 +18,11 @@ import { Text } from '../Text/Text';
 import { DataTable } from './DataTable';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { CubeTableCellRange, CubeTableSort } from '../TableBase/types';
+import type {
+  CubeTableCellMenuContext,
+  CubeTableCellRange,
+  CubeTableSort,
+} from '../TableBase/types';
 import type {
   CubeDataTableColumn,
   CubeDataTableColumnDefinition,
@@ -293,6 +298,11 @@ const meta: Meta<typeof DataTable> = {
       action: 'columnOrderChange',
       table: { category: 'Events' },
     },
+    cellMenu: { control: { type: null } },
+    onCellMenuAction: {
+      action: 'cellMenuAction',
+      table: { category: 'Events' },
+    },
   },
 };
 
@@ -469,7 +479,8 @@ export const States: Story = {
 
 /**
  * A result grid is read by cell, so a cell is what you select. Click one,
- * shift-click or drag to grow a rectangle, and `⌘/Ctrl+C` puts the block on the
+ * shift-click or drag to grow a rectangle — or `Tab` into the grid and move with
+ * the arrow keys, `Shift` to grow it — and `⌘/Ctrl+C` puts the block on the
  * clipboard as tab-separated values — which Excel and Sheets both paste as a
  * grid rather than as one run of text. `Escape` clears it.
  *
@@ -497,6 +508,54 @@ export const CellSelection: Story = {
       </Flow>
     );
   },
+};
+
+/**
+ * A menu for the cell under the pointer or the keyboard. Click a selected cell,
+ * right-click any cell, long-press it on a touch screen, or press `Shift`+`F10`
+ * on the active one.
+ *
+ * Like a column menu, the contents are the consumer's: `cellMenu` receives the
+ * cell, plus the selected range when the cell is inside it, and the pressed key
+ * comes back through `onCellMenuAction`. A right-click inside the range keeps
+ * it, so a menu item can act on the whole block.
+ */
+export const CellMenu: Story = {
+  render: (args) => {
+    const [log, setLog] = useState<string | null>(null);
+    const describe = ({
+      columnKey,
+      rowKey,
+      range,
+    }: CubeTableCellMenuContext<ResultRow>) =>
+      range
+        ? `${range.fromColumnKey}…${range.toColumnKey} × rows ${range.fromRowKey}…${range.toRowKey}`
+        : `${columnKey} of ${String(rowKey)}`;
+
+    return (
+      <Flow gap="1x">
+        <DataTable<ResultRow>
+          {...args}
+          paginationMode="off"
+          cellMenu={({ range }) => (
+            <>
+              <Menu.Item key="copy">
+                {range ? 'Copy range' : 'Copy value'}
+              </Menu.Item>
+              <Menu.Item key="filter">Filter by this value</Menu.Item>
+            </>
+          )}
+          onCellMenuAction={(action, ctx) =>
+            setLog(`${action} → ${describe(ctx)}`)
+          }
+        />
+        <Text color="#dark-03">{log ?? 'No action yet'}</Text>
+      </Flow>
+    );
+  },
+  // At rest this is the same grid as `CellSelection`; the menu only mounts on
+  // an interaction, and `ColumnMenu` already photographs the same `Menu`.
+  parameters: NO_SNAPSHOT,
 };
 
 /**

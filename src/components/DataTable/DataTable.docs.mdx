@@ -111,6 +111,11 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 - **`defaultSelectedCellRange`** `CubeTableCellRange | null`
 - **`onCellRangeChange`** `(range: CubeTableCellRange | null) => void`
 
+#### Cell menu
+
+- **`cellMenu`** `(ctx: CubeTableCellMenuContext) => ReactNode | null` — The menu for one cell: `Menu.Item`s, or `null` for none. `ctx` is the cell's context plus `range` when the cell is inside the selected range.
+- **`onCellMenuAction`** `(action: string, ctx: CubeTableCellMenuContext) => void` — The pressed key, as written, with the same `ctx`.
+
 #### Columns
 
 - **`isResizable`** `boolean` (default: `true`) — A result grid is the case resizing exists for.
@@ -331,6 +336,8 @@ Only rows that were already on screen slide: a row arriving from outside the win
 
 A list is acted on by row; a result grid is read by cell. Click one, shift-click or drag to grow a rectangle, and `⌘/Ctrl+C` copies the block as tab-separated values — the format Excel and Sheets both paste as a grid rather than as one run of text. `Escape` clears it.
 
+The keyboard moves a cell at a time. `Tab` lands on the active cell — the first body cell until you pick one — and the arrow keys move it, with the selection following. `Shift` with an arrow grows the range from where it started; `Home` / `End` go to the ends of the row, `⌘/Ctrl+Home` / `End` to the first and last cells, and `Page Up` / `Page Down` a screen of rows at a time. Moving past the rows or columns on screen scrolls them in, virtualized or not, and pinned rows and columns are reached in the order they are drawn. `ArrowUp` from the first row reaches the column headers, where `Enter` sorts.
+
 On a touch screen a tap selects the cell, and a scroll that starts on a cell selects nothing. A secondary click keeps the range, so a context menu can act on it: a right-click, and Ctrl+click on a Mac.
 
 The range is stored as two opposite corners rather than a set of keys, so it survives sorting and paging the way a keyed row selection does.
@@ -351,7 +358,35 @@ The structural columns — row numbers, the checkbox, the row-menu button — st
 />
 ```
 
-A vetoed cell is **inert**, not merely unpainted: pressing it neither starts a range nor disturbs the standing one, and it cannot be extended onto. A range that spans it skips it and copies an empty field in its place, so the pasted block keeps its shape.
+A vetoed cell is **inert**, not merely unpainted: pressing it neither starts a range nor disturbs the standing one, and it cannot be extended onto. A range that spans it skips it and copies an empty field in its place, so the pasted block keeps its shape. The keyboard still stops on it, so it can be read, but it clears the range rather than leaving one behind that no longer follows the active cell.
+
+### Cell Menu
+
+`cellMenu` gives every body cell a menu. Like a column menu, its contents are opaque: the grid mounts the node it returns and reports the pressed key through `onCellMenuAction`, along with the cell it was opened on.
+
+```tsx
+import { Menu } from '@cube-dev/ui-kit';
+
+<DataTable
+  cellMenu={({ range }) => (
+    <>
+      <Menu.Item key="copy">{range ? 'Copy range' : 'Copy value'}</Menu.Item>
+      <Menu.Item key="filter">Filter by this value</Menu.Item>
+    </>
+  )}
+  onCellMenuAction={(action, { row, columnKey, range }) => {
+    if (action === 'filter') addFilter(columnKey, row[columnKey]);
+  }}
+/>;
+```
+
+The first click selects a cell; a click on the cell that is already selected opens its menu. A right-click — or a two-finger click, or Ctrl+click on a Mac — opens it straight away, and so do a long press on a touch screen and `Shift`+`F10` or the Menu key on the active cell. A pointer opens the menu where it is; the keyboard opens it at the cell. Pressing elsewhere or scrolling closes it.
+
+A right-click inside the selected range keeps the range, and `ctx.range` carries it so an item can act on the whole block. A right-click outside it selects that cell first. A link inside a cell and selected text keep the browser's own menu, and returning `null` does the same for a cell that has nothing to offer.
+
+The click and keyboard openings need cell selection, since they open on the selected or active cell; with `cellSelectionMode="none"` only a right-click and a long press open it.
+
+<Canvas of={DataTableStories.CellMenu} />
 
 ### Pagination With Totals
 
@@ -446,7 +481,9 @@ Under the hood each distinct color becomes a small adaptive theme named by a has
 
 The table is a `role="grid"` with document-absolute `aria-rowindex` / `aria-colindex`, and `aria-rowcount` counts pinned rows and every visible header row. Group cells use native `scope="colgroup"` / `colSpan`; ungrouped leaf headers span the remaining rows. Every sorted leaf column carries `aria-sort`, not just the first.
 
-A header cell takes a tab stop when it is interactive — sortable, carrying a menu, or reorderable. `Shift`+`F10` opens the column menu from the keyboard, and `Alt`+`←` / `→` moves a reorderable column, so neither needs a pointer.
+With cell selection on, the grid is one stop in the tab order: the active cell holds the only `tabIndex={0}` (roving tabindex), and the arrow keys move it across body and header cells alike, skipping the structural columns. A cell that spans several columns is one stop. A header's resize handle joins the tab order while its header is the active cell, and focus shows as a ring inside the cell.
+
+With `cellSelectionMode="none"` there are no cells to move between, and a header cell takes a tab stop when it is interactive — sortable, carrying a menu, or reorderable. Either way, `Shift`+`F10` opens the column menu from the keyboard, and `Alt`+`←` / `→` moves a reorderable column, so neither needs a pointer.
 
 ## Related Components
 
