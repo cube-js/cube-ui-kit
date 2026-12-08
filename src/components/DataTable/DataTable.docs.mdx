@@ -42,7 +42,7 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 #### Data
 
 - **`data`** `readonly T[]` — The rows.
-- **`columns`** `CubeDataTableColumnDefinition<T>[]` — Leaf columns use the same shape as `ItemTable`'s, plus `dataType`; group nodes contain nested `children`.
+- **`columns`** `CubeDataTableColumnDefinition<T>[]` — Leaf columns use the same shape as `ItemTable`'s, plus `dataType` and `isMergedWithPrevious`; group nodes contain nested `children`.
 - **`rowKey`** `string` (default: `'id'`) — Property to read the row identity from.
 - **`getRowKey`** `(row: T, index: number) => Key` — Wins over `rowKey`.
 - **`getRowChildren`** `(row: T) => readonly T[] | undefined` — Enables nested treegrid rows; `data` contains roots.
@@ -50,6 +50,7 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 - **`expandedKeys`** `Key[]` — Controlled expansion.
 - **`defaultExpandedKeys`** `Key[]` — Initial expansion. Nothing is expanded by default.
 - **`onExpand`** `(keys, info) => void` — Reports the resulting keys and toggled row metadata.
+- **`isFullWidthRow`** `(ctx: CubeTableRowContext<T>) => boolean` — Renders a body row as one cell across every column, holding the tree column's content (without a tree, the first visible column's). See [Group Rows](#group-rows).
 - **`pinnedTopRows`** `readonly T[]` — Rows stuck to the top of the scroller. Ordinary rows as far as the columns are concerned.
 - **`pinnedBottomRows`** `readonly T[]` — The same, at the bottom. This is where totals go.
 
@@ -161,6 +162,10 @@ Presentational, not a Cube type. `number` right-aligns the column and switches i
 
 The figures sit under the column's own `cellStyles`, so those still apply in either form. A function is still called per cell, and its result is merged over the figures.
 
+#### Column `isMergedWithPrevious`
+
+`(row: T, previousRow: T) => boolean`. Return `true` to draw this column's cell as one with the cell above it. See [Merged Cells](#merged-cells).
+
 #### Column `cellStyles`
 
 Tasty styles for one column's body cells, exactly as in [ItemTable](/docs/data-itemtable--docs): tokens, units, presets and state maps all work, and a state key asks about the cell itself. In the table-level `cellStyles` a bare key asks about the table instead, so a map copied from there that keys on `shape=card` or `column-dividers` matches nothing in a column; `@own(...)` asks about the cell in both. Values read as tasty, not CSS: `paddingLeft: 24` sets all four sides (the others to 0), so set one side with the CSS longhand and a unit (`paddingInlineStart: '24px'`); a bare number takes a unit on tasty's own properties (pass `lineHeight: '1.2'` for a unitless one) but not on plain CSS ones (`borderRadius: '4px'`, or `radius`); colors inside `border` / `outline` must be tokens (`'1px solid #red'`); a vendor key needs its CSS name in quotes (`'-webkit-line-clamp': 2`), since a capitalised `WebkitLineClamp` reads as a sub-element; and `textOverflow: 'ellipsis'` also adds `overflow: hidden` and `white-space: nowrap`. The function form runs per cell with the cell's context, which is how a pinned row is styled apart from the body:
@@ -190,6 +195,8 @@ Supports [Base Properties](/docs/getting-started-base-properties--docs).
 Customizes the root frame. Every internal part of the grid is a **sub-element** reachable from this one prop — the same contract, and the same sub-element names, as [ItemTable](/docs/data-itemtable--docs#styling-properties).
 
 `DataTable` adds `StateCell`, the full-span cell that carries the empty, no-results and error content, and `HeaderGroupCell`, a spanning cell in a multi-row header. `StateCell` is deliberately not a `Cell`, so it takes none of the row's banding or hover paint.
+
+A [group row](#group-rows) is a `Cell` with the `full-width` modifier, so it keeps the row's paint. Inside it, `FullWidthContent` is as wide as the table, and `FullWidthLabel` is the sticky box that holds the label at the start of the scrollport.
 
 #### Targeted slots
 
@@ -223,7 +230,7 @@ These properties allow direct style application without using the `styles` prop:
 | `column-dividers` | `boolean` | Vertical rules between columns — always on here |
 | `range-dragging` | `boolean` | A cell-range drag is in progress |
 
-Cell-level, in addition to `ItemTable`'s: `cell-selected`, `last-column`, `pinned`.
+Cell-level, in addition to `ItemTable`'s: `cell-selected`, `last-column`, `pinned`, `full-width` (a group row's one cell, and its row) and `merge` (`first`, `middle` or `last` in a merged run).
 
 ## Pivoted Results and Column Groups
 
@@ -278,6 +285,53 @@ Only visible descendants participate in cell ranges and virtualization. Collapsi
 The native table exposes `role="treegrid"`, `aria-level`, `aria-expanded`, `aria-posinset` and `aria-setsize`. Right/Left expand, collapse or move to the parent; Up/Down traverse visible rows, and typeahead reads `treeColumnKey`. Customize the hierarchy chrome with `styles.TreeContent`, `styles.TreeToggle` and `styles.TreeValue`.
 
 <Canvas of={DataTableStories.TreeRows} />
+
+### Group Rows
+
+`isFullWidthRow` renders a body row as one cell across every column. It holds the tree column's content: the toggle, the indent and the label. A group label is then no longer cut at its column, and it stays at the start of the scrollport when the other columns scroll sideways. The cell spans pinned and scrolling columns alike.
+
+```jsx
+<DataTable
+  data={regions}
+  columns={columns}
+  getRowChildren={(row) => row.children}
+  isFullWidthRow={({ tree }) => !!tree?.hasChildren}
+/>
+```
+
+The predicate gets the row context, `tree` included, and is asked for body rows only: pinned rows never span. Without a tree, the cell holds the first visible column's content.
+
+A group row keeps its tree semantics: `aria-level` and `aria-expanded` on the row, Right/Left to expand and collapse, and one `gridcell` with `aria-colspan` for its content. It holds no values, so a cell range steps over it and a copy leaves it out. It also spans the row-number column, so a group row has no number.
+
+<Canvas of={DataTableStories.GroupRows} />
+
+## Merged Cells
+
+`isMergedWithPrevious` on a column draws its cell across consecutive rows that continue one group. It is asked for each body row with the row displayed above it, after the table's own sorting, so a sort redraws the runs.
+
+```jsx
+const columns = [
+  {
+    key: 'region',
+    title: 'Region',
+    isMergedWithPrevious: (row, previous) => row.region === previous.region,
+  },
+  {
+    key: 'channel',
+    title: 'Channel',
+    // A group key keeps two neighbouring groups with the same label apart.
+    isMergedWithPrevious: (row, previous) =>
+      row.region === previous.region && row.channel === previous.channel,
+  },
+  { key: 'orders', title: 'Orders', dataType: 'number' },
+];
+```
+
+The merge is drawn, not spanned. Every row keeps its own cell, with no `rowspan`: a continuing cell hides its value on screen, drops the separator above it and takes the band of its run's first row, while the column divider keeps running down its side. A screen reader still reads the value on every row, and cell selection, copy, sorting and the value pipeline use each row's own value.
+
+A run never crosses a page or a [group row](#group-rows), and pinned rows never merge.
+
+<Canvas of={DataTableStories.MergedCells} />
 
 ## Examples
 
