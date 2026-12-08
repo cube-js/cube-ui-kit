@@ -43,7 +43,7 @@ Never spread `cellStyles` into `style`. A token there is an invalid inline value
 
 `styled.ts` keeps the row's base, interaction overlay and text/dimming independent, so changing one does not require enumerating combinations with the others:
 
-1. `odd` and `pinned` choose the opaque `#row-base`.
+1. `odd` and `pinned` choose the opaque `#row-base`: the row picks `#row-band` or `#row-band-odd`, and a pinned row `#surface-3`. A merged run's continuing cell sets its own `#row-base` to its run's band, the one exception to cells consuming the row's paint, so a band override goes on the band tokens rather than on `#row-base`.
 2. Interaction states choose `#row-overlay`, an opaque color, and `$row-overlay-weight`, the opacity it is layered over the base at: a number from 0 to 1, read as the overlay's opacity suffix.
 3. `dimmed` and `disabled` choose `#row-text`, while `dimmed` also drives `$dim`.
 

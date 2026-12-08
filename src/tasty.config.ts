@@ -79,7 +79,6 @@ export default {
     // TableView's section captions and full-width rows.
     '$section-table-width',
     '$section-viewport-width',
-    '$full-width-span',
 
     // Notifications' overlay stack and the Cube spinner.
     '$item-index',

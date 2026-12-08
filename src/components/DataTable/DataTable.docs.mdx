@@ -77,7 +77,7 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 - **`isHeaderSticky`** `boolean` (default: `true`)
 - **`isAutoHeight`** `boolean` (default: `false`) — Shrink-wraps the frame to the rendered rows instead of filling its flex pane. It takes precedence over root height/flex sizing and disables virtualization.
 - **`isRowMoveAnimated`** `boolean` (default: `true`) — Slide rows to their new positions when the order changes, instead of teleporting them. Respects `prefers-reduced-motion`.
-- **`showRowNumbers`** `boolean` (default: `false`) — A continuous count down the side, which stays continuous across pages.
+- **`showRowNumbers`** `boolean` (default: `false`) — A count of the data rows down the side, continuous across pages. A [group row](#group-rows) and a pinned row show no number.
 
 #### Sorting
 
@@ -196,7 +196,7 @@ Customizes the root frame. Every internal part of the grid is a **sub-element** 
 
 `DataTable` adds `StateCell`, the full-span cell that carries the empty, no-results and error content, and `HeaderGroupCell`, a spanning cell in a multi-row header. `StateCell` is deliberately not a `Cell`, so it takes none of the row's banding or hover paint.
 
-A [group row](#group-rows) is a `Cell` with the `full-width` modifier, so it keeps the row's paint. Inside it, `FullWidthContent` is as wide as the columns the cell spans, and `FullWidthLabel` is the sticky box that holds the label at the start of the scrollport.
+A [group row](#group-rows) is a `Cell` with the `full-width` modifier, so it keeps the row's paint. Inside it, `FullWidthContent` is as wide as the table, and `FullWidthLabel` is the sticky box that holds the label at the start of the scrollport.
 
 #### Targeted slots
 
@@ -288,7 +288,7 @@ The native table exposes `role="treegrid"`, `aria-level`, `aria-expanded`, `aria
 
 ### Group Rows
 
-`isFullWidthRow` renders a body row as one cell across every column. It holds the tree column's content: the toggle, the indent and the label. A group label is then no longer cut at its column, and it stays at the start of the scrollport when the other columns scroll sideways. The cell spans pinned and scrolling columns alike.
+`isFullWidthRow` renders a body row as one cell across every column. It holds the tree column's content: the toggle, the indent and the label. A group label is then no longer cut at its column, and it stays at the start of the scrollport when the other columns scroll sideways. The cell spans pinned and scrolling columns alike, and the row-number column too.
 
 ```jsx
 <DataTable
@@ -301,9 +301,9 @@ The native table exposes `role="treegrid"`, `aria-level`, `aria-expanded`, `aria
 
 The predicate gets the row context, `tree` included, and is asked for body rows only: pinned rows never span. Without a tree, the cell holds the first visible column's content.
 
-The column's `render` or `format` draws the label, but its `cellStyles` and `cellProps` don't apply to the spanning cell. Style a group row with `@own(full-width)` in `cellStyles` or `rowStyles`, or with `styles.FullWidthLabel`.
+The column's `render` or `format` draws the label, but its `cellStyles` and `cellProps` don't apply to the spanning cell. A text label stays on one line, cut with an ellipsis and a tooltip, even in an `autoHeight` column. Style a group row with `@own(full-width)` in the table-level `cellStyles` or `rowStyles`, or with `styles.FullWidthLabel`.
 
-With `showRowNumbers`, a group row keeps its number: its row-number cell comes first and the spanning cell starts at the next column, so the count runs on without gaps. When a pinned column comes before the row numbers, the spanning cell covers every column instead.
+With `showRowNumbers`, a group row shows no number and the count runs over data rows only, as in Cube Cloud's tables. On a later client page, the predicate is also asked for the rows of the earlier pages, so the count carries on from them; keep it stable, as a new function asks them again. A server page cannot see the earlier pages, so its count starts at `(page - 1) * pageSize + 1` whatever group rows they held.
 
 A group row keeps its tree semantics: `aria-level` and `aria-expanded` on the row, Right/Left to expand and collapse, and one `gridcell` with `aria-colspan` for its content. It holds no values, so a cell range steps over it and a copy leaves it out.
 
@@ -369,6 +369,8 @@ A newly sorted column is **appended**, so it is the least significant — the or
 Pinned rows stick to the edges of the scroller while the rest scrolls under them. They are excluded from sorting and paging — a total is not a row competing for a position.
 
 ### Row Numbers
+
+`showRowNumbers` counts the data rows, continuously across pages: a client page carries on from the pages before it, and a server page starts at `(page - 1) * pageSize + 1`. A [group row](#group-rows) and a pinned row show no number.
 
 <Canvas of={DataTableStories.RowNumbers} />
 

@@ -119,10 +119,18 @@ describe('DataTable full-width rows', () => {
     );
   });
 
-  it('starts the span after the row number, within the table', async () => {
+  it('spans the row number and ends a long label at the scrollport', async () => {
+    const data = [
+      {
+        ...DATA[0],
+        name: 'Europe, the Middle East and Africa, with every market it reports',
+      },
+      DATA[1],
+    ];
+
     renderWithRoot(
       <DataTable
-        data={DATA}
+        data={data}
         // Unpinned, so the row number leads the row.
         columns={COLUMNS.map((column) => ({ ...column, pin: undefined }))}
         rowKey="id"
@@ -140,26 +148,32 @@ describe('DataTable full-width rows', () => {
       expect(scroller().scrollWidth).toBeGreaterThan(scroller().clientWidth),
     );
 
-    const number = cellOf('emea', '__cube-row-number__');
     const tableBox = grid().getBoundingClientRect();
     const cellBox = fullWidthCell('emea').getBoundingClientRect();
 
-    expect(number).toHaveTextContent(/^1$/);
-    expect(cellBox.left).toBeCloseTo(number.getBoundingClientRect().right, 0);
+    // The group row has no number; the data rows count from 1.
+    expect(
+      row('emea')!.querySelector('[data-kind="row-number"]'),
+    ).not.toBeInTheDocument();
+    expect(cellOf('fr', '__cube-row-number__')).toHaveTextContent(/^1$/);
+    expect(cellBox.left).toBeCloseTo(tableBox.left, 0);
     expect(cellBox.right).toBeCloseTo(tableBox.right, 0);
-    // The label's box spans the cell, not the table: nothing scrolls past it.
-    expect(scroller().scrollWidth).toBeLessThanOrEqual(
-      Math.ceil(tableBox.width),
-    );
 
-    await scrollTo(400);
-    await vi.waitFor(() => expect(scroller().scrollLeft).toBeGreaterThan(300));
-
+    // Before any scroll, the label ends inside the scrollport, with an
+    // ellipsis where the text is cut.
     const bounds = scroller().getBoundingClientRect();
     const labelBox = label('emea').getBoundingClientRect();
+    const text = label('emea').querySelector<HTMLElement>(
+      '[data-qa="TextItem"]',
+    )!;
 
     expect(labelBox.left).toBeGreaterThanOrEqual(bounds.left);
     expect(labelBox.right).toBeLessThanOrEqual(bounds.right);
+    expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
+    expect(getComputedStyle(text).textOverflow).toBe('ellipsis');
+    expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(
+      bounds.right,
+    );
   });
 
   it('keeps the label in view past the 1000-column cap', async () => {

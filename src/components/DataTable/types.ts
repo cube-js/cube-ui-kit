@@ -140,7 +140,15 @@ export interface CubeDataTableProps<T = any>
    * teleporting them. @default true
    */
   isRowMoveAnimated?: boolean;
-  /** Numbers each row down the side. @default false */
+  /**
+   * Numbers the data rows down the side. A full-width row shows no number and
+   * takes none, and pinned rows show none.
+   *
+   * The count is continuous across pages. A client page carries on from the
+   * data rows of the pages before it. A server page cannot see those, so it
+   * starts at `(page - 1) * pageSize + 1`, and a server tree page starts at 1.
+   * @default false
+   */
   showRowNumbers?: boolean;
 
   /* ── sorting ──────────────────────────────────────────────────────── */
@@ -305,17 +313,21 @@ export interface CubeDataTableProps<T = any>
    * Renders a body row as one cell across every column, holding the tree
    * column's content — toggle, indent and label (without a tree, the first
    * visible column's). For group rows whose label would otherwise be cut at
-   * its column. With `showRowNumbers`, the row keeps its number cell and the
-   * span starts after it, unless a pinned column comes before the numbers.
+   * its column. The cell spans the row-number column too: the row shows no
+   * number, and the row numbers count data rows only.
    *
    * The column's `render` or `format` draws the label; its `cellStyles` and
-   * `cellProps` don't apply. Style a group row with `@own(full-width)` in
-   * `cellStyles` or `rowStyles`, or with `styles.FullWidthLabel`.
+   * `cellProps` don't apply. A text label stays on one line, cut with an
+   * ellipsis and a tooltip, even in an `autoHeight` column. Style a group row
+   * with `@own(full-width)` in the table-level `cellStyles` or `rowStyles`, or
+   * with `styles.FullWidthLabel`.
    *
    * The label stays at the start of the scrollport under horizontal scroll.
    * The row keeps its treegrid semantics and keyboard expand/collapse, holds
    * no values for cell selection or copy, and breaks every merged-cell run.
-   * Pinned rows are never asked.
+   * Pinned rows are never asked. With row numbers on a later client page, the
+   * rows of the earlier pages are asked too, again when the predicate's
+   * identity changes, so keep it stable.
    */
   isFullWidthRow?: (ctx: CubeTableRowContext<T>) => boolean;
 

@@ -974,12 +974,12 @@ export const TableElement = tasty({
     }),
 
     /**
-     * A full-width row's content box, as a section caption's but across the
-     * columns its cell spans: a leading row-number cell stands apart.
+     * A full-width row's content box, as wide as the table, as a section
+     * caption's is.
      */
     FullWidthContent: {
       $: '> Scroller > Table > Body > Row > Cell >',
-      width: '($full-width-span - 2 * $cell-padding-x)',
+      width: '($section-table-width - 2 * $cell-padding-x)',
     },
     /**
      * Holds the tree column's content at the start of the scrollport. Clips,

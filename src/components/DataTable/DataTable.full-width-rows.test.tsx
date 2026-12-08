@@ -46,7 +46,31 @@ const treeProps = {
   ariaLabel: 'Orders',
 };
 
+/** Flat rows: two groups, each followed by two data rows. */
+const FLAT: Row[] = [
+  { id: 'g1', name: 'Group one', orders: 0 },
+  { id: 'a', name: 'Alpha', orders: 1 },
+  { id: 'b', name: 'Beta', orders: 2 },
+  { id: 'g2', name: 'Group two', orders: 0 },
+  { id: 'c', name: 'Gamma', orders: 3 },
+  { id: 'd', name: 'Delta', orders: 4 },
+];
+
+const isFlatGroup = ({ row }: CubeTableRowContext<Row>) =>
+  row.id.startsWith('g');
+
 const grid = () => screen.getByRole('treegrid', { name: 'Orders' });
+/** Each body row's number, by row key: a row without one is left out. */
+const rowNumbers = (table: HTMLElement) =>
+  Object.fromEntries(
+    Array.from(
+      table.querySelectorAll<HTMLElement>('tbody tr[data-key]'),
+      (tr) => [
+        tr.getAttribute('data-key'),
+        tr.querySelector('[data-kind="row-number"]')?.textContent ?? null,
+      ],
+    ).filter(([, number]) => number != null),
+  );
 const row = (key: string) =>
   grid().querySelector<HTMLTableRowElement>(`tbody tr[data-key="${key}"]`)!;
 const selected = () =>
@@ -87,7 +111,7 @@ describe('DataTable full-width rows', () => {
     expect(within(row('fr')).getAllByRole('gridcell')).toHaveLength(2);
   });
 
-  it('keeps a group row numbered, and spans the columns after the number', () => {
+  it('numbers data rows only, and spans a group row over the numbers', () => {
     renderWithRoot(
       <DataTable
         {...treeProps}
@@ -96,24 +120,114 @@ describe('DataTable full-width rows', () => {
       />,
     );
 
-    const numbers = Array.from(
-      grid().querySelectorAll('tbody [data-kind="row-number"]'),
-    ).map((cell) => cell.textContent);
-
-    // Two group rows among five: the count runs on without gaps.
-    expect(numbers).toEqual(['1', '2', '3', '4', '5']);
+    // Two group rows among five: the data rows count on without them.
+    expect(rowNumbers(grid())).toEqual({ fr: '1', de: '2', jp: '3' });
     expect(grid()).toHaveAttribute('aria-colcount', '3');
 
     for (const key of ['emea', 'apac']) {
-      const [number, span] = within(row(key)).getAllByRole('gridcell');
+      const cells = within(row(key)).getAllByRole('gridcell');
 
-      expect(number).toHaveAttribute('data-kind', 'row-number');
-      expect(number).toHaveAttribute('aria-colindex', '1');
-      expect(span).toHaveAttribute('data-full-width');
-      expect(span).toHaveAttribute('aria-colindex', '2');
-      expect(span).toHaveAttribute('aria-colspan', '2');
-      expect(span).toHaveAttribute('colspan', '2');
+      expect(cells).toHaveLength(1);
+      expect(cells[0]).toHaveAttribute('data-full-width');
+      expect(cells[0]).toHaveAttribute('aria-colindex', '1');
+      expect(cells[0]).toHaveAttribute('aria-colspan', '3');
+      expect(cells[0]).toHaveAttribute('colspan', '3');
     }
+
+    // `aria-rowindex` keeps counting every row, group rows included.
+    expect(
+      ['emea', 'fr', 'de', 'apac', 'jp'].map((key) =>
+        row(key).getAttribute('aria-rowindex'),
+      ),
+    ).toEqual(['2', '3', '4', '5', '6']);
+  });
+
+  it('numbers data rows without gaps beside a pinned column', () => {
+    renderWithRoot(
+      <DataTable
+        {...treeProps}
+        columns={[{ ...COLUMNS[0], pin: 'start' }, COLUMNS[1]]}
+        showRowNumbers
+        defaultExpandedKeys={['emea', 'apac']}
+      />,
+    );
+
+    expect(rowNumbers(grid())).toEqual({ fr: '1', de: '2', jp: '3' });
+
+    const cells = within(row('emea')).getAllByRole('gridcell');
+
+    expect(cells).toHaveLength(1);
+    expect(cells[0]).toHaveAttribute('aria-colindex', '1');
+    expect(cells[0]).toHaveAttribute('aria-colspan', '3');
+  });
+
+  it('carries the count over the data rows of earlier client pages', () => {
+    renderWithRoot(
+      <DataTable
+        data={FLAT}
+        columns={COLUMNS}
+        rowKey="id"
+        showRowNumbers
+        isFullWidthRow={isFlatGroup}
+        paginationMode="client"
+        defaultPageSize={3}
+        defaultPage={2}
+        ariaLabel="Orders"
+      />,
+    );
+
+    // Page 1 holds a group row and two data rows.
+    expect(rowNumbers(screen.getByRole('grid'))).toEqual({ c: '3', d: '4' });
+  });
+
+  it('carries the count over the visible data rows of earlier tree pages', () => {
+    const { unmount } = renderWithRoot(
+      <DataTable
+        {...treeProps}
+        showRowNumbers
+        paginationMode="client"
+        defaultPageSize={1}
+        defaultPage={2}
+        defaultExpandedKeys={['emea', 'apac']}
+      />,
+    );
+
+    expect(rowNumbers(grid())).toEqual({ jp: '3' });
+    unmount();
+
+    // A collapsed group on an earlier page leaves its children out.
+    renderWithRoot(
+      <DataTable
+        {...treeProps}
+        showRowNumbers
+        paginationMode="client"
+        defaultPageSize={1}
+        defaultPage={2}
+        defaultExpandedKeys={['apac']}
+      />,
+    );
+
+    expect(rowNumbers(grid())).toEqual({ jp: '1' });
+  });
+
+  it('counts every earlier row on a server page', () => {
+    renderWithRoot(
+      <DataTable
+        data={FLAT.slice(3)}
+        columns={COLUMNS}
+        rowKey="id"
+        showRowNumbers
+        isFullWidthRow={isFlatGroup}
+        paginationMode="server"
+        page={2}
+        pageSize={3}
+        total={FLAT.length}
+        ariaLabel="Orders"
+      />,
+    );
+
+    // The earlier page is not loaded, so its group row counts as a row.
+    expect(rowNumbers(screen.getByRole('grid'))).toEqual({ c: '4', d: '5' });
   });
 
   it('keeps the tree semantics and holds the tree column content', () => {
@@ -194,6 +308,27 @@ describe('DataTable full-width rows', () => {
     ).toBeNull();
   });
 
+  it('truncates the label of an autoHeight tree column', () => {
+    renderWithRoot(
+      <DataTable
+        {...treeProps}
+        columns={[{ ...COLUMNS[0], autoHeight: true }, COLUMNS[1]]}
+        defaultExpandedKeys={['emea']}
+      />,
+    );
+
+    // One line with an ellipsis and a tooltip, as the row is one line tall.
+    expect(within(row('emea')).getByTestId('TextItem')).toHaveTextContent(
+      'EMEA',
+    );
+    // A leaf keeps the column's wrapping text.
+    expect(
+      within(
+        row('fr').querySelector<HTMLElement>('[data-key="name"]')!,
+      ).queryByTestId('TextItem'),
+    ).not.toBeInTheDocument();
+  });
+
   it('holds the first visible column without a tree', () => {
     const rows: Row[] = [
       { id: 'g', name: 'Group', orders: 0 },
@@ -217,24 +352,7 @@ describe('DataTable full-width rows', () => {
 
     // The row number is structural, so the label comes from `name`.
     expect(cell).toHaveTextContent(/^Group$/);
-    expect(cell).toHaveAttribute('aria-colspan', '2');
-  });
-
-  it('spans every column when a pinned column comes before the numbers', () => {
-    renderWithRoot(
-      <DataTable
-        {...treeProps}
-        columns={[{ ...COLUMNS[0], pin: 'start' }, COLUMNS[1]]}
-        showRowNumbers
-        defaultExpandedKeys={['emea']}
-      />,
-    );
-
-    const cells = within(row('emea')).getAllByRole('gridcell');
-
-    expect(cells).toHaveLength(1);
-    expect(cells[0]).toHaveAttribute('aria-colindex', '1');
-    expect(cells[0]).toHaveAttribute('aria-colspan', '3');
+    expect(cell).toHaveAttribute('aria-colspan', '3');
   });
 
   it('steps a range over a group row and copies only the values', async () => {
