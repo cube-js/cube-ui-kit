@@ -76,8 +76,8 @@ function copyFrom(target: Element) {
   return written;
 }
 
-function renderTree(props: Partial<CubeDataTableProps<Row>> = {}) {
-  return renderWithRoot(
+function TreeTable(props: Partial<CubeDataTableProps<Row>>) {
+  return (
     <DataTable
       data={DATA}
       columns={COLUMNS}
@@ -86,8 +86,12 @@ function renderTree(props: Partial<CubeDataTableProps<Row>> = {}) {
       ariaLabel="Orders"
       defaultExpandedKeys={['emea', 'apac']}
       {...props}
-    />,
+    />
   );
+}
+
+function renderTree(props: Partial<CubeDataTableProps<Row>> = {}) {
+  return renderWithRoot(<TreeTable {...props} />);
 }
 
 describe('DataTable tree navigation, on a row', () => {
@@ -220,6 +224,54 @@ describe('DataTable tree navigation, on a row', () => {
         'row, APAC, not expanded, level 1, position 2, row index 5, set size 3',
       ),
     );
+  });
+
+  it('focuses the row whose toggle a pointer presses, at the row', async () => {
+    renderTree();
+
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown}{ArrowRight}{ArrowRight}');
+    expect(cell('fr', 'orders')).toHaveFocus();
+
+    // Collapsing the parent of the focused cell.
+    await userEvent.click(
+      row('emea').querySelector('[data-element="TreeToggle"]')!,
+    );
+    expect(row('emea')).toHaveAttribute('aria-expanded', 'false');
+    expect(row('emea')).toHaveFocus();
+    expect(tabStops()).toEqual([row('emea')]);
+
+    await userEvent.keyboard('{ArrowDown}');
+    expect(row('apac')).toHaveFocus();
+  });
+
+  it('hands a removed row’s focus to the row in its place', async () => {
+    const withoutFrance = DATA.map((item) =>
+      item.id === 'emea'
+        ? { ...item, children: item.children!.filter(({ id }) => id !== 'fr') }
+        : item,
+    );
+    const { rerender } = renderTree();
+
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(row('fr')).toHaveFocus();
+
+    rerender(<TreeTable data={withoutFrance} />);
+    await waitFor(() => expect(row('de')).toHaveFocus());
+    expect(tabStops()).toEqual([row('de')]);
+
+    await userEvent.keyboard('{ArrowDown}');
+    expect(row('apac')).toHaveFocus();
+  });
+
+  it('follows typeahead to the row it finds', async () => {
+    renderTree();
+
+    await userEvent.tab();
+    await userEvent.keyboard('o');
+    expect(row('other')).toHaveFocus();
+    expect(tabStops()).toEqual([row('other')]);
   });
 
   it('behaves as before with navigation off', async () => {

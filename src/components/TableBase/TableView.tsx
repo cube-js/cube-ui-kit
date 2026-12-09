@@ -199,22 +199,42 @@ function findMountedRow(body: HTMLElement | null, key: Key) {
 }
 
 /**
- * Scrolls a virtualized body to the row `key` names when it is not mounted,
- * with one immediate offset.
+ * Brings the tree row `key` names on screen once React Aria has moved focus
+ * there. A mounted row comes clear of the sticky header, which React Aria's
+ * own reveal leaves out, unless a pointer moved focus, as with flat row focus;
+ * it never scrolls through the virtualizer, whose offset can lag behind the
+ * focus scroll. An unmounted one in a virtualized body takes one immediate
+ * offset, and takes focus once it mounts: `scrollToIndex` keeps re-applying
+ * an offset that leaves out the sticky header.
  */
-function scrollToUnmountedRow(
-  virtualizer: Virtualizer<HTMLDivElement, Element>,
-  entries: readonly { key: Key }[],
-  body: HTMLElement | null,
+function revealTreeRow(
   key: Key,
+  target: {
+    entries: readonly { key: Key }[];
+    virtualizer: Virtualizer<HTMLDivElement, Element> | null;
+    body: HTMLElement | null;
+    scroller: HTMLDivElement | null;
+    isHeaderSticky: boolean;
+  },
 ) {
-  if (findMountedRow(body, key)) return;
+  const { entries, virtualizer, body, scroller, isHeaderSticky } = target;
+  const row = findMountedRow(body, key);
+
+  if (row) {
+    if (scroller && getInteractionModality() !== 'pointer') {
+      revealFocusedRow(row, scroller, isHeaderSticky);
+    }
+
+    return;
+  }
 
   const index = entries.findIndex((entry) => entry.key === key);
   const offset =
-    index >= 0 ? virtualizer.getOffsetForIndex(index, 'auto')?.[0] : null;
+    virtualizer && index >= 0
+      ? virtualizer.getOffsetForIndex(index, 'auto')?.[0]
+      : null;
 
-  if (offset != null) virtualizer.scrollToOffset(offset);
+  if (offset != null) virtualizer?.scrollToOffset(offset);
 }
 
 /** Correct native table/header geometry only when completing row focus. */
@@ -2259,7 +2279,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
                 node: treeNode,
                 entry: treeEntry,
                 isVirtualized: isVirtual,
-                hasCellNavigation: cellNav.treeRows != null,
+                focusRow: cellNav.treeRows?.focusRow,
               }
             : undefined
         }
@@ -2480,29 +2500,34 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   const [headEl, setHeadEl] = useState<HTMLTableSectionElement | null>(null);
   const headHeightToken = useHeadHeightToken(headEl, pinnedTopCount > 0);
 
-  // A tree's row keys move React Aria's focused row; in a virtualized tree an
-  // unmounted one is scrolled into the window here, and `TreeGridTable`
-  // focuses it once it mounts. A mounted row's focus reveals it, and TanStack
-  // reads a scroll offset that focus has not reported yet, so scrolling then
-  // would undo that reveal. One immediate offset, as flat row and cell moves
-  // take: `scrollToIndex` keeps re-applying an offset that leaves out the
-  // sticky header. Only a new focused row scrolls, so a render for anything
-  // else, a move between cells included, never pulls the table back to it.
+  // A tree's row keys move React Aria's focused row, which is brought on
+  // screen here unless cell navigation, which focuses tree rows itself, is
+  // on. Only a new focused row is, so a render for anything else never pulls
+  // the table back to it.
   const focusedTreeKey = tree?.state.selectionManager.focusedKey ?? null;
-  const scrolledTreeKey = useRef<Key | null>(null);
+  const isTreeNavigated = cellNav.treeRows != null;
+  const revealedTreeKey = useRef<Key | null>(null);
   useEffect(() => {
-    if (focusedTreeKey === scrolledTreeKey.current) return;
-    scrolledTreeKey.current = focusedTreeKey;
+    if (focusedTreeKey === revealedTreeKey.current) return;
+    revealedTreeKey.current = focusedTreeKey;
 
-    if (shouldVirtualize && focusedTreeKey != null && tree) {
-      scrollToUnmountedRow(
-        virtualizer,
-        tree.entries,
-        localBodyRef.current,
-        focusedTreeKey,
-      );
+    if (focusedTreeKey != null && tree && !isTreeNavigated) {
+      revealTreeRow(focusedTreeKey, {
+        entries: tree.entries,
+        virtualizer: shouldVirtualize ? virtualizer : null,
+        body: localBodyRef.current,
+        scroller: scrollerRef.current,
+        isHeaderSticky,
+      });
     }
-  }, [focusedTreeKey, shouldVirtualize, tree, virtualizer]);
+  }, [
+    focusedTreeKey,
+    isTreeNavigated,
+    shouldVirtualize,
+    tree,
+    virtualizer,
+    isHeaderSticky,
+  ]);
 
   const scrollability = useScrollability(scrollerEl);
 

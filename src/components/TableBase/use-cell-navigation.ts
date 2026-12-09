@@ -122,9 +122,10 @@ function heightOf(elements: Iterable<Element>) {
  *
  * A full-width row's one cell takes focus as any other does, but holds no
  * values: the range and its Shift moves step over it. In a tree, a body row is
- * a position of its own, the treegrid pattern's row focus. This hook keeps its
- * tab stop and the hand-off between the row and its cells; the keys pressed on
- * the row are the tree's.
+ * a position of its own, the treegrid pattern's row focus, and this hook
+ * focuses it as it does a cell: windows that unmount it park focus, and a
+ * removed row hands focus on. Where a key pressed on a row goes is the tree's
+ * to decide (`TreeGridTable`, through `treeRows`).
  */
 export function useCellNavigation<T>({
   cellSelection,
@@ -151,8 +152,8 @@ export function useCellNavigation<T>({
   );
   // A move whose cell was not mounted yet, completed after the windows catch up.
   const pendingRef = useRef<CubeTableNavCell | null>(null);
-  // The cell this hook last focused, to notice a window unmounting it. Never a
-  // tree row: the tree's own focus retry looks after a row a window unmounts.
+  // The cell or tree row this hook last focused, to notice a window unmounting
+  // it or its row going.
   const ownedRef = useRef<HTMLElement | null>(null);
   // Set while this hook moves focus itself: a park must not bounce back off
   // the scroller, and a cell it focuses is revealed once, by the move.
@@ -628,7 +629,7 @@ export function useCellNavigation<T>({
         if (event.target !== event.currentTarget) return;
 
         pendingRef.current = null;
-        ownedRef.current = null;
+        ownedRef.current = event.currentTarget;
         activate(rowKey, null);
         revealOnFocus(event);
       },
@@ -648,11 +649,18 @@ export function useCellNavigation<T>({
 
     if (element && isMounted(cell)) {
       pendingRef.current = null;
-      ownedRef.current = cell.columnKey == null ? null : element;
+      ownedRef.current = element;
       isMovingRef.current = true;
       element.focus({ preventScroll: true });
       isMovingRef.current = false;
       reveal(element);
+      // The window that scroll mounts can settle a pixel or two off the
+      // virtualizer's offsets, nudging the cell or row back under an edge;
+      // once it has, reveal it again unless focus moved on.
+      requestAnimationFrame(() => {
+        if (ownedRef.current === element && document.activeElement === element)
+          reveal(element);
+      });
 
       return;
     }
@@ -668,11 +676,11 @@ export function useCellNavigation<T>({
   }
 
   /**
-   * Puts focus back in the grid once the cell that had it left the DOM: on
-   * the active cell, which is the cell now in its place when its row or
-   * column went. While a window has unmounted it, or an error or the skeleton
-   * holds it, focus parks on the scroller and the place comes back with the
-   * row, as flat row focus keeps its row.
+   * Puts focus back in the grid once the cell or tree row that had it left the
+   * DOM: on the active cell, which is the cell (or row) now in its place when
+   * its row or column went. While a window has unmounted it, or an error or
+   * the skeleton holds it, focus parks on the scroller and the place comes
+   * back with the row, as flat row focus keeps its row.
    */
   function restore() {
     if (tabStop && !isScrollerTabStop) focusCell(tabStop);
@@ -734,6 +742,15 @@ export function useCellNavigation<T>({
     }
 
     focusCell(next);
+  }
+
+  /**
+   * Onto a tree row, where the tree's row keys send focus: scrolled in and
+   * focused once it mounts, as a cell is.
+   */
+  function focusRow(rowKey: Key) {
+    activate(rowKey, null);
+    focusCell({ rowKey, columnKey: null });
   }
 
   /** From a tree row into its first cell, the cell selection with it. */
@@ -832,8 +849,8 @@ export function useCellNavigation<T>({
       return true;
     }
 
-    // Parked with a tree row as the tab stop: back to the row, whose keys
-    // then move on.
+    // Parked with a tree row as the tab stop: the key brings focus back to
+    // the row, scrolled in, whose own keys (the tree's) then move on.
     if (isRowLevel) {
       event.preventDefault();
       focusCell(current);
@@ -1025,10 +1042,10 @@ export function useCellNavigation<T>({
     if (pending == null) {
       const owned = ownedRef.current;
 
-      // The focused cell left the DOM and took focus with it. A window that
-      // unmounted it parks focus where keys still reach the grid, leaving a
-      // pointer scroll where it is; a removed row hands focus on to the cell
-      // now in its place.
+      // The focused cell or tree row left the DOM and took focus with it. A
+      // window that unmounted it parks focus where keys still reach the grid,
+      // leaving a pointer scroll where it is; a removed row hands focus on to
+      // the cell, or the row, now in its place.
       if (owned && !owned.isConnected && (!active || active === document.body))
         restore();
 
@@ -1058,13 +1075,14 @@ export function useCellNavigation<T>({
     rowProps,
     /**
      * What a tree's row keys need, while the tab stop can rest on a row: the
-     * row that holds it, the move from a row into its cells, and how many
-     * rows a page moves.
+     * row that holds it (`null` while a cell does), the moves onto a row and
+     * from a row into its cells, and how many rows a page moves.
      */
     treeRows:
       isEnabled && isTree && tabStop
         ? {
             activeRowKey: tabStop.columnKey == null ? tabStop.rowKey : null,
+            focusRow,
             enterRow,
             pageSize,
           }
