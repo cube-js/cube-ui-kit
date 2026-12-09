@@ -297,11 +297,9 @@ describe('useContextMenu', () => {
     expect(() => getByRole('menu')).toThrow();
 
     // Right-click to open context menu
-    await act(async () => {
-      fireEvent.contextMenu(container, {
-        clientX: 100,
-        clientY: 50,
-      });
+    fireEvent.contextMenu(container, {
+      clientX: 100,
+      clientY: 50,
     });
 
     // Menu should now be visible
@@ -341,11 +339,9 @@ describe('useContextMenu', () => {
     });
 
     // Right-click at specific coordinates
-    await act(async () => {
-      fireEvent.contextMenu(container, {
-        clientX: 110, // 100px from container left (10 + 100)
-        clientY: 70, // 50px from container top (20 + 50)
-      });
+    fireEvent.contextMenu(container, {
+      clientX: 110, // 100px from container left (10 + 100)
+      clientY: 70, // 50px from container top (20 + 50)
     });
 
     // The anchor sits at the pointer in **viewport** coordinates, not offset by
@@ -390,11 +386,9 @@ describe('useContextMenu', () => {
     });
 
     // Right-click outside container bounds
-    await act(async () => {
-      fireEvent.contextMenu(container, {
-        clientX: 300, // Way outside container
-        clientY: 200, // Way outside container
-      });
+    fireEvent.contextMenu(container, {
+      clientX: 300, // Way outside container
+      clientY: 200, // Way outside container
     });
 
     // Deliberately not clamped to the container: the coordinates are viewport
@@ -682,9 +676,7 @@ describe('useContextMenu', () => {
     });
 
     // Event without clientX/clientY
-    await act(async () => {
-      fireEvent.contextMenu(container, {});
-    });
+    fireEvent.contextMenu(container, {});
 
     // Should fall back to container position
     await waitFor(() => {
@@ -880,11 +872,9 @@ describe('useContextMenu', () => {
     expect(getByText('Status: Closed')).toBeInTheDocument();
 
     // Right-click should automatically open the context menu
-    await act(async () => {
-      fireEvent.contextMenu(container, {
-        clientX: 100,
-        clientY: 50,
-      });
+    fireEvent.contextMenu(container, {
+      clientX: 100,
+      clientY: 50,
     });
 
     // Menu should now be visible
@@ -945,11 +935,9 @@ describe('useContextMenu', () => {
 
     // Right-click should use default props
     const container = getByTestId('Container');
-    await act(async () => {
-      fireEvent.contextMenu(container, {
-        clientX: 100,
-        clientY: 50,
-      });
+    fireEvent.contextMenu(container, {
+      clientX: 100,
+      clientY: 50,
     });
 
     const editItem2 = getByText('Edit');
@@ -1095,11 +1083,9 @@ describe('useContextMenu', () => {
       <TestLiveDefaultsWrapper />,
     );
 
-    await act(async () => {
-      fireEvent.contextMenu(getByTestId('Container'), {
-        clientX: 100,
-        clientY: 50,
-      });
+    fireEvent.contextMenu(getByTestId('Container'), {
+      clientX: 100,
+      clientY: 50,
     });
 
     await waitFor(() => {
@@ -1228,9 +1214,7 @@ describe('useContextMenu with several targets', () => {
   }
 
   async function openByRightClick(element: HTMLElement) {
-    await act(async () => {
-      fireEvent.contextMenu(element, { clientX: 10, clientY: 10 });
-    });
+    fireEvent.contextMenu(element, { clientX: 10, clientY: 10 });
 
     await waitFor(() => {
       expect(screen.getByRole('menu')).toBeInTheDocument();
@@ -1447,9 +1431,7 @@ describe('useContextMenu with closeOnTargetPress', () => {
     renderWithRoot(<Grid closeOnTargetPress={false} />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('Text2'));
-    });
+    await userEvent.click(screen.getByTestId('Text2'));
 
     await expectOpen();
   });
@@ -1460,9 +1442,7 @@ describe('useContextMenu with closeOnTargetPress', () => {
     rerender(<Grid />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('Text2'));
-    });
+    await userEvent.click(screen.getByTestId('Text2'));
 
     await expectNoMenu();
   });
@@ -1473,9 +1453,7 @@ describe('useContextMenu with closeOnTargetPress', () => {
     renderWithRoot(<Grid onPress={onPress} />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('Row2'));
-    });
+    await userEvent.click(screen.getByTestId('Row2'));
 
     await expectNoMenu();
     expect(onPress).toHaveBeenCalledTimes(1);
@@ -1486,9 +1464,7 @@ describe('useContextMenu with closeOnTargetPress', () => {
     renderWithRoot(<Grid />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('Text1'));
-    });
+    await userEvent.click(screen.getByTestId('Text1'));
 
     await expectNoMenu();
   });
@@ -1499,9 +1475,7 @@ describe('useContextMenu with closeOnTargetPress', () => {
     renderWithRoot(<Grid onAction={onAction} />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    await act(async () => {
-      await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
-    });
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
 
     expect(onAction).toHaveBeenCalledWith('edit');
     await expectOpen();
@@ -1511,9 +1485,7 @@ describe('useContextMenu with closeOnTargetPress', () => {
     renderWithRoot(<Grid />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('More2'));
-    });
+    await userEvent.click(screen.getByTestId('More2'));
 
     await expectOpen();
   });
@@ -1522,9 +1494,7 @@ describe('useContextMenu with closeOnTargetPress', () => {
     renderWithRoot(<Grid />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('Nested'));
-    });
+    await userEvent.click(screen.getByTestId('Nested'));
 
     // A trigger that opens nothing keeps the menu, as `MenuTrigger` decides.
     await expectOpen();
@@ -1534,14 +1504,10 @@ describe('useContextMenu with closeOnTargetPress', () => {
     renderWithRoot(<Grid isMoreKept={false} />);
 
     // Closed when the press began: the press that opens it keeps it.
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('More1'));
-    });
+    await userEvent.click(screen.getByTestId('More1'));
     await expectOpen();
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('More2'));
-    });
+    await userEvent.click(screen.getByTestId('More2'));
 
     await expectNoMenu();
   });
@@ -1550,14 +1516,10 @@ describe('useContextMenu with closeOnTargetPress', () => {
     renderWithRoot(<Grid />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('Toggle'));
-    });
+    await userEvent.click(screen.getByTestId('Toggle'));
     await expectNoMenu();
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('Toggle'));
-    });
+    await userEvent.click(screen.getByTestId('Toggle'));
     await expectOpen();
   });
 

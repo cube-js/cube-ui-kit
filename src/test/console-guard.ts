@@ -6,11 +6,11 @@
  * triggers a warning on purpose stubs it and asserts it: see "Console Output"
  * in `docs/rules/tests.md`.
  *
- * It is the first setup file of the jsdom, browser and package projects, so
- * their setups install their filters on top of it and what they drop never
- * gets here. It runs in Chromium too, so it formats messages itself rather
- * than with `node:util`. `pnpm probe` leaves it out: a probe shows what a
- * snippet warns about instead of failing on it.
+ * It loads first in the jsdom, browser and package projects, so their setups
+ * install their filters on top of it and what they drop never gets here. It
+ * runs in Chromium too, so it formats messages itself rather than with
+ * `node:util`. `pnpm probe` and `pnpm probe:browser` leave it out: a probe
+ * shows what a snippet warns about instead of failing on it.
  */
 const printed: string[] = [];
 
