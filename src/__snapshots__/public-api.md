@@ -292,6 +292,8 @@ type       CubeSuffixProps
 type       CubeSwitchProps
 type       CubeTableAlign
 type       CubeTableCellContext
+type       CubeTableCellMenuContext
+type       CubeTableCellRange
 type       CubeTableColumn
 type       CubeTableColumnHeader
 type       CubeTableHeaderContext

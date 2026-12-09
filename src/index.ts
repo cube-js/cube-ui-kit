@@ -273,6 +273,8 @@ export type { CubeColumnMenuSortKey } from './components/TableBase/column-menu';
 export type {
   CubeTableAlign,
   CubeTableCellContext,
+  CubeTableCellMenuContext,
+  CubeTableCellRange,
   CubeTableColumn,
   CubeTableColumnHeader,
   CubeTableHeaderContext,

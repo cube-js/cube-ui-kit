@@ -68,6 +68,7 @@ import { TableRow, TableRowDropIndicator } from './TableRow';
 import { TableRowLink } from './TableRowLink';
 import { TreeGridTable } from './TreeGridTable';
 import { selectionRowKey } from './types';
+import { useCellNavigation } from './use-cell-navigation';
 import { toTsv } from './use-cell-selection';
 import { useColumnMenu } from './use-column-menu';
 import { getDraggableColumnKeys, isColumnDraggable } from './use-column-order';
@@ -102,6 +103,7 @@ import type { TableTreeNode } from './table-tree';
 import type {
   CubeResolvedColumn,
   CubeTableCellContext,
+  CubeTableCellMenuContext,
   CubeTableColumnGroupHeader,
   CubeTableColumnLayout,
   CubeTableLayoutProps,
@@ -158,9 +160,29 @@ function scrollerTabStop(
   hasRowNavigation: boolean,
   restingRow: FlatRowFocus | null,
   tabStopRow: FlatRowFocus | null,
+  // Keyboard cell navigation, which parks focus on the scroller.
+  hasCellNavigation: boolean,
+  // The active cell is off screen: the scroller stands in for it.
+  isCellTabStop: boolean,
 ) {
+  if (isCellTabStop) return 0;
   if (hasRowNavigation && restingRow && !tabStopRow) return 0;
-  return hasCellSelection || hasRowNavigation ? -1 : undefined;
+  return hasCellSelection || hasCellNavigation || hasRowNavigation
+    ? -1
+    : undefined;
+}
+
+/**
+ * Row selection with several rows, or a range of cells: either way a user can
+ * hold more than one selected thing at once.
+ */
+function isGridMultiselectable(
+  rowSelectionMode: string | undefined,
+  cellSelectionMode: string | undefined,
+) {
+  return rowSelectionMode === 'multiple' || cellSelectionMode === 'range'
+    ? true
+    : undefined;
 }
 
 /** Correct native table/header geometry only when completing row focus. */
@@ -306,6 +328,9 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
    * and the block of figures is the thing the user wants out of it.
    */
   cellSelection?: ReturnType<typeof useCellSelection<T>> | null;
+  /** A body cell's menu items, or `null` for none. `DataTable` only. */
+  cellMenu?: (ctx: CubeTableCellMenuContext<T>) => ReactNode | null;
+  onCellMenuAction?: (action: string, ctx: CubeTableCellMenuContext<T>) => void;
   /** 1-based number of the first row, so paging keeps the count continuous. */
   rowNumberOffset?: number;
   /**
@@ -710,6 +735,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     pinnedTopRows,
     pinnedBottomRows,
     cellSelection,
+    cellMenu,
+    onCellMenuAction,
     rowNumberOffset = 0,
     rowIndexOffset = 0,
     totalRowCount,
@@ -977,6 +1004,26 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
   // The cell a touch went down on, selected on its click unless it scrolls.
   const tapCellRef = useRef<{ rowKey: Key; columnKey: string } | null>(null);
+  // The cell a click went down on while it was already the selection.
+  const pressedCellRef = useRef<{ rowKey: Key; columnKey: string } | null>(
+    null,
+  );
+
+  /** Whether the cell is the whole selection: one selected cell, this one. */
+  function isSoleSelectedCell(rowKey: Key, columnKey: string) {
+    return cellSelection?.cellCount === 1 && isCellSelected(rowKey, columnKey);
+  }
+
+  /**
+   * Focus after a press. The range's keyboard affordances (the arrows, Escape
+   * to clear, ⌘/Ctrl+C to copy) are handled on the scroller, so focus has to
+   * land inside it: on the pressed cell when it is in the keyboard order, on
+   * the scroller itself otherwise.
+   */
+  function focusPressedCell(cell: HTMLElement) {
+    if (cellNav.isEnabled) cell.focus({ preventScroll: true });
+    else scrollerRef.current?.focus({ preventScroll: true });
+  }
 
   /**
    * Press and drag for the range.
@@ -991,16 +1038,24 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   function cellSelectionProps(
     rowKey: Key,
     columnKey: string,
+    // `canSelectCell`, asked once by the renderer for this and `aria-selected`.
+    isSelectable: boolean,
     pinnedEdge?: 'top' | 'bottom',
+    // Opens the cell's menu on a click; returns whether it opened.
+    onSelectedCellClick?: (event: ReactMouseEvent<HTMLElement>) => boolean,
   ) {
     // A vetoed cell gets no handlers at all, so it is inert rather than merely
     // unpainted: pressing it neither starts a range nor disturbs the standing
     // one, which is how ag-grid treats a press on its row-number column.
-    if (!cellSelection?.canSelectCell(rowKey, columnKey)) return undefined;
+    if (!cellSelection || !isSelectable) return undefined;
+
+    const isThisCell = (cell: { rowKey: Key; columnKey: string } | null) =>
+      cell?.rowKey === rowKey && cell.columnKey === columnKey;
 
     return {
       onPointerDown: (event: ReactPointerEvent<HTMLTableCellElement>) => {
         tapCellRef.current = null;
+        pressedCellRef.current = null;
         // A secondary click keeps whatever is selected, so a context menu can
         // act on the range the user has already built: a right-click, and
         // Ctrl+click on a Mac.
@@ -1014,6 +1069,18 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           return;
         }
 
+        // A plain click on the cell that is already the selection opens its
+        // menu once the click lands.
+        if (
+          !event.shiftKey &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.altKey &&
+          isSoleSelectedCell(rowKey, columnKey)
+        ) {
+          pressedCellRef.current = { rowKey, columnKey };
+        }
+
         if (event.shiftKey) {
           // Otherwise the browser paints a text selection from the anchor to
           // here, on top of the cell range.
@@ -1023,30 +1090,44 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           cellSelection.select(rowKey, columnKey);
         }
 
-        // The range's keyboard affordances — Escape to clear, ⌘/Ctrl+C to copy
-        // — are handled on the scroller, and a `<td>` takes no focus of its
-        // own, so a press would otherwise leave focus on `<body>` and neither
-        // would ever fire.
-        scrollerRef.current?.focus({ preventScroll: true });
+        focusPressedCell(event.currentTarget);
 
         cellSelection.isDraggingRef.current = true;
         setIsRangeDragging(true);
       },
       onPointerCancel: () => {
         tapCellRef.current = null;
+        pressedCellRef.current = null;
       },
       onClick: (event: ReactMouseEvent<HTMLTableCellElement>) => {
         const tap = tapCellRef.current;
+        const pressed = pressedCellRef.current;
 
         tapCellRef.current = null;
-        if (tap?.rowKey !== rowKey || tap.columnKey !== columnKey) return;
+        pressedCellRef.current = null;
+        if (isThisCell(pressed)) {
+          onSelectedCellClick?.(event);
+
+          return;
+        }
+        if (!isThisCell(tap)) return;
+
+        // A tap on the cell that is already the selection opens its menu, as
+        // a click does.
+        if (
+          !event.shiftKey &&
+          isSoleSelectedCell(rowKey, columnKey) &&
+          onSelectedCellClick?.(event)
+        ) {
+          return;
+        }
 
         // Shift with a hardware keyboard grows the range, as on a click.
         if (event.shiftKey) cellSelection.extendTo(rowKey, columnKey);
         else cellSelection.select(rowKey, columnKey);
-        scrollerRef.current?.focus({ preventScroll: true });
+        focusPressedCell(event.currentTarget);
       },
-      onPointerEnter: () => {
+      onPointerEnter: (event: ReactPointerEvent<HTMLTableCellElement>) => {
         if (!cellSelection.isDraggingRef.current) return;
 
         // Reachable by press and by shift-click, but never by dragging THROUGH.
@@ -1056,6 +1137,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         if (pinnedEdge) return;
 
         cellSelection.extendTo(rowKey, columnKey);
+        // Focus follows the range's far corner, as on a shift-click, so
+        // `Shift` and an arrow grow the range from there.
+        if (cellSelection.mode === 'range') {
+          focusPressedCell(event.currentTarget);
+        }
       },
     };
   }
@@ -1456,6 +1542,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     );
 
     const isDraggable = isColumnDraggable(column, isColumnReorderable);
+    const navProps = cellNav.cellProps(null, column.key);
 
     return (
       <TableHeaderCell
@@ -1483,18 +1570,23 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           role: 'columnheader',
           scope: 'col',
           rowSpan: rowSpan > 1 ? rowSpan : undefined,
-          // A sortable header is a control, so it takes a tab stop — and so does
-          // one carrying a menu (Shift+F10 needs somewhere to land) or one that
-          // can be moved with Alt+Arrow. Row/cell keyboard navigation lands in a
-          // follow-up and will move this to the grid's roving-tabindex model.
-          tabIndex: isSortable || hasMenu || isDraggable ? 0 : -1,
+          // With cell navigation the header row joins the grid's one roving
+          // tab stop. Without it, a sortable header is a control, so it takes
+          // a tab stop — and so does one carrying a menu (Shift+F10 needs
+          // somewhere to land) or one that can be moved with Alt+Arrow.
+          tabIndex:
+            navProps?.tabIndex ??
+            (isSortable || hasMenu || isDraggable ? 0 : -1),
           'aria-colindex': column.ariaColIndex,
           'aria-sort': activeSort ? ARIA_SORT[activeSort.direction] : undefined,
           'aria-haspopup': hasMenu ? 'menu' : undefined,
           // A native header cell: TableElement styles it through sub-element
           // selectors, so its measured pin offset has no Tasty element to carry it.
           style: pinStyle(column),
-          ...columnHeaderHandlers(column, sortState, hasMenu, isDraggable),
+          ...mergeProps(
+            columnHeaderHandlers(column, sortState, hasMenu, isDraggable),
+            navProps ? { onFocus: navProps.onFocus } : undefined,
+          ),
         }}
       >
         {content}
@@ -1504,6 +1596,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             label={t('itemTable.resizeColumn', 'Resize column')}
             onResize={onColumnResize!}
             onResizeEnd={onColumnResizeEnd!}
+            // Under cell navigation, Tab reaches the handle from its own active
+            // header cell only, so the grid stays one stop in the Tab order.
+            tabIndex={navProps && navProps.tabIndex !== 0 ? -1 : 0}
           />
         ) : null}
       </TableHeaderCell>
@@ -1674,6 +1769,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         : column.cellStyles,
     );
     const extraCellProps = column.cellProps?.(ctx);
+    // Asked once: with `isCellSelectable`, each answer looks the row up.
+    const isSelectable = !!cellSelection?.canSelectCell(rangeKey, column.key);
 
     const CellTag = column.isRowHeader ? 'th' : 'td';
 
@@ -1706,6 +1803,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         data-cell-selected={
           isCellSelected(rangeKey, column.key) ? '' : undefined
         }
+        // Spoken as well as painted. Only a cell a range can reach says
+        // whether it is selected, so none does with cell selection off.
+        aria-selected={
+          isSelectable ? isCellSelected(rangeKey, column.key) : undefined
+        }
         {...(column.isRowHeader
           ? { scope: 'row' as const }
           : { role: 'gridcell' as const })}
@@ -1716,7 +1818,29 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         style={pinStyle(column)}
         // Chained, so a cell's own handlers don't replace the selection's.
         {...mergeProps(
-          cellSelectionProps(rangeKey, column.key, pinnedEdge),
+          cellSelectionProps(
+            rangeKey,
+            column.key,
+            isSelectable,
+            pinnedEdge,
+            cellMenu
+              ? (event) => openCellMenuFromPointer(event, ctx, rangeKey)
+              : undefined,
+          ),
+          cellNav.cellProps(rangeKey, column.key),
+          cellMenu
+            ? {
+                // A touch long press, through `bindTouchContextMenu`. Every
+                // cell is marked, where a row is only when its menu has items:
+                // resolving `cellMenu` per mounted cell on every render would
+                // cost rows × columns calls.
+                [CONTEXT_MENU_TARGET_ATTRIBUTE]: '',
+                onContextMenu: (event: ReactMouseEvent<HTMLElement>) =>
+                  openCellMenuFromPointer(event, ctx, rangeKey),
+                onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) =>
+                  openCellMenuFromKey(event, ctx, rangeKey),
+              }
+            : undefined,
           extraCellProps,
         )}
         // Joined rather than replaced, so a `className` from `cellProps` does
@@ -2034,6 +2158,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   // Without rows and without an indicator there is nothing to say yet —
   // rendering the empty state would flash "No items" before the first response.
   const showBlank = isLoading && !hasRows && loadingIndicator === 'none';
+  // The error, the skeleton or the blank stands in for the rows. One condition
+  // for the renderer and keyboard navigation, so the two cannot disagree.
+  const isBodyReplaced = error != null || showSkeleton || showBlank;
 
   const shouldVirtualize =
     !isAutoHeight &&
@@ -2094,6 +2221,28 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     overscan,
   });
   const virtualItems = shouldVirtualize ? virtualizer.getVirtualItems() : [];
+
+  // Keyboard cell navigation: the grid pattern's roving tab stop, for a flat
+  // table with cell selection on or a cell menu. Tree rows keep React Aria's
+  // row focus.
+  const cellNav = useCellNavigation<T>({
+    cellSelection,
+    hasCellMenu: cellMenu != null,
+    isTree: tree != null,
+    layout,
+    hasHeader: !isHeaderHidden,
+    isHeaderSticky,
+    pinnedTopCount,
+    pinnedBottomCount,
+    isBodyReplaced,
+    virtualizer,
+    virtualItems,
+    isVirtualized: shouldVirtualize,
+    recordIndices: bodyItems?.recordIndices,
+    columnSegments: bodyColumns,
+    scrollerRef,
+    bodyRef: localBodyRef,
+  });
 
   // Key identity no longer resets estimates on every render. Size changes do.
   useLayoutEffect(() => {
@@ -2206,6 +2355,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     index: number;
     target: HTMLElement | null;
     isContextMenu: boolean;
+    // A cell's menu: focus goes back to the cell, never to a row.
+    isCell?: boolean;
   } | null>(null);
 
   // A disabled row is focusable, as WAI-ARIA keeps a disabled row reachable;
@@ -2513,8 +2664,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       return;
 
     // A scroll may have closed the menu: keep the table where it was scrolled.
-    if (origin.target?.isConnected)
-      origin.target.focus({ preventScroll: true });
+    // A cell's own focus handler would scroll it back into view, so a cell
+    // goes back through the navigation hook.
+    if (origin.target?.isConnected) {
+      if (origin.isCell) cellNav.refocus(origin.target);
+      else origin.target.focus({ preventScroll: true });
+    } else if (origin.isCell) cellNav.restore();
     else {
       const currentIndex = rowIndexForKey(origin.key);
       const index =
@@ -2637,6 +2792,142 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       );
     },
   );
+
+  /* ── cell menu ───────────────────────────────────────────────────────────
+   * Shares the `contextMenu` instance as well, and opens by the table menu
+   * rules: a click on the sole selected cell, a secondary click, a touch long
+   * press, and Shift+F10 or the Menu key on the focused cell. A pointer opening
+   * opens at the pointer, a keyboard opening at the cell.
+   * ──────────────────────────────────────────────────────────────────────── */
+
+  // The context-menu hook retains its action handler while open. Resolve
+  // through the current committed callback.
+  const notifyCellMenuAction = useEvent(
+    (action: Key, ctx: CubeTableCellMenuContext<T>) => {
+      onCellMenuAction?.(normalizeMenuAction(action), ctx);
+    },
+  );
+
+  /**
+   * Opens a cell's menu, or returns `false` and leaves the event alone: the
+   * cell has no items, or the gesture belongs to the browser (a link, a field,
+   * selected text). `prepare` runs only once the menu is certain to open.
+   */
+  function openCellMenu(
+    ctx: CubeTableCellMenuContext<T>,
+    event: ReactMouseEvent<HTMLElement> | ReactKeyboardEvent,
+    cell: HTMLElement,
+    prepare?: () => void,
+  ) {
+    const items = cellMenu?.(ctx);
+
+    if (isMenuEmpty(items)) return false;
+
+    const isPointer = 'clientX' in event.nativeEvent;
+
+    if (
+      event.type === 'contextmenu' &&
+      isBrowserRowMenu(event as ReactMouseEvent)
+    ) {
+      return false;
+    }
+
+    // A menu key's own `contextmenu` must open nothing over this menu.
+    if (isPointer) event.preventDefault();
+    else takeMenuKey(event);
+    prepare?.();
+    menuOrigin.current = {
+      key: ctx.rowKey,
+      index: -1,
+      isContextMenu: true,
+      isCell: true,
+      target: cellNav.isEnabled
+        ? cell
+        : document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null,
+    };
+    contextMenu.open(
+      {
+        children: items,
+        onAction: (action: Key) => {
+          notifyCellMenuAction(action, ctx);
+          contextMenu.close();
+        },
+      },
+      { shouldRestoreFocus: false },
+      isPointer ? (event.nativeEvent as MouseEvent) : cell,
+    );
+
+    return true;
+  }
+
+  /**
+   * The range a cell's menu acts on: the selection, when the cell is one of
+   * several selected cells. A lone selected cell is just the cell.
+   */
+  function menuRange(rangeKey: Key, columnKey: string) {
+    return cellSelection?.hasRange && isCellSelected(rangeKey, columnKey)
+      ? (cellSelection.range ?? undefined)
+      : undefined;
+  }
+
+  /**
+   * Shift+F10 or the Menu key, on the cell itself so the menu gets the
+   * renderer's own context. Only the logical active cell opens: the cell a
+   * pending move has left can still hold focus, and must not act.
+   */
+  function openCellMenuFromKey(
+    event: ReactKeyboardEvent<HTMLElement>,
+    cellCtx: CubeTableCellContext<T>,
+    rangeKey: Key,
+  ) {
+    const active = cellNav.activeCell;
+
+    if (!isMenuKey(event) || event.defaultPrevented) return;
+    if (event.target !== event.currentTarget) return;
+    if (active?.rowKey !== rangeKey || active.columnKey !== cellCtx.columnKey)
+      return;
+
+    const range = menuRange(rangeKey, cellCtx.columnKey);
+
+    if (openCellMenu({ ...cellCtx, range }, event, event.currentTarget)) {
+      event.stopPropagation();
+    }
+  }
+
+  /** A secondary click, a long press, or a click on the sole selected cell. */
+  function openCellMenuFromPointer(
+    event: ReactMouseEvent<HTMLElement>,
+    cellCtx: CubeTableCellContext<T>,
+    rangeKey: Key,
+  ) {
+    const cell = event.currentTarget;
+    const { columnKey } = cellCtx;
+    const isContextMenu = event.type === 'contextmenu';
+
+    // A click on a control the cell renders belongs to that control.
+    if (
+      !isContextMenu &&
+      event.target instanceof Element &&
+      isCellControl(event.target, cell)
+    ) {
+      return false;
+    }
+
+    // A secondary click inside the range keeps it, so the menu can act on it;
+    // outside, it selects the cell it landed on, as a spreadsheet does.
+    const willSelect =
+      isContextMenu &&
+      !isCellSelected(rangeKey, columnKey) &&
+      !!cellSelection?.canSelectCell(rangeKey, columnKey);
+    const range = menuRange(rangeKey, columnKey);
+
+    return openCellMenu({ ...cellCtx, range }, event, cell, () => {
+      if (willSelect) cellSelection!.select(rangeKey, columnKey);
+      if (cellNav.isEnabled) cell.focus({ preventScroll: true });
+    });
+  }
 
   /* ── column menu ─────────────────────────────────────────────────────────
    * Shares the `contextMenu` instance above. A header right-click is the same
@@ -2875,8 +3166,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     'aria-rowcount':
       headerRowCount + pinnedTopCount + bodyRowCount + pinnedBottomCount,
     'aria-colcount': columnCount,
-    'aria-multiselectable':
-      selection?.selectionMode === 'multiple' ? true : undefined,
+    'aria-multiselectable': isGridMultiselectable(
+      selection?.selectionMode,
+      cellSelection?.mode,
+    ),
   } as const;
 
   const tableStyle =
@@ -2888,9 +3181,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * precedence.
    */
   function renderBodyContent(): ReactNode {
-    if (error != null) return renderStateRow(error);
-    if (showSkeleton) return renderSkeletonRows();
-    if (showBlank) return null;
+    if (isBodyReplaced) {
+      if (error != null) return renderStateRow(error);
+
+      return showSkeleton ? renderSkeletonRows() : null;
+    }
     if (!hasRows) {
       return renderStateRow(isFiltered ? noResultsLabel : emptyLabel);
     }
@@ -3038,14 +3333,19 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       <div
         data-element="Scroller"
         ref={handleScrollerRef}
-        // Focusable only programmatically: a cell press moves focus here so the
-        // range's shortcuts land, but the grid stays a single tab stop.
+        // Focusable programmatically, so the range's shortcuts land and focus
+        // can park here when a window unmounts the focused cell or row. Under
+        // cell navigation it is also the tab stop while it stands in for an
+        // unmounted active cell, and `FocusRing` draws its ring.
         tabIndex={scrollerTabStop(
           cellSelection?.isEnabled,
           hasFlatRowNavigation,
           restingRow,
           tabStopRow,
+          cellNav.isEnabled,
+          cellNav.isScrollerTabStop,
         )}
+        {...cellNav.scrollerProps}
         onFocusCapture={(event) => {
           if (!hasFlatRowNavigation) return;
           const found = rowFromEvent(event.target);
@@ -3102,6 +3402,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             return;
           }
           if (handleFlatRowNavigation(event, found)) return;
+          if (cellNav.handleKeyDown(event)) return;
           // Shift+F10 and the Menu key are the standard way to reach a context
           // menu from the keyboard, and the only way when there is no `⋮`
           // trigger.
@@ -3216,6 +3517,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           </table>
         )}
       </div>
+      {/* The ring of focus parked on the scroller, drawn over it. */}
+      {cellNav.isEnabled ? (
+        <div data-element="FocusRing" aria-hidden="true" />
+      ) : null}
       {/*
         A refresh is shown by sweeping the table itself, not by parking a
         spinner over it — the rows stay readable, which is the whole point of

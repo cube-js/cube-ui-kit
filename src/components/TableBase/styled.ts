@@ -116,6 +116,15 @@ const CELL_STYLES: Styles = {
     '@own(cell-selected) & @own(pin-edge) & @own(pin=end)':
       'inset 0 0 0 $ring-width #purple, inset 1bw 0 0 0 #border',
   },
+  // The keyboard's active cell, body or header: an outline pulled inside the
+  // cell, so it lands on the cell's own edges as the shadows do and survives
+  // forced colors, which drop every shadow. Twice the selection ring, so it
+  // still reads inside a selected range.
+  outline: {
+    '': 'none',
+    '@own(:focus-visible)': '(2 * $ring-width) #focus',
+  },
+  outlineOffset: '(-2 * $ring-width)',
   // The frame's rounded corner, mirrored onto the cell that meets it. Without
   // it a selected cell there has its ring sliced off at 45°, since the root
   // clips with a radius. One border-width smaller than the frame's, because the
@@ -216,16 +225,17 @@ export const TableElement = tasty({
       /**
        * No focus ring of its own.
        *
-       * The scroller takes `tabIndex={-1}` so a cell press can move focus here
-       * and the range's shortcuts (Escape, ⌘/Ctrl+C) have somewhere to land. It
-       * is a mechanism, not a control the user aimed at — but the browser does
-       * not know that, and drew its default `outline: auto` around the whole
-       * scrollport. Three edges are clipped by the frame's `overflow: hidden`,
-       * so what actually shipped was a stray line across the bottom of the
-       * table, right above the footer.
+       * The scroller takes `tabIndex={-1}` so the range's shortcuts (Escape,
+       * ⌘/Ctrl+C) have somewhere to land and focus can park here when a window
+       * unmounts the focused cell or row. It is a mechanism, not a control the
+       * user aimed at — but the browser does not know that, and drew its
+       * default `outline: auto` around the whole scrollport. Three edges are
+       * clipped by the frame's `overflow: hidden`, so what actually shipped was
+       * a stray line across the bottom of the table, right above the footer.
        *
-       * Nothing is lost by removing it: focus only ever arrives here alongside a
-       * selected cell, and that cell draws its own ring.
+       * Under keyboard cell navigation, focus parked here is the grid's only
+       * focus, so it does get a ring, on `FocusRing`: an outline here would
+       * paint under the sticky header and the pinned cells.
        *
        * `'none'`, not `false` — tasty reads `false` as "no ring of the kit's
        * own" and emits no declaration at all, which leaves the browser's default
@@ -992,6 +1002,40 @@ export const TableElement = tasty({
       // one thing this behaviour exists to preserve.
       zIndex: 3,
       pointerEvents: 'none',
+    },
+
+    /**
+     * The scroller's focus ring under keyboard cell navigation, while focus
+     * is parked on it (a window unmounted the active cell). A layer over the
+     * scroller, as `Overlay` is, so it neither scrolls nor paints under the
+     * sticky header and the pinned cells, which an outline on the scroller
+     * did. An outline, not a shadow, so forced colors keep it.
+     */
+    FocusRing: {
+      $: '>',
+      // Both lines: an absolute box's `auto` end line is the frame's padding
+      // edge, which would take the ring around the footer.
+      gridRow: '2 / 3',
+      position: 'absolute',
+      inset: 0,
+      // Above the sticky header, the pinned cells and the foot (2); an
+      // overlay, later in tree order, stays above it.
+      zIndex: 3,
+      pointerEvents: 'none',
+      // The frame's rounded corners, which the root clips to, as on the
+      // corner cells: all four, or the top two when the footer sits below.
+      radius: {
+        '': 0,
+        'shape=card': '(1cr - 1bw)',
+        'shape=card & has-footer': '(1cr - 1bw) top',
+      },
+      outline: {
+        '': 'none',
+        // The element inside `:is()`: jsdom 26 (nwsapi), which consumers
+        // still run, never matches a lone `:has(> [a])`.
+        ':has(> :is(Scroller:focus-visible))': '(2 * $ring-width) #focus',
+      },
+      outlineOffset: '(-2 * $ring-width)',
     },
 
     Foot: {
