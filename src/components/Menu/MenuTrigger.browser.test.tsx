@@ -152,3 +152,66 @@ describe('MenuTrigger focus hand-off', () => {
     expect(screen.getByTestId('Trigger')).not.toHaveFocus();
   });
 });
+
+/**
+ * A menu that takes its height cap from the overlay it opens in, with
+ * `max-height: inherit`: a tray menu does by default, and a consumer's menu
+ * may in a popover. Nothing between the overlay and the menu may break that
+ * inheritance.
+ */
+describe('MenuTrigger keeps an inheriting menu within its overlay', () => {
+  const ITEMS = Array.from({ length: 60 }, (_, index) => `Item ${index + 1}`);
+
+  function renderLongMenu({
+    mobileType,
+    height,
+  }: {
+    mobileType?: 'popover' | 'tray';
+    height?: string;
+  }) {
+    renderWithRoot(
+      <MenuTrigger mobileType={mobileType}>
+        <Button qa="Trigger">Open</Button>
+        <Menu qa="LongMenu" aria-label="Long menu" height={height}>
+          {ITEMS.map((label) => (
+            <Menu.Item key={label}>{label}</Menu.Item>
+          ))}
+        </Menu>
+      </MenuTrigger>,
+    );
+  }
+
+  async function openedMenu() {
+    await userEvent.click(screen.getByTestId('Trigger'));
+
+    const menu = await screen.findByTestId('LongMenu');
+
+    await waitFor(() => expect(document.getAnimations()).toHaveLength(0));
+
+    return menu;
+  }
+
+  it('caps a popover menu that inherits the popover’s max-height', async () => {
+    renderLongMenu({ height: 'initial max-content inherit' });
+
+    const menu = await openedMenu();
+
+    expect(getComputedStyle(menu).maxHeight).not.toBe('none');
+    expect(menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
+  });
+
+  it('caps a tray menu, which inherits the tray’s max-height', async () => {
+    renderLongMenu({ mobileType: 'tray' });
+
+    const menu = await openedMenu();
+
+    // A tray only on a narrow screen: as a popover, the menu caps itself.
+    expect(screen.getByTestId('Tray')).toContainElement(menu);
+    expect(getComputedStyle(menu).maxHeight).not.toBe('none');
+    expect(menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
+  });
+});
