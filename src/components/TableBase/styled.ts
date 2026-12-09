@@ -794,8 +794,19 @@ export const TableElement = tasty({
     Row: {
       $: '> Scroller > Table > Body >',
       // Match Item's background focus treatment; a native table-row outline
-      // ignores the cell/card geometry and paints over neighbouring rows.
+      // ignores the cell/card geometry and paints over neighbouring rows. The
+      // ring is `RowFocusRing`, drawn inside the row.
       outline: 'none',
+      // `RowFocusRing`'s width: a keyboard-focused row draws the active
+      // cell's ring, so focus reads the same on a row as on a cell, and
+      // survives forced colors, which drop the focus fill. A width rather
+      // than a color, because forced colors paint a transparent outline, and
+      // a token, because a state map inside a pseudo-element block does not
+      // compile.
+      '$row-ring-width': {
+        '': '0px',
+        '@own(:focus-visible)': '(2 * $ring-width)',
+      },
       // `position: relative` (below) is also the containing block for
       // `RowLink`, which stretches over the whole row from inside the
       // row-header cell, and for the drop indicator.
@@ -879,6 +890,26 @@ export const TableElement = tasty({
         '': 'none',
         '@own(:hover)': 'underline',
       },
+    },
+    /**
+     * A focused row's ring: the active cell's outline, pulled inside the row.
+     *
+     * A layer over the row rather than an outline on the `<tr>`, which draws
+     * outside the row, over its neighbours, and under the pinned cells. The
+     * row is its containing block, as it is for `RowLink`. An outline, not a
+     * shadow, so forced colors keep it. Its width is the row's
+     * `$row-ring-width`, 0 at rest.
+     */
+    RowFocusRing: {
+      $: '> Scroller > Table > Body > Row::after',
+      content: '""',
+      position: 'absolute',
+      inset: 0,
+      // Above the pinned cells (2), so the ring crosses them.
+      zIndex: 3,
+      pointerEvents: 'none',
+      outline: '$row-ring-width #focus',
+      outlineOffset: '(-1 * $row-ring-width)',
     },
     Cell: mergeStyles(CELL_STYLES, {
       $: '> Scroller > Table > Body > Row >',

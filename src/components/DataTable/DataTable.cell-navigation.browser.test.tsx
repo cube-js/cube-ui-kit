@@ -686,6 +686,69 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
     expect(cell('big', 'name')).toHaveFocus();
   });
 
+  it('rings a focused row as it does a cell, over its pinned cells and in forced colors', async () => {
+    const ringWidth = (element: HTMLElement) =>
+      getComputedStyle(element, '::after').outlineWidth;
+
+    renderWithRoot(<TreeTable />);
+    await vi.waitFor(() => expect(row('big')).toBeInTheDocument());
+
+    await enterTable();
+    const focused = row('big')!;
+
+    expect(focused).toHaveFocus();
+    expect(focused.matches(':focus-visible')).toBe(true);
+
+    // Read from the screen, 1px inside the row: its top edge over a
+    // scrolling cell, and its start edge over the pinned cell, which would
+    // paint over an outline on the `<tr>` itself.
+    const sc = scroller();
+    const view = sc.getBoundingClientRect();
+    const bounds = focused.getBoundingClientRect();
+    const top = bounds.top - view.top;
+    const pixel = await screenshotPixels(sc);
+    const focus = rgbOf(getComputedStyle(sc).getPropertyValue('--focus-color'));
+
+    expect(
+      document
+        .elementFromPoint(bounds.left + 1, bounds.top + bounds.height / 2)
+        ?.closest('[data-pin="start"]'),
+    ).not.toBeNull();
+    expect(colorDistance(pixel(view.width / 2, top + 1), focus)).toBeLessThan(
+      16,
+    );
+    expect(
+      colorDistance(
+        pixel(bounds.left - view.left + 1, top + bounds.height / 2),
+        focus,
+      ),
+    ).toBeLessThan(16);
+
+    // A cell takes the ring over; the row's goes.
+    await key('{ArrowRight}');
+    expect(cell('big', 'name')).toHaveFocus();
+    expect(ringWidth(focused)).toBe('0px');
+
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'active' }],
+    });
+
+    try {
+      expect(matchMedia('(forced-colors: active)').matches).toBe(true);
+      // Forced colors paint a transparent outline, so a resting row must
+      // draw none at all.
+      expect(ringWidth(focused)).toBe('0px');
+
+      // They also drop the focus fill, which leaves the ring to mark the row.
+      await key('{ArrowLeft}');
+      expect(focused).toHaveFocus();
+      expect(getComputedStyle(focused, '::after').outlineStyle).toBe('solid');
+      expect(ringWidth(focused)).not.toBe('0px');
+    } finally {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  });
+
   it('reaches unmounted rows and columns from a cell, and hands back to the row', async () => {
     renderWithRoot(<TreeTable />);
     await vi.waitFor(() => expect(row('big')).toBeInTheDocument());
