@@ -220,8 +220,12 @@ describe('DataTable merged cells', () => {
 
     expect(spoken).toContain('row, EMEA France 3, row index 2');
     expect(spoken).toContain('row, EMEA Germany 5, row index 3');
+    // Range cell selection marks every cell `aria-selected`, so each one is
+    // read with its selection state after its value.
     expect(
-      spoken.filter((phrase) => phrase === 'gridcell, EMEA, column index 1'),
+      spoken.filter(
+        (phrase) => phrase === 'gridcell, EMEA, column index 1, not selected',
+      ),
     ).toHaveLength(2);
   });
 });
