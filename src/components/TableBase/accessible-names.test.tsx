@@ -265,6 +265,26 @@ describe('tree cell names', () => {
     expect(france()).toHaveAttribute('aria-labelledby', before);
   });
 
+  it('leaves a cell whose value renders empty unnamed, as any empty cell is', () => {
+    renderWithRoot(
+      <DataTable
+        {...treeProps}
+        columns={[
+          {
+            ...COLUMNS[0],
+            render: (value, row) => (row.id === 'emea' ? null : String(value)),
+          },
+          COLUMNS[1],
+        ]}
+      />,
+    );
+
+    const toggle = screen.getByRole('button', { name: 'Collapse EMEA' });
+
+    // Not the toggle's name in its place.
+    expect(toggle.closest('[role="gridcell"]')).toHaveAccessibleName('');
+  });
+
   it('keeps the label list whole for a row key with a space in it', () => {
     renderWithRoot(
       <DataTable
