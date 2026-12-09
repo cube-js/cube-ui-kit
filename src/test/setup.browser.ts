@@ -1,9 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 import './tasty-vitest';
+import './event-wrapper';
 
-import { act, configure } from '@testing-library/react';
+import { configure } from '@testing-library/react';
 
 import { getI18n } from '../i18n';
+
+import { teardown } from './teardown';
 
 /**
  * Setup for the browser project.
@@ -16,9 +19,8 @@ import { getI18n } from '../i18n';
  * - **No `@tanstack/react-virtual` mock.** The jsdom mock hands back a fixed
  *   40px-per-row window; here the virtualizer measures real rows, which is the
  *   only way variable-height rows can be exercised at all.
- * - **No `console.error` suppression.** Those filters exist for act() warnings
- *   that jsdom provokes; swallowing errors in a real browser would hide the
- *   very failures this project is here to catch.
+ * - **No console filters.** `console-guard.ts` runs first, as in jsdom, so
+ *   any warning or error a test prints fails it.
  */
 beforeEach(() => {
   const i18n = getI18n();
@@ -28,48 +30,30 @@ beforeEach(() => {
   }
 });
 
+configure({ testIdAttribute: 'data-qa', asyncUtilTimeout: 15000 });
+
 /**
- * Whether the browser is dispatching a `blur` right now.
+ * The act environment is off outside `act()`.
  *
- * `@testing-library/user-event` answers a blur with a `change` event of its own
- * when the field's value changed since it was focused, and sends it, like every
- * event it dispatches, through Testing Library's `eventWrapper`, which wraps it
- * in React's `act`. A real browser blurs a field on its own, too: a closing
- * dialog's field loses focus when the dialog stops being focusable, inside
- * React's commit. `act` there re-enters React's work loop ("Should not already
- * be working"), and every later render on the page fails. That `change` needs
- * no `act`: React already saw the value through `input` events, so it updates
- * nothing.
+ * Testing Library turns `IS_REACT_ACT_ENVIRONMENT` on for every file in its
+ * own `beforeAll`; this one, registered after it, turns it off again. React
+ * reads the flag only to decide whether to warn, not to schedule work. Here,
+ * React's work runs on the browser's real input, frames, observers and timers
+ * rather than inside `act()`, so with the flag on every await other than a
+ * Testing Library helper printed "not wrapped in act(...)" (CUB-5445).
  *
- * Set from a capture listener on `document`, registered here before
- * user-event's own, and cleared at the target, after user-event's has run.
+ * `act()` from `src/test` (`act.ts`) and the event wrapper
+ * (`event-wrapper.ts`) turn it on for their own scope, so misusing `act()`
+ * still warns and fails the test: a Testing Library helper awaited inside
+ * `act()`, or React's own `act` imported from `react`, which leaves the flag
+ * off.
  */
-let isBlurring = false;
-
-document.addEventListener(
-  'blur',
-  (event) => {
-    isBlurring = true;
-    event.target?.addEventListener('blur', () => (isBlurring = false), {
-      once: true,
-    });
-    queueMicrotask(() => (isBlurring = false));
-  },
-  { capture: true },
-);
-
-configure({
-  testIdAttribute: 'data-qa',
-  asyncUtilTimeout: 15000,
-  eventWrapper: (dispatch) => {
-    if (isBlurring) return dispatch();
-
-    let result: unknown;
-
-    act(() => {
-      result = dispatch();
-    });
-
-    return result;
-  },
+beforeAll(() => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = false;
 });
+
+// A test that ends with a dialog open takes the dialog down with its tree,
+// which is not the conditional unmount DialogTrigger warns about (see
+// `teardown.ts`). Registered after Testing Library's own cleanup hook (its
+// import above), so it runs first and leaves that one nothing to unmount.
+afterEach(teardown);

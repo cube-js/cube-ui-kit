@@ -12,7 +12,7 @@ Test runner: **Vitest** (globals enabled — `vi`, `describe`, `it`, `expect` et
 
 ## Console Output
 
-A green `pnpm test` prints no warnings or errors: `src/test/console-guard.ts` fails a test that writes to `console.warn` or `console.error`, and lists the messages with where they came from. jsdom's own errors ("Not implemented: …") go through `console.error` too. Fix the cause first. Most warnings are fixtures that misuse an API: name the dialog (`aria-label` or a `Title`), label the field, give an item with non-text children a `textValue`, start a field controlled rather than switching it mid-test. A test that triggers a warning on purpose stubs it and asserts it, then restores it:
+A green `pnpm test`, `pnpm test:browser` or `pnpm test:package` prints no warnings or errors: `src/test/console-guard.ts`, the first setup file of each, fails a test that writes to `console.warn` or `console.error`, and lists the messages with where they came from. React's `act()` warnings are no exception: see [act()](#act). jsdom's own errors ("Not implemented: …") go through `console.error` too. Fix the cause first. Most warnings are fixtures that misuse an API: name the dialog (`aria-label` or a `Title`), label the field, give an item with non-text children a `textValue`, start a field controlled rather than switching it mid-test. A test that triggers a warning on purpose stubs it and asserts it, then restores it:
 
 ```tsx
 const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -25,7 +25,7 @@ warn.mockRestore();
 
 UI Kit's `warn()` and `useWarn` pass `'CubeUIKit:'` as a separate first argument, as above; a direct `console.warn` (DialogTrigger, TooltipTrigger, Checkbox, the palette) passes one string. A keyed `useWarn` warning prints once per spec file, so assert it only in the test where it first fires and just stub it elsewhere. Assert before `mockRestore()`: restoring also clears the recorded calls. A warning printed while the tree unmounts arrives after the test body, so stub it in the test and assert it in `onTestFinished`.
 
-`src/test/setup.ts` drops only what no spec can fix: the `act()` family (until CUB-5445), jsdom's pseudo-element notice, tasty's rejected `@container` rules, and DialogTrigger's "unmounted while open" while `teardown()` unmounts everything. Call `teardown()` from `src/test/teardown.ts`, not `cleanup()`, to tear down mid-test. `pnpm probe` leaves the guard out, so a probe shows a snippet's warnings instead of failing.
+`src/test/setup.ts` drops only what no spec can fix: jsdom's pseudo-element notice and tasty's rejected `@container` rules. `teardown()` from `src/test/teardown.ts`, which both setups run after each test, drops DialogTrigger's "unmounted while open" while it unmounts everything: call it, not `cleanup()`, to tear down mid-test. `pnpm probe` and `pnpm probe:browser` leave the guard out, so a probe shows a snippet's warnings instead of failing.
 
 ## Render Functions
 
@@ -50,11 +50,18 @@ Note: Root provides Tasty batching, i18n, modal, portal, event-bus, notification
 **Focus management:**
 
 ```tsx
-await act(async () => {
-  element.focus();
-  element.blur();
-});
+act(() => element.focus());
 ```
+
+## act()
+
+React's `act()` warnings fail the test like any other warning:
+
+- **"An update to … was not wrapped in act(...)"**: test code changed state outside `act()`. Wrap the call that changes it, as `act(() => element.focus())`, not the whole test.
+- **"The current testing environment is not configured to support act(...)"**: an `act()` scope holds a Testing Library helper. `userEvent`, `fireEvent`, `waitFor` and `findBy*` already run each event in `act()` and turn the act environment off while they wait, so call them bare: `await userEvent.click(button)`, never inside `await act(async () => { … })`.
+- Import `act` from `src/test`: Testing Library's, kept on until an awaited synchronous callback has settled (`src/test/act.ts`). Testing Library's own `act` turns the environment off as soon as such a callback returns, while React flushes the rest a task later, and React's `act` from `react` never turns it on.
+
+In the browser project the act environment is off outside `act()` (`src/test/setup.browser.ts`). There, React's work runs on real input, frames, observers and timers, not inside `act()`: a spec waits for what they change with `waitFor` or `vi.waitFor`.
 
 ## Async Testing
 
@@ -147,10 +154,8 @@ it('should handle keyboard navigation', async () => {
   const { getByRole } = renderWithRoot(<ComboBox label="test">...</ComboBox>);
   const input = getByRole('combobox');
 
-  await act(async () => {
-    input.focus();
-    await userEvent.keyboard('{ArrowDown}');
-  });
+  act(() => input.focus());
+  await userEvent.keyboard('{ArrowDown}');
 
   await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
 });
@@ -247,7 +252,7 @@ Use `query*` when checking non-existence, `getAll*` for multiple elements.
 ### Don't
 
 - ❌ Don't test implementation details
-- ❌ Don't overuse `act()` (userEvent handles it)
+- ❌ Don't wrap Testing Library helpers in `act()`: they handle it ([act()](#act))
 - ❌ Don't query by class names when semantic queries work
 - ❌ Don't add specs just to inspect `styles` or simple layout props; use the probe. A layout or consumer-customization regression does need a behavior check, using a browser only when jsdom cannot observe the failure.
 - ❌ Don't leave a warning printing: fix it, or stub and assert it ([Console Output](#console-output))

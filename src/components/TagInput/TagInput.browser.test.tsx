@@ -131,7 +131,7 @@ describe('<TagInput /> focus timing', () => {
       return (
         <DialogTrigger isDismissable type="modal">
           <Button>Edit policy</Button>
-          <Dialog>
+          <Dialog aria-label="Tag dialog">
             <Content>
               <form
                 onSubmit={(e) => {

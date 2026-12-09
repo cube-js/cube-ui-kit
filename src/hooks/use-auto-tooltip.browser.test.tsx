@@ -200,17 +200,8 @@ describe('useAutoTooltip overflow measurement', () => {
         // Outside `act`, which would otherwise take over React's scheduling:
         // the relay needs every row to commit, effects included, before the
         // next `flushSync` starts — exactly what production does.
-        const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-        const wasActEnvironment = env.IS_REACT_ACT_ENVIRONMENT;
-
-        env.IS_REACT_ACT_ENVIRONMENT = false;
-
-        try {
-          for (let i = 0; i < ROWS; i++) {
-            flushSync(addRow);
-          }
-        } finally {
-          env.IS_REACT_ACT_ENVIRONMENT = wasActEnvironment;
+        for (let i = 0; i < ROWS; i++) {
+          flushSync(addRow);
         }
 
         const labels = screen.getAllByTestId('Label');
@@ -507,33 +498,24 @@ describe('useAutoTooltip overflow measurement', () => {
      * The tooltip now mounts beside the element and nothing is replaced.
      */
     it('keeps the label node the next task finds', async () => {
-      const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-      const wasActEnvironment = env.IS_REACT_ACT_ENVIRONMENT;
+      // A synchronous render, outside `act` as production renders are:
+      // nothing drains React's scheduler before the test reads. Its `act`
+      // returns before the queued check runs, as a production render returns
+      // before it.
+      renderWithRoot(<RemountProbe />);
 
-      // Outside `act`, as production renders are: nothing drains React's
-      // scheduler before the test reads.
-      env.IS_REACT_ACT_ENVIRONMENT = false;
+      // Resumes after the queued check, like the play function's first read.
+      await Promise.resolve();
 
-      try {
-        // A synchronous render. Its `act` returns before the queued check
-        // runs, as a production render returns before it.
-        renderWithRoot(<RemountProbe />);
+      const found = screen.getByTestId('RemountLabel');
 
-        // Resumes after the queued check, like the play function's first read.
-        await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 400));
 
-        const found = screen.getByTestId('RemountLabel');
-
-        await new Promise((resolve) => setTimeout(resolve, 400));
-
-        expect(found.isConnected).toBe(true);
-        expect(screen.getByTestId('Status')).toHaveAttribute(
-          'data-active',
-          'true',
-        );
-      } finally {
-        env.IS_REACT_ACT_ENVIRONMENT = wasActEnvironment;
-      }
+      expect(found.isConnected).toBe(true);
+      expect(screen.getByTestId('Status')).toHaveAttribute(
+        'data-active',
+        'true',
+      );
     });
 
     /**

@@ -5,6 +5,10 @@ import { defineConfig } from 'vitest/config';
 import { moduleSpecifiers } from './scripts/compiler/check-package.mjs';
 import { compileReact } from './scripts/compiler/transform.mjs';
 
+// As in `vitest.config.ts`: the age of Browserslist's caniuse-lite data
+// changes no answer a spec checks. Set here, the workers inherit it.
+process.env.BROWSERSLIST_IGNORE_OLD_DATA ??= 'true';
+
 export default defineConfig({
   test: {
     projects: [false, true].map((compiled) => ({

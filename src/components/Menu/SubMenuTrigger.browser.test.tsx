@@ -37,8 +37,8 @@ describe('Menu.SubMenuTrigger placement', () => {
               Data model
             </Menu.Item>
             <Menu qa="SubMenu" aria-label={label}>
-              <Menu.Item key="deployed">{label}: deployed</Menu.Item>
-              <Menu.Item key="changed">{label}: changed</Menu.Item>
+              <Menu.Item key="deployed">{`${label}: deployed`}</Menu.Item>
+              <Menu.Item key="changed">{`${label}: changed`}</Menu.Item>
             </Menu>
           </Menu.SubMenuTrigger>
           <Menu.Item key="workspace">Workspace</Menu.Item>

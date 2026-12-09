@@ -1,7 +1,6 @@
-import { act } from 'react';
 import { userEvent as realInput } from 'vitest/browser';
 
-import { renderWithRoot, screen } from '../../test';
+import { act, renderWithRoot, screen } from '../../test';
 
 import { DataTable } from './DataTable';
 

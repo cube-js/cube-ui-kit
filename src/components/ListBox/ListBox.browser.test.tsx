@@ -570,17 +570,6 @@ describe('ListBox virtualized option heights', () => {
     });
   }
 
-  let actEnvironment: unknown;
-
-  beforeEach(() => {
-    actEnvironment = (globalThis as any).IS_REACT_ACT_ENVIRONMENT;
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = false;
-  });
-
-  afterEach(() => {
-    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = actEnvironment;
-  });
-
   it('moves no option for a new array of the same options', async () => {
     renderWithRoot(<Metrics />);
 
