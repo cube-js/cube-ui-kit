@@ -18,6 +18,66 @@ export interface TableRowTreeProps<T = any> {
   node: Node<TableTreeNode<T>>;
   entry: TableTreeNode<T>;
   isVirtualized: boolean;
+  /**
+   * Set while keyboard cell navigation is on, which focuses rows and cells
+   * alike: the keys pressed within the row belong to its cells, so React
+   * Aria's row answers only its own, and a pointer toggle focuses its row
+   * through navigation.
+   */
+  focusRow?: (key: Key) => void;
+}
+
+const OWN_EVENT_HANDLERS = ['onKeyDown', 'onKeyDownCapture'];
+
+/**
+ * React Aria's row key handlers, limited to keys pressed on the row itself.
+ * Left alone, they move a cell's focus across the row with the arrow keys,
+ * re-dispatch Up and Down to the row, and press the row on Enter and Space.
+ */
+function ownEventsOnly(props: Record<string, any>) {
+  const next = { ...props };
+
+  for (const name of OWN_EVENT_HANDLERS) {
+    const handler = props[name];
+
+    if (handler) {
+      next[name] = (event: {
+        target: EventTarget;
+        currentTarget: EventTarget;
+      }) => {
+        if (event.target === event.currentTarget) handler(event);
+      };
+    }
+  }
+
+  return next;
+}
+
+/**
+ * React Aria's toggle, focusing its row through keyboard cell navigation.
+ * React Aria's press marks its collection focused so that it focuses the row
+ * itself; under navigation the collection never counts as focused, or a row
+ * that remounts takes focus back. Focus on the toggled row also keeps the rows
+ * a collapse removes from handing it on to another row.
+ */
+function withNavigatedToggle<T>(
+  treeItemAria: ReturnType<typeof useTreeItem>,
+  state: TableRowTreeProps<T>['state'],
+  focusRow: () => void,
+): ReturnType<typeof useTreeItem> {
+  const { expandButtonProps } = treeItemAria;
+
+  return {
+    ...treeItemAria,
+    expandButtonProps: {
+      ...expandButtonProps,
+      onPress: (event) => {
+        expandButtonProps.onPress?.(event);
+        state.selectionManager.setFocused(false);
+        focusRow();
+      },
+    },
+  };
 }
 
 export interface TableRowProps<T = any> {
@@ -111,9 +171,18 @@ function TreeRow<T>(props: TableRowProps<T>) {
     hasChildItems: tree!.entry.children.length > 0,
     isVirtualized: tree!.isVirtualized,
   };
-  const treeItemAria = useTreeItem(treeItemOptions, tree!.state, rowRef);
+  const ownTreeItemAria = useTreeItem(treeItemOptions, tree!.state, rowRef);
+  const { focusRow } = tree!;
+  const treeItemAria = focusRow
+    ? withNavigatedToggle(ownTreeItemAria, tree!.state, () =>
+        focusRow(props.rowKey),
+      )
+    : ownTreeItemAria;
 
-  const rowProps = mergeProps(treeItemAria.rowProps, props.rowProps);
+  const rowProps = mergeProps(
+    focusRow ? ownEventsOnly(treeItemAria.rowProps) : treeItemAria.rowProps,
+    props.rowProps,
+  );
 
   // Table geometry and ItemTable selection are separate from React Aria's
   // internal focus-only selection manager, so the renderer's values win.

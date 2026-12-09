@@ -14,18 +14,21 @@ import type { CubeTableColumnLayout } from './types';
 import type { useCellSelection } from './use-cell-selection';
 
 /**
- * A cell in the grid's keyboard order: a body or pinned row's cell, keyed by
- * its range identity (`selectionRowKey`), or a leaf header cell, whose `rowKey`
- * is `null`.
+ * A position in the grid's keyboard order: a body or pinned row's cell, keyed
+ * by its range identity (`selectionRowKey`), or a leaf header cell, whose
+ * `rowKey` is `null`. A tree's body row itself, at the row level, has a `null`
+ * `columnKey`. On a full-width row, whose one cell spans every column,
+ * `columnKey` is the column focus came from, so leaving the row returns to it.
  */
 interface CubeTableNavCell {
   rowKey: Key | null;
-  columnKey: string;
+  columnKey: string | null;
 }
 
 /**
  * The active cell, with its last position on screen: when its row or column
- * goes, the cell now at that position takes over.
+ * goes, the cell now at that position takes over. `columnIndex` is -1 on a
+ * tree row.
  */
 interface CubeTableActiveCell extends CubeTableNavCell {
   rowIndex: number;
@@ -35,15 +38,20 @@ interface CubeTableActiveCell extends CubeTableNavCell {
 interface UseCellNavigationOptions<T> {
   /**
    * The row order and columns navigation moves through, shared with the
-   * range so the two never disagree: a full-width row is in neither, so the
-   * active cell steps over it, and `rowIndices` maps the order back to the
-   * page's rows. Navigation is on in a flat table while cell selection is, or
-   * while a cell menu needs a keyboard path to it.
+   * range so the two never disagree. Navigation moves through every row on
+   * screen (`displayRowKeys`), full-width rows included, which the range's
+   * own order leaves out (`fullWidthRows`), and `displayRowIndices` maps the
+   * order back to the page's rows. Navigation is on while cell selection is,
+   * or while a cell menu needs a keyboard path to it.
    */
   cellSelection: ReturnType<typeof useCellSelection<T>> | null | undefined;
   /** A cell menu: navigation without selection, so Shift+F10 reaches it. */
   hasCellMenu: boolean;
-  /** Tree rows keep React Aria's row focus. */
+  /**
+   * Body rows are tree rows: each is a position of its own before its cells,
+   * where the tree's own keys (in `TreeGridTable`) expand, collapse and move
+   * between rows.
+   */
   isTree: boolean;
   /** Columns in display order (pinned ones at the edges) and pinned widths. */
   layout: CubeTableColumnLayout<T>;
@@ -68,6 +76,7 @@ interface UseCellNavigationOptions<T> {
 
 const NO_KEYS: readonly Key[] = [];
 const NO_INDICES: readonly number[] = [];
+const NO_POSITIONS: ReadonlySet<number> = new Set();
 const NO_COLUMNS: readonly never[] = [];
 
 const MOVE_KEYS = new Set([
@@ -110,6 +119,13 @@ function heightOf(elements: Iterable<Element>) {
  * identity, so it survives the row and column windows unmounting it, and a
  * move onto a cell that is not mounted scrolls it in and focuses it once it
  * mounts — the same shape `TableView`'s flat row focus has.
+ *
+ * A full-width row's one cell takes focus as any other does, but holds no
+ * values: the range and its Shift moves step over it. In a tree, a body row is
+ * a position of its own, the treegrid pattern's row focus, and this hook
+ * focuses it as it does a cell: windows that unmount it park focus, and a
+ * removed row hands focus on. Where a key pressed on a row goes is the tree's
+ * to decide (`TreeGridTable`, through `treeRows`).
  */
 export function useCellNavigation<T>({
   cellSelection,
@@ -129,27 +145,29 @@ export function useCellNavigation<T>({
   scrollerRef,
   bodyRef,
 }: UseCellNavigationOptions<T>) {
-  const isEnabled =
-    !isTree && !!cellSelection && (cellSelection.isEnabled || hasCellMenu);
+  const isEnabled = !!cellSelection && (cellSelection.isEnabled || hasCellMenu);
   const { columns, pinnedStartWidth, pinnedEndWidth } = layout;
   const [activeCell, setActiveCell] = useState<CubeTableActiveCell | null>(
     null,
   );
   // A move whose cell was not mounted yet, completed after the windows catch up.
   const pendingRef = useRef<CubeTableNavCell | null>(null);
-  // The cell this hook last focused, to notice a window unmounting it.
+  // The cell or tree row this hook last focused, to notice a window unmounting
+  // it or its row going.
   const ownedRef = useRef<HTMLElement | null>(null);
   // Set while this hook moves focus itself: a park must not bounce back off
   // the scroller, and a cell it focuses is revealed once, by the move.
   const isMovingRef = useRef(false);
 
-  // The range's own row order and columns, never a second derivation: rows in
-  // display order with pinned ones at the ends, keyed by section as the
-  // renderer stamps them, full-width rows left out, and the columns a range
-  // can reach (structural ones, the row number, checkbox and row-menu button,
-  // left out). `rowIndices` holds each body row's index in the page's rows.
-  const selectionKeys = cellSelection?.rowKeys ?? NO_KEYS;
-  const rowIndices = cellSelection?.rowIndices ?? NO_INDICES;
+  // The range's own derivation, never a second one: every row on screen in
+  // display order, with pinned ones at the ends, keyed by section as the
+  // renderer stamps them, the positions of the full-width rows the range
+  // leaves out, and the columns a range can reach (structural ones, the row
+  // number, checkbox and row-menu button, left out). `rowIndices` holds each
+  // body row's index in the page's rows.
+  const selectionKeys = cellSelection?.displayRowKeys ?? NO_KEYS;
+  const rowIndices = cellSelection?.displayRowIndices ?? NO_INDICES;
+  const fullWidthRows = cellSelection?.fullWidthRows ?? NO_POSITIONS;
   const navColumns = cellSelection?.selectableColumns ?? NO_COLUMNS;
   const allBodyCount =
     selectionKeys.length - pinnedTopCount - pinnedBottomCount;
@@ -162,8 +180,7 @@ export function useCellNavigation<T>({
 
   /**
    * The virtual item of the body row at `index` in the row order: its index in
-   * the page's rows, past the full-width rows the order leaves out, then past
-   * any section captions between records.
+   * the page's rows, then past any section captions between records.
    */
   function virtualIndexOf(index: number) {
     const rowIndex = rowIndices[pinnedTopCount + index];
@@ -171,18 +188,18 @@ export function useCellNavigation<T>({
     return recordIndices?.[rowIndex] ?? rowIndex;
   }
 
-  /**
-   * The line on screen of the row at a navigation index, counting the
-   * full-width rows the row order leaves out, so a page moves as many rows as
-   * the body shows.
-   */
-  function screenRowOf(index: number) {
-    if (index < pinnedTopCount || !bodyRowCount) return index;
+  function isBodyRow(index: number) {
+    return index >= pinnedTopCount && index < pinnedTopCount + bodyRowCount;
+  }
 
-    // A pinned bottom row follows the last body row.
-    const bodyIndex = Math.min(index, pinnedTopCount + bodyRowCount - 1);
+  /** Whether the row at a navigation index spans the table with one cell. */
+  function isFullWidth(index: number) {
+    return isBodyRow(index) && fullWidthRows.has(index);
+  }
 
-    return pinnedTopCount + rowIndices[bodyIndex] + index - bodyIndex;
+  /** Whether the row at a navigation index takes focus itself: a tree row. */
+  function hasRowLevel(index: number) {
+    return isTree && isBodyRow(index);
   }
 
   function isBodyRowMounted(index: number) {
@@ -236,29 +253,39 @@ export function useCellNavigation<T>({
     return index - hiddenRowCount;
   }
 
-  function columnIndexOf(columnKey: string) {
+  /** The column's index in the keyboard order, or -1 for a tree row. */
+  function columnIndexOf(columnKey: string | null) {
+    if (columnKey == null) return -1;
+
     return navColumns.findIndex((column) => column.key === columnKey);
   }
 
   function isValid<C extends CubeTableNavCell>(cell: C | null): cell is C {
+    if (cell == null) return false;
+
+    const rowIndex = rowIndexOf(cell.rowKey);
+
     return (
-      cell != null &&
-      rowIndexOf(cell.rowKey) >= firstRow &&
-      columnIndexOf(cell.columnKey) >= 0
+      rowIndex >= firstRow &&
+      (cell.columnKey == null
+        ? hasRowLevel(rowIndex)
+        : columnIndexOf(cell.columnKey) >= 0)
     );
   }
 
   /**
    * The cell at the active cell's last position on screen, clamped to the
    * rows and columns left, as a removed row hands its focus on. Before any
-   * cell was active, the first cell: the first body cell, or the first header
-   * cell of a table with no rows.
+   * cell was active, the first position: the first body row of a tree, the
+   * first body cell otherwise, or the first header cell of a table with no
+   * rows.
    */
   function cellNear(cell: CubeTableActiveCell | null): CubeTableNavCell | null {
     if (!navColumns.length || (!rowCount && !hasHeader)) return null;
 
     let row = rowCount ? 0 : -1;
     let column = 0;
+    let isRowLevel = true;
 
     if (cell) {
       const rowIndex = rowIndexOf(cell.rowKey);
@@ -272,9 +299,13 @@ export function useCellNavigation<T>({
         columnIndex >= 0
           ? columnIndex
           : Math.max(Math.min(cell.columnIndex, navColumns.length - 1), 0);
+      isRowLevel = cell.columnKey == null;
     }
 
-    return { rowKey: rowKeyAt(row), columnKey: navColumns[column].key };
+    return {
+      rowKey: rowKeyAt(row),
+      columnKey: isRowLevel && hasRowLevel(row) ? null : navColumns[column].key,
+    };
   }
 
   // While an error or the skeleton stands in for the body, an active body or
@@ -310,7 +341,8 @@ export function useCellNavigation<T>({
     );
   }
 
-  // Tab enters at the active cell, or at the first cell before there is one.
+  // Tab enters at the active cell, or at the first position before there is
+  // one.
   const tabStop: CubeTableNavCell | null = !isEnabled
     ? null
     : isValid(activeCell) || isHeld
@@ -321,11 +353,14 @@ export function useCellNavigation<T>({
     if (cell.rowKey == null) return true;
 
     const index = rowIndexOf(cell.rowKey);
-    const isBody =
-      index >= pinnedTopCount && index < pinnedTopCount + bodyRowCount;
 
+    if (isBodyRow(index) && !isBodyRowMounted(index - pinnedTopCount))
+      return false;
+
+    // A tree row and a full-width row's one cell are never windowed out.
     return (
-      (!isBody || isBodyRowMounted(index - pinnedTopCount)) &&
+      cell.columnKey == null ||
+      isFullWidth(index) ||
       isColumnMounted(cell.columnKey)
     );
   }
@@ -337,7 +372,7 @@ export function useCellNavigation<T>({
    */
   const isScrollerTabStop = tabStop != null && (isHeld || !isMounted(tabStop));
 
-  function isTabStop(rowKey: Key | null, columnKey: string) {
+  function isTabStop(rowKey: Key | null, columnKey: string | null) {
     return (
       tabStop != null &&
       !isScrollerTabStop &&
@@ -346,7 +381,7 @@ export function useCellNavigation<T>({
     );
   }
 
-  function activate(rowKey: Key | null, columnKey: string) {
+  function activate(rowKey: Key | null, columnKey: string | null) {
     const rowIndex = rowIndexOf(rowKey);
     const columnIndex = columnIndexOf(columnKey);
 
@@ -386,6 +421,7 @@ export function useCellNavigation<T>({
     );
   }
 
+  /** The element a position focuses: a cell, or a tree row. */
   function findCell(cell: CubeTableNavCell): HTMLElement | null {
     if (cell.rowKey == null) {
       return (
@@ -397,10 +433,16 @@ export function useCellNavigation<T>({
       );
     }
 
-    const column = navColumns[columnIndexOf(cell.columnKey)];
     const row = findRow(cell.rowKey);
 
-    return column && row ? cellAt(row, column.ariaColIndex) : null;
+    if (!(row instanceof HTMLElement)) return null;
+    if (cell.columnKey == null) return row;
+    if (isFullWidth(rowIndexOf(cell.rowKey)))
+      return row.querySelector<HTMLElement>(':scope > [data-full-width]');
+
+    const column = navColumns[columnIndexOf(cell.columnKey)];
+
+    return column ? cellAt(row, column.ariaColIndex) : null;
   }
 
   function isRtl(scroller: HTMLElement) {
@@ -408,23 +450,30 @@ export function useCellNavigation<T>({
   }
 
   /**
-   * Scrolls a mounted cell clear of everything that sits over the scrolling
-   * area: the sticky header, pinned rows and pinned columns.
+   * Scrolls a mounted cell or tree row clear of everything that sits over the
+   * scrolling area: the sticky header, pinned rows and pinned columns. A row,
+   * and a full-width cell, whose label sticks to the start of the scrollport,
+   * scroll vertically only.
    */
-  function reveal(cell: HTMLElement) {
+  function reveal(element: HTMLElement) {
     const scroller = scrollerRef.current;
 
     if (!scroller) return;
 
     const viewport = scroller.getBoundingClientRect();
-    const bounds = cell.getBoundingClientRect();
+    const bounds = element.getBoundingClientRect();
     const rtl = isRtl(scroller);
     const left = viewport.left + scroller.clientLeft;
     const top = viewport.top + scroller.clientTop;
+    const isRow = element.tagName === 'TR';
     let dx = 0;
     let dy = 0;
 
-    if (!cell.hasAttribute('data-pin')) {
+    if (
+      !isRow &&
+      !element.hasAttribute('data-pin') &&
+      !element.hasAttribute('data-full-width')
+    ) {
       const start = left + (rtl ? pinnedEndWidth : pinnedStartWidth);
       const end =
         left + scroller.clientWidth - (rtl ? pinnedStartWidth : pinnedEndWidth);
@@ -434,7 +483,7 @@ export function useCellNavigation<T>({
       else if (bounds.right > end) dx = bounds.right - end;
     }
 
-    const row = cell.parentElement;
+    const row = isRow ? element : element.parentElement;
     const section = row?.parentElement;
     const isBody = section?.tagName === 'TBODY';
     // Sticky rows never leave the viewport: pinned rows, and a sticky header.
@@ -498,6 +547,22 @@ export function useCellNavigation<T>({
     if (next !== offset) scroller.scrollLeft = rtl ? -next : next;
   }
 
+  /**
+   * Tab scrolls only as far as the scrollport, so a cell under the sticky
+   * header or a pinned column comes clear when it takes focus. A pointer
+   * press leaves its cell where it is, as flat row focus does, and a move of
+   * this hook's own reveals its cell itself.
+   */
+  function revealOnFocus(event: ReactFocusEvent<HTMLElement>) {
+    if (
+      event.target === event.currentTarget &&
+      !isMovingRef.current &&
+      getInteractionModality() !== 'pointer'
+    ) {
+      reveal(event.currentTarget);
+    }
+  }
+
   /** Props for a cell in the keyboard order: its tab stop and focus tracking. */
   function cellProps(rowKey: Key | null, columnKey: string) {
     if (!isEnabled) return undefined;
@@ -509,18 +574,64 @@ export function useCellNavigation<T>({
       onFocus: (event: ReactFocusEvent<HTMLElement>) => {
         ownedRef.current = event.currentTarget;
         activate(rowKey, columnKey);
+        revealOnFocus(event);
+      },
+    };
+  }
 
-        // Tab scrolls only as far as the scrollport, so a cell under the
-        // sticky header or a pinned column comes clear here. A pointer press
-        // leaves its cell where it is, as flat row focus does, and a move of
-        // this hook's own reveals its cell itself.
-        if (
-          event.target === event.currentTarget &&
-          !isMovingRef.current &&
-          getInteractionModality() !== 'pointer'
-        ) {
-          reveal(event.currentTarget);
-        }
+  /**
+   * Props for a full-width row's one cell. Focus on it keeps the column it
+   * came from, so Up and Down return to that column, or takes the first one
+   * when it came from nowhere in particular.
+   */
+  function fullWidthCellProps(rowKey: Key) {
+    if (!isEnabled || !tabStop) return undefined;
+
+    return {
+      tabIndex:
+        !isScrollerTabStop &&
+        tabStop.rowKey === rowKey &&
+        tabStop.columnKey != null
+          ? 0
+          : -1,
+      onFocus: (event: ReactFocusEvent<HTMLElement>) => {
+        if (event.target !== event.currentTarget) return;
+
+        const rowIndex = rowIndexOf(rowKey);
+
+        ownedRef.current = event.currentTarget;
+        setActiveCell((current) => {
+          const columnKey = current?.columnKey ?? navColumns[0].key;
+          const columnIndex = columnIndexOf(columnKey);
+
+          return current?.rowKey === rowKey &&
+            current.columnKey === columnKey &&
+            current.rowIndex === rowIndex &&
+            current.columnIndex === columnIndex
+            ? current
+            : { rowKey, columnKey, rowIndex, columnIndex };
+        });
+        revealOnFocus(event);
+      },
+    };
+  }
+
+  /**
+   * Props for a tree's body row: its tab stop while focus rests on the row
+   * itself, and focus tracking. Focus within the row belongs to its cells.
+   */
+  function rowProps(rowKey: Key) {
+    if (!isEnabled || !isTree || !tabStop) return undefined;
+
+    return {
+      tabIndex: isTabStop(rowKey, null) ? 0 : -1,
+      onFocus: (event: ReactFocusEvent<HTMLElement>) => {
+        if (event.target !== event.currentTarget) return;
+
+        pendingRef.current = null;
+        ownedRef.current = event.currentTarget;
+        activate(rowKey, null);
+        revealOnFocus(event);
       },
     };
   }
@@ -543,6 +654,13 @@ export function useCellNavigation<T>({
       element.focus({ preventScroll: true });
       isMovingRef.current = false;
       reveal(element);
+      // The window that scroll mounts can settle a pixel or two off the
+      // virtualizer's offsets, nudging the cell or row back under an edge;
+      // once it has, reveal it again unless focus moved on.
+      requestAnimationFrame(() => {
+        if (ownedRef.current === element && document.activeElement === element)
+          reveal(element);
+      });
 
       return;
     }
@@ -551,19 +669,18 @@ export function useCellNavigation<T>({
 
     const index = rowIndexOf(cell.rowKey);
 
-    if (index >= pinnedTopCount && index < pinnedTopCount + bodyRowCount) {
-      scrollToBodyRow(index - pinnedTopCount);
-    }
+    if (isBodyRow(index)) scrollToBodyRow(index - pinnedTopCount);
 
-    if (cell.rowKey != null) revealColumn(cell.columnKey);
+    if (cell.rowKey != null && cell.columnKey != null && !isFullWidth(index))
+      revealColumn(cell.columnKey);
   }
 
   /**
-   * Puts focus back in the grid once the cell that had it left the DOM: on
-   * the active cell, which is the cell now in its place when its row or
-   * column went. While a window has unmounted it, or an error or the skeleton
-   * holds it, focus parks on the scroller and the place comes back with the
-   * row, as flat row focus keeps its row.
+   * Puts focus back in the grid once the cell or tree row that had it left the
+   * DOM: on the active cell, which is the cell (or row) now in its place when
+   * its row or column went. While a window has unmounted it, or an error or
+   * the skeleton holds it, focus parks on the scroller and the place comes
+   * back with the row, as flat row focus keeps its row.
    */
   function restore() {
     if (tabStop && !isScrollerTabStop) focusCell(tabStop);
@@ -589,13 +706,32 @@ export function useCellNavigation<T>({
     activate(next.rowKey, next.columnKey);
 
     // Without selection (a cell menu's keyboard path), focus moves alone.
-    if (next.rowKey != null && cellSelection?.isEnabled) {
-      if (extend && cellSelection.mode === 'range') {
-        // Nothing selected yet: the range grows from the cell Shift left.
-        if (!cellSelection.range && from.rowKey != null) {
-          cellSelection.select(from.rowKey, from.columnKey);
+    if (
+      next.rowKey != null &&
+      next.columnKey != null &&
+      cellSelection?.isEnabled
+    ) {
+      const isFromFullWidth =
+        from.rowKey != null && isFullWidth(rowIndexOf(from.rowKey));
+
+      if (isFullWidth(rowIndexOf(next.rowKey))) {
+        // A full-width cell takes focus but holds no values, as a vetoed cell
+        // does; a range left behind it would no longer follow the active cell.
+        cellSelection.clear();
+      } else if (extend && cellSelection.mode === 'range') {
+        // Shift from a full-width cell has no cell to grow a range from.
+        if (isFromFullWidth) cellSelection.clear();
+        else {
+          // Nothing selected yet: the range grows from the cell Shift left.
+          if (
+            !cellSelection.range &&
+            from.rowKey != null &&
+            from.columnKey != null
+          ) {
+            cellSelection.select(from.rowKey, from.columnKey);
+          }
+          cellSelection.extendTo(next.rowKey, next.columnKey);
         }
-        cellSelection.extendTo(next.rowKey, next.columnKey);
       } else if (cellSelection.canSelectCell(next.rowKey, next.columnKey)) {
         cellSelection.select(next.rowKey, next.columnKey);
       } else {
@@ -606,6 +742,26 @@ export function useCellNavigation<T>({
     }
 
     focusCell(next);
+  }
+
+  /**
+   * Onto a tree row, where the tree's row keys send focus: scrolled in and
+   * focused once it mounts, as a cell is.
+   */
+  function focusRow(rowKey: Key) {
+    activate(rowKey, null);
+    focusCell({ rowKey, columnKey: null });
+  }
+
+  /** From a tree row into its first cell, the cell selection with it. */
+  function enterRow(rowKey: Key) {
+    if (!navColumns.length) return;
+
+    moveTo(
+      { rowKey, columnKey: null },
+      { rowKey, columnKey: navColumns[0].key },
+      false,
+    );
   }
 
   /** Rows a Page Up or Page Down moves: as many as the body shows. */
@@ -631,33 +787,23 @@ export function useCellNavigation<T>({
   }
 
   /**
-   * The row a Page Down from `row` lands on: the last one within `size` lines
-   * on screen, full-width rows counted, and at least the next row.
+   * The nearest row to `index` a range can reach, looking `step` rows on
+   * first, then back: Shift moves a range over data rows only.
    */
-  function pageDownFrom(row: number, size: number) {
-    const target = screenRowOf(row) + size;
-    let next = row + 1;
+  function dataRowNear(index: number, step: 1 | -1) {
+    for (let row = index; row >= firstRow && row < rowCount; row += step)
+      if (!isFullWidth(row)) return row;
+    for (let row = index - step; row >= firstRow && row < rowCount; row -= step)
+      if (!isFullWidth(row)) return row;
 
-    while (next + 1 < rowCount && screenRowOf(next + 1) <= target) next++;
-
-    return Math.min(next, rowCount - 1);
-  }
-
-  /** As `pageDownFrom`, upwards, stopping at the first row. */
-  function pageUpFrom(row: number, size: number) {
-    const target = screenRowOf(row) - size;
-    let next = row - 1;
-
-    while (next > 0 && screenRowOf(next - 1) >= target) next--;
-
-    return Math.max(next, 0);
+    return index;
   }
 
   /**
    * Handles a navigation key from a cell, or a navigation or menu key from
    * the scroller while focus is parked there. Returns whether it took the
    * key. Keys from a control inside a cell (a resize handle, a link, a field)
-   * stay with that control.
+   * stay with that control, and keys from a tree row are the tree's.
    */
   function handleKeyDown(event: ReactKeyboardEvent): boolean {
     if (!isEnabled || !tabStop || event.defaultPrevented) return false;
@@ -682,13 +828,15 @@ export function useCellNavigation<T>({
     if ((!isSpace && !MOVE_KEYS.has(event.key)) || event.altKey) return false;
 
     const current = tabStop;
+    const isRowLevel = current.columnKey == null;
     const element = findCell(current);
 
     // Only the active cell (or the one still focused while a move onto an
     // unmounted cell is pending), or the scroller while focus is parked there.
-    // A cell outside the keyboard order (a group or row-number header) and a
-    // control inside a cell keep their own keys.
-    const isCellTarget = target === element || target === ownedRef.current;
+    // A cell outside the keyboard order (a group or row-number header), a
+    // control inside a cell and a tree row keep their own keys.
+    const isCellTarget =
+      !isRowLevel && (target === element || target === ownedRef.current);
 
     if (!isCellTarget && (isSpace || target !== scroller)) return false;
 
@@ -701,17 +849,81 @@ export function useCellNavigation<T>({
       return true;
     }
 
+    // Parked with a tree row as the tab stop: the key brings focus back to
+    // the row, scrolled in, whose own keys (the tree's) then move on.
+    if (isRowLevel) {
+      event.preventDefault();
+      focusCell(current);
+
+      return true;
+    }
+
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return false;
+    }
+
+    const isParked = target === scroller;
+    const { row, column, nextRow, nextColumn, isToRow } = destinationOf(
+      event,
+      current,
+      element,
+      isParked,
+    );
+
+    // Keep the grid's own keys from scrolling the page or the scroller.
+    event.preventDefault();
+
+    if (isToRow) {
+      activate(current.rowKey, null);
+      focusCell({ rowKey: current.rowKey, columnKey: null });
+
+      return true;
+    }
+
+    if (nextRow === row && nextColumn === column) {
+      // Re-focus a parked cell even when the move hits an edge.
+      if (isParked) focusCell(current);
+
+      return true;
+    }
+
+    moveTo(
+      current,
+      { rowKey: rowKeyAt(nextRow), columnKey: navColumns[nextColumn].key },
+      event.shiftKey,
+    );
+
+    return true;
+  }
+
+  /**
+   * Where a move key takes the active cell from `current`, a cell: the row
+   * position and column it lands on, or `isToRow` when Left hands a tree
+   * row's first cell (or its one spanning cell) back to the row. Parked on
+   * the scroller, a move to the row only re-focuses the cell.
+   */
+  function destinationOf(
+    event: ReactKeyboardEvent,
+    current: CubeTableNavCell,
+    element: HTMLElement | null,
+    isParked: boolean,
+  ) {
     const isMod = event.ctrlKey || event.metaKey;
-
-    if (isMod && event.key !== 'Home' && event.key !== 'End') return false;
-
+    const scroller = scrollerRef.current;
     const row = rowIndexOf(current.rowKey);
     const column = columnIndexOf(current.columnKey);
+    // A full-width row's one cell has no column to move to across the row.
+    const isSpanning = isFullWidth(row);
     const lastRow = rowCount - 1;
     const lastColumn = navColumns.length - 1;
     const rtl = scroller ? isRtl(scroller) : false;
     let nextRow = row;
     let nextColumn = column;
+    let isToRow = false;
 
     switch (event.key) {
       case 'ArrowDown':
@@ -724,45 +936,50 @@ export function useCellNavigation<T>({
       case 'ArrowLeft': {
         const isForward = (event.key === 'ArrowRight') !== rtl;
 
-        nextColumn = Math.min(
-          Math.max(column + (isForward ? 1 : -1), 0),
-          lastColumn,
-        );
+        // Back from a tree row's first cell, or its one spanning cell, to the
+        // row itself. Shift extends a range, which has no row to reach.
+        if (
+          !isForward &&
+          !event.shiftKey &&
+          hasRowLevel(row) &&
+          (isSpanning || column === 0)
+        ) {
+          isToRow = !isParked;
+        } else if (!isSpanning) {
+          nextColumn = Math.min(
+            Math.max(column + (isForward ? 1 : -1), 0),
+            lastColumn,
+          );
+        }
         break;
       }
       case 'Home':
-        nextColumn = 0;
+        if (!isSpanning || isMod) nextColumn = 0;
         if (isMod && rowCount) nextRow = 0;
         break;
       case 'End':
-        nextColumn = lastColumn;
+        if (!isSpanning || isMod) nextColumn = lastColumn;
         if (isMod && rowCount) nextRow = lastRow;
         break;
       case 'PageDown':
-        nextRow = pageDownFrom(Math.max(row, 0), pageSize(element));
+        nextRow = Math.min(Math.max(row, 0) + pageSize(element), lastRow);
         break;
       case 'PageUp':
-        nextRow = row < 0 ? row : pageUpFrom(row, pageSize(element));
+        nextRow = row < 0 ? row : Math.max(row - pageSize(element), 0);
         break;
     }
 
-    // Keep the grid's own keys from scrolling the page or the scroller.
-    event.preventDefault();
+    // A range grows over data rows only. An arrow steps on past full-width
+    // rows; a page or a jump to an end stops short of them, so it never moves
+    // further than asked.
+    if (event.shiftKey && !isSpanning && nextRow !== row) {
+      const away = nextRow > row ? 1 : -1;
+      const isStep = event.key === 'ArrowDown' || event.key === 'ArrowUp';
 
-    if (nextRow === row && nextColumn === column) {
-      // Re-focus a parked cell even when the move hits an edge.
-      if (target === scroller) focusCell(current);
-
-      return true;
+      nextRow = dataRowNear(nextRow, isStep ? away : (-away as 1 | -1));
     }
 
-    moveTo(
-      current,
-      { rowKey: rowKeyAt(nextRow), columnKey: navColumns[nextColumn].key },
-      event.shiftKey,
-    );
-
-    return true;
+    return { row, column, nextRow, nextColumn, isToRow };
   }
 
   /**
@@ -825,10 +1042,10 @@ export function useCellNavigation<T>({
     if (pending == null) {
       const owned = ownedRef.current;
 
-      // The focused cell left the DOM and took focus with it. A window that
-      // unmounted it parks focus where keys still reach the grid, leaving a
-      // pointer scroll where it is; a removed row hands focus on to the cell
-      // now in its place.
+      // The focused cell or tree row left the DOM and took focus with it. A
+      // window that unmounted it parks focus where keys still reach the grid,
+      // leaving a pointer scroll where it is; a removed row hands focus on to
+      // the cell, or the row, now in its place.
       if (owned && !owned.isConnected && (!active || active === document.body))
         restore();
 
@@ -854,6 +1071,22 @@ export function useCellNavigation<T>({
       onBlur: handleScrollerBlur,
     },
     cellProps,
+    fullWidthCellProps,
+    rowProps,
+    /**
+     * What a tree's row keys need, while the tab stop can rest on a row: the
+     * row that holds it (`null` while a cell does), the moves onto a row and
+     * from a row into its cells, and how many rows a page moves.
+     */
+    treeRows:
+      isEnabled && isTree && tabStop
+        ? {
+            activeRowKey: tabStop.columnKey == null ? tabStop.rowKey : null,
+            focusRow,
+            enterRow,
+            pageSize,
+          }
+        : undefined,
     handleKeyDown,
     restore,
     refocus,

@@ -228,8 +228,8 @@ export interface CubeDataTableProps<T = any>
    *
    * With `cellSelectionMode="none"` the cells still take keyboard focus, so
    * Shift+F10 reaches the menu, but nothing is selected and a click does not
-   * open it. Flat tables only: tree rows keep React Aria's row focus, so in a
-   * tree table the cell menu opens by pointer only.
+   * open it. In a tree table the menu opens on cells, not on rows, and a group
+   * row's spanning cell has none.
    */
   cellMenu?: (ctx: CubeTableCellMenuContext<T>) => ReactNode | null;
   /** The key of the pressed `Menu.Item`, as written, and the cell it was opened on. */
