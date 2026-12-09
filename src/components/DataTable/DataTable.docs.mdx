@@ -198,6 +198,8 @@ Customizes the root frame. Every internal part of the grid is a **sub-element** 
 
 A [group row](#group-rows) is a `Cell` with the `full-width` modifier, so it keeps the row's paint. Inside it, `FullWidthContent` is as wide as the table, and `FullWidthLabel` is the sticky box that holds the label at the start of the scrollport.
 
+Each edge's [pinned rows](#pinned-totals) are a `Body` of their own, with the `pinned` modifier (`top` or `bottom`), so `styles.Body` reaches them as well as the scrolling rows; `@own(pinned)` tells them apart.
+
 #### Targeted slots
 
 Each merges into the corresponding sub-element at the same selector and specificity, so an override lands later in source order and wins without `!important`.
@@ -366,7 +368,7 @@ A newly sorted column is **appended**, so it is the least significant — the or
 
 <Canvas of={DataTableStories.PinnedTotals} />
 
-Pinned rows stick to the edges of the scroller while the rest scrolls under them. They are excluded from sorting and paging — a total is not a row competing for a position.
+Pinned rows stick to the edges of the scroller while the rest scrolls under them. Several on one edge stack in order, each as tall as it renders: the top ones under the header, or at the top edge when the header is hidden or scrolls away, and the bottom ones at the bottom edge. They are excluded from sorting and paging — a total is not a row competing for a position.
 
 ### Row Numbers
 

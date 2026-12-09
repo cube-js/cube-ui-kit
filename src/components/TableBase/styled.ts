@@ -190,7 +190,8 @@ export const TableElement = tasty({
     },
     // The whole `<thead>`, where pinned-top rows stick. `TableView` sets the
     // measured height while there are pinned-top rows, since grouped and
-    // wrapped headers are taller than one row; this is one row and its border.
+    // wrapped headers are taller than one row, and 0 when the header is
+    // hidden; this is one row and its border.
     '$head-height': '($header-height + 1bw)',
     // 16px. Matches the `cellHorizontalPadding` the Cloud tables ship (ag-grid's
     // own default is 15px, which is off the 8px grid).
@@ -766,6 +767,26 @@ export const TableElement = tasty({
     /* ── body ─────────────────────────────────────────────────────────── */
     Body: {
       $: '> Scroller > Table >',
+      /**
+       * Totals and subtotals, pinned to the edges of the scroller.
+       *
+       * Each edge's pinned rows are a `<tbody>` of their own, so they keep
+       * ordinary row styling, and the group is sticky rather than each row:
+       * its rows stack by table flow, whatever their heights. The top offset is
+       * the header's own height — a pinned row sticks *under* the header, not
+       * over it: the whole `<thead>`, grouped and wrapped rows included
+       * (`$head-height`). A header that scrolls away leaves nothing to stick
+       * under.
+       */
+      position: { '': 'static', '@own(pinned)': 'sticky' },
+      insetBlockStart: {
+        '': 'auto',
+        '@own(pinned=top)': '$head-height',
+        '@own(pinned=top) & !sticky-header': 0,
+      },
+      insetBlockEnd: { '': 'auto', '@own(pinned=bottom)': 0 },
+      // Over the scrolling rows, under the head.
+      zIndex: { '': 'auto', '@own(pinned)': 1 },
     },
     SectionRow: {
       $: '> Scroller > Table > Body >',
@@ -798,25 +819,11 @@ export const TableElement = tasty({
       outline: 'none',
       // `position: relative` (below) is also the containing block for
       // `RowLink`, which stretches over the whole row from inside the
-      // row-header cell, and for the drop indicator.
-      /**
-       * Totals and subtotals, pinned to the edges of the scroller.
-       *
-       * They live in `<tbody>` so they keep ordinary row styling, so the
-       * stickiness has to be stated here. The top offset is the header's own
-       * height — a pinned row sticks *under* the header, not over it: the
-       * whole `<thead>`, grouped and wrapped rows included (`$head-height`).
-       * A header that scrolls away leaves nothing to stick under.
-       */
-      position: { '': 'relative', '@own(pinned)': 'sticky' },
-      insetBlockStart: {
-        '': 'auto',
-        '@own(pinned=top)': '$head-height',
-        '@own(pinned=top) & !sticky-header': 0,
-      },
-      insetBlockEnd: { '': 'auto', '@own(pinned=bottom)': 0 },
+      // row-header cell, and for the drop indicator. A pinned row is no
+      // exception: its `Body` is what sticks.
+      position: 'relative',
       // Keep cell/link layers inside their row, below pinned rows and the head.
-      zIndex: { '': 0, '@own(pinned)': 1 },
+      zIndex: 0,
 
       // The row being dragged, and a row that would receive a drop *on* it.
       // Landing *between* rows is drawn by `DropIndicator` instead.

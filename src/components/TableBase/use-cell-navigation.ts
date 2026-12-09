@@ -111,6 +111,16 @@ function heightOf(elements: Iterable<Element>) {
 }
 
 /**
+ * The pinned rows at `edge`, or at both: they sit beside the body, in the
+ * `<tbody>` that sticks to their edge.
+ */
+function pinnedRowsBeside(body: HTMLElement, edge?: 'top' | 'bottom') {
+  const group = edge ? `tbody[data-pinned="${edge}"]` : 'tbody[data-pinned]';
+
+  return body.parentElement?.querySelectorAll(`:scope > ${group} > tr`) ?? [];
+}
+
+/**
  * Keyboard navigation between cells: the ARIA grid pattern's one roving tab
  * stop across body and leaf header cells, arrow keys, Home/End, Ctrl+Home/End
  * and Page Up/Down, with the cell selection following the active cell.
@@ -403,10 +413,9 @@ export function useCellNavigation<T>({
     const index = rowIndexOf(rowKey);
 
     if (index < 0) return null;
-    if (index < pinnedTopCount)
-      return body.querySelectorAll(':scope > tr[data-pinned="top"]')[index];
+    if (index < pinnedTopCount) return pinnedRowsBeside(body, 'top')[index];
     if (index >= pinnedTopCount + bodyRowCount)
-      return body.querySelectorAll(':scope > tr[data-pinned="bottom"]')[
+      return pinnedRowsBeside(body, 'bottom')[
         index - pinnedTopCount - bodyRowCount
       ];
 
@@ -495,19 +504,11 @@ export function useCellNavigation<T>({
           ? (row!.closest('table')?.tHead?.getBoundingClientRect().height ?? 0)
           : 0;
       const start =
-        top +
-        head +
-        (isBody
-          ? heightOf(section.querySelectorAll(':scope > tr[data-pinned="top"]'))
-          : 0);
+        top + head + (isBody ? heightOf(pinnedRowsBeside(section, 'top')) : 0);
       const end =
         top +
         scroller.clientHeight -
-        (isBody
-          ? heightOf(
-              section.querySelectorAll(':scope > tr[data-pinned="bottom"]'),
-            )
-          : 0);
+        (isBody ? heightOf(pinnedRowsBeside(section, 'bottom')) : 0);
 
       if (bounds.top < start || bounds.height > end - start)
         dy = bounds.top - start;
@@ -772,7 +773,7 @@ export function useCellNavigation<T>({
     if (!scroller || !body) return 1;
 
     const head = scroller.querySelector('thead')?.getBoundingClientRect();
-    const pinned = heightOf(body.querySelectorAll(':scope > tr[data-pinned]'));
+    const pinned = heightOf(pinnedRowsBeside(body));
     const rowHeight =
       current?.closest('tr')?.getBoundingClientRect().height ||
       body.querySelector(':scope > tr')?.getBoundingClientRect().height ||
