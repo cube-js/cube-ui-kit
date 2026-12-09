@@ -1406,7 +1406,8 @@ describe('useContextMenu with closeOnTargetPress', () => {
    * A grid that is one target with a menu per row, as Cloud's tables are. A
    * row's `⋯` opens the menu at itself, and is marked `data-popover-keep`
    * unless `isMoreKept` is `false`. `Toggle`, unmarked, opens or closes it,
-   * and shows whether it is open.
+   * and shows whether it is open. `Nested` is another popover trigger inside
+   * the target.
    */
   function Grid({
     closeOnTargetPress = true,
@@ -1464,6 +1465,9 @@ describe('useContextMenu with closeOnTargetPress', () => {
         >
           Toggle
         </Button>
+        <span data-popover-trigger="" data-qa="Nested">
+          Nested
+        </span>
         {rendered}
       </div>
     );
@@ -1516,6 +1520,19 @@ describe('useContextMenu with closeOnTargetPress', () => {
     await expectOpen();
   });
 
+  it('closes it on a press inside the target once the option is turned on', async () => {
+    const { rerender } = renderWithRoot(<Grid closeOnTargetPress={false} />);
+
+    rerender(<Grid />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Text2'));
+    });
+
+    await expectNoMenu();
+  });
+
   it('closes the open menu on a press on another row, and presses that row', async () => {
     const onPress = vi.fn();
 
@@ -1564,6 +1581,18 @@ describe('useContextMenu with closeOnTargetPress', () => {
       await userEvent.click(screen.getByTestId('More2'));
     });
 
+    await expectOpen();
+  });
+
+  it('leaves a press on another popover trigger inside the target to that trigger', async () => {
+    renderWithRoot(<Grid />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Nested'));
+    });
+
+    // A trigger that opens nothing keeps the menu, as `MenuTrigger` decides.
     await expectOpen();
   });
 

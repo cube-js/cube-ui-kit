@@ -488,10 +488,12 @@ export function useContextMenu<
   //   buttons rendered alongside a context-menu target) as a legitimate
   //   trigger interaction instead of a generic outside click. This mirrors
   //   the pattern in `useAnchoredMenu`.
-  // `longPress: false` marks the target so, and binds no long press.
+  // `longPress: false` marks the target so, and binds no long press; without
+  // `closeOnTargetPress`, no `click` is bound.
   const boundTargetRef = useRef<{
     element: E;
     longPress: boolean;
+    closeOnTargetPress: boolean;
     unbind: () => void;
   } | null>(null);
 
@@ -499,7 +501,13 @@ export function useContextMenu<
     const element = targetRef.current;
     const bound = boundTargetRef.current;
 
-    if (bound?.element === element && bound.longPress === longPress) return;
+    if (
+      bound?.element === element &&
+      bound.longPress === longPress &&
+      bound.closeOnTargetPress === closeOnTargetPress
+    ) {
+      return;
+    }
 
     boundTargetRef.current?.unbind();
     boundTargetRef.current = null;
@@ -519,11 +527,12 @@ export function useContextMenu<
     const unbindKeys = bindMenuKeys(element, onMenuKey);
 
     element.addEventListener('contextmenu', onContextMenu as any);
-    element.addEventListener('click', onClick);
+    if (closeOnTargetPress) element.addEventListener('click', onClick);
 
     boundTargetRef.current = {
       element,
       longPress,
+      closeOnTargetPress,
       unbind: () => {
         delete element.dataset.popoverTrigger;
         element.removeEventListener('pointerdown', onPointerDown, true);

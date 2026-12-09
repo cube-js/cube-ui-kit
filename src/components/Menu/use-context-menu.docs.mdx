@@ -298,7 +298,7 @@ For a row with a `⋮` button and the same menu on a right-click, use `ItemButto
 
 ### Event Handling
 
-- **Automatic binding** occurs via `useEffect` on the `targetRef`, for `contextmenu`, the touch long press and the menu keys. It follows the element `targetRef` holds after each render of the component that calls the hook, so a target attached, swapped or detached on a later render is followed. A target attached by a child's own state update is not seen until the calling component renders again
+- **Automatic binding** occurs via `useEffect` on the `targetRef`, for `contextmenu`, the touch long press and the menu keys, and with `closeOnTargetPress` for `click`, which a capture-phase `pointerdown` listener prepares by noting whether the press is a primary one. It follows the element `targetRef` holds after each render of the component that calls the hook, so a target attached, swapped or detached on a later render is followed. A target attached by a child's own state update is not seen until the calling component renders again
 - **The menu keys** use one capture-phase `keydown` listener on the document for every target, which opens the menu once the page's own handlers have run
 - **Event listeners** are properly cleaned up on unmount
 - **`preventDefault()`** is called automatically for context menu events, except where the browser keeps its menu
