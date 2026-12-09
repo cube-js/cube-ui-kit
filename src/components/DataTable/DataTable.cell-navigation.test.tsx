@@ -872,27 +872,39 @@ describe('DataTable cell navigation over full-width rows', () => {
     });
   }
 
-  it('enters on Tab at the first data cell below a full-width first row', async () => {
+  it('enters on Tab at a full-width first row, which selects nothing', async () => {
+    renderGrouped();
+
+    expect(tabStops()).toEqual([groupCell('g0')]);
+    expect(groupCell('g3')).toHaveAttribute('tabindex', '-1');
+
+    await userEvent.tab();
+    expect(groupCell('g0')).toHaveFocus();
+    expect(selected()).toEqual([]);
+
+    // The spanning cell is one cell: across the row there is nowhere to go.
+    await userEvent.keyboard('{ArrowRight}{End}{ArrowLeft}{Home}');
+    expect(groupCell('g0')).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowDown}');
+    expect(cellOf('r1', 'region')).toHaveFocus();
+    expect(selected()).toEqual(['region@region-1']);
+  });
+
+  it('stands the scroller in for a full-width tab stop out of the window', async () => {
     // Scrolled one row: the full-width first row has left the window.
     windowStart = 1;
     renderGrouped();
 
-    expect(tabStops()).toEqual([cellOf('r1', 'region')]);
-    expect(grid().parentElement).toHaveAttribute('tabindex', '-1');
-    expect(groupCell('g3')).not.toHaveAttribute('tabindex');
+    expect(tabStops()).toEqual([]);
+    expect(grid().parentElement).toHaveAttribute('tabindex', '0');
 
+    // Tab scrolls to it by its own virtual item.
     await userEvent.tab();
-    expect(cellOf('r1', 'region')).toHaveFocus();
-
-    // Arrow Up steps over the full-width row to the header, and back.
-    await userEvent.keyboard('{ArrowUp}');
-    expect(header('region')).toHaveFocus();
-
-    await userEvent.keyboard('{ArrowDown}');
-    expect(cellOf('r1', 'region')).toHaveFocus();
+    expect(getOffsetForIndex).toHaveBeenLastCalledWith(0, 'auto');
   });
 
-  it('steps over a full-width row with the arrows, Page and Ctrl+Home/End', async () => {
+  it('stops on a full-width row with the arrows and Page, and keeps the column', async () => {
     windowStart = 20;
     renderGrouped();
 
@@ -902,27 +914,66 @@ describe('DataTable cell navigation over full-width rows', () => {
     await userEvent.keyboard('{ArrowDown}');
     expect(cellOf('r23', 'orders')).toHaveFocus();
 
+    // Landing on the full-width row leaves no range behind.
+    await userEvent.keyboard('{ArrowDown}');
+    expect(groupCell('g24')).toHaveFocus();
+    expect(tabStops()).toEqual([groupCell('g24')]);
+    expect(selected()).toEqual([]);
+
+    // Leaving it returns to the column focus came from.
     await userEvent.keyboard('{ArrowDown}');
     expect(cellOf('r25', 'orders')).toHaveFocus();
     expect(selected()).toEqual(['orders@25']);
 
-    await userEvent.keyboard('{ArrowUp}');
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}');
     expect(cellOf('r23', 'orders')).toHaveFocus();
 
-    // jsdom measures no rows, so a page is one line on screen here.
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}{PageDown}');
-    expect(cellOf('r28', 'orders')).toHaveFocus();
+    // jsdom measures no rows, so a page is one line on screen here, and a
+    // full-width row is one of the lines.
+    await userEvent.keyboard('{PageDown}');
+    expect(groupCell('g24')).toHaveFocus();
 
-    await userEvent.keyboard('{PageUp}');
-    expect(cellOf('r26', 'orders')).toHaveFocus();
+    await userEvent.keyboard('{PageDown}');
+    expect(cellOf('r25', 'orders')).toHaveFocus();
 
     await userEvent.keyboard('{Control>}{End}{/Control}');
     expect(cellOf('r29', 'revenue')).toHaveFocus();
 
-    // The first data row is out of the window: scrolled to by its own item,
-    // below the full-width row.
+    // The first row is full-width and out of the window: scrolled to by its
+    // own item.
     await userEvent.keyboard('{Control>}{Home}{/Control}');
-    expect(getOffsetForIndex).toHaveBeenLastCalledWith(1, 'auto');
+    expect(getOffsetForIndex).toHaveBeenLastCalledWith(0, 'auto');
+  });
+
+  it('starts no range from a full-width row, and grows one from the cell below', async () => {
+    windowStart = 20;
+    renderGrouped();
+
+    await userEvent.click(cellOf('r23', 'region'));
+    await userEvent.keyboard('{ArrowDown}');
+    expect(groupCell('g24')).toHaveFocus();
+
+    await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    expect(cellOf('r25', 'region')).toHaveFocus();
+    expect(selected()).toEqual([]);
+
+    await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    expect(selected()).toEqual(['region@region-25', 'region@region-26']);
+  });
+
+  it('stops a Shift page short of a full-width row', async () => {
+    windowStart = 20;
+    renderGrouped();
+
+    await userEvent.click(cellOf('r23', 'orders'));
+    // A page of one line lands on the full-width row: the range stays put.
+    await userEvent.keyboard('{Shift>}{PageDown}{/Shift}');
+    expect(cellOf('r23', 'orders')).toHaveFocus();
+    expect(selected()).toEqual(['orders@23']);
+
+    await userEvent.keyboard('{Shift>}{Control>}{End}{/Control}{/Shift}');
+    expect(cellOf('r29', 'revenue')).toHaveFocus();
+    expect(selected()).toHaveLength(2 * 5);
   });
 
   it('extends a range with Shift over a full-width row, as a drag does', async () => {
@@ -935,5 +986,55 @@ describe('DataTable cell navigation over full-width rows', () => {
     expect(cellOf('r25', 'region')).toHaveFocus();
     expect(selected()).toEqual(['region@region-23', 'region@region-25']);
     expect(groupCell('g24')).not.toHaveAttribute('data-cell-selected');
+    expect(groupCell('g24')).not.toHaveAttribute('aria-selected');
+
+    const written: Record<string, string> = {};
+    const event = new Event('copy', { bubbles: true, cancelable: true });
+
+    Object.defineProperty(event, 'clipboardData', {
+      value: {
+        setData: (type: string, value: string) => {
+          written[type] = value;
+        },
+      },
+    });
+    document.activeElement!.dispatchEvent(event);
+
+    expect(written['text/plain']).toBe('region-23\nregion-25');
+  });
+
+  it('opens the cell menu on a data cell, and nothing on a full-width one', async () => {
+    windowStart = 20;
+    const cellMenu = vi.fn(() => <Menu.Item key="copy">Copy value</Menu.Item>);
+
+    renderGrouped({ cellMenu });
+
+    await userEvent.click(cellOf('r23', 'region'));
+    await userEvent.keyboard('{ArrowDown}{Shift>}{F10}{/Shift}{ContextMenu}');
+    expect(groupCell('g24')).toHaveFocus();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(cellMenu).not.toHaveBeenCalled();
+
+    await userEvent.keyboard('{ArrowDown}{Shift>}{F10}{/Shift}');
+    await screen.findByRole('menuitem', { name: 'Copy value' });
+    expect(cellMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({ rowKey: 'r25', columnKey: 'region' }),
+    );
+  });
+
+  it('reads a full-width row its label as focus arrives', async () => {
+    // Few rows: the reader rebuilds its tree on every change.
+    renderTable({ data: GROUPED.slice(0, 5), isFullWidthRow: isGroup });
+
+    const reader = await startScreenReader(grid());
+
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+
+    await waitFor(async () =>
+      expect(await reader.lastSpokenPhrase()).toBe(
+        'gridcell, Group 3, column index 1, column span 3',
+      ),
+    );
   });
 });
