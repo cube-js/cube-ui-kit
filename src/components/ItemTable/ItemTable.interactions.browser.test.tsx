@@ -622,6 +622,56 @@ describe('ItemTable flat virtual focus', () => {
     expect(scroller.scrollTop).toBeGreaterThan(400);
   });
 
+  it.each(['keyboard', 'pointer'] as const)(
+    'does not pull focus back once the user has left the grid (%s focus)',
+    async (input) => {
+      renderWithRoot(
+        <>
+          {virtualTable()}
+          <p>Outside the grid</p>
+        </>,
+      );
+      await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
+
+      if (input === 'keyboard') {
+        await enterTable();
+        await key('{ArrowDown}');
+      } else {
+        await click(cell('r1', 'description'));
+      }
+      expect(row('r1')).toHaveFocus();
+
+      // Not focusable: focus falls to the body, the row stays mounted.
+      await click(screen.getByText('Outside the grid'));
+      expect(document.activeElement).toBe(document.body);
+
+      const scroller = grid().parentElement!;
+
+      await wheelOver(scroller, 720);
+      await vi.waitFor(() => expect(row('r1')).not.toBeInTheDocument());
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
+
+      expect(document.activeElement).toBe(document.body);
+    },
+  );
+
+  it('parks a pointer-focused row on the scroller while focus stays in the grid', async () => {
+    renderWithRoot(virtualTable());
+    await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
+
+    await click(cell('r1', 'description'));
+    expect(row('r1')).toHaveFocus();
+
+    const scroller = grid().parentElement!;
+
+    await wheelOver(scroller, 720);
+    await vi.waitFor(() => expect(row('r1')).not.toBeInTheDocument());
+    await vi.waitFor(() => expect(scroller).toHaveFocus());
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
+    expect(scroller).toHaveFocus();
+    expect(scroller.scrollTop).toBeGreaterThan(400);
+  });
+
   it('tabs into the visible window after pointer scrolling past the resting row', async () => {
     renderWithRoot(virtualTable());
     await enterTable();

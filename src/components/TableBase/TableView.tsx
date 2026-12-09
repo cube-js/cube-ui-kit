@@ -3649,7 +3649,28 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             pendingRowFocus.current = null;
             // A row menu lives in a portal, but still owns the row's focus.
             if (!target.closest('[role="menu"]')) ownedRow.current = null;
+            return;
           }
+
+          // Focus left for no element, the page's body say, while the owned
+          // row is still mounted: give it up, so a window unmounting the row
+          // later does not pull focus back. Checked after the blur settles,
+          // because a row the window removes can blur on its way out, and
+          // that one must still park.
+          const owned = ownedRow.current;
+
+          if (target || !owned?.contains(event.target)) return;
+
+          queueMicrotask(() => {
+            if (
+              ownedRow.current === owned &&
+              owned.isConnected &&
+              !scrollerRef.current?.contains(document.activeElement)
+            ) {
+              pendingRowFocus.current = null;
+              ownedRow.current = null;
+            }
+          });
         }}
         // Escape is the standard way out of a selection, and it must work from
         // wherever focus happens to be inside the table.
