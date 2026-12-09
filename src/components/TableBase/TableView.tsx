@@ -63,6 +63,7 @@ import {
   TableTreeTogglePlaceholder,
 } from './styled';
 import { buildTableBodyItems } from './table-body-sections';
+import { bodyRowContext, treeRowState } from './table-tree';
 import { TableHeaderCell } from './TableHeaderCell';
 import { TableRow, TableRowDropIndicator } from './TableRow';
 import { TableRowLink } from './TableRowLink';
@@ -229,6 +230,23 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   rowKeys?: readonly Key[];
   /** Flat-list captions and their document-absolute presentation positions. */
   sectionLayout?: TableBodySections;
+  /**
+   * The scroller's measured content width. Bounds the sticky label of a
+   * section caption or a full-width row to the visible part of the row.
+   */
+  viewportWidth?: number | null;
+  /**
+   * Indices into `rows` rendered as one cell across every column, holding the
+   * tree column's content. Resolved by the adapter, which also keeps them out
+   * of cell selection.
+   */
+  fullWidthRows?: ReadonlySet<number>;
+  /**
+   * Visually merged cells: per column key, the index into `rows` of the first
+   * row of each row's run. A cell whose run started above it continues that
+   * cell; see `mergePosition`.
+   */
+  mergedCellRuns?: ReadonlyMap<string, readonly number[]>;
   getRowKey: (row: T, index: number) => Key;
   layout: CubeTableColumnLayout<T>;
   /** Group path for each leaf column, from the outermost header inward. */
@@ -335,8 +353,12 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   /** A body cell's menu items, or `null` for none. `DataTable` only. */
   cellMenu?: (ctx: CubeTableCellMenuContext<T>) => ReactNode | null;
   onCellMenuAction?: (action: string, ctx: CubeTableCellMenuContext<T>) => void;
-  /** 1-based number of the first row, so paging keeps the count continuous. */
-  rowNumberOffset?: number;
+  /**
+   * Parallel to `rows`: the number each body row shows in the row-number
+   * column. The adapter counts, so paging keeps the count continuous and a row
+   * it leaves out of the count shows none.
+   */
+  rowNumbers?: readonly (number | undefined)[];
   /**
    * Rows of the full result that precede this page, and the size of that full
    * result.
@@ -563,17 +585,60 @@ function pinStyle(column: CubeResolvedColumn): CSSProperties | undefined {
   return { ['--pin-offset' as any]: `${column.pinOffset}px` };
 }
 
-/** Reuse the adapter's measured scrollport; captions need no width observer. */
+/**
+ * The geometry a row-spanning caption keeps its label sticky in: section
+ * captions and full-width rows, and only when the table has one. Reuses the
+ * adapter's measured scrollport, so they need no width observer of their own.
+ */
 function sectionCaptionTokens(
-  layout: TableBodySections | undefined,
+  hasCaptions: boolean,
+  viewportWidth: number | null | undefined,
   tableWidth: number | null,
 ) {
-  if (!layout) return undefined;
+  if (!hasCaptions) return null;
+
   return {
     '$section-table-width': tableWidth != null ? `${tableWidth}px` : '100%',
     '$section-viewport-width':
-      layout.viewportWidth != null ? `${layout.viewportWidth}px` : '100%',
+      viewportWidth != null ? `${viewportWidth}px` : '100%',
   };
+}
+
+/** Browsers clamp a native `colspan` to this many columns. */
+const MAX_NATIVE_COLSPAN = 1000;
+
+/**
+ * The native spans that cover a row-spanning caption's `span` columns, in
+ * order: one cell per 1000 columns. A section caption and a full-width row
+ * each fill the extra cells with their own element.
+ */
+function captionColSpans(span: number) {
+  const spans: number[] = [];
+
+  for (let start = 0; start < span; start += MAX_NATIVE_COLSPAN) {
+    spans.push(Math.min(span - start, MAX_NATIVE_COLSPAN));
+  }
+
+  return spans;
+}
+
+/**
+ * Where a cell sits in its merged run: `first` continues below, `middle` both
+ * ways, `last` only above. A run of one is not merged at all.
+ */
+function mergePosition(
+  runStarts: readonly number[] | undefined,
+  rowIndex: number,
+): 'first' | 'middle' | 'last' | undefined {
+  const start = runStarts?.[rowIndex];
+
+  if (start == null) return undefined;
+
+  const continuesBelow = runStarts![rowIndex + 1] === start;
+
+  if (start !== rowIndex) return continuesBelow ? 'middle' : 'last';
+
+  return continuesBelow ? 'first' : undefined;
 }
 
 /** Default text keeps its tooltip tree while the virtual window moves. */
@@ -709,6 +774,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     rows,
     rowKeys,
     sectionLayout,
+    viewportWidth,
+    fullWidthRows,
+    mergedCellRuns,
     getRowKey,
     layout,
     columnHeaderPaths,
@@ -750,7 +818,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     cellSelection,
     cellMenu,
     onCellMenuAction,
-    rowNumberOffset = 0,
+    rowNumbers,
     rowIndexOffset = 0,
     totalRowCount,
     tree,
@@ -902,17 +970,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     1;
   const bodyRowKey = (row: T, rowIndex: number) =>
     rowKeys?.[rowIndex] ?? getRowKey(row, rowIndex);
-  const treeRowState = (rowIndex: number) => {
-    const entry = tree?.entries[rowIndex];
+  const rowTreeState = (rowIndex: number) => {
+    const node = tree?.entries[rowIndex];
 
-    return entry
-      ? {
-          level: entry.level,
-          parentKey: entry.parentKey,
-          hasChildren: entry.children.length > 0,
-          isExpanded: tree.state.expandedKeys.has(entry.key),
-        }
-      : undefined;
+    return node ? treeRowState(node, tree.state.expandedKeys) : undefined;
   };
   /** 1-based `aria-rowindex` for the i-th pinned row at `edge`. */
   const pinnedRowIndex = (index: number, edge: 'top' | 'bottom') =>
@@ -1726,7 +1787,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             total is not row 1 — and numbering it would repeat a number the
             scrolling rows already own.
           */}
-          {pinnedEdge ? null : rowNumberOffset + rowIndex + 1}
+          {pinnedEdge ? null : rowNumbers?.[rowIndex]}
         </td>
       );
     }
@@ -1753,15 +1814,22 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       // Cell-range membership is a different question and has its own answer in
       // `data-cell-selected`.
       isSelected: selection?.isSelected(rowKey) ?? false,
-      tree: pinnedEdge == null ? treeRowState(rowIndex) : undefined,
+      tree: pinnedEdge == null ? rowTreeState(rowIndex) : undefined,
     };
 
-    const content = renderCellContent(
-      column,
-      row,
-      rowIndex,
-      ctx,
-      nativeLinkProps,
+    // A merged run is drawn, not spanned: every row keeps its own cell, and
+    // the ones that continue the cell above hide their value and take the
+    // run's band. Pinned rows never merge.
+    const runStarts =
+      pinnedEdge == null ? mergedCellRuns?.get(column.key) : undefined;
+    const merge = mergePosition(runStarts, rowIndex);
+    const isMergeContinuation = merge === 'middle' || merge === 'last';
+
+    const content = isMergeContinuation ? (
+      // Off screen, not gone: a row read on its own still names its group.
+      <VisuallyHidden>{getColumnText(column, row, rowIndex)}</VisuallyHidden>
+    ) : (
+      renderCellContent(column, row, rowIndex, ctx, nativeLinkProps)
     );
 
     const treeEntry = pinnedEdge == null ? tree?.entries[rowIndex] : undefined;
@@ -1807,7 +1875,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         data-link={isLinkedHeader ? '' : undefined}
         data-last-row={isLastRow ? '' : undefined}
         data-pinned={pinnedEdge}
-        data-odd={cellBandFlag(rowIndex, pinnedEdge)}
+        // A merged cell bands with its run's first row, so the run reads as
+        // one cell; a tint keys its band on this flag too.
+        data-odd={cellBandFlag(runStarts?.[rowIndex] ?? rowIndex, pinnedEdge)}
+        data-merge={merge}
         data-tint={tintSlot(
           tints,
           column.key,
@@ -1959,6 +2030,91 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   }
 
   /**
+   * A full-width row's one cell: the tree column's content (or, without a
+   * tree, the first data column's) across every column, the row number and
+   * pinned ones included. Its label stays at the start of the scrollport, in
+   * the section caption's sticky layout. Native spans stop at 1000 columns, so
+   * hidden spacers cover the rest and the label's containing block is widened
+   * across them.
+   *
+   * Not windowed and never selectable: it is one cell, and it holds no values.
+   */
+  function renderFullWidthCells(
+    row: T,
+    rowIndex: number,
+    treeItemAria?: ReturnType<typeof useTreeItem>,
+  ) {
+    const rowKey = bodyRowKey(row, rowIndex);
+    const isLastRow = rowIndex === rows.length - 1;
+    const span = Math.max(columnCount, 1);
+    const column =
+      columns.find((entry) => entry.key === tree?.columnKey) ??
+      columns.find((entry) => !entry.isStructural);
+    const treeEntry = tree?.entries[rowIndex];
+    let content: ReactNode = null;
+
+    if (column) {
+      // The row is one line tall whatever the column does, so the label
+      // truncates with an ellipsis and a tooltip rather than wrapping. The
+      // column itself passes through otherwise, so its text can be retained.
+      content = renderCellContent(
+        column.autoHeight ? { ...column, autoHeight: false } : column,
+        row,
+        rowIndex,
+        {
+          row,
+          rowKey,
+          rowIndex,
+          columnKey: column.key,
+          columnIndex: column.index,
+          section: 'body',
+          isSelected: selection?.isSelected(rowKey) ?? false,
+          tree: rowTreeState(rowIndex),
+        },
+      );
+
+      if (treeEntry) {
+        content = renderTreeCellContent(
+          treeEntry,
+          tree!.state.expandedKeys.has(treeEntry.key),
+          treeItemAria?.expandButtonProps,
+          content,
+        );
+      }
+    }
+
+    const [firstSpan, ...gapSpans] = captionColSpans(span);
+
+    return [
+      <td
+        key="full-width"
+        data-element="Cell"
+        data-full-width=""
+        // It ends at the table's edge, so it draws no column rule.
+        data-last-column=""
+        data-last-row={isLastRow ? '' : undefined}
+        data-odd={cellBandFlag(rowIndex)}
+        role="gridcell"
+        colSpan={firstSpan}
+        aria-colindex={1}
+        aria-colspan={span}
+      >
+        <div data-element="FullWidthContent">
+          <div data-element="FullWidthLabel">{content}</div>
+        </div>
+      </td>,
+      ...gapSpans.map((gapSpan, index) =>
+        renderColumnSpacer(
+          `full-width-gap:${(index + 1) * MAX_NATIVE_COLSPAN}`,
+          gapSpan,
+          undefined,
+          isLastRow,
+        ),
+      ),
+    ];
+  }
+
+  /**
    * The `<tr>` shell. Virtuoso owns the element in the virtualized path (it
    * needs its own `style` and measurement attributes), so this returns the
    * props rather than the element.
@@ -1967,15 +2123,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const rowKey = bodyRowKey(row, rowIndex);
     const isSelected = selection?.isSelected(rowKey) ?? false;
     const isDisabled = selection?.isRowDisabled(rowKey) ?? false;
-    const ctx: CubeTableRowContext<T> = {
-      row,
-      rowKey,
-      rowIndex,
-      section: 'body',
-      isSelected,
-      tree: treeRowState(rowIndex),
-    };
-    const extra = getRowProps?.(ctx);
+    const extra = getRowProps?.(
+      bodyRowContext(row, rowKey, rowIndex, isSelected, rowTreeState(rowIndex)),
+    );
 
     return {
       'data-element': 'Row',
@@ -1985,6 +2135,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       'data-row-index': rowIndex,
       'data-qa': extra?.qa,
       'data-odd': isStriped && rowIndex % 2 === 1 ? '' : undefined,
+      'data-full-width': fullWidthRows?.has(rowIndex) ? '' : undefined,
       'data-dimmed': extra?.isDimmed ? '' : undefined,
       'data-selected': isSelected ? '' : undefined,
       'data-disabled': isDisabled ? '' : undefined,
@@ -2078,21 +2229,23 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         }
       >
         {(treeItemAria) =>
-          renderRowCells(
-            row,
-            rowIndex,
-            treeItemAria,
-            // A row with a menu marks its own link as a menu target, so a long
-            // press there opens the row menu; a link a cell renders keeps the
-            // browser's (`isNativeMenuTarget`).
-            nativeLinkProps &&
-              rowProps[CONTEXT_MENU_TARGET_ATTRIBUTE] !== undefined
-              ? ({
-                  ...nativeLinkProps,
-                  [CONTEXT_MENU_TARGET_ATTRIBUTE]: '',
-                } as AnchorHTMLAttributes<HTMLAnchorElement>)
-              : nativeLinkProps,
-          )
+          fullWidthRows?.has(rowIndex)
+            ? renderFullWidthCells(row, rowIndex, treeItemAria)
+            : renderRowCells(
+                row,
+                rowIndex,
+                treeItemAria,
+                // A row with a menu marks its own link as a menu target, so a long
+                // press there opens the row menu; a link a cell renders keeps the
+                // browser's (`isNativeMenuTarget`).
+                nativeLinkProps &&
+                  rowProps[CONTEXT_MENU_TARGET_ATTRIBUTE] !== undefined
+                  ? ({
+                      ...nativeLinkProps,
+                      [CONTEXT_MENU_TARGET_ATTRIBUTE]: '',
+                    } as AnchorHTMLAttributes<HTMLAnchorElement>)
+                  : nativeLinkProps,
+              )
         }
       </TableRow>
     );
@@ -3257,26 +3410,23 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         data-index={isVirtual ? index : undefined}
         ref={isVirtual ? virtualizer.measureElement : undefined}
       >
-        {Array.from(
-          { length: Math.ceil(Math.max(columnCount, 1) / 1000) },
-          (_, index) => (
-            <td
-              key={index}
-              data-element="SectionCell"
-              role={index === 0 ? 'gridcell' : 'presentation'}
-              aria-hidden={index > 0 || undefined}
-              colSpan={Math.min(Math.max(columnCount, 1) - index * 1000, 1000)}
-              aria-colindex={index === 0 ? 1 : undefined}
-              aria-colspan={index === 0 ? Math.max(columnCount, 1) : undefined}
-            >
-              {index === 0 ? (
-                <div data-element="SectionContent">
-                  <div data-element="SectionLabel">{section.title}</div>
-                </div>
-              ) : null}
-            </td>
-          ),
-        )}
+        {captionColSpans(Math.max(columnCount, 1)).map((span, index) => (
+          <td
+            key={index}
+            data-element="SectionCell"
+            role={index === 0 ? 'gridcell' : 'presentation'}
+            aria-hidden={index > 0 || undefined}
+            colSpan={span}
+            aria-colindex={index === 0 ? 1 : undefined}
+            aria-colspan={index === 0 ? Math.max(columnCount, 1) : undefined}
+          >
+            {index === 0 ? (
+              <div data-element="SectionContent">
+                <div data-element="SectionLabel">{section.title}</div>
+              </div>
+            ) : null}
+          </td>
+        ))}
       </tr>
     );
   }
@@ -3345,7 +3495,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       qa={qa || 'Table'}
       styles={mergedStyles}
       tokens={{
-        ...sectionCaptionTokens(sectionLayout, layout.totalWidth),
+        ...sectionCaptionTokens(
+          !!(sectionLayout ?? fullWidthRows?.size),
+          viewportWidth,
+          layout.totalWidth,
+        ),
         ...headHeightToken,
         ...props.customizationProps?.tokens,
       }}

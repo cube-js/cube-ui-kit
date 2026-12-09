@@ -43,13 +43,19 @@ Never spread `cellStyles` into `style`. A token there is an invalid inline value
 
 `styled.ts` keeps the row's base, interaction overlay and text/dimming independent, so changing one does not require enumerating combinations with the others:
 
-1. `odd` and `pinned` choose the opaque `#row-base`.
+1. `odd` and `pinned` choose the opaque `#row-base`: the row picks `#row-band` or `#row-band-odd`, and a pinned row `#surface-3`. A merged run's continuing cell sets its own `#row-base` to its run's band, the one exception to cells consuming the row's paint, so a band override goes on the band tokens rather than on `#row-base`.
 2. Interaction states choose `#row-overlay`, an opaque color, and `$row-overlay-weight`, the opacity it is layered over the base at: a number from 0 to 1, read as the overlay's opacity suffix.
 3. `dimmed` and `disabled` choose `#row-text`, while `dimmed` also drives `$dim`.
 
 Tasty preserves authored priority when values repeat; value uniqueness is not a requirement. See `src/themes/AGENTS.md`.
 
 There is a regression test asserting a `selected + hovered` row computes a different background than a merely `hovered` one. Keep it.
+
+## Cell selection and keyboard navigation skip full-width rows
+
+The selection row order (`rows`, `rowKeys` and `rowIndices` of `useCellSelection`) leaves out full-width rows, so a position in it is not a row index: `rowIndices`, which the hook also returns, maps each entry to its index in the page's `rows`, the `rowIndex` its cells render with (a pinned row's to its index among its pinned rows). That is not TableView's `virtualIndex`, the virtualizer's item index, which ItemTable's section captions shift.
+
+Keyboard cell navigation moves through the same order, so the active cell steps over a full-width row as a range does. Wherever it needs the row on screen (the virtual window's mount check, the scroll to an unmounted row, the lines a page moves) it goes through `rowIndices`, then `recordIndices`; a position used as a virtual item index is off by the full-width rows above it.
 
 ## `Item` goes inside the `<th>`, never as the `<th>`
 
@@ -63,7 +69,7 @@ Keep the virtualizer's `getItemKey` callback stable until rows or their key reso
 
 ## Body column windowing
 
-Flat row focus belongs to `TableView`: keep its resting row keyed by record identity, navigate logical rows through the existing virtualizer, and cancel delayed focus when focus leaves. Cell focus under cell selection, or a cell menu, does too, through `use-cell-navigation.ts`: the active cell is a logical row key and column key, never a DOM node, so the row and column windows can unmount it. It moves through the range's own row order and columns (`useCellSelection`'s `rowKeys` and `selectableColumns`), never a second derivation of them. Find a cell by its `aria-colindex`, not by position: the column window replaces omitted cells with a spacer. Tree rows keep React Aria's owner, and active drag keys keep the drag owner's handlers. Resolve ItemTable's implicit row-header column before body windowing so its link never disappears with an omitted column.
+Flat row focus belongs to `TableView`: keep its resting row keyed by record identity, navigate logical rows through the existing virtualizer, and cancel delayed focus when focus leaves. Cell focus under cell selection, or a cell menu, does too, through `use-cell-navigation.ts`: the active cell is a logical row key and column key, never a DOM node, so the row and column windows can unmount it. It moves through the range's own row order and columns (`useCellSelection`'s `rowKeys`, `rowIndices` and `selectableColumns`), never a second derivation of them. Find a cell by its `aria-colindex`, not by position: the column window replaces omitted cells with a spacer. Tree rows keep React Aria's owner, and active drag keys keep the drag owner's handlers. Resolve ItemTable's implicit row-header column before body windowing so its link never disappears with an omitted column.
 
 Skip column-window resources when every column is retained; range changes cannot change those body cells. Reuse a range while it contains the ordinary 300px overscan at both edges. Refill only the uncovered edge up to 600px, retaining at most one surplus column at either edge; scroll endpoints and initial/layout/resize resets use the ordinary 300px band. The existing tooltip rest lifecycle resets the extra buffer separately from appearance/font notifications, so an appearance change during a gesture cannot consume it. Keep DOM reads outside state updaters. Vertical movement uses the ordinary band so newly mounted rows do not multiply the extra refill cells; unchanged bands publish no render.
 

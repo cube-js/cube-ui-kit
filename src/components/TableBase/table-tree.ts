@@ -1,4 +1,5 @@
 import type { Key } from '@react-types/shared';
+import type { CubeTableRowContext, CubeTableTreeRowState } from './types';
 
 export interface TableTreeNode<T> {
   key: Key;
@@ -187,6 +188,30 @@ export function flattenTableTree<T>(
 
   visit(nodes);
   return output;
+}
+
+/** A tree row's state, as its row and cell contexts carry it. */
+export function treeRowState<T>(
+  node: TableTreeNode<T>,
+  expandedKeys: ReadonlySet<Key>,
+): CubeTableTreeRowState {
+  return {
+    level: node.level,
+    parentKey: node.parentKey,
+    hasChildren: node.children.length > 0,
+    isExpanded: expandedKeys.has(node.key),
+  };
+}
+
+/** The context a body row's callbacks receive, such as `getRowProps`. */
+export function bodyRowContext<T>(
+  row: T,
+  rowKey: Key,
+  rowIndex: number,
+  isSelected: boolean,
+  tree?: CubeTableTreeRowState,
+): CubeTableRowContext<T> {
+  return { row, rowKey, rowIndex, section: 'body', isSelected, tree };
 }
 
 export function tableTreeDescendantKeys<T>(node: TableTreeNode<T>): Key[] {

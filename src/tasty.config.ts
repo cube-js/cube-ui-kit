@@ -76,7 +76,7 @@ export default {
     '$tree-content-height',
     '$tree-level',
     '$tree-row-offset',
-    // TableView's sections.
+    // TableView's section captions and full-width rows.
     '$section-table-width',
     '$section-viewport-width',
 

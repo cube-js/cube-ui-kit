@@ -32,6 +32,26 @@ export interface CubeDataTableColumn<T = any> extends CubeTableColumn<T> {
    * apply and can override them.
    */
   dataType?: 'string' | 'number' | 'boolean' | 'date' | 'unknown';
+  /**
+   * Merges this column's cell into the one above it when `true`: the two rows
+   * continue one group. Asked for each body row with the row displayed just
+   * above it, after the table's own sorting, so a run never crosses a page or
+   * a full-width row.
+   *
+   * The merge is drawn, not structural: a continuing cell hides its value
+   * (screen readers still read it), drops the separator above it while the
+   * column divider stays, and takes its run's band. Every row keeps its own
+   * cell, so selection, copy and sorting use each row's own value.
+   *
+   * What a screen reader hears in a continuing cell is the column's text
+   * value, from `format` or the raw value, never `render`: a column that maps
+   * codes to labels only in `render` should also give `format`. The band comes
+   * from `#row-band` and `#row-band-odd`, so override those, not `#row-base`.
+   *
+   * Merging equal values is `(row, previous) => row.region === previous.region`;
+   * a group key keeps two neighbouring groups with the same label apart.
+   */
+  isMergedWithPrevious?: (row: T, previousRow: T) => boolean;
 }
 
 /**
@@ -120,7 +140,10 @@ export interface CubeDataTableProps<T = any>
    * teleporting them. @default true
    */
   isRowMoveAnimated?: boolean;
-  /** Numbers each row down the side. @default false */
+  /**
+   * Numbers the data rows down the side, continuously across pages; see Row
+   * Numbers in the DataTable docs. @default false
+   */
   showRowNumbers?: boolean;
 
   /* ── sorting ──────────────────────────────────────────────────────── */
@@ -281,6 +304,28 @@ export interface CubeDataTableProps<T = any>
   getRowProps?: (
     ctx: CubeTableRowContext<T>,
   ) => Record<string, any> | undefined;
+  /**
+   * Renders a body row as one cell across every column, holding the tree
+   * column's content — toggle, indent and label (without a tree, the first
+   * visible column's). For group rows whose label would otherwise be cut at
+   * its column. The cell spans the row-number column too, and the row shows
+   * no number; see Row Numbers in the DataTable docs.
+   *
+   * The column's `render` or `format` draws the label; its `cellStyles` and
+   * `cellProps` don't apply. A text label stays on one line, cut with an
+   * ellipsis and a tooltip, even in an `autoHeight` column. Style a group row
+   * with `@own(full-width)` in the table-level `cellStyles` or `rowStyles`, or
+   * with `styles.FullWidthLabel`.
+   *
+   * The label stays at the start of the scrollport under horizontal scroll.
+   * The row keeps its treegrid semantics and keyboard expand/collapse, holds
+   * no values for cell selection or copy, and breaks every merged-cell run.
+   * Pinned rows are never asked. With row numbers on a later client page, the
+   * rows of the earlier pages are asked too, to count them, and asked again
+   * whenever the predicate changes identity. `ctx.isSelected` is always
+   * `false`: a row's shape doesn't follow its selection.
+   */
+  isFullWidthRow?: (ctx: CubeTableRowContext<T>) => boolean;
 
   /* ── persistence ──────────────────────────────────────────────────── */
   storageKey?: string;

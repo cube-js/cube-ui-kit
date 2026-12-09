@@ -17,7 +17,6 @@ import { clampPage, getPageInfo } from '../Pagination/use-pagination';
 import { RowCollection } from '../TableBase/RowCollection';
 import {
   buildTableTree,
-  flattenTableTree,
   reindexTableTree,
   sortTableTree,
 } from '../TableBase/table-tree';
@@ -40,6 +39,13 @@ import { compareByColumn } from '../TableBase/use-table-sort';
 import { useTableSorts } from '../TableBase/use-table-sorts';
 import { useTableStorage } from '../TableBase/use-table-storage';
 import { useTableTreeState } from '../TableBase/use-table-tree-state';
+
+import {
+  getFullWidthRows,
+  getRowNumberOffset,
+  getRowNumbers,
+} from './full-width-rows';
+import { getMergedCellRuns } from './merged-cells';
 
 import type { Key } from '@react-types/shared';
 import type { Styles } from '@tenphi/tasty';
@@ -238,6 +244,7 @@ function DataTable<T = any>(
     virtualizeThreshold,
     overscan,
     getRowProps,
+    isFullWidthRow,
     storageKey,
     styles,
     headerStyles,
@@ -431,13 +438,18 @@ function DataTable<T = any>(
     if (pageSizeProp === undefined) storage.write({ pageSize: next });
   });
 
-  const flatVisibleRows =
-    paginationMode === 'client'
-      ? sortedRows.slice(
-          (pageInfo.page - 1) * pageSize,
-          pageInfo.page * pageSize,
-        )
-      : sortedRows;
+  // Kept stable: TableView's `getItemKey` follows `rows`, and TanStack drops
+  // every cached row position when that callback changes.
+  const flatVisibleRows = useMemo(
+    () =>
+      paginationMode === 'client'
+        ? sortedRows.slice(
+            (pageInfo.page - 1) * pageSize,
+            pageInfo.page * pageSize,
+          )
+        : sortedRows,
+    [sortedRows, paginationMode, pageInfo.page, pageSize],
+  );
 
   const pageTreeRoots = useMemo(
     () =>
@@ -476,6 +488,60 @@ function DataTable<T = any>(
     : flatVisibleRows;
   const visibleRowKeys = treeModel
     ? visibleTreeEntries.map((entry) => entry.key)
+    : undefined;
+
+  // Asked once per render, so the rendering, the row numbers, the cell-range
+  // skip and the merged runs all agree on which rows span the table.
+  const fullWidthRows = getFullWidthRows({
+    rows: visibleRows,
+    nodes: treeModel ? visibleTreeEntries : undefined,
+    expandedKeys: treeState.expandedKeys,
+    getRowKey: resolvedGetRowKey,
+    isFullWidthRow,
+  });
+  const mergedCellRuns = getMergedCellRuns(
+    orderedColumns,
+    visibleRows,
+    fullWidthRows,
+  );
+
+  // Data rows are numbered and full-width rows are not, as Cube Cloud's tables
+  // do. See `getRowNumberOffset` for where a page's count starts.
+  //
+  // Memoized so a flat client table doesn't re-ask earlier pages every render,
+  // while `isFullWidthRow`, the row-key resolver and the sorted rows keep their
+  // identity; a tree reruns it whenever its expanded keys change identity.
+  const offsetRows = treeModel ? undefined : sortedRows;
+  const offsetRoots = treeModel ? processedTreeRoots : undefined;
+  const offsetExpandedKeys = treeModel ? treeState.expandedKeys : undefined;
+  const rowNumberOffset = useMemo(
+    () =>
+      showRowNumbers
+        ? getRowNumberOffset({
+            paginationMode,
+            page: pageInfo.page,
+            pageSize,
+            rows: offsetRows,
+            treeRoots: offsetRoots,
+            expandedKeys: offsetExpandedKeys,
+            getRowKey: resolvedGetRowKey,
+            isFullWidthRow,
+          })
+        : 0,
+    [
+      showRowNumbers,
+      paginationMode,
+      pageInfo.page,
+      pageSize,
+      offsetRows,
+      offsetRoots,
+      offsetExpandedKeys,
+      resolvedGetRowKey,
+      isFullWidthRow,
+    ],
+  );
+  const rowNumbers = showRowNumbers
+    ? getRowNumbers(rowNumberOffset, visibleRows.length, fullWidthRows)
     : undefined;
 
   const [ownColumnWidths, setOwnColumnWidths] = useState<
@@ -555,39 +621,58 @@ function DataTable<T = any>(
   //
   // The keys are built here rather than inside the hook so they cannot disagree
   // with the ones the renderer stamps — a pinned row is keyed by its own index
-  // within its group, exactly as `renderPinnedRow` keys it.
-  const selectionRows = useMemo(
-    () => [
-      ...(pinnedTopRows ?? []),
-      ...visibleRows,
-      ...(pinnedBottomRows ?? []),
-    ],
-    [pinnedTopRows, visibleRows, pinnedBottomRows],
-  );
-  const selectionRowKeys = useMemo(
-    () => [
-      // Section-qualified, matching what the renderer stamps: the same record
-      // is routinely pinned at both edges, and one flat key space collapsed the
-      // two into whichever came first.
-      ...(pinnedTopRows ?? []).map((row, index) =>
+  // within its group, exactly as `renderPinnedRow` keys it. Each row also keeps
+  // the index it renders with, so a copy formats it as it shows.
+  //
+  // A full-width row holds no values, so a range steps over it.
+  const {
+    rows: selectionRows,
+    keys: selectionRowKeys,
+    indices: selectionRowIndices,
+  } = useMemo(() => {
+    const order = {
+      rows: [] as T[],
+      keys: [] as Key[],
+      indices: [] as number[],
+    };
+    const add = (row: T, key: Key, index: number) => {
+      order.rows.push(row);
+      order.keys.push(key);
+      order.indices.push(index);
+    };
+
+    // Section-qualified, matching what the renderer stamps: the same record is
+    // routinely pinned at both edges, and one flat key space collapsed the two
+    // into whichever came first.
+    pinnedTopRows?.forEach((row, index) =>
+      add(
+        row,
         selectionRowKey('pinnedTop', resolvedGetRowKey(row, index)),
+        index,
       ),
-      ...visibleRows.map(
-        (row, index) =>
-          visibleRowKeys?.[index] ?? resolvedGetRowKey(row, index),
-      ),
-      ...(pinnedBottomRows ?? []).map((row, index) =>
+    );
+    visibleRows.forEach((row, index) => {
+      if (fullWidthRows?.has(index)) return;
+
+      add(row, visibleRowKeys?.[index] ?? resolvedGetRowKey(row, index), index);
+    });
+    pinnedBottomRows?.forEach((row, index) =>
+      add(
+        row,
         selectionRowKey('pinnedBottom', resolvedGetRowKey(row, index)),
+        index,
       ),
-    ],
-    [
-      pinnedTopRows,
-      visibleRows,
-      visibleRowKeys,
-      pinnedBottomRows,
-      resolvedGetRowKey,
-    ],
-  );
+    );
+
+    return order;
+  }, [
+    pinnedTopRows,
+    visibleRows,
+    visibleRowKeys,
+    fullWidthRows,
+    pinnedBottomRows,
+    resolvedGetRowKey,
+  ]);
 
   // The hook works in one flat row order; the section a row belongs to is a
   // property of where it sits in that order, so it is resolved here rather than
@@ -598,10 +683,12 @@ function DataTable<T = any>(
 
       const index = selectionRowKeys.indexOf(rowKey);
       const topCount = pinnedTopRows?.length ?? 0;
+      const bottomStart =
+        selectionRowKeys.length - (pinnedBottomRows?.length ?? 0);
       const section: CubeTableRowSection =
         index < topCount
           ? 'pinnedTop'
-          : index < topCount + visibleRows.length
+          : index < bottomStart
             ? 'body'
             : 'pinnedBottom';
 
@@ -614,6 +701,7 @@ function DataTable<T = any>(
     columns: layout.columns,
     rows: selectionRows,
     rowKeys: selectionRowKeys,
+    rowIndices: selectionRowIndices,
     isCellSelectable: isCellSelectable ? resolveCellSelectable : undefined,
     range: selectedCellRange,
     defaultRange: defaultSelectedCellRange,
@@ -701,15 +789,6 @@ function DataTable<T = any>(
   const isColumnDragEnabled =
     canReorderColumns && draggableColumnKeys.length > 1;
 
-  const treeRowNumberOffset = treeModel
-    ? paginationMode === 'client'
-      ? flattenTableTree(
-          processedTreeRoots.slice(0, (pageInfo.page - 1) * pageSize),
-          treeState.expandedKeys,
-        ).length
-      : 0
-    : null;
-
   const renderTable = (
     columnDragState?: any,
     columnDropState?: any,
@@ -722,20 +801,15 @@ function DataTable<T = any>(
       qa={qa || 'DataTable'}
       rows={visibleRows}
       rowKeys={visibleRowKeys}
+      viewportWidth={containerWidth}
+      fullWidthRows={fullWidthRows}
+      mergedCellRuns={mergedCellRuns}
       pinnedTopRows={pinnedTopRows}
       pinnedBottomRows={pinnedBottomRows}
-      // Continuous across pages: row 101 is row 101, not row 1 of page two.
-      //
-      // Server mode counts too — the page and its size are known there just the
-      // same, and `rows` is that page. Only `'off'` starts at 1, because then
-      // there is no page to be on.
-      rowNumberOffset={
-        treeRowNumberOffset ??
-        (paginationMode === 'off' ? 0 : (pageInfo.page - 1) * pageSize)
-      }
-      // The same offset drives `aria-rowindex`, which is document-absolute by
-      // contract — a screen reader on page 3 should hear "row 51 of 240", not
-      // "row 1 of 25".
+      rowNumbers={rowNumbers}
+      // `aria-rowindex` counts every row, full-width ones included: it is
+      // document-absolute by contract — a screen reader on page 3 should hear
+      // "row 51 of 240", not "row 1 of 25".
       rowIndexOffset={
         treeModel
           ? 0

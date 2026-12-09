@@ -72,6 +72,45 @@ const TREE_ROWS: TreeResultRow[] = [
   { ...ROWS[5], id: 'emea', region: 'EMEA' },
 ];
 
+/** Parents with labels longer than the region column. */
+const GROUP_ROWS: TreeResultRow[] = [
+  {
+    ...ROWS[0],
+    id: 'americas',
+    region: 'Americas: North, Central and South America',
+    children: [
+      { ...ROWS[1], id: 'us-east', region: 'US East' },
+      { ...ROWS[2], id: 'us-west', region: 'US West' },
+      { ...ROWS[3], id: 'brazil', region: 'Brazil' },
+    ],
+  },
+  {
+    ...ROWS[4],
+    id: 'emea',
+    region: 'Europe, the Middle East and Africa',
+    children: [
+      { ...ROWS[5], id: 'eu-central', region: 'EU Central' },
+      { ...ROWS[6], id: 'eu-west', region: 'EU West' },
+    ],
+  },
+];
+
+/** Ordered by region, then channel, so equal values sit together. */
+const MERGED_ROWS: ResultRow[] = (
+  [
+    ['us-east-1', 'organic'],
+    ['us-east-1', 'organic'],
+    ['us-east-1', 'paid'],
+    ['us-east-1', 'email'],
+    ['us-west-2', 'organic'],
+    ['us-west-2', 'paid'],
+    ['us-west-2', 'paid'],
+    ['eu-central-1', 'organic'],
+    ['eu-central-1', 'referral'],
+    ['ap-south-1', 'email'],
+  ] as const
+).map(([region, channel], index) => ({ ...ROWS[index], region, channel }));
+
 const COLUMNS: CubeDataTableColumn<ResultRow>[] = [
   { key: 'region', title: 'Region', minWidth: 140 },
   { key: 'channel', title: 'Channel', minWidth: 120 },
@@ -356,6 +395,57 @@ export const TreeRows: Story = {
         canvas.getByRole('button', { name: /^Collapse Americas/ }),
       ).toBeVisible();
     });
+  },
+};
+
+/**
+ * `isFullWidthRow` turns a parent into a group row: one cell across every
+ * column, holding the tree column's toggle and label. The label is no longer
+ * cut at the pinned column, and it stays at the start of the scrollport when the
+ * figures scroll sideways.
+ */
+export const GroupRows: Story = {
+  args: {
+    data: GROUP_ROWS,
+    columns: COLUMNS.map((column) =>
+      column.key === 'region' ? { ...column, pin: 'start' as const } : column,
+    ),
+    getRowChildren: (row) => (row as TreeResultRow).children,
+    defaultExpandedKeys: ['americas', 'emea'],
+    isFullWidthRow: ({ tree }) => !!tree?.hasChildren,
+    paginationMode: 'off',
+    isAutoHeight: true,
+    width: '560px',
+  },
+};
+
+/**
+ * `isMergedWithPrevious` draws a column's cell across consecutive rows that
+ * continue one group: the value shows once, the separators inside the run go,
+ * and the run keeps its first row's band. Every row still holds its own value,
+ * so a range copies it on each line and a screen reader reads it on each row.
+ */
+export const MergedCells: Story = {
+  args: {
+    data: MERGED_ROWS,
+    columns: [
+      {
+        key: 'region',
+        title: 'Region',
+        minWidth: 140,
+        isMergedWithPrevious: (row, previous) => row.region === previous.region,
+      },
+      {
+        key: 'channel',
+        title: 'Channel',
+        minWidth: 120,
+        isMergedWithPrevious: (row, previous) =>
+          row.region === previous.region && row.channel === previous.channel,
+      },
+      ...COLUMNS.slice(2),
+    ],
+    paginationMode: 'off',
+    isAutoHeight: true,
   },
 };
 

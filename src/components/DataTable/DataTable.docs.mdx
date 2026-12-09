@@ -42,7 +42,7 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 #### Data
 
 - **`data`** `readonly T[]` — The rows.
-- **`columns`** `CubeDataTableColumnDefinition<T>[]` — Leaf columns use the same shape as `ItemTable`'s, plus `dataType`; group nodes contain nested `children`.
+- **`columns`** `CubeDataTableColumnDefinition<T>[]` — Leaf columns use the same shape as `ItemTable`'s, plus `dataType` and `isMergedWithPrevious`; group nodes contain nested `children`.
 - **`rowKey`** `string` (default: `'id'`) — Property to read the row identity from.
 - **`getRowKey`** `(row: T, index: number) => Key` — Wins over `rowKey`.
 - **`getRowChildren`** `(row: T) => readonly T[] | undefined` — Enables nested treegrid rows; `data` contains roots.
@@ -50,6 +50,7 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 - **`expandedKeys`** `Key[]` — Controlled expansion.
 - **`defaultExpandedKeys`** `Key[]` — Initial expansion. Nothing is expanded by default.
 - **`onExpand`** `(keys, info) => void` — Reports the resulting keys and toggled row metadata.
+- **`isFullWidthRow`** `(ctx: CubeTableRowContext<T>) => boolean` — Renders a body row as one cell across every column, holding the tree column's content (without a tree, the first visible column's). See [Group Rows](#group-rows).
 - **`pinnedTopRows`** `readonly T[]` — Rows stuck to the top of the scroller. Ordinary rows as far as the columns are concerned.
 - **`pinnedBottomRows`** `readonly T[]` — The same, at the bottom. This is where totals go.
 
@@ -76,7 +77,7 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 - **`isHeaderSticky`** `boolean` (default: `true`)
 - **`isAutoHeight`** `boolean` (default: `false`) — Shrink-wraps the frame to the rendered rows instead of filling its flex pane. It takes precedence over root height/flex sizing and disables virtualization.
 - **`isRowMoveAnimated`** `boolean` (default: `true`) — Slide rows to their new positions when the order changes, instead of teleporting them. Respects `prefers-reduced-motion`.
-- **`showRowNumbers`** `boolean` (default: `false`) — A continuous count down the side, which stays continuous across pages.
+- **`showRowNumbers`** `boolean` (default: `false`) — Numbers the data rows down the side. See [Row Numbers](#row-numbers).
 
 #### Sorting
 
@@ -161,6 +162,10 @@ Presentational, not a Cube type. `number` right-aligns the column and switches i
 
 The figures sit under the column's own `cellStyles`, so those still apply in either form. A function is still called per cell, and its result is merged over the figures.
 
+#### Column `isMergedWithPrevious`
+
+`(row: T, previousRow: T) => boolean`. Return `true` to draw this column's cell as one with the cell above it. See [Merged Cells](#merged-cells).
+
 #### Column `cellStyles`
 
 Tasty styles for one column's body cells, exactly as in [ItemTable](/docs/data-itemtable--docs): tokens, units, presets and state maps all work, and a state key asks about the cell itself. In the table-level `cellStyles` a bare key asks about the table instead, so a map copied from there that keys on `shape=card` or `column-dividers` matches nothing in a column; `@own(...)` asks about the cell in both. Values read as tasty, not CSS: `paddingLeft: 24` sets all four sides (the others to 0), so set one side with the CSS longhand and a unit (`paddingInlineStart: '24px'`); a bare number takes a unit on tasty's own properties (pass `lineHeight: '1.2'` for a unitless one) but not on plain CSS ones (`borderRadius: '4px'`, or `radius`); colors inside `border` / `outline` must be tokens (`'1px solid #red'`); a vendor key needs its CSS name in quotes (`'-webkit-line-clamp': 2`), since a capitalised `WebkitLineClamp` reads as a sub-element; and `textOverflow: 'ellipsis'` also adds `overflow: hidden` and `white-space: nowrap`. The function form runs per cell with the cell's context, which is how a pinned row is styled apart from the body:
@@ -190,6 +195,8 @@ Supports [Base Properties](/docs/getting-started-base-properties--docs).
 Customizes the root frame. Every internal part of the grid is a **sub-element** reachable from this one prop — the same contract, and the same sub-element names, as [ItemTable](/docs/data-itemtable--docs#styling-properties).
 
 `DataTable` adds `StateCell`, the full-span cell that carries the empty, no-results and error content, and `HeaderGroupCell`, a spanning cell in a multi-row header. `StateCell` is deliberately not a `Cell`, so it takes none of the row's banding or hover paint.
+
+A [group row](#group-rows) is a `Cell` with the `full-width` modifier, so it keeps the row's paint. Inside it, `FullWidthContent` is as wide as the table, and `FullWidthLabel` is the sticky box that holds the label at the start of the scrollport.
 
 #### Targeted slots
 
@@ -223,7 +230,7 @@ These properties allow direct style application without using the `styles` prop:
 | `column-dividers` | `boolean` | Vertical rules between columns — always on here |
 | `range-dragging` | `boolean` | A cell-range drag is in progress |
 
-Cell-level, in addition to `ItemTable`'s: `cell-selected`, `last-column`, `pinned`.
+Cell-level, in addition to `ItemTable`'s: `cell-selected`, `last-column`, `pinned`, `full-width` (a group row's one cell, and its row) and `merge` (`first`, `middle` or `last` in a merged run).
 
 ## Pivoted Results and Column Groups
 
@@ -273,11 +280,66 @@ Tree mode uses the same nested-data contract as `ItemTable`:
 
 Multi-sort is recursive: every sibling collection is sorted by the same precedence. Client pagination slices roots and keeps complete subtrees together; server pages are rendered exactly as supplied and `total` counts roots. Pinned rows remain ordinary non-hierarchical totals.
 
-Only visible descendants participate in cell ranges and virtualization. Collapsing a range endpoint makes the effective range inactive; a controlled or uncontrolled range is restored when that endpoint becomes visible again. Client row numbers remain continuous across root pages, while server tree pages restart at 1 because preceding descendant counts are unknown.
+Only visible descendants participate in cell ranges and virtualization. Collapsing a range endpoint makes the effective range inactive; a controlled or uncontrolled range is restored when that endpoint becomes visible again. [Row Numbers](#row-numbers) says how a tree page's count starts.
 
 The native table exposes `role="treegrid"`, `aria-level`, `aria-expanded`, `aria-posinset` and `aria-setsize`. Right/Left expand, collapse or move to the parent; Up/Down traverse visible rows, and typeahead reads `treeColumnKey`. Customize the hierarchy chrome with `styles.TreeContent`, `styles.TreeToggle` and `styles.TreeValue`.
 
 <Canvas of={DataTableStories.TreeRows} />
+
+### Group Rows
+
+`isFullWidthRow` renders a body row as one cell across every column. It holds the tree column's content: the toggle, the indent and the label. A group label is then no longer cut at its column, and it stays at the start of the scrollport when the other columns scroll sideways. The cell spans pinned and scrolling columns alike, and the row-number column too.
+
+```jsx
+<DataTable
+  data={regions}
+  columns={columns}
+  getRowChildren={(row) => row.children}
+  isFullWidthRow={({ tree }) => !!tree?.hasChildren}
+/>
+```
+
+The predicate gets the row context, `tree` included, and is asked for body rows only: pinned rows never span. Without a tree, the cell holds the first visible column's content.
+
+The column's `render` or `format` draws the label, but its `cellStyles` and `cellProps` don't apply to the spanning cell. A text label stays on one line, cut with an ellipsis and a tooltip, even in an `autoHeight` column. Style a group row with `@own(full-width)` in the table-level `cellStyles` or `rowStyles`, or with `styles.FullWidthLabel`.
+
+With `showRowNumbers`, a group row shows no number and the count runs over data rows only; see [Row Numbers](#row-numbers).
+
+A group row keeps its tree semantics: `aria-level` and `aria-expanded` on the row, Right/Left to expand and collapse, and one `gridcell` with `aria-colspan` for its content. It holds no values, so a cell range steps over it and a copy leaves it out.
+
+<Canvas of={DataTableStories.GroupRows} />
+
+## Merged Cells
+
+`isMergedWithPrevious` on a column draws its cell across consecutive rows that continue one group. It is asked for each body row with the row displayed above it, after the table's own sorting, so a sort redraws the runs.
+
+```jsx
+const columns = [
+  {
+    key: 'region',
+    title: 'Region',
+    isMergedWithPrevious: (row, previous) => row.region === previous.region,
+  },
+  {
+    key: 'channel',
+    title: 'Channel',
+    // A group key keeps two neighbouring groups with the same label apart.
+    isMergedWithPrevious: (row, previous) =>
+      row.region === previous.region && row.channel === previous.channel,
+  },
+  { key: 'orders', title: 'Orders', dataType: 'number' },
+];
+```
+
+The merge is drawn, not spanned. Every row keeps its own cell, with no `rowspan`: a continuing cell hides its value on screen, drops the separator above it and takes the band of its run's first row, while the column divider keeps running down its side. A screen reader still reads the value on every row, and cell selection, copy, sorting and the value pipeline use each row's own value.
+
+A continuing cell renders the column's text value for screen readers, from `format` or the raw value, not `render`. A column that maps codes to labels only in `render` should also give `format`.
+
+A run takes its band from `#row-band` and `#row-band-odd`, as the rows do, so set a band override on those tokens rather than on `#row-base`.
+
+A run never crosses a page or a [group row](#group-rows), and pinned rows never merge.
+
+<Canvas of={DataTableStories.MergedCells} />
 
 ## Examples
 
@@ -307,6 +369,13 @@ A newly sorted column is **appended**, so it is the least significant — the or
 Pinned rows stick to the edges of the scroller while the rest scrolls under them. They are excluded from sorting and paging — a total is not a row competing for a position.
 
 ### Row Numbers
+
+`showRowNumbers` counts the data rows: a [group row](#group-rows) and a pinned row show no number, and the count runs on past them. It is continuous across pages:
+
+- **Client pages** carry on from the data rows of the pages before. With group rows, `isFullWidthRow` is also asked for the rows of those pages, to count them; on a tree, only rows under expanded parents count.
+- **Server pages** cannot see the pages before, so a page counts every earlier row and starts at `(page - 1) * pageSize + 1`, whatever group rows they held.
+- **Server tree pages** start at 1, as the earlier pages' descendants are unknown.
+- With `paginationMode="off"`, the count starts at 1.
 
 <Canvas of={DataTableStories.RowNumbers} />
 
@@ -520,7 +589,7 @@ Under the hood each distinct color becomes a small adaptive theme named by a has
 
 The table is a `role="grid"` with document-absolute `aria-rowindex` / `aria-colindex`, and `aria-rowcount` counts pinned rows and every visible header row. Group cells use native `scope="colgroup"` / `colSpan`; ungrouped leaf headers span the remaining rows. Every sorted leaf column carries `aria-sort`, not just the first.
 
-With cell selection on, or a cell menu, the grid is one stop in the tab order: the active cell holds the only `tabIndex={0}` (roving tabindex), and the arrow keys move it across body and header cells alike, skipping the structural columns. A header's resize handle joins the tab order while its header is the active cell, and focus shows as a ring inside the cell. When the active cell scrolls out of the rendered rows or columns, focus waits on the scrolling area, which draws the ring, and the place is kept: the next arrow key moves from the active cell, and with a cell menu `Shift`+`F10` or the Menu key brings focus back to it, so a second press opens its menu. While an error or the loading skeleton stands in for the rows, focus waits there too and the keys move nothing; once the rows are back, the next arrow key moves from the active cell. When the active cell's row or column is removed, the cell now in its place takes over. Selectable cells carry `aria-selected`, and a range grid is `aria-multiselectable`, so a screen reader says which cells are selected. This is for flat tables: tree rows keep React Aria's row focus, so a tree table's cell menu opens by pointer only.
+With cell selection on, or a cell menu, the grid is one stop in the tab order: the active cell holds the only `tabIndex={0}` (roving tabindex), and the arrow keys move it across body and header cells alike, skipping the structural columns. A header's resize handle joins the tab order while its header is the active cell, and focus shows as a ring inside the cell. When the active cell scrolls out of the rendered rows or columns, focus waits on the scrolling area, which draws the ring, and the place is kept: the next arrow key moves from the active cell, and with a cell menu `Shift`+`F10` or the Menu key brings focus back to it, so a second press opens its menu. While an error or the loading skeleton stands in for the rows, focus waits there too and the keys move nothing; once the rows are back, the next arrow key moves from the active cell. When the active cell's row or column is removed, the cell now in its place takes over. The active cell steps over a [group row](#group-rows), as a range does, and `Page Up` / `Page Down` count it among the rows on screen. Selectable cells carry `aria-selected`, and a range grid is `aria-multiselectable`, so a screen reader says which cells are selected. This is for flat tables: tree rows keep React Aria's row focus, so a tree table's cell menu opens by pointer only.
 
 With `cellSelectionMode="none"` the cells take keyboard focus only when there is a cell menu: the arrow keys move without selecting, and `Shift`+`F10` opens the menu. Without one there are no cells to move between, and a header cell takes a tab stop when it is interactive — sortable, carrying a menu, or reorderable. Either way, `Shift`+`F10` on a header opens its column menu, and `Alt`+`←` / `→` moves a reorderable column, so neither needs a pointer.
 

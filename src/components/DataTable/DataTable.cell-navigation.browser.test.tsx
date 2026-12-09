@@ -477,6 +477,94 @@ describe('DataTable keyboard cell navigation', () => {
   });
 });
 
+describe('DataTable keyboard cell navigation over full-width rows', () => {
+  // A full-width group row above every four data rows: g0, r1–r4, g5, …
+  const GROUPED = ROWS.map((record, index) =>
+    index % 5 === 0
+      ? { ...record, id: `g${index}`, name: `Group ${index}` }
+      : record,
+  );
+
+  function GroupedTable() {
+    return (
+      <Table
+        isVirtualized
+        data={GROUPED}
+        isFullWidthRow={({ row: record }) => record.id.startsWith('g')}
+      />
+    );
+  }
+
+  /** The first and last body rows wholly on screen, by their row index. */
+  function visibleRowRange() {
+    const sc = scroller();
+    const head = grid().querySelector('thead')!.getBoundingClientRect();
+    const bottom =
+      sc.getBoundingClientRect().top + sc.clientTop + sc.clientHeight;
+    const indices = Array.from(
+      grid().querySelectorAll<HTMLElement>('tbody tr[data-row-index]'),
+    )
+      .filter((tr) => {
+        const bounds = tr.getBoundingClientRect();
+
+        return bounds.top >= head.bottom - 1 && bounds.bottom <= bottom + 1;
+      })
+      .map((tr) => Number(tr.dataset.rowIndex));
+
+    return [Math.min(...indices), Math.max(...indices)] as const;
+  }
+
+  it('steps over them with the arrows, also past the virtual window', async () => {
+    renderWithRoot(<GroupedTable />);
+    await vi.waitFor(() => expect(cell('r1', 'name')).toBeInTheDocument());
+
+    // The first row is a full-width one: Tab enters below it.
+    await enterTable();
+    expect(cell('r1', 'name')).toHaveFocus();
+
+    await key('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(cell('r6', 'name')).toHaveFocus();
+    expectClear(cell('r6', 'name')!);
+
+    await key('{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}');
+    expect(grid().querySelector('thead [data-key="name"]')).toHaveFocus();
+
+    // Forty full-width rows sit above the last data row, more than the
+    // window's overscan: it is scrolled to by its own item.
+    await key('{Control>}{End}{/Control}{Home}');
+    await vi.waitFor(() => expect(cell('r199', 'name')).toHaveFocus());
+    expectClear(cell('r199', 'name')!);
+
+    await key('{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}');
+    await vi.waitFor(() => expect(cell('r194', 'name')).toHaveFocus());
+    expectClear(cell('r194', 'name')!);
+  });
+
+  it('pages by the rows on screen, full-width ones counted', async () => {
+    renderWithRoot(<GroupedTable />);
+    await vi.waitFor(() => expect(cell('r1', 'name')).toBeInTheDocument());
+
+    await enterTable();
+
+    let [, lastSeen] = visibleRowRange();
+
+    // Each page starts at most one row past the last one shown, so no row is
+    // scrolled past unseen.
+    for (let page = 0; page < 3; page++) {
+      const from = document.activeElement;
+
+      await key('{PageDown}');
+      await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
+      expectClear(document.activeElement as HTMLElement);
+
+      const [first, last] = visibleRowRange();
+
+      expect(first).toBeLessThanOrEqual(lastSeen + 1);
+      lastSeen = last;
+    }
+  });
+});
+
 describe('DataTable cell menu', () => {
   const ITEMS = (
     <>

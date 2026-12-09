@@ -44,6 +44,8 @@ export const componentTokens = [
   '$action-size',
   // ItemTable's rows and cells
   '#row-base',
+  '#row-band',
+  '#row-band-odd',
   '#row-overlay',
   '#row-text',
   '$row-overlay-weight',
