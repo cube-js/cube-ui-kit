@@ -152,6 +152,23 @@ describe('<SubMenuTrigger />', () => {
       );
     });
 
+    it('closes a hover-opened submenu on Tab', async () => {
+      renderWithRoot(basicSubmenu);
+
+      const trigger = screen.getByRole('menuitem', { name: 'Share' });
+
+      act(() => trigger.focus());
+      await userEvent.hover(trigger);
+      await screen.findByRole('menuitem', { name: 'Copy link' });
+      await userEvent.tab();
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('menuitem', { name: 'Copy link' }),
+        ).not.toBeInTheDocument(),
+      );
+    });
+
     it.each(['{Enter}', ' '])(
       'moves focus into a hover-opened submenu on %s',
       async (key) => {

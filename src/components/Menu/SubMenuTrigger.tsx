@@ -334,13 +334,17 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       e.nativeEvent.stopImmediatePropagation();
       openFromKeyboard();
     }
-    // The key back toward the start closes the submenu if open
-    // Escape closes a submenu that a hover opened, while focus is still on
-    // its trigger. The parent menu doesn't get it: the submenu's popover is
-    // the topmost overlay.
+    // The key back toward the start closes the submenu, and so does Escape:
+    // after a hover open focus is still here, and the parent menu doesn't get
+    // it, as the submenu's popover is the topmost overlay.
     else if ((e.key === closeKey || e.key === 'Escape') && state.isOpen) {
       e.preventDefault();
       e.stopPropagation();
+      state.close();
+    }
+    // Tab leaves the menu. A submenu a hover opened follows the trigger in
+    // the Tab order, so it closes first, and Tab moves on as it would.
+    else if (e.key === 'Tab' && state.isOpen && isOpenedByHover) {
       state.close();
     }
   };
