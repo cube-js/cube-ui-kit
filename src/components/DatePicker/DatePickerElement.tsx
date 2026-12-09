@@ -10,8 +10,8 @@ export const DatePickerElement = tasty(Space, {
     gap: '.5x 0',
     minWidth: 'min-content',
     outline: {
-      '': '#purple-03.0',
-      focused: '#purple-03',
+      '': '#primary-accent-text.0',
+      focused: '#primary-accent-text',
     },
     radius: true,
   },
