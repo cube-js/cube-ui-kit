@@ -1144,3 +1144,52 @@ describe('Item text selection', () => {
     }
   });
 });
+
+/**
+ * A cut-off label turns the automatic tooltip on, and an active tooltip used
+ * to keep a disabled item focusable: the same ItemButton was a Tab stop in a
+ * narrow window and skipped in a wide one. Only the caller's tooltip counts,
+ * as in `Button`.
+ */
+describe('Item disabled focusability', () => {
+  const LONG_LABEL = 'A label far too long to ever fit inside this narrow box';
+
+  it('stays natively disabled whether or not its label is cut off', async () => {
+    const content = (width: number) => (
+      <div style={{ width }}>
+        <ItemButton isDisabled>{LONG_LABEL}</ItemButton>
+      </div>
+    );
+    const { rerender } = renderWithRoot(content(80));
+
+    await settle();
+
+    const button = screen.getByRole('button');
+    const label = button.querySelector('[data-element="Label"]') as HTMLElement;
+
+    expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+    expect(button).toBeDisabled();
+
+    rerender(content(1000));
+    await settle();
+
+    expect(screen.getByRole('button')).toBeDisabled();
+  });
+
+  it('keeps a tooltip of its own reachable while disabled', async () => {
+    renderWithRoot(
+      <ItemButton isDisabled tooltip="Not enough permissions">
+        Save
+      </ItemButton>,
+    );
+
+    await userEvent.keyboard('{Tab}');
+
+    expect(screen.getByRole('button')).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole('tooltip')).toHaveTextContent(
+        'Not enough permissions',
+      ),
+    );
+  });
+});

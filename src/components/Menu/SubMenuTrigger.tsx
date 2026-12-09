@@ -1,3 +1,4 @@
+import { focusSafely, getInteractionModality } from '@react-aria/interactions';
 import { useSyncRef } from '@react-aria/utils';
 import { tasty } from '@tenphi/tasty';
 import React, {
@@ -26,8 +27,10 @@ import { Popover } from '../Modal/Popover';
 import { MenuContext, MenuContextValue, useMenuContext } from './MenuContext';
 import { SubmenuTriggerContext } from './SubmenuTriggerContext';
 
-// Default placement & offset for sub-menus (matches Spectrum / Aria)
+// Default placement & offset for sub-menus (matches Spectrum / Aria): at the
+// inline end of the item, which is its left in right-to-left text.
 const DEFAULT_PLACEMENT: Placement = 'right top';
+const DEFAULT_RTL_PLACEMENT: Placement = 'left top';
 const DEFAULT_OFFSET = 4;
 const DEFAULT_CROSS_OFFSET = -5;
 // React Aria's default space between an overlay and the viewport's edges.
@@ -95,7 +98,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     props.placement !== undefined || props.offset !== undefined;
   const {
     children,
-    placement = DEFAULT_PLACEMENT,
+    placement: placementProp,
     offset = DEFAULT_OFFSET,
     crossOffset = DEFAULT_CROSS_OFFSET,
     shouldFlip = true,
@@ -156,6 +159,27 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
 
   if (isOverParent && !state.isOpen) setIsOverParent(false);
 
+  // A hover opens the submenu without moving focus, as React Aria's does: the
+  // user only moved the pointer. A key on the trigger moves focus in.
+  const [isOpenedByHover, setIsOpenedByHover] = useState(false);
+
+  if (isOpenedByHover && !state.isOpen) setIsOpenedByHover(false);
+
+  const submenuAutoFocus = isOpenedByHover ? false : autoFocus;
+
+  // The reading direction at the trigger, read when the submenu opens, as
+  // `Menu` reads it for inline actions: it picks the side the submenu opens
+  // on, and the keys that open and close it.
+  const [isRtl, setIsRtl] = useState(false);
+  const placement =
+    placementProp ?? (isRtl ? DEFAULT_RTL_PLACEMENT : DEFAULT_PLACEMENT);
+
+  const openSubmenu = (byHover: boolean) => {
+    setIsOpenedByHover(byHover);
+    setIsRtl(isRightToLeft(domTriggerRef.current));
+    state.open();
+  };
+
   const { overlayProps: positionProps, placement: resolvedPlacement } =
     useOverlayPosition({
       targetRef: domTriggerRef,
@@ -211,9 +235,22 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
    * Build a MenuContext for the nested menu so it behaves just like a regular
    * popover-based Menu (selection handling, focus management, etc.).
    */
+  // The submenu is named after its trigger, unless it has a name of its own:
+  // `aria-labelledby` would outrank its `aria-label`.
+  const hasOwnName =
+    (menu.props as { 'aria-label'?: string })['aria-label'] != null ||
+    (menu.props as { 'aria-labelledby'?: string })['aria-labelledby'] != null;
+  // The trigger item keeps an `id` of the consumer's; the submenu then points
+  // at that one instead of the id React Aria generated.
+  const triggerId = (
+    menuTrigger.props as { item?: { props?: { id?: string } } }
+  ).item?.props?.id;
   const nestedMenuContext = useMemo(() => {
     const ctx: MenuContextValue = {
       ...menuProps,
+      'aria-labelledby': hasOwnName
+        ? undefined
+        : (triggerId ?? menuProps['aria-labelledby']),
       ref: menuRef,
       // Pass the parent's onClose to close the entire menu hierarchy
       onClose: () => {
@@ -226,7 +263,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
         }
       },
       closeOnSelect: true,
-      autoFocus,
+      autoFocus: submenuAutoFocus,
       mods: {
         popover: true,
       },
@@ -237,7 +274,9 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     return ctx;
   }, [
     menuProps,
-    autoFocus,
+    hasOwnName,
+    triggerId,
+    submenuAutoFocus,
     state,
     parentContext.onClose,
     parentContext.isClosing,
@@ -262,15 +301,28 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
 
   // ----- Render -----
 
+  // Opens the submenu from a key, or moves focus into one a hover opened.
+  const openFromKeyboard = () => {
+    if (state.isOpen) {
+      if (menuRef.current) focusSafely(menuRef.current);
+    } else {
+      openSubmenu(false);
+    }
+  };
+
   // Handle keyboard navigation
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (isDisabled) return;
 
-    // Arrow right opens submenu
-    if (e.key === 'ArrowRight') {
+    // The key toward the inline end opens the submenu, the other closes it.
+    const [openKey, closeKey] = isRightToLeft(e.currentTarget)
+      ? ['ArrowLeft', 'ArrowRight']
+      : ['ArrowRight', 'ArrowLeft'];
+
+    if (e.key === openKey) {
       e.preventDefault();
       e.stopPropagation();
-      state.open();
+      openFromKeyboard();
     }
     // Enter or Space opens submenu. Preventing the default keeps `MenuItem`
     // from passing the key on to React Aria's item handler, which would click
@@ -280,12 +332,19 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       e.stopPropagation();
       // Stop immediate propagation to prevent React Aria's handlers from running
       e.nativeEvent.stopImmediatePropagation();
-      state.open();
+      openFromKeyboard();
     }
-    // Arrow left closes submenu if open
-    else if (e.key === 'ArrowLeft' && state.isOpen) {
+    // The key back toward the start closes the submenu, and so does Escape:
+    // after a hover open focus is still here, and the parent menu doesn't get
+    // it, as the submenu's popover is the topmost overlay.
+    else if ((e.key === closeKey || e.key === 'Escape') && state.isOpen) {
       e.preventDefault();
       e.stopPropagation();
+      state.close();
+    }
+    // Tab leaves the menu. A submenu a hover opened follows the trigger in
+    // the Tab order, so it closes first, and Tab moves on as it would.
+    else if (e.key === 'Tab' && state.isOpen && isOpenedByHover) {
       state.close();
     }
   };
@@ -326,7 +385,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     if (!state.isOpen) {
       hoverOpenTimerRef.current = setTimeout(() => {
         if (isHoveringRef.current) {
-          state.open();
+          openSubmenu(true);
         }
       }, 200);
     }
@@ -343,6 +402,26 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
 
     // Check if we should close
     checkShouldClose();
+  };
+
+  // A key that moves focus from the trigger to another item of the parent
+  // menu closes the submenu, as React Aria's does. After a hover open, focus
+  // is still on the trigger, and the submenu would otherwise stay open on top
+  // of the overlays, where it takes the parent menu's Escape. A pointer
+  // crossing another item on its way to the submenu leaves it to the hover
+  // timers.
+  const handleBlur = (e: React.FocusEvent) => {
+    const next = e.relatedTarget as Node | null;
+
+    if (
+      state.isOpen &&
+      next &&
+      getInteractionModality() === 'keyboard' &&
+      !popoverRef.current?.contains(next) &&
+      domTriggerRef.current?.closest('[role="menu"]')?.contains(next)
+    ) {
+      state.close();
+    }
   };
 
   // Handle mouse events on the submenu popover
@@ -418,13 +497,14 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       isDisabled,
       onMouseEnter: handleMouseEnter,
       onMouseLeave: handleMouseLeave,
+      onBlur: handleBlur,
       onKeyDown: handleKeyDown,
       onAction: isDisabled
         ? undefined
         : () => {
             // A pointer press: Enter and Space open the submenu in
             // `handleKeyDown` and never reach the item's action.
-            state.open();
+            openSubmenu(false);
           },
     }),
     [
@@ -432,6 +512,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       isDisabled,
       handleMouseEnter,
       handleMouseLeave,
+      handleBlur,
       handleKeyDown,
       menuTriggerProps,
     ],
@@ -468,7 +549,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
               {/* Clone nested menu to inject required props */}
               {React.cloneElement(menu, {
                 ...(menu.props as any),
-                autoFocus,
+                autoFocus: submenuAutoFocus,
                 onAction: (key: Key) => {
                   // Call original menu onAction first
                   (menu.props as any).onAction?.(key);
@@ -477,7 +558,11 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
                 },
                 onKeyDown: (e: React.KeyboardEvent) => {
                   // Handle keyboard navigation for closing submenu
-                  if (e.key === 'ArrowLeft' || e.key === 'Escape') {
+                  // The direction read at the trigger when it opened, so
+                  // the keys that open and close it can't disagree.
+                  const closeKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
+
+                  if (e.key === closeKey || e.key === 'Escape') {
                     e.preventDefault();
                     e.stopPropagation();
                     state.close();
@@ -500,6 +585,10 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       )}
     </>
   );
+}
+
+function isRightToLeft(element: Element | null) {
+  return !!element && getComputedStyle(element).direction === 'rtl';
 }
 
 /**

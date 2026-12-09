@@ -6,6 +6,7 @@ export interface SubmenuTriggerContextValue {
   isDisabled?: boolean;
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
+  onBlur?: (e: React.FocusEvent) => void;
   onKeyDown?: (e: React.KeyboardEvent) => void;
   onAction?: () => void;
   triggerProps?: any;

@@ -1391,6 +1391,7 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
     descriptionRef,
     renderWithTooltip,
     isTooltipActive,
+    isAutoTooltipEnabled,
   } = useAutoTooltip({
     tooltip,
     children,
@@ -1410,10 +1411,13 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
   // where the reason for being unavailable is written. The native `disabled`
   // attribute would make the browser drop the hover that opens it, so when a
   // tooltip is present the item is marked `aria-disabled` and kept inert
-  // instead.
+  // instead. Only the caller's tooltip counts, as in `Button`: the automatic
+  // one turns on with the layout, and would make the item a Tab stop only
+  // while its label is cut off.
+  const hasOwnTooltip = isTooltipActive && !isAutoTooltipEnabled;
   const { isNativelyDisabled, inertProps } = getDisabledElementProps({
     isDisabled: finalIsDisabled,
-    keepEvents: isTooltipActive || keepFocusWhenDisabled,
+    keepEvents: hasOwnTooltip || keepFocusWhenDisabled,
     as: (rest as { as?: string }).as,
   });
 
