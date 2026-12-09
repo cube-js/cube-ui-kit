@@ -43,8 +43,12 @@ import { MenuContext, MenuContextValue } from './MenuContext';
 export type { AriaMenuTriggerProps };
 
 // Takes no box of its own: it only hears the focus events of the menu and of
-// its sub-menus, whose portals React bubbles through it.
-const FocusAreaElement = tasty({ styles: { display: 'contents' } });
+// its sub-menus, whose portals React bubbles through it. It still sits in the
+// DOM between the overlay and the menu, so it passes the overlay's max-height
+// on to a menu that inherits it, as a tray menu does.
+const FocusAreaElement = tasty({
+  styles: { display: 'contents', height: 'max inherit' },
+});
 
 export type CubeMenuTriggerProps = Omit<AriaMenuTriggerProps, 'children'> &
   PositionProps & {
