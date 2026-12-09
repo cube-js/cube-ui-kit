@@ -2,10 +2,12 @@ import { fireEvent } from '@testing-library/react';
 import { useState } from 'react';
 
 import {
+  act,
   renderWithForm,
   renderWithRoot,
   screen,
   userEvent,
+  wait,
   waitFor,
   within,
 } from '../../test';
@@ -178,7 +180,12 @@ describe('<FilterPicker treeData />', () => {
 
     expect(onSelectionChange).toHaveBeenLastCalledWith(['design:susan']);
     expect(checkState('design')).toBe('mixed');
-    expect(row('design')).toBeInTheDocument();
+    // A closed popover keeps its rows through its exit, so read the trigger.
+    await act(() => wait(50));
+    expect(getByRole('button', { name: /Groups/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
   it('keeps the ancestors of a match with only the matching branch, expanded', async () => {

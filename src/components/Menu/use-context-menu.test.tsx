@@ -14,6 +14,7 @@ import {
   renderWithRoot,
   screen,
   userEvent,
+  wait,
   waitFor,
 } from '../../test';
 import { Button } from '../Button/Button';
@@ -1253,9 +1254,12 @@ describe('useContextMenu with several targets', () => {
     renderWithRoot(<Inbox onPress={() => {}} />);
     await openByRightClick(screen.getByTestId('Text1'));
 
+    const popover = screen.getByRole('menu').closest('[data-qa="Popover"]');
     await userEvent.click(screen.getByTestId('Text1'));
 
-    expect(screen.getByRole('menu')).toBeInTheDocument();
+    // A closed menu stays mounted for its exit, so read its popover.
+    await act(() => wait(50));
+    expect(popover).toHaveAttribute('data-entered');
   });
 
   it('treats a target nested in its own target as another target', async () => {

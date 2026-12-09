@@ -7,6 +7,7 @@ import {
   renderWithForm,
   renderWithRoot,
   userEvent,
+  wait,
 } from '../../test/index';
 import {
   readWithScreenReader,
@@ -2677,6 +2678,15 @@ describe('<ComboBox />', () => {
       return { ...view, combobox };
     }
 
+    // A closed modal stays mounted for its exit, so read its `data-entered`,
+    // once a close has had time to land.
+    async function expectModalOpen(getByRole: (role: string) => HTMLElement) {
+      await act(() => wait(50));
+      expect(getByRole('dialog').closest('[data-qa="Modal"]')).toHaveAttribute(
+        'data-entered',
+      );
+    }
+
     it('lets Escape close the dialog when the list is closed and nothing clears', async () => {
       const { queryByRole } = await openModal({ defaultSelectedKey: 'red' });
 
@@ -2693,7 +2703,7 @@ describe('<ComboBox />', () => {
       await userEvent.keyboard('{Escape}');
 
       await waitFor(() => expect(queryByRole('listbox')).toBeNull());
-      expect(getByRole('dialog')).toBeVisible();
+      await expectModalOpen(getByRole);
     });
 
     it('keeps the dialog open when Escape clears the value', async () => {
@@ -2705,7 +2715,7 @@ describe('<ComboBox />', () => {
       await userEvent.keyboard('{Escape}');
 
       expect(combobox).toHaveValue('');
-      expect(getByRole('dialog')).toBeVisible();
+      await expectModalOpen(getByRole);
     });
 
     it('lets Tab reach the ancestors', async () => {

@@ -1,7 +1,14 @@
 import { createRef, useState } from 'react';
 
 import { Picker } from '../../index';
-import { act, renderWithRoot, userEvent, waitFor, within } from '../../test';
+import {
+  act,
+  renderWithRoot,
+  userEvent,
+  wait,
+  waitFor,
+  within,
+} from '../../test';
 
 vi.mock('../../hooks/use-warn');
 
@@ -732,7 +739,13 @@ describe('<Picker />', () => {
       // first press on an action while the list was open did nothing but close
       // it. See `shouldCloseOnInteractOutside` in `DialogTrigger`.
       expect(onReset).toHaveBeenCalledTimes(1);
-      expect(queryByRole('listbox')).toBeInTheDocument();
+      // A closed list stays mounted for its exit, so read the trigger, once a
+      // close has had time to land.
+      await act(() => wait(50));
+      expect(getByTestId('PickerTrigger')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
     });
 
     it('should clear while the popover is open', async () => {

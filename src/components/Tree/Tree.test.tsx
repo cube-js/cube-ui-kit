@@ -2,7 +2,14 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import userEvent from '@testing-library/user-event';
 import { createRef, useState } from 'react';
 
-import { act, fireEvent, renderWithRoot, screen, waitFor } from '../../test';
+import {
+  act,
+  fireEvent,
+  renderWithRoot,
+  screen,
+  wait,
+  waitFor,
+} from '../../test';
 import { startScreenReader } from '../../test/screen-reader';
 import { Menu } from '../Menu';
 
@@ -1204,7 +1211,7 @@ describe('<Tree />', () => {
       expect(isBrowserMenu).toBe(false);
       // Inside `act()`, the menu's enter transition runs here too. A second
       // menu still renders by the end of it, before the count.
-      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      await act(() => wait(20));
       expect(await findAllByRole('menu')).toHaveLength(1);
       expect(row.querySelector('button[aria-label="Actions"]')).toHaveAttribute(
         'aria-expanded',
@@ -1232,9 +1239,13 @@ describe('<Tree />', () => {
       });
       await waitFor(() => expect(getByRole('menu')).toBeInTheDocument());
 
-      // A menu open when its row becomes disabled stays until dismissed.
+      // A menu open when its row becomes disabled stays until dismissed. A
+      // closed menu stays mounted for its exit, so read its popover.
+      const popover = getByRole('menu').closest('[data-qa="Popover"]');
+      await waitFor(() => expect(popover).toHaveAttribute('data-entered'));
       rerender(tree(true));
-      expect(getByRole('menu')).toBeInTheDocument();
+      await act(() => wait(50));
+      expect(popover).toHaveAttribute('data-entered');
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(queryByRole('menu')).toBeNull());
 

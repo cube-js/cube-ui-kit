@@ -6,6 +6,7 @@ import {
   renderWithRoot,
   screen,
   userEvent,
+  wait,
   waitFor,
   waitForElementToBeRemoved,
   within,
@@ -215,7 +216,10 @@ describe('<Select />', () => {
       // `useOverlay`'s dismiss predicate used to read a press on the trigger's
       // own trailing run as a press on the trigger, dismiss, and swallow it.
       expect(onReset).toHaveBeenCalledTimes(1);
-      expect(queryByRole('listbox')).toBeInTheDocument();
+      // A closed list stays mounted for its exit, so read the trigger, once a
+      // close has had time to land.
+      await act(() => wait(50));
+      expect(getByTestId('Select')).toHaveAttribute('aria-expanded', 'true');
     });
 
     it('should clear while the popover is open', async () => {
@@ -728,7 +732,9 @@ describe('<Select />', () => {
       await userEvent.keyboard(' ');
       await userEvent.click(banana);
       expect(onSelectionChange).not.toHaveBeenCalled();
-      expect(screen.getByRole('listbox')).toBeInTheDocument();
+      // A closed list stays mounted for its exit, so read the trigger.
+      await act(() => wait(50));
+      expect(getTrigger()).toHaveAttribute('aria-expanded', 'true');
 
       await act(async () => banana.focus());
       await userEvent.keyboard('{ArrowDown}');
