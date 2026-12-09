@@ -217,6 +217,30 @@ describe('MenuTrigger: Tab out of the menu', () => {
     expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
   });
 
+  it('closes on Tab while a submenu the pointer left waits to close', async () => {
+    renderMenu();
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    await userEvent.hover(
+      await screen.findByRole('menuitem', { name: 'Share' }),
+    );
+
+    const submenu = await screen.findByRole('menu', { name: 'Share options' });
+    const email = within(submenu).getByRole('menuitem', { name: 'Email' });
+
+    await userEvent.hover(email);
+    await waitFor(() => expect(email).toHaveFocus());
+
+    const copy = screen.getByRole('menuitem', { name: 'Copy' });
+
+    await userEvent.hover(copy);
+    await waitFor(() => expect(copy).toHaveFocus());
+    // Within the submenu's hover-close delay.
+    await userEvent.tab();
+
+    await expectClosed();
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+  });
+
   it('closes on Tab after a re-render that passes a new ref', async () => {
     const { rerender } = renderMenu({ hasInlineRef: true });
 

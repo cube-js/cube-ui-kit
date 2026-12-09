@@ -345,8 +345,9 @@ function Menu<T extends object>(
         )}
         ref={domRef}
         // A sub-menu is reached from its trigger with the arrow keys, never
-        // with Tab. A list with no focused item is otherwise a Tab stop, and
-        // would take the Tab that leaves the menu from the trigger.
+        // with Tab. In its `FocusScope`, nested in the menu's, a list with no
+        // focused item would be a Tab stop and take the Tab that leaves the
+        // menu. `MenuItem` keeps its focused item out the same way.
         tabIndex={contextProps.isSubmenu ? -1 : menuProps.tabIndex}
         onKeyDown={(event) => {
           completeProps.onKeyDown?.(event);

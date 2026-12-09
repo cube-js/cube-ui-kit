@@ -15,7 +15,10 @@ export interface MenuContextValue extends Omit<
     tray?: boolean;
   };
   isClosing?: boolean;
-  /** Set by `SubMenuTrigger` for the menu it opens. */
+  /**
+   * @internal Set by `SubMenuTrigger` for the menu it opens. A sub-menu's
+   * focus scope is nested in its menu's, so nothing in it is a Tab stop.
+   */
   isSubmenu?: boolean;
 }
 
