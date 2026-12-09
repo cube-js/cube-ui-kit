@@ -865,6 +865,76 @@ describe('ListBox focus outside the rendered window', () => {
     );
   });
 
+  /**
+   * Scrolling the focused option out of range used to unmount it: DOM focus
+   * fell to the page in a ListBox, and in a FilterListBox the input's
+   * `aria-activedescendant` named a missing id. React Aria's virtualizer keeps
+   * the focused item rendered for this.
+   */
+  it('keeps the focused option rendered and focused when scrolled away', async () => {
+    renderList();
+
+    await userEvent.click(screen.getByRole('option', { name: 'Item 0' }));
+    await userEvent.keyboard('{End}');
+    await expectFocusedInView('Item 999');
+
+    const scroller = screen.getByRole('listbox').parentElement!;
+
+    act(() => {
+      scroller.scrollTop = 0;
+      scroller.dispatchEvent(new Event('scroll'));
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('option', { name: 'Item 0' }),
+      ).toBeInTheDocument(),
+    );
+
+    expect(screen.getByRole('option', { name: 'Item 999' })).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowUp}');
+
+    await expectFocusedInView('Item 998');
+  });
+
+  it('keeps the active option rendered when scrolled away, from a search input', async () => {
+    renderWithRoot(
+      <FilterListBox aria-label="Items" height="30x" items={ITEMS}>
+        {(item: (typeof ITEMS)[number]) => (
+          <FilterListBox.Item key={item.key}>{item.label}</FilterListBox.Item>
+        )}
+      </FilterListBox>,
+    );
+
+    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.keyboard('{End}');
+
+    const scroller = screen.getByRole('listbox').parentElement!;
+
+    await waitFor(() =>
+      expect(isInView(screen.getByRole('option', { name: 'Item 999' }))).toBe(
+        true,
+      ),
+    );
+    act(() => {
+      scroller.scrollTop = 0;
+      scroller.dispatchEvent(new Event('scroll'));
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('option', { name: 'Item 0' }),
+      ).toBeInTheDocument(),
+    );
+
+    const active = screen
+      .getByRole('combobox')
+      .getAttribute('aria-activedescendant');
+
+    expect(document.getElementById(active!)).toBe(
+      screen.getByRole('option', { name: 'Item 999' }),
+    );
+  });
+
   it('scrolls to the selected option it focuses when it mounts', async () => {
     renderList({ autoFocus: true, defaultSelectedKey: 'item-500' });
 
@@ -920,14 +990,20 @@ describe('ListBox focus outside the rendered window', () => {
 
     const scroller = screen.getByRole('listbox').parentElement!;
 
-    // The user scrolls back to the top, which unrenders the focused option.
+    // The user scrolls back to the top, out of the focused option's range.
+    // It stays rendered, to keep focus.
     act(() => {
       scroller.scrollTop = 0;
       scroller.dispatchEvent(new Event('scroll'));
     });
     await waitFor(() => {
-      expect(screen.queryByRole('option', { name: 'Item 999' })).toBeNull();
+      expect(
+        screen.getByRole('option', { name: 'Item 0' }),
+      ).toBeInTheDocument();
     });
+    expect(isInView(screen.getByRole('option', { name: 'Item 999' }))).toBe(
+      false,
+    );
 
     // The same options as new objects, focus where it was.
     act(() => replaceItems());
@@ -947,10 +1023,8 @@ describe('ListBox focus outside the rendered window', () => {
  *
  * The client labels are all as long, so the list keeps its first rows rendered
  * wherever it is scrolled, and scrolls a rendered option into view. The value
- * labels grow, so the first option is unrendered once scrolled away, and the
- * list scrolls to it by index. A plain list holds DOM focus on the option, so
- * its focused option must stay rendered: the first, or the last scrolled out
- * of view into the overscan.
+ * labels grow, so the first option is out of range once scrolled away, kept
+ * rendered only because it is focused, and the list scrolls to it by index.
  */
 describe('ListBox navigation key on the option that has focus', () => {
   interface Value {
@@ -1032,7 +1106,7 @@ describe('ListBox navigation key on the option that has focus', () => {
   );
 
   it.each(['{End}', '{PageDown}'])(
-    'scrolls to the focused last option the list unrendered on %s, from a search input',
+    'scrolls to the focused last option scrolled out of range on %s, from a search input',
     async (key) => {
       renderFilterList(clients);
 
@@ -1041,7 +1115,9 @@ describe('ListBox navigation key on the option that has focus', () => {
       await expectInView('Client 0100');
       await scrollTo(0);
 
-      expect(screen.queryByRole('option', { name: 'Client 0100' })).toBeNull();
+      expect(
+        isInView(screen.getByRole('option', { name: 'Client 0100' })),
+      ).toBe(false);
 
       await userEvent.keyboard(key);
 
@@ -1050,14 +1126,16 @@ describe('ListBox navigation key on the option that has focus', () => {
     },
   );
 
-  it('scrolls to the focused first option the list unrendered, from a search input', async () => {
+  it('scrolls to the focused first option scrolled out of range, from a search input', async () => {
     renderFilterList(values);
 
     await userEvent.click(screen.getByRole('combobox'));
     await expectActive('Value 0');
     await scrollTo(2000);
 
-    expect(screen.queryByRole('option', { name: 'Value 0' })).toBeNull();
+    expect(isInView(screen.getByRole('option', { name: 'Value 0' }))).toBe(
+      false,
+    );
 
     await userEvent.keyboard('{Home}');
 
@@ -1107,16 +1185,23 @@ describe('ListBox navigation key on the option that has focus', () => {
       await userEvent.keyboard('{ArrowDown}');
       await screen.findByRole('listbox');
 
-      // The last option, unrendered once the list is back at the top.
+      // The last option, out of range once the list is back at the top.
       await userEvent.keyboard('{End}');
       await expectActive('Client 0100');
       await scrollTo(0);
 
-      expect(screen.queryByRole('option', { name: 'Client 0100' })).toBeNull();
+      expect(
+        isInView(screen.getByRole('option', { name: 'Client 0100' })),
+      ).toBe(false);
 
       await userEvent.keyboard('{End}');
 
       await expectInView('Client 0100');
+      // The option is rendered, so it is in view a frame before react-virtual
+      // re-checks where `scrollToIndex` landed. A key inside that frame would
+      // be scrolled back.
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
 
       // The first option, which the list keeps rendered.
       await userEvent.keyboard('{Home}');

@@ -1,0 +1,678 @@
+import { cdp, userEvent as realInput } from 'vitest/browser';
+
+import { act, renderWithRoot, screen } from '../../test';
+import { colorDistance, rgbOf, screenshotPixels } from '../../test/pixels';
+import { nativePosition } from '../../test/touch';
+import { Menu } from '../Menu/Menu';
+
+import { DataTable } from './DataTable';
+
+import type { CubeDataTableColumn, CubeDataTableProps } from './types';
+
+/**
+ * Keyboard cell navigation and the cell menu in a real browser: focus, scroll
+ * geometry under the sticky header, pinned rows and columns, both windows, and
+ * where a menu opens are all invisible to jsdom.
+ */
+
+interface Row {
+  id: string;
+  [key: string]: string | number;
+}
+
+const COLUMN_COUNT = 30;
+const COLUMNS: CubeDataTableColumn<Row>[] = [
+  { key: 'name', title: 'Name', width: 140 },
+  ...Array.from({ length: COLUMN_COUNT - 1 }, (_, index) => ({
+    key: `c${index + 1}`,
+    title: `Column ${index + 1}`,
+    // Plain text: a number column's own cell styles keep it out of the
+    // column window, which these specs need to exercise.
+    width: 110,
+  })),
+];
+const ROWS: Row[] = Array.from({ length: 200 }, (_, row) => ({
+  id: `r${row}`,
+  name: `Row ${row}`,
+  ...Object.fromEntries(
+    Array.from({ length: COLUMN_COUNT - 1 }, (_, index) => [
+      `c${index + 1}`,
+      row * 100 + index + 1,
+    ]),
+  ),
+}));
+const TOTAL: Row = { id: 'total', name: 'Total', c1: 1 };
+
+const grid = () => screen.getByRole('grid');
+const scroller = () => grid().parentElement!;
+const row = (key: string) =>
+  grid().querySelector<HTMLElement>(
+    `tbody tr[data-element="Row"][data-key="${key}"]`,
+  );
+const cell = (key: string, column: string) =>
+  row(key)?.querySelector<HTMLElement>(`[data-key="${column}"]`) ?? null;
+const selectedCount = () =>
+  grid().querySelectorAll('[data-cell-selected]').length;
+
+async function key(input: string) {
+  await act(() => realInput.keyboard(input));
+}
+
+async function enterTable() {
+  await act(() => screen.getByRole('button', { name: 'Before' }).focus());
+  await key('{Tab}');
+}
+
+function waitFrames(count: number) {
+  return act(
+    () =>
+      new Promise<void>((resolve) => {
+        const step = (left: number) =>
+          left ? requestAnimationFrame(() => step(left - 1)) : resolve();
+
+        step(count);
+      }),
+  );
+}
+
+async function wheelOver(element: HTMLElement, deltaY: number) {
+  const bounds = element.getBoundingClientRect();
+  const position = nativePosition(
+    bounds.left + bounds.width / 2,
+    bounds.top + bounds.height / 2,
+  );
+
+  await act(async () => {
+    await cdp().send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      ...position,
+    });
+    await cdp().send('Input.dispatchMouseEvent', {
+      type: 'mouseWheel',
+      deltaX: 0,
+      deltaY,
+      ...position,
+    });
+  });
+}
+
+/**
+ * The cell is fully inside the scrolling area: below the sticky header and
+ * pinned top rows, above pinned bottom rows, and clear of pinned columns.
+ */
+function expectClear(element: HTMLElement) {
+  const sc = scroller();
+  const viewport = sc.getBoundingClientRect();
+  const bounds = element.getBoundingClientRect();
+  const head = grid().querySelector('thead')!.getBoundingClientRect();
+  const pinnedBottom = grid().querySelector('tr[data-pinned="bottom"]');
+  const pinnedStart = element
+    .closest('tr')!
+    .querySelector('[data-pin="start"][data-pin-edge]');
+  const bottom = pinnedBottom
+    ? pinnedBottom.getBoundingClientRect().top
+    : viewport.top + sc.clientTop + sc.clientHeight;
+  const left = pinnedStart
+    ? pinnedStart.getBoundingClientRect().right
+    : viewport.left + sc.clientLeft;
+
+  expect(bounds.top).toBeGreaterThanOrEqual(head.bottom - 1);
+  expect(bounds.bottom).toBeLessThanOrEqual(bottom + 1);
+  if (!element.hasAttribute('data-pin')) {
+    expect(bounds.left).toBeGreaterThanOrEqual(left - 1);
+  }
+  expect(bounds.right).toBeLessThanOrEqual(
+    viewport.left + sc.clientLeft + sc.clientWidth + 1,
+  );
+}
+
+/**
+ * Whether the ring of focus parked on the scroller shows, read from the
+ * screen 1px inside the scroller's top and start edges: over the sticky
+ * header, and over the first column's cells.
+ */
+async function expectParkedRing(isShown: boolean) {
+  const sc = scroller();
+  const { left, top, width, height } = sc.getBoundingClientRect();
+  const points = [
+    [width / 2, 1],
+    [1, height / 2],
+  ] as const;
+  const pixel = await screenshotPixels(sc);
+  const focus = rgbOf(getComputedStyle(sc).getPropertyValue('--focus-color'));
+
+  // The points are over what the ring must paint above (the ring itself
+  // takes no pointer, so it is not what they hit).
+  const [head, body] = points.map(([x, y]) =>
+    document.elementFromPoint(left + x, top + y),
+  );
+
+  expect(head?.closest('thead')).not.toBeNull();
+  expect(body?.closest('tbody')).not.toBeNull();
+
+  for (const [x, y] of points) {
+    if (isShown) expect(colorDistance(pixel(x, y), focus)).toBeLessThan(16);
+    else expect(colorDistance(pixel(x, y), focus)).toBeGreaterThan(48);
+  }
+}
+
+function Table(props: Partial<CubeDataTableProps<Row>>) {
+  return (
+    <>
+      <button type="button">Before</button>
+      <DataTable
+        data={ROWS}
+        columns={COLUMNS}
+        getRowKey={(record) => record.id}
+        paginationMode="off"
+        height="320px"
+        width="720px"
+        {...props}
+      />
+      <button type="button">After</button>
+    </>
+  );
+}
+
+describe('DataTable keyboard cell navigation', () => {
+  it('enters at the first cell, draws a focus ring and leaves in one Tab', async () => {
+    renderWithRoot(<Table />);
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    await enterTable();
+    expect(cell('r0', 'name')).toHaveFocus();
+
+    await key('{ArrowRight}');
+    const active = cell('r0', 'c1')!;
+
+    expect(active).toHaveFocus();
+    expect(active.matches(':focus-visible')).toBe(true);
+    expect(getComputedStyle(active).outlineStyle).toBe('solid');
+
+    // One stop for the whole grid: the headers and their resize handles are
+    // reached with the arrows, not with Tab.
+    await key('{Tab}');
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+
+    await key('{Shift>}{Tab}{/Shift}');
+    expect(cell('r0', 'c1')).toHaveFocus();
+  });
+
+  it('builds a range with Shift and the arrows', async () => {
+    renderWithRoot(<Table />);
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{Shift>}{ArrowDown}{ArrowDown}{ArrowRight}{/Shift}');
+
+    expect(cell('r2', 'c1')).toHaveFocus();
+    // 3 rows × 2 columns.
+    expect(selectedCount()).toBe(6);
+  });
+
+  it('reaches an unmounted row and keeps it clear of the header and pinned rows', async () => {
+    renderWithRoot(<Table isVirtualized pinnedBottomRows={[TOTAL]} />);
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+    expect(row('r150')).toBeNull();
+
+    await enterTable();
+    await key('{PageDown}');
+    await vi.waitFor(() =>
+      expect(document.activeElement?.closest('tr')?.dataset.key).not.toBe('r0'),
+    );
+    expectClear(document.activeElement as HTMLElement);
+
+    // The last body row, above the pinned total.
+    await key('{Control>}{End}{/Control}{ArrowUp}{Home}');
+    await vi.waitFor(() => expect(cell('r199', 'name')).toHaveFocus());
+    expectClear(cell('r199', 'name')!);
+
+    await key('{Control>}{Home}{/Control}{ArrowDown}');
+    await vi.waitFor(() => expect(cell('r1', 'name')).toHaveFocus());
+    expectClear(cell('r1', 'name')!);
+  });
+
+  it('reaches a column the column window has not mounted', async () => {
+    renderWithRoot(<Table />);
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+    // Body column windowing leaves the far columns out of the DOM.
+    expect(cell('r0', `c${COLUMN_COUNT - 1}`)).toBeNull();
+
+    await enterTable();
+    await key('{End}');
+
+    await vi.waitFor(() =>
+      expect(cell('r0', `c${COLUMN_COUNT - 1}`)).toHaveFocus(),
+    );
+
+    const sc = scroller();
+
+    // Scrolled to the end. (Chromium stops the stable vertical gutter's width
+    // short of `scrollWidth - clientWidth`, so the end is measured against the
+    // border box.)
+    expect(sc.scrollLeft).toBeGreaterThanOrEqual(
+      sc.scrollWidth - sc.offsetWidth,
+    );
+
+    await key('{ArrowLeft}{ArrowLeft}');
+    await vi.waitFor(() =>
+      expect(cell('r0', `c${COLUMN_COUNT - 3}`)).toHaveFocus(),
+    );
+    expectClear(cell('r0', `c${COLUMN_COUNT - 3}`)!);
+
+    await key('{Home}');
+    await vi.waitFor(() => expect(cell('r0', 'name')).toHaveFocus());
+    expect(sc.scrollLeft).toBe(0);
+  });
+
+  it('moves in display order past a pinned column and clears it', async () => {
+    renderWithRoot(
+      <Table
+        columns={[
+          COLUMNS[1],
+          { ...COLUMNS[0], pin: 'start' },
+          ...COLUMNS.slice(2),
+        ]}
+      />,
+    );
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    // The pinned column comes first on screen, whatever its source order.
+    await enterTable();
+    expect(cell('r0', 'name')).toHaveFocus();
+
+    await key('{ArrowRight}');
+    expect(cell('r0', 'c1')).toHaveFocus();
+
+    // Scroll far right, then come back: c1 has slid under the pinned column
+    // and must come out from under it.
+    await key('{End}');
+    await vi.waitFor(() =>
+      expect(cell('r0', `c${COLUMN_COUNT - 1}`)).toHaveFocus(),
+    );
+    await key('{Home}{ArrowRight}');
+    await vi.waitFor(() => expect(cell('r0', 'c1')).toHaveFocus());
+    expectClear(cell('r0', 'c1')!);
+  });
+
+  it('keeps the active cell when the virtual window unmounts it', async () => {
+    renderWithRoot(
+      <Table
+        isVirtualized
+        columns={[{ ...COLUMNS[0], pin: 'start' }, ...COLUMNS.slice(1)]}
+      />,
+    );
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowDown}{ArrowDown}');
+    expect(cell('r2', 'name')).toHaveFocus();
+
+    const sc = scroller();
+
+    await wheelOver(sc, 3000);
+    await vi.waitFor(() => expect(row('r2')).toBeNull());
+    // Focus parks on the scroller without pulling the scroll back.
+    await vi.waitFor(() => expect(sc).toHaveFocus());
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
+    expect(sc.scrollTop).toBeGreaterThan(1000);
+    // Parked focus is the grid's only focus, so it shows a ring, above the
+    // sticky header and the pinned column too. The scroller draws none of its
+    // own: the browser's `outline: auto`, clipped by the frame, shipped as a
+    // stray line above the footer.
+    expect(sc.matches(':focus-visible')).toBe(true);
+    expect(getComputedStyle(sc).outlineStyle).toBe('none');
+    await expectParkedRing(true);
+
+    // The next key moves from the active cell, which scrolls back into view.
+    await key('{ArrowDown}');
+    await vi.waitFor(() => expect(cell('r3', 'name')).toHaveFocus());
+    expectClear(cell('r3', 'name')!);
+  });
+
+  it('keeps Space from scrolling the grid away from the active cell', async () => {
+    renderWithRoot(<Table isVirtualized />);
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowDown}');
+    await key(' ');
+    await waitFrames(2);
+
+    expect(scroller().scrollTop).toBe(0);
+    expect(cell('r1', 'name')).toHaveFocus();
+    // The cell draws the ring, not the scroller around it.
+    await expectParkedRing(false);
+  });
+
+  it('does not pull focus back once the user has left the grid', async () => {
+    renderWithRoot(
+      <>
+        <Table isVirtualized />
+        <p>Outside the grid</p>
+      </>,
+    );
+    await vi.waitFor(() => expect(cell('r2', 'name')).toBeInTheDocument());
+
+    await act(() => realInput.click(cell('r2', 'name')!));
+    expect(cell('r2', 'name')).toHaveFocus();
+
+    // Not focusable: focus falls to the body, the cell stays mounted.
+    await act(() => realInput.click(screen.getByText('Outside the grid')));
+    expect(document.activeElement).toBe(document.body);
+
+    await wheelOver(scroller(), 3000);
+    await vi.waitFor(() => expect(row('r2')).toBeNull());
+    await waitFrames(3);
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('does not pull focus back after it left from a control inside a cell', async () => {
+    renderWithRoot(
+      <>
+        <Table
+          isVirtualized
+          columns={[
+            COLUMNS[0],
+            {
+              ...COLUMNS[1],
+              render: (_value, record) => (
+                <button type="button">Open {record.id}</button>
+              ),
+            },
+            ...COLUMNS.slice(2),
+          ]}
+        />
+        <p>Outside the grid</p>
+      </>,
+    );
+    await vi.waitFor(() => expect(cell('r2', 'c1')).toBeInTheDocument());
+
+    await act(() => screen.getByRole('button', { name: 'Open r2' }).focus());
+    await act(() => realInput.click(screen.getByText('Outside the grid')));
+    expect(document.activeElement).toBe(document.body);
+
+    await wheelOver(scroller(), 3000);
+    await vi.waitFor(() => expect(row('r2')).toBeNull());
+    await waitFrames(3);
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('tabs back in at the active cell after the window moved away', async () => {
+    renderWithRoot(<Table isVirtualized />);
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowDown}');
+    await act(() => screen.getByRole('button', { name: 'After' }).focus());
+    await wheelOver(scroller(), 3000);
+    await vi.waitFor(() => expect(row('r1')).toBeNull());
+
+    await key('{Shift>}{Tab}{/Shift}');
+    await vi.waitFor(() => expect(cell('r1', 'name')).toHaveFocus());
+  });
+
+  it('brings the active cell out from under the header and a pinned column when Tab returns', async () => {
+    renderWithRoot(
+      <Table
+        columns={[{ ...COLUMNS[0], pin: 'start' }, ...COLUMNS.slice(1)]}
+      />,
+    );
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowRight}');
+    const target = cell('r3', 'c1')!;
+
+    expect(target).toHaveFocus();
+    await key('{Tab}');
+
+    // A sliver of the cell left showing past the sticky header and the
+    // pinned column.
+    const head = grid().querySelector('thead')!.getBoundingClientRect();
+    const pinned = cell('r3', 'name')!.getBoundingClientRect();
+    const bounds = target.getBoundingClientRect();
+
+    await act(() =>
+      scroller().scrollBy({
+        top: bounds.bottom - head.bottom - 2,
+        left: bounds.right - pinned.right - 30,
+      }),
+    );
+    await waitFrames(2);
+    expect(target.getBoundingClientRect().top).toBeLessThan(head.bottom - 1);
+    expect(target.getBoundingClientRect().left).toBeLessThan(pinned.right - 1);
+
+    await key('{Shift>}{Tab}{/Shift}');
+    expect(target).toHaveFocus();
+    expectClear(target);
+  });
+
+  it('keeps the focus ring in forced colors', async () => {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'active' }],
+    });
+
+    try {
+      renderWithRoot(<Table />);
+      await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+      expect(matchMedia('(forced-colors: active)').matches).toBe(true);
+
+      await enterTable();
+      // Forced colors drop every shadow, so the ring has to be an outline.
+      expect(getComputedStyle(cell('r0', 'name')!).outlineStyle).toBe('solid');
+
+      await key('{ArrowUp}');
+      const header = grid().querySelector<HTMLElement>(
+        'thead [data-key="name"]',
+      )!;
+
+      expect(header).toHaveFocus();
+      expect(getComputedStyle(header).outlineStyle).toBe('solid');
+    } finally {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  });
+});
+
+describe('DataTable cell menu', () => {
+  const ITEMS = (
+    <>
+      <Menu.Item key="copy">Copy value</Menu.Item>
+      <Menu.Item key="filter">Filter by value</Menu.Item>
+    </>
+  );
+
+  function MenuTable(props: Partial<CubeDataTableProps<Row>>) {
+    return (
+      <Table columns={COLUMNS.slice(0, 4)} cellMenu={() => ITEMS} {...props} />
+    );
+  }
+
+  const popover = () => screen.getByTestId('Popover').getBoundingClientRect();
+
+  async function rightClick(element: HTMLElement, x?: number, y?: number) {
+    await act(() =>
+      realInput.click(element, {
+        button: 'right',
+        ...(x != null && y != null ? { position: { x, y } } : {}),
+      }),
+    );
+  }
+
+  it('opens at the pointer on a right-click, and a press elsewhere closes it', async () => {
+    renderWithRoot(<MenuTable />);
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+    const target = cell('r1', 'c1')!;
+    const bounds = target.getBoundingClientRect();
+
+    await rightClick(target, 10, 10);
+    await screen.findByRole('menuitem', { name: 'Copy value' });
+
+    await vi.waitFor(() => {
+      const rect = popover();
+
+      expect(Math.abs(rect.left - (bounds.left + 10))).toBeLessThan(16);
+      expect(Math.abs(rect.top - (bounds.top + 10))).toBeLessThan(16);
+    });
+
+    await act(() =>
+      realInput.click(screen.getByRole('button', { name: 'Before' })),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps the range on a right-click inside it', async () => {
+    renderWithRoot(<MenuTable />);
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{Shift>}{ArrowDown}{ArrowRight}{/Shift}');
+    expect(selectedCount()).toBe(4);
+
+    await rightClick(cell('r0', 'c1')!);
+    await screen.findByRole('menuitem', { name: 'Copy value' });
+    expect(selectedCount()).toBe(4);
+  });
+
+  it('opens on a click on the selected cell', async () => {
+    renderWithRoot(<MenuTable />);
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+    await act(() => realInput.click(cell('r1', 'c1')!));
+    expect(selectedCount()).toBe(1);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    await act(() => realInput.click(cell('r1', 'c1')!));
+    await screen.findByRole('menuitem', { name: 'Copy value' });
+  });
+
+  it.each([
+    ['Shift+F10', '{Shift>}{F10}{/Shift}'],
+    ['the Menu key', '{ContextMenu}'],
+  ])(
+    'opens at the cell with %s, and focus returns on Escape',
+    async (_, keys) => {
+      renderWithRoot(<MenuTable />);
+      await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+      await enterTable();
+      await key('{ArrowDown}{ArrowRight}');
+      await key(keys);
+
+      await vi.waitFor(() =>
+        expect(
+          screen.getByRole('menuitem', { name: 'Copy value' }),
+        ).toHaveFocus(),
+      );
+
+      const bounds = cell('r1', 'c1')!.getBoundingClientRect();
+      const rect = popover();
+
+      // Anchored to the cell: overlapping it across, and next to it down.
+      expect(rect.left).toBeLessThan(bounds.right);
+      expect(rect.right).toBeGreaterThan(bounds.left);
+      expect(
+        Math.min(
+          Math.abs(rect.top - bounds.bottom),
+          Math.abs(rect.bottom - bounds.top),
+        ),
+      ).toBeLessThan(16);
+      // Only one menu: the key's own `contextmenu` opened nothing over it.
+      expect(screen.getAllByRole('menu')).toHaveLength(1);
+
+      await key('{Escape}');
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+      );
+      expect(cell('r1', 'c1')).toHaveFocus();
+    },
+  );
+
+  it('brings parked focus back to the active cell on Shift+F10, and the next press opens its menu', async () => {
+    renderWithRoot(<MenuTable isVirtualized />);
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowDown}{ArrowDown}{ArrowRight}');
+    await wheelOver(scroller(), 3000);
+    await vi.waitFor(() => expect(row('r2')).toBeNull());
+    await vi.waitFor(() => expect(scroller()).toHaveFocus());
+
+    await key('{Shift>}{F10}{/Shift}');
+    await vi.waitFor(() => expect(cell('r2', 'c1')).toHaveFocus());
+    expectClear(cell('r2', 'c1')!);
+    // Neither a menu of the table's nor the key's own `contextmenu`.
+    await waitFrames(2);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    await key('{Shift>}{F10}{/Shift}');
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('menuitem', { name: 'Copy value' }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it('leaves the table where a scroll that closed a keyboard-opened menu put it', async () => {
+    // Not windowed, so the cell is still there to take focus back.
+    renderWithRoot(<MenuTable isVirtualized={false} />);
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowDown}{ArrowRight}{Shift>}{F10}{/Shift}');
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole('menuitem', { name: 'Copy value' }),
+      ).toHaveFocus(),
+    );
+
+    await act(() => scroller().scrollTo({ top: 400 }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toHaveFocus());
+    await waitFrames(2);
+
+    expect(scroller().scrollTop).toBe(400);
+  });
+
+  it('closes when the table scrolls', async () => {
+    renderWithRoot(<MenuTable />);
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toBeInTheDocument());
+
+    await rightClick(cell('r1', 'c1')!);
+    await screen.findByRole('menuitem', { name: 'Copy value' });
+    await waitFrames(2);
+
+    await act(() => scroller().scrollTo({ top: 200 }));
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('leaves selected text to the browser’s menu', async () => {
+    renderWithRoot(<MenuTable />);
+    await vi.waitFor(() => expect(cell('r1', 'name')).toBeInTheDocument());
+
+    const target = cell('r1', 'name')!;
+    const label = target.querySelector('[data-qa="TextItem"]') ?? target;
+
+    await act(() => {
+      const range = document.createRange();
+
+      range.selectNodeContents(label);
+      document.getSelection()!.removeAllRanges();
+      document.getSelection()!.addRange(range);
+    });
+
+    await rightClick(target);
+    await waitFrames(2);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+});

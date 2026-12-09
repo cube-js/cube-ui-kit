@@ -726,10 +726,13 @@ function scrollToOption(
   key: Key,
   items: readonly CollectionNode<unknown>[],
   virtualizer: Virtualizer<HTMLDivElement, Element> | null,
+  isKeptForFocus = false,
 ): void {
   const itemElement = getOptionElement(scrollElement, key);
 
-  if (!itemElement) {
+  // An option rendered only because it has focus is scrolled to by index, as
+  // an unrendered one: the virtualizer lands it in the list's coordinates.
+  if (!itemElement || isKeptForFocus) {
     const index = items.findIndex((item) => item.key === key);
 
     if (virtualizer && index !== -1) {
@@ -751,6 +754,42 @@ function scrollToOption(
   if (itemTop < scrollTop || itemBottom > viewportBottom) {
     itemElement.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   }
+}
+
+/** Rows the virtualizer renders past each end of the visible range. */
+const OVERSCAN = 10;
+
+/** The index of the option with `key` among virtualized rows, or -1. */
+function getRowIndex(
+  items: readonly CollectionNode<unknown>[],
+  key: Key | null,
+  isVirtualized: boolean,
+) {
+  if (!isVirtualized || key == null) return -1;
+
+  return items.findIndex((item) => item.key === key);
+}
+
+/** `rows` with `index` too, when it is a row they don't hold yet. */
+function withRow(rows: readonly number[], index: number) {
+  return index >= 0 && !rows.includes(index) ? [...rows, index] : rows;
+}
+
+/**
+ * Whether the row at `index` is rendered only to keep it focused: not one of
+ * the always rendered `rows`, and out of the range the virtualizer renders.
+ * Before the virtualizer has a range, it isn't known, so it isn't.
+ */
+function isOutOfRange(
+  index: number,
+  rows: readonly number[],
+  range: { startIndex: number; endIndex: number } | null | undefined,
+) {
+  if (index < 0 || !range || rows.includes(index)) return false;
+
+  return (
+    index < range.startIndex - OVERSCAN || index > range.endIndex + OVERSCAN
+  );
 }
 
 /** The loading row's key, for the virtualizer and React. */
@@ -1340,6 +1379,12 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   // when the list scrolls, as a consumer's `listStyles` can move it.
   const listOffset = () => getListOffset(listRef.current, scrollRef.current);
 
+  const focusedIndex = getRowIndex(
+    itemsArray,
+    listState.selectionManager.focusedKey,
+    shouldVirtualize,
+  );
+
   const rowVirtualizer = useVirtualizer({
     // The loading row is one more row after the options, placed and measured
     // like them.
@@ -1370,8 +1415,13 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     // Options are moved by a transform here, so their margins space nothing.
     // The virtualizer takes pixels: `1` matches the `$item-gap` default.
     gap: listGap ?? 1,
-    overscan: 10,
-    rangeExtractor: (range) => rangeWithRows(range, longestRows),
+    overscan: OVERSCAN,
+    // The focused option, or the one `aria-activedescendant` names, stays
+    // rendered while it is scrolled out of range, as React Aria's virtualizer
+    // keeps it: unmounted, DOM focus would fall to the page and the active
+    // descendant would name a missing id.
+    rangeExtractor: (range) =>
+      rangeWithRows(range, withRow(longestRows, focusedIndex)),
     // Above the list's top, the scroll element's top reads as the list's:
     // `scrollToFn` scrolls there for offset 0, and react-virtual re-checks
     // that it arrived.
@@ -1397,6 +1447,12 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
       rowVirtualizer.measure();
     }
   }, [shouldVirtualize, rowVirtualizer, listGap]);
+
+  // Whether the focused option is rendered only to keep it focused: out of
+  // the range the virtualizer renders, and not one of the longest rows. Such
+  // an option counts as unrendered for scrolling to it.
+  const isFocusedKeptForFocus = () =>
+    isOutOfRange(focusedIndex, longestRows, rowVirtualizer.range);
 
   // The list never narrows while mounted: not as virtual rows scroll in and
   // out, nor when a filter leaves only short options.
@@ -1437,7 +1493,13 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     const scrollElement = scrollRef.current;
     if (!scrollElement) return;
 
-    if (getOptionElement(scrollElement, focusedKey)) {
+    const isKeptForFocus = isOutOfRange(
+      focusedIndex,
+      longestRows,
+      rowVirtualizer.range,
+    );
+
+    if (getOptionElement(scrollElement, focusedKey) && !isKeptForFocus) {
       if (!hasFocusMoved && isPageAppended) return;
 
       // Only scroll on keyboard navigation
@@ -1451,6 +1513,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
       focusedKey,
       itemsArray,
       shouldVirtualize ? rowVirtualizer : null,
+      isKeptForFocus,
     );
   }, [
     listState.selectionManager.focusedKey,
@@ -1458,6 +1521,8 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     shouldVirtualize,
     rowVirtualizer,
     canLoadMore,
+    focusedIndex,
+    longestRows,
   ]);
 
   // Shows the focused option after a navigation key. A key that moves focus
@@ -1482,6 +1547,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
       focusedKey,
       itemsArray,
       shouldVirtualize ? rowVirtualizer : null,
+      isFocusedKeptForFocus(),
     );
   };
 

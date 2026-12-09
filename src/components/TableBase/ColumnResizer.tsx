@@ -21,6 +21,12 @@ export interface ColumnResizerProps<T> {
   onResize: (columnKey: string, width: number) => void;
   /** Once, when the drag or key press finishes. For persistence and callbacks. */
   onResizeEnd: (columnKey: string) => void;
+  /**
+   * `-1` keeps the handle out of the Tab order while keyboard cell navigation
+   * owns the grid's tab stop and its header cell is not the active one.
+   * @default 0
+   */
+  tabIndex?: number;
 }
 
 /**
@@ -33,7 +39,7 @@ export interface ColumnResizerProps<T> {
  * to its content.
  */
 export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
-  const { column, label, onResize, onResizeEnd } = props;
+  const { column, label, onResize, onResizeEnd, tabIndex = 0 } = props;
 
   // The width so far in the gesture.
   const widthRef = useRef(0);
@@ -139,7 +145,7 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
       // A separator is the role a resize handle takes when it splits two
       // regions, and it is what makes the value readable to a screen reader.
       role="separator"
-      tabIndex={0}
+      tabIndex={tabIndex}
       aria-label={label}
       aria-orientation="vertical"
       aria-valuenow={column.width ?? undefined}

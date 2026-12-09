@@ -92,6 +92,103 @@ describe('<SubMenuTrigger />', () => {
       expect(menuItem).toHaveAttribute('aria-expanded', 'true');
     });
 
+    it('keeps focus on the trigger when a hover opens the submenu', async () => {
+      renderWithRoot(basicSubmenu);
+
+      const trigger = screen.getByRole('menuitem', { name: 'Share' });
+
+      act(() => trigger.focus());
+      await userEvent.hover(trigger);
+      await screen.findByRole('menuitem', { name: 'Copy link' });
+
+      expect(trigger).toHaveFocus();
+
+      // A key the user presses afterwards moves focus in.
+      await userEvent.keyboard('{ArrowRight}');
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('menuitem', { name: 'Copy link' }),
+        ).toHaveFocus(),
+      );
+    });
+
+    it('closes a hover-opened submenu on Escape, with focus on its trigger', async () => {
+      renderWithRoot(basicSubmenu);
+
+      const trigger = screen.getByRole('menuitem', { name: 'Share' });
+
+      act(() => trigger.focus());
+      await userEvent.hover(trigger);
+      await screen.findByRole('menuitem', { name: 'Copy link' });
+      await userEvent.keyboard('{Escape}');
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('menuitem', { name: 'Copy link' }),
+        ).not.toBeInTheDocument(),
+      );
+      expect(trigger).toHaveFocus();
+      expect(
+        screen.getByRole('menu', { name: 'Test menu' }),
+      ).toBeInTheDocument();
+    });
+
+    it('closes a hover-opened submenu when a key moves focus to another item', async () => {
+      renderWithRoot(basicSubmenu);
+
+      const trigger = screen.getByRole('menuitem', { name: 'Share' });
+
+      act(() => trigger.focus());
+      await userEvent.hover(trigger);
+      await screen.findByRole('menuitem', { name: 'Copy link' });
+      await userEvent.keyboard('{ArrowDown}');
+
+      expect(screen.getByRole('menuitem', { name: 'Delete' })).toHaveFocus();
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('menuitem', { name: 'Copy link' }),
+        ).not.toBeInTheDocument(),
+      );
+    });
+
+    it('closes a hover-opened submenu on Tab', async () => {
+      renderWithRoot(basicSubmenu);
+
+      const trigger = screen.getByRole('menuitem', { name: 'Share' });
+
+      act(() => trigger.focus());
+      await userEvent.hover(trigger);
+      await screen.findByRole('menuitem', { name: 'Copy link' });
+      await userEvent.tab();
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('menuitem', { name: 'Copy link' }),
+        ).not.toBeInTheDocument(),
+      );
+    });
+
+    it.each(['{Enter}', ' '])(
+      'moves focus into a hover-opened submenu on %s',
+      async (key) => {
+        renderWithRoot(basicSubmenu);
+
+        const trigger = screen.getByRole('menuitem', { name: 'Share' });
+
+        act(() => trigger.focus());
+        await userEvent.hover(trigger);
+        await screen.findByRole('menuitem', { name: 'Copy link' });
+        await userEvent.keyboard(key);
+
+        await waitFor(() =>
+          expect(
+            screen.getByRole('menuitem', { name: 'Copy link' }),
+          ).toHaveFocus(),
+        );
+      },
+    );
+
     it('should not open submenu if mouse leaves before delay', async () => {
       const { getByText, queryByText } = renderWithRoot(basicSubmenu);
 
@@ -939,6 +1036,62 @@ describe('<SubMenuTrigger />', () => {
         },
         { timeout: 2000 },
       );
+    });
+
+    it('names the submenu after its trigger, which controls it', async () => {
+      renderWithRoot(basicSubmenu);
+
+      const trigger = screen.getByRole('menuitem', { name: 'Share' });
+
+      await userEvent.click(trigger);
+
+      const submenu = await screen.findByRole('menu', { name: 'Share' });
+
+      expect(trigger).toHaveAttribute('aria-controls', submenu.id);
+    });
+
+    it('names the submenu after a trigger with an id of its own', async () => {
+      renderWithRoot(
+        <Menu aria-label="Test menu">
+          <Menu.SubMenuTrigger key="share-menu">
+            <Menu.Item key="share" id="share-trigger">
+              Share
+            </Menu.Item>
+            <Menu>
+              <Menu.Item key="share-link">Copy link</Menu.Item>
+            </Menu>
+          </Menu.SubMenuTrigger>
+        </Menu>,
+      );
+
+      const trigger = screen.getByRole('menuitem', { name: 'Share' });
+
+      expect(trigger).toHaveAttribute('id', 'share-trigger');
+
+      await userEvent.click(trigger);
+
+      expect(
+        await screen.findByRole('menu', { name: 'Share' }),
+      ).toBeInTheDocument();
+    });
+
+    it('keeps the aria-label a submenu is given', async () => {
+      renderWithRoot(
+        <Menu aria-label="Test menu">
+          <Menu.SubMenuTrigger key="share-menu">
+            <Menu.Item key="share">Share</Menu.Item>
+            <Menu aria-label="Share options">
+              <Menu.Item key="share-link">Copy link</Menu.Item>
+            </Menu>
+          </Menu.SubMenuTrigger>
+        </Menu>,
+      );
+
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Share' }));
+
+      expect(
+        await screen.findByRole('menu', { name: 'Share options' }),
+      ).toBeInTheDocument();
     });
   });
 

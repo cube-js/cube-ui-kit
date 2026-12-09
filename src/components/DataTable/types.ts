@@ -5,6 +5,7 @@ import type { SizeName } from '../../tokens';
 import type { ComponentBaseProps } from '../../utils/component-base-props';
 import type { CubeTablePageInfo } from '../Pagination';
 import type {
+  CubeTableCellMenuContext,
   CubeTableCellRange,
   CubeTableColumn,
   CubeTableLayoutProps,
@@ -187,6 +188,29 @@ export interface CubeDataTableProps<T = any>
   selectedCellRange?: CubeTableCellRange | null;
   defaultSelectedCellRange?: CubeTableCellRange | null;
   onCellRangeChange?: (range: CubeTableCellRange | null) => void;
+
+  /* ── cell menu ────────────────────────────────────────────────────── */
+  /**
+   * A body cell's menu: `Menu.Item` children, or `null` for a cell with none.
+   *
+   * It opens by the table menu rules: a click on the cell when it is the only
+   * one selected, a secondary click (right-click, two-finger click, Ctrl+click
+   * on a Mac), a touch long press, and Shift+F10 or the Menu key on the active
+   * cell. A secondary click inside the selected range keeps the range, and
+   * `ctx.range` carries it when the range covers more than one cell.
+   *
+   * A link or selected text keeps the browser's own menu on a right-click, and
+   * so does a `null` menu. On a touch screen a long press on any cell belongs to
+   * the cell menu, so a `null` menu opens nothing there.
+   *
+   * With `cellSelectionMode="none"` the cells still take keyboard focus, so
+   * Shift+F10 reaches the menu, but nothing is selected and a click does not
+   * open it. Flat tables only: tree rows keep React Aria's row focus, so in a
+   * tree table the cell menu opens by pointer only.
+   */
+  cellMenu?: (ctx: CubeTableCellMenuContext<T>) => ReactNode | null;
+  /** The key of the pressed `Menu.Item`, as written, and the cell it was opened on. */
+  onCellMenuAction?: (action: string, ctx: CubeTableCellMenuContext<T>) => void;
 
   /* ── columns ──────────────────────────────────────────────────────── */
   /** @default true — a result grid is the case resizing exists for. */
