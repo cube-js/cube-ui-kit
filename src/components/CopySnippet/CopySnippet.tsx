@@ -139,8 +139,8 @@ const ActionButton = tasty(Button, {
     placeSelf: 'stretch',
     border: '#clear',
     shadow: {
-      '': 'inset 0 0 0 1ow #purple-03.0',
-      focused: 'inset 0 0 0 1ow #purple-03',
+      '': 'inset 0 0 0 1ow #primary-accent-text.0',
+      focused: 'inset 0 0 0 1ow #primary-accent-text',
     },
     outline: false,
     height: '$button-size',

@@ -47,7 +47,7 @@ exports[`palette tokens > resolves the default palette to a stable set of values
   "#disabled": "(base)=oklch(0.8205 0.0356 280.3) | @dark=oklch(0.3859 0.0262 280.3) | @dark & @hc=oklch(0.3412 0.0232 280.3) | @hc=oklch(0.8119 0.0375 280.3)",
   "#disabled-surface": "(base)=oklch(0.9633 0.0034 280.3) | @dark=oklch(0.2746 0.0093 280.3) | @dark & @hc=oklch(0.1778 0.006 280.3) | @hc=oklch(0.9633 0.0034 280.3)",
   "#disabled-surface-text": "(base)=oklch(0.7782 0.0336 280.3) | @dark=oklch(0.41 0.0209 280.3) | @dark & @hc=oklch(0.3701 0.0189 280.3) | @hc=oklch(0.7782 0.0336 280.3)",
-  "#focus": "(base)=oklch(0.727 0.1066 280.3) | @dark=oklch(0.4474 0.0656 280.3) | @dark & @hc=oklch(0.4139 0.0607 280.3) | @hc=oklch(0.727 0.1066 280.3)",
+  "#focus": "(base)=oklch(0.5841 0.0856 280.3) | @dark=oklch(0.6142 0.0901 280.3) | @dark & @hc=oklch(0.6267 0.0919 280.3) | @hc=oklch(0.5115 0.075 280.3)",
   "#loading-face-1": "(base)=oklch(0.9348 0.0062 280.3) | @dark=oklch(0.3042 0.0103 280.3) | @dark & @hc=oklch(0.2633 0.009 280.3) | @hc=oklch(0.8967 0.01 280.3)",
   "#loading-face-2": "(base)=oklch(0.8346 0.0163 280.3) | @dark=oklch(0.386 0.0131 280.3) | @dark & @hc=oklch(0.3832 0.013 280.3) | @hc=oklch(0.7644 0.0239 280.3)",
   "#loading-face-3": "(base)=oklch(0.7272 0.0247 280.3) | @dark=oklch(0.474 0.0161 280.3) | @dark & @hc=oklch(0.4821 0.0164 280.3) | @hc=oklch(0.651 0.0221 280.3)",
