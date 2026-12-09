@@ -1047,37 +1047,12 @@ export const TableElement = tasty({
       textAlign: 'center',
     },
 
-    /* ── foot (pinned totals) ─────────────────────────────────────────── */
-    /* ── consumer overlay ─────────────────────────────────────────────── */
-    /**
-     * Sits over the Scroller, not inside it, so it stays put while the rows
-     * underneath remain scrollable and readable.
-     *
-     * A refresh does NOT use this — it sweeps the table itself (see `Table`).
-     * A spinner parked in the middle of the rows covered the very content the
-     * "keep showing the previous result" behaviour exists to preserve.
-     */
-    Overlay: {
-      $: '>',
-      gridRow: 2,
-      position: 'absolute',
-      inset: 0,
-      display: 'flex',
-      placeContent: 'center',
-      placeItems: 'center',
-      // No scrim: the body already dims itself, and a second layer of dimming
-      // over the same rows only makes the previous result harder to read — the
-      // one thing this behaviour exists to preserve.
-      zIndex: 3,
-      pointerEvents: 'none',
-    },
-
     /**
      * The scroller's focus ring under keyboard cell navigation, while focus
      * is parked on it (a window unmounted the active cell). A layer over the
-     * scroller, as `Overlay` is, so it neither scrolls nor paints under the
-     * sticky header and the pinned cells, which an outline on the scroller
-     * did. An outline, not a shadow, so forced colors keep it.
+     * scroller, so it neither scrolls nor paints under the sticky header and
+     * the pinned cells, which an outline on the scroller did. An outline, not
+     * a shadow, so forced colors keep it.
      */
     FocusRing: {
       $: '>',
@@ -1086,8 +1061,7 @@ export const TableElement = tasty({
       gridRow: '2 / 3',
       position: 'absolute',
       inset: 0,
-      // Above the sticky header, the pinned cells and the foot (2); an
-      // overlay, later in tree order, stays above it.
+      // Above the sticky header (2) and the pinned rows (1).
       zIndex: 3,
       pointerEvents: 'none',
       // The frame's rounded corners, which the root clips to, as on the
@@ -1105,26 +1079,6 @@ export const TableElement = tasty({
       },
       outlineOffset: '(-2 * $ring-width)',
     },
-
-    Foot: {
-      $: '> Scroller > Table >',
-      position: 'sticky',
-      inset: '0 bottom',
-      zIndex: 2,
-    },
-    FootRow: {
-      $: '> Scroller > Table > Foot >',
-      position: 'relative',
-      '#row-base': '#surface-2',
-      '$row-overlay-weight': 0,
-      '#row-text': '#surface-text',
-      $dim: 1,
-    },
-    FootCell: mergeStyles(CELL_STYLES, {
-      $: '> Scroller > Table > Foot > FootRow >',
-      border: '1bw #border top',
-      preset: 't3m',
-    }),
   },
 });
 
