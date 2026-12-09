@@ -123,7 +123,7 @@ describe('ItemTable row focus appearance', () => {
     ['light', true],
     ['dark', true],
   ] as const)(
-    'uses row background emphasis in %s with selected=%s',
+    'marks a focused row with its fill and the ring in %s with selected=%s',
     async (scheme, selected) => {
       const root = document.documentElement;
       const previousScheme = root.dataset.scheme;
@@ -154,21 +154,29 @@ describe('ItemTable row focus appearance', () => {
         const paint = (key: string) =>
           getComputedStyle(cell(key, 'name')).backgroundColor;
         const rest = [paint('r0'), paint('r1')];
+        const ring = (key: string) =>
+          getComputedStyle(row(key), '::after').outlineWidth;
         // Prime the native keyboard modality, including the selectable table
         // whose header checkbox takes the first Tab stop.
         await key('{Tab}');
         await act(() => row('r0').focus());
         expect(row('r0').matches(':focus-visible')).toBe(true);
+        // The ring is a layer inside the row: an outline on the `<tr>`
+        // itself paints over its neighbours.
         expect.soft(getComputedStyle(row('r0')).outlineStyle).toBe('none');
+        expect(ring('r0')).not.toBe('0px');
         await vi.waitFor(() => expect(paint('r0')).not.toBe(rest[0]));
         await key('{ArrowDown}');
         expect(row('r1')).toHaveFocus();
         expect(row('r1').matches(':focus-visible')).toBe(true);
+        expect(ring('r0')).toBe('0px');
+        expect(ring('r1')).not.toBe('0px');
         await vi.waitFor(() => expect(paint('r0')).toBe(rest[0]));
         await vi.waitFor(() => expect(paint('r1')).not.toBe(rest[1]));
         await key('{Tab}');
         expect(row('r1').contains(document.activeElement)).toBe(true);
         expect(row('r1').matches(':focus-visible')).toBe(false);
+        expect(ring('r1')).toBe('0px');
         await vi.waitFor(() => expect(paint('r1')).toBe(rest[1]));
       } finally {
         if (previousScheme == null) delete root.dataset.scheme;
