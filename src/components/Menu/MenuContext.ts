@@ -17,7 +17,8 @@ export interface MenuContextValue extends Omit<
   isClosing?: boolean;
   /**
    * @internal Set by `SubMenuTrigger` for the menu it opens. A sub-menu's
-   * focus scope is nested in its menu's, so nothing in it is a Tab stop.
+   * focus scope is nested in its menu's, so its list and items are no Tab
+   * stops. A control in its header or footer still is.
    */
   isSubmenu?: boolean;
 }

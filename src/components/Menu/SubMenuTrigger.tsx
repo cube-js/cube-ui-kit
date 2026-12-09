@@ -555,7 +555,8 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
           {/* A scope of its own, nested in the menu's: React Aria then sends
               Tab from the sub-menu past the menu's trigger, as from the
               menu, and `MenuTrigger` closes them both. Its Tab stops would
-              count as the menu's, so `isSubmenu` keeps it free of them. */}
+              count as the menu's, so `isSubmenu` keeps its list and items
+              out of the Tab order. */}
           <FocusScope>
             {/* Wrap content in a div to capture mouse events */}
             <PointerAreaElement

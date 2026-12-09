@@ -292,7 +292,7 @@ function MenuItemContent<T>(
   // A sub-menu is a focus scope nested in its menu's, so a Tab stop in it
   // would take the Tab that leaves the menu: its focused item keeps -1, as
   // its list does (see `isSubmenu`). Hovered back to its parent, the pointer
-  // leaves that item focusable while the sub-menu waits to close.
+  // would leave that item a Tab stop while the sub-menu waits to close.
   const menuItemProps =
     isSubmenu && ariaMenuItemProps.tabIndex === 0
       ? { ...ariaMenuItemProps, tabIndex: -1 }
