@@ -34,7 +34,7 @@ const DEFAULT_RTL_PLACEMENT: Placement = 'left top';
 const DEFAULT_OFFSET = 4;
 const DEFAULT_CROSS_OFFSET = -5;
 // React Aria's default space between an overlay and the viewport's edges.
-const CONTAINER_PADDING = 12;
+const DEFAULT_CONTAINER_PADDING = 12;
 
 // Takes no box of its own: it only listens for the pointer entering and
 // leaving the sub-menu.
@@ -53,7 +53,12 @@ export interface CubeSubMenuTriggerProps extends AriaMenuTriggerProps {
   /** Whether the sub-menu should flip to the opposite side when it would overflow */
   shouldFlip?: boolean;
 
-  /** Minimum padding in pixels between the sub-menu and viewport edges */
+  /**
+   * Minimum padding in pixels between the sub-menu and viewport edges. A
+   * sub-menu that does not fit beside its item with this gap to the edge
+   * opens over the parent menu (see `placement`).
+   * @default 12
+   */
   containerPadding?: number;
 
   /**
@@ -102,6 +107,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     offset = DEFAULT_OFFSET,
     crossOffset = DEFAULT_CROSS_OFFSET,
     shouldFlip = true,
+    containerPadding = DEFAULT_CONTAINER_PADDING,
     isDisabled,
     autoFocus = 'first',
     onAction,
@@ -189,6 +195,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       offset: isOverParent ? 0 : (offset as number),
       crossOffset: isOverParent ? 0 : (crossOffset as number),
       shouldFlip,
+      containerPadding,
       isOpen: state.isOpen,
       onClose: state.close,
     });
@@ -219,7 +226,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       const room =
         Math.max(viewport - right, left) -
         (offset as number) -
-        CONTAINER_PADDING;
+        containerPadding;
 
       if (width > room) setIsOverParent(true);
     };
@@ -229,7 +236,13 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     check();
 
     return () => observer.disconnect();
-  }, [state.isOpen, isOverParent, isPlacedByConsumer, offset]);
+  }, [
+    state.isOpen,
+    isOverParent,
+    isPlacedByConsumer,
+    offset,
+    containerPadding,
+  ]);
 
   /**
    * Build a MenuContext for the nested menu so it behaves just like a regular

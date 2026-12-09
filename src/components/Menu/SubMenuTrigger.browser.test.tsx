@@ -238,3 +238,73 @@ describe('Menu.SubMenuTrigger in right-to-left text', () => {
     },
   );
 });
+
+/**
+ * `containerPadding` is the gap a submenu keeps from the viewport's edges, as
+ * on `MenuTrigger`, and the room the check for opening over the parent leaves.
+ */
+describe('Menu.SubMenuTrigger containerPadding', () => {
+  afterEach(async () => {
+    await page.viewport(414, 896);
+  });
+
+  function renderMenu(containerPadding?: number) {
+    renderWithRoot(
+      <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <MenuTrigger>
+          <Button>Open</Button>
+          <Menu>
+            <Menu.Item key="copy">Copy</Menu.Item>
+            <Menu.SubMenuTrigger
+              key="share-menu"
+              containerPadding={containerPadding}
+            >
+              <Menu.Item key="share">Share</Menu.Item>
+              <Menu qa="SubMenu" aria-label="Share options">
+                <Menu.Item key="link">Copy link</Menu.Item>
+                <Menu.Item key="email">Email</Menu.Item>
+              </Menu>
+            </Menu.SubMenuTrigger>
+          </Menu>
+        </MenuTrigger>
+      </div>,
+    );
+  }
+
+  async function openSubmenu() {
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Share' }),
+    );
+    await waitFor(() => expect(screen.getByTestId('SubMenu')).toBeVisible());
+
+    return screen
+      .getByTestId('SubMenu')
+      .closest<HTMLElement>('[data-placement]')!;
+  }
+
+  it('keeps its gap from the viewport edges', async () => {
+    await page.viewport(1200, 800);
+    renderMenu(100);
+
+    const popover = await openSubmenu();
+
+    // Beside its item, it would open near the top of the page; the gap moves
+    // it down. Read inside: the submenu scales in as it opens.
+    await waitFor(() => {
+      expect(popover).toHaveAttribute('data-placement', 'right');
+      expect(popover.getBoundingClientRect().top).toBeGreaterThanOrEqual(99.5);
+    });
+  });
+
+  it('opens over the parent when the gap leaves no room beside it', async () => {
+    await page.viewport(600, 800);
+    renderMenu(200);
+
+    const popover = await openSubmenu();
+
+    await waitFor(() =>
+      expect(popover).toHaveAttribute('data-placement', 'bottom'),
+    );
+  });
+});
