@@ -240,10 +240,17 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
   const hasOwnName =
     (menu.props as { 'aria-label'?: string })['aria-label'] != null ||
     (menu.props as { 'aria-labelledby'?: string })['aria-labelledby'] != null;
+  // The trigger item keeps an `id` of the consumer's; the submenu then points
+  // at that one instead of the id React Aria generated.
+  const triggerId = (
+    menuTrigger.props as { item?: { props?: { id?: string } } }
+  ).item?.props?.id;
   const nestedMenuContext = useMemo(() => {
     const ctx: MenuContextValue = {
       ...menuProps,
-      'aria-labelledby': hasOwnName ? undefined : menuProps['aria-labelledby'],
+      'aria-labelledby': hasOwnName
+        ? undefined
+        : (triggerId ?? menuProps['aria-labelledby']),
       ref: menuRef,
       // Pass the parent's onClose to close the entire menu hierarchy
       onClose: () => {
@@ -268,6 +275,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
   }, [
     menuProps,
     hasOwnName,
+    triggerId,
     submenuAutoFocus,
     state,
     parentContext.onClose,
@@ -327,7 +335,10 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       openFromKeyboard();
     }
     // The key back toward the start closes the submenu if open
-    else if (e.key === closeKey && state.isOpen) {
+    // Escape closes a submenu that a hover opened, while focus is still on
+    // its trigger. The parent menu doesn't get it: the submenu's popover is
+    // the topmost overlay.
+    else if ((e.key === closeKey || e.key === 'Escape') && state.isOpen) {
       e.preventDefault();
       e.stopPropagation();
       state.close();
@@ -521,9 +532,9 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
                 },
                 onKeyDown: (e: React.KeyboardEvent) => {
                   // Handle keyboard navigation for closing submenu
-                  const closeKey = isRightToLeft(e.currentTarget)
-                    ? 'ArrowRight'
-                    : 'ArrowLeft';
+                  // The direction read at the trigger when it opened, so
+                  // the keys that open and close it can't disagree.
+                  const closeKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
 
                   if (e.key === closeKey || e.key === 'Escape') {
                     e.preventDefault();
