@@ -1,3 +1,4 @@
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { StrictMode, useState } from 'react';
 
 import {
@@ -793,5 +794,146 @@ describe('DataTable cell menu', () => {
 
     renderTable();
     expect(cell(0, 'region')).not.toHaveAttribute('data-context-menu');
+  });
+});
+
+describe('DataTable cell navigation over full-width rows', () => {
+  // Groups of two data rows, each under a full-width row: g0, r1, r2, g3, …
+  const GROUPED: Row[] = Array.from({ length: 30 }, (_, index) =>
+    index % 3 === 0
+      ? { id: `g${index}`, region: `Group ${index}`, orders: 0, revenue: 0 }
+      : {
+          id: `r${index}`,
+          region: `region-${index}`,
+          orders: index,
+          revenue: index * 10,
+        },
+  );
+
+  const isGroup = ({ row }: { row: Row }) => row.id.startsWith('g');
+  const cellOf = (rowKey: string, key: string) =>
+    grid().querySelector<HTMLElement>(
+      `tbody tr[data-key="${rowKey}"] [data-key="${key}"]`,
+    )!;
+  const groupCell = (rowKey: string) =>
+    grid().querySelector<HTMLElement>(
+      `tbody tr[data-key="${rowKey}"] [data-full-width]`,
+    )!;
+
+  const defaultVirtualizer = vi.mocked(useVirtualizer).getMockImplementation();
+  let windowStart = 0;
+  let getOffsetForIndex: ReturnType<typeof vi.fn>;
+
+  // A window of ten rows from `windowStart`, as a real virtualizer renders
+  // once the table has scrolled: a full-width row above shifts every data
+  // row's place in the row order away from its virtual item.
+  beforeEach(() => {
+    windowStart = 0;
+    getOffsetForIndex = vi.fn((index: number) => [index * 40, 'start']);
+
+    vi.mocked(useVirtualizer).mockImplementation(
+      ({ count = 0, getItemKey }: any) =>
+        ({
+          getVirtualItems: () =>
+            Array.from(
+              { length: Math.max(Math.min(count - windowStart, 10), 0) },
+              (_, offset) => {
+                const index = windowStart + offset;
+
+                return {
+                  index,
+                  key: getItemKey(index),
+                  start: index * 40,
+                  size: 40,
+                  end: (index + 1) * 40,
+                };
+              },
+            ),
+          getTotalSize: () => count * 40,
+          getOffsetForIndex,
+          scrollToOffset: vi.fn(),
+          scrollToIndex: vi.fn(),
+          measure: vi.fn(),
+          measureElement: vi.fn(),
+        }) as any,
+    );
+  });
+
+  afterEach(() => {
+    vi.mocked(useVirtualizer).mockImplementation(defaultVirtualizer!);
+  });
+
+  function renderGrouped(props: Partial<CubeDataTableProps<Row>> = {}) {
+    return renderTable({
+      data: GROUPED,
+      isFullWidthRow: isGroup,
+      isVirtualized: true,
+      ...props,
+    });
+  }
+
+  it('enters on Tab at the first data cell below a full-width first row', async () => {
+    // Scrolled one row: the full-width first row has left the window.
+    windowStart = 1;
+    renderGrouped();
+
+    expect(tabStops()).toEqual([cellOf('r1', 'region')]);
+    expect(grid().parentElement).toHaveAttribute('tabindex', '-1');
+    expect(groupCell('g3')).not.toHaveAttribute('tabindex');
+
+    await userEvent.tab();
+    expect(cellOf('r1', 'region')).toHaveFocus();
+
+    // Arrow Up steps over the full-width row to the header, and back.
+    await userEvent.keyboard('{ArrowUp}');
+    expect(header('region')).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowDown}');
+    expect(cellOf('r1', 'region')).toHaveFocus();
+  });
+
+  it('steps over a full-width row with the arrows, Page and Ctrl+Home/End', async () => {
+    windowStart = 20;
+    renderGrouped();
+
+    await userEvent.click(cellOf('r22', 'orders'));
+    expect(tabStops()).toEqual([cellOf('r22', 'orders')]);
+
+    await userEvent.keyboard('{ArrowDown}');
+    expect(cellOf('r23', 'orders')).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowDown}');
+    expect(cellOf('r25', 'orders')).toHaveFocus();
+    expect(selected()).toEqual(['orders@25']);
+
+    await userEvent.keyboard('{ArrowUp}');
+    expect(cellOf('r23', 'orders')).toHaveFocus();
+
+    // jsdom measures no rows, so a page is one line on screen here.
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{PageDown}');
+    expect(cellOf('r28', 'orders')).toHaveFocus();
+
+    await userEvent.keyboard('{PageUp}');
+    expect(cellOf('r26', 'orders')).toHaveFocus();
+
+    await userEvent.keyboard('{Control>}{End}{/Control}');
+    expect(cellOf('r29', 'revenue')).toHaveFocus();
+
+    // The first data row is out of the window: scrolled to by its own item,
+    // below the full-width row.
+    await userEvent.keyboard('{Control>}{Home}{/Control}');
+    expect(getOffsetForIndex).toHaveBeenLastCalledWith(1, 'auto');
+  });
+
+  it('extends a range with Shift over a full-width row, as a drag does', async () => {
+    windowStart = 20;
+    renderGrouped();
+
+    await userEvent.click(cellOf('r23', 'region'));
+    await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+
+    expect(cellOf('r25', 'region')).toHaveFocus();
+    expect(selected()).toEqual(['region@region-23', 'region@region-25']);
+    expect(groupCell('g24')).not.toHaveAttribute('data-cell-selected');
   });
 });

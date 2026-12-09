@@ -35,8 +35,10 @@ interface CubeTableActiveCell extends CubeTableNavCell {
 interface UseCellNavigationOptions<T> {
   /**
    * The row order and columns navigation moves through, shared with the
-   * range so the two never disagree. Navigation is on in a flat table while
-   * cell selection is, or while a cell menu needs a keyboard path to it.
+   * range so the two never disagree: a full-width row is in neither, so the
+   * active cell steps over it, and `rowIndices` maps the order back to the
+   * page's rows. Navigation is on in a flat table while cell selection is, or
+   * while a cell menu needs a keyboard path to it.
    */
   cellSelection: ReturnType<typeof useCellSelection<T>> | null | undefined;
   /** A cell menu: navigation without selection, so Shift+F10 reaches it. */
@@ -65,6 +67,7 @@ interface UseCellNavigationOptions<T> {
 }
 
 const NO_KEYS: readonly Key[] = [];
+const NO_INDICES: readonly number[] = [];
 const NO_COLUMNS: readonly never[] = [];
 
 const MOVE_KEYS = new Set([
@@ -142,9 +145,11 @@ export function useCellNavigation<T>({
 
   // The range's own row order and columns, never a second derivation: rows in
   // display order with pinned ones at the ends, keyed by section as the
-  // renderer stamps them, and the columns a range can reach (structural ones,
-  // the row number, checkbox and row-menu button, left out).
+  // renderer stamps them, full-width rows left out, and the columns a range
+  // can reach (structural ones, the row number, checkbox and row-menu button,
+  // left out). `rowIndices` holds each body row's index in the page's rows.
   const selectionKeys = cellSelection?.rowKeys ?? NO_KEYS;
+  const rowIndices = cellSelection?.rowIndices ?? NO_INDICES;
   const navColumns = cellSelection?.selectableColumns ?? NO_COLUMNS;
   const allBodyCount =
     selectionKeys.length - pinnedTopCount - pinnedBottomCount;
@@ -155,10 +160,35 @@ export function useCellNavigation<T>({
   const rowCount = selectionKeys.length - hiddenRowCount;
   const firstRow = hasHeader ? -1 : 0;
 
+  /**
+   * The virtual item of the body row at `index` in the row order: its index in
+   * the page's rows, past the full-width rows the order leaves out, then past
+   * any section captions between records.
+   */
+  function virtualIndexOf(index: number) {
+    const rowIndex = rowIndices[pinnedTopCount + index];
+
+    return recordIndices?.[rowIndex] ?? rowIndex;
+  }
+
+  /**
+   * The line on screen of the row at a navigation index, counting the
+   * full-width rows the row order leaves out, so a page moves as many rows as
+   * the body shows.
+   */
+  function screenRowOf(index: number) {
+    if (index < pinnedTopCount || !bodyRowCount) return index;
+
+    // A pinned bottom row follows the last body row.
+    const bodyIndex = Math.min(index, pinnedTopCount + bodyRowCount - 1);
+
+    return pinnedTopCount + rowIndices[bodyIndex] + index - bodyIndex;
+  }
+
   function isBodyRowMounted(index: number) {
     if (!isVirtualized) return true;
 
-    const item = recordIndices?.[index] ?? index;
+    const item = virtualIndexOf(index);
 
     return virtualItems.some((virtualItem) => virtualItem.index === item);
   }
@@ -176,7 +206,7 @@ export function useCellNavigation<T>({
     if (!isVirtualized) return;
 
     const offset = virtualizer.getOffsetForIndex(
-      recordIndices?.[index] ?? index,
+      virtualIndexOf(index),
       'auto',
     )?.[0];
 
@@ -601,6 +631,29 @@ export function useCellNavigation<T>({
   }
 
   /**
+   * The row a Page Down from `row` lands on: the last one within `size` lines
+   * on screen, full-width rows counted, and at least the next row.
+   */
+  function pageDownFrom(row: number, size: number) {
+    const target = screenRowOf(row) + size;
+    let next = row + 1;
+
+    while (next + 1 < rowCount && screenRowOf(next + 1) <= target) next++;
+
+    return Math.min(next, rowCount - 1);
+  }
+
+  /** As `pageDownFrom`, upwards, stopping at the first row. */
+  function pageUpFrom(row: number, size: number) {
+    const target = screenRowOf(row) - size;
+    let next = row - 1;
+
+    while (next > 0 && screenRowOf(next - 1) >= target) next--;
+
+    return Math.max(next, 0);
+  }
+
+  /**
    * Handles a navigation key from a cell, or a navigation or menu key from
    * the scroller while focus is parked there. Returns whether it took the
    * key. Keys from a control inside a cell (a resize handle, a link, a field)
@@ -686,10 +739,10 @@ export function useCellNavigation<T>({
         if (isMod && rowCount) nextRow = lastRow;
         break;
       case 'PageDown':
-        nextRow = Math.min(Math.max(row, 0) + pageSize(element), lastRow);
+        nextRow = pageDownFrom(Math.max(row, 0), pageSize(element));
         break;
       case 'PageUp':
-        nextRow = row < 0 ? row : Math.max(row - pageSize(element), 0);
+        nextRow = row < 0 ? row : pageUpFrom(row, pageSize(element));
         break;
     }
 
