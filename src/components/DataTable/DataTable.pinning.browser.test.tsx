@@ -196,3 +196,45 @@ describe('DataTable pinned rows', () => {
     expect(pinnedRows('bottom')[1].bottom).toBeCloseTo(port.bottom, 0);
   });
 });
+
+describe('DataTable row numbers with a pinned column', () => {
+  const columns: CubeDataTableColumn<Row>[] = [
+    { key: 'name', title: 'Name', width: 140, pin: 'start' },
+    ...Array.from({ length: 6 }, (_, i) => ({
+      key: `c${i}`,
+      title: `Col ${i}`,
+      width: 140,
+    })),
+  ];
+
+  it('pins the row numbers first, with the pinned column after them', async () => {
+    renderWithRoot(<Table showRowNumbers columns={columns} />);
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    const number = () =>
+      bodyRow('r0')!.querySelector<HTMLElement>('[data-kind="row-number"]')!;
+    const header = Array.from(
+      grid().querySelectorAll<HTMLElement>('thead th'),
+    ).map((th) => th.dataset.key);
+
+    expect(header.slice(0, 3)).toEqual(['__cube-row-number__', 'name', 'c0']);
+    expect(number()).toHaveAttribute('aria-colindex', '1');
+    expect(cell('r0', 'name')).toHaveAttribute('aria-colindex', '2');
+    // The edge stays on the innermost pinned column.
+    expect(number()).not.toHaveAttribute('data-pin-edge');
+    expect(cell('r0', 'name')).toHaveAttribute('data-pin-edge');
+
+    await scrollTo({ left: 100 });
+
+    await vi.waitFor(() => {
+      const { left } = scrollport();
+      const numberBounds = number().getBoundingClientRect();
+
+      expect(numberBounds.left).toBeCloseTo(left, 0);
+      expect(cell('r0', 'name')!.getBoundingClientRect().left).toBeCloseTo(
+        numberBounds.right,
+        0,
+      );
+    });
+  });
+});

@@ -533,6 +533,8 @@ With no rows yet, `overlay` and `skeleton` both render skeleton rows — there i
 
 A bounded height turns the body into a scroller and pins the header. Pinned columns are sticky `<th>`/`<td>` — one scroller, no lanes, no scroll sync. They are moved to the edges in DOM order too, so `aria-colindex` stays truthful.
 
+The checkbox column stays with the columns pinned to the start, and the `⋮` column with those pinned to the end: each joins its side's pinned block at the outer edge. With nothing pinned on a side, its structural column scrolls with the rest.
+
 ```jsx
 <ItemTable
   height="400px"

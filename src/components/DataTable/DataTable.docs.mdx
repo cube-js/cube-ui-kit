@@ -379,6 +379,8 @@ Pinned rows stick to the edges of the scroller while the rest scrolls under them
 - **Server tree pages** start at 1, as the earlier pages' descendants are unknown.
 - With `paginationMode="off"`, the count starts at 1.
 
+When a column is pinned to the start, the numbers are pinned with it and come first, so they stay down the side as the other columns scroll. With no pinned column, they scroll with the rest.
+
 <Canvas of={DataTableStories.RowNumbers} />
 
 ### The Whole Result
