@@ -67,23 +67,33 @@ const expectOpen = () =>
  * Aria's popover and UI Kit's other popovers (CUB-10516).
  */
 describe('MenuTrigger: Tab out of the menu', () => {
-  function renderMenu({
-    hasAfter = true,
-    shouldRestoreFocus,
-    footer,
-  }: {
+  interface MenuOptions {
     hasAfter?: boolean;
     shouldRestoreFocus?: boolean;
     footer?: ReactNode;
-  } = {}) {
-    renderWithRoot(
+    submenuAutoFocus?: boolean;
+    hasInlineRef?: boolean;
+  }
+
+  function menuTree({
+    hasAfter = true,
+    shouldRestoreFocus,
+    footer,
+    submenuAutoFocus,
+    hasInlineRef,
+  }: MenuOptions = {}) {
+    return (
       <>
         <Button>Before</Button>
-        <MenuTrigger shouldRestoreFocus={shouldRestoreFocus}>
+        <MenuTrigger
+          // A new function on each render, as an inline callback ref is.
+          ref={hasInlineRef ? () => {} : undefined}
+          shouldRestoreFocus={shouldRestoreFocus}
+        >
           <Button>Open</Button>
           <Menu footer={footer} onAction={() => {}}>
             <Menu.Item key="copy">Copy</Menu.Item>
-            <Menu.SubMenuTrigger key="share-menu">
+            <Menu.SubMenuTrigger key="share-menu" autoFocus={submenuAutoFocus}>
               <Menu.Item key="share">Share</Menu.Item>
               <Menu aria-label="Share options">
                 <Menu.Item key="link">Copy link</Menu.Item>
@@ -93,8 +103,12 @@ describe('MenuTrigger: Tab out of the menu', () => {
           </Menu>
         </MenuTrigger>
         {hasAfter ? <Button>After</Button> : null}
-      </>,
+      </>
     );
+  }
+
+  function renderMenu(options?: MenuOptions) {
+    return renderWithRoot(menuTree(options));
   }
 
   async function openWithKeyboard() {
@@ -161,6 +175,53 @@ describe('MenuTrigger: Tab out of the menu', () => {
   it('closes with its submenu on Tab from the submenu', async () => {
     renderMenu();
     await openSubmenuWithKeyboard();
+
+    await userEvent.tab();
+
+    await expectClosed();
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+  });
+
+  it('closes on Tab from the trigger of a submenu a hover opened', async () => {
+    renderMenu();
+    await openWithKeyboard();
+
+    const share = screen.getByRole('menuitem', { name: 'Share' });
+
+    act(() => share.focus());
+    await userEvent.hover(share);
+    await screen.findByRole('menu', { name: 'Share options' });
+    expect(share).toHaveFocus();
+
+    await userEvent.tab();
+
+    await expectClosed();
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+  });
+
+  it('closes on Tab from the trigger of a submenu opened without focus', async () => {
+    renderMenu({ submenuAutoFocus: false });
+    await openWithKeyboard();
+    await userEvent.keyboard('{ArrowDown}');
+
+    const share = screen.getByRole('menuitem', { name: 'Share' });
+
+    await waitFor(() => expect(share).toHaveFocus());
+    await userEvent.keyboard('{ArrowRight}');
+    await screen.findByRole('menu', { name: 'Share options' });
+    expect(share).toHaveFocus();
+
+    await userEvent.tab();
+
+    await expectClosed();
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+  });
+
+  it('closes on Tab after a re-render that passes a new ref', async () => {
+    const { rerender } = renderMenu({ hasInlineRef: true });
+
+    await openWithKeyboard();
+    rerender(menuTree({ hasInlineRef: true }));
 
     await userEvent.tab();
 

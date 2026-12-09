@@ -215,14 +215,16 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
     hasFocusMovedOutsideMenu,
   ]);
 
-  // Tab and Shift+Tab out of an open popover menu close it, as they close
-  // React Aria's popover. The `FocusScope` below sends Tab from the menu, or
-  // from one of its sub-menus, past the trigger; without `restoreFocus` the
-  // browser moves focus on. Once the key has moved focus, focus that is no
-  // longer inside closes the menu. Inside is the menu's own tree: a sub-menu
-  // is portalled, but React bubbles its focus events through the menu, so it
-  // counts, and so does a control in the menu's header or footer. A press
-  // outside stays `shouldCloseOnInteractOutside`'s to judge.
+  // Tab and Shift+Tab out of an open popover menu close it. The `FocusScope`
+  // below sends Tab from the menu, or from one of its sub-menus, past the
+  // trigger; without `restoreFocus` the browser moves focus on. Once the key
+  // has moved focus, focus that is no longer inside closes the menu. Inside
+  // is the menu's own tree: a sub-menu is portalled, but React bubbles its
+  // focus events through the menu, so it counts, and so does a control in
+  // the menu's header or footer. Only Tab closes it: an action, a script or a
+  // screen reader that moves focus out leaves the menu open (a dialog the
+  // action opens, say), and a press outside stays
+  // `shouldCloseOnInteractOutside`'s to judge.
   const isFocusInsideRef = useRef(false);
 
   const onFocusAreaFocus = () => {
@@ -240,7 +242,6 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   useEffect(() => {
     if (!state.isOpen || isTray) return;
 
-    const view = menuTriggerRef.current?.ownerDocument.defaultView ?? window;
     let timeout: ReturnType<typeof setTimeout> | undefined;
 
     // On the window's capture phase, ahead of the `FocusScope`: it handles
@@ -253,15 +254,17 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
       timeout = setTimeout(() => onTabbed(), 0);
     };
 
-    view.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDown, true);
 
+    // Runs when the menu closes. The effect reads no ref: a `ref` passed anew
+    // on each render would rerun it and forget the focus inside.
     return () => {
-      view.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
       clearTimeout(timeout);
       // A focused item removed with the menu fires no `blur`.
       isFocusInsideRef.current = false;
     };
-  }, [state.isOpen, isTray, menuTriggerRef]);
+  }, [state.isOpen, isTray]);
 
   const menuContext = {
     ...menuProps,

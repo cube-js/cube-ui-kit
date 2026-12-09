@@ -15,6 +15,8 @@ export interface MenuContextValue extends Omit<
     tray?: boolean;
   };
   isClosing?: boolean;
+  /** Set by `SubMenuTrigger` for the menu it opens. */
+  isSubmenu?: boolean;
 }
 
 export const MenuContext = React.createContext<MenuContextValue>({});

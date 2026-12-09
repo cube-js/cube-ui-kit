@@ -344,6 +344,10 @@ function Menu<T extends object>(
           menuProps,
         )}
         ref={domRef}
+        // A sub-menu is reached from its trigger with the arrow keys, never
+        // with Tab. A list with no focused item is otherwise a Tab stop, and
+        // would take the Tab that leaves the menu from the trigger.
+        tabIndex={contextProps.isSubmenu ? -1 : menuProps.tabIndex}
         onKeyDown={(event) => {
           completeProps.onKeyDown?.(event);
           if (!event.defaultPrevented && !handleInlineNavigation(event))

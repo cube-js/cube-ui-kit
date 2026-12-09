@@ -283,6 +283,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       },
       // Propagate closing state from parent
       isClosing: parentContext.isClosing || !state.isOpen,
+      isSubmenu: true,
     };
 
     return ctx;
@@ -356,8 +357,8 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       e.stopPropagation();
       state.close();
     }
-    // Tab leaves the menu. A submenu a hover opened follows the trigger in
-    // the Tab order, so it closes first, and Tab moves on as it would.
+    // Tab leaves the menu from here, past the submenu a hover opened (its
+    // list is no Tab stop): close it, which a menu outside a popover needs.
     else if (e.key === 'Tab' && state.isOpen && isOpenedByHover) {
       state.close();
     }
