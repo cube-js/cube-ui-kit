@@ -606,6 +606,14 @@ export const TableElement = tasty({
       height: 0,
     },
 
+    // Stands in for the rows outside the virtual window, so it is exactly as
+    // tall as its inline height: bare of UA cell padding, which would push
+    // every mounted row off the virtualizer's offsets.
+    SpacerCell: {
+      $: '> Scroller > Table > Body > SpacerRow >',
+      padding: 0,
+    },
+
     // The load-more intersection target: a 1px row, bare of UA cell padding.
     SentinelCell: {
       $: '> Scroller > Table > Body > SentinelRow >',

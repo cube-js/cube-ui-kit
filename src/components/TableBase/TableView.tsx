@@ -2320,9 +2320,13 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     if (height <= 0) return null;
 
     return (
-      <tr aria-hidden="true" data-spacer={position}>
-        {/* oxlint-disable-next-line tasty/no-style-prop -- a native spacer cell, with no Tasty element to carry a token; its height stands in for the rows outside the virtualizer's window */}
-        <td colSpan={Math.max(columnCount, 1)} style={{ height }} />
+      <tr data-element="SpacerRow" aria-hidden="true" data-spacer={position}>
+        <td
+          data-element="SpacerCell"
+          colSpan={Math.max(columnCount, 1)}
+          // oxlint-disable-next-line tasty/no-style-prop -- a native spacer cell, with no Tasty element to carry a token; its height stands in for the rows outside the virtualizer's window
+          style={{ height }}
+        />
       </tr>
     );
   }

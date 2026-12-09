@@ -654,13 +654,6 @@ export function useCellNavigation<T>({
       element.focus({ preventScroll: true });
       isMovingRef.current = false;
       reveal(element);
-      // The window that scroll mounts can settle a pixel or two off the
-      // virtualizer's offsets, nudging the cell or row back under an edge;
-      // once it has, reveal it again unless focus moved on.
-      requestAnimationFrame(() => {
-        if (ownedRef.current === element && document.activeElement === element)
-          reveal(element);
-      });
 
       return;
     }

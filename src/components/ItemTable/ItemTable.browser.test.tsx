@@ -1089,6 +1089,61 @@ describe('default cell tooltip appearance', () => {
 });
 
 describe('virtualized row estimates', () => {
+  it('sizes a spacer row exactly as the rows it stands in for', async () => {
+    const data = Array.from({ length: 2_000 }, (_, index) => ({
+      id: String(index),
+      name: `Row ${index}`,
+    }));
+
+    renderWithRoot(
+      <ItemTable
+        data={data}
+        columns={[{ key: 'name', title: 'Name' }]}
+        getRowKey={(row) => row.id}
+        rowHeight={40}
+        overscan={2}
+        paginationMode="off"
+        isVirtualized
+        isRowMoveAnimated={false}
+        height="300px"
+        width="500px"
+      />,
+    );
+    await vi.waitFor(() =>
+      expect(grid().querySelector('tr[data-key="0"]')).not.toBeNull(),
+    );
+
+    const scroller = grid().parentElement!;
+
+    scroller.scrollTop = 4_000;
+    await vi.waitFor(() =>
+      expect(grid().querySelector('tr[data-key="0"]')).toBeNull(),
+    );
+    await nextFrame();
+    await nextFrame();
+
+    const spacers = grid().querySelectorAll<HTMLElement>(
+      'tr[data-spacer] > td',
+    );
+
+    expect(spacers).toHaveLength(2);
+    for (const spacer of spacers) {
+      expect(spacer.getBoundingClientRect().height).toBe(
+        parseFloat(spacer.style.height),
+      );
+    }
+
+    // So the first mounted row starts exactly at its virtual offset.
+    const first = grid().querySelector<HTMLElement>(
+      'tbody tr[data-element="Row"][data-key]',
+    )!;
+    const body = grid().querySelector('tbody')!;
+
+    expect(
+      first.getBoundingClientRect().top - body.getBoundingClientRect().top,
+    ).toBe(parseFloat(spacers[0].style.height));
+  });
+
   it('refreshes offscreen estimates when the configured height changes', async () => {
     const data = Array.from({ length: 2_000 }, (_, index) => ({
       id: String(index),
