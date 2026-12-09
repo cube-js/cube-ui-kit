@@ -34,6 +34,8 @@ function useContextMenu<P, T = ComponentProps<typeof MenuTrigger>>(
     elementPlacement?: Placement;
     /** false leaves the touch long press inside the target to the browser. Default: true. */
     longPress?: boolean;
+    /** true closes the open menu on a primary press inside the target. Default: false. */
+    closeOnTargetPress?: boolean;
   },
 ): {
   /** The target: its right-click, touch long press, Shift+F10 and Menu key open the menu. */
@@ -82,6 +84,7 @@ function useContextMenu<P, T = ComponentProps<typeof MenuTrigger>>(
 - **`options.getMenuProps`** - A different menu for each element inside the target (see [A Menu per Item](#a-menu-per-item))
 - **`options.elementPlacement`** - Where the menu opens when it anchors to an element, without changing a right-click's or a long press's placement (see [Flexible Positioning](#flexible-positioning))
 - **`options.longPress`** - `false` leaves the touch long press to the browser (see [Leaving the Long Press to the Browser](#leaving-the-long-press-to-the-browser))
+- **`options.closeOnTargetPress`** - `true` closes the open menu on a primary press inside the target, for a list or grid that is one target (see [Closing on a Press Inside the Target](#closing-on-a-press-inside-the-target))
 
 ## Key Features
 
@@ -180,8 +183,26 @@ Touch users then need another way to the actions, such as a `⋯` button.
 ### Closing on a Press Elsewhere
 
 - **A press on another target closes the menu.** A click or tap on another `useContextMenu` target, such as the next row of a list, closes the open menu, and the press still reaches that row. The same goes for a menu opened by a plain `MenuTrigger`, such as a row's `⋯` button. Like any press on a `Button` inside an open popover, the menu closes when the press starts, so a swipe that starts on another row closes it too.
-- **A press inside the menu's own target keeps it open.** Call `open()` again with a new event to move the menu to a new point inside the target. The nearest target to the press decides: a target nested inside the menu's own target counts as another target.
+- **A press inside the menu's own target keeps it open**, unless you pass `closeOnTargetPress` (below). Call `open()` again with a new event to move the menu to a new point inside the target. The nearest target to the press decides: a target nested inside the menu's own target counts as another target.
 - **A right-click or long press on another target moves the menu there**, as that target's own menu.
+
+#### Closing on a Press Inside the Target
+
+When the target is a whole list, grid or table with a menu per item (`getMenuProps`), a press on another row or cell is a press elsewhere to the user. Pass `closeOnTargetPress` to close the open menu on it:
+
+```tsx
+const { targetRef, rendered } = useContextMenu(Menu, undefined, menuProps, {
+  getMenuProps: rowMenuProps,
+  closeOnTargetPress: true,
+});
+```
+
+- **A primary press inside the target closes the menu**, a click or a tap, on a row, a cell or a control in it. The menu closes just after the press, so the element pressed still gets it and finds the menu open: a `⋯` that toggles the menu closes it rather than opening it again.
+- **A press inside the menu never closes it.** React bubbles the menu's events through the component that renders it, but the hook listens on the DOM, where the menu is portalled outside the target.
+- **Context gestures still move the menu:** a right-click, Ctrl+click on a Mac, a touch long press, Shift+F10 and the Menu key open it at the new point, as without the option.
+- **`data-popover-keep` keeps it open.** Mark a control inside the target that opens the menu itself, such as a `⋯` that calls `open()` with its own element, so its press moves the menu rather than closing it.
+- **Another trigger inside the target decides for itself**, as it does for any open menu: a nested context-menu target closes the menu, and a `MenuTrigger` or picker opens its own popover in its place.
+- **A click no pointer press began**, such as one a key sends, leaves the menu open, as it does outside.
 
 ### Flexible Positioning
 

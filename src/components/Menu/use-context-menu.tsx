@@ -1,4 +1,5 @@
 import { Pressable } from '@react-aria/interactions';
+import { isMac } from '@react-aria/utils';
 import { tasty } from '@tenphi/tasty';
 import {
   ComponentProps,
@@ -117,6 +118,17 @@ export interface UseContextMenuOptions<P> {
    * @default true
    */
   longPress?: boolean;
+  /**
+   * `true` closes the open menu on a primary press inside the target, as a
+   * press outside it does, for a grid or list that is one target with a menu
+   * per item. The element pressed still gets the press. A right-click,
+   * Ctrl+click on a Mac, a touch long press and the menu keys still move the
+   * menu, a press inside the menu never closes it, and neither does a press
+   * on an element inside the target marked `data-popover-keep`, such as a `⋯`
+   * that opens the menu itself.
+   * @default false
+   */
+  closeOnTargetPress?: boolean;
 }
 
 export interface UseContextMenuReturn<
@@ -168,7 +180,7 @@ export interface UseContextMenuReturn<
  * @param Component - A React component that represents the menu content (Menu or CommandMenu).
  * @param defaultTriggerProps - Default props to pass to the MenuTrigger.
  * @param defaultMenuProps - Default props to pass to the Menu component.
- * @param options - `getMenuProps`, for a different menu per element inside the target; `elementPlacement`, where a menu anchored to an element opens; `longPress: false`, to leave the touch long press to the browser.
+ * @param options - `getMenuProps`, for a different menu per element inside the target; `elementPlacement`, where a menu anchored to an element opens; `longPress: false`, to leave the touch long press to the browser; `closeOnTargetPress`, to close the open menu on a primary press inside the target.
  * @returns An object with `targetRef` to attach to the container element, `open` function to open the menu at event coordinates, `close` function to close the menu, and `rendered` JSX element to include in your component tree.
  */
 export function useContextMenu<
@@ -185,7 +197,11 @@ export function useContextMenu<
   options?: UseContextMenuOptions<P>,
 ): UseContextMenuReturn<E, P, T> {
   const { t } = useI18n();
-  const { elementPlacement, longPress = true } = options ?? {};
+  const {
+    elementPlacement,
+    longPress = true,
+    closeOnTargetPress = false,
+  } = options ?? {};
   const [isOpen, setIsOpen] = useState(false);
   /**
    * The props the CALLER passed to `open()`/`update()`, on their own — never
@@ -226,6 +242,10 @@ export function useContextMenu<
   // `contextmenu` fires, so reading the selection then would find text there
   // on every right-click.
   const pressRef = useRef<ContextPress | null>(null);
+  // With `closeOnTargetPress`: whether the press under way is a primary press
+  // that began inside the target while the menu was open, so its `click`
+  // closes the menu.
+  const closingPressRef = useRef(false);
 
   // Generate a unique ID for this menu instance
   const menuId = useMemo(() => generateRandomId(), []);
@@ -355,6 +375,9 @@ export function useContextMenu<
     const press = pressRef.current;
 
     pressRef.current = null;
+    // A press that ends in a `contextmenu`, a touch long press or Ctrl+click
+    // on a Mac, moves the menu rather than closing it on its `click`.
+    closingPressRef.current = false;
 
     if (!target || !origin) return;
     // Android's own long-press `contextmenu` where the long press is the
@@ -412,12 +435,54 @@ export function useContextMenu<
     };
   });
 
+  // A press on the target. A secondary one: note the selection before a
+  // context click changes it. A primary one while the menu is open, with
+  // `closeOnTargetPress`: its `click` closes the menu. Ctrl+click on a Mac is
+  // a context click.
+  const onPointerDown = useEvent((event: NativePointerEvent) => {
+    pressRef.current = noteContextPress(event);
+    closingPressRef.current =
+      closeOnTargetPress &&
+      isOpen &&
+      event.button === 0 &&
+      !(event.ctrlKey && isMac());
+  });
+
+  // With `closeOnTargetPress`, the `click` of a primary press inside the
+  // target closes the menu, as a press outside does. A press in the menu never
+  // gets here: the menu is portalled, and a DOM listener, unlike a React
+  // handler, doesn't hear what React bubbles through the target.
+  const onClick = useEvent((event: NativeMouseEvent) => {
+    const target = targetRef.current;
+    const origin = event.target instanceof Element ? event.target : null;
+    const isClosingPress = closingPressRef.current;
+
+    closingPressRef.current = false;
+
+    if (!isClosingPress || !isOpen || !target || !origin) return;
+    // Another popover trigger inside the target decides, as it does for any
+    // open menu: a nested target closes this menu, a `⋯` opens its own.
+    if (origin.closest('[data-popover-trigger]') !== target) return;
+
+    // A control that opens the menu itself, such as a `⋯`.
+    const keep = origin.closest('[data-popover-keep]');
+
+    if (keep && target.contains(keep)) return;
+
+    // After the click, as `MenuTrigger` dismisses on a `data-popover-dismiss`
+    // press: React Aria runs the element's `onPress` on this `click`, after
+    // this listener, and it still finds the menu open. So a `⋯` that toggles
+    // the menu closes it rather than opening it again.
+    setTimeout(close, 0);
+  });
+
   // Bind to the element `targetRef` holds after each commit, so a target
   // attached, swapped or detached later is followed: a `Tree` row attaches it
   // only while enabled, and a tab only while its menu is on. The element:
   // - opens the menu on `contextmenu`, which a touch long press fires too, on
   //   iOS as well, so a long press opens it too, clear of the finger;
   // - opens it on Shift+F10 and the Menu key;
+  // - with `closeOnTargetPress`, closes it on a primary press;
   // - is marked as a popover trigger, so that other open menus' close-on-
   //   outside predicates treat clicks inside it (including programmatic open
   //   buttons rendered alongside a context-menu target) as a legitimate
@@ -441,11 +506,6 @@ export function useContextMenu<
 
     if (!element) return;
 
-    // A secondary press: note the selection before a context click changes it.
-    const onPointerDown = (event: NativePointerEvent) => {
-      pressRef.current = noteContextPress(event);
-    };
-
     element.dataset.popoverTrigger = '';
     element.addEventListener('pointerdown', onPointerDown, true);
     element.setAttribute(
@@ -459,6 +519,7 @@ export function useContextMenu<
     const unbindKeys = bindMenuKeys(element, onMenuKey);
 
     element.addEventListener('contextmenu', onContextMenu as any);
+    element.addEventListener('click', onClick);
 
     boundTargetRef.current = {
       element,
@@ -467,6 +528,7 @@ export function useContextMenu<
         delete element.dataset.popoverTrigger;
         element.removeEventListener('pointerdown', onPointerDown, true);
         element.removeEventListener('contextmenu', onContextMenu as any);
+        element.removeEventListener('click', onClick);
         element.removeAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE);
         unbindTouch();
         unbindKeys();
