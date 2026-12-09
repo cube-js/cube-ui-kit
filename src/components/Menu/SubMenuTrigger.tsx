@@ -27,8 +27,10 @@ import { Popover } from '../Modal/Popover';
 import { MenuContext, MenuContextValue, useMenuContext } from './MenuContext';
 import { SubmenuTriggerContext } from './SubmenuTriggerContext';
 
-// Default placement & offset for sub-menus (matches Spectrum / Aria)
+// Default placement & offset for sub-menus (matches Spectrum / Aria): at the
+// inline end of the item, which is its left in right-to-left text.
 const DEFAULT_PLACEMENT: Placement = 'right top';
+const DEFAULT_RTL_PLACEMENT: Placement = 'left top';
 const DEFAULT_OFFSET = 4;
 const DEFAULT_CROSS_OFFSET = -5;
 // React Aria's default space between an overlay and the viewport's edges.
@@ -96,7 +98,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     props.placement !== undefined || props.offset !== undefined;
   const {
     children,
-    placement = DEFAULT_PLACEMENT,
+    placement: placementProp,
     offset = DEFAULT_OFFSET,
     crossOffset = DEFAULT_CROSS_OFFSET,
     shouldFlip = true,
@@ -164,6 +166,19 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
   if (isOpenedByHover && !state.isOpen) setIsOpenedByHover(false);
 
   const submenuAutoFocus = isOpenedByHover ? false : autoFocus;
+
+  // The reading direction at the trigger, read when the submenu opens, as
+  // `Menu` reads it for inline actions: it picks the side the submenu opens
+  // on, and the keys that open and close it.
+  const [isRtl, setIsRtl] = useState(false);
+  const placement =
+    placementProp ?? (isRtl ? DEFAULT_RTL_PLACEMENT : DEFAULT_PLACEMENT);
+
+  const openSubmenu = (byHover: boolean) => {
+    setIsOpenedByHover(byHover);
+    setIsRtl(isRightToLeft(domTriggerRef.current));
+    state.open();
+  };
 
   const { overlayProps: positionProps, placement: resolvedPlacement } =
     useOverlayPosition({
@@ -283,8 +298,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     if (state.isOpen) {
       if (menuRef.current) focusSafely(menuRef.current);
     } else {
-      setIsOpenedByHover(false);
-      state.open();
+      openSubmenu(false);
     }
   };
 
@@ -292,8 +306,12 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (isDisabled) return;
 
-    // Arrow right opens submenu
-    if (e.key === 'ArrowRight') {
+    // The key toward the inline end opens the submenu, the other closes it.
+    const [openKey, closeKey] = isRightToLeft(e.currentTarget)
+      ? ['ArrowLeft', 'ArrowRight']
+      : ['ArrowRight', 'ArrowLeft'];
+
+    if (e.key === openKey) {
       e.preventDefault();
       e.stopPropagation();
       openFromKeyboard();
@@ -308,8 +326,8 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       e.nativeEvent.stopImmediatePropagation();
       openFromKeyboard();
     }
-    // Arrow left closes submenu if open
-    else if (e.key === 'ArrowLeft' && state.isOpen) {
+    // The key back toward the start closes the submenu if open
+    else if (e.key === closeKey && state.isOpen) {
       e.preventDefault();
       e.stopPropagation();
       state.close();
@@ -352,8 +370,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     if (!state.isOpen) {
       hoverOpenTimerRef.current = setTimeout(() => {
         if (isHoveringRef.current) {
-          setIsOpenedByHover(true);
-          state.open();
+          openSubmenu(true);
         }
       }, 200);
     }
@@ -451,8 +468,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
         : () => {
             // A pointer press: Enter and Space open the submenu in
             // `handleKeyDown` and never reach the item's action.
-            setIsOpenedByHover(false);
-            state.open();
+            openSubmenu(false);
           },
     }),
     [
@@ -505,7 +521,11 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
                 },
                 onKeyDown: (e: React.KeyboardEvent) => {
                   // Handle keyboard navigation for closing submenu
-                  if (e.key === 'ArrowLeft' || e.key === 'Escape') {
+                  const closeKey = isRightToLeft(e.currentTarget)
+                    ? 'ArrowRight'
+                    : 'ArrowLeft';
+
+                  if (e.key === closeKey || e.key === 'Escape') {
                     e.preventDefault();
                     e.stopPropagation();
                     state.close();
@@ -528,6 +548,10 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       )}
     </>
   );
+}
+
+function isRightToLeft(element: Element | null) {
+  return !!element && getComputedStyle(element).direction === 'rtl';
 }
 
 /**

@@ -197,3 +197,84 @@ describe('Menu.SubMenuTrigger opened by a hover', () => {
     );
   });
 });
+
+/**
+ * In right-to-left text the inline end of an item is its left: the submenu
+ * opens there, ArrowLeft opens it and ArrowRight closes it, as the inline
+ * actions of the same menu already reverse.
+ */
+describe('Menu.SubMenuTrigger in right-to-left text', () => {
+  afterEach(async () => {
+    document.documentElement.removeAttribute('dir');
+    await page.viewport(414, 896);
+  });
+
+  // On the root, as an RTL app sets it: the menus are portalled to the body.
+  function renderMenu(dir: 'ltr' | 'rtl') {
+    document.documentElement.dir = dir;
+    renderWithRoot(
+      <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <MenuTrigger>
+          <Button>Open</Button>
+          <Menu aria-label="Actions">
+            <Menu.Item key="copy">Copy</Menu.Item>
+            <Menu.SubMenuTrigger key="share-menu">
+              <Menu.Item key="share">Share</Menu.Item>
+              <Menu aria-label="Share options">
+                <Menu.Item key="link">Copy link</Menu.Item>
+              </Menu>
+            </Menu.SubMenuTrigger>
+          </Menu>
+        </MenuTrigger>
+      </div>,
+    );
+  }
+
+  it.each([
+    ['rtl', '{ArrowLeft}', '{ArrowRight}'],
+    ['ltr', '{ArrowRight}', '{ArrowLeft}'],
+  ] as const)(
+    'opens at the inline end in %s, with the keys toward it and back',
+    async (dir, openKey, closeKey) => {
+      await page.viewport(1200, 800);
+      renderMenu(dir);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+
+      const trigger = await screen.findByRole('menuitem', { name: 'Share' });
+
+      trigger.focus();
+      // The key toward the start does nothing.
+      await userEvent.keyboard(closeKey);
+
+      expect(screen.queryByRole('menu', { name: 'Share options' })).toBeNull();
+
+      await userEvent.keyboard(openKey);
+
+      const submenu = await screen.findByRole('menu', {
+        name: 'Share options',
+      });
+
+      await waitFor(() =>
+        expect(
+          within(submenu).getByRole('menuitem', { name: 'Copy link' }),
+        ).toHaveFocus(),
+      );
+
+      const item = trigger.getBoundingClientRect();
+      const rect = submenu.getBoundingClientRect();
+
+      if (dir === 'rtl') expect(rect.right).toBeLessThanOrEqual(item.left);
+      else expect(rect.left).toBeGreaterThanOrEqual(item.right);
+
+      await userEvent.keyboard(closeKey);
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('menu', { name: 'Share options' }),
+        ).toBeNull(),
+      );
+      expect(trigger).toHaveFocus();
+    },
+  );
+});
