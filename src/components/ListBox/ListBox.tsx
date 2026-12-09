@@ -1493,7 +1493,11 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     const scrollElement = scrollRef.current;
     if (!scrollElement) return;
 
-    const isKeptForFocus = isFocusedKeptForFocus();
+    const isKeptForFocus = isOutOfRange(
+      focusedIndex,
+      longestRows,
+      rowVirtualizer.range,
+    );
 
     if (getOptionElement(scrollElement, focusedKey) && !isKeptForFocus) {
       if (!hasFocusMoved && isPageAppended) return;
@@ -1517,6 +1521,8 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     shouldVirtualize,
     rowVirtualizer,
     canLoadMore,
+    focusedIndex,
+    longestRows,
   ]);
 
   // Shows the focused option after a navigation key. A key that moves focus
