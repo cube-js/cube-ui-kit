@@ -312,37 +312,27 @@ describe('<ComboBox />', () => {
     const combobox = getByRole('combobox');
 
     // Open popover with ArrowDown when closed
-    await act(async () => {
-      combobox.focus();
-      await userEvent.keyboard('{ArrowDown}');
-    });
+    act(() => combobox.focus());
+    await userEvent.keyboard('{ArrowDown}');
 
     await waitFor(() => {
       expect(queryByRole('listbox')).toBeInTheDocument();
     });
 
     // Navigate with ArrowDown and ArrowUp
-    await act(async () => {
-      await userEvent.keyboard('{ArrowDown}');
-      await userEvent.keyboard('{ArrowDown}');
-      await userEvent.keyboard('{ArrowUp}');
-    });
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowUp}');
 
     // Jump to first with Home
-    await act(async () => {
-      await userEvent.keyboard('{Home}');
-    });
+    await userEvent.keyboard('{Home}');
 
     // Jump to last with End
-    await act(async () => {
-      await userEvent.keyboard('{End}');
-    });
+    await userEvent.keyboard('{End}');
 
     // Select with Enter
-    await act(async () => {
-      await userEvent.keyboard('{Home}'); // Go to first item
-      await userEvent.keyboard('{Enter}');
-    });
+    await userEvent.keyboard('{Home}'); // Go to first item
+    await userEvent.keyboard('{Enter}');
 
     await waitFor(() => {
       expect(combobox).toHaveValue('Red');
@@ -512,10 +502,8 @@ describe('<ComboBox />', () => {
     await userEvent.type(combobox, 'Red');
 
     // Select the value via keyboard
-    await act(async () => {
-      await userEvent.keyboard('{ArrowDown}');
-      await userEvent.keyboard('{Enter}');
-    });
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{Enter}');
 
     // Wait for clear button to appear
     await waitFor(() => {
@@ -570,10 +558,8 @@ describe('<ComboBox />', () => {
 
       expect(combobox).toHaveValue('Red');
 
-      await act(async () => {
-        combobox.focus();
-        await userEvent.keyboard('{Escape}');
-      });
+      act(() => combobox.focus());
+      await userEvent.keyboard('{Escape}');
 
       expect(onClear).toHaveBeenCalledTimes(1);
       expect(onSelectionChange).toHaveBeenCalledWith(null);
@@ -583,10 +569,8 @@ describe('<ComboBox />', () => {
     it('keeps the value on Escape when not clearable', async () => {
       const { combobox, onSelectionChange } = renderSelected();
 
-      await act(async () => {
-        combobox.focus();
-        await userEvent.keyboard('{Escape}');
-      });
+      act(() => combobox.focus());
+      await userEvent.keyboard('{Escape}');
 
       expect(onSelectionChange).not.toHaveBeenCalled();
       expect(combobox).toHaveValue('Red');
@@ -603,9 +587,7 @@ describe('<ComboBox />', () => {
       );
       onSelectionChange.mockClear();
 
-      await act(async () => {
-        await userEvent.keyboard('{Enter}');
-      });
+      await userEvent.keyboard('{Enter}');
 
       expect(onSelectionChange).toHaveBeenCalledWith(null);
     });
@@ -614,15 +596,11 @@ describe('<ComboBox />', () => {
       const { combobox, queryByRole, onSelectionChange } = renderSelected();
 
       await userEvent.clear(combobox);
-      await act(async () => {
-        await userEvent.keyboard('{Escape}');
-      });
+      await userEvent.keyboard('{Escape}');
       expect(queryByRole('listbox')).not.toBeInTheDocument();
       onSelectionChange.mockClear();
 
-      await act(async () => {
-        await userEvent.keyboard('{Enter}');
-      });
+      await userEvent.keyboard('{Enter}');
 
       expect(onSelectionChange).toHaveBeenCalledWith(null);
     });
@@ -660,9 +638,7 @@ describe('<ComboBox />', () => {
     const typeAndClose = async (combobox: HTMLElement, text: string) => {
       await userEvent.clear(combobox);
       await userEvent.type(combobox, text);
-      await act(async () => {
-        await userEvent.keyboard('{Escape}');
-      });
+      await userEvent.keyboard('{Escape}');
       expect(combobox).toHaveAttribute('aria-expanded', 'false');
     };
 
@@ -804,13 +780,9 @@ describe('<ComboBox />', () => {
 
       const typeAndShowAll = async (combobox: HTMLElement) => {
         await userEvent.type(combobox, 'xyz');
-        await act(async () => {
-          await userEvent.keyboard('{ArrowDown}');
-        });
+        await userEvent.keyboard('{ArrowDown}');
         expect(combobox).toHaveAttribute('aria-expanded', 'true');
-        await act(async () => {
-          await userEvent.keyboard('{Escape}');
-        });
+        await userEvent.keyboard('{Escape}');
       };
 
       it('clears on Enter without submitting', async () => {
@@ -1087,9 +1059,14 @@ describe('<ComboBox />', () => {
 
   it('should maintain selection on blur without clearOnBlur flag', async () => {
     const onSelectionChange = vi.fn();
+    const onBlur = vi.fn();
 
     const { getByRole, getAllByRole, queryByRole } = renderWithRoot(
-      <ComboBox label="test" onSelectionChange={onSelectionChange}>
+      <ComboBox
+        label="test"
+        onSelectionChange={onSelectionChange}
+        onBlur={onBlur}
+      >
         {items.map((item) => (
           <ComboBox.Item key={item.key}>{item.children}</ComboBox.Item>
         ))}
@@ -1123,8 +1100,8 @@ describe('<ComboBox />', () => {
       combobox.blur();
     });
 
-    // Wait a bit to ensure state has settled
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // The blur settles once focus has left the whole field.
+    await waitFor(() => expect(onBlur).toHaveBeenCalled());
 
     // Should maintain selection on blur (default behavior)
     expect(onSelectionChange).not.toHaveBeenCalled();
@@ -2101,10 +2078,8 @@ describe('<ComboBox />', () => {
       const { getByRole, queryByRole } = renderComboBox(onKeyDown);
       const combobox = getByRole('combobox');
 
-      await act(async () => {
-        combobox.focus();
-        await userEvent.keyboard('{ArrowDown}');
-      });
+      act(() => combobox.focus());
+      await userEvent.keyboard('{ArrowDown}');
 
       expect(onKeyDown).toHaveReturnedWith('ArrowDown');
       await waitFor(() => {
@@ -2119,10 +2094,8 @@ describe('<ComboBox />', () => {
       const { getByRole, queryByRole } = renderComboBox(onKeyDown);
       const combobox = getByRole('combobox');
 
-      await act(async () => {
-        combobox.focus();
-        await userEvent.keyboard('{ArrowDown}');
-      });
+      act(() => combobox.focus());
+      await userEvent.keyboard('{ArrowDown}');
 
       expect(onKeyDown).toHaveBeenCalledTimes(1);
       expect(queryByRole('listbox')).not.toBeInTheDocument();
@@ -2150,9 +2123,7 @@ describe('<ComboBox />', () => {
       });
 
       // Prevented: the popover stays open and nothing is selected.
-      await act(async () => {
-        await userEvent.keyboard('{Enter}');
-      });
+      await userEvent.keyboard('{Enter}');
 
       expect(onSelectionChange).not.toHaveBeenCalled();
       expect(queryByRole('listbox')).toBeInTheDocument();
@@ -2161,9 +2132,7 @@ describe('<ComboBox />', () => {
       // Not prevented: the built-in Enter selects the focused option.
       preventEnter = false;
 
-      await act(async () => {
-        await userEvent.keyboard('{Enter}');
-      });
+      await userEvent.keyboard('{Enter}');
 
       await waitFor(() => {
         expect(onSelectionChange).toHaveBeenCalledWith('red');
@@ -2201,9 +2170,7 @@ describe('<ComboBox />', () => {
         expect(combobox).toHaveAttribute('aria-expanded', 'false');
       });
 
-      await act(async () => {
-        await userEvent.keyboard('{Enter}');
-      });
+      await userEvent.keyboard('{Enter}');
 
       expect(onSubmit).not.toHaveBeenCalled();
       expect(formInstance.getFieldValue('tag')).toBeUndefined();
@@ -2261,9 +2228,7 @@ describe('<ComboBox />', () => {
         expect(combobox).toHaveAttribute('aria-expanded', 'false');
       });
 
-      await act(async () => {
-        await userEvent.keyboard('{Enter}');
-      });
+      await userEvent.keyboard('{Enter}');
 
       expect(onSubmit).not.toHaveBeenCalled();
       expect(getByTestId('selected')).toHaveTextContent('CustomValue');

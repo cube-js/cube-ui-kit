@@ -348,15 +348,11 @@ describe('legacy contract: helper components (§7.1 #32)', () => {
 
     expect(button).toBeDisabled();
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'x');
-    });
+    await userEvent.type(getByRole('textbox'), 'x');
 
     await waitFor(() => expect(button).toBeEnabled());
 
-    await act(async () => {
-      await userEvent.click(button);
-    });
+    await userEvent.click(button);
 
     await waitFor(() => expect(formInstance.isSubmitting).toBe(true));
     expect(button).toBeDisabled();
@@ -400,9 +396,7 @@ describe('legacy contract: helper components (§7.1 #32)', () => {
 
     expect(submit).toBeDisabled();
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'x');
-    });
+    await userEvent.type(getByRole('textbox'), 'x');
 
     expect(reset).toBeEnabled();
     expect(submit).toBeEnabled();
@@ -420,15 +414,11 @@ describe('legacy contract: helper components (§7.1 #32)', () => {
 
     expect(reset).toBeDisabled();
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), '!');
-    });
+    await userEvent.type(getByRole('textbox'), '!');
 
     expect(reset).toBeEnabled();
 
-    await act(async () => {
-      await userEvent.click(reset);
-    });
+    await userEvent.click(reset);
 
     await waitFor(() => expect(formInstance.getFieldValue('a')).toBe('seed'));
     expect(formInstance.isTouched).toBe(false);

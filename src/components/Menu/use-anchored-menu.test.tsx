@@ -80,9 +80,7 @@ describe('useAnchoredMenu', () => {
       />,
     );
 
-    await act(async () => {
-      await userEvent.click(getByTestId('Trigger'));
-    });
+    await userEvent.click(getByTestId('Trigger'));
 
     await waitFor(() => {
       expect(getByRole('menu')).toBeInTheDocument();
@@ -102,9 +100,7 @@ describe('useAnchoredMenu', () => {
       />,
     );
 
-    await act(async () => {
-      await userEvent.click(getByTestId('Trigger'));
-    });
+    await userEvent.click(getByTestId('Trigger'));
 
     await waitFor(() => {
       expect(getByText('More')).toBeInTheDocument();
@@ -178,9 +174,7 @@ describe('useAnchoredMenu', () => {
       <TestLiveDefaultsWrapper />,
     );
 
-    await act(async () => {
-      await userEvent.click(getByTestId('Trigger'));
-    });
+    await userEvent.click(getByTestId('Trigger'));
 
     await waitFor(() => {
       expect(getByRole('menu')).toBeInTheDocument();

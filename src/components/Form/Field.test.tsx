@@ -53,10 +53,8 @@ describe('Legacy <Field />', () => {
 
     const input = getByRole('textbox');
 
-    await act(async () => {
-      await userEvent.clear(input);
-      await userEvent.type(input, 'Test!');
-    });
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Test!');
 
     rerender(
       <Field name="test" defaultValue="World!">
@@ -76,10 +74,8 @@ describe('Legacy <Field />', () => {
 
     const input = getByRole('textbox');
 
-    await act(async () => {
-      await userEvent.clear(input);
-      await userEvent.type(input, 'Hello!');
-    });
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Hello!');
 
     rerender(
       <Field name="test" defaultValue="World!">
@@ -99,9 +95,7 @@ describe('Legacy <Field />', () => {
 
     const input = getByRole('textbox');
 
-    await act(async () => {
-      await userEvent.type(input, ', World!');
-    });
+    await userEvent.type(input, ', World!');
 
     expect(input).toHaveValue('Hello, World!');
     expect(formInstance.getFieldValue('test')).toBe('Hello, World!');
@@ -149,9 +143,7 @@ describe('Legacy <Field />', () => {
 
     expect(cliRadio).toBeChecked();
 
-    await act(async () => {
-      await userEvent.click(gitRadio);
-    });
+    await userEvent.click(gitRadio);
 
     expect(gitRadio).toBeChecked();
   });
@@ -179,9 +171,7 @@ describe('Legacy <Field />', () => {
 
     expect(cliRadio).toBeChecked();
 
-    await act(async () => {
-      await userEvent.click(gitRadio);
-    });
+    await userEvent.click(gitRadio);
 
     expect(formInstance.getFieldValue('test')).toBe('git');
     expect(gitRadio).toBeChecked();
@@ -199,7 +189,7 @@ describe('Legacy <Field />', () => {
 
     const cliRadio = getByRole('radio', { name: 'Deploy with CLI' });
 
-    await act(async () => await userEvent.click(cliRadio));
+    await userEvent.click(cliRadio);
 
     expect(formInstance.getFieldValue('test')).toBe('cli');
     expect(onChange).toHaveBeenCalled();
@@ -355,10 +345,8 @@ describe('Legacy <Field />', () => {
     const input = getByRole('textbox');
 
     // Enter a short value to trigger validation errors
-    await act(async () => {
-      await userEvent.type(input, 'ab');
-      await userEvent.tab(); // Trigger onBlur validation
-    });
+    await userEvent.type(input, 'ab');
+    await userEvent.tab(); // Trigger onBlur validation
 
     // Should display the custom error message instead of validation errors
     await waitFor(() => {
@@ -381,10 +369,8 @@ describe('Legacy <Field />', () => {
     const input = getByRole('textbox');
 
     // Enter a short value to trigger validation errors
-    await act(async () => {
-      await userEvent.type(input, 'ab');
-      await userEvent.tab(); // Trigger onBlur validation
-    });
+    await userEvent.type(input, 'ab');
+    await userEvent.tab(); // Trigger onBlur validation
 
     // Should display the first validation error
     await waitFor(() => {
@@ -400,11 +386,9 @@ describe('Legacy <Field />', () => {
     const input = getByRole('textbox');
 
     // Type something and then clear to trigger required validation
-    await act(async () => {
-      await userEvent.type(input, 'test');
-      await userEvent.clear(input);
-      await userEvent.tab(); // Trigger onBlur validation
-    });
+    await userEvent.type(input, 'test');
+    await userEvent.clear(input);
+    await userEvent.tab(); // Trigger onBlur validation
 
     await waitFor(() => {
       expect(

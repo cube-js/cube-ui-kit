@@ -2,8 +2,10 @@ import { createRef, useState } from 'react';
 
 import { Dialog, DialogTrigger, FilterPicker } from '../../index';
 import {
+  act,
   getActiveDescendant,
   renderWithRoot,
+  screen,
   userEvent,
   waitFor,
   within,
@@ -1101,10 +1103,11 @@ describe('<FilterPicker />', () => {
         expect(dialog).toBeInTheDocument();
       });
 
-      // Wait an extra bit so the outer Dialog reaches the 'entered' phase
-      // (DisplayTransition uses double-RAF + duration). 400ms is enough for
-      // the 350ms exit duration constant to fully complete.
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      // Wait until the outer Dialog reaches the 'entered' phase
+      // (DisplayTransition uses double-RAF + duration).
+      await waitFor(() =>
+        expect(screen.getByTestId('Modal')).toHaveAttribute('data-entered'),
+      );
 
       const trigger = getByText('Choose...');
 
@@ -1138,8 +1141,16 @@ describe('<FilterPicker />', () => {
     const tap = (target: Element) =>
       user.pointer([{ keys: '[TouchA]', target }]);
 
-    // The popover Dialog moves focus in a timer after it mounts.
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+    // The popover Dialog moves focus in a timer after it mounts, and its open
+    // transition ends after that.
+    const settle = () =>
+      waitFor(() =>
+        expect(
+          screen
+            .getByTestId('FilterPickerOverlay')
+            .closest('[data-qa="Popover"]'),
+        ).toHaveAttribute('data-entered'),
+      );
 
     function renderPicker(props: { autoFocus?: boolean } = {}) {
       return renderWithRoot(
@@ -1186,7 +1197,7 @@ describe('<FilterPicker />', () => {
         expect(queryByPlaceholderText('Search...')).not.toBeInTheDocument(),
       );
 
-      trigger.focus();
+      act(() => trigger.focus());
       await user.keyboard('{ArrowDown}');
       await settle();
 
@@ -1209,13 +1220,15 @@ describe('<FilterPicker />', () => {
 
       await user.click(getByRole('button'));
       // Let the outer Dialog finish its open transition, as the spec above.
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await waitFor(() =>
+        expect(screen.getByTestId('Modal')).toHaveAttribute('data-entered'),
+      );
 
       await tap(getByText('Choose...'));
       await waitFor(() =>
         expect(getByPlaceholderText('Search...')).toBeInTheDocument(),
       );
-      await new Promise((resolve) => setTimeout(resolve, 400));
+      await settle();
 
       expect(getByPlaceholderText('Search...')).not.toHaveFocus();
     });
@@ -1426,10 +1439,17 @@ describe('<FilterPicker />', () => {
 
       await user.click(getByText('Open Popover'));
 
-      // Wait for any potential dismiss to fire; the parent FilterPicker
-      // must still be open because DialogTrigger type="popover" marks its
-      // child with data-popover-trigger.
-      await new Promise((resolve) => setTimeout(resolve, 16));
+      // Wait for any potential dismiss to fire, while the nested popover
+      // opens; the parent FilterPicker must still be open because
+      // DialogTrigger type="popover" marks its child with
+      // data-popover-trigger.
+      await waitFor(() =>
+        expect(
+          screen
+            .getByTestId('NestedPopoverDialog')
+            .closest('[data-qa="Popover"]'),
+        ).toHaveAttribute('data-entered'),
+      );
       expect(isPopoverOpen(baseElement)).toBe(true);
     });
 
@@ -1676,7 +1696,7 @@ describe('<FilterPicker />', () => {
       const activeKey = () =>
         getActiveDescendant(getByRole('combobox'))?.getAttribute('data-key');
 
-      trigger.focus();
+      act(() => trigger.focus());
       await user.keyboard('{Enter}');
       await waitFor(() => expect(activeKey()).toBe('create'));
 

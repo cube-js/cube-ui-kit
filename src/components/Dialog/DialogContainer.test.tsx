@@ -924,7 +924,7 @@ describe('DialogContainer hideOnClose focus restore', () => {
         const after = screen.getByTestId('After');
 
         for (let cycle = 0; cycle < 2; cycle++) {
-          opener.focus();
+          act(() => opener.focus());
           await user.keyboard('{Enter}');
           const done = await screen.findByTestId('Done');
 
@@ -934,7 +934,7 @@ describe('DialogContainer hideOnClose focus restore', () => {
             ),
           );
 
-          done.focus();
+          act(() => done.focus());
           // Closes it, and focus stays on Done while it exits.
           await user.keyboard('{Enter}');
           await user.tab();
@@ -983,7 +983,7 @@ describe('DialogContainer hideOnClose focus restore', () => {
       const opener = screen.getByTestId('Opener');
 
       for (let cycle = 0; cycle < 2; cycle++) {
-        opener.focus();
+        act(() => opener.focus());
         await user.keyboard('{Enter}');
         const dialog = await screen.findByRole('dialog', { name: 'Notes' });
 
@@ -993,15 +993,15 @@ describe('DialogContainer hideOnClose focus restore', () => {
           ),
         );
 
-        screen.getByTestId('Done').focus();
+        act(() => screen.getByTestId('Done').focus());
         await user.tab();
         expect(screen.getByTestId('After')).toHaveFocus();
 
-        screen.getByTestId('First').focus();
+        act(() => screen.getByTestId('First').focus());
         await user.tab({ shift: true });
         expect(screen.getByTestId('Before')).toHaveFocus();
 
-        screen.getByTestId('Done').focus();
+        act(() => screen.getByTestId('Done').focus());
         await user.keyboard('{Enter}');
         await waitFor(() => expect(opener).toHaveFocus());
       }
@@ -1596,7 +1596,7 @@ describe('DialogContainer hideOnClose focus restore', () => {
       const trigger = screen.getByTestId('Actions');
 
       for (let cycle = 0; cycle < 2; cycle++) {
-        trigger.focus();
+        act(() => trigger.focus());
         await user.keyboard('{Enter}');
         const item = await screen.findByRole('menuitem', { name: 'Rename' });
 
@@ -1652,7 +1652,7 @@ describe('DialogContainer hideOnClose focus restore', () => {
       const opener = screen.getByTestId('Opener');
 
       for (let cycle = 0; cycle < 2; cycle++) {
-        opener.focus();
+        act(() => opener.focus());
         await user.keyboard('{Enter}');
         const first = await screen.findByRole('dialog', { name: 'Step 1' });
 
@@ -1660,7 +1660,7 @@ describe('DialogContainer hideOnClose focus restore', () => {
           expect(first).toContainElement(document.activeElement as HTMLElement),
         );
 
-        screen.getByTestId('Next').focus();
+        act(() => screen.getByTestId('Next').focus());
         await user.keyboard('{Enter}');
         const second = await screen.findByRole('dialog', { name: 'Step 2' });
 

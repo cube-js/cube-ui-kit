@@ -4,6 +4,7 @@ import { useState } from 'react';
 import {
   renderWithForm,
   renderWithRoot,
+  screen,
   userEvent,
   waitFor,
   within,
@@ -109,8 +110,15 @@ describe('<FilterPicker treeData />', () => {
       { keys: '[TouchA]', target: getByRole('button', { name: /Groups/ }) },
     ]);
     await waitFor(() => expect(search()).toBeInTheDocument());
-    // The popover Dialog moves focus in a timer after it mounts.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The popover Dialog moves focus in a timer after it mounts, and its open
+    // transition ends after that.
+    await waitFor(() =>
+      expect(
+        screen
+          .getByTestId('FilterPickerOverlay')
+          .closest('[data-qa="Popover"]'),
+      ).toHaveAttribute('data-entered'),
+    );
 
     expect(search()).not.toHaveFocus();
   });

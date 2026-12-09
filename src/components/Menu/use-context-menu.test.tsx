@@ -189,9 +189,7 @@ describe('useContextMenu', () => {
     expect(() => getByRole('menu')).toThrow();
 
     // Click trigger to open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     // Menu should now be visible
     await waitFor(() => {
@@ -220,9 +218,7 @@ describe('useContextMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Click trigger to open command menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     // CommandMenu should now be visible
     await waitFor(() => {
@@ -249,18 +245,14 @@ describe('useContextMenu', () => {
     const closeButton = getByTestId('CloseButton');
 
     // Open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     await waitFor(() => {
       expect(getByRole('menu')).toBeInTheDocument();
     });
 
     // Close menu
-    await act(async () => {
-      await userEvent.click(closeButton);
-    });
+    await userEvent.click(closeButton);
 
     await waitFor(() => {
       expect(queryByRole('menu')).not.toBeInTheDocument();
@@ -280,15 +272,11 @@ describe('useContextMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     // Click on Edit item
     const editItem = getByText('Edit');
-    await act(async () => {
-      await userEvent.click(editItem);
-    });
+    await userEvent.click(editItem);
 
     expect(onAction).toHaveBeenCalledWith('edit');
   });
@@ -435,9 +423,7 @@ describe('useContextMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     await waitFor(() => {
       expect(getByRole('menu')).toBeInTheDocument();
@@ -462,9 +448,7 @@ describe('useContextMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     await waitFor(() => {
       expect(getByRole('menu')).toBeInTheDocument();
@@ -510,27 +494,19 @@ describe('useContextMenu', () => {
     const trigger2 = getByTestId('Trigger2');
 
     // Open with first action handler
-    await act(async () => {
-      await userEvent.click(trigger1);
-    });
+    await userEvent.click(trigger1);
 
     const editItem1 = getByText('Edit');
-    await act(async () => {
-      await userEvent.click(editItem1);
-    });
+    await userEvent.click(editItem1);
 
     expect(onAction1).toHaveBeenCalledWith('edit');
     expect(onAction2).not.toHaveBeenCalled();
 
     // Open with second action handler
-    await act(async () => {
-      await userEvent.click(trigger2);
-    });
+    await userEvent.click(trigger2);
 
     const editItem2 = getByText('Edit');
-    await act(async () => {
-      await userEvent.click(editItem2);
-    });
+    await userEvent.click(editItem2);
 
     expect(onAction2).toHaveBeenCalledWith('edit');
     expect(onAction1).toHaveBeenCalledTimes(1); // Should still be called only once
@@ -550,9 +526,7 @@ describe('useContextMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Open command menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     const searchInput = getByPlaceholderText('Search commands...');
 
@@ -562,9 +536,7 @@ describe('useContextMenu', () => {
     expect(getByText('Cut')).toBeInTheDocument();
 
     // Search for "copy"
-    await act(async () => {
-      await userEvent.type(searchInput, 'copy');
-    });
+    await userEvent.type(searchInput, 'copy');
 
     // Only Copy should be visible
     await waitFor(() => {
@@ -622,9 +594,7 @@ describe('useContextMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     await waitFor(() => {
       expect(getByRole('menu')).toBeInTheDocument();
@@ -749,17 +719,13 @@ describe('useContextMenu', () => {
     expect(getByText('Open Menu')).toBeInTheDocument();
 
     // Open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     // Should show as open
     expect(getByText('Close Menu')).toBeInTheDocument();
 
     // Close menu
-    await act(async () => {
-      await userEvent.click(closeButton);
-    });
+    await userEvent.click(closeButton);
 
     // Should show as closed again
     await waitFor(() => {
@@ -800,9 +766,7 @@ describe('useContextMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     // Menu should be visible with the specified placement
     await waitFor(() => {
@@ -935,9 +899,7 @@ describe('useContextMenu', () => {
 
     // Click on an item to test action
     const editItem = getByText('Edit');
-    await act(async () => {
-      await userEvent.click(editItem);
-    });
+    await userEvent.click(editItem);
 
     expect(onAction).toHaveBeenCalledWith('edit');
   });
@@ -972,14 +934,10 @@ describe('useContextMenu', () => {
     const manualTrigger = getByTestId('ManualTrigger');
 
     // Open with manual trigger (should use runtime props)
-    await act(async () => {
-      await userEvent.click(manualTrigger);
-    });
+    await userEvent.click(manualTrigger);
 
     const editItem = getByText('Edit');
-    await act(async () => {
-      await userEvent.click(editItem);
-    });
+    await userEvent.click(editItem);
 
     // Should use runtime action, not default action
     expect(runtimeAction).toHaveBeenCalledWith('edit');
@@ -995,9 +953,7 @@ describe('useContextMenu', () => {
     });
 
     const editItem2 = getByText('Edit');
-    await act(async () => {
-      await userEvent.click(editItem2);
-    });
+    await userEvent.click(editItem2);
 
     // Should use default action
     expect(defaultAction).toHaveBeenCalledWith('edit');
@@ -1038,9 +994,7 @@ describe('useContextMenu', () => {
     const centerTrigger = getByTestId('CenterTrigger');
 
     // Open without event (should center on element)
-    await act(async () => {
-      await userEvent.click(centerTrigger);
-    });
+    await userEvent.click(centerTrigger);
 
     // Menu should be visible
     await waitFor(() => {
@@ -1055,9 +1009,7 @@ describe('useContextMenu', () => {
 
     // Click on an item to test action
     const editItem = getByText('Edit');
-    await act(async () => {
-      await userEvent.click(editItem);
-    });
+    await userEvent.click(editItem);
 
     expect(onAction).toHaveBeenCalledWith('edit');
   });
@@ -1075,9 +1027,7 @@ describe('useContextMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Open the context menu.
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     await waitFor(() => {
       expect(getByText('More')).toBeInTheDocument();
@@ -1215,9 +1165,7 @@ describe('useContextMenu', () => {
       <TestPrecedenceWrapper />,
     );
 
-    await act(async () => {
-      await userEvent.click(getByTestId('ManualTrigger'));
-    });
+    await userEvent.click(getByTestId('ManualTrigger'));
 
     await waitFor(() => {
       expect(getByText('Edit')).toBeInTheDocument();
@@ -1233,9 +1181,7 @@ describe('useContextMenu', () => {
       expect(getByText('Extra')).toBeInTheDocument();
     });
 
-    await act(async () => {
-      await userEvent.click(getByText('Edit'));
-    });
+    await userEvent.click(getByText('Edit'));
 
     expect(runtimeAction).toHaveBeenCalledWith('edit');
     expect(defaultAction).not.toHaveBeenCalled();
@@ -1303,9 +1249,7 @@ describe('useContextMenu with several targets', () => {
     renderWithRoot(<Inbox onPress={onPress} />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('Title2'));
-    });
+    await userEvent.click(screen.getByTestId('Title2'));
 
     await expectNoMenu();
     expect(onPress).toHaveBeenCalledTimes(1);
@@ -1316,9 +1260,7 @@ describe('useContextMenu with several targets', () => {
     renderWithRoot(<Inbox onPress={() => {}} />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('Text2'));
-    });
+    await userEvent.click(screen.getByTestId('Text2'));
 
     await expectNoMenu();
   });
@@ -1327,9 +1269,7 @@ describe('useContextMenu with several targets', () => {
     renderWithRoot(<Inbox onPress={() => {}} />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('Text1'));
-    });
+    await userEvent.click(screen.getByTestId('Text1'));
 
     expect(screen.getByRole('menu')).toBeInTheDocument();
   });
@@ -1361,9 +1301,7 @@ describe('useContextMenu with several targets', () => {
     renderWithRoot(<Outer />);
     await openByRightClick(screen.getByTestId('OuterText'));
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('Inner'));
-    });
+    await userEvent.click(screen.getByTestId('Inner'));
 
     await expectNoMenu();
   });
@@ -1383,16 +1321,12 @@ describe('useContextMenu with several targets', () => {
 
     renderWithRoot(<Inbox onPress={onPress} />);
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('More1'));
-    });
+    await userEvent.click(screen.getByTestId('More1'));
     await waitFor(() => {
       expect(screen.getByRole('menu')).toBeInTheDocument();
     });
 
-    await act(async () => {
-      await userEvent.click(screen.getByTestId('Title2'));
-    });
+    await userEvent.click(screen.getByTestId('Title2'));
 
     await expectNoMenu();
     expect(onPress).toHaveBeenCalledWith('2');

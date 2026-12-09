@@ -535,9 +535,7 @@ describe('<Tabs />', () => {
 
       expect(action).toBeInTheDocument();
 
-      await act(async () => {
-        await userEvent.click(action);
-      });
+      await userEvent.click(action);
 
       expect(onPress).toHaveBeenCalledTimes(1);
       expect(onChange).not.toHaveBeenCalled();
@@ -1139,9 +1137,7 @@ describe('<Tabs />', () => {
 
       const input = getByRole('textbox');
 
-      await act(async () => {
-        await user.type(input, 'Changed{Escape}');
-      });
+      await user.type(input, 'Changed{Escape}');
 
       await waitFor(() => {
         expect(queryByRole('textbox')).not.toBeInTheDocument();
@@ -1173,10 +1169,8 @@ describe('<Tabs />', () => {
 
       const input = getByRole('textbox');
 
-      await act(async () => {
-        await user.clear(input);
-        await user.type(input, '   {Enter}');
-      });
+      await user.clear(input);
+      await user.type(input, '   {Enter}');
 
       expect(handleTitleChange).not.toHaveBeenCalled();
     });

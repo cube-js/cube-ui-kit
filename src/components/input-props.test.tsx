@@ -71,7 +71,7 @@ describe('inputProps', () => {
 
       const input = getInput(container);
 
-      await act(async () => await userEvent.type(input, '1'));
+      await userEvent.type(input, '1');
 
       expect(input).toHaveValue('1');
       expect(input).toHaveAttribute('id');
@@ -87,7 +87,7 @@ describe('inputProps', () => {
 
       const input = getInput(container);
 
-      await act(async () => await userEvent.type(input, '1'));
+      await userEvent.type(input, '1');
 
       expect(onChange).toHaveBeenCalled();
       expect(input).toHaveValue('1');

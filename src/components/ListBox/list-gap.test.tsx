@@ -26,9 +26,7 @@ describe('listGap', () => {
   const open = {
     none: async () => {},
     button: async () => {
-      await act(async () => {
-        await userEvent.click(screen.getByRole('button'));
-      });
+      await userEvent.click(screen.getByRole('button'));
     },
     type: async () => {
       await userEvent.type(screen.getByRole('combobox'), 'r');

@@ -5,6 +5,7 @@ import {
   renderWithRoot,
   screen,
   userEvent,
+  wait,
   waitFor,
   within,
 } from '../../test';
@@ -42,12 +43,17 @@ function outcome(promise: Promise<unknown>) {
   );
 }
 
-/** `'pending'` when the promise has not settled yet. */
-async function settledYet(promise: Promise<unknown>) {
-  return Promise.race([
-    promise.then(() => 'settled'),
-    new Promise((resolve) => setTimeout(() => resolve('pending'), 50)),
-  ]);
+/**
+ * `'pending'` when the promise has not settled yet. In `act()`: the dialog and
+ * its buttons' loading transitions play meanwhile.
+ */
+function settledYet(promise: Promise<unknown>) {
+  return act(() =>
+    Promise.race([
+      promise.then(() => 'settled'),
+      wait(50).then(() => 'pending'),
+    ]),
+  );
 }
 
 function deferred() {
@@ -372,8 +378,11 @@ describe('an ignored promise', () => {
     process.off('unhandledRejection', unhandled);
   });
 
-  /** Lets Node decide whether a rejection went unhandled. */
-  const flush = () => new Promise((resolve) => setTimeout(resolve, 20));
+  /**
+   * Lets Node decide whether a rejection went unhandled. In `act()`: the
+   * dialog's exit plays meanwhile.
+   */
+  const flush = () => act(() => wait(20));
 
   it.each([
     [

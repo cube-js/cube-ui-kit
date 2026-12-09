@@ -50,15 +50,18 @@ function stubMatchMedia(initial: Record<string, boolean> = {}) {
 describe('useScheme / useHighContrast', () => {
   const originalMatchMedia = window.matchMedia;
 
-  afterEach(() => {
+  afterEach(async () => {
     // The jsdom project shares one environment across a worker, so neither the
     // stub nor the attributes may leak into the rest of the suite.
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: originalMatchMedia,
     });
-    document.documentElement.removeAttribute('data-scheme');
-    document.documentElement.removeAttribute('data-contrast');
+    // A hook the test left mounted re-renders on the observer's microtask.
+    await act(async () => {
+      document.documentElement.removeAttribute('data-scheme');
+      document.documentElement.removeAttribute('data-contrast');
+    });
   });
 
   describe('resolveScheme', () => {

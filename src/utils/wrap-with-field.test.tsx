@@ -224,9 +224,7 @@ describe('field chrome without a label', () => {
 
     expect(screen.getByText('Unknown tenant')).toBeInTheDocument();
 
-    await act(async () => {
-      await userEvent.type(input, 'acme');
-    });
+    await userEvent.type(input, 'acme');
 
     expect(screen.queryByText('Unknown tenant')).not.toBeInTheDocument();
     expect(input).toBeInTheDocument();
@@ -285,15 +283,11 @@ describe('field chrome without a label', () => {
 
     const input = screen.getByRole('textbox', { name: 'Name' });
 
-    await act(async () => {
-      await userEvent.type(input, 'ab');
-    });
+    await userEvent.type(input, 'ab');
 
     expect(input).toHaveAccessibleDescription('Too short');
 
-    await act(async () => {
-      await userEvent.type(input, 'cd');
-    });
+    await userEvent.type(input, 'cd');
 
     expect(input).toBeInTheDocument();
     expect(input).toHaveFocus();

@@ -561,9 +561,7 @@ describe('<Menu />', () => {
     );
 
     const copyItem = getByText('Copy');
-    await act(async () => {
-      await userEvent.click(copyItem);
-    });
+    await userEvent.click(copyItem);
 
     expect(onAction).toHaveBeenCalledWith('copy');
   });
@@ -584,9 +582,7 @@ describe('<Menu />', () => {
     );
 
     const copyItem = getByText('Copy');
-    await act(async () => {
-      await userEvent.click(copyItem);
-    });
+    await userEvent.click(copyItem);
 
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
     const selectionArg = onSelectionChange.mock.calls[0][0];
@@ -610,17 +606,13 @@ describe('<Menu />', () => {
     const copyItem = getByText('Copy');
     const pasteItem = getByText('Paste');
 
-    await act(async () => {
-      await userEvent.click(copyItem);
-    });
+    await userEvent.click(copyItem);
 
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
     const firstCall = onSelectionChange.mock.calls[0][0];
     expect(firstCall).toEqual(['copy']);
 
-    await act(async () => {
-      await userEvent.click(pasteItem);
-    });
+    await userEvent.click(pasteItem);
 
     expect(onSelectionChange).toHaveBeenCalledTimes(2);
     const secondCall = onSelectionChange.mock.calls[1][0];
@@ -735,16 +727,12 @@ describe('<Menu />', () => {
     expect(pasteItem.closest('li')).not.toHaveAttribute('aria-disabled');
 
     // Clicking disabled item should not call onAction
-    await act(async () => {
-      await userEvent.click(copyItem);
-    });
+    await userEvent.click(copyItem);
 
     expect(onAction).not.toHaveBeenCalled();
 
     // Clicking enabled item should call onAction
-    await act(async () => {
-      await userEvent.click(pasteItem);
-    });
+    await userEvent.click(pasteItem);
 
     expect(onAction).toHaveBeenCalledWith('paste');
   });
@@ -1165,11 +1153,9 @@ describe('<Menu />', () => {
     const menu = getByRole('menu');
 
     // Focus the menu and navigate
-    await act(async () => {
-      menu.focus();
-      await userEvent.keyboard('{ArrowDown}');
-      await userEvent.keyboard('{Enter}');
-    });
+    act(() => menu.focus());
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{Enter}');
 
     expect(onAction).toHaveBeenCalled();
   });
@@ -1375,11 +1361,9 @@ describe('<Menu />', () => {
 
     const menu = getByRole('menu');
 
-    await act(async () => {
-      menu.focus();
-      // Navigate to the last item
-      await userEvent.keyboard('{ArrowUp}');
-    });
+    act(() => menu.focus());
+    // Navigate to the last item
+    await userEvent.keyboard('{ArrowUp}');
 
     // Should focus on the last item due to wrapping
     const focusedItem = document.activeElement;
@@ -1395,12 +1379,10 @@ describe('<Menu />', () => {
 
     const menu = getByRole('menu');
 
-    await act(async () => {
-      menu.focus();
-      await userEvent.keyboard('{ArrowDown}');
-      await userEvent.keyboard('{ArrowDown}');
-      await userEvent.keyboard('{ArrowUp}');
-    });
+    act(() => menu.focus());
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowUp}');
 
     // Should handle all arrow key navigation
     const focusedItem = document.activeElement;
@@ -1576,9 +1558,7 @@ describe('<Menu />', () => {
     );
 
     const copyItem = getByText('Copy');
-    await act(async () => {
-      await userEvent.click(copyItem);
-    });
+    await userEvent.click(copyItem);
 
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
     const selectionArg = onSelectionChange.mock.calls[0][0];
@@ -1639,9 +1619,7 @@ describe('<Menu />', () => {
     );
 
     const pasteItem = getByText('Paste');
-    await act(async () => {
-      await userEvent.click(pasteItem);
-    });
+    await userEvent.click(pasteItem);
 
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
     const selectionArg = onSelectionChange.mock.calls[0][0];
@@ -1680,9 +1658,7 @@ describe('<Menu />', () => {
     );
 
     const pasteItem = getByText('Paste');
-    await act(async () => {
-      await userEvent.click(pasteItem);
-    });
+    await userEvent.click(pasteItem);
 
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
     const selectionArg = onSelectionChange.mock.calls[0][0];
@@ -1836,9 +1812,7 @@ describe('<Menu />', () => {
 
     // Click on already selected item to deselect
     const copyItem = getByText('Copy');
-    await act(async () => {
-      await userEvent.click(copyItem);
-    });
+    await userEvent.click(copyItem);
 
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
     const selectionArg = onSelectionChange.mock.calls[0][0];
@@ -2143,9 +2117,7 @@ describe('useAnchoredMenu', () => {
     expect(() => getByRole('menu')).toThrow();
 
     // Click trigger to open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     // Menu should now be visible
     await waitFor(() => {
@@ -2174,9 +2146,7 @@ describe('useAnchoredMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Click trigger to open command menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     // CommandMenu should now be visible
     await waitFor(() => {
@@ -2203,18 +2173,14 @@ describe('useAnchoredMenu', () => {
     const closeButton = getByTestId('CloseButton');
 
     // Open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     await waitFor(() => {
       expect(getByRole('menu')).toBeInTheDocument();
     });
 
     // Close menu
-    await act(async () => {
-      await userEvent.click(closeButton);
-    });
+    await userEvent.click(closeButton);
 
     await waitFor(() => {
       expect(queryByRole('menu')).not.toBeInTheDocument();
@@ -2234,15 +2200,11 @@ describe('useAnchoredMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     // Click on Edit item
     const editItem = getByText('Edit');
-    await act(async () => {
-      await userEvent.click(editItem);
-    });
+    await userEvent.click(editItem);
 
     expect(onAction).toHaveBeenCalledWith('edit');
   });
@@ -2261,9 +2223,7 @@ describe('useAnchoredMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     await waitFor(() => {
       expect(getByRole('menu')).toBeInTheDocument();
@@ -2289,9 +2249,7 @@ describe('useAnchoredMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     await waitFor(() => {
       expect(getByRole('menu')).toBeInTheDocument();
@@ -2334,27 +2292,19 @@ describe('useAnchoredMenu', () => {
     const trigger2 = getByTestId('Trigger2');
 
     // Open with first action handler
-    await act(async () => {
-      await userEvent.click(trigger1);
-    });
+    await userEvent.click(trigger1);
 
     const editItem1 = getByText('Edit');
-    await act(async () => {
-      await userEvent.click(editItem1);
-    });
+    await userEvent.click(editItem1);
 
     expect(onAction1).toHaveBeenCalledWith('edit');
     expect(onAction2).not.toHaveBeenCalled();
 
     // Open with second action handler
-    await act(async () => {
-      await userEvent.click(trigger2);
-    });
+    await userEvent.click(trigger2);
 
     const editItem2 = getByText('Edit');
-    await act(async () => {
-      await userEvent.click(editItem2);
-    });
+    await userEvent.click(editItem2);
 
     expect(onAction2).toHaveBeenCalledWith('edit');
     expect(onAction1).toHaveBeenCalledTimes(1); // Should still be called only once
@@ -2374,9 +2324,7 @@ describe('useAnchoredMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Open command menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     const searchInput = getByPlaceholderText('Search commands...');
 
@@ -2386,9 +2334,7 @@ describe('useAnchoredMenu', () => {
     expect(getByText('Cut')).toBeInTheDocument();
 
     // Search for "copy"
-    await act(async () => {
-      await userEvent.type(searchInput, 'copy');
-    });
+    await userEvent.type(searchInput, 'copy');
 
     // Only Copy should be visible
     await waitFor(() => {
@@ -2445,9 +2391,7 @@ describe('useAnchoredMenu', () => {
     const trigger = getByTestId('Trigger');
 
     // Open menu
-    await act(async () => {
-      await userEvent.click(trigger);
-    });
+    await userEvent.click(trigger);
 
     await waitFor(() => {
       expect(getByRole('menu')).toBeInTheDocument();
@@ -2536,27 +2480,21 @@ describe('Menu synchronization with event bus', () => {
     expect(queryAllByRole('menu')).toHaveLength(0);
 
     // Open first menu
-    await act(async () => {
-      await userEvent.click(trigger1);
-    });
+    await userEvent.click(trigger1);
 
     await waitFor(() => {
       expect(getAllByRole('menu')).toHaveLength(1);
     });
 
     // Open second menu - should close the first one
-    await act(async () => {
-      await userEvent.click(trigger2);
-    });
+    await userEvent.click(trigger2);
 
     await waitFor(() => {
       expect(getAllByRole('menu')).toHaveLength(1);
     });
 
     // Open third menu (context menu) - should close the second one
-    await act(async () => {
-      await userEvent.click(trigger3);
-    });
+    await userEvent.click(trigger3);
 
     await waitFor(() => {
       expect(getAllByRole('menu')).toHaveLength(1);
@@ -2625,36 +2563,28 @@ describe('Menu synchronization with event bus', () => {
     const trigger2 = getByTestId('RapidTrigger2');
 
     // Rapidly click between menus
-    await act(async () => {
-      await userEvent.click(trigger1);
-    });
+    await userEvent.click(trigger1);
 
     // Wait for the first menu to be open
     await waitFor(() => {
       expect(getAllByRole('menu')).toHaveLength(1);
     });
 
-    await act(async () => {
-      await userEvent.click(trigger2);
-    });
+    await userEvent.click(trigger2);
 
     // Wait for stabilization - allow time for the async setTimeout(0) to process
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
 
-    await act(async () => {
-      await userEvent.click(trigger1);
-    });
+    await userEvent.click(trigger1);
 
     // Wait for stabilization again
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
 
-    await act(async () => {
-      await userEvent.click(trigger2);
-    });
+    await userEvent.click(trigger2);
 
     // Final wait for stabilization
     await act(async () => {
@@ -2696,8 +2626,12 @@ describe('Menu inside a contained Dialog (focus management)', () => {
     await user.click(getByRole('button', { name: 'Open Popover' }));
 
     // Wait for the outer Dialog's FocusScope to become contained.
-    await findByRole('dialog');
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    const outer = await findByRole('dialog');
+    await waitFor(() =>
+      expect(outer.closest('[data-qa="Popover"]')).toHaveAttribute(
+        'data-entered',
+      ),
+    );
 
     // Open the Menu
     await user.click(getByRole('button', { name: 'Menu' }));
@@ -2737,8 +2671,12 @@ describe('Menu inside a contained Dialog (focus management)', () => {
 
     await user.click(getByRole('button', { name: 'Open Popover' }));
 
-    await findByRole('dialog');
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    const outer = await findByRole('dialog');
+    await waitFor(() =>
+      expect(outer.closest('[data-qa="Popover"]')).toHaveAttribute(
+        'data-entered',
+      ),
+    );
 
     await user.click(getByRole('button', { name: /Choose option/ }));
 
@@ -2815,8 +2753,8 @@ describe('MenuTrigger focus hand-off (CUB-3962)', () => {
 
     // The panel must still hold focus past both restore attempts: the
     // trigger's own `setTimeout(0)` restore and the popover FocusScope's
-    // unmount restore after the ~350ms exit animation.
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    // unmount restore after the exit animation.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 
     expect(panel).toHaveFocus();
   });
@@ -2862,8 +2800,10 @@ describe('MenuTrigger focus hand-off (CUB-3962)', () => {
 
     await user.click(await screen.findByRole('menuitem', { name: 'Copy' }));
 
-    // Past the `setTimeout(0)` restore and the FocusScope unmount restore.
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    // Past the `setTimeout(0)` restore and the FocusScope unmount restore,
+    // which runs in the frame after the menu unmounts.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
 
     expect(trigger()).not.toHaveFocus();
   });
@@ -3045,9 +2985,10 @@ describe('MenuTrigger with an actions row as the trigger', () => {
     );
 
     await user.click(baseElement.querySelector('[data-qa="MenuAction"]'));
-    await new Promise((resolve) => setTimeout(resolve, 500));
 
-    expect(baseElement.querySelector('[role="menu"]')).toBeNull();
+    await waitFor(() =>
+      expect(baseElement.querySelector('[role="menu"]')).toBeNull(),
+    );
   });
 
   it('runs an action while the menu is open, and keeps it open', async () => {

@@ -19,7 +19,7 @@ describe('<PasswordInput />', () => {
 
     const passwordInput = getByTestId('Input');
 
-    await act(async () => await userEvent.type(passwordInput, 'test'));
+    await userEvent.type(passwordInput, 'test');
 
     expect(passwordInput).toHaveValue('test');
   });
@@ -31,7 +31,7 @@ describe('<PasswordInput />', () => {
 
     const passwordInput = getByTestId('Input');
 
-    await act(async () => await userEvent.type(passwordInput, 'test'));
+    await userEvent.type(passwordInput, 'test');
 
     expect(passwordInput).toHaveValue('test');
     expect(formInstance.getFieldValue('test')).toBe('test');
@@ -51,7 +51,7 @@ describe('<PasswordInput />', () => {
     expect(passwordInput).not.toHaveAttribute('form');
     expect(passwordInput.form).toBeInstanceOf(HTMLFormElement);
 
-    await act(async () => await userEvent.type(passwordInput, 'secret{Enter}'));
+    await userEvent.type(passwordInput, 'secret{Enter}');
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0]).toEqual({ password: 'secret' });
@@ -66,7 +66,7 @@ describe('<PasswordInput />', () => {
 
     const passwordInput = getByTestId('Input');
 
-    await act(async () => await userEvent.type(passwordInput, 'test'));
+    await userEvent.type(passwordInput, 'test');
 
     expect(passwordInput).toHaveValue('test');
     expect(formInstance.getFieldValue('test')).toBe('test');

@@ -1,4 +1,4 @@
-import { fireEvent, renderWithRoot, screen } from '../../test';
+import { act, fireEvent, renderWithRoot, screen } from '../../test';
 
 import { DataTable } from './DataTable';
 
@@ -173,7 +173,7 @@ describe('DataTable column order', () => {
       />,
     );
 
-    header('channel').focus();
+    act(() => header('channel').focus());
     fireEvent.keyDown(header('channel'), { key: 'ArrowLeft', altKey: true });
 
     expect(onColumnOrderChange).toHaveBeenCalledWith([
@@ -200,7 +200,7 @@ describe('DataTable column order', () => {
       />,
     );
 
-    header('extra').focus();
+    act(() => header('extra').focus());
     fireEvent.keyDown(header('extra'), { key: 'ArrowLeft', altKey: true });
 
     // `region` is pinned and took no part, but it is still in the emitted list —
@@ -225,7 +225,7 @@ describe('DataTable column order', () => {
       />,
     );
 
-    header('region').focus();
+    act(() => header('region').focus());
     fireEvent.keyDown(header('region'), { key: 'ArrowLeft', altKey: true });
 
     expect(onColumnOrderChange).not.toHaveBeenCalled();
@@ -243,7 +243,7 @@ describe('DataTable column order', () => {
       />,
     );
 
-    header('channel').focus();
+    act(() => header('channel').focus());
     fireEvent.keyDown(header('channel'), { key: 'ArrowLeft' });
 
     expect(onColumnOrderChange).not.toHaveBeenCalled();
@@ -261,7 +261,7 @@ describe('DataTable column order', () => {
       />,
     );
 
-    header('region').focus();
+    act(() => header('region').focus());
     fireEvent.keyDown(header('region'), { key: 'Enter' });
 
     // React Aria captures Enter for its keyboard drag session; `hasAction` is
@@ -292,7 +292,7 @@ describe('DataTable column order', () => {
     // `<th>`'s `onFocus` fires and `focusedKey` becomes `channel`. That is the
     // real path, and without it the assertion below passes for the wrong reason:
     // no focused key means nothing to move regardless of the guard.
-    resizer.focus();
+    act(() => resizer.focus());
     fireEvent.keyDown(resizer, { key: 'ArrowLeft', altKey: true });
 
     // Alt+Arrow on the handle is a resize step. The collection's own capture
@@ -358,7 +358,7 @@ describe('DataTable column order', () => {
       />,
     );
 
-    header('channel').focus();
+    act(() => header('channel').focus());
     fireEvent.keyDown(header('channel'), { key: 'ArrowLeft', altKey: true });
     unmount();
 
@@ -391,7 +391,7 @@ describe('DataTable column order', () => {
       />,
     );
 
-    header('region').focus();
+    act(() => header('region').focus());
     fireEvent.keyDown(header('region'), { key: 'ArrowLeft', altKey: true });
 
     // A controlled order belongs to the page; storing it would fight the page on

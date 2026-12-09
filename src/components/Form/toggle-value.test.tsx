@@ -47,9 +47,7 @@ describe.each([
 
     expect(input).toHaveAttribute('value', 'yes');
 
-    await act(async () => {
-      await userEvent.click(input);
-    });
+    await userEvent.click(input);
 
     expect(input).toBeChecked();
     expect(input).toHaveAttribute('value', 'yes');

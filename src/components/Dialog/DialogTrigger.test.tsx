@@ -8,6 +8,7 @@ import {
   renderWithRoot,
   screen,
   userEvent,
+  wait,
   waitFor,
 } from '../../test';
 import { startScreenReader } from '../../test/screen-reader';
@@ -137,7 +138,7 @@ describe('<DialogTrigger type="popover" />', () => {
     const { baseElement } = renderPopover();
 
     await openPopover(baseElement);
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await act(() => wait(400));
 
     await user.keyboard('{Escape}');
 
@@ -160,10 +161,12 @@ describe('<DialogTrigger type="popover" />', () => {
 
     await openPopover(baseElement);
 
-    (baseElement.querySelector('[data-qa="Inside"]') as HTMLElement).focus();
+    act(() =>
+      (baseElement.querySelector('[data-qa="Inside"]') as HTMLElement).focus(),
+    );
     await user.keyboard('{Escape}');
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await act(() => wait(50));
 
     expect(baseElement.querySelector('[data-qa="Dialog"]')).toBeTruthy();
   });
@@ -221,7 +224,12 @@ describe.each(['popover', 'modal'] as const)(
       await findByTestId('Dialog');
       await user.click(getByTestId('Act'));
 
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      // Past the exit, and the frame after it where the Dialog's FocusScope
+      // restores on unmount.
+      await waitFor(() =>
+        expect(screen.queryByTestId('Dialog')).not.toBeInTheDocument(),
+      );
+      await act(() => wait(50));
 
       expect(getByTestId('Outside')).toHaveFocus();
     });
@@ -246,9 +254,13 @@ describe.each(['popover', 'modal'] as const)(
       await findByTestId('Dialog');
       await user.click(getByTestId('Act'));
 
-      // Past the trigger's restore (a popover's return as it closes) and the
-      // Dialog FocusScope's unmount restore.
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      // Past the trigger's restore (a popover's return as it closes), the
+      // exit, and the frame after it where the Dialog FocusScope's unmount
+      // restore runs.
+      await waitFor(() =>
+        expect(screen.queryByTestId('Dialog')).not.toBeInTheDocument(),
+      );
+      await act(() => wait(50));
 
       expect(trigger).not.toHaveFocus();
     });
@@ -324,7 +336,10 @@ describe('DialogTrigger popover hideOnClose focus restore', () => {
     );
     await user.keyboard('{Escape}');
     // Past the exit, where a retained popover would restore.
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await waitFor(() =>
+      expect(screen.getByTestId('Popover')).toHaveAttribute('data-unmounted'),
+    );
+    await act(() => wait(50));
 
     expect(screen.getByTestId('Trigger')).not.toHaveFocus();
   });
@@ -363,7 +378,7 @@ describe.each([true, false])(
     }
 
     async function openNotes(user: ReturnType<typeof userEvent.setup>) {
-      screen.getByTestId('Opener').focus();
+      act(() => screen.getByTestId('Opener').focus());
       await user.keyboard('{Enter}');
       const dialog = await screen.findByRole('dialog', { name: 'Notes' });
 
@@ -381,15 +396,15 @@ describe.each([true, false])(
       for (let cycle = 0; cycle < 2; cycle++) {
         await openNotes(user);
 
-        screen.getByTestId('Done').focus();
+        act(() => screen.getByTestId('Done').focus());
         await user.tab();
         expect(screen.getByTestId('After')).toHaveFocus();
 
-        screen.getByTestId('First').focus();
+        act(() => screen.getByTestId('First').focus());
         await user.tab({ shift: true });
         expect(screen.getByTestId('Before')).toHaveFocus();
 
-        screen.getByTestId('Done').focus();
+        act(() => screen.getByTestId('Done').focus());
         await user.keyboard('{Enter}');
         await waitFor(() => expect(opener).toHaveFocus());
       }
@@ -462,7 +477,7 @@ describe.each([true, false])(
       renderWithRoot(<Notes shouldRestoreFocus={false} />);
 
       await openNotes(user);
-      screen.getByTestId('Done').focus();
+      act(() => screen.getByTestId('Done').focus());
       await user.tab();
 
       expect(screen.getByTestId('After')).not.toHaveFocus();
@@ -513,17 +528,17 @@ describe.each([true, false])(
       // mounts, which takes focus if it finds it on `<body>`. A popover that
       // unmounts leaves it there for a frame before its `FocusScope` restores
       // it, so a close landing on that refocus lost focus to the modal.
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await act(() => wait(500));
       const opener = screen.getByTestId('Opener');
 
       for (let cycle = 0; cycle < 2; cycle++) {
         await openNotes(user);
 
-        screen.getByTestId('Done').focus();
+        act(() => screen.getByTestId('Done').focus());
         await user.tab();
         expect(opener).toHaveFocus();
 
-        screen.getByTestId('Done').focus();
+        act(() => screen.getByTestId('Done').focus());
         await user.keyboard('{Enter}');
         await waitFor(() => expect(opener).toHaveFocus());
       }
@@ -878,6 +893,11 @@ describe('<DialogTrigger type="popover" isDismissable={false} />', () => {
     await waitFor(() =>
       expect(baseElement.querySelector('[data-qa="PeerDialog"]')).toBeTruthy(),
     );
+    // Past the peer's enter, so only a close can land while it settles.
+    const peer = baseElement
+      .querySelector('[data-qa="PeerDialog"]')
+      ?.closest('[data-qa="Popover"]');
+    await waitFor(() => expect(peer).toHaveAttribute('data-entered'));
     await settle();
 
     expect(baseElement.querySelector('[data-qa="Dialog"]')).toBeTruthy();
@@ -944,6 +964,10 @@ describe('<DialogTrigger type="popover" isDismissable={false} />', () => {
     );
     await waitFor(() =>
       expect(baseElement.querySelector('[data-qa="Overlay"]')).toBeTruthy(),
+    );
+    // Past the modal's enter, so only a close can land while it settles.
+    await waitFor(() =>
+      expect(screen.getByTestId('Modal')).toHaveAttribute('data-entered'),
     );
     await settle();
 
@@ -1030,6 +1054,10 @@ describe('<DialogTrigger type="popover" targetRef /> on scroll', () => {
     const { baseElement } = renderWithRoot(<App keepOpenOnScroll />);
 
     await openAndScroll(baseElement);
+    // Past its enter, so only a close can land in the wait below.
+    await waitFor(() =>
+      expect(screen.getByTestId('Popover')).toHaveAttribute('data-entered'),
+    );
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     expect(baseElement.querySelector('[data-qa="Dialog"]')).toBeTruthy();
@@ -1160,8 +1188,15 @@ describe('<DialogTrigger /> during the exit', () => {
 
       await user.keyboard('{Enter}');
 
-      // Past both returns and both exits.
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      // Past both returns and both exits, and the frame after them where each
+      // `FocusScope` restores on unmount.
+      await waitFor(() => {
+        expect(screen.queryByTestId('Dialog')).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('menu', { hidden: true }),
+        ).not.toBeInTheDocument();
+      });
+      await act(() => wait(50));
 
       expect(screen.getByTestId('Actions')).toHaveFocus();
     },
@@ -1269,8 +1304,12 @@ describe('<DialogTrigger /> during the exit', () => {
     trigger.addEventListener('focus', onTriggerFocus);
     await user.click(await screen.findByRole('button', { name: 'Open panel' }));
 
-    // Past the popover's own return and its exit.
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    // Past the popover's own return and its exit, and the frame after it where
+    // its `FocusScope` restores on unmount.
+    await waitFor(() =>
+      expect(screen.queryByTestId('Dialog')).not.toBeInTheDocument(),
+    );
+    await act(() => wait(50));
 
     expect(screen.getByTestId('Panel')).toHaveFocus();
     // The return waits for the hand-off rather than passing through the

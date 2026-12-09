@@ -63,10 +63,10 @@ describe('<Select />', () => {
     );
 
     const select = getByRole('button');
-    await act(async () => await userEvent.click(select));
+    await userEvent.click(select);
 
     const options = getAllByRole('option');
-    await act(async () => await userEvent.click(options[1]));
+    await userEvent.click(options[1]);
 
     expect(select).toHaveTextContent('Red');
   });
@@ -83,10 +83,10 @@ describe('<Select />', () => {
     );
 
     const select = getByRole('button');
-    await act(async () => await userEvent.click(select));
+    await userEvent.click(select);
 
     const options = getAllByRole('option');
-    await act(async () => await userEvent.click(options[1]));
+    await userEvent.click(options[1]);
 
     expect(select).toHaveTextContent('Red');
     expect(formInstance.getFieldValue('test')).toBe('2');
@@ -102,10 +102,10 @@ describe('<Select />', () => {
     );
 
     const select = getByRole('button');
-    await act(async () => await userEvent.click(select));
+    await userEvent.click(select);
 
     const options = getAllByRole('option');
-    await act(async () => await userEvent.click(options[1]));
+    await userEvent.click(options[1]);
 
     expect(select).toHaveTextContent('Red');
     expect(formInstance.getFieldValue('test')).toBe('2');
@@ -123,14 +123,14 @@ describe('<Select />', () => {
     const select = getByRole('button');
 
     // First click - open the popover
-    await act(async () => await userEvent.click(select));
+    await userEvent.click(select);
 
     // Check that the listbox is visible
     const listbox = queryByRole('listbox');
     expect(listbox).toBeInTheDocument();
 
     // Second click - should close the popover
-    await act(async () => await userEvent.click(select));
+    await userEvent.click(select);
 
     // Wait for the exit transition to complete and element to be removed
     await waitForElementToBeRemoved(() => queryByRole('listbox'));
@@ -184,7 +184,7 @@ describe('<Select />', () => {
         </Select>,
       );
 
-      await act(async () => await userEvent.click(getByTestId('ResetAction')));
+      await userEvent.click(getByTestId('ResetAction'));
 
       expect(onReset).toHaveBeenCalledTimes(1);
       expect(queryByRole('listbox')).not.toBeInTheDocument();
@@ -207,10 +207,10 @@ describe('<Select />', () => {
         </Select>,
       );
 
-      await act(async () => await userEvent.click(getByTestId('Select')));
+      await userEvent.click(getByTestId('Select'));
       expect(queryByRole('listbox')).toBeInTheDocument();
 
-      await act(async () => await userEvent.click(getByTestId('ResetAction')));
+      await userEvent.click(getByTestId('ResetAction'));
 
       // `useOverlay`'s dismiss predicate used to read a press on the trigger's
       // own trailing run as a press on the trigger, dismiss, and swallow it.
@@ -232,10 +232,8 @@ describe('<Select />', () => {
         </Select>,
       );
 
-      await act(async () => await userEvent.click(getByTestId('Select')));
-      await act(
-        async () => await userEvent.click(getByTestId('SelectClearButton')),
-      );
+      await userEvent.click(getByTestId('Select'));
+      await userEvent.click(getByTestId('SelectClearButton'));
 
       expect(onClear).toHaveBeenCalledTimes(1);
     });
@@ -251,7 +249,7 @@ describe('<Select />', () => {
         </Select>,
       );
 
-      await act(async () => await userEvent.click(getByTestId('Select')));
+      await userEvent.click(getByTestId('Select'));
 
       expect(queryByRole('listbox')).toBeInTheDocument();
     });
@@ -276,13 +274,13 @@ describe('<Select />', () => {
 
       const trigger = getTrigger();
 
-      await act(async () => await userEvent.click(trigger));
+      await userEvent.click(trigger);
       expect(trigger).toHaveFocus();
       await focusTrigger();
-      await act(async () => await userEvent.keyboard('{ArrowDown}'));
-      await act(async () => await userEvent.keyboard('{Enter}'));
-      await act(async () => await userEvent.keyboard('{ArrowRight}'));
-      await act(async () => await userEvent.keyboard('c'));
+      await userEvent.keyboard('{ArrowDown}');
+      await userEvent.keyboard('{Enter}');
+      await userEvent.keyboard('{ArrowRight}');
+      await userEvent.keyboard('c');
 
       expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
@@ -315,10 +313,10 @@ describe('<Select />', () => {
 
       expect(onOpenChange).not.toHaveBeenCalled();
 
-      await act(async () => await userEvent.click(getTrigger()));
+      await userEvent.click(getTrigger());
       expect(onOpenChange.mock.calls).toEqual([[true]]);
 
-      await act(async () => await userEvent.keyboard('{Escape}'));
+      await userEvent.keyboard('{Escape}');
       expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
     });
   });
@@ -334,7 +332,7 @@ describe('<Select />', () => {
         </Select>,
       );
 
-      await act(async () => await userEvent.click(getTrigger()));
+      await userEvent.click(getTrigger());
 
       for (const option of screen.getAllByRole('option')) {
         expect(option).toHaveAttribute('data-size', optionSize);
@@ -355,7 +353,7 @@ describe('<Select />', () => {
         </Select>,
       );
 
-      await act(async () => await userEvent.click(getTrigger()));
+      await userEvent.click(getTrigger());
 
       const listbox = screen.getByRole('listbox');
 
@@ -418,7 +416,7 @@ describe('<Select />', () => {
         </Select>,
       );
 
-      await act(async () => await userEvent.click(getTrigger()));
+      await userEvent.click(getTrigger());
 
       expect(popoverRef.current).toContainElement(screen.getByRole('listbox'));
     });
@@ -441,10 +439,7 @@ describe('<Select />', () => {
         </Select>,
       );
 
-      await act(
-        async () =>
-          await userEvent.click(screen.getByTestId('SelectClearButton')),
-      );
+      await userEvent.click(screen.getByTestId('SelectClearButton'));
 
       expect(onSelectionChange.mock.calls).toEqual([[null]]);
       expect(onClear).toHaveBeenCalledTimes(1);
@@ -466,7 +461,7 @@ describe('<Select />', () => {
       const clear = screen.getByTestId('SelectClearButton');
 
       await act(async () => clear.focus());
-      await act(async () => await userEvent.keyboard('{Enter}'));
+      await userEvent.keyboard('{Enter}');
 
       expect(getTrigger()).toHaveFocus();
       expect(getTrigger()).toHaveTextContent('');
@@ -507,11 +502,11 @@ describe('<Select />', () => {
 
       const trigger = getTrigger();
 
-      await act(async () => await userEvent.click(trigger));
+      await userEvent.click(trigger);
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
 
       await focusTrigger();
-      await act(async () => await userEvent.keyboard('c'));
+      await userEvent.keyboard('c');
 
       expect(trigger).toHaveTextContent('Alpha');
       expect(onSelectionChange).not.toHaveBeenCalled();
@@ -531,7 +526,7 @@ describe('<Select />', () => {
 
       const { rerender } = renderWithRoot(ui());
 
-      await act(async () => await userEvent.click(getTrigger()));
+      await userEvent.click(getTrigger());
       expect(getTrigger()).toHaveAttribute('aria-expanded', 'true');
 
       rerender(ui(lockProps));
@@ -560,7 +555,7 @@ describe('<Select />', () => {
       );
 
       await focusTrigger();
-      await act(async () => await userEvent.keyboard('{ArrowUp}'));
+      await userEvent.keyboard('{ArrowUp}');
 
       await waitFor(() =>
         expect(screen.getByRole('option', { name: 'Item 50' })).toHaveFocus(),
@@ -577,7 +572,7 @@ describe('<Select />', () => {
         );
 
         await focusTrigger();
-        await act(async () => await userEvent.keyboard(key));
+        await userEvent.keyboard(key);
 
         await waitFor(() =>
           expect(screen.getByRole('option', { name: 'Item 40' })).toHaveFocus(),
@@ -589,21 +584,21 @@ describe('<Select />', () => {
       renderWithRoot(<Select label="Letter">{letters}</Select>);
 
       await focusTrigger();
-      await act(async () => await userEvent.keyboard('{ArrowDown}'));
+      await userEvent.keyboard('{ArrowDown}');
       await waitFor(() =>
         expect(screen.getByRole('option', { name: 'Alpha' })).toHaveFocus(),
       );
 
-      await act(async () => await userEvent.keyboard('{ArrowDown}'));
+      await userEvent.keyboard('{ArrowDown}');
       expect(screen.getByRole('option', { name: 'Bravo' })).toHaveFocus();
 
-      await act(async () => await userEvent.keyboard('{Escape}'));
+      await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(getTrigger()).toHaveFocus());
       await waitFor(() =>
         expect(screen.queryByRole('listbox')).not.toBeInTheDocument(),
       );
 
-      await act(async () => await userEvent.keyboard('{ArrowDown}'));
+      await userEvent.keyboard('{ArrowDown}');
 
       await waitFor(() =>
         expect(screen.getByRole('option', { name: 'Alpha' })).toHaveFocus(),
@@ -616,28 +611,28 @@ describe('<Select />', () => {
       renderWithRoot(<Select label="Letter">{letters}</Select>);
 
       await focusTrigger();
-      await act(async () => await userEvent.keyboard('{ArrowDown}'));
+      await userEvent.keyboard('{ArrowDown}');
       await waitFor(() =>
         expect(screen.getByRole('option', { name: 'Alpha' })).toHaveFocus(),
       );
 
-      await act(async () => await userEvent.keyboard('{ArrowDown}'));
+      await userEvent.keyboard('{ArrowDown}');
       expect(screen.getByRole('option', { name: 'Bravo' })).toHaveFocus();
 
-      await act(async () => await userEvent.keyboard('{Escape}'));
+      await userEvent.keyboard('{Escape}');
 
       // Closed, but still mounted for its exit: the window under test.
       expect(getTrigger()).toHaveAttribute('aria-expanded', 'false');
       expect(screen.getByRole('listbox')).toBeInTheDocument();
 
       await focusTrigger();
-      await act(async () => await userEvent.keyboard('{ArrowDown}'));
+      await userEvent.keyboard('{ArrowDown}');
 
       await waitFor(() =>
         expect(screen.getByRole('option', { name: 'Alpha' })).toHaveFocus(),
       );
 
-      await act(async () => await userEvent.keyboard('{Escape}'));
+      await userEvent.keyboard('{Escape}');
       await waitFor(() =>
         expect(screen.queryByRole('listbox')).not.toBeInTheDocument(),
       );
@@ -653,13 +648,13 @@ describe('<Select />', () => {
       );
 
       await focusTrigger();
-      await act(async () => await userEvent.keyboard('{ArrowUp}'));
+      await userEvent.keyboard('{ArrowUp}');
 
       await waitFor(() =>
         expect(screen.getByRole('option', { name: 'Item 49' })).toHaveFocus(),
       );
 
-      await act(async () => await userEvent.keyboard('{ArrowDown}'));
+      await userEvent.keyboard('{ArrowDown}');
       await waitFor(() =>
         expect(screen.getByRole('option', { name: 'Item 50' })).toHaveFocus(),
       );
@@ -684,7 +679,7 @@ describe('<Select />', () => {
       );
 
       await focusTrigger();
-      await act(async () => await userEvent.keyboard('{ArrowDown}'));
+      await userEvent.keyboard('{ArrowDown}');
       await waitFor(() =>
         expect(screen.getByRole('option', { name: 'apple' })).toHaveFocus(),
       );
@@ -714,12 +709,12 @@ describe('<Select />', () => {
       const reader = await startScreenReader();
 
       await focusTrigger();
-      await act(async () => await userEvent.keyboard('{ArrowDown}'));
+      await userEvent.keyboard('{ArrowDown}');
       await waitFor(() =>
         expect(screen.getByRole('option', { name: 'Apple' })).toHaveFocus(),
       );
 
-      await act(async () => await userEvent.keyboard('{ArrowDown}'));
+      await userEvent.keyboard('{ArrowDown}');
       const banana = screen.getByRole('option', { name: 'Banana' });
       await waitFor(() => expect(banana).toHaveFocus());
       expect(banana).toHaveAttribute('aria-disabled', 'true');
@@ -729,14 +724,14 @@ describe('<Select />', () => {
         ),
       );
 
-      await act(async () => await userEvent.keyboard('{Enter}'));
-      await act(async () => await userEvent.keyboard(' '));
-      await act(async () => await userEvent.click(banana));
+      await userEvent.keyboard('{Enter}');
+      await userEvent.keyboard(' ');
+      await userEvent.click(banana);
       expect(onSelectionChange).not.toHaveBeenCalled();
       expect(screen.getByRole('listbox')).toBeInTheDocument();
 
       await act(async () => banana.focus());
-      await act(async () => await userEvent.keyboard('{ArrowDown}'));
+      await userEvent.keyboard('{ArrowDown}');
       await waitFor(() =>
         expect(screen.getByRole('option', { name: 'Cherry' })).toHaveFocus(),
       );

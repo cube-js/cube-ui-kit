@@ -1,4 +1,4 @@
-import { fireEvent, renderWithRoot, screen, userEvent } from '../../test';
+import { act, fireEvent, renderWithRoot, screen, userEvent } from '../../test';
 import { Menu } from '../Menu';
 import { columnSortMenu } from '../TableBase/column-menu';
 
@@ -147,7 +147,7 @@ describe('DataTable column menu', () => {
         />,
       );
 
-      triggers()[0].focus();
+      act(() => triggers()[0].focus());
       await userEvent.keyboard(key);
 
       expect(onSortsChange).not.toHaveBeenCalled();
@@ -210,7 +210,7 @@ describe('DataTable column menu', () => {
   it('opens on Shift+F10 from the header cell', async () => {
     renderWithRoot(<DataTable data={ROWS} columns={columns()} />);
 
-    header('region').focus();
+    act(() => header('region').focus());
     await userEvent.keyboard('{Shift>}{F10}{/Shift}');
 
     await screen.findByRole('menuitem', { name: 'Pin column' });
@@ -219,7 +219,7 @@ describe('DataTable column menu', () => {
   it('opens on the Menu key from the header cell', async () => {
     renderWithRoot(<DataTable data={ROWS} columns={columns()} />);
 
-    header('region').focus();
+    act(() => header('region').focus());
     await userEvent.keyboard('{ContextMenu}');
 
     await screen.findByRole('menuitem', { name: 'Pin column' });
@@ -234,7 +234,7 @@ describe('DataTable column menu', () => {
       />,
     );
 
-    header('region').focus();
+    act(() => header('region').focus());
     await userEvent.keyboard('{Shift>}{F10}{/Shift}');
 
     await screen.findByRole('menuitem', { name: 'Pin column' });

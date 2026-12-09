@@ -43,9 +43,7 @@ describe('<Form />', () => {
     const submit = getByRole('button');
     const input = getByRole('textbox');
 
-    await act(async () => {
-      await userEvents.type(input, 'test');
-    });
+    await userEvents.type(input, 'test');
 
     await userEvents.click(submit);
 
@@ -138,9 +136,7 @@ describe('<Form />', () => {
     expect(resetButton).toBeDisabled();
 
     // Type into input and verify reset button becomes active
-    await act(async () => {
-      await userEvents.type(input, 'test');
-    });
+    await userEvents.type(input, 'test');
 
     expect(resetButton).toBeEnabled();
     expect(submitButton).toBeEnabled();
@@ -192,9 +188,7 @@ describe('<Form />', () => {
     expect(resetButton).toBeDisabled();
 
     // Try typing in input
-    await act(async () => {
-      await userEvents.type(input, 'test');
-    });
+    await userEvents.type(input, 'test');
 
     // Buttons should still be disabled because of isDisabled
     expect(submitButton).toBeDisabled();
@@ -237,9 +231,7 @@ describe('<Form />', () => {
 
     // Type in input and verify reset button becomes enabled
     const inputNew = getByRoleNew('textbox');
-    await act(async () => {
-      await userEvents.type(inputNew, 'test');
-    });
+    await userEvents.type(inputNew, 'test');
 
     expect(resetButton).toBeEnabled();
 
@@ -360,9 +352,7 @@ describe('<Form />', () => {
     });
 
     // Type into input and verify error remains
-    await act(async () => {
-      await userEvents.type(input, 'test');
-    });
+    await userEvents.type(input, 'test');
 
     // Typing remove the error
     expect(() => getByText('Custom Error Message')).toThrow();
@@ -388,9 +378,7 @@ describe('<Form />', () => {
 
     // Simulate user interaction
     const input = getByRole('textbox');
-    await act(async () => {
-      await userEvents.type(input, 'hello');
-    });
+    await userEvents.type(input, 'hello');
 
     // After typing, isTouched should be true
     expect(formInstance.isTouched).toBeTruthy();
@@ -412,10 +400,8 @@ describe('<Form />', () => {
 
     // Change the input value
     const input = getByRole('textbox');
-    await act(async () => {
-      await userEvents.clear(input);
-      await userEvents.type(input, 'changed');
-    });
+    await userEvents.clear(input);
+    await userEvents.type(input, 'changed');
 
     // After change, isDirty should be true
     expect(formInstance.isDirty).toBeTruthy();
@@ -440,20 +426,16 @@ describe('<Form />', () => {
 
     // Change the input to a different value
     const input = getByRole('textbox');
-    await act(async () => {
-      await userEvents.clear(input);
-      await userEvents.type(input, 'changed');
-    });
+    await userEvents.clear(input);
+    await userEvents.type(input, 'changed');
 
     // After change, both isTouched and isDirty should be true
     expect(formInstance.isTouched).toBeTruthy();
     expect(formInstance.isDirty).toBeTruthy();
 
     // Revert the input back to its initial value
-    await act(async () => {
-      await userEvents.clear(input);
-      await userEvents.type(input, 'initial');
-    });
+    await userEvents.clear(input);
+    await userEvents.type(input, 'initial');
 
     // After reverting, isTouched remains true, but isDirty should be false
     expect(formInstance.isTouched).toBeTruthy();
