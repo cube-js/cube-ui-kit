@@ -940,6 +940,37 @@ describe('<SubMenuTrigger />', () => {
         { timeout: 2000 },
       );
     });
+
+    it('names the submenu after its trigger, which controls it', async () => {
+      renderWithRoot(basicSubmenu);
+
+      const trigger = screen.getByRole('menuitem', { name: 'Share' });
+
+      await userEvent.click(trigger);
+
+      const submenu = await screen.findByRole('menu', { name: 'Share' });
+
+      expect(trigger).toHaveAttribute('aria-controls', submenu.id);
+    });
+
+    it('keeps the aria-label a submenu is given', async () => {
+      renderWithRoot(
+        <Menu aria-label="Test menu">
+          <Menu.SubMenuTrigger key="share-menu">
+            <Menu.Item key="share">Share</Menu.Item>
+            <Menu aria-label="Share options">
+              <Menu.Item key="share-link">Copy link</Menu.Item>
+            </Menu>
+          </Menu.SubMenuTrigger>
+        </Menu>,
+      );
+
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Share' }));
+
+      expect(
+        await screen.findByRole('menu', { name: 'Share options' }),
+      ).toBeInTheDocument();
+    });
   });
 
   describe('Submenu coordination', () => {

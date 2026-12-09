@@ -211,9 +211,15 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
    * Build a MenuContext for the nested menu so it behaves just like a regular
    * popover-based Menu (selection handling, focus management, etc.).
    */
+  // The submenu is named after its trigger, unless it has a name of its own:
+  // `aria-labelledby` would outrank its `aria-label`.
+  const hasOwnName =
+    (menu.props as { 'aria-label'?: string })['aria-label'] != null ||
+    (menu.props as { 'aria-labelledby'?: string })['aria-labelledby'] != null;
   const nestedMenuContext = useMemo(() => {
     const ctx: MenuContextValue = {
       ...menuProps,
+      'aria-labelledby': hasOwnName ? undefined : menuProps['aria-labelledby'],
       ref: menuRef,
       // Pass the parent's onClose to close the entire menu hierarchy
       onClose: () => {
@@ -237,6 +243,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     return ctx;
   }, [
     menuProps,
+    hasOwnName,
     autoFocus,
     state,
     parentContext.onClose,

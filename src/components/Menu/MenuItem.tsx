@@ -258,7 +258,8 @@ function MenuItemContent<T>(
     isDisabled,
   } = useMenuItem(
     {
-      id: id ?? itemProps.id,
+      // A submenu's trigger carries the id its submenu is labelled by.
+      id: id ?? itemProps.id ?? submenuContext?.triggerProps?.id,
       isSelected: state.selectionManager.isSelected(key),
       isDisabled: isDisabledKey,
       'aria-label': item['aria-label'],
@@ -268,6 +269,7 @@ function MenuItemContent<T>(
           ? 'true'
           : 'false'
         : undefined,
+      'aria-controls': submenuContext?.triggerProps?.['aria-controls'],
       key,
       onClose: submenuContext ? undefined : onClose, // Don't close menu for submenu triggers
       closeOnSelect: submenuContext ? false : closeOnSelect, // Don't close on submenu trigger selection
