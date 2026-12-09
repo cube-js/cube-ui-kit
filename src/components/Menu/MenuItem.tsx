@@ -197,7 +197,7 @@ function MenuItemContent<T>(
   },
 ) {
   const { item, state, styles, isVirtualized, onAction, size, id } = props;
-  const { onClose, closeOnSelect } = useMenuContext();
+  const { onClose, closeOnSelect, isSubmenu } = useMenuContext();
   const { rendered, key, props: itemProps } = item;
 
   // Check if this item is wrapped in a SubmenuTriggerContext
@@ -248,7 +248,7 @@ function MenuItemContent<T>(
   };
 
   const {
-    menuItemProps,
+    menuItemProps: ariaMenuItemProps,
     labelProps,
     descriptionProps,
     keyboardShortcutProps,
@@ -288,6 +288,15 @@ function MenuItemContent<T>(
     state,
     elementRef,
   );
+
+  // A sub-menu is a focus scope nested in its menu's, so a Tab stop in it
+  // would take the Tab that leaves the menu: its focused item keeps -1, as
+  // its list does (see `isSubmenu`). Hovered back to its parent, the pointer
+  // would leave that item a Tab stop while the sub-menu waits to close.
+  const menuItemProps =
+    isSubmenu && ariaMenuItemProps.tabIndex === 0
+      ? { ...ariaMenuItemProps, tabIndex: -1 }
+      : ariaMenuItemProps;
 
   // Selection indicator will be handled by Item component
   const isVirtualFocused = state.selectionManager.focusedKey === key;

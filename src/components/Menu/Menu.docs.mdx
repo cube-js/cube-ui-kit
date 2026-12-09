@@ -325,7 +325,7 @@ In tests, click a navigation row, or a command row with inline actions, through 
 ## Menu.SubMenuTrigger Properties
 
 - **`children`** `[ReactNode, ReactElement]` — Must be exactly two elements: trigger (Menu.Item) and submenu (Menu)
-- **`disabled`** `boolean` (default: `false`) — Whether the submenu trigger is disabled
+- **`isDisabled`** `boolean` (default: `false`) — Whether the submenu trigger is disabled
 - **`onAction`** `(key: Key) => void` — Callback that bubbles onAction events from the submenu
 - **`autoFocus`** `boolean \| 'first' \| 'last'` (default: `'first'`) — Whether and how the submenu receives focus when a key or a click opens it. A hover opens it without moving focus
 
@@ -335,7 +335,7 @@ In tests, click a navigation row, or a command row with inline actions, through 
 - **`offset`** `number` (default: `4`) — Distance between trigger and submenu
 - **`crossOffset`** `number` (default: `-5`) — Cross-axis offset for submenu positioning
 - **`shouldFlip`** `boolean` (default: `true`) — Whether submenu should flip when it doesn't fit
-- **`containerPadding`** `number` — Padding from viewport edges
+- **`containerPadding`** `number` (default: `12`) — Padding from viewport edges. A submenu that does not fit beside its item with this gap to the edge opens over the menu
 
 ## Selection Modes
 
@@ -550,7 +550,7 @@ A header can hold richer content, such as a card about the value the menu acts o
 - `Enter`/`Space` - Activate the focused command, destination or inline action, or open a submenu.
 - `ArrowRight` - Open a submenu from its trigger. On a row with inline actions, move from the primary item into its actions.
 - `ArrowLeft` - Return from inline actions to their primary item, or close a submenu and return to its trigger. Left/Right directions reverse in RTL layouts; submenu behavior takes priority over row shortcuts.
-- `Tab`/`Shift+Tab` - Leave the menu; inline actions do not add separate Tab stops.
+- `Tab`/`Shift+Tab` - Leave the menu; inline actions do not add separate Tab stops. A menu in a popover (not a Tray) closes with its submenus, and focus moves to the element after or before its trigger, from a submenu too; with `shouldRestoreFocus={false}`, the browser moves it on. A control in the header or footer of the menu or of a submenu is a Tab stop inside the menu.
 - `Escape` - Close the menu or submenu.
 - Typing, `PageUp` and `PageDown` - Use the primary collection items. From an inline action, focus first returns to its primary row before the collection handles the key.
 
