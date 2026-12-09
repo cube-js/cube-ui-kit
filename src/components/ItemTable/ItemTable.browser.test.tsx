@@ -844,71 +844,82 @@ describe('treegrid focus and virtualization', () => {
     expect(onExpand).not.toHaveBeenCalled();
   });
 
-  it('keeps a row the arrows reach clear of the sticky header', async () => {
-    renderWithRoot(
-      <ItemTable
-        data={treeData}
-        columns={treeColumns}
-        getRowChildren={(row) => row.children}
-        height="260px"
-        isVirtualized
-        paginationMode="off"
-      />,
-    );
-
-    await vi.waitFor(() => expect(treeRow('root-0')).toBeInTheDocument());
-
-    const scroller = treegrid().parentElement!;
-    const head = () =>
-      treegrid().querySelector('thead')!.getBoundingClientRect();
-    const bottom = () =>
-      scroller.getBoundingClientRect().top +
-      scroller.clientTop +
-      scroller.clientHeight;
-    const rows = () =>
-      Array.from(
-        treegrid().querySelectorAll<HTMLElement>(
-          'tbody tr[data-element="Row"][data-key]',
-        ),
+  it.each([true, false])(
+    'keeps a row the arrows reach clear of the sticky header, one row per press (virtualized: %s)',
+    async (isVirtualized) => {
+      renderWithRoot(
+        <ItemTable
+          data={treeData}
+          columns={treeColumns}
+          getRowChildren={(row) => row.children}
+          height="260px"
+          isVirtualized={isVirtualized}
+          paginationMode="off"
+        />,
       );
-    const press = async (key: string) => {
-      const from = document.activeElement;
 
-      await act(() => realInput.keyboard(key));
-      await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
+      await vi.waitFor(() => expect(treeRow('root-0')).toBeInTheDocument());
+
+      const scroller = treegrid().parentElement!;
+      const head = () =>
+        treegrid().querySelector('thead')!.getBoundingClientRect();
+      const bottom = () =>
+        scroller.getBoundingClientRect().top +
+        scroller.clientTop +
+        scroller.clientHeight;
+      const rows = () =>
+        Array.from(
+          treegrid().querySelectorAll<HTMLElement>(
+            'tbody tr[data-element="Row"][data-key]',
+          ),
+        );
+      // Each press scrolls at most the row it moves to: never the browser's
+      // centring of a row below the edge.
+      const press = async (key: string) => {
+        const from = document.activeElement;
+        const scrolledFrom = scroller.scrollTop;
+
+        await act(() => realInput.keyboard(key));
+        await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
+        await act(nextFrame);
+        await act(nextFrame);
+
+        const bounds = document.activeElement!.getBoundingClientRect();
+
+        expect(bounds.top).toBeGreaterThanOrEqual(head().bottom - 1);
+        expect(bounds.bottom).toBeLessThanOrEqual(bottom() + 1);
+        expect(Math.abs(scroller.scrollTop - scrolledFrom)).toBeLessThanOrEqual(
+          bounds.height + 1,
+        );
+      };
+
+      await act(() => {
+        scroller.scrollTop = 600;
+      });
       await act(nextFrame);
       await act(nextFrame);
 
-      const bounds = document.activeElement!.getBoundingClientRect();
-
-      expect(bounds.top).toBeGreaterThanOrEqual(head().bottom - 1);
-      expect(bounds.bottom).toBeLessThanOrEqual(bottom() + 1);
-    };
-
-    await act(() => {
-      scroller.scrollTop = 600;
-    });
-    await act(nextFrame);
-    await act(nextFrame);
-
-    // Up from the first row below the header, whose previous row is under it.
-    const first = rows().find(
-      (element) => element.getBoundingClientRect().top >= head().bottom - 0.5,
-    )!;
-
-    await act(() => first.focus({ preventScroll: true }));
-    for (let step = 0; step < 3; step++) await press('{ArrowUp}');
-
-    // Down from the last row above the scroller's bottom edge.
-    const last = rows()
-      .reverse()
-      .find(
-        (element) => element.getBoundingClientRect().bottom <= bottom() + 0.5,
+      // Up from the first row below the header, whose previous row is under
+      // it.
+      const first = rows().find(
+        (element) => element.getBoundingClientRect().top >= head().bottom - 0.5,
       )!;
 
-    await act(() => last.focus({ preventScroll: true }));
-    for (let step = 0; step < 3; step++) await press('{ArrowDown}');
-  });
+      await act(() => first.focus({ preventScroll: true }));
+      for (let step = 0; step < 3; step++) await press('{ArrowUp}');
+
+      // Down from the last row above the scroller's bottom edge, past it more
+      // than once.
+      const last = rows()
+        .reverse()
+        .find(
+          (element) => element.getBoundingClientRect().bottom <= bottom() + 0.5,
+        )!;
+
+      await act(() => last.focus({ preventScroll: true }));
+      for (let step = 0; step < 5; step++) await press('{ArrowDown}');
+    },
+  );
 });
 
 describe('virtualized row identity', () => {

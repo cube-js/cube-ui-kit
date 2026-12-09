@@ -765,7 +765,7 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
     expect(after).toHaveFocus();
   });
 
-  it('keeps a row the arrows reach clear of the header with navigation off', async () => {
+  it('keeps a row the arrows reach clear of the header, one row per press, with navigation off', async () => {
     renderWithRoot(<TreeTable cellSelectionMode="none" />);
     await vi.waitFor(() => expect(row('big')).toBeInTheDocument());
 
@@ -773,6 +773,24 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
     const head = () => grid().querySelector('thead')!.getBoundingClientRect();
     const bottom = () =>
       sc.getBoundingClientRect().top + sc.clientTop + sc.clientHeight;
+
+    // Each press scrolls at most the row it moves to: never the browser's
+    // centring of a row below the edge.
+    async function press(input: string) {
+      const from = document.activeElement;
+      const scrolledFrom = sc.scrollTop;
+
+      await key(input);
+      await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
+      await waitFrames(2);
+
+      const active = document.activeElement as HTMLElement;
+
+      expectClear(active);
+      expect(Math.abs(sc.scrollTop - scrolledFrom)).toBeLessThanOrEqual(
+        active.getBoundingClientRect().height + 1,
+      );
+    }
 
     await act(() => {
       sc.scrollTop = 2000;
@@ -785,16 +803,10 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
     )!;
 
     await act(() => first.focus({ preventScroll: true }));
-    for (let press = 0; press < 3; press++) {
-      const from = document.activeElement;
+    for (let step = 0; step < 3; step++) await press('{ArrowUp}');
 
-      await key('{ArrowUp}');
-      await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
-      await waitFrames(2);
-      expectClear(document.activeElement as HTMLElement);
-    }
-
-    // Down from the last row above the scroller's bottom edge.
+    // Down from the last row above the scroller's bottom edge, past it more
+    // than once.
     const last = bodyRows()
       .reverse()
       .find(
@@ -802,14 +814,78 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
       )!;
 
     await act(() => last.focus({ preventScroll: true }));
-    for (let press = 0; press < 3; press++) {
-      const from = document.activeElement;
+    for (let step = 0; step < 5; step++) await press('{ArrowDown}');
+  });
 
-      await key('{ArrowDown}');
-      await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
-      await waitFrames(2);
-      expectClear(document.activeElement as HTMLElement);
+  it('reveals a row that takes focus once it mounts, with navigation off', async () => {
+    renderWithRoot(<TreeTable cellSelectionMode="none" overscan={0} />);
+    await vi.waitFor(() => expect(row('big')).toBeInTheDocument());
+
+    const sc = scroller();
+    const head = () => grid().querySelector('thead')!.getBoundingClientRect();
+    const bottom = () =>
+      sc.getBoundingClientRect().top + sc.clientTop + sc.clientHeight;
+    const keyBeside = (element: HTMLElement, offset: number) => {
+      const rows = bodyRows();
+
+      return rows[rows.indexOf(element) + offset].dataset.key!;
+    };
+
+    /** Scrolls by `step` until the window unmounts `beside`, but not `from`. */
+    async function scrollUntilUnmounted(
+      from: string,
+      beside: string,
+      step: number,
+    ) {
+      for (let tries = 0; tries < 40 && row(beside); tries++) {
+        await act(() => {
+          sc.scrollTop += step;
+        });
+        await waitFrames(2);
+      }
+      expect(row(beside)).toBeNull();
+      expect(row(from)).not.toBeNull();
     }
+
+    await act(() => {
+      sc.scrollTop = 2000;
+    });
+    await waitFrames(4);
+
+    // Down from the last row the window mounts: its next row mounts only
+    // once the table scrolls to it, and lands at the bottom edge, not centred.
+    const down = bodyRows().find(
+      (element) => element.getBoundingClientRect().top >= head().bottom - 0.5,
+    )!;
+    const downKey = down.dataset.key!;
+    const below = keyBeside(down, 1);
+
+    await act(() => down.focus({ preventScroll: true }));
+    await scrollUntilUnmounted(downKey, below, -8);
+    await key('{ArrowDown}');
+    await vi.waitFor(() => expect(row(below)).toHaveFocus());
+    await waitFrames(4);
+    expect(row(below)).toHaveFocus();
+    expectClear(row(below)!);
+    expect(
+      bottom() - row(below)!.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(1);
+
+    // Up from the first row the window mounts: its previous row lands below
+    // the sticky header.
+    const up = bodyRows().find(
+      (element) => element.getBoundingClientRect().top >= head().bottom - 0.5,
+    )!;
+    const upKey = up.dataset.key!;
+    const above = keyBeside(up, -1);
+
+    await act(() => up.focus({ preventScroll: true }));
+    await scrollUntilUnmounted(upKey, above, 8);
+    await key('{ArrowUp}');
+    await vi.waitFor(() => expect(row(above)).toHaveFocus());
+    await waitFrames(4);
+    expect(row(above)).toHaveFocus();
+    expectClear(row(above)!);
   });
 
   describe('right to left', () => {

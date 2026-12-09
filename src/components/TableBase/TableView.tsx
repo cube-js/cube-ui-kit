@@ -2703,7 +2703,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     if (target) {
       pendingRowFocus.current = null;
       ownedRow.current = target;
-      target.focus({ preventScroll: shouldVirtualize });
+      // The browser's focus scroll centres a row below the edge; the reveal
+      // scrolls the least distance.
+      target.focus({ preventScroll: true });
       if (scrollerRef.current)
         revealFocusedRow(target, scrollerRef.current, isHeaderSticky);
     }
@@ -3765,6 +3767,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             tree={tree}
             tableProps={tableProps}
             cellNavigation={cellNav.treeRows}
+            revealRow={(row) => {
+              if (scrollerRef.current)
+                revealFocusedRow(row, scrollerRef.current, isHeaderSticky);
+            }}
             // oxlint-disable-next-line tasty/no-style-prop -- the columns' resolved total width sizes the native table
             style={tableStyle}
           >
