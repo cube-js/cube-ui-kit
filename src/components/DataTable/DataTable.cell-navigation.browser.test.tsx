@@ -251,9 +251,10 @@ describe('DataTable keyboard cell navigation', () => {
 
     const sc = scroller();
 
-    // Scrolled to the end. (Chromium stops the stable vertical gutter's width
-    // short of `scrollWidth - clientWidth`, so the end is measured against the
-    // border box.)
+    // Scrolled to the end. (Playwright's headless `--hide-scrollbars` leaves
+    // zero-thickness scrollbars in the stable gutter, so the scroll stops the
+    // gutter's width short of `scrollWidth - clientWidth`, and the end is
+    // measured against the border box.)
     expect(sc.scrollLeft).toBeGreaterThanOrEqual(
       sc.scrollWidth - sc.offsetWidth,
     );
@@ -639,8 +640,9 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
 
   /**
    * Focus stays put, with nothing pulling it back to an earlier row, and its
-   * row is on screen. A pinned end cell reaches into the scroller's
-   * scrollbar gutter, so only its row is checked there.
+   * row is on screen. Under Playwright's headless `--hide-scrollbars`, the
+   * scrollbars in the stable gutter have no thickness and a pinned end cell
+   * reaches into the gutter, so only its row is checked there.
    */
   async function expectSettledOn(element: HTMLElement) {
     await waitFrames(4);
