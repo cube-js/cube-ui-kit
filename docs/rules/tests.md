@@ -58,6 +58,7 @@ act(() => element.focus());
 React's `act()` warnings fail the test like any other warning:
 
 - **"An update to … was not wrapped in act(...)"**: test code changed state outside `act()`. Wrap the call that changes it, as `act(() => element.focus())`, not the whole test.
+- **The same warning from a timer**, such as an overlay's transition during a bare `setTimeout` sleep: wait for the end state instead, as `waitFor(() => expect(popover).toHaveAttribute('data-entered'))` or the overlay's unmount. Run a sleep that has to stay as `await act(() => new Promise((resolve) => setTimeout(resolve, ms)))`. Before a check that something did not happen, first wait for the state it follows (the exit finished, the overlay unmounted): `act()` holds React's renders to its end, so a close, and the focus restore after it, can land after the check, which then passes either way.
 - **"The current testing environment is not configured to support act(...)"**: an `act()` scope holds a Testing Library helper. `userEvent`, `fireEvent`, `waitFor` and `findBy*` already run each event in `act()` and turn the act environment off while they wait, so call them bare: `await userEvent.click(button)`, never inside `await act(async () => { … })`.
 - Import `act` from `src/test`: Testing Library's, kept on until an awaited synchronous callback has settled (`src/test/act.ts`). Testing Library's own `act` turns the environment off as soon as such a callback returns, while React flushes the rest a task later, and React's `act` from `react` never turns it on.
 

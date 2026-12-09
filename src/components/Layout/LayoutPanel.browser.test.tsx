@@ -323,7 +323,9 @@ describe('Layout.Panel dialog size preservation', () => {
       if (
         typeof message === 'string' &&
         message.startsWith('Cannot update a component') &&
-        args[0] === 'Layout.Panel'
+        // The component updated, then the one rendering.
+        args[0] === 'Layout.Panel' &&
+        args[1] === 'Layout.Panel'
       ) {
         return;
       }
