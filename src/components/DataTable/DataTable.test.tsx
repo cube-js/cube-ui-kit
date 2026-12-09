@@ -112,7 +112,7 @@ describe('DataTable', () => {
       renderWithRoot(<DataTable data={ROWS} columns={GROUPED_COLUMNS} />);
 
       await userEvent.click(
-        screen.getByRole('columnheader', { name: /^Orders Resize/ }),
+        screen.getByRole('columnheader', { name: 'Orders' }),
       );
 
       expect(cellText('orders')).toEqual(['10', '20', '30', '40']);

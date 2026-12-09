@@ -578,7 +578,11 @@ describe('DataTable column menu visibility', () => {
     const restFill = getComputedStyle(cell).backgroundColor;
 
     await realInput.hover(cell);
-    await realInput.click(screen.getByRole('button', { name: 'Column menu' }));
+    await realInput.click(
+      screen.getByRole('button', {
+        name: 'Column menu Conversion rate by region',
+      }),
+    );
     await screen.findByRole('menuitem', { name: 'Pin column' });
 
     // Pointer away, menu still open.

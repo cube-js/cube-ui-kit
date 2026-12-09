@@ -46,7 +46,8 @@ function columns(
 const grid = () => screen.getByRole('grid');
 const header = (key: string) =>
   grid().querySelector(`thead [data-key="${key}"]`) as HTMLElement;
-const triggers = () => screen.queryAllByRole('button', { name: 'Column menu' });
+const triggers = () =>
+  screen.queryAllByRole('button', { name: 'Column menu Region' });
 
 describe('DataTable column menu', () => {
   it('renders a trigger only on the column that has a menu', () => {

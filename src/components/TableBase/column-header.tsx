@@ -1,3 +1,5 @@
+import { tasty } from '@tenphi/tasty';
+
 import { ArrowNarrowDownIcon } from '../../icons/ArrowNarrowDownIcon';
 import { ArrowNarrowUpIcon } from '../../icons/ArrowNarrowUpIcon';
 
@@ -88,16 +90,28 @@ function renderSortIndicator(
 }
 
 /**
+ * A box-less wrapper around `header.render`'s output, which gives it the id
+ * that names the header and changes nothing in its layout.
+ */
+const HeaderRenderLabel = tasty({ styles: { display: 'contents' } });
+
+/**
  * What a data column's header cell shows.
  *
  * `header.render` takes the whole cell over. Otherwise a `TableHeaderItem`
  * carries the title and the `header` slots, with the sort arrow and the
  * actions — the consumer's own, then `menuTrigger` — placed into them.
+ *
+ * `titleId` goes on the title, or on a wrapper around `header.render`'s
+ * output, and `descriptionId` on `header.description`: the header cell is
+ * named and described by them.
  */
 export function renderColumnHeaderContent<T>(
   column: CubeResolvedColumn<T>,
   sort: ColumnSortState,
   menuTrigger: ReactNode,
+  titleId?: string,
+  descriptionId?: string,
 ): ReactNode {
   const header = column.header;
 
@@ -111,7 +125,13 @@ export function renderColumnHeaderContent<T>(
       width: column.width,
     };
 
-    return header.render(ctx);
+    const rendered = header.render(ctx);
+
+    return titleId ? (
+      <HeaderRenderLabel id={titleId}>{rendered}</HeaderRenderLabel>
+    ) : (
+      rendered
+    );
   }
 
   if (column.title == null && !header) return null;
@@ -124,6 +144,8 @@ export function renderColumnHeaderContent<T>(
       direction={sort.activeSort?.direction}
       rank={sort.rank}
       menuTrigger={menuTrigger}
+      titleId={titleId}
+      descriptionId={descriptionId}
     />
   );
 }
@@ -137,6 +159,8 @@ function DefaultColumnHeaderContent<T>({
   direction,
   rank,
   menuTrigger,
+  titleId,
+  descriptionId,
 }: {
   column: CubeResolvedColumn<T>;
   isSortable: boolean;
@@ -144,6 +168,8 @@ function DefaultColumnHeaderContent<T>({
   direction: CubeTableSort['direction'] | undefined;
   rank: number | null;
   menuTrigger: ReactNode;
+  titleId?: string;
+  descriptionId?: string;
 }) {
   const header = column.header;
   const sortIndicator = renderSortIndicator(
@@ -197,6 +223,8 @@ function DefaultColumnHeaderContent<T>({
       // Only the opacity should move; `TabElement` reserves the space for the
       // same reason.
       hiddenActionsSpace={actions != null ? 'preserve' : undefined}
+      labelProps={titleId ? { id: titleId } : undefined}
+      descriptionProps={descriptionId ? { id: descriptionId } : undefined}
       styles={header?.styles}
     >
       {column.title}

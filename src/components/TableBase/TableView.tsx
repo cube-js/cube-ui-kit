@@ -7,6 +7,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -773,8 +774,24 @@ function renderCellContent<T>(
 }
 
 /**
+ * The id of one of a table's parts, such as a column's title or a tree cell's
+ * value, from the table's own id and the keys the part belongs to. Keys rather
+ * than a `useId` per cell, so a row or column the virtual window unmounts
+ * comes back with the same id. Keys are URI-encoded: a space would split an
+ * `aria-labelledby` list, and no encoded key contains the `:` between them.
+ */
+function tablePartId(tableId: string, part: string, ...keys: Key[]) {
+  return [
+    tableId,
+    part,
+    ...keys.map((key) => encodeURIComponent(String(key))),
+  ].join(':');
+}
+
+/**
  * A tree column's cell content: indented to the row's level, with the expand
  * toggle — or a placeholder holding its place on a leaf — before the value.
+ * The value carries `valueId`, which names the cell.
  */
 function renderTreeCellContent<T>(
   entry: TableTreeNode<T>,
@@ -782,6 +799,7 @@ function renderTreeCellContent<T>(
   expandButtonProps:
     ReturnType<typeof useTreeItem>['expandButtonProps'] | undefined,
   content: ReactNode,
+  valueId: string,
 ) {
   return (
     <div
@@ -807,7 +825,9 @@ function renderTreeCellContent<T>(
           aria-hidden="true"
         />
       )}
-      <div data-element="TreeValue">{content}</div>
+      <div data-element="TreeValue" id={valueId}>
+        {content}
+      </div>
     </div>
   );
 }
@@ -945,6 +965,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   // it locally, and the adapter needs it to measure column widths.
   const { t } = useI18n();
   const toast = useToast();
+  // Prefixes the ids that name header and tree cells (`tablePartId`).
+  const tableId = useId();
 
   const [scrollerEl, setScrollerEl] = useState<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -1660,10 +1682,24 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const menuItems = columnMenu.resolveColumnMenu(column);
     const hasMenu = menuItems != null;
 
+    // The header is named by its title alone. Named by its content, it would
+    // take in the resizer ("Orders Resize column", Chrome's "Orders 150") and
+    // the menu trigger, which name their column by this id instead.
+    const titleId =
+      header?.render || column.title != null
+        ? tablePartId(tableId, 'title', column.key)
+        : undefined;
+    const descriptionId =
+      !header?.render && header?.description != null
+        ? tablePartId(tableId, 'description', column.key)
+        : undefined;
+
     const content = renderColumnHeaderContent(
       column,
       sortState,
-      columnMenu.renderColumnMenuTrigger(column, menuItems, sortState),
+      columnMenu.renderColumnMenuTrigger(column, menuItems, sortState, titleId),
+      titleId,
+      descriptionId,
     );
 
     const isDraggable = isColumnDraggable(column, isColumnReorderable);
@@ -1703,6 +1739,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             navProps?.tabIndex ??
             (isSortable || hasMenu || isDraggable ? 0 : -1),
           'aria-colindex': column.ariaColIndex,
+          'aria-labelledby': titleId,
+          'aria-describedby': descriptionId,
           'aria-sort': activeSort ? ARIA_SORT[activeSort.direction] : undefined,
           'aria-haspopup': hasMenu ? 'menu' : undefined,
           // A native header cell: TableElement styles it through sub-element
@@ -1719,6 +1757,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           <ColumnResizer<T>
             column={column}
             label={t('itemTable.resizeColumn', 'Resize column')}
+            labelledBy={titleId}
             onResize={onColumnResize!}
             onResizeEnd={onColumnResizeEnd!}
             // Under cell navigation, Tab reaches the handle from its own active
@@ -1882,6 +1921,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     );
 
     const treeEntry = pinnedEdge == null ? tree?.entries[rowIndex] : undefined;
+    const treeValueId =
+      treeEntry && column.key === tree?.columnKey
+        ? tablePartId(tableId, 'value', rowKey, column.key)
+        : undefined;
     const displayContent =
       treeEntry && column.key === tree?.columnKey
         ? renderTreeCellContent(
@@ -1889,6 +1932,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             tree.state.expandedKeys.has(treeEntry.key),
             treeItemAria?.expandButtonProps,
             content,
+            treeValueId!,
           )
         : content;
 
@@ -1901,6 +1945,14 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         : column.cellStyles,
     );
     const extraCellProps = column.cellProps?.(ctx);
+    // A tree cell is named by its value, not by the toggle beside it too
+    // ("Collapse EMEA EMEA"). A name from `cellProps` wins: `aria-labelledby`
+    // would outrank its `aria-label`.
+    const treeLabelledBy =
+      extraCellProps?.['aria-label'] == null &&
+      extraCellProps?.['aria-labelledby'] == null
+        ? treeValueId
+        : undefined;
     // Asked once: with `isCellSelectable`, each answer looks the row up.
     const isSelectable = !!cellSelection?.canSelectCell(rangeKey, column.key);
 
@@ -1947,6 +1999,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           ? { scope: 'row' as const }
           : { role: 'gridcell' as const })}
         aria-colindex={column.ariaColIndex}
+        aria-labelledby={treeLabelledBy}
         // The anchor the column class's rule is built on (`column-styles.ts`).
         data-column-styles={columnClassName ? '' : undefined}
         // oxlint-disable-next-line tasty/no-style-prop -- a native cell styled by `TableElement`; carries its column's measured pin offset
@@ -2101,6 +2154,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       columns.find((entry) => !entry.isStructural);
     const treeEntry = tree?.entries[rowIndex];
     let content: ReactNode = null;
+    // Names the cell by its value, as a tree cell is.
+    let valueId: string | undefined;
 
     if (column) {
       // The row is one line tall whatever the column does, so the label
@@ -2123,11 +2178,13 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       );
 
       if (treeEntry) {
+        valueId = tablePartId(tableId, 'value', rowKey, column.key);
         content = renderTreeCellContent(
           treeEntry,
           tree!.state.expandedKeys.has(treeEntry.key),
           treeItemAria?.expandButtonProps,
           content,
+          valueId,
         );
       }
     }
@@ -2147,6 +2204,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         colSpan={firstSpan}
         aria-colindex={1}
         aria-colspan={span}
+        aria-labelledby={valueId}
         // Focusable under cell navigation, so its label is read on the way
         // past; the range, the copy and the cell menu leave it out.
         {...cellNav.fullWidthCellProps(rowKey)}
