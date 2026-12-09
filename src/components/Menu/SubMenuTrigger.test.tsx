@@ -92,6 +92,47 @@ describe('<SubMenuTrigger />', () => {
       expect(menuItem).toHaveAttribute('aria-expanded', 'true');
     });
 
+    it('keeps focus on the trigger when a hover opens the submenu', async () => {
+      renderWithRoot(basicSubmenu);
+
+      const trigger = screen.getByRole('menuitem', { name: 'Share' });
+
+      act(() => trigger.focus());
+      await userEvent.hover(trigger);
+      await screen.findByRole('menuitem', { name: 'Copy link' });
+
+      expect(trigger).toHaveFocus();
+
+      // A key the user presses afterwards moves focus in.
+      await userEvent.keyboard('{ArrowRight}');
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('menuitem', { name: 'Copy link' }),
+        ).toHaveFocus(),
+      );
+    });
+
+    it.each(['{Enter}', ' '])(
+      'moves focus into a hover-opened submenu on %s',
+      async (key) => {
+        renderWithRoot(basicSubmenu);
+
+        const trigger = screen.getByRole('menuitem', { name: 'Share' });
+
+        act(() => trigger.focus());
+        await userEvent.hover(trigger);
+        await screen.findByRole('menuitem', { name: 'Copy link' });
+        await userEvent.keyboard(key);
+
+        await waitFor(() =>
+          expect(
+            screen.getByRole('menuitem', { name: 'Copy link' }),
+          ).toHaveFocus(),
+        );
+      },
+    );
+
     it('should not open submenu if mouse leaves before delay', async () => {
       const { getByText, queryByText } = renderWithRoot(basicSubmenu);
 

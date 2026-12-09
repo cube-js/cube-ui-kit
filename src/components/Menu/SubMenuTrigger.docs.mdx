@@ -22,7 +22,7 @@ Wraps a `Menu.Item` and a nested `Menu` to create hierarchical menus. Opens on h
 - **`isDisabled`** `boolean` — Disable the trigger
 - **`onAction`** `(key: Key) => void` — Callback when a sub-menu item is selected
 - **`children`** `[ReactNode, ReactElement]` — Exactly two children: first is the trigger element (usually `Menu.Item`), second is the nested `Menu`
-- **`autoFocus`** `boolean | 'first' | 'last'` (default: `'first'`) — Focus behavior when sub-menu opens
+- **`autoFocus`** `boolean | 'first' | 'last'` (default: `'first'`) — Focus behavior when the sub-menu opens from a key or a click. A hover opens it without moving focus; ArrowRight, Enter or Space on the trigger then moves focus in
 
 Extends React Aria `AriaMenuTriggerProps`.
 

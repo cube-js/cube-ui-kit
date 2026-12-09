@@ -157,3 +157,43 @@ describe('Menu.SubMenuTrigger placement', () => {
     });
   });
 });
+
+/**
+ * A hover opens a submenu without moving focus into it, as React Aria's does:
+ * the user only moved the pointer. A key on the trigger moves focus in.
+ */
+describe('Menu.SubMenuTrigger opened by a hover', () => {
+  it('keeps focus on its trigger until a key moves it in', async () => {
+    renderWithRoot(
+      <MenuTrigger>
+        <Button>Open</Button>
+        <Menu aria-label="Actions">
+          <Menu.Item key="copy">Copy</Menu.Item>
+          <Menu.SubMenuTrigger key="share-menu">
+            <Menu.Item key="share">Share</Menu.Item>
+            <Menu aria-label="Share options">
+              <Menu.Item key="link">Copy link</Menu.Item>
+              <Menu.Item key="email">Email</Menu.Item>
+            </Menu>
+          </Menu.SubMenuTrigger>
+        </Menu>
+      </MenuTrigger>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+
+    const trigger = await screen.findByRole('menuitem', { name: 'Share' });
+
+    await userEvent.hover(trigger);
+    await screen.findByRole('menu', { name: 'Share options' });
+
+    // The hover moved the parent's highlight, and nothing more.
+    expect(trigger).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowRight}');
+
+    await waitFor(() =>
+      expect(screen.getByRole('menuitem', { name: 'Copy link' })).toHaveFocus(),
+    );
+  });
+});
