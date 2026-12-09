@@ -416,6 +416,49 @@ describe('palette tokens', () => {
       }
     });
   });
+
+  /**
+   * `#focus` draws the table's keyboard rings (the active cell, the resizer, a
+   * focused row link) and the focused swatch. WCAG 1.4.11 asks 3:1 against what a
+   * ring sits on, and its Glaze floor holds against `surface` only, so this
+   * measures the rest: the row bands (`surface-2` for odd rows and headers,
+   * `surface-3` for pinned rows) and a selected cell on each band, which the table
+   * paints as `#purple` mixed in at 10% (`color-mix` in sRGB, the compositing
+   * `glaze.composite` does). Under several accent seeds, because the ring and the
+   * selection tint both follow the accent: a near-black brand darkens the light
+   * fill most, a yellow one lightens the dark fill most.
+   */
+  it('keeps #focus at 3:1 on every fill its rings sit on', () => {
+    const SCHEMES = [
+      ['light', { scheme: 'light' }],
+      ['dark', { scheme: 'dark' }],
+      ['light hc', { scheme: 'light', highContrast: true }],
+      ['dark hc', { scheme: 'dark', highContrast: true }],
+    ] as const;
+
+    for (const accent of [undefined, '#111827', '#FFD400', '#22C55E']) {
+      for (const [scheme, options] of SCHEMES) {
+        const tokens = renderPaletteTokens({ ...options, accent });
+        const color = (name: string) =>
+          glaze.color(String(tokens[name])).resolve().light;
+        const ring = color('#focus');
+        const selection = { ...color('#purple-accent-surface'), alpha: 0.1 };
+
+        for (const band of ['#surface', '#surface-2', '#surface-3']) {
+          const label = `${accent ?? 'default'} on ${band} @ ${scheme}`;
+
+          expect(
+            glaze.contrast(ring, color(band)).wcag,
+            label,
+          ).toBeGreaterThanOrEqual(3);
+          expect(
+            glaze.contrast(ring, glaze.composite(selection, color(band))).wcag,
+            `${label}, selected`,
+          ).toBeGreaterThanOrEqual(3);
+        }
+      }
+    }
+  });
 });
 
 describe('setPaletteConfig', () => {

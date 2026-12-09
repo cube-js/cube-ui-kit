@@ -1251,10 +1251,20 @@ function buildPalette(
       saturation: baseChroma(0.175),
       inherit: false,
     },
+    // A focus ring has to reach 3:1 (WCAG 1.4.11) on every fill it sits on, but a
+    // floor measures one base. The fill closest to the ring is a selected table
+    // cell on a pinned row (`#surface-3` with 10% `#purple` mixed in), where the
+    // ring reads at about 0.72× its contrast on `surface` (0.64× in high
+    // contrast) across accent seeds. So the floor on `surface` is high enough for
+    // that fill to clear 3:1, and in high contrast it clears 4.5:1 on
+    // `#surface-3`. The base stays `surface`: `surface-3` carries the base seed's
+    // tint, so a floor on it would move the ring with the base seed. The palette
+    // tests check 3:1 on each fill directly.
     focus: {
       base: 'surface',
       tone: '-29',
       saturation: 0.8625,
+      contrast: [4.25, 5.75],
       inherit: false,
     },
     disabled: {
