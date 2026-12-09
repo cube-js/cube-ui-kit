@@ -1,7 +1,12 @@
-import { PressResponder } from '@react-aria/interactions';
+import {
+  getInteractionModality,
+  PressResponder,
+} from '@react-aria/interactions';
 import { useObjectRef } from '@react-aria/utils';
 import { useIsMobileDevice } from '@react-spectrum/utils';
+import { tasty } from '@tenphi/tasty';
 import {
+  FocusEvent,
   forwardRef,
   Fragment,
   MutableRefObject,
@@ -9,6 +14,7 @@ import {
   Ref,
   RefObject,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
 } from 'react';
@@ -39,6 +45,10 @@ import { CONTEXT_MENU_TARGET_ATTRIBUTE } from './context-menu-target';
 import { MenuContext, MenuContextValue } from './MenuContext';
 
 export type { AriaMenuTriggerProps };
+
+// Takes no box of its own: it only hears the focus events of the menu and of
+// its sub-menus, whose portals React bubbles through it.
+const FocusAreaElement = tasty({ styles: { display: 'contents' } });
 
 export type CubeMenuTriggerProps = Omit<AriaMenuTriggerProps, 'children'> &
   PositionProps & {
@@ -209,6 +219,57 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
     hasFocusMovedOutsideMenu,
   ]);
 
+  // Focus that leaves an open popover menu closes it, as React Aria's popover
+  // closes: Tab and Shift+Tab, which the `FocusScope` below sends past the
+  // trigger from the menu or from one of its sub-menus, or a screen reader
+  // moving focus out. An element of the menu that loses focus records where
+  // focus goes, and the menu's own tree taking that focus clears it: a
+  // sub-menu is portalled, but React bubbles its focus events through the
+  // menu, so it counts as inside, and so does a control in the menu's header
+  // or footer. Focus lost to nothing (another window) leaves the menu open.
+  const focusLeavingToRef = useRef<EventTarget | null>(null);
+
+  const onFocusAreaBlur = (e: FocusEvent) => {
+    focusLeavingToRef.current = e.relatedTarget;
+  };
+
+  const onFocusAreaFocus = (e: FocusEvent) => {
+    if (e.target === focusLeavingToRef.current) {
+      focusLeavingToRef.current = null;
+    }
+  };
+
+  // The document hears `focusin` after React has dispatched it to the menu.
+  const onDocumentFocusIn = useEffectEvent((e: globalThis.FocusEvent) => {
+    const leavingTo = focusLeavingToRef.current;
+
+    focusLeavingToRef.current = null;
+
+    // A press outside is `shouldCloseOnInteractOutside`'s to judge: it keeps
+    // the menu open for its own trigger or target and its actions run.
+    if (
+      !leavingTo ||
+      e.target !== leavingTo ||
+      getInteractionModality() === 'pointer'
+    ) {
+      return;
+    }
+
+    state.close();
+  });
+
+  useEffect(() => {
+    if (!state.isOpen || isTray) return;
+
+    const ownerDocument = menuTriggerRef.current?.ownerDocument ?? document;
+    const onFocusIn = (e: globalThis.FocusEvent) => onDocumentFocusIn(e);
+
+    focusLeavingToRef.current = null;
+    ownerDocument.addEventListener('focusin', onFocusIn);
+
+    return () => ownerDocument.removeEventListener('focusin', onFocusIn);
+  }, [state.isOpen, isTray, menuTriggerRef]);
+
   const menuContext = {
     ...menuProps,
     ref: menuRef,
@@ -239,9 +300,11 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   const openKey = useOpenKey(state.isOpen);
   const contents = (
     <FocusScope key={openKey} restoreFocus={shouldRestoreFocus}>
-      <DismissButton onDismiss={state.close} />
-      {menu}
-      <DismissButton onDismiss={state.close} />
+      <FocusAreaElement onFocus={onFocusAreaFocus} onBlur={onFocusAreaBlur}>
+        <DismissButton onDismiss={state.close} />
+        {menu}
+        <DismissButton onDismiss={state.close} />
+      </FocusAreaElement>
     </FocusScope>
   );
 

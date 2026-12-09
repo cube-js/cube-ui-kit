@@ -13,6 +13,7 @@ import React, {
 import {
   AriaMenuTriggerProps,
   DismissButton,
+  FocusScope,
   Placement,
   useMenuTrigger,
 } from 'react-aria';
@@ -550,50 +551,55 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
           // Spread any additional overlay props
           {...overlayProps}
         >
-          {/* Wrap content in a div to capture mouse events */}
-          <PointerAreaElement
-            onMouseEnter={handlePopoverMouseEnter}
-            onMouseLeave={handlePopoverMouseLeave}
-          >
-            {/* Dismiss buttons for screen reader / keyboard support */}
-            <DismissButton onDismiss={state.close} />
-            {/* Provide updated menu context so nested menu behaves correctly */}
-            <MenuContext.Provider value={nestedMenuContext}>
-              {/* Clone nested menu to inject required props */}
-              {React.cloneElement(menu, {
-                ...(menu.props as any),
-                autoFocus: submenuAutoFocus,
-                onAction: (key: Key) => {
-                  // Call original menu onAction first
-                  (menu.props as any).onAction?.(key);
-                  onAction?.(key);
-                  // Don't close here - MenuItem will handle it via context.onClose
-                },
-                onKeyDown: (e: React.KeyboardEvent) => {
-                  // Handle keyboard navigation for closing submenu
-                  // The direction read at the trigger when it opened, so
-                  // the keys that open and close it can't disagree.
-                  const closeKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
+          {/* A scope of its own, nested in the menu's: React Aria then sends
+              Tab from the sub-menu past the menu's trigger, as from the
+              menu, and `MenuTrigger` closes them both. */}
+          <FocusScope>
+            {/* Wrap content in a div to capture mouse events */}
+            <PointerAreaElement
+              onMouseEnter={handlePopoverMouseEnter}
+              onMouseLeave={handlePopoverMouseLeave}
+            >
+              {/* Dismiss buttons for screen reader / keyboard support */}
+              <DismissButton onDismiss={state.close} />
+              {/* Provide updated menu context so nested menu behaves correctly */}
+              <MenuContext.Provider value={nestedMenuContext}>
+                {/* Clone nested menu to inject required props */}
+                {React.cloneElement(menu, {
+                  ...(menu.props as any),
+                  autoFocus: submenuAutoFocus,
+                  onAction: (key: Key) => {
+                    // Call original menu onAction first
+                    (menu.props as any).onAction?.(key);
+                    onAction?.(key);
+                    // Don't close here - MenuItem will handle it via context.onClose
+                  },
+                  onKeyDown: (e: React.KeyboardEvent) => {
+                    // Handle keyboard navigation for closing submenu
+                    // The direction read at the trigger when it opened, so
+                    // the keys that open and close it can't disagree.
+                    const closeKey = isRtl ? 'ArrowRight' : 'ArrowLeft';
 
-                  if (e.key === closeKey || e.key === 'Escape') {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    state.close();
-                    // Return focus to trigger
-                    (
-                      domTriggerRef.current?.querySelector<HTMLElement>(
-                        '[data-menu-native-primary]',
-                      ) ?? domTriggerRef.current
-                    )?.focus();
-                  }
-                  // Call original handler if exists
-                  (menu.props as any).onKeyDown?.(e);
-                },
-                ref: menuRef,
-              })}
-            </MenuContext.Provider>
-            <DismissButton onDismiss={state.close} />
-          </PointerAreaElement>
+                    if (e.key === closeKey || e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      state.close();
+                      // Return focus to trigger
+                      (
+                        domTriggerRef.current?.querySelector<HTMLElement>(
+                          '[data-menu-native-primary]',
+                        ) ?? domTriggerRef.current
+                      )?.focus();
+                    }
+                    // Call original handler if exists
+                    (menu.props as any).onKeyDown?.(e);
+                  },
+                  ref: menuRef,
+                })}
+              </MenuContext.Provider>
+              <DismissButton onDismiss={state.close} />
+            </PointerAreaElement>
+          </FocusScope>
         </Popover>
       )}
     </>
