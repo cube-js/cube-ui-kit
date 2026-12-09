@@ -1399,6 +1399,291 @@ describe('useContextMenu with several targets', () => {
   });
 });
 
+describe('useContextMenu with closeOnTargetPress', () => {
+  type RowMenuProps = CubeMenuProps<object>;
+
+  /**
+   * A grid that is one target with a menu per row, as Cloud's tables are. A
+   * row's `⋯` opens the menu at itself, and is marked `data-popover-keep`
+   * unless `isMoreKept` is `false`. `Toggle`, unmarked, opens or closes it,
+   * and shows whether it is open. `Nested` is another popover trigger inside
+   * the target.
+   */
+  function Grid({
+    closeOnTargetPress = true,
+    isMoreKept = true,
+    onPress = () => {},
+    onAction = () => {},
+  }: {
+    closeOnTargetPress?: boolean;
+    isMoreKept?: boolean;
+    onPress?: (id: string) => void;
+    onAction?: (key: Key) => void;
+  }) {
+    const { targetRef, rendered, open, close, isOpen } = useContextMenu<
+      HTMLDivElement,
+      RowMenuProps
+    >(
+      Menu,
+      // A pick leaves the menu open, so only the target's press closes it.
+      { closeOnSelect: false },
+      {
+        'aria-label': 'Row actions',
+        onAction,
+        children: <Menu.Item key="edit">Edit</Menu.Item>,
+      },
+      {
+        closeOnTargetPress,
+        getMenuProps: (element) => {
+          const id = element.closest('[data-row]')?.getAttribute('data-row');
+
+          return id ? { 'aria-label': `Row ${id} actions` } : null;
+        },
+      },
+    );
+
+    return (
+      <div ref={targetRef} data-qa="Grid">
+        {['1', '2'].map((id) => (
+          <div key={id} data-row={id}>
+            <ItemButton qa={`Row${id}`} onPress={() => onPress(id)}>
+              Row {id}
+            </ItemButton>
+            <span data-qa={`Text${id}`}>Text {id}</span>
+            <Button
+              qa={`More${id}`}
+              aria-label={`More ${id}`}
+              data-popover-keep={isMoreKept || undefined}
+              onPress={(event) => open(undefined, undefined, event.target)}
+            />
+          </div>
+        ))}
+        <Button
+          qa="Toggle"
+          aria-expanded={isOpen}
+          onPress={() => (isOpen ? close() : open())}
+        >
+          Toggle
+        </Button>
+        <span data-popover-trigger="" data-qa="Nested">
+          Nested
+        </span>
+        {rendered}
+      </div>
+    );
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function rightClick(element: Element) {
+    act(() => {
+      fireEvent.pointerDown(element, { button: 2, pointerType: 'mouse' });
+      fireEvent.contextMenu(element, { button: 2, clientX: 20, clientY: 20 });
+    });
+  }
+
+  async function openByRightClick(element: Element) {
+    rightClick(element);
+
+    expect(await screen.findByRole('menu')).toBeInTheDocument();
+  }
+
+  /**
+   * Open past the close a press schedules. Read from the hook, not the menu:
+   * a closing menu stays in the DOM for its exit.
+   */
+  async function expectOpen() {
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(screen.getByTestId('Toggle')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  }
+
+  async function expectNoMenu() {
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+  }
+
+  it('keeps the menu open on a press inside the target without it', async () => {
+    renderWithRoot(<Grid closeOnTargetPress={false} />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Text2'));
+    });
+
+    await expectOpen();
+  });
+
+  it('closes it on a press inside the target once the option is turned on', async () => {
+    const { rerender } = renderWithRoot(<Grid closeOnTargetPress={false} />);
+
+    rerender(<Grid />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Text2'));
+    });
+
+    await expectNoMenu();
+  });
+
+  it('closes the open menu on a press on another row, and presses that row', async () => {
+    const onPress = vi.fn();
+
+    renderWithRoot(<Grid onPress={onPress} />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Row2'));
+    });
+
+    await expectNoMenu();
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledWith('2');
+  });
+
+  it('closes it on a press on the row it opened on', async () => {
+    renderWithRoot(<Grid />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Text1'));
+    });
+
+    await expectNoMenu();
+  });
+
+  it('keeps it open on a press inside the menu, which runs the action', async () => {
+    const onAction = vi.fn();
+
+    renderWithRoot(<Grid onAction={onAction} />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    });
+
+    expect(onAction).toHaveBeenCalledWith('edit');
+    await expectOpen();
+  });
+
+  it('keeps it open on a press on a data-popover-keep control, which moves it', async () => {
+    renderWithRoot(<Grid />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('More2'));
+    });
+
+    await expectOpen();
+  });
+
+  it('leaves a press on another popover trigger inside the target to that trigger', async () => {
+    renderWithRoot(<Grid />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Nested'));
+    });
+
+    // A trigger that opens nothing keeps the menu, as `MenuTrigger` decides.
+    await expectOpen();
+  });
+
+  it('closes it on a press on any other control, even one that opens it', async () => {
+    renderWithRoot(<Grid isMoreKept={false} />);
+
+    // Closed when the press began: the press that opens it keeps it.
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('More1'));
+    });
+    await expectOpen();
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('More2'));
+    });
+
+    await expectNoMenu();
+  });
+
+  it('lets a control that toggles the menu close it, unmarked', async () => {
+    renderWithRoot(<Grid />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Toggle'));
+    });
+    await expectNoMenu();
+
+    await act(async () => {
+      await userEvent.click(screen.getByTestId('Toggle'));
+    });
+    await expectOpen();
+  });
+
+  it('moves it on a right-click inside the target', async () => {
+    renderWithRoot(<Grid />);
+    await openByRightClick(screen.getByTestId('Text1'));
+    rightClick(screen.getByTestId('Text2'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toHaveAccessibleName('Row 2 actions');
+    });
+    await expectOpen();
+  });
+
+  it('moves it on a press that becomes a context gesture, such as a long press', async () => {
+    renderWithRoot(<Grid />);
+    await openByRightClick(screen.getByTestId('Text1'));
+    const text = screen.getByTestId('Text2');
+
+    act(() => {
+      fireEvent.pointerDown(text, { button: 0, pointerType: 'touch' });
+      fireEvent.contextMenu(text, { clientX: 20, clientY: 20 });
+      fireEvent.pointerUp(text, { button: 0, pointerType: 'touch' });
+      fireEvent.click(text);
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toHaveAccessibleName('Row 2 actions');
+    });
+    await expectOpen();
+  });
+
+  it('keeps it open on Ctrl+click on a Mac', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    renderWithRoot(<Grid />);
+    await openByRightClick(screen.getByTestId('Text1'));
+    const text = screen.getByTestId('Text2');
+
+    // Its `contextmenu` taken by a handler inside the target, or not sent.
+    act(() => {
+      fireEvent.pointerDown(text, { button: 0, ctrlKey: true });
+      fireEvent.pointerUp(text, { button: 0, ctrlKey: true });
+      fireEvent.click(text, { ctrlKey: true });
+    });
+
+    await expectOpen();
+  });
+
+  it('keeps it open on a click no pointer press began, such as a key’s', async () => {
+    renderWithRoot(<Grid />);
+    await openByRightClick(screen.getByTestId('Text1'));
+
+    act(() => {
+      fireEvent.click(screen.getByTestId('Row2'));
+    });
+
+    await expectOpen();
+  });
+});
+
 describe('useContextMenu: a menu per item, menu keys and the browser’s menu', () => {
   type ItemMenuProps = CubeMenuProps<object>;
 
