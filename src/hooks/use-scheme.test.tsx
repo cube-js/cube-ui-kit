@@ -1,6 +1,6 @@
-import { act, waitFor } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
 
-import { renderHook } from '../test';
+import { act, renderHook } from '../test';
 
 import {
   resolveHighContrast,

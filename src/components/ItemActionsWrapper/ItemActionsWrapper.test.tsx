@@ -1,12 +1,6 @@
 import { useState } from 'react';
 
-import {
-  act,
-  renderWithRoot,
-  screen,
-  userEvent,
-  waitFor,
-} from '../../test/index';
+import { renderWithRoot, screen, userEvent, waitFor } from '../../test/index';
 import { ItemAction } from '../ItemAction/ItemAction';
 import { ItemButton } from '../ItemButton/ItemButton';
 

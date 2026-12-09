@@ -1,12 +1,6 @@
 import React from 'react';
 
-import {
-  act,
-  renderWithForm,
-  renderWithRoot,
-  userEvent,
-  waitFor,
-} from '../../test';
+import { renderWithForm, renderWithRoot, userEvent, waitFor } from '../../test';
 import { Field } from '../Form/Field';
 
 import { PasswordInput } from './PasswordInput';

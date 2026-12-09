@@ -1,7 +1,7 @@
 import { render, waitFor } from '@testing-library/react';
 import { useEffect, useState } from 'react';
 
-import { act, renderWithForm, userEvent } from '../../test/index';
+import { renderWithForm, userEvent } from '../../test/index';
 import { Radio } from '../RadioGroup/Radio';
 import { Root } from '../Root/Root';
 import { TextInput } from '../TextInput/TextInput';

@@ -168,7 +168,11 @@ describe('<DialogTrigger type="popover" />', () => {
 
     await act(() => wait(50));
 
-    expect(baseElement.querySelector('[data-qa="Dialog"]')).toBeTruthy();
+    // The content outlives a close by its exit, so read the trigger.
+    expect(screen.getByTestId('Trigger')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 });
 

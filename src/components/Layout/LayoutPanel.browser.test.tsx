@@ -316,6 +316,7 @@ describe('Layout.Panel dialog size preservation', () => {
   // (`Layout.Panel`) while rendering a different component" (CUB-10695).
   // React prints it once per page, for whichever test gets there first, so no
   // single test can assert it. Every other message still fails the test.
+  // Remove this filter with that fix.
   beforeEach(() => {
     const original = console.error;
 

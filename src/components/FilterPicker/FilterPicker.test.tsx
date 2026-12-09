@@ -1309,11 +1309,10 @@ describe('<FilterPicker />', () => {
   });
 
   describe('Footer Button dismiss-on-press behavior', () => {
-    // Asserting that the search input (only rendered inside the popover) is
-    // present in the DOM is a reliable open/closed signal — independent of
-    // any text on footer buttons or the trigger.
+    // The trigger's `aria-expanded` flips as the popover opens or closes. Its
+    // content can't tell: a closed popover keeps it mounted for its exit.
     const isPopoverOpen = (baseElement: HTMLElement) =>
-      !!baseElement.querySelector('[data-qa="FilterListBoxSearchWrapper"]');
+      getTrigger(baseElement).getAttribute('aria-expanded') === 'true';
 
     // The FilterPicker trigger has qa="FilterPicker" by default. Footer
     // buttons have their own qa, so we target the trigger explicitly.

@@ -1,6 +1,6 @@
 import { ReactElement } from 'react';
 
-import { act, renderWithRoot, screen, userEvent } from '../../test/index';
+import { renderWithRoot, screen, userEvent } from '../../test/index';
 import { Checkbox } from '../Checkbox/Checkbox';
 import { Switch } from '../Switch/Switch';
 

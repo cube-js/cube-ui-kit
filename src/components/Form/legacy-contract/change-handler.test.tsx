@@ -1,7 +1,6 @@
 import { ReactElement } from 'react';
 
 import {
-  act,
   renderWithForm,
   screen,
   userEvent,

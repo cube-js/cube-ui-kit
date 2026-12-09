@@ -1,7 +1,8 @@
-import { act, fireEvent, waitFor } from '@testing-library/react';
+import { fireEvent, waitFor } from '@testing-library/react';
 import { useLayoutEffect, useState } from 'react';
 
 import {
+  act,
   getActiveDescendant,
   renderWithForm,
   renderWithRoot,

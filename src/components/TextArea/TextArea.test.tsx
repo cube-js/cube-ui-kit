@@ -1,4 +1,4 @@
-import { act, render, renderWithForm, userEvent } from '../../test';
+import { render, renderWithForm, userEvent } from '../../test';
 import { Field } from '../Form/Field';
 
 import { TextArea } from './TextArea';

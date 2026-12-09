@@ -11,7 +11,6 @@ import {
   TextInput,
 } from '../../index';
 import {
-  act,
   fireEvent,
   hoverWithPointer,
   render,

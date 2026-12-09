@@ -1,4 +1,4 @@
-import { act, waitFor } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
 import userEvents from '@testing-library/user-event';
 
 import { renderWithForm } from '../../test/index';

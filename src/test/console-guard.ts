@@ -40,15 +40,20 @@ function show(value: unknown): string {
 
   const prototype = Object.getPrototypeOf(value);
 
-  // A DOM node or a class instance: its name says more than its fields.
-  if (prototype !== Object.prototype && !Array.isArray(value)) {
+  // A DOM node or a class instance: its name says more than its fields. An
+  // object with no prototype is plain data, and has no `toString()` either.
+  if (
+    prototype !== Object.prototype &&
+    prototype !== null &&
+    !Array.isArray(value)
+  ) {
     return String(value);
   }
 
   try {
     return JSON.stringify(value);
   } catch {
-    return String(value);
+    return Object.prototype.toString.call(value);
   }
 }
 

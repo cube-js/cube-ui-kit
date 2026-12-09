@@ -2753,8 +2753,9 @@ describe('MenuTrigger focus hand-off (CUB-3962)', () => {
 
     // The panel must still hold focus past both restore attempts: the
     // trigger's own `setTimeout(0)` restore and the popover FocusScope's
-    // unmount restore after the exit animation.
+    // unmount restore after the exit animation, in the frame after it.
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
 
     expect(panel).toHaveFocus();
   });

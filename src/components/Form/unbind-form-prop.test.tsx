@@ -1,5 +1,5 @@
 import { TextInput } from '../../index';
-import { act, renderWithForm, userEvent } from '../../test/index';
+import { renderWithForm, userEvent } from '../../test/index';
 
 import { useFormProps } from './index';
 

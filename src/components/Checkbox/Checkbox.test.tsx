@@ -1,7 +1,6 @@
 import userEvent from '@testing-library/user-event';
 
 import {
-  act,
   hoverWithPointer,
   render,
   renderWithForm,

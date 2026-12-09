@@ -8,7 +8,7 @@ import {
   TextInput,
   TextInputMapper,
 } from '../index';
-import { act, renderWithRoot, userEvent } from '../test';
+import { renderWithRoot, userEvent } from '../test';
 
 import type { Props } from '../types/props';
 
