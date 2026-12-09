@@ -624,16 +624,19 @@ function DataTable<T = any>(
   // within its group, exactly as `renderPinnedRow` keys it. Each row also keeps
   // the index it renders with, so a copy formats it as it shows.
   //
-  // A full-width row holds no values, so a range steps over it.
+  // A full-width row holds no values, so a range steps over it. It stays in the
+  // order, marked by its position, because keyboard focus still stops on it.
   const {
     rows: selectionRows,
     keys: selectionRowKeys,
     indices: selectionRowIndices,
+    fullWidth: selectionFullWidthRows,
   } = useMemo(() => {
     const order = {
       rows: [] as T[],
       keys: [] as Key[],
       indices: [] as number[],
+      fullWidth: new Set<number>(),
     };
     const add = (row: T, key: Key, index: number) => {
       order.rows.push(row);
@@ -652,7 +655,7 @@ function DataTable<T = any>(
       ),
     );
     visibleRows.forEach((row, index) => {
-      if (fullWidthRows?.has(index)) return;
+      if (fullWidthRows?.has(index)) order.fullWidth.add(order.rows.length);
 
       add(row, visibleRowKeys?.[index] ?? resolvedGetRowKey(row, index), index);
     });
@@ -702,6 +705,7 @@ function DataTable<T = any>(
     rows: selectionRows,
     rowKeys: selectionRowKeys,
     rowIndices: selectionRowIndices,
+    fullWidthRows: selectionFullWidthRows,
     isCellSelectable: isCellSelectable ? resolveCellSelectable : undefined,
     range: selectedCellRange,
     defaultRange: defaultSelectedCellRange,

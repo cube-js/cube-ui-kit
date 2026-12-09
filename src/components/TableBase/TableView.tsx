@@ -86,6 +86,7 @@ import {
 import { useTableTooltipRefresh } from './use-table-tooltip-refresh';
 
 import type { Key, Node } from '@react-types/shared';
+import type { Virtualizer } from '@tanstack/react-virtual';
 import type { Styles } from '@tenphi/tasty';
 import type {
   AnchorHTMLAttributes,
@@ -186,6 +187,34 @@ function isGridMultiselectable(
   return rowSelectionMode === 'multiple' || cellSelectionMode === 'range'
     ? true
     : undefined;
+}
+
+/** The body row `key` names, while it is mounted. */
+function findMountedRow(body: HTMLElement | null, key: Key) {
+  return Array.from(
+    body?.querySelectorAll<HTMLTableRowElement>(
+      'tr[data-element="Row"][data-key]',
+    ) ?? [],
+  ).find((element) => element.dataset.key === String(key));
+}
+
+/**
+ * Scrolls a virtualized body to the row `key` names when it is not mounted,
+ * with one immediate offset.
+ */
+function scrollToUnmountedRow(
+  virtualizer: Virtualizer<HTMLDivElement, Element>,
+  entries: readonly { key: Key }[],
+  body: HTMLElement | null,
+  key: Key,
+) {
+  if (findMountedRow(body, key)) return;
+
+  const index = entries.findIndex((entry) => entry.key === key);
+  const offset =
+    index >= 0 ? virtualizer.getOffsetForIndex(index, 'auto')?.[0] : null;
+
+  if (offset != null) virtualizer.scrollToOffset(offset);
 }
 
 /** Correct native table/header geometry only when completing row focus. */
@@ -2098,6 +2127,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         colSpan={firstSpan}
         aria-colindex={1}
         aria-colspan={span}
+        // Focusable under cell navigation, so its label is read on the way
+        // past; the range, the copy and the cell menu leave it out.
+        {...cellNav.fullWidthCellProps(rowKey)}
       >
         <div data-element="FullWidthContent">
           <div data-element="FullWidthLabel">{content}</div>
@@ -2148,6 +2180,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           ? 0
           : -1
         : undefined,
+      // Under cell navigation, a tree row is the position before its cells,
+      // with a tab stop of its own while focus rests on it.
+      ...cellNav.rowProps(rowKey),
       // Only meaningful in a selectable grid; announcing "not selected" on
       // every row of a plain table is noise.
       'aria-selected': selection?.isEnabled ? isSelected : undefined,
@@ -2224,6 +2259,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
                 node: treeNode,
                 entry: treeEntry,
                 isVirtualized: isVirtual,
+                hasCellNavigation: cellNav.treeRows != null,
               }
             : undefined
         }
@@ -2390,9 +2426,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   });
   const virtualItems = shouldVirtualize ? virtualizer.getVirtualItems() : [];
 
-  // Keyboard cell navigation: the grid pattern's roving tab stop, for a flat
-  // table with cell selection on or a cell menu. Tree rows keep React Aria's
-  // row focus.
+  // Keyboard cell navigation: the grid pattern's roving tab stop, while cell
+  // selection is on or a cell menu needs a keyboard path. In a tree, each body
+  // row is a position before its cells, and the keys pressed on a row stay
+  // `TreeGridTable`'s.
   const cellNav = useCellNavigation<T>({
     cellSelection,
     hasCellMenu: cellMenu != null,
@@ -2443,14 +2480,28 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   const [headEl, setHeadEl] = useState<HTMLTableSectionElement | null>(null);
   const headHeightToken = useHeadHeightToken(headEl, pinnedTopCount > 0);
 
-  const focusedTreeKey = tree?.state.selectionManager.focusedKey;
+  // A tree's row keys move React Aria's focused row; in a virtualized tree an
+  // unmounted one is scrolled into the window here, and `TreeGridTable`
+  // focuses it once it mounts. A mounted row's focus reveals it, and TanStack
+  // reads a scroll offset that focus has not reported yet, so scrolling then
+  // would undo that reveal. One immediate offset, as flat row and cell moves
+  // take: `scrollToIndex` keeps re-applying an offset that leaves out the
+  // sticky header. Only a new focused row scrolls, so a render for anything
+  // else, a move between cells included, never pulls the table back to it.
+  const focusedTreeKey = tree?.state.selectionManager.focusedKey ?? null;
+  const scrolledTreeKey = useRef<Key | null>(null);
   useEffect(() => {
-    if (!shouldVirtualize || focusedTreeKey == null || !tree) return;
+    if (focusedTreeKey === scrolledTreeKey.current) return;
+    scrolledTreeKey.current = focusedTreeKey;
 
-    const index = tree.entries.findIndex(
-      (entry) => entry.key === focusedTreeKey,
-    );
-    if (index >= 0) virtualizer.scrollToIndex(index, { align: 'auto' });
+    if (shouldVirtualize && focusedTreeKey != null && tree) {
+      scrollToUnmountedRow(
+        virtualizer,
+        tree.entries,
+        localBodyRef.current,
+        focusedTreeKey,
+      );
+    }
   }, [focusedTreeKey, shouldVirtualize, tree, virtualizer]);
 
   const scrollability = useScrollability(scrollerEl);
@@ -2603,11 +2654,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   }
 
   function mountedRow(key: Key) {
-    return Array.from(
-      localBodyRef.current?.querySelectorAll<HTMLTableRowElement>(
-        'tr[data-element="Row"][data-key]',
-      ) ?? [],
-    ).find((element) => element.dataset.key === String(key));
+    return findMountedRow(localBodyRef.current, key);
   }
 
   function focusFlatRow(next: FlatRowFocus | null) {
@@ -3692,6 +3739,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           <TreeGridTable
             tree={tree}
             tableProps={tableProps}
+            cellNavigation={cellNav.treeRows}
             // oxlint-disable-next-line tasty/no-style-prop -- the columns' resolved total width sizes the native table
             style={tableStyle}
           >

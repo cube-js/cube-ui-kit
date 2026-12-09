@@ -43,7 +43,7 @@ const ROWS: Row[] = Array.from({ length: 200 }, (_, row) => ({
 }));
 const TOTAL: Row = { id: 'total', name: 'Total', c1: 1 };
 
-const grid = () => screen.getByRole('grid');
+const grid = () => screen.queryByRole('grid') ?? screen.getByRole('treegrid');
 const scroller = () => grid().parentElement!;
 const row = (key: string) =>
   grid().querySelector<HTMLElement>(
@@ -98,7 +98,9 @@ async function wheelOver(element: HTMLElement, deltaY: number) {
 
 /**
  * The cell is fully inside the scrolling area: below the sticky header and
- * pinned top rows, above pinned bottom rows, and clear of pinned columns.
+ * pinned top rows, above pinned bottom rows, and clear of pinned columns. A
+ * tree row and a full-width cell span the table, so only their top and
+ * bottom are checked.
  */
 function expectClear(element: HTMLElement) {
   const sc = scroller();
@@ -118,6 +120,8 @@ function expectClear(element: HTMLElement) {
 
   expect(bounds.top).toBeGreaterThanOrEqual(head.bottom - 1);
   expect(bounds.bottom).toBeLessThanOrEqual(bottom + 1);
+  if (element.tagName === 'TR' || element.hasAttribute('data-full-width'))
+    return;
   if (!element.hasAttribute('data-pin')) {
     expect(bounds.left).toBeGreaterThanOrEqual(left - 1);
   }
@@ -514,19 +518,26 @@ describe('DataTable keyboard cell navigation over full-width rows', () => {
     return [Math.min(...indices), Math.max(...indices)] as const;
   }
 
-  it('steps over them with the arrows, also past the virtual window', async () => {
+  const groupCell = (key: string) =>
+    row(key)?.querySelector<HTMLElement>('td[data-full-width]') ?? null;
+
+  it('stops on them with the arrows, also past the virtual window', async () => {
     renderWithRoot(<GroupedTable />);
     await vi.waitFor(() => expect(cell('r1', 'name')).toBeInTheDocument());
 
-    // The first row is a full-width one: Tab enters below it.
+    // The first row is a full-width one: Tab enters on its one cell.
     await enterTable();
-    expect(cell('r1', 'name')).toHaveFocus();
+    expect(groupCell('g0')).toHaveFocus();
 
-    await key('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
+    await key('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(groupCell('g5')).toHaveFocus();
+    expectClear(groupCell('g5')!);
+
+    await key('{ArrowDown}');
     expect(cell('r6', 'name')).toHaveFocus();
     expectClear(cell('r6', 'name')!);
 
-    await key('{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}');
+    await key('{ArrowUp}'.repeat(7));
     expect(grid().querySelector('thead [data-key="name"]')).toHaveFocus();
 
     // Forty full-width rows sit above the last data row, more than the
@@ -536,6 +547,10 @@ describe('DataTable keyboard cell navigation over full-width rows', () => {
     expectClear(cell('r199', 'name')!);
 
     await key('{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}');
+    await vi.waitFor(() => expect(groupCell('g195')).toHaveFocus());
+    expectClear(groupCell('g195')!);
+
+    await key('{ArrowUp}');
     await vi.waitFor(() => expect(cell('r194', 'name')).toHaveFocus());
     expectClear(cell('r194', 'name')!);
   });
@@ -562,6 +577,150 @@ describe('DataTable keyboard cell navigation over full-width rows', () => {
       expect(first).toBeLessThanOrEqual(lastSeen + 1);
       lastSeen = last;
     }
+  });
+});
+
+describe('DataTable keyboard navigation in a virtualized tree', () => {
+  // One root with 120 children, then 20 roots with three each: 201 rows,
+  // all expanded.
+  const values = (index: number) =>
+    Object.fromEntries(
+      Array.from({ length: COLUMN_COUNT - 1 }, (_, column) => [
+        `c${column + 1}`,
+        index * 100 + column + 1,
+      ]),
+    );
+  const leaf = (id: string, index: number): Row => ({
+    id,
+    name: `Item ${id}`,
+    ...values(index),
+  });
+  const CHILDREN = new Map<string, Row[]>([
+    [
+      'big',
+      Array.from({ length: 120 }, (_, child) => leaf(`big-${child}`, child)),
+    ],
+    ...Array.from({ length: 20 }, (_, group): [string, Row[]] => [
+      `g${group}`,
+      Array.from({ length: 3 }, (_, child) =>
+        leaf(`g${group}-${child}`, group * 3 + child),
+      ),
+    ]),
+  ]);
+  const ROOTS: Row[] = [...CHILDREN.keys()].map((id, index) => ({
+    id,
+    name: `Group ${id}`,
+    ...values(index),
+  }));
+
+  function TreeTable() {
+    return (
+      <Table
+        isVirtualized
+        data={ROOTS}
+        getRowChildren={(record) => CHILDREN.get(record.id)}
+        defaultExpandedKeys={[...CHILDREN.keys()]}
+        columns={[
+          { ...COLUMNS[0], pin: 'start' },
+          ...COLUMNS.slice(1, -1),
+          { ...COLUMNS[COLUMN_COUNT - 1], pin: 'end' },
+        ]}
+      />
+    );
+  }
+
+  /**
+   * Focus stays put, with nothing pulling it back to an earlier row, and its
+   * row is on screen. A pinned end cell reaches into the scroller's
+   * scrollbar gutter, so only its row is checked there.
+   */
+  async function expectSettledOn(element: HTMLElement) {
+    await waitFrames(4);
+    expect(element).toHaveFocus();
+    expectClear(
+      element.getAttribute('data-pin') === 'end'
+        ? element.closest('tr')!
+        : element,
+    );
+  }
+
+  it('reaches unmounted rows from a row', async () => {
+    renderWithRoot(<TreeTable />);
+    await vi.waitFor(() => expect(row('big')).toBeInTheDocument());
+
+    await enterTable();
+    expect(row('big')).toHaveFocus();
+
+    await key('{Control>}{End}{/Control}');
+    await vi.waitFor(() => expect(row('g19-2')).toHaveFocus());
+    await expectSettledOn(row('g19-2')!);
+
+    await key('{Control>}{Home}{/Control}');
+    await vi.waitFor(() => expect(row('big')).toHaveFocus());
+
+    // Page down until the root has left the window.
+    for (let page = 0; page < 20 && row('big'); page++) {
+      const from = document.activeElement;
+
+      await key('{PageDown}');
+      await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
+      expectClear(document.activeElement as HTMLElement);
+    }
+    expect(row('big')).toBeNull();
+
+    // Left on a leaf goes to its parent, scrolled back in.
+    await key('{ArrowLeft}');
+    await vi.waitFor(() => expect(row('big')).toHaveFocus());
+    await expectSettledOn(row('big')!);
+
+    // Right on an expanded row enters its first cell, in the pinned column.
+    await key('{ArrowRight}');
+    expect(cell('big', 'name')).toHaveFocus();
+  });
+
+  it('reaches unmounted rows and columns from a cell, and hands back to the row', async () => {
+    renderWithRoot(<TreeTable />);
+    await vi.waitFor(() => expect(row('big')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowDown}{ArrowRight}');
+    expect(cell('big-0', 'name')).toHaveFocus();
+
+    // The pinned end column, then the column the window has not mounted
+    // beside it.
+    await key('{End}');
+    const last = `c${COLUMN_COUNT - 1}`;
+    const beforeLast = `c${COLUMN_COUNT - 2}`;
+
+    await vi.waitFor(() => expect(cell('big-0', last)).toHaveFocus());
+    await key('{ArrowLeft}');
+    await vi.waitFor(() => expect(cell('big-0', beforeLast)).toHaveFocus());
+    await expectSettledOn(cell('big-0', beforeLast)!);
+
+    await key('{Control>}{End}{/Control}');
+    await vi.waitFor(() => expect(cell('g19-2', last)).toHaveFocus());
+    await expectSettledOn(cell('g19-2', last)!);
+
+    await key('{PageUp}');
+    await vi.waitFor(() => expect(cell('g19-2', last)).not.toHaveFocus());
+    await expectSettledOn(document.activeElement as HTMLElement);
+
+    // Home, then Left on the first cell: back to its row.
+    const pagedTo = document.activeElement!.closest('tr')!.dataset.key!;
+
+    await key('{Home}{ArrowLeft}');
+    expect(row(pagedTo)).toHaveFocus();
+    await expectSettledOn(row(pagedTo)!);
+
+    await key('{Control>}{Home}{/Control}');
+    await vi.waitFor(() => expect(row('big')).toHaveFocus());
+
+    await key('{ArrowRight}{ArrowRight}');
+    expect(cell('big', 'c1')).toHaveFocus();
+
+    await key('{Control>}{End}{/Control}{Home}');
+    await vi.waitFor(() => expect(cell('g19-2', 'name')).toHaveFocus());
+    await expectSettledOn(cell('g19-2', 'name')!);
   });
 });
 

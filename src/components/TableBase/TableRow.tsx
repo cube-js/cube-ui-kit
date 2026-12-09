@@ -18,6 +18,38 @@ export interface TableRowTreeProps<T = any> {
   node: Node<TableTreeNode<T>>;
   entry: TableTreeNode<T>;
   isVirtualized: boolean;
+  /**
+   * Keyboard cell navigation is on: focus and keys within the row belong to
+   * its cells, so React Aria's row answers only its own.
+   */
+  hasCellNavigation?: boolean;
+}
+
+const OWN_EVENT_HANDLERS = ['onFocus', 'onKeyDown', 'onKeyDownCapture'];
+
+/**
+ * React Aria's row handlers, limited to events on the row itself. Left alone,
+ * they move a cell's focus across the row with the arrow keys, re-dispatch Up
+ * and Down to the row, press the row on Enter and Space, and mark the row the
+ * collection's focused one when a cell takes focus.
+ */
+function ownEventsOnly(props: Record<string, any>) {
+  const next = { ...props };
+
+  for (const name of OWN_EVENT_HANDLERS) {
+    const handler = props[name];
+
+    if (handler) {
+      next[name] = (event: {
+        target: EventTarget;
+        currentTarget: EventTarget;
+      }) => {
+        if (event.target === event.currentTarget) handler(event);
+      };
+    }
+  }
+
+  return next;
 }
 
 export interface TableRowProps<T = any> {
@@ -113,7 +145,12 @@ function TreeRow<T>(props: TableRowProps<T>) {
   };
   const treeItemAria = useTreeItem(treeItemOptions, tree!.state, rowRef);
 
-  const rowProps = mergeProps(treeItemAria.rowProps, props.rowProps);
+  const rowProps = mergeProps(
+    tree!.hasCellNavigation
+      ? ownEventsOnly(treeItemAria.rowProps)
+      : treeItemAria.rowProps,
+    props.rowProps,
+  );
 
   // Table geometry and ItemTable selection are separate from React Aria's
   // internal focus-only selection manager, so the renderer's values win.
