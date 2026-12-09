@@ -1,4 +1,4 @@
-import { focusSafely } from '@react-aria/interactions';
+import { focusSafely, getInteractionModality } from '@react-aria/interactions';
 import { useSyncRef } from '@react-aria/utils';
 import { tasty } from '@tenphi/tasty';
 import React, {
@@ -400,6 +400,26 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     checkShouldClose();
   };
 
+  // A key that moves focus from the trigger to another item of the parent
+  // menu closes the submenu, as React Aria's does. After a hover open, focus
+  // is still on the trigger, and the submenu would otherwise stay open on top
+  // of the overlays, where it takes the parent menu's Escape. A pointer
+  // crossing another item on its way to the submenu leaves it to the hover
+  // timers.
+  const handleBlur = (e: React.FocusEvent) => {
+    const next = e.relatedTarget as Node | null;
+
+    if (
+      state.isOpen &&
+      next &&
+      getInteractionModality() === 'keyboard' &&
+      !popoverRef.current?.contains(next) &&
+      domTriggerRef.current?.closest('[role="menu"]')?.contains(next)
+    ) {
+      state.close();
+    }
+  };
+
   // Handle mouse events on the submenu popover
   const handlePopoverMouseEnter = () => {
     isHoveringSubmenuRef.current = true;
@@ -473,6 +493,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       isDisabled,
       onMouseEnter: handleMouseEnter,
       onMouseLeave: handleMouseLeave,
+      onBlur: handleBlur,
       onKeyDown: handleKeyDown,
       onAction: isDisabled
         ? undefined
@@ -487,6 +508,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       isDisabled,
       handleMouseEnter,
       handleMouseLeave,
+      handleBlur,
       handleKeyDown,
       menuTriggerProps,
     ],

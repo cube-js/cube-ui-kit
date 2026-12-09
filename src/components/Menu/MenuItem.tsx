@@ -457,6 +457,7 @@ function MenuItemContent<T>(
             // Chained after the item's own hover handlers.
             onMouseEnter: submenuContext?.onMouseEnter,
             onMouseLeave: submenuContext?.onMouseLeave,
+            onBlur: submenuContext?.onBlur,
           },
         )}
         {...{
