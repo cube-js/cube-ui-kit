@@ -793,6 +793,53 @@ export const RowSize: Story = {
 };
 
 /**
+ * `width: 'content'` makes a column as wide as its header and its widest
+ * rendered cell, within its `minWidth` and `maxWidth`, and the other columns
+ * share what is left. It is measured when the data or the columns change, not
+ * while scrolling or on a client-side page change or sort.
+ *
+ * Double-click a resize handle, or press Enter on it, to fit any column the
+ * same way. The fit is reported through `onColumnResize`, as a drag is.
+ */
+export const ContentWidth: Story = {
+  args: {
+    paginationMode: 'off',
+    columns: COLUMNS.map((column) =>
+      column.key === 'conversion'
+        ? column
+        : { ...column, width: 'content', minWidth: undefined },
+    ),
+  },
+};
+
+/**
+ * `isHeaderWrapped` wraps header labels at word boundaries. Each header row,
+ * group rows included, grows to its tallest label, with `headerHeight` as the
+ * minimum, and the pinned-top total sticks under the grown header. One long
+ * word that still does not fit is cut and keeps its tooltip.
+ */
+export const WrappedHeaders: Story = {
+  args: {
+    isHeaderWrapped: true,
+    paginationMode: 'off',
+    pinnedTopRows: TOTALS,
+    columns: [
+      { key: 'region', title: 'Region of the account', width: 120 },
+      {
+        key: 'activity',
+        title: 'Activity across every acquisition channel',
+        children: [
+          { ...COLUMNS[1], title: 'Acquisition channel', minWidth: 110 },
+          { ...COLUMNS[2], title: 'Number of completed orders', minWidth: 110 },
+        ],
+      },
+      { ...COLUMNS[3], title: 'Gross revenue before refunds', minWidth: 120 },
+      { ...COLUMNS[4], title: 'Conversionrateoverall', minWidth: 110 },
+    ],
+  },
+};
+
+/**
  * The layout Cube Cloud's query results panel uses.
  *
  * Three things make it, none of them special-cased in the component:

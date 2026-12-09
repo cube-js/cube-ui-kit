@@ -282,6 +282,29 @@ describe('ItemTable body column window', () => {
     ).not.toBeInTheDocument();
   });
 
+  it("keeps a width: 'content' column mounted offscreen and fits it to its cells", async () => {
+    const cols = columns();
+    cols[80].width = 'content';
+    const data = rows();
+    data[1].c80 = 'A value much wider than the default column';
+    renderWithRoot(<Table data={data} cols={cols} />);
+    await vi.waitFor(() => expect(cell('c0')).toBeInTheDocument());
+    // Retained while far out of view, so its widest cell is measured.
+    expect(cell('c80')).toBeInTheDocument();
+    expect(cell('c40')).not.toBeInTheDocument();
+    const texts = () =>
+      Array.from(
+        grid().querySelectorAll<HTMLElement>(
+          'tbody [data-key="c80"] [data-qa="TextItem"]',
+        ),
+      );
+    await vi.waitFor(() => {
+      for (const text of texts())
+        expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+    });
+    expect(header('c80').getBoundingClientRect().width).toBeGreaterThan(150);
+  });
+
   it('preserves row height through loading and complete-body transitions', async () => {
     const { rerender } = renderWithRoot(<Table isVirtualized={false} />);
     const height = bodyRow().getBoundingClientRect().height;
@@ -743,5 +766,63 @@ describe('ItemTable body column window', () => {
       grid().querySelector('tr[data-pinned="bottom"] [data-key="c40"]'),
     ).toBeInTheDocument();
     expect(cell('c0')).not.toBeInTheDocument();
+  });
+});
+
+describe("ItemTable width: 'content' with infinite loading", () => {
+  const COLUMNS: CubeItemTableColumn<Row>[] = [
+    { key: 'name', title: 'Name', width: 'content' },
+    { key: 'note', title: 'Note' },
+  ];
+  const items = (from: number, count: number, longAt = -1): Row[] =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `r${from + index}`,
+      name:
+        from + index === longAt
+          ? 'A much longer name from the next page'
+          : `Ann ${from + index}`,
+      note: 'note',
+    }));
+  const nameWidth = () =>
+    Math.round(header('name').getBoundingClientRect().width);
+
+  function Infinite({ data }: { data: Row[] }) {
+    return (
+      <ItemTable
+        hasMore
+        data={data}
+        columns={COLUMNS}
+        width="900px"
+        height="300px"
+        paginationMode="infinite"
+        onLoadMore={() => {}}
+      />
+    );
+  }
+
+  it('keeps the widths on an append, and measures replaced data again', async () => {
+    const first = items(0, 20);
+    const { rerender } = renderWithRoot(<Infinite data={first} />);
+
+    // Measured: no longer half of the 900px.
+    await vi.waitFor(() => expect(nameWidth()).toBeLessThan(200));
+
+    const initial = nameWidth();
+    // The next page, its last row longer than anything measured.
+    const appended = [...first, ...items(20, 20, 39)];
+
+    rerender(<Infinite data={appended} />);
+    await act(async () => {
+      scroller().scrollTop = scroller().scrollHeight;
+    });
+    await vi.waitFor(() =>
+      expect(grid().textContent).toContain('A much longer name'),
+    );
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(nameWidth()).toBe(initial);
+
+    // New data is measured again, from the rows rendered then.
+    rerender(<Infinite data={appended.map((row) => ({ ...row }))} />);
+    await vi.waitFor(() => expect(nameWidth()).toBeGreaterThan(initial));
   });
 });

@@ -447,17 +447,21 @@ function ItemTable<T = any>(
     [selection.isEnabled, size],
   );
 
-  const { layout, handleColumnResize, handleColumnResizeEnd } =
-    useItemTableColumnWidths<T>({
-      columns,
-      containerWidth,
-      leadingColumns,
-      trailingColumns,
-      columnWidths: columnWidthsProp,
-      defaultColumnWidths,
-      onColumnResize,
-      storage,
-    });
+  const {
+    layout,
+    handleColumnResize,
+    handleColumnResizeEnd,
+    handleContentWidthsChange,
+  } = useItemTableColumnWidths<T>({
+    columns,
+    containerWidth,
+    leadingColumns,
+    trailingColumns,
+    columnWidths: columnWidthsProp,
+    defaultColumnWidths,
+    onColumnResize,
+    storage,
+  });
 
   // The layout has already removed hidden columns and identified structural
   // ones. Resolve the header here so body windowing also retains its anchor.
@@ -619,6 +623,8 @@ function ItemTable<T = any>(
       isResizable={isResizable}
       onColumnResize={handleColumnResize}
       onColumnResizeEnd={handleColumnResizeEnd}
+      onContentWidthsChange={handleContentWidthsChange}
+      contentWidthsSource={data}
       rowMenu={resolveRowMenu}
       rowContextMenu={rowContextMenu}
       onRowMenuAction={onRowMenuAction}

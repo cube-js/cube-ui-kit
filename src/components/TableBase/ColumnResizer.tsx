@@ -4,7 +4,15 @@ import { useMove } from 'react-aria';
 import { useEvent } from '../../hooks/use-event';
 import { mergeProps } from '../../utils/merge-props';
 
+import { measureColumnContent } from './use-content-widths';
+
 import type { CubeResolvedColumn } from './types';
+
+/**
+ * Where End takes a column without `maxWidth`, and the maximum its separator
+ * reports, which would otherwise default to ARIA's 100.
+ */
+const RESIZE_MAX_WIDTH = 1000;
 
 export interface ColumnResizerProps<T> {
   column: CubeResolvedColumn<T>;
@@ -27,27 +35,43 @@ export interface ColumnResizerProps<T> {
  * `useMove` rather than raw pointer events: it normalises pointer, touch and
  * **keyboard** into one stream, so arrow keys resize without any extra work —
  * an affordance ag-grid never gave Cloud. The same hook drives `ResizablePanel`,
- * so the interaction model matches.
+ * so the interaction model matches. A double-click, or Enter, fits the column
+ * to its content.
  */
 export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
   const { column, label, onResize, onResizeEnd, tabIndex = 0 } = props;
 
-  // The width the drag started from. Deltas are relative to it, so a slow drag
-  // does not accumulate rounding the way summing per-move widths would.
-  const startWidthRef = useRef(0);
+  // The width so far in the gesture.
   const widthRef = useRef(0);
+  const currentWidth = column.width ?? column.minWidth;
 
-  const clamp = useEvent((width: number) => {
-    const min = column.minWidth;
-    const max = column.maxWidth;
+  /**
+   * Within the column's bounds: `resizeMinWidth`, the same for every gesture
+   * whatever width it starts from, and `maxWidth`.
+   */
+  const clamp = useEvent((width: number) =>
+    Math.min(
+      Math.max(width, column.resizeMinWidth),
+      column.maxWidth ?? Number.POSITIVE_INFINITY,
+    ),
+  );
 
-    return Math.max(min, max == null ? width : Math.min(width, max));
-  });
+  /**
+   * Fits the column to its header and its widest mounted cell, through the
+   * same path as a drag, so `onColumnResize` reports and stores it.
+   */
+  function fit(handle: Element) {
+    const table = handle.closest('table');
+    const width = table ? measureColumnContent(table, column.key) : null;
+
+    if (width == null) return;
+    onResize(column.key, clamp(width));
+    onResizeEnd(column.key);
+  }
 
   const { moveProps } = useMove({
     onMoveStart() {
-      startWidthRef.current = column.width ?? column.minWidth;
-      widthRef.current = startWidthRef.current;
+      widthRef.current = currentWidth;
     },
     onMove(event) {
       // `pointer` moves carry deltas in px; keyboard moves carry ±1 per press,
@@ -71,24 +95,44 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
     onClick(event: { stopPropagation: () => void }) {
       event.stopPropagation();
     },
+    onDoubleClick(event: {
+      currentTarget: Element;
+      stopPropagation: () => void;
+    }) {
+      event.stopPropagation();
+      fit(event.currentTarget);
+    },
     onKeyDown(event: {
       key: string;
+      currentTarget: Element;
       preventDefault: () => void;
       stopPropagation: () => void;
     }) {
-      // `useMove` claims the arrows. Home/End are ours, and they are the
-      // fastest way to reach the extremes.
-      if (event.key !== 'Home' && event.key !== 'End') {
-        event.stopPropagation();
+      event.stopPropagation();
 
+      // `useMove` claims the arrows. Home and End are ours, the fastest way to
+      // reach the extremes, and Enter fits as a double-click does.
+      if (
+        event.key !== 'Home' &&
+        event.key !== 'End' &&
+        event.key !== 'Enter'
+      ) {
         return;
       }
 
       event.preventDefault();
-      event.stopPropagation();
+
+      if (event.key === 'Enter') {
+        fit(event.currentTarget);
+
+        return;
+      }
+
       onResize(
         column.key,
-        event.key === 'Home' ? column.minWidth : (column.maxWidth ?? 1000),
+        event.key === 'Home'
+          ? column.resizeMinWidth
+          : (column.maxWidth ?? RESIZE_MAX_WIDTH),
       );
       onResizeEnd(column.key);
     },
@@ -105,8 +149,11 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
       aria-label={label}
       aria-orientation="vertical"
       aria-valuenow={column.width ?? undefined}
-      aria-valuemin={column.minWidth}
-      aria-valuemax={column.maxWidth ?? undefined}
+      aria-valuemin={column.resizeMinWidth}
+      // A drag has no cap without `maxWidth`, so the maximum keeps above it.
+      aria-valuemax={
+        column.maxWidth ?? Math.max(RESIZE_MAX_WIDTH, column.width ?? 0)
+      }
     >
       <div data-element="ResizerLine" />
     </div>

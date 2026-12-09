@@ -137,6 +137,139 @@ describe('ItemTable column resize', () => {
     await waitFor(() => expect(colWidths()[1]).toBe(300));
   });
 
+  it('narrows a widened column that declares no minWidth', async () => {
+    const columns: CubeItemTableColumn<Row>[] = [
+      { key: 'name', title: 'Name', isRowHeader: true },
+      { key: 'region', title: 'Region' },
+    ];
+
+    renderWithRoot(<ItemTable isResizable data={ROWS} columns={columns} />);
+
+    const before = colWidths()[0];
+
+    pressArrow(resizers()[0], 'ArrowRight');
+    await waitFor(() => expect(colWidths()[0]).toBe(before + 8));
+
+    // The floor used to ratchet up to the resized width.
+    pressArrow(resizers()[0], 'ArrowLeft');
+    await waitFor(() => expect(colWidths()[0]).toBe(before));
+  });
+
+  describe('without a declared minWidth', () => {
+    const columns: CubeItemTableColumn<Row>[] = [
+      { key: 'name', title: 'Name', isRowHeader: true },
+      { key: 'region', title: 'Region' },
+    ];
+
+    it('keeps a stored width under 150 from snapping wider', async () => {
+      renderWithRoot(
+        <ItemTable
+          isResizable
+          data={ROWS}
+          columns={columns}
+          defaultColumnWidths={{ name: 80 }}
+        />,
+      );
+
+      pressArrow(resizers()[0], 'ArrowRight');
+      await waitFor(() => expect(colWidths()[0]).toBe(88));
+    });
+
+    it('narrows a stored width under 150 down to the 40px floor', async () => {
+      renderWithRoot(
+        <ItemTable
+          isResizable
+          data={ROWS}
+          columns={columns}
+          defaultColumnWidths={{ name: 80 }}
+        />,
+      );
+
+      pressArrow(resizers()[0], 'ArrowLeft');
+      await waitFor(() => expect(colWidths()[0]).toBe(72));
+
+      for (let i = 0; i < 10; i++) pressArrow(resizers()[0], 'ArrowLeft');
+      await waitFor(() => expect(colWidths()[0]).toBe(40));
+    });
+
+    it('narrows again after widening from under 150', async () => {
+      // As after a fit to 64px: each press is its own gesture, and the floor
+      // used to follow the width each one started from.
+      renderWithRoot(
+        <ItemTable
+          isResizable
+          data={ROWS}
+          columns={columns}
+          defaultColumnWidths={{ name: 64 }}
+        />,
+      );
+
+      pressArrow(resizers()[0], 'ArrowRight');
+      await waitFor(() => expect(colWidths()[0]).toBe(72));
+
+      pressArrow(resizers()[0], 'ArrowLeft');
+      await waitFor(() => expect(colWidths()[0]).toBe(64));
+
+      pressArrow(resizers()[0], 'ArrowLeft');
+      await waitFor(() => expect(colWidths()[0]).toBe(56));
+    });
+
+    it('goes to the floor with Home, and reads out the range', async () => {
+      renderWithRoot(
+        <ItemTable
+          isResizable
+          data={ROWS}
+          columns={columns}
+          defaultColumnWidths={{ name: 88 }}
+        />,
+      );
+
+      expect(resizers()[0]).toHaveAttribute('aria-valuenow', '88');
+      expect(resizers()[0]).toHaveAttribute('aria-valuemin', '40');
+      expect(resizers()[1]).toHaveAttribute('aria-valuemin', '40');
+      // Where End goes, not ARIA's implicit 100.
+      expect(resizers()[0]).toHaveAttribute('aria-valuemax', '1000');
+
+      fireEvent.keyDown(resizers()[0], { key: 'Home' });
+      await waitFor(() => expect(colWidths()[0]).toBe(40));
+      expect(resizers()[0]).toHaveAttribute('aria-valuemin', '40');
+    });
+
+    it('keeps a width dragged past 1000 within the maximum it reads out', () => {
+      renderWithRoot(
+        <ItemTable
+          isResizable
+          data={ROWS}
+          columns={columns}
+          defaultColumnWidths={{ name: 1200 }}
+        />,
+      );
+
+      expect(resizers()[0]).toHaveAttribute('aria-valuenow', '1200');
+      expect(resizers()[0]).toHaveAttribute('aria-valuemax', '1200');
+    });
+
+    it('keeps a declared width under 40 as its floor, never widening it', async () => {
+      renderWithRoot(
+        <ItemTable
+          isResizable
+          data={ROWS}
+          columns={[{ key: 'flag', title: 'F', width: 32 }, ...columns]}
+        />,
+      );
+
+      expect(resizers()[0]).toHaveAttribute('aria-valuenow', '32');
+      expect(resizers()[0]).toHaveAttribute('aria-valuemin', '32');
+
+      pressArrow(resizers()[0], 'ArrowLeft');
+      fireEvent.keyDown(resizers()[0], { key: 'Home' });
+      expect(colWidths()[0]).toBe(32);
+
+      pressArrow(resizers()[0], 'ArrowRight');
+      await waitFor(() => expect(colWidths()[0]).toBe(40));
+    });
+  });
+
   it('jumps to the bounds with Home and End', async () => {
     renderWithRoot(<ItemTable isResizable data={ROWS} columns={COLUMNS} />);
 

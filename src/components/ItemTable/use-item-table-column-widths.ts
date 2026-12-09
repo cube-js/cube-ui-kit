@@ -15,7 +15,7 @@ const EMPTY_WIDTHS: Record<string, number> = {};
 
 export interface UseItemTableColumnWidthsOptions<T>
   extends
-    Omit<UseTableColumnsOptions<T>, 'columnWidths'>,
+    Omit<UseTableColumnsOptions<T>, 'columnWidths' | 'contentWidths'>,
     Pick<
       CubeItemTableProps<T>,
       'columnWidths' | 'defaultColumnWidths' | 'onColumnResize'
@@ -70,11 +70,14 @@ export function useItemTableColumnWidths<T>({
 
   const baseColumnWidths = columnWidthsProp ?? ownColumnWidths;
   const columnWidths = draftColumnWidths ?? baseColumnWidths;
+  // What `TableView` measured for the `width: 'content'` columns.
+  const [contentWidths, setContentWidths] = useState<Record<string, number>>();
 
   const layout = useTableColumns<T>({
     columns,
     containerWidth,
     columnWidths,
+    contentWidths,
     leadingColumns,
     trailingColumns,
   });
@@ -109,5 +112,10 @@ export function useItemTableColumnWidths<T>({
     setDraftColumnWidths(null);
   });
 
-  return { layout, handleColumnResize, handleColumnResizeEnd };
+  return {
+    layout,
+    handleColumnResize,
+    handleColumnResizeEnd,
+    handleContentWidthsChange: setContentWidths,
+  };
 }

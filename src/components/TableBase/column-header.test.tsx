@@ -13,12 +13,14 @@ const COLUMN: CubeResolvedColumn = {
   ariaColIndex: 1,
   width: 160,
   minWidth: 40,
+  resizeMinWidth: 40,
   maxWidth: null,
   flex: null,
   align: 'start',
   pinOffset: null,
   isPinEdge: false,
   isStructural: false,
+  isContentWidth: false,
 };
 const UNSORTED: ColumnSortState = {
   isSortable: true,

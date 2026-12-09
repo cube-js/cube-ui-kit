@@ -122,6 +122,8 @@ function retainColumn<T>(
     column.isStructural ||
     column.isRowHeader ||
     column.key === treeColumnKey ||
+    // Measured from its rendered cells, so they must all be mounted.
+    column.isContentWidth ||
     column.autoHeight ||
     column.render != null ||
     column.cellStyles != null

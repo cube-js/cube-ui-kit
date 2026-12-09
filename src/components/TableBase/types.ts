@@ -285,11 +285,27 @@ export interface CubeTableColumn<T = any> {
   isRowHeader?: boolean;
 
   /* sizing */
-  /** Fixed width in px. Mutually exclusive with `flex`. */
-  width?: number;
+  /**
+   * Fixed width in px, or `'content'`: as wide as the header and the widest
+   * rendered cell, within `minWidth` and `maxWidth`. A content column is
+   * measured when the table's data, its pinned rows or its definition change
+   * (keep the columns and the pinned rows stable), from the rows rendered
+   * then — every row with `isVirtualized={false}`.
+   * Scrolling, expanding rows, client-side paging, sorting and search, and
+   * rows appended to the end of the data (infinite loading, a load-more) keep
+   * the width, and cut a longer value that comes into view later; any other
+   * change to the data, such as a new server page, sort or search, is
+   * measured again. Mutually exclusive with `flex`.
+   */
+  width?: number | 'content';
   /** Weight for the leftover space. @default 1 when `width` is unset */
   flex?: number;
-  /** @default 150 */
+  /**
+   * Auto layout never shrinks the column below this. A drag, the arrow keys,
+   * Home or a fit (double-click or Enter on the handle) go down to a declared
+   * `minWidth`, else 40px, or a declared px `width` under that.
+   * @default 150
+   */
   minWidth?: number;
   maxWidth?: number;
   /** Inherits the table's `isResizable`. */
@@ -390,7 +406,14 @@ export interface CubeResolvedColumn<T = any>
   ariaColIndex: number;
   /** Resolved pixel width, or `null` while the container is unmeasured. */
   width: number | null;
+  /** The auto-layout floor: the declared `minWidth`, `width`, or 150. */
   minWidth: number;
+  /**
+   * Where every resize gesture stops, the fit included: the declared
+   * `minWidth`, else 40px, or a declared px `width` under that. Never derived
+   * from the current width.
+   */
+  resizeMinWidth: number;
   maxWidth: number | null;
   flex: number | null;
   align: CubeTableAlign;
@@ -398,6 +421,8 @@ export interface CubeResolvedColumn<T = any>
   pinOffset: number | null;
   /** `true` for the last pinned-start / first pinned-end column. */
   isPinEdge: boolean;
+  /** `width: 'content'`: measured from its cells, and never windowed. */
+  isContentWidth: boolean;
   /** Structural columns (selection, drag handle, row menu) never enter sorting,
    *  search, copy, or the value pipeline. */
   isStructural: boolean;

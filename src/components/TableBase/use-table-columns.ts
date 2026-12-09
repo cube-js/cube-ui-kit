@@ -6,8 +6,23 @@ import type {
   CubeTableColumnLayout,
 } from './types';
 
-/** @default when a column declares neither `width` nor `minWidth`. */
+/**
+ * How narrow auto layout makes a column that declares neither `width` nor
+ * `minWidth`, when the table overflows.
+ */
 export const DEFAULT_MIN_WIDTH = 150;
+
+/**
+ * Where a drag, the arrow keys, Home and a fit stop unless the column declares
+ * `minWidth`, or a narrower px `width`: the header's two 16px paddings and its
+ * 8px handle.
+ */
+const RESIZE_MIN_WIDTH = 40;
+
+/** `true` for a column that is as wide as its content. */
+function isContentWidthColumn<T>(column: CubeTableColumn<T>): boolean {
+  return column.width === 'content';
+}
 
 /**
  * Every column's current width, so a resize can change exactly one of them.
@@ -23,7 +38,9 @@ export const DEFAULT_MIN_WIDTH = 150;
  * along, which is what being after it means, and the table grows or shrinks
  * rather than the neighbours absorbing the difference.
  *
- * Structural columns are skipped — they are sized by the table, not the user.
+ * Structural columns are skipped — they are sized by the table, not the user —
+ * and so are content columns, which would otherwise stop following their
+ * content the moment a neighbour was dragged.
  */
 export function freezeColumnWidths<T>(
   layout: CubeTableColumnLayout<T> | null,
@@ -31,7 +48,11 @@ export function freezeColumnWidths<T>(
 ): Record<string, number> {
   return (layout?.columns ?? []).reduce<Record<string, number>>(
     (widths, column) => {
-      if (!column.isStructural && column.width != null) {
+      if (
+        !column.isStructural &&
+        !column.isContentWidth &&
+        column.width != null
+      ) {
         widths[column.key] = Math.round(column.width);
       }
 
@@ -112,6 +133,11 @@ export interface UseTableColumnsOptions<T> {
   containerWidth: number | null;
   /** User-resized widths, keyed by column key. Wins over `column.width`. */
   columnWidths?: Record<string, number>;
+  /**
+   * Measured widths of `width: 'content'` columns, keyed by column key. A
+   * content column without one shares the leftover like a flex column.
+   */
+  contentWidths?: Record<string, number>;
   /** Extra leading columns owned by the table (selection, drag handle). */
   leadingColumns?: CubeTableColumn<T>[];
   /** Extra trailing columns owned by the table (row menu). */
@@ -124,6 +150,7 @@ interface ColumnSpec<T> {
   isStructural: boolean;
   fixed: number | null;
   minWidth: number;
+  resizeMinWidth: number;
   maxWidth: number | null;
   flex: number | null;
 }
@@ -147,18 +174,34 @@ function toColumnSpec<T>(
   column: CubeTableColumn<T>,
   isStructural: boolean,
   columnWidths: Record<string, number> | undefined,
+  contentWidths: Record<string, number> | undefined,
 ): ColumnSpec<T> {
-  const explicit = columnWidths?.[column.key] ?? column.width;
+  const declared = typeof column.width === 'number' ? column.width : null;
+  const measured = isContentWidthColumn(column)
+    ? contentWidths?.[column.key]
+    : undefined;
+  // Two floors, neither derived from a current width, which made them ratchet.
+  // Auto layout keeps a column without an explicit width at `minWidth`, so an
+  // unmeasured content column does not collapse; a gesture, and a measured
+  // content column, whose width is explicit, go down to `resizeMinWidth`. A
+  // declared px width under 40 is its own floor, so no gesture widens it.
   const minWidth =
-    column.minWidth ??
-    (explicit != null ? explicit : isStructural ? 0 : DEFAULT_MIN_WIDTH);
+    column.minWidth ?? declared ?? (isStructural ? 0 : DEFAULT_MIN_WIDTH);
+  const resizeMinWidth =
+    column.minWidth ?? Math.min(RESIZE_MIN_WIDTH, declared ?? RESIZE_MIN_WIDTH);
+  const maxWidth = column.maxWidth ?? null;
+  const explicit =
+    columnWidths?.[column.key] ??
+    declared ??
+    (measured != null ? clamp(measured, resizeMinWidth, maxWidth) : null);
 
   return {
     column,
     isStructural,
-    fixed: explicit ?? null,
+    fixed: explicit,
     minWidth,
-    maxWidth: column.maxWidth ?? null,
+    resizeMinWidth,
+    maxWidth,
     flex: explicit != null ? null : (column.flex ?? 1),
   };
 }
@@ -291,6 +334,7 @@ function resolveColumnLayout<T>({
   columns,
   containerWidth,
   columnWidths,
+  contentWidths,
   leadingColumns,
   trailingColumns,
 }: UseTableColumnsOptions<T>): CubeTableColumnLayout<T> {
@@ -299,7 +343,12 @@ function resolveColumnLayout<T>({
   const structuralKeys = new Set([...leading, ...trailing].map((c) => c.key));
   const specs = orderColumns([...leading, ...columns, ...trailing]).map(
     (column) =>
-      toColumnSpec(column, structuralKeys.has(column.key), columnWidths),
+      toColumnSpec(
+        column,
+        structuralKeys.has(column.key),
+        columnWidths,
+        contentWidths,
+      ),
   );
   const { resolved, isOverflowing } = resolveWidths(specs, containerWidth);
 
@@ -309,12 +358,14 @@ function resolveColumnLayout<T>({
     ariaColIndex: index + 1,
     width: resolved.get(spec.column.key) ?? null,
     minWidth: spec.minWidth,
+    resizeMinWidth: spec.resizeMinWidth,
     maxWidth: spec.maxWidth,
     flex: spec.flex,
     align: spec.column.align ?? 'start',
     pinOffset: null,
     isPinEdge: false,
     isStructural: spec.isStructural,
+    isContentWidth: isContentWidthColumn(spec.column),
   }));
 
   const { pinnedStartWidth, pinnedEndWidth } = applyPinOffsets(out);
@@ -347,6 +398,7 @@ export function useTableColumns<T>({
   columns,
   containerWidth,
   columnWidths,
+  contentWidths,
   leadingColumns,
   trailingColumns,
 }: UseTableColumnsOptions<T>): CubeTableColumnLayout<T> {
@@ -356,9 +408,17 @@ export function useTableColumns<T>({
         columns,
         containerWidth,
         columnWidths,
+        contentWidths,
         leadingColumns,
         trailingColumns,
       }),
-    [columns, containerWidth, columnWidths, leadingColumns, trailingColumns],
+    [
+      columns,
+      containerWidth,
+      columnWidths,
+      contentWidths,
+      leadingColumns,
+      trailingColumns,
+    ],
   );
 }

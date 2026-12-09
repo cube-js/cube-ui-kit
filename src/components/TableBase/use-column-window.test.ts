@@ -17,12 +17,14 @@ const columns = (): CubeResolvedColumn[] =>
     ariaColIndex: index + 1,
     width: 150,
     minWidth: 150,
+    resizeMinWidth: 40,
     maxWidth: null,
     flex: null,
     align: 'start',
     pinOffset: null,
     isPinEdge: false,
     isStructural: false,
+    isContentWidth: false,
   }));
 function layout(cols = columns()): CubeTableColumnLayout {
   return {
@@ -155,13 +157,24 @@ describe('column window model', () => {
     cols[30].autoHeight = true;
     cols[50].isRowHeader = true;
     cols[60].cellStyles = { color: '#purple' };
+    cols[80].isContentWidth = true;
     const segments = getColumnWindowSegments(
       cols,
       { first: 38, last: 45 },
       'c70',
     );
     const keys = segments.flatMap((s) => (s.column ? [s.column.key] : []));
-    for (const key of ['c0', 'c10', 'c20', 'c30', 'c50', 'c60', 'c70', 'c99'])
+    for (const key of [
+      'c0',
+      'c10',
+      'c20',
+      'c30',
+      'c50',
+      'c60',
+      'c70',
+      'c80',
+      'c99',
+    ])
       expect(keys).toContain(key);
     expect(segments.reduce((sum, s) => sum + (s.column ? 1 : s.span), 0)).toBe(
       100,
