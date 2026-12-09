@@ -1,3 +1,4 @@
+import { ReactNode } from 'react';
 import { userEvent } from 'vitest/browser';
 
 import { renderWithRoot, screen, waitFor, within } from '../../test';
@@ -30,19 +31,27 @@ function ContextMenuRow() {
 }
 
 /**
- * Focus leaving an open popover menu closes it, as React Aria's popover and
- * UI Kit's other popovers close (CUB-10516). Real key input: React Aria's
- * `FocusScope` moves focus on Tab from a document listener, and the browser
- * does the rest.
+ * Tab and Shift+Tab out of an open popover menu close it, as they close React
+ * Aria's popover and UI Kit's other popovers (CUB-10516). Real key input:
+ * React Aria's `FocusScope` moves focus on Tab from a document listener, and
+ * the browser does the rest.
  */
-describe('MenuTrigger: focus leaving the menu', () => {
-  function renderMenu() {
+describe('MenuTrigger: Tab out of the menu', () => {
+  function renderMenu({
+    hasAfter = true,
+    shouldRestoreFocus,
+    footer,
+  }: {
+    hasAfter?: boolean;
+    shouldRestoreFocus?: boolean;
+    footer?: ReactNode;
+  } = {}) {
     renderWithRoot(
       <>
         <Button>Before</Button>
-        <MenuTrigger>
+        <MenuTrigger shouldRestoreFocus={shouldRestoreFocus}>
           <Button>Open</Button>
-          <Menu onAction={() => {}}>
+          <Menu footer={footer} onAction={() => {}}>
             <Menu.Item key="copy">Copy</Menu.Item>
             <Menu.SubMenuTrigger key="share-menu">
               <Menu.Item key="share">Share</Menu.Item>
@@ -53,7 +62,7 @@ describe('MenuTrigger: focus leaving the menu', () => {
             </Menu.SubMenuTrigger>
           </Menu>
         </MenuTrigger>
-        <Button>After</Button>
+        {hasAfter ? <Button>After</Button> : null}
       </>,
     );
   }
@@ -122,6 +131,46 @@ describe('MenuTrigger: focus leaving the menu', () => {
   it('closes with its submenu on Tab from the submenu', async () => {
     renderMenu();
     await openSubmenuWithKeyboard();
+
+    await userEvent.keyboard('{Tab}');
+
+    await expectClosed();
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+  });
+
+  it('closes on Tab when its trigger is the last tabbable element', async () => {
+    renderMenu({ hasAfter: false });
+    await openWithKeyboard();
+
+    await userEvent.keyboard('{Tab}');
+
+    await expectClosed();
+    // Nothing follows the trigger: focus returns to it rather than to `<body>`.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Open' })).toHaveFocus(),
+    );
+  });
+
+  it('closes on Tab without focus restore', async () => {
+    renderMenu({ shouldRestoreFocus: false });
+    await openWithKeyboard();
+
+    await userEvent.keyboard('{Tab}');
+
+    await expectClosed();
+  });
+
+  it('stays open while Tab moves to a control in its footer', async () => {
+    renderMenu({ footer: <Button>Manage</Button> });
+    await openWithKeyboard();
+
+    await userEvent.keyboard('{Tab}');
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Manage' })).toHaveFocus(),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByRole('menu', { name: 'Open' })).toBeVisible();
 
     await userEvent.keyboard('{Tab}');
 

@@ -1,12 +1,8 @@
-import {
-  getInteractionModality,
-  PressResponder,
-} from '@react-aria/interactions';
+import { PressResponder } from '@react-aria/interactions';
 import { useObjectRef } from '@react-aria/utils';
 import { useIsMobileDevice } from '@react-spectrum/utils';
 import { tasty } from '@tenphi/tasty';
 import {
-  FocusEvent,
   forwardRef,
   Fragment,
   MutableRefObject,
@@ -219,55 +215,52 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
     hasFocusMovedOutsideMenu,
   ]);
 
-  // Focus that leaves an open popover menu closes it, as React Aria's popover
-  // closes: Tab and Shift+Tab, which the `FocusScope` below sends past the
-  // trigger from the menu or from one of its sub-menus, or a screen reader
-  // moving focus out. An element of the menu that loses focus records where
-  // focus goes, and the menu's own tree taking that focus clears it: a
-  // sub-menu is portalled, but React bubbles its focus events through the
-  // menu, so it counts as inside, and so does a control in the menu's header
-  // or footer. Focus lost to nothing (another window) leaves the menu open.
-  const focusLeavingToRef = useRef<EventTarget | null>(null);
+  // Tab and Shift+Tab out of an open popover menu close it, as they close
+  // React Aria's popover. The `FocusScope` below sends Tab from the menu, or
+  // from one of its sub-menus, past the trigger; without `restoreFocus` the
+  // browser moves focus on. Once the key has moved focus, focus that is no
+  // longer inside closes the menu. Inside is the menu's own tree: a sub-menu
+  // is portalled, but React bubbles its focus events through the menu, so it
+  // counts, and so does a control in the menu's header or footer. A press
+  // outside stays `shouldCloseOnInteractOutside`'s to judge.
+  const isFocusInsideRef = useRef(false);
 
-  const onFocusAreaBlur = (e: FocusEvent) => {
-    focusLeavingToRef.current = e.relatedTarget;
+  const onFocusAreaFocus = () => {
+    isFocusInsideRef.current = true;
   };
 
-  const onFocusAreaFocus = (e: FocusEvent) => {
-    if (e.target === focusLeavingToRef.current) {
-      focusLeavingToRef.current = null;
-    }
+  const onFocusAreaBlur = () => {
+    isFocusInsideRef.current = false;
   };
 
-  // The document hears `focusin` after React has dispatched it to the menu.
-  const onDocumentFocusIn = useEffectEvent((e: globalThis.FocusEvent) => {
-    const leavingTo = focusLeavingToRef.current;
-
-    focusLeavingToRef.current = null;
-
-    // A press outside is `shouldCloseOnInteractOutside`'s to judge: it keeps
-    // the menu open for its own trigger or target and its actions run.
-    if (
-      !leavingTo ||
-      e.target !== leavingTo ||
-      getInteractionModality() === 'pointer'
-    ) {
-      return;
-    }
-
-    state.close();
+  const onTabbed = useEffectEvent(() => {
+    if (!isFocusInsideRef.current) state.close();
   });
 
   useEffect(() => {
     if (!state.isOpen || isTray) return;
 
-    const ownerDocument = menuTriggerRef.current?.ownerDocument ?? document;
-    const onFocusIn = (e: globalThis.FocusEvent) => onDocumentFocusIn(e);
+    const view = menuTriggerRef.current?.ownerDocument.defaultView ?? window;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
 
-    focusLeavingToRef.current = null;
-    ownerDocument.addEventListener('focusin', onFocusIn);
+    // On the window's capture phase, ahead of the `FocusScope`: it handles
+    // the key on the document, moves focus there and stops the event.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.isComposing || !isFocusInsideRef.current) return;
 
-    return () => ownerDocument.removeEventListener('focusin', onFocusIn);
+      clearTimeout(timeout);
+      timeout = setTimeout(() => onTabbed(), 0);
+    };
+
+    view.addEventListener('keydown', onKeyDown, true);
+
+    return () => {
+      view.removeEventListener('keydown', onKeyDown, true);
+      clearTimeout(timeout);
+      // A focused item removed with the menu fires no `blur`.
+      isFocusInsideRef.current = false;
+    };
   }, [state.isOpen, isTray, menuTriggerRef]);
 
   const menuContext = {
