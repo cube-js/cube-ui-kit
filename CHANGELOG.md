@@ -1,5 +1,15 @@
 # @cube-dev/ui-kit
 
+## 0.232.0
+
+### Minor Changes
+
+- [#1799](https://github.com/cube-js/cube-ui-kit/pull/1799) [`4a8ba546a`](https://github.com/cube-js/cube-ui-kit/commit/4a8ba546a20af5e3aac25d6cfe7c7ed4a4f60f08) Thanks [@tenphi](https://github.com/tenphi)! - DataTable: keyboard cell navigation and the keyboard cell menu now work in tree tables. With cell selection on, or a `cellMenu`, the tab stop starts on the first row and moves between rows and their cells: on a row, `→` expands it or, on an expanded row or a leaf, moves into its first cell, `←` collapses it or moves to its parent, and the arrows, `Home` / `End` and `Page Up` / `Page Down` move between rows, unmounted ones in a virtualized tree included; on a cell the keys work as in a flat table, `←` from the first cell returns to its row, and `Shift`+`F10` or the Menu key opens the cell menu. Rows keep their level, position and expanded state for screen readers. In flat and tree tables alike, keyboard focus now stops on a group row (`isFullWidthRow`), whose one cell a screen reader reads as its label, and leaving it returns to the column you came from; ranges, `Shift` moves, copy, `aria-selected` and the cell menu still leave group rows out, and `Page Up` / `Page Down` count them. Tree tables without cell selection or a cell menu keep their row keys. In DataTable and ItemTable trees alike, a row the keyboard moves focus to now stays clear of the sticky header, and in a right-to-left layout `←` and `→` on a row follow the reading direction, each doing what the other does left to right.
+
+### Patch Changes
+
+- [#1800](https://github.com/cube-js/cube-ui-kit/pull/1800) [`d88b55e8a`](https://github.com/cube-js/cube-ui-kit/commit/d88b55e8a359d731749974950f66c19b12d67ba3) Thanks [@tenphi](https://github.com/tenphi)! - A menu that takes its height cap from its popover or tray with `max-height: inherit` is capped again, as before 0.231.0: a tall menu in a tray, or a popover menu styled `height="initial max-content inherit"`, scrolls inside its overlay instead of running off the screen. The element 0.231.0 added between the overlay and the menu to close the menu on Tab now passes the overlay's `max-height` on.
+
 ## 0.231.0
 
 ### Minor Changes
