@@ -2670,6 +2670,11 @@ describe('<ComboBox />', () => {
 
       await userEvent.click(view.getByRole('button', { name: 'Open' }));
       await waitFor(() => expect(view.getByRole('dialog')).toBeVisible());
+      await waitFor(() =>
+        expect(
+          view.getByRole('dialog').closest('[data-qa="Modal"]'),
+        ).toHaveAttribute('data-entered'),
+      );
 
       const combobox = view.getByRole('combobox');
 
@@ -2678,8 +2683,7 @@ describe('<ComboBox />', () => {
       return { ...view, combobox };
     }
 
-    // A closed modal stays mounted for its exit, so read its `data-entered`,
-    // once a close has had time to land.
+    // A closed modal stays mounted for its exit, so read its `data-entered`.
     async function expectModalOpen(getByRole: (role: string) => HTMLElement) {
       await act(() => wait(50));
       expect(getByRole('dialog').closest('[data-qa="Modal"]')).toHaveAttribute(

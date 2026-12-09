@@ -1239,13 +1239,14 @@ describe('<Tree />', () => {
       });
       await waitFor(() => expect(getByRole('menu')).toBeInTheDocument());
 
-      // A menu open when its row becomes disabled stays until dismissed. A
-      // closed menu stays mounted for its exit, so read its popover.
-      const popover = getByRole('menu').closest('[data-qa="Popover"]');
-      await waitFor(() => expect(popover).toHaveAttribute('data-entered'));
+      // A menu open when its row becomes disabled stays until dismissed. The
+      // hook's own close unmounts the menu, and a menu's close keeps it
+      // mounted for its exit, so query it again and read its popover.
+      const popover = () => getByRole('menu').closest('[data-qa="Popover"]');
+      await waitFor(() => expect(popover()).toHaveAttribute('data-entered'));
       rerender(tree(true));
       await act(() => wait(50));
-      expect(popover).toHaveAttribute('data-entered');
+      expect(popover()).toHaveAttribute('data-entered');
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(queryByRole('menu')).toBeNull());
 

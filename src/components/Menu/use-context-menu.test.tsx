@@ -1254,12 +1254,15 @@ describe('useContextMenu with several targets', () => {
     renderWithRoot(<Inbox onPress={() => {}} />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    const popover = screen.getByRole('menu').closest('[data-qa="Popover"]');
+    const popover = () =>
+      screen.getByRole('menu').closest('[data-qa="Popover"]');
+    await waitFor(() => expect(popover()).toHaveAttribute('data-entered'));
     await userEvent.click(screen.getByTestId('Text1'));
 
-    // A closed menu stays mounted for its exit, so read its popover.
+    // The hook's own close unmounts the menu, and a menu's close keeps it
+    // mounted for its exit, so query it again and read its popover.
     await act(() => wait(50));
-    expect(popover).toHaveAttribute('data-entered');
+    expect(popover()).toHaveAttribute('data-entered');
   });
 
   it('treats a target nested in its own target as another target', async () => {
@@ -1417,7 +1420,7 @@ describe('useContextMenu with closeOnTargetPress', () => {
    * a closing menu stays in the DOM for its exit.
    */
   async function expectOpen() {
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await act(() => wait(50));
 
     expect(screen.getByTestId('Toggle')).toHaveAttribute(
       'aria-expanded',
@@ -1576,9 +1579,7 @@ describe('useContextMenu with closeOnTargetPress', () => {
     renderWithRoot(<Grid />);
     await openByRightClick(screen.getByTestId('Text1'));
 
-    act(() => {
-      fireEvent.click(screen.getByTestId('Row2'));
-    });
+    fireEvent.click(screen.getByTestId('Row2'));
 
     await expectOpen();
   });
@@ -1765,7 +1766,7 @@ describe('useContextMenu: a menu per item, menu keys and the browser’s menu', 
     // Held while the echo arrives: the guard's time limit starts at the release.
     await userEvent.keyboard('{Shift>}{F10>}');
     // The hook decides after the page's handlers: give it that turn.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    await act(() => wait(20));
 
     // The component opened a menu of its own: the browser's `contextmenu` for
     // the key opens neither the target's menu nor the browser's over it.
@@ -1777,7 +1778,7 @@ describe('useContextMenu: a menu per item, menu keys and the browser’s menu', 
       });
     });
     await userEvent.keyboard('{/F10}{/Shift}');
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await act(() => wait(50));
 
     expect(isBrowserMenu).toBe(false);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();

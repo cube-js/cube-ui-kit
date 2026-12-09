@@ -112,6 +112,9 @@ describe('useAnchoredMenu', () => {
       expect(moreItem).toHaveAttribute('data-has-submenu', 'true');
     });
 
+    const parent = () => getByText('Edit').closest('[data-qa="Popover"]');
+    await waitFor(() => expect(parent()).toHaveAttribute('data-entered'));
+
     // Hover the submenu trigger to open the nested submenu.
     await userEvent.hover(getByText('More'));
 
@@ -124,10 +127,9 @@ describe('useAnchoredMenu', () => {
 
     // The parent menu must still be open — the nested submenu opening must not
     // have triggered `usePopoverSync`'s peer-close. A closed menu stays mounted
-    // for its exit, so read its popover once a close has had time to land.
-    const parent = getByText('Edit').closest('[data-qa="Popover"]');
+    // for its exit, so read its popover.
     await act(() => wait(50));
-    expect(parent).toHaveAttribute('data-entered');
+    expect(parent()).toHaveAttribute('data-entered');
     expect(getByText('Nested 2')).toBeInTheDocument();
   });
   /**
