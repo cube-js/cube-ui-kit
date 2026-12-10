@@ -99,6 +99,9 @@ it('slides up out of the bottom edge as it opens', async () => {
   // One full height below its place, then flush with the bottom edge.
   expect(start.top - rest.top).toBeCloseTo(rest.height, 0);
   expect(rest.bottom).toBeCloseTo(window.innerHeight, 0);
+  // No translate at all in place: even a zero one would make the tray the
+  // containing block of its fixed descendants.
+  expect(getComputedStyle(tray).translate).toBe('none');
 
   // Focus moved in while the tray was below the edge, and scrolled nothing.
   const input = screen.getByRole('textbox', { name: 'Name' });
@@ -135,8 +138,7 @@ it('slides back down as it closes', async () => {
 
 it('moves a popover opened while it rises to where its trigger ends', async () => {
   const opening = nextSlide();
-
-  await openTray(
+  const tray = await openTray(
     <DialogTrigger type="popover" placement="top">
       <Button>Inner</Button>
       <Dialog aria-label="Inner">Inner popover</Dialog>
@@ -156,7 +158,6 @@ it('moves a popover opened while it rises to where its trigger ends', async () =
   await frames(4);
 
   const risen = new Promise<void>((resolve) => {
-    const tray = slide.effect!.target!;
     const onEnd = (event: Event) => {
       if ((event as TransitionEvent).propertyName !== 'translate') return;
 

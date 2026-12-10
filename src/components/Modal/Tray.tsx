@@ -51,9 +51,12 @@ const TrayElement = tasty({
       'translate $overlay-transition cubic-bezier(0, 0, .2, 1), opacity $overlay-transition cubic-bezier(0, 0, .2, 1), visibility 0ms linear',
     // Attached to the bottom edge, a tray comes out of that edge: closed, it
     // sits one full height below its place. Reduced motion keeps the fade.
+    // `none` in place, not a zero translate: any translate makes the tray the
+    // containing block of its fixed descendants, which would then position
+    // against it and be clipped. `none` still animates to and from `0 100%`.
     translate: {
       '': '0 100%',
-      'open | @reduced-motion': '0 0',
+      'open | @reduced-motion': 'none',
     },
     opacity: {
       '': 0,

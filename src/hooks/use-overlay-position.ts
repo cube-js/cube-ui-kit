@@ -46,7 +46,8 @@ const MOVING_PROPERTY = /^(transform|translate|scale|rotate)$/;
  * which is all React Aria listens for. An overlay opened from it meanwhile kept
  * the place its trigger had then, off screen for a tray that had not risen
  * yet. It is re-placed when a moving transition ends on a box around the
- * trigger.
+ * trigger, anchored to the trigger as it is then: a trigger that scaled with
+ * the surface also changed width.
  *
  * It also writes React Aria's `triggerAnchorPoint`, where the trigger meets
  * the overlay in the overlay's own coordinates, into the overlay's style as
@@ -127,17 +128,18 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
     if (!isOpen) return;
 
     const onTransitionEnd = (event: TransitionEvent) => {
+      if (!MOVING_PROPERTY.test(event.propertyName)) return;
+
       const trigger = targetRef.current;
       const box = event.target;
 
-      if (
-        trigger &&
-        box instanceof Node &&
-        box.contains(trigger) &&
-        MOVING_PROPERTY.test(event.propertyName)
-      ) {
-        updatePosition();
-      }
+      if (!trigger || !(box instanceof Node) || !box.contains(trigger)) return;
+
+      // The trigger moved with the surface, and changed width if it scaled:
+      // anchor to it as it is now, not to its place while it moved.
+      if (box !== trigger) anchorRef.current = null;
+
+      updatePosition();
     };
 
     document.addEventListener('transitionend', onTransitionEnd, true);
