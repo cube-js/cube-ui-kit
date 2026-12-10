@@ -28,15 +28,6 @@ base.test.setupFiles = [base.test.setupFiles ?? []]
   .flat()
   .filter((file) => !file.endsWith('console-guard.ts'));
 
-// Uncompiled, as the jsdom tier is. The suite runs the release compiler
-// transform, which would cost every probe a Babel pass over the library and
-// fail it on a compiler-baseline diagnostic mid-edit; a probe asks what
-// renders, and `pnpm test:browser` covers compiled behaviour.
-base.plugins = base.plugins?.filter(
-  (plugin) =>
-    !(plugin && 'name' in plugin && plugin.name === 'uikit-react-compiler'),
-);
-
 export default defineConfig(
   mergeConfig(base, {
     // The harness runs inside Chromium, so `process.env.PROBE_INPUT` — how the
