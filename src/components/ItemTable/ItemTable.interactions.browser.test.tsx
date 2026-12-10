@@ -982,11 +982,18 @@ describe('ItemTable auto-hidden row actions', () => {
     await click(within(row('r1')).getByRole('button', { name: 'Row actions' }));
     await screen.findByRole('menuitem', { name: 'Open Record 1' });
 
-    // The menu holds focus, and the pointer leaves the row.
+    // The menu holds focus, and the pointer leaves the row. Without the open
+    // menu's rule the trigger would only start its fade here, so let any fade
+    // end before reading it.
     await restPointer();
+    await Promise.allSettled(
+      rowActions('r1')
+        .getAnimations()
+        .map((animation) => animation.finished),
+    );
 
-    await vi.waitFor(() => expect(opacityOf('r0')).toBe('0'));
     expect(opacityOf('r1')).toBe('1');
+    expect(opacityOf('r0')).toBe('0');
   });
 
   it('shows every trigger at rest by default', async () => {

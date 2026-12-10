@@ -1125,8 +1125,11 @@ export const RowInteraction: Story = {
 
 /**
  * `autoHideRowActions` hides each row's `⋮` until the row is hovered or holds
- * focus, or its menu is open. A touch screen always shows it. The snapshot
- * hovers the second row, so only its trigger shows.
+ * focus, or the menu it opened is open. A touch screen always shows it. The
+ * snapshot moves focus to the second row from the keyboard, so only its
+ * trigger shows. It doesn't hover one: a play function's synthetic pointer
+ * events never set CSS `:hover`, so the browser spec covers hover with a real
+ * pointer.
  */
 export const AutoHideRowActions: Story = {
   args: {
@@ -1143,15 +1146,22 @@ export const AutoHideRowActions: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const table = await canvas.findByRole('grid');
-    const row = table.querySelector<HTMLTableRowElement>(
-      'tbody tr[data-element="Row"][data-row-index="1"]',
-    )!;
-    const actions = row.querySelector('[data-element="RowActions"]')!;
+    const row = (index: number) =>
+      table.querySelector<HTMLTableRowElement>(
+        `tbody tr[data-element="Row"][data-row-index="${index}"]`,
+      )!;
+    const opacity = (index: number) =>
+      getComputedStyle(row(index).querySelector('[data-element="RowActions"]')!)
+        .opacity;
 
-    await userEvent.unhover(table);
-    await userEvent.hover(row.cells[0]);
-    await waitFor(() => expect(getComputedStyle(actions).opacity).toBe('1'));
+    row(0).focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await waitFor(() => expect(row(1)).toHaveFocus());
     await waitForTransitions(table);
+    await waitFor(() => {
+      expect(opacity(1)).toBe('1');
+      expect(opacity(0)).toBe('0');
+    });
   },
 };
 
