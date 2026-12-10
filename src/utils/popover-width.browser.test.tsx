@@ -124,6 +124,10 @@ describe.each([
       ).toBe(false);
       expect(isCut(labelOf('America/Argentina/Rio_Gallegos_0'))).toBe(false);
     });
+    // Past the opening: until then the rect sits inside the popover's box.
+    await waitFor(() =>
+      expect(rect(popover).width).toBeCloseTo(layoutWidth(popover), 0),
+    );
     expect(rect(popover).left).toBeGreaterThanOrEqual(0);
     expect(rect(popover).right).toBeLessThanOrEqual(window.innerWidth);
   });
