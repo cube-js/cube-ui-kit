@@ -140,7 +140,7 @@ export interface UseTableColumnsOptions<T> {
   contentWidths?: Record<string, number>;
   /** Extra leading columns owned by the table (selection, drag handle). */
   leadingColumns?: CubeTableColumn<T>[];
-  /** Extra trailing columns owned by the table (row menu). */
+  /** Extra trailing columns owned by the table (row actions), pinned to the end. */
   trailingColumns?: CubeTableColumn<T>[];
 }
 
@@ -338,17 +338,18 @@ function resolveColumnLayout<T>({
   leadingColumns,
   trailingColumns,
 }: UseTableColumnsOptions<T>): CubeTableColumnLayout<T> {
-  // A structural column joins the pinned block on its side, if there is one,
-  // at its outer end: row numbers and the checkbox stay with a start-pinned
-  // column, the row menu with an end-pinned one.
+  // A leading structural column joins the start-pinned block, if there is one,
+  // at its outer end: row numbers and the checkbox stay with a pinned column.
+  // A trailing one, the row's actions, pins to the end on its own, so they stay
+  // in reach of a row that scrolls sideways.
   const pinsStart = columns.some((c) => !c.isHidden && c.pin === 'start');
-  const pinsEnd = columns.some((c) => !c.isHidden && c.pin === 'end');
   const leading = (leadingColumns ?? []).map((c) =>
     pinsStart ? { ...c, pin: 'start' as const } : c,
   );
-  const trailing = (trailingColumns ?? []).map((c) =>
-    pinsEnd ? { ...c, pin: 'end' as const } : c,
-  );
+  const trailing = (trailingColumns ?? []).map((c) => ({
+    ...c,
+    pin: 'end' as const,
+  }));
   const structuralKeys = new Set([...leading, ...trailing].map((c) => c.key));
   const specs = orderColumns([...leading, ...columns, ...trailing]).map(
     (column) =>

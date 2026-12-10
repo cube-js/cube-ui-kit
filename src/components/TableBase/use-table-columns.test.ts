@@ -152,22 +152,45 @@ describe('useTableColumns', () => {
         ariaColIndex: c.ariaColIndex,
       }));
 
-    it('scroll with the rest when nothing is pinned', () => {
+    it('leading ones scroll with the rest when nothing is pinned, trailing ones pin to the end', () => {
       const layout = resolve({
         columns: [{ key: 'a', width: 100 }, { key: 'b' }],
         leadingColumns,
         trailingColumns,
       });
 
-      expect(layout.columns.map((c) => c.key)).toEqual([
-        'select',
-        'a',
-        'b',
-        'menu',
+      expect(summary(layout)).toEqual([
+        {
+          key: 'select',
+          pin: undefined,
+          pinOffset: null,
+          isPinEdge: false,
+          ariaColIndex: 1,
+        },
+        {
+          key: 'a',
+          pin: undefined,
+          pinOffset: null,
+          isPinEdge: false,
+          ariaColIndex: 2,
+        },
+        {
+          key: 'b',
+          pin: undefined,
+          pinOffset: null,
+          isPinEdge: false,
+          ariaColIndex: 3,
+        },
+        {
+          key: 'menu',
+          pin: 'end',
+          pinOffset: 0,
+          isPinEdge: true,
+          ariaColIndex: 4,
+        },
       ]);
-      expect(layout.columns.every((c) => c.pin == null)).toBe(true);
       expect(layout.pinnedStartWidth).toBe(0);
-      expect(layout.pinnedEndWidth).toBe(0);
+      expect(layout.pinnedEndWidth).toBe(44);
     });
 
     it('join the pinned block on their side, at its outer end', () => {
@@ -230,7 +253,7 @@ describe('useTableColumns', () => {
       expect(layout.pinnedEndWidth).toBe(164);
     });
 
-    it('follow only the side that has a pinned column', () => {
+    it('leading ones join only a start-pinned block', () => {
       const layout = resolve({
         columns: [{ key: 'a', width: 100, pin: 'end' }, { key: 'b' }],
         leadingColumns,

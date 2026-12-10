@@ -1,6 +1,6 @@
 # Tables — `TableBase`, `ItemTable`, `DataTable`
 
-`ItemTable` (records) and `DataTable` (analytics results) are siblings over a shared internal engine, `TableBase`. `TableBase` exports no public component: adapters resolve props into `TableViewProps` and hand them to `<TableView>`, which is the only place table DOM exists.
+`ItemTable` (records) and `DataTable` (analytics results) are siblings over a shared internal engine, `TableBase`. `TableBase` exports one public component, `RowAction` (public as `ItemTable.RowAction`), which lives here because the row's `⋮` is one. Otherwise adapters resolve props into `TableViewProps` and hand them to `<TableView>`, which is the only place table DOM exists.
 
 ## Hard boundary: no Cube domain concepts
 

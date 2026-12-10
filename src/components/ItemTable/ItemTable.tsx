@@ -419,8 +419,8 @@ function ItemTable<T = any>(
   );
 
   // The row's actions column: the `⋮`, a primary action before it, or both.
-  // Pinned to the end on its own, so the actions stay in reach of a row that
-  // scrolls sideways; its edge shows only while it does (`styled.ts`).
+  // `use-table-columns.ts` pins it to the end; its edge shows only while the
+  // table scrolls sideways (`styled.ts`).
   const hasMenuColumn = resolveRowMenu != null && rowContextMenu === true;
   const hasPrimaryRowAction = primaryRowAction != null;
   const trailingColumns = useMemo(
@@ -435,7 +435,6 @@ function ItemTable<T = any>(
                   ? ROW_ACTION_SLOT_WIDTH
                   : 0),
               align: 'center' as const,
-              pin: 'end' as const,
             },
           ]
         : undefined,

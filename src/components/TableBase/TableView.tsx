@@ -1,7 +1,7 @@
 import { getInteractionModality } from '@react-aria/interactions';
 import { isMac } from '@react-aria/utils';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { mergeStyles, useGlobalStyles } from '@tenphi/tasty';
+import { useGlobalStyles } from '@tenphi/tasty';
 import clsx from 'clsx';
 import {
   Fragment,
@@ -25,6 +25,7 @@ import { usePaletteVersion } from '../../tokens/palette-config';
 import { SIZE_NAME_TO_KEY, SIZES } from '../../tokens/sizes';
 import { mergeProps } from '../../utils/merge-props';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
+import { mergeStyleLayers } from '../../utils/styles';
 import { Checkbox } from '../Checkbox/Checkbox';
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import {
@@ -139,6 +140,12 @@ function isCellControl(target: Element, row: Element) {
 }
 
 type FlatRowFocus = { key: Key; index: number };
+
+/** A `RowAction`'s tab stop: see `RowActionContext`. */
+function rowActionTabIndex(holdsTabStop: boolean, isFocusableRow: boolean) {
+  if (holdsTabStop) return 0;
+  return isFocusableRow ? -1 : undefined;
+}
 
 function flatRowTabStop(
   restingRow: FlatRowFocus | null,
@@ -1586,15 +1593,14 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             : (isOpen) => handleRowMenuOpenChange(isOpen, rowKey, rowIndex)
         }
       >
-        {/* Its tab stop comes from the row (`rowActionContext`). */}
+        {/* Its tab stop comes from the row (`rowActionContext`). A tree row
+            reaches its menu with Shift+F10 or the Menu key instead. */}
         <RowAction
           icon={<MoreIcon />}
           aria-label={t('itemTable.rowActions', 'Row actions')}
+          tabIndex={tree ? -1 : undefined}
           {...rowMenuTriggerProps}
-          styles={mergeStyles(
-            ROW_MENU_TRIGGER_STYLES,
-            rowMenuTriggerProps?.styles,
-          )}
+          styles={rowMenuTriggerStyles}
           isDisabled={
             selection?.isRowDisabled(rowKey) || rowMenuTriggerProps?.isDisabled
           }
@@ -1632,13 +1638,18 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   }
 
   /**
-   * What every `RowAction` in a body row takes from it, the `⋮` included: flat
-   * rows put their resting row's actions in the tab order, and tree rows keep
-   * React Aria's in-row arrow navigation; a disabled row disables them.
+   * What every `RowAction` in a body row takes from it, the `⋮` included. A
+   * row flat navigation stops on puts its actions in the tab order only while
+   * it holds the row tab stop, so Tab from a focused row reaches its own
+   * actions; any other row, and a tree's, leaves them in the natural tab order.
+   * A disabled row disables them.
    */
-  function rowActionContext(rowKey: Key) {
+  function rowActionContext(row: T, rowIndex: number, rowKey: Key) {
     return {
-      tabIndex: !tree && tabStopRow?.key === rowKey ? 0 : -1,
+      tabIndex: rowActionTabIndex(
+        tabStopRow?.key === rowKey,
+        hasFlatRowNavigation && isFocusableRow(row, rowIndex, rowKey),
+      ),
       isDisabled: !!selection?.isRowDisabled(rowKey),
     };
   }
@@ -2119,22 +2130,20 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         role="row"
         aria-rowindex={pinnedRowIndex(index, edge)}
       >
-        <RowActionContext.Provider value={rowActionContext(rowKey)}>
-          {bodyColumns.map((segment) =>
-            segment.column
-              ? renderCell(
-                  segment.column,
-                  row,
-                  index,
-                  rowKey,
-                  false,
-                  edge,
-                  undefined,
-                  nativeLinkProps,
-                )
-              : renderColumnSpacer(segment.key, segment.span, edge),
-          )}
-        </RowActionContext.Provider>
+        {bodyColumns.map((segment) =>
+          segment.column
+            ? renderCell(
+                segment.column,
+                row,
+                index,
+                rowKey,
+                false,
+                edge,
+                undefined,
+                nativeLinkProps,
+              )
+            : renderColumnSpacer(segment.key, segment.span, edge),
+        )}
       </tr>
     );
     const link =
@@ -2172,7 +2181,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const rowKey = bodyRowKey(row, rowIndex);
 
     return (
-      <RowActionContext.Provider value={rowActionContext(rowKey)}>
+      <RowActionContext.Provider
+        value={rowActionContext(row, rowIndex, rowKey)}
+      >
         {bodyColumns.map((segment) =>
           segment.column
             ? renderCell(
@@ -2275,11 +2286,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         {...cellNav.fullWidthCellProps(rowKey)}
       >
         <div data-element="FullWidthContent">
-          <div data-element="FullWidthLabel">
-            <RowActionContext.Provider value={rowActionContext(rowKey)}>
-              {content}
-            </RowActionContext.Provider>
-          </div>
+          <div data-element="FullWidthLabel">{content}</div>
         </div>
       </td>,
       ...gapSpans.map((gapSpan, index) =>
@@ -2731,6 +2738,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
   const isMenuEnabled = rowMenu != null && rowContextMenu !== false;
   const hasMenuColumn = isMenuEnabled && rowContextMenu !== 'context-only';
+  // Once per render for every row's `⋮`; layers keep a consumer's `null`
+  // resets (coding.md, Tasty lint rules).
+  const rowMenuTriggerStyles = mergeStyleLayers(
+    ROW_MENU_TRIGGER_STYLES,
+    rowMenuTriggerProps?.styles,
+  );
   const hasRowLinkColumn = columns.some((column) => column.isRowHeader);
   const hasFlatRowNavigation =
     !tree &&
@@ -2753,19 +2766,22 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isCell?: boolean;
   } | null>(null);
 
-  // A disabled row is focusable, as WAI-ARIA keeps a disabled row reachable;
-  // the row action, link and menu guards keep it inert.
+  // Whether flat row navigation stops on the row. A disabled row is focusable,
+  // as WAI-ARIA keeps a disabled row reachable; the row action, link and menu
+  // guards keep it inert.
+  function isFocusableRow(row: T, index: number, key: Key) {
+    return (
+      isReorderable ||
+      onRowAction != null ||
+      (hasRowLinkColumn && rowLink?.(row, index) !== undefined) ||
+      hasRowMenu(row, index, key)
+    );
+  }
+
   function focusableRowFrom(index: number, direction: number) {
     for (; index >= 0 && index < rows.length; index += direction) {
-      const row = rows[index];
-      const key = bodyRowKey(row, index);
-      if (
-        isReorderable ||
-        onRowAction != null ||
-        (hasRowLinkColumn && rowLink?.(row, index) !== undefined) ||
-        hasRowMenu(row, index, key)
-      )
-        return { key, index };
+      const key = bodyRowKey(rows[index], index);
+      if (isFocusableRow(rows[index], index, key)) return { key, index };
     }
     return null;
   }

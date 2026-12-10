@@ -277,9 +277,10 @@ These properties allow direct style application without using the `styles` prop:
 | `size` | `SizeName` | Row height scale |
 | `shape` | `'plain' \| 'card'` | Frame treatment |
 | `sticky-header` | `boolean` | Header is pinned |
-| `auto-hide-row-actions` | `boolean` | Row `⋮` triggers hide until hover or focus |
+| `auto-hide-row-actions` | `boolean` | Each row's actions, its `⋮` and every `ItemTable.RowAction`, hide until hover or focus |
+| `primary-row-action` | `boolean` | The actions column holds a `primaryRowAction` slot before the `⋮` |
 
-Row-level modifiers, set on each `<tr>`: `odd`, `selected`, `focused`, `dimmed`, `disabled`, `drop-target`, `placeholder`. Cell-level: `pin`, `pin-edge`, `align`, `wrap`, `state`.
+Row-level modifiers, set on each `<tr>`: `odd`, `selected`, `focused`, `dimmed`, `disabled`, `drop-target`, `placeholder`. Cell-level: `pin`, `pin-edge`, `align`, `wrap`, `state`. `ItemTable.RowAction`: `auto-hide`, its `autoHide` prop.
 
 ## Examples
 
@@ -742,7 +743,7 @@ A row's most used action can sit in plain sight as an icon button, with the rest
 />
 ```
 
-`ItemTable.RowAction` works in any cell too, through a column's `render`, such as a star right after a row's name that marks a favourite. Like the `⋮`, it is in the tab order only in the table's resting row, so Tab from a focused row reaches that row's actions, not every row's, and a disabled row disables it; its own `tabIndex` and `isDisabled` win. A press on it runs its own `onPress`, never the row's link or `onRowAction`.
+`ItemTable.RowAction` works in any cell too, through a column's `render`, such as a star right after a row's name that marks a favourite. In a row the arrow keys stop on (one with a link, a `⋮` or `onRowAction`), it is in the tab order only while that row holds the table's tab stop, as the `⋮` is, so Tab from a focused row reaches that row's actions, not every row's. Elsewhere, and in a tree, it keeps the natural tab order of a button in a cell. A disabled row disables it; its own `tabIndex` and `isDisabled` win. A press on it runs its own `onPress`, never the row's link or `onRowAction`.
 
 #### Showing Row Actions Only on Hover
 

@@ -79,6 +79,8 @@ export default {
     // TableView's section captions and full-width rows.
     '$section-table-width',
     '$section-viewport-width',
+    // TableView's row, for `autoHideRowActions`: read by each `RowAction`.
+    '$row-actions-shown',
 
     // Notifications' overlay stack and the Cube spinner.
     '$item-index',

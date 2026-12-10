@@ -223,6 +223,47 @@ describe('ItemTable.RowAction', () => {
     }
   });
 
+  it('keeps the natural tab order in a table without row navigation', async () => {
+    // No row link, `⋮` or `onRowAction`: no row takes the tab stop, so every
+    // action takes its own, in reading order.
+    renderTable({ rowContextMenu: false, rowMenu: undefined });
+    await act(() => screen.getByRole('button', { name: 'Before' }).focus());
+
+    for (const name of [
+      'Edit Record 0',
+      'Star Record 0',
+      'Restart Record 0',
+      'Edit Record 1',
+    ]) {
+      await key('{Tab}');
+      expect(screen.getByRole('button', { name })).toHaveFocus();
+    }
+  });
+
+  it('keeps the natural tab order in a row the arrow keys skip', async () => {
+    // Record 1 has no menu, link or action, so Down skips it.
+    renderTable({
+      rowMenu: (r) =>
+        r.id === 'r1' ? null : (
+          <Menu.Item key="open">{`Open ${r.name}`}</Menu.Item>
+        ),
+    });
+    await enterTable();
+
+    for (const [rowKey, name] of [
+      ['r0', 'Edit Record 0'],
+      ['r0', 'Star Record 0'],
+      ['r0', 'Restart Record 0'],
+      ['r0', 'Row actions'],
+      ['r1', 'Edit Record 1'],
+      ['r1', 'Star Record 1'],
+    ]) {
+      await key('{Tab}');
+      expect(action(rowKey, name)).toHaveFocus();
+    }
+    expect(action('r2', 'Edit Record 2')).toHaveAttribute('tabindex', '-1');
+  });
+
   it('runs its own action, never the row’s', async () => {
     const onRowAction = vi.fn();
     const onPress = vi.fn();
