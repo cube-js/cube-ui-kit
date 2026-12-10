@@ -1,7 +1,6 @@
 import { ReactElement } from 'react';
 
 import {
-  act,
   renderWithForm,
   screen,
   userEvent,
@@ -192,10 +191,8 @@ describe('legacy contract: one user change is one form update (§7.1 #20)', () =
     );
     const validateField = vi.spyOn(formInstance, 'validateField');
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'a');
-      await userEvent.tab();
-    });
+    await userEvent.type(getByRole('textbox'), 'a');
+    await userEvent.tab();
 
     await waitFor(() =>
       expect(formInstance.getFieldInstance('a')!.status).toBe('valid'),
@@ -225,10 +222,8 @@ describe('legacy contract: one user change is one form update (§7.1 #20)', () =
       />,
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'a');
-      await userEvent.tab();
-    });
+    await userEvent.type(getByRole('textbox'), 'a');
+    await userEvent.tab();
 
     await waitFor(() => expect(order).toContain('validate'));
     // The caller's handler sees the pre-change value: it runs first.

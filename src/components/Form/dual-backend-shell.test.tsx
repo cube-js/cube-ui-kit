@@ -299,9 +299,7 @@ describe('dual-backend shell: contexts', () => {
       </RadioGroup>,
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'x');
-    });
+    await userEvent.type(getByRole('textbox'), 'x');
 
     expect(formInstance.getFieldNames()).toEqual(['g']);
     expect(getByRole('textbox')).toHaveValue('x');
@@ -339,9 +337,7 @@ describe('dual-backend shell: rebinding after mount', () => {
       </RenderErrorBoundary>,
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'x');
-    });
+    await userEvent.type(getByRole('textbox'), 'x');
 
     expect(formInstance.getFieldValue('a')).toBe('x');
 
@@ -359,9 +355,7 @@ describe('dual-backend shell: rebinding after mount', () => {
       'WARN: A component changed from controlled to uncontrolled.',
     ]);
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'y');
-    });
+    await userEvent.type(getByRole('textbox'), 'y');
 
     expect(getByRole('textbox')).toHaveValue('xy');
     expect(formInstance.getFieldNames()).toEqual([]);
@@ -381,9 +375,7 @@ describe('dual-backend shell: rebinding after mount', () => {
       { formProps: { name: 'shell' } },
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'x');
-    });
+    await userEvent.type(getByRole('textbox'), 'x');
 
     expect(getByRole('textbox')).toHaveValue('initx');
     expect(formInstance.getFieldNames()).toEqual([]);
@@ -412,9 +404,7 @@ describe('dual-backend shell: rebinding after mount', () => {
     expect(input).toHaveAttribute('id', 'shell_gained');
     expect(getByTestId('Label')).toHaveAttribute('for', 'shell_gained');
 
-    await act(async () => {
-      await userEvent.type(input, 'y');
-    });
+    await userEvent.type(input, 'y');
 
     expect(formInstance.getFieldValue('gained')).toBe('inity');
     expect(formInstance.isFieldDirty('gained')).toBe(true);
@@ -616,9 +606,7 @@ describe('dual-backend shell: rebinding after mount', () => {
     // registration is committed, so the owner's render-time reads catch up.
     expect(ownerRenders - rendersBefore).toBe(2);
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'x');
-    });
+    await userEvent.type(getByRole('textbox'), 'x');
 
     expect(form.getFieldValue('a')).toBe('initx');
   });
@@ -762,9 +750,7 @@ describe('dual-backend shell: rebinding after mount', () => {
     // the prototype; a spy on the instance would never observe the call.
     const removeField = vi.spyOn(CubeFormInstance.prototype, 'removeField');
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'x');
-    });
+    await userEvent.type(getByRole('textbox'), 'x');
 
     expect(form.getFieldValue('a')).toBe('x');
     expect(removeField).not.toHaveBeenCalled();

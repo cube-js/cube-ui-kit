@@ -1,4 +1,4 @@
-import { act, fireEvent, waitFor } from '@testing-library/react';
+import { fireEvent, waitFor } from '@testing-library/react';
 
 import {
   getActiveDescendant,
@@ -441,9 +441,7 @@ describe('<CommandTextArea />', () => {
       <CommandTextArea label="Message">{commandItems}</CommandTextArea>,
     );
     const input = getByRole('combobox');
-    await act(async () => {
-      await userEvent.type(input, 'Hello');
-    });
+    await userEvent.type(input, 'Hello');
     expect(input).toHaveValue('Hello');
   });
 
@@ -454,9 +452,7 @@ describe('<CommandTextArea />', () => {
       </CommandTextArea>,
     );
     const input = getByRole('combobox');
-    await act(async () => {
-      await userEvent.type(input, 'Hello');
-    });
+    await userEvent.type(input, 'Hello');
     expect(formInstance.getFieldValue('message')).toEqual('Hello');
   });
 

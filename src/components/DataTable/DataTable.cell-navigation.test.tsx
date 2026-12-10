@@ -2,6 +2,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { StrictMode, useState } from 'react';
 
 import {
+  act,
   fireEvent,
   renderWithRoot,
   screen,
@@ -146,7 +147,9 @@ describe('DataTable cell navigation', () => {
       },
     });
     // The event the browser fires for Cmd/Ctrl+C, at the focused cell.
-    document.activeElement!.dispatchEvent(event);
+    act(() => {
+      document.activeElement!.dispatchEvent(event);
+    });
 
     expect(written['text/plain']).toBe('eu-west-1\t30\nus-east-1\t10');
   });
@@ -482,7 +485,7 @@ describe('DataTable cell navigation', () => {
 
     const field = screen.getByRole('textbox', { name: 'Edit r0' });
 
-    field.focus();
+    act(() => field.focus());
     await userEvent.keyboard('{ArrowDown}');
 
     expect(field).toHaveFocus();
@@ -998,7 +1001,9 @@ describe('DataTable cell navigation over full-width rows', () => {
         },
       },
     });
-    document.activeElement!.dispatchEvent(event);
+    act(() => {
+      document.activeElement!.dispatchEvent(event);
+    });
 
     expect(written['text/plain']).toBe('region-23\nregion-25');
   });

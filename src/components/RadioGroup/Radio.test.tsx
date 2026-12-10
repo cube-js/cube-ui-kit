@@ -42,7 +42,7 @@ describe('<Radio /> and <RadioGroup />', () => {
       </Radio.Group>,
     );
     const radio = getAllByRole('radio');
-    await act(async () => await userEvent.click(radio[0]));
+    await userEvent.click(radio[0]);
 
     expect(radio[0]).toBeChecked();
   });
@@ -56,7 +56,7 @@ describe('<Radio /> and <RadioGroup />', () => {
     );
     const radio = screen.getAllByRole('radio');
 
-    await act(async () => await userEvent.click(radio[0]));
+    await userEvent.click(radio[0]);
 
     expect(radio[0]).toBeChecked();
 
@@ -76,7 +76,7 @@ describe('<Radio /> and <RadioGroup />', () => {
 
     expect(radio[1]).toBeDisabled();
 
-    await act(async () => await userEvent.click(radio[1]));
+    await userEvent.click(radio[1]);
 
     expect(radio[1]).not.toBeChecked();
   });
@@ -94,7 +94,7 @@ describe('<Radio /> and <RadioGroup />', () => {
 
     expect(radio[1]).not.toBeDisabled();
 
-    await act(async () => await userEvent.click(radio[1]));
+    await userEvent.click(radio[1]);
 
     expect(radio[1]).toBeChecked();
   });
@@ -110,7 +110,7 @@ describe('<Radio /> and <RadioGroup />', () => {
     );
     const radio = getAllByRole('radio');
 
-    await act(async () => await userEvent.click(radio[1]));
+    await userEvent.click(radio[1]);
 
     expect(radio[1]).toBeChecked();
   });
@@ -147,7 +147,7 @@ describe('<Radio /> and <RadioGroup />', () => {
         expect(radio[0]).not.toBeDisabled();
         expect(radio[0].closest('label')).not.toHaveAttribute('data-disabled');
 
-        await act(async () => await userEvent.click(radio[1]));
+        await userEvent.click(radio[1]);
 
         expect(radio[1]).toBeChecked();
       },

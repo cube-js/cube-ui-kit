@@ -52,9 +52,18 @@ describe('token resolution against a real engine', () => {
         .trim(),
     ).toBe('1');
 
+    // Each refusal warns, once per token.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
     for (const token of ['#purple', '$t3-font-size', '$gap', '$transition']) {
       expect(resolveTokenValue(token, { element: html })).toBe(null);
+      expect(warn).toHaveBeenLastCalledWith(
+        'CubeUIKit:',
+        expect.stringContaining(`Token "${token}"`),
+      );
     }
+
+    warn.mockRestore();
 
     expect(resolveTokenValue('$gap', { element: html, fallback: '8px' })).toBe(
       '8px',

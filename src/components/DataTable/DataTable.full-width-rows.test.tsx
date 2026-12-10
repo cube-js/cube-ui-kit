@@ -1,4 +1,11 @@
-import { renderWithRoot, screen, userEvent, waitFor, within } from '../../test';
+import {
+  act,
+  renderWithRoot,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from '../../test';
 
 import { DataTable } from './DataTable';
 
@@ -89,7 +96,9 @@ function copyFrom(target: HTMLElement) {
       },
     },
   });
-  target.dispatchEvent(event);
+  act(() => {
+    target.dispatchEvent(event);
+  });
 
   return written;
 }
@@ -257,7 +266,7 @@ describe('DataTable full-width rows', () => {
     );
     await waitFor(() => expect(row('jp')).toBeInTheDocument());
 
-    row('emea').focus();
+    act(() => row('emea').focus());
     await userEvent.keyboard('{ArrowRight}');
     expect(row('emea')).toHaveAttribute('aria-expanded', 'true');
     expect(row('fr')).toBeInTheDocument();

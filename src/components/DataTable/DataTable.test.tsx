@@ -663,7 +663,9 @@ describe('DataTable', () => {
           },
         },
       });
-      totalOrders.dispatchEvent(event);
+      act(() => {
+        totalOrders.dispatchEvent(event);
+      });
 
       // An empty field rather than a missing one, so the paste is still a grid.
       expect(written['text/plain']).toBe('us-east-1\t40\n\t100');
@@ -732,7 +734,9 @@ describe('DataTable', () => {
           },
         },
       });
-      cell.dispatchEvent(event);
+      act(() => {
+        cell.dispatchEvent(event);
+      });
 
       // The TSV has to quote it, or the paste gains a column.
       expect(written['text/plain']).toBe('"a\tb"\t1');

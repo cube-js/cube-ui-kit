@@ -122,9 +122,7 @@ describe('legacy render baseline (plan §9 Phase 1 step 3, §11)', () => {
 
     const before = counter.snapshot();
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox', { name: 'A' }), 'x');
-    });
+    await userEvent.type(getByRole('textbox', { name: 'A' }), 'x');
 
     expect(counter.since(before)).toEqual({
       owner: 1,

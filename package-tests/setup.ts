@@ -1,3 +1,5 @@
+// First, like the jsdom and browser suites: a test that prints fails.
+import '../src/test/console-guard';
 import '@testing-library/jest-dom/vitest';
 
 import { cleanup, configure } from '@testing-library/react';

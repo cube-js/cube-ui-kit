@@ -1,4 +1,4 @@
-import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
 
 import { DataTable } from './DataTable';
 
@@ -119,7 +119,9 @@ describe('DataTable merged cells', () => {
         },
       },
     });
-    third.dispatchEvent(event);
+    act(() => {
+      third.dispatchEvent(event);
+    });
 
     expect(written['text/plain']).toBe('EMEA\nEMEA\nEMEA');
   });

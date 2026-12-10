@@ -67,9 +67,7 @@ describe('<ListBox />', () => {
 
     // Select a different option
     const bananaOption = getByText('Banana');
-    await act(async () => {
-      await userEvent.click(bananaOption);
-    });
+    await userEvent.click(bananaOption);
 
     expect(onSelectionChange).toHaveBeenCalledWith('banana');
   });
@@ -93,9 +91,7 @@ describe('<ListBox />', () => {
 
     // Click on Banana
     const bananaOption = getByText('Banana');
-    await act(async () => {
-      await userEvent.click(bananaOption);
-    });
+    await userEvent.click(bananaOption);
 
     expect(onSelectionChange).toHaveBeenCalledWith('banana');
 
@@ -127,9 +123,7 @@ describe('<ListBox />', () => {
 
     // Select an option
     const appleOption = getByText('Apple');
-    await act(async () => {
-      await userEvent.click(appleOption);
-    });
+    await userEvent.click(appleOption);
 
     await waitFor(() => {
       expect(appleOption.closest('li')).toHaveAttribute(
@@ -151,9 +145,7 @@ describe('<ListBox />', () => {
 
     // Select an option
     const bananaOption = getByText('Banana');
-    await act(async () => {
-      await userEvent.click(bananaOption);
-    });
+    await userEvent.click(bananaOption);
 
     expect(formInstance.getFieldValue('fruit')).toEqual('banana');
   });
@@ -175,9 +167,7 @@ describe('<ListBox />', () => {
     const appleOption = getByText('Apple');
     const bananaOption = getByText('Banana');
 
-    await act(async () => {
-      await userEvent.click(appleOption);
-    });
+    await userEvent.click(appleOption);
 
     // Check first call - should be array with 'apple'
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
@@ -185,9 +175,7 @@ describe('<ListBox />', () => {
     expect(Array.isArray(firstCall)).toBe(true);
     expect(firstCall).toEqual(['apple']);
 
-    await act(async () => {
-      await userEvent.click(bananaOption);
-    });
+    await userEvent.click(bananaOption);
 
     // Check second call - should be array with both items
     expect(onSelectionChange).toHaveBeenCalledTimes(2);
@@ -313,11 +301,9 @@ describe('<ListBox />', () => {
     const listbox = getByRole('listbox');
 
     // Focus the listbox and handle keyboard navigation
-    await act(async () => {
-      listbox.focus();
-      await userEvent.keyboard('{ArrowDown}');
-      await userEvent.keyboard('{Enter}');
-    });
+    act(() => listbox.focus());
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{Enter}');
 
     // Should select the focused option (first one after arrow down)
     expect(onSelectionChange).toHaveBeenCalled();
@@ -408,9 +394,7 @@ describe('<ListBox />', () => {
 
     // Select an option
     const appleOption = getByText('Apple');
-    await act(async () => {
-      await userEvent.click(appleOption);
-    });
+    await userEvent.click(appleOption);
 
     // onSelectionChange handler should be called
     expect(onSelectionChangeMock).toHaveBeenCalledWith('apple');
@@ -420,9 +404,7 @@ describe('<ListBox />', () => {
 
     // Select another option
     const bananaOption = getByText('Banana');
-    await act(async () => {
-      await userEvent.click(bananaOption);
-    });
+    await userEvent.click(bananaOption);
 
     // onSelectionChange handler should be called again
     expect(onSelectionChangeMock).toHaveBeenCalledWith('banana');
@@ -511,9 +493,7 @@ describe('<ListBox />', () => {
 
     // Click on Banana to add it to selection
     const bananaOption = getByText('Banana');
-    await act(async () => {
-      await userEvent.click(bananaOption);
-    });
+    await userEvent.click(bananaOption);
 
     // Should call onSelectionChange with both apple and banana
     expect(onSelectionChange).toHaveBeenCalledWith(['apple', 'banana']);
@@ -586,14 +566,10 @@ describe('<ListBox />', () => {
     });
 
     // Press arrow down - should focus first item
-    await act(async () => {
-      await userEvent.keyboard('{ArrowDown}');
-    });
+    await userEvent.keyboard('{ArrowDown}');
 
     // Press Enter to select the focused item
-    await act(async () => {
-      await userEvent.keyboard('{Enter}');
-    });
+    await userEvent.keyboard('{Enter}');
 
     // Should select the first option
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
@@ -614,11 +590,9 @@ describe('<ListBox />', () => {
     const listbox = getByRole('listbox');
 
     // Focus and navigate
-    await act(async () => {
-      listbox.focus();
-      await userEvent.keyboard('{ArrowDown}');
-      await userEvent.keyboard('{Enter}');
-    });
+    act(() => listbox.focus());
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{Enter}');
 
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
   });
@@ -637,19 +611,15 @@ describe('<ListBox />', () => {
     expect(bananaOption.closest('li')).not.toHaveAttribute('data-focused');
 
     // Focus the listbox and navigate down
-    await act(async () => {
-      listbox.focus();
-      await userEvent.keyboard('{ArrowDown}');
-    });
+    act(() => listbox.focus());
+    await userEvent.keyboard('{ArrowDown}');
 
     // First item should now be focused
     const focusedItem = listbox.querySelector('[data-focused]');
     expect(focusedItem).toBeInTheDocument();
 
     // Navigate to next item
-    await act(async () => {
-      await userEvent.keyboard('{ArrowDown}');
-    });
+    await userEvent.keyboard('{ArrowDown}');
 
     // Should still have a focused item (next one)
     const newFocusedItem = listbox.querySelector('[data-focused]');
@@ -712,21 +682,17 @@ describe('<ListBox />', () => {
     const listbox = getByRole('listbox');
 
     // Focus the listbox and navigate down
-    await act(async () => {
-      listbox.focus();
-      await userEvent.keyboard('{ArrowDown}');
-    });
+    act(() => listbox.focus());
+    await userEvent.keyboard('{ArrowDown}');
 
     // Should have a focused item
     let focusedItem = listbox.querySelector('[data-focused]');
     expect(focusedItem).toBeInTheDocument();
 
     // Navigate through several items
-    await act(async () => {
-      await userEvent.keyboard('{ArrowDown}');
-      await userEvent.keyboard('{ArrowDown}');
-      await userEvent.keyboard('{ArrowDown}');
-    });
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowDown}');
+    await userEvent.keyboard('{ArrowDown}');
 
     // Should still have a focused item (after navigating through sections)
     focusedItem = listbox.querySelector('[data-focused]');
@@ -800,9 +766,7 @@ describe('<ListBox />', () => {
       );
 
       const selectAllOption = screen.getByText('Select All');
-      await act(async () => {
-        await userEvent.click(selectAllOption);
-      });
+      await userEvent.click(selectAllOption);
 
       expect(onSelectionChange).toHaveBeenCalledWith('all');
     });
@@ -823,9 +787,7 @@ describe('<ListBox />', () => {
       );
 
       const selectAllOption = screen.getByText('Select All');
-      await act(async () => {
-        await userEvent.click(selectAllOption);
-      });
+      await userEvent.click(selectAllOption);
 
       expect(onSelectionChange).toHaveBeenCalledWith([]);
     });

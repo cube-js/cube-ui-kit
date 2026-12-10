@@ -229,7 +229,10 @@ describe('useTokenValue', () => {
   // `vitest.config.ts` runs with `isolate: false`, so the palette store is shared
   // with every other file in the worker — reset both sides of the test.
   beforeEach(() => resetPaletteConfig());
-  afterEach(() => resetPaletteConfig());
+  // The hook a test rendered is still mounted here, and re-renders on the reset.
+  afterEach(() => {
+    act(() => resetPaletteConfig());
+  });
 
   it('should resolve on the first render', () => {
     const { result } = renderHook(() => useTokenValue('#purple'));

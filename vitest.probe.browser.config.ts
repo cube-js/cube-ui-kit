@@ -22,6 +22,12 @@ const base = { ...browserConfig, test: { ...browserConfig.test } };
 
 delete base.test.include;
 
+// The suite's setup files without its console guard: a probe shows what a
+// snippet warns about, and failing the run on it would hide the answer.
+base.test.setupFiles = [base.test.setupFiles ?? []]
+  .flat()
+  .filter((file) => !file.endsWith('console-guard.ts'));
+
 export default defineConfig(
   mergeConfig(base, {
     // The harness runs inside Chromium, so `process.env.PROBE_INPUT` — how the

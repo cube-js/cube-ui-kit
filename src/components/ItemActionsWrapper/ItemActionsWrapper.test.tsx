@@ -1,12 +1,6 @@
 import { useState } from 'react';
 
-import {
-  act,
-  renderWithRoot,
-  screen,
-  userEvent,
-  waitFor,
-} from '../../test/index';
+import { renderWithRoot, screen, userEvent, waitFor } from '../../test/index';
 import { ItemAction } from '../ItemAction/ItemAction';
 import { ItemButton } from '../ItemButton/ItemButton';
 
@@ -46,7 +40,7 @@ describe('<ItemActionsWrapper />', () => {
 
     expect(queryByTestId('Act')).toBeInTheDocument();
 
-    await act(async () => await userEvent.click(getByTestId('Toggle')));
+    await userEvent.click(getByTestId('Toggle'));
 
     expect(queryByTestId('Act')).not.toBeInTheDocument();
     // Dropping the wrapper would remount the button — losing focus, any running
@@ -60,7 +54,7 @@ describe('<ItemActionsWrapper />', () => {
   it('reserves nothing for an empty run', async () => {
     const { getByTestId } = renderWithRoot(<Toggler />);
 
-    await act(async () => await userEvent.click(getByTestId('Toggle')));
+    await userEvent.click(getByTestId('Toggle'));
 
     const wrapper = getByTestId('Row').parentElement!;
 
@@ -77,7 +71,7 @@ describe('<ItemActionsWrapper />', () => {
 
     expect(row).toHaveAttribute('data-has-actions');
 
-    await act(async () => await userEvent.click(getByTestId('Toggle')));
+    await userEvent.click(getByTestId('Toggle'));
 
     // The row still LAYS OUT for a sibling run — that is what keeps the DOM
     // from restructuring — but it no longer counts one as end content, which is

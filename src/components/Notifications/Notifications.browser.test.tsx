@@ -69,7 +69,7 @@ describe('Toasts and notifications over a Dialog', () => {
     renderWithRoot(
       <DialogTrigger type="modal">
         <Button qa="Trigger">Open</Button>
-        <Dialog>
+        <Dialog aria-label="Action dialog">
           <Shows onPress={onPress} />
         </Dialog>
       </DialogTrigger>,
@@ -569,17 +569,8 @@ describe('Toast stack removals', () => {
 
       // Outside `act`, so every removal commits, effects included, before the
       // next one starts, as in an app.
-      const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
-      const wasActEnvironment = env.IS_REACT_ACT_ENVIRONMENT;
-
-      env.IS_REACT_ACT_ENVIRONMENT = false;
-
-      try {
-        for (let i = 0; i < COUNT; i++) {
-          flushSync(removeOldest);
-        }
-      } finally {
-        env.IS_REACT_ACT_ENVIRONMENT = wasActEnvironment;
+      for (let i = 0; i < COUNT; i++) {
+        flushSync(removeOldest);
       }
 
       expect(screen.queryByText(/^Toast \d+$/)).not.toBeInTheDocument();

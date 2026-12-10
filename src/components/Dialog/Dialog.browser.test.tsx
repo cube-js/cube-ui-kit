@@ -46,7 +46,7 @@ describe('Dialog width at a narrow viewport', () => {
 
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
-        <Dialog>
+        <Dialog aria-label="Narrow dialog">
           <Content>Narrow</Content>
         </Dialog>
       </DialogContainer>,
@@ -76,7 +76,7 @@ describe('Dialog width at a narrow viewport', () => {
 
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
-        <Dialog>
+        <Dialog aria-label="Wide dialog">
           <Content>Wide</Content>
         </Dialog>
       </DialogContainer>,
@@ -117,7 +117,7 @@ describe('Dialog width limits', () => {
         styles={shellStyles}
         onDismiss={() => {}}
       >
-        <Dialog {...dialogProps}>
+        <Dialog aria-label="Sized dialog" {...dialogProps}>
           <Content>Body</Content>
         </Dialog>
       </DialogContainer>,
@@ -212,7 +212,7 @@ describe('Dialog width limits', () => {
     renderWithRoot(
       <DialogTrigger defaultOpen type="popover">
         <Button>Open</Button>
-        <Dialog width="520px">
+        <Dialog aria-label="Fixed-width dialog" width="520px">
           <Content>Body</Content>
         </Dialog>
       </DialogTrigger>,
@@ -287,7 +287,7 @@ describe('Dialog padding tokens', () => {
   it('exposes the documented gutters to descendants', async () => {
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
-        <Dialog>
+        <Dialog aria-label="Gutter dialog">
           <Content qa="TokenProbe">
             {TOKENS.map((token) => (
               <div
@@ -320,7 +320,7 @@ describe('Dialog padding tokens', () => {
   it('lets a slot take back its horizontal padding without losing the rest', async () => {
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
-        <Dialog>
+        <Dialog aria-label="Edge-to-edge dialog">
           <Content
             qa="EdgeToEdge"
             styles={{ padding: '$dialog-content-padding-v 0' }}
@@ -728,7 +728,7 @@ describe.each([true, false])('hideOnClose=%s focus parity', (hideOnClose) => {
                   danger
                   title="Settings"
                   content="Delete the report?"
-                  actions={{ confirm: { label: 'Delete' }, cancel: false }}
+                  actions={{ confirm: { children: 'Delete' }, cancel: false }}
                 />
               )}
             </DialogContainer>

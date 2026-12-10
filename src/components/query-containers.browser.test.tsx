@@ -122,7 +122,7 @@ describe('query containers', () => {
       'dialog',
       (width) => (
         <DialogContainer isOpen>
-          <Dialog width={`${width}px`}>
+          <Dialog aria-label="Collapsing dialog" width={`${width}px`}>
             <CollapsingButton name="dialog" />
           </Dialog>
         </DialogContainer>
@@ -203,13 +203,21 @@ describe('query containers', () => {
       <>
         <DialogTrigger defaultOpen type="popover">
           <Button>Open sized by content</Button>
-          <Dialog qa="ContentPopover" width="max-content">
+          <Dialog
+            aria-label="Content popover"
+            qa="ContentPopover"
+            width="max-content"
+          >
             A popover as wide as this line of content
           </Dialog>
         </DialogTrigger>
         <DialogTrigger defaultOpen type="popover">
           <Button>Open container</Button>
-          <Dialog isQueryContainer qa="ContainerPopover">
+          <Dialog
+            aria-label="Container popover"
+            isQueryContainer
+            qa="ContainerPopover"
+          >
             A popover that is a query container
           </Dialog>
         </DialogTrigger>
@@ -234,7 +242,7 @@ describe('query containers', () => {
     renderWithRoot(
       <DialogTrigger defaultOpen type="popover" mobileType="tray">
         <Button>Open</Button>
-        <Dialog qa="TrayPopover" width="max-content">
+        <Dialog aria-label="Tray popover" qa="TrayPopover" width="max-content">
           A popover shown as a tray, as wide as this line
         </Dialog>
       </DialogTrigger>,
@@ -251,7 +259,9 @@ describe('query containers', () => {
   it('gives a panel dialog without a width its size, not its content width', async () => {
     renderWithRoot(
       <DialogContainer isOpen type="panel">
-        <Dialog qa="PanelDialog">Panel content</Dialog>
+        <Dialog aria-label="Panel dialog" qa="PanelDialog">
+          Panel content
+        </Dialog>
       </DialogContainer>,
     );
 

@@ -368,7 +368,6 @@ describe('Native menu row hit area', () => {
       const destination = '/__menu-link-test/ordinary-whitespace';
       const common = { onAction: (key: unknown) => calls.push(`menu:${key}`) };
       const item = {
-        key: 'browse',
         to: destination,
         tooltip: false,
         onAction: () => calls.push('item'),
@@ -382,11 +381,15 @@ describe('Native menu row hit area', () => {
         >
           {owner === 'Menu' ? (
             <Menu aria-label="Workbooks" {...common} styles={{ width: '36x' }}>
-              <Menu.Item {...item}>Browse all</Menu.Item>
+              <Menu.Item key="browse" {...item}>
+                Browse all
+              </Menu.Item>
             </Menu>
           ) : (
             <CommandMenu {...common} width="36x">
-              <CommandMenu.Item {...item}>Browse all</CommandMenu.Item>
+              <CommandMenu.Item key="browse" {...item}>
+                Browse all
+              </CommandMenu.Item>
             </CommandMenu>
           )}
         </Root>,

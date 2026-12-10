@@ -1,4 +1,4 @@
-import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import { startScreenReader } from '../../test/screen-reader';
 import { Menu } from '../Menu';
 
@@ -71,7 +71,9 @@ function copyFrom(target: Element) {
       },
     },
   });
-  target.dispatchEvent(event);
+  act(() => {
+    target.dispatchEvent(event);
+  });
 
   return written;
 }
@@ -279,7 +281,7 @@ describe('DataTable tree navigation, on a row', () => {
 
     expect(cell('fr', 'name')).not.toHaveAttribute('tabindex');
 
-    row('emea').focus();
+    act(() => row('emea').focus());
     // Right on an expanded row goes to its first child.
     await userEvent.keyboard('{ArrowRight}');
     expect(row('fr')).toHaveFocus();

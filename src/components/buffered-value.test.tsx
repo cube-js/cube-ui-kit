@@ -64,11 +64,9 @@ async function typeInto(
   text: string,
   at: number,
 ): Promise<void> {
-  await act(async () => {
-    await userEvent.type(input, text, {
-      initialSelectionStart: at,
-      initialSelectionEnd: at,
-    });
+  await userEvent.type(input, text, {
+    initialSelectionStart: at,
+    initialSelectionEnd: at,
   });
 }
 
@@ -118,7 +116,7 @@ describe('buffered value in text fields', () => {
       const input = getByTestId('Input') as HTMLInputElement;
 
       await typeInto(input, 'X', 2);
-      await act(async () => await userEvent.click(getByTestId('External')));
+      await userEvent.click(getByTestId('External'));
 
       expect(input).toHaveValue('from elsewhere');
     },
@@ -138,7 +136,7 @@ describe('buffered value in text fields', () => {
       expect(input).toHaveValue('heXllo');
       expect(onChange).toHaveBeenCalledWith('heXllo');
 
-      await act(async () => await userEvent.tab());
+      await userEvent.tab();
 
       expect(input).toHaveValue('hello');
     },

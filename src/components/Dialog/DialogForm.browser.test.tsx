@@ -156,7 +156,7 @@ describe('DialogForm pins its footer', () => {
   it('pins a hand-composed Dialog > Form > Content + Footer with no plumbing', async () => {
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
-        <Dialog>
+        <Dialog aria-label="Pinned footer dialog">
           <Form>
             <Content>{longBody()}</Content>
             <Footer>
@@ -216,7 +216,7 @@ describe('the form adds no space between the slots', () => {
     [
       'a hand-composed Dialog > Form',
       () => (
-        <Dialog>
+        <Dialog aria-label="Form dialog">
           <Form>
             <Content>
               <TextInput name="only" label="Only field" />
@@ -259,7 +259,7 @@ describe('the form adds no space between the slots', () => {
     async (_, styles) => {
       renderWithRoot(
         <DialogContainer isOpen onDismiss={() => {}}>
-          <Dialog>
+          <Dialog aria-label="Form dialog">
             <Form styles={styles}>
               <Content>
                 <TextInput name="only" label="Only field" />
@@ -298,7 +298,7 @@ describe('the form adds no space between the slots', () => {
   it('leaves a form nested inside Content an ordinary form', async () => {
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
-        <Dialog>
+        <Dialog aria-label="Nested form dialog">
           <Content>
             <Form>
               <TextInput name="first" label="First" />
@@ -378,7 +378,7 @@ describe('the footer line follows the body', () => {
   function Fixed({ rows, height }: { rows: number; height: number }) {
     return (
       <DialogContainer isOpen type="fullscreen" onDismiss={() => {}}>
-        <Dialog>
+        <Dialog aria-label="Growing body dialog">
           <Content style={{ scrollbarGutter: 'stable' }}>
             {Array.from({ length: rows }, (_, i) => (
               <div key={i} style={{ height }} />
