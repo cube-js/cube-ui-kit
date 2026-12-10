@@ -1,6 +1,20 @@
 import { getLayoutScale } from '../../utils/layout-scale';
 
+import type { Key } from '@react-types/shared';
 import type { TabPlacement } from './types';
+
+/**
+ * The item in `container` whose `data-key` is `key`: React Aria puts it on a
+ * tab, `NavTabs` on a link. Compared rather than put in a selector, because
+ * `CSS.escape` is missing in jsdom, which consumers' tests still run.
+ */
+export function findTabItem(container: HTMLElement, key: Key) {
+  for (const element of container.querySelectorAll<HTMLElement>('[data-key]')) {
+    if (element.dataset.key === String(key)) return element;
+  }
+
+  return null;
+}
 
 /**
  * Scroll the tab strip, and only the strip, so the tab is fully inside it.

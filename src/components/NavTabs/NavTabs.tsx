@@ -6,7 +6,6 @@ import {
   ReactNode,
   Ref,
   useRef,
-  useState,
 } from 'react';
 import { useFocusVisible } from 'react-aria';
 
@@ -18,16 +17,15 @@ import { extractStyles } from '../../utils/styles';
 import { ItemButton } from '../ItemButton/ItemButton';
 import { useTinyScrollbar } from '../Layout/use-tiny-scrollbar';
 import {
+  findTabItem,
   followTabInStrip,
   scrollTabIntoStrip,
 } from '../Tabs/scroll-tab-into-strip';
 import {
-  TAB_ELEMENT_STYLES,
+  CHIP_TAB_ELEMENT_STYLES,
   TabContainer,
-  TabIndicatorElement,
   TabsElement,
 } from '../Tabs/styled';
-import { findTabItem, useTabIndicator } from '../Tabs/use-tab-indicator';
 
 import type { OuterStyleProps, Styles } from '@tenphi/tasty';
 import type { To } from '../../providers/navigation.types';
@@ -106,8 +104,9 @@ function parseItems(children: ReactNode) {
   return { items, hasUnkeyedItem };
 }
 
-// A link wearing the tab look; `ItemButton` makes it one through `to`.
-const NavTabElement = tasty(ItemButton, { styles: TAB_ELEMENT_STYLES });
+// A link wearing the chip tab look; `ItemButton` makes it one through `to`.
+// Like a chip tab, it is an `Item` of type `item`, whose theme colors it.
+const NavTabElement = tasty(ItemButton, { styles: CHIP_TAB_ELEMENT_STYLES });
 
 // The item list: a list without markers or the default indent. `TabList`'s
 // own padding reads `$tablist-padding`, so the list takes that token itself.
@@ -127,7 +126,7 @@ function NavTab({
 }) {
   const { isFocusVisible } = useFocusVisible();
   const { key, to, children, isDisabled, qa, ...itemProps } = item;
-  const mods = { type: 'default', placement };
+  const mods = { type: 'chip', placement };
 
   return (
     <TabContainer as="li" mods={mods}>
@@ -136,7 +135,7 @@ function NavTab({
         // A disabled item is no destination, so nothing can open it.
         to={isDisabled ? undefined : to}
         isDisabled={isDisabled}
-        type="clear"
+        type="item"
         data-key={key}
         aria-current={isActive ? 'page' : undefined}
         qa={qa ?? `NavTab-${key}`}
@@ -179,23 +178,14 @@ function NavTabsRoot(props: CubeNavTabsProps) {
       'every `NavTabs.Item` needs a React `key`, which `activeKey` names. An item without one is not rendered.',
     ],
   });
-  const orientation =
-    placement === 'left' || placement === 'right' ? 'vertical' : 'horizontal';
+  const isVertical = placement === 'left' || placement === 'right';
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  // The indicator watches the list element itself.
-  const [listElement, setListElement] = useState<HTMLUListElement | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
-  // Changes when items come, go or move: both the indicator and the scroll
-  // below find the current item again.
+  // Changes when items come, go or move: the scroll below finds the current
+  // item again.
   const orderToken = items.map((item) => item.key).join(',');
-  const indicator = useTabIndicator(
-    listElement,
-    activeKey ?? null,
-    true,
-    orientation,
-    orderToken,
-  );
   const {
     handleHTokens,
     handleVTokens,
@@ -207,7 +197,6 @@ function NavTabsRoot(props: CubeNavTabsProps) {
     isAtStartY,
     isAtEndY,
   } = useTinyScrollbar(scrollRef, true);
-  const isVertical = orientation === 'vertical';
   const hasOverflow = isVertical ? hasOverflowY : hasOverflowX;
 
   // Show the current item in a strip that overflows, and keep it there while it
@@ -215,10 +204,9 @@ function NavTabsRoot(props: CubeNavTabsProps) {
   // strip shown after mount still ends up in view. Only the strip scrolls,
   // never the page.
   useLayoutEffect(() => {
+    const list = listRef.current;
     const item =
-      listElement && activeKey != null
-        ? findTabItem(listElement, activeKey)
-        : null;
+      list && activeKey != null ? findTabItem(list, activeKey) : null;
 
     if (!item) return;
 
@@ -227,7 +215,7 @@ function NavTabsRoot(props: CubeNavTabsProps) {
     keep();
 
     return followTabInStrip(item, keep);
-  }, [listElement, activeKey, placement, orderToken]);
+  }, [activeKey, placement, orderToken]);
 
   const styles = useMergeStyles(extractStyles(props, OUTER_STYLES), {
     Bar: barStyles,
@@ -242,7 +230,7 @@ function NavTabsRoot(props: CubeNavTabsProps) {
       aria-label={label}
       qa={qa}
       mods={{
-        type: 'default',
+        type: 'chip',
         placement,
         scrolling: isScrolling,
         'fade-start': !(isVertical ? isAtStartY : isAtStartX),
@@ -257,7 +245,7 @@ function NavTabsRoot(props: CubeNavTabsProps) {
         <div data-element="ScrollWrapper">
           <div ref={scrollRef} data-element="Scroll">
             <NavTabsList
-              ref={setListElement}
+              ref={listRef}
               data-element="TabList"
               tokens={
                 tabListPadding
@@ -273,17 +261,6 @@ function NavTabsRoot(props: CubeNavTabsProps) {
                   placement={placement}
                 />
               ))}
-              {indicator && (
-                <TabIndicatorElement
-                  as="li"
-                  aria-hidden="true"
-                  mods={{ placement }}
-                  tokens={{
-                    '$indicator-start': `${indicator.start}px`,
-                    '$indicator-size': `${indicator.size}px`,
-                  }}
-                />
-              )}
             </NavTabsList>
           </div>
           {hasOverflow && <div data-element="Scrollbar" />}

@@ -137,6 +137,20 @@ describe('<NavTabs />', () => {
     );
   });
 
+  // That it draws no indicator is a browser spec's: jsdom never measures one.
+  it('wears the chip tab look', () => {
+    const { getByRole } = renderNavTabs();
+
+    expect(getByRole('navigation', { name: 'Tenant' })).toHaveAttribute(
+      'data-type',
+      'chip',
+    );
+    expect(getByRole('link', { name: 'Profile' })).toHaveAttribute(
+      'data-type',
+      'chip',
+    );
+  });
+
   it('names its parts for QA', () => {
     const { getByTestId } = renderNavTabs({ qa: 'TenantNav' });
 
