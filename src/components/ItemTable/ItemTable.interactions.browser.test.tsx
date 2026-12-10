@@ -1,6 +1,6 @@
 import { cdp, userEvent as realInput } from 'vitest/browser';
 
-import { act, render, renderWithRoot, screen } from '../../test';
+import { act, render, renderWithRoot, screen, within } from '../../test';
 import { Menu } from '../Menu/Menu';
 import { Root } from '../Root/Root';
 
@@ -911,6 +911,103 @@ describe('ItemTable row menu on scroll', () => {
     await vi.waitFor(() =>
       expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     );
+  });
+});
+
+describe('ItemTable auto-hidden row actions', () => {
+  const rowActions = (key: string) =>
+    row(key).querySelector<HTMLElement>('[data-element="RowActions"]')!;
+  const opacityOf = (key: string) => getComputedStyle(rowActions(key)).opacity;
+
+  function renderTable(autoHideRowActions = true) {
+    renderWithRoot(
+      <>
+        <button type="button">Before</button>
+        <ItemTable
+          data={ROWS.slice(0, 3)}
+          columns={COLUMNS}
+          paginationMode="off"
+          rowContextMenu
+          autoHideRowActions={autoHideRowActions}
+          rowMenu={(record) => (
+            <Menu.Item key="open">{`Open ${record.name}`}</Menu.Item>
+          )}
+        />
+      </>,
+    );
+  }
+
+  async function restPointer() {
+    await hover(screen.getByRole('button', { name: 'Before' }));
+  }
+
+  it('hides every trigger at rest, keeping its place and its name', async () => {
+    renderTable();
+    await restPointer();
+
+    for (const key of ['r0', 'r1', 'r2']) {
+      await vi.waitFor(() => expect(opacityOf(key)).toBe('0'));
+      expect(rowActions(key).getBoundingClientRect().width).toBeGreaterThan(0);
+    }
+
+    expect(screen.getAllByRole('button', { name: 'Row actions' })).toHaveLength(
+      3,
+    );
+  });
+
+  it('shows the trigger of the hovered row only', async () => {
+    renderTable();
+    await restPointer();
+    await hover(cell('r1', 'description'));
+
+    await vi.waitFor(() => expect(opacityOf('r1')).toBe('1'));
+    expect(opacityOf('r0')).toBe('0');
+    expect(opacityOf('r2')).toBe('0');
+  });
+
+  it('shows the trigger while its row or the trigger holds focus', async () => {
+    renderTable();
+    await restPointer();
+    await enterTable();
+
+    await vi.waitFor(() => expect(opacityOf('r0')).toBe('1'));
+    expect(opacityOf('r1')).toBe('0');
+
+    await key('{Tab}');
+    expect(
+      within(row('r0')).getByRole('button', { name: 'Row actions' }),
+    ).toHaveFocus();
+    expect(opacityOf('r0')).toBe('1');
+  });
+
+  it('keeps the trigger shown while its menu is open', async () => {
+    renderTable();
+    await restPointer();
+    await hover(cell('r1', 'description'));
+    await click(within(row('r1')).getByRole('button', { name: 'Row actions' }));
+    await screen.findByRole('menuitem', { name: 'Open Record 1' });
+
+    // The menu holds focus, and the pointer leaves the row. Without the open
+    // menu's rule the trigger would only start its fade here, so let any fade
+    // end before reading it.
+    await restPointer();
+    await Promise.allSettled(
+      rowActions('r1')
+        .getAnimations()
+        .map((animation) => animation.finished),
+    );
+
+    expect(opacityOf('r1')).toBe('1');
+    expect(opacityOf('r0')).toBe('0');
+  });
+
+  it('shows every trigger at rest by default', async () => {
+    renderTable(false);
+    await restPointer();
+
+    for (const key of ['r0', 'r1', 'r2']) {
+      expect(opacityOf(key)).toBe('1');
+    }
   });
 });
 

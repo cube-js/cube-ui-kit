@@ -5,6 +5,7 @@ import { DatabaseIcon } from '../../icons/DatabaseIcon';
 import { FolderIcon } from '../../icons/FolderIcon';
 import { PlusIcon } from '../../icons/PlusIcon';
 import { UserIcon } from '../../icons/UserIcon';
+import { waitForTransitions } from '../../stories/interactions';
 import { Button } from '../Button/Button';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Flex } from '../Flex/Flex';
@@ -1119,6 +1120,46 @@ export const RowInteraction: Story = {
         animations.map((animation) => animation.finished),
       );
     }
+  },
+};
+
+/**
+ * `autoHideRowActions`: the snapshot moves focus to the second row from the
+ * keyboard, so only its `⋮` shows. It doesn't hover one: a play function's
+ * synthetic pointer events never set CSS `:hover`, so the browser spec covers
+ * hover with a real pointer.
+ */
+export const AutoHideRowActions: Story = {
+  args: {
+    shape: 'card',
+    rowContextMenu: true,
+    autoHideRowActions: true,
+    rowMenu: (
+      <>
+        <Menu.Item key="restart">Restart</Menu.Item>
+        <Menu.Item key="delete">Delete</Menu.Item>
+      </>
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = await canvas.findByRole('grid');
+    const row = (index: number) =>
+      table.querySelector<HTMLTableRowElement>(
+        `tbody tr[data-element="Row"][data-row-index="${index}"]`,
+      )!;
+    const opacity = (index: number) =>
+      getComputedStyle(row(index).querySelector('[data-element="RowActions"]')!)
+        .opacity;
+
+    row(0).focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await waitFor(() => expect(row(1)).toHaveFocus());
+    await waitForTransitions(table);
+    await waitFor(() => {
+      expect(opacity(1)).toBe('1');
+      expect(opacity(0)).toBe('0');
+    });
   },
 };
 
