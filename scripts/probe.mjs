@@ -392,7 +392,7 @@ function main() {
         // merges the browser suite's config, which runs the release compiler
         // transform: a Babel pass over the library on every probe, failing it
         // on a compiler-baseline diagnostic mid-edit.
-        UIKIT_REACT_COMPILER: process.env.UIKIT_REACT_COMPILER ?? 'off',
+        UIKIT_REACT_COMPILER: process.env.UIKIT_REACT_COMPILER || 'off',
         // Selects vitest's non-TTY reporter.
         CI: '1',
         // Testing Library colours the DOM it prints when a query in `play`
