@@ -227,6 +227,9 @@ export const TableElement = tasty({
     gridRows: 'max-content minmax(0, 1fr) max-content',
     gridColumns: 'minmax(0, 1fr)',
     position: 'relative',
+    // A stacking context of its own, so the scroller's `zIndex: -1` puts it
+    // under the toolbar and the footer rather than under the frame's fill.
+    isolation: 'isolate',
     boxSizing: 'border-box',
     fill: '#surface',
     color: '#surface-text',
@@ -242,6 +245,17 @@ export const TableElement = tasty({
       $: '>',
       gridRow: 2,
       position: 'relative',
+      /**
+       * Under the frame's other children, the footer and the toolbar.
+       *
+       * Safari sizes a scroller's clip to whole CSS pixels. With hairline
+       * borders (`1bw` is `.5px` on dense screens) the scroller's height ends
+       * in a half pixel, so its rows spill half a pixel onto the footer. The
+       * scroller is positioned and the footer is not, so those rows painted
+       * over the footer's top border and hid it. Below them, they fall under
+       * it. The frame's `isolation` keeps this above the frame's own fill.
+       */
+      zIndex: -1,
       overflow: 'auto',
       /**
        * No focus ring of its own.
@@ -1100,7 +1114,8 @@ export const TableElement = tasty({
       gridRow: '2 / 3',
       position: 'absolute',
       inset: 0,
-      // Above the sticky header (2) and the pinned rows (1).
+      // Above the scroller, sticky header and pinned rows included: they
+      // stack inside it.
       zIndex: 3,
       pointerEvents: 'none',
       // The frame's rounded corners, which the root clips to, as on the

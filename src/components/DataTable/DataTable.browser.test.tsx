@@ -120,6 +120,30 @@ describe('DataTable layout', () => {
     expect(sc.scrollWidth).toBe(sc.clientWidth);
   });
 
+  it('paints the footer over the scroller where they meet', async () => {
+    renderWithRoot(
+      <DataTable data={ROWS} columns={COLUMNS} height="420px" width="600px" />,
+    );
+
+    const footer = await screen.findByTestId('ItemTableFooter');
+    const sc = scroller();
+
+    // Safari's scroller clip spills half a pixel onto the footer under
+    // hairline borders, which Chromium does not reproduce. A real overlap
+    // stands in for it: whatever paints on top there takes the hit test.
+    sc.style.marginBottom = '-4px';
+
+    const { left, top } = footer.getBoundingClientRect();
+
+    await vi.waitFor(() =>
+      expect(sc.getBoundingClientRect().bottom).toBeGreaterThan(top + 2),
+    );
+
+    expect(footer.contains(document.elementFromPoint(left + 40, top + 1))).toBe(
+      true,
+    );
+  });
+
   it('still scrolls sideways when the columns genuinely do not fit', async () => {
     renderWithRoot(
       <DataTable data={ROWS} columns={COLUMNS} height="420px" width="400px" />,
