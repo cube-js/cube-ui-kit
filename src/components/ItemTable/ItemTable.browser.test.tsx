@@ -844,71 +844,82 @@ describe('treegrid focus and virtualization', () => {
     expect(onExpand).not.toHaveBeenCalled();
   });
 
-  it('keeps a row the arrows reach clear of the sticky header', async () => {
-    renderWithRoot(
-      <ItemTable
-        data={treeData}
-        columns={treeColumns}
-        getRowChildren={(row) => row.children}
-        height="260px"
-        isVirtualized
-        paginationMode="off"
-      />,
-    );
-
-    await vi.waitFor(() => expect(treeRow('root-0')).toBeInTheDocument());
-
-    const scroller = treegrid().parentElement!;
-    const head = () =>
-      treegrid().querySelector('thead')!.getBoundingClientRect();
-    const bottom = () =>
-      scroller.getBoundingClientRect().top +
-      scroller.clientTop +
-      scroller.clientHeight;
-    const rows = () =>
-      Array.from(
-        treegrid().querySelectorAll<HTMLElement>(
-          'tbody tr[data-element="Row"][data-key]',
-        ),
+  it.each([true, false])(
+    'keeps a row the arrows reach clear of the sticky header, one row per press (virtualized: %s)',
+    async (isVirtualized) => {
+      renderWithRoot(
+        <ItemTable
+          data={treeData}
+          columns={treeColumns}
+          getRowChildren={(row) => row.children}
+          height="260px"
+          isVirtualized={isVirtualized}
+          paginationMode="off"
+        />,
       );
-    const press = async (key: string) => {
-      const from = document.activeElement;
 
-      await act(() => realInput.keyboard(key));
-      await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
+      await vi.waitFor(() => expect(treeRow('root-0')).toBeInTheDocument());
+
+      const scroller = treegrid().parentElement!;
+      const head = () =>
+        treegrid().querySelector('thead')!.getBoundingClientRect();
+      const bottom = () =>
+        scroller.getBoundingClientRect().top +
+        scroller.clientTop +
+        scroller.clientHeight;
+      const rows = () =>
+        Array.from(
+          treegrid().querySelectorAll<HTMLElement>(
+            'tbody tr[data-element="Row"][data-key]',
+          ),
+        );
+      // Each press scrolls at most the row it moves to: never the browser's
+      // centring of a row below the edge.
+      const press = async (key: string) => {
+        const from = document.activeElement;
+        const scrolledFrom = scroller.scrollTop;
+
+        await act(() => realInput.keyboard(key));
+        await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
+        await act(nextFrame);
+        await act(nextFrame);
+
+        const bounds = document.activeElement!.getBoundingClientRect();
+
+        expect(bounds.top).toBeGreaterThanOrEqual(head().bottom - 1);
+        expect(bounds.bottom).toBeLessThanOrEqual(bottom() + 1);
+        expect(Math.abs(scroller.scrollTop - scrolledFrom)).toBeLessThanOrEqual(
+          bounds.height + 1,
+        );
+      };
+
+      await act(() => {
+        scroller.scrollTop = 600;
+      });
       await act(nextFrame);
       await act(nextFrame);
 
-      const bounds = document.activeElement!.getBoundingClientRect();
-
-      expect(bounds.top).toBeGreaterThanOrEqual(head().bottom - 1);
-      expect(bounds.bottom).toBeLessThanOrEqual(bottom() + 1);
-    };
-
-    await act(() => {
-      scroller.scrollTop = 600;
-    });
-    await act(nextFrame);
-    await act(nextFrame);
-
-    // Up from the first row below the header, whose previous row is under it.
-    const first = rows().find(
-      (element) => element.getBoundingClientRect().top >= head().bottom - 0.5,
-    )!;
-
-    await act(() => first.focus({ preventScroll: true }));
-    for (let step = 0; step < 3; step++) await press('{ArrowUp}');
-
-    // Down from the last row above the scroller's bottom edge.
-    const last = rows()
-      .reverse()
-      .find(
-        (element) => element.getBoundingClientRect().bottom <= bottom() + 0.5,
+      // Up from the first row below the header, whose previous row is under
+      // it.
+      const first = rows().find(
+        (element) => element.getBoundingClientRect().top >= head().bottom - 0.5,
       )!;
 
-    await act(() => last.focus({ preventScroll: true }));
-    for (let step = 0; step < 3; step++) await press('{ArrowDown}');
-  });
+      await act(() => first.focus({ preventScroll: true }));
+      for (let step = 0; step < 3; step++) await press('{ArrowUp}');
+
+      // Down from the last row above the scroller's bottom edge, past it more
+      // than once.
+      const last = rows()
+        .reverse()
+        .find(
+          (element) => element.getBoundingClientRect().bottom <= bottom() + 0.5,
+        )!;
+
+      await act(() => last.focus({ preventScroll: true }));
+      for (let step = 0; step < 5; step++) await press('{ArrowDown}');
+    },
+  );
 });
 
 describe('virtualized row identity', () => {
@@ -1078,6 +1089,61 @@ describe('default cell tooltip appearance', () => {
 });
 
 describe('virtualized row estimates', () => {
+  it('sizes a spacer row exactly as the rows it stands in for', async () => {
+    const data = Array.from({ length: 2_000 }, (_, index) => ({
+      id: String(index),
+      name: `Row ${index}`,
+    }));
+
+    renderWithRoot(
+      <ItemTable
+        data={data}
+        columns={[{ key: 'name', title: 'Name' }]}
+        getRowKey={(row) => row.id}
+        rowHeight={40}
+        overscan={2}
+        paginationMode="off"
+        isVirtualized
+        isRowMoveAnimated={false}
+        height="300px"
+        width="500px"
+      />,
+    );
+    await vi.waitFor(() =>
+      expect(grid().querySelector('tr[data-key="0"]')).not.toBeNull(),
+    );
+
+    const scroller = grid().parentElement!;
+
+    scroller.scrollTop = 4_000;
+    await vi.waitFor(() =>
+      expect(grid().querySelector('tr[data-key="0"]')).toBeNull(),
+    );
+    await nextFrame();
+    await nextFrame();
+
+    const spacers = grid().querySelectorAll<HTMLElement>(
+      'tr[data-spacer] > td',
+    );
+
+    expect(spacers).toHaveLength(2);
+    for (const spacer of spacers) {
+      expect(spacer.getBoundingClientRect().height).toBe(
+        parseFloat(spacer.style.height),
+      );
+    }
+
+    // So the first mounted row starts exactly at its virtual offset.
+    const first = grid().querySelector<HTMLElement>(
+      'tbody tr[data-element="Row"][data-key]',
+    )!;
+    const body = grid().querySelector('tbody')!;
+
+    expect(
+      first.getBoundingClientRect().top - body.getBoundingClientRect().top,
+    ).toBe(parseFloat(spacers[0].style.height));
+  });
+
   it('refreshes offscreen estimates when the configured height changes', async () => {
     const data = Array.from({ length: 2_000 }, (_, index) => ({
       id: String(index),

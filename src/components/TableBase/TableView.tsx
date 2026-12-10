@@ -2398,9 +2398,13 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     if (height <= 0) return null;
 
     return (
-      <tr aria-hidden="true" data-spacer={position}>
-        {/* oxlint-disable-next-line tasty/no-style-prop -- a native spacer cell, with no Tasty element to carry a token; its height stands in for the rows outside the virtualizer's window */}
-        <td colSpan={Math.max(columnCount, 1)} style={{ height }} />
+      <tr data-element="SpacerRow" aria-hidden="true" data-spacer={position}>
+        <td
+          data-element="SpacerCell"
+          colSpan={Math.max(columnCount, 1)}
+          // oxlint-disable-next-line tasty/no-style-prop -- a native spacer cell, with no Tasty element to carry a token; its height stands in for the rows outside the virtualizer's window
+          style={{ height }}
+        />
       </tr>
     );
   }
@@ -2785,7 +2789,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     if (target) {
       pendingRowFocus.current = null;
       ownedRow.current = target;
-      target.focus({ preventScroll: shouldVirtualize });
+      // The browser's focus scroll centres a row below the edge; the reveal
+      // scrolls the least distance.
+      target.focus({ preventScroll: true });
       if (scrollerRef.current)
         revealFocusedRow(target, scrollerRef.current, isHeaderSticky);
     }
@@ -3723,7 +3729,28 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             pendingRowFocus.current = null;
             // A row menu lives in a portal, but still owns the row's focus.
             if (!target.closest('[role="menu"]')) ownedRow.current = null;
+            return;
           }
+
+          // Focus left for no element, the page's body say, while the owned
+          // row is still mounted: give it up, so a window unmounting the row
+          // later does not pull focus back. Checked after the blur settles,
+          // because a row the window removes can blur on its way out, and
+          // that one must still park.
+          const owned = ownedRow.current;
+
+          if (target || !owned?.contains(event.target)) return;
+
+          queueMicrotask(() => {
+            if (
+              ownedRow.current === owned &&
+              owned.isConnected &&
+              !scrollerRef.current?.contains(document.activeElement)
+            ) {
+              pendingRowFocus.current = null;
+              ownedRow.current = null;
+            }
+          });
         }}
         // Escape is the standard way out of a selection, and it must work from
         // wherever focus happens to be inside the table.
@@ -3845,6 +3872,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             tree={tree}
             tableProps={tableProps}
             cellNavigation={cellNav.treeRows}
+            revealRow={(row) => {
+              if (scrollerRef.current)
+                revealFocusedRow(row, scrollerRef.current, isHeaderSticky);
+            }}
             // oxlint-disable-next-line tasty/no-style-prop -- the columns' resolved total width sizes the native table
             style={tableStyle}
           >

@@ -268,6 +268,81 @@ describe('ItemTable flat row keyboard interaction', () => {
     },
   );
 
+  it.each([false, true])(
+    'scrolls one row per arrow press past the header and the bottom edge (virtualized: %s)',
+    async (isVirtualized) => {
+      renderWithRoot(
+        <ItemTable
+          data={ROWS}
+          columns={COLUMNS}
+          onRowAction={() => {}}
+          height="260px"
+          isVirtualized={isVirtualized}
+          paginationMode="off"
+          isRowMoveAnimated={false}
+        />,
+      );
+      await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+
+      const scroller = grid().parentElement!;
+      const head = () => grid().querySelector('thead')!.getBoundingClientRect();
+      const bottom = () =>
+        scroller.getBoundingClientRect().top +
+        scroller.clientTop +
+        scroller.clientHeight;
+      const rows = () =>
+        Array.from(
+          grid().querySelectorAll<HTMLElement>(
+            'tbody tr[data-element="Row"][data-key]',
+          ),
+        );
+      // Each press scrolls at most the row it moves to, and leaves it clear
+      // of the sticky header and the bottom edge.
+      const press = async (input: string) => {
+        const from = document.activeElement;
+        const scrolledFrom = scroller.scrollTop;
+
+        await key(input);
+        await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
+        await act(
+          () => new Promise((resolve) => requestAnimationFrame(resolve)),
+        );
+
+        const bounds = document.activeElement!.getBoundingClientRect();
+
+        expect(bounds.top).toBeGreaterThanOrEqual(head().bottom - 1);
+        expect(bounds.bottom).toBeLessThanOrEqual(bottom() + 1);
+        expect(Math.abs(scroller.scrollTop - scrolledFrom)).toBeLessThanOrEqual(
+          bounds.height + 1,
+        );
+      };
+
+      // Down from the last row above the bottom edge, past it more than once.
+      const last = rows()
+        .reverse()
+        .find(
+          (element) => element.getBoundingClientRect().bottom <= bottom() + 0.5,
+        )!;
+
+      await act(() => last.focus({ preventScroll: true }));
+      for (let step = 0; step < 5; step++) await press('{ArrowDown}');
+
+      await act(() => {
+        scroller.scrollTop = 600;
+      });
+      await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+
+      // Up from the first row below the header, whose previous row is under
+      // it.
+      const first = rows().find(
+        (element) => element.getBoundingClientRect().top >= head().bottom - 0.5,
+      )!;
+
+      await act(() => first.focus({ preventScroll: true }));
+      for (let step = 0; step < 3; step++) await press('{ArrowUp}');
+    },
+  );
+
   it('enters the body from a sortable header and supports row boundaries', async () => {
     renderWithRoot(
       <>
@@ -552,6 +627,56 @@ describe('ItemTable flat virtual focus', () => {
     )!;
     await key('{ArrowDown}');
     expect(firstMounted).toHaveFocus();
+    expect(scroller.scrollTop).toBeGreaterThan(400);
+  });
+
+  it.each(['keyboard', 'pointer'] as const)(
+    'does not pull focus back once the user has left the grid (%s focus)',
+    async (input) => {
+      renderWithRoot(
+        <>
+          {virtualTable()}
+          <p>Outside the grid</p>
+        </>,
+      );
+      await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
+
+      if (input === 'keyboard') {
+        await enterTable();
+        await key('{ArrowDown}');
+      } else {
+        await click(cell('r1', 'description'));
+      }
+      expect(row('r1')).toHaveFocus();
+
+      // Not focusable: focus falls to the body, the row stays mounted.
+      await click(screen.getByText('Outside the grid'));
+      expect(document.activeElement).toBe(document.body);
+
+      const scroller = grid().parentElement!;
+
+      await wheelOver(scroller, 720);
+      await vi.waitFor(() => expect(row('r1')).not.toBeInTheDocument());
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
+
+      expect(document.activeElement).toBe(document.body);
+    },
+  );
+
+  it('parks a pointer-focused row on the scroller while focus stays in the grid', async () => {
+    renderWithRoot(virtualTable());
+    await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
+
+    await click(cell('r1', 'description'));
+    expect(row('r1')).toHaveFocus();
+
+    const scroller = grid().parentElement!;
+
+    await wheelOver(scroller, 720);
+    await vi.waitFor(() => expect(row('r1')).not.toBeInTheDocument());
+    await vi.waitFor(() => expect(scroller).toHaveFocus());
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
+    expect(scroller).toHaveFocus();
     expect(scroller.scrollTop).toBeGreaterThan(400);
   });
 
