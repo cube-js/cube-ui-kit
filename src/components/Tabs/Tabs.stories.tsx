@@ -48,10 +48,10 @@ const meta = {
     /* Presentation */
     type: {
       control: 'radio',
-      options: ['default', 'narrow', 'file', 'radio'],
+      options: ['default', 'chip', 'narrow', 'file', 'radio'],
       description: 'Visual style variant',
       table: {
-        type: { summary: "'default' | 'narrow' | 'file' | 'radio'" },
+        type: { summary: "'default' | 'chip' | 'narrow' | 'file' | 'radio'" },
         defaultValue: { summary: 'default' },
       },
     },
@@ -405,6 +405,42 @@ export const DefaultType: Story = {
       </Tab>
     </Tabs>
   ),
+};
+
+/**
+ * Chip type - the default look without the accent highlight. The selected tab
+ * is a chip with `Item`'s neutral selected fill; there is no indicator line.
+ */
+export const ChipType: Story = {
+  render: function ChipTypeStory(args) {
+    const [tabs, setTabs] = useState([
+      { key: 'model', title: 'model.yml', icon: <DatabaseIcon /> },
+      { key: 'users', title: 'users.yml', icon: <UserIcon /> },
+      { key: 'orders', title: 'orders.yml', icon: <DatabaseIcon /> },
+    ]);
+
+    return (
+      <Tabs
+        {...args}
+        type="chip"
+        defaultActiveKey="model"
+        suffix={<Tabs.Action icon={<PlusIcon />} aria-label="Add tab" />}
+        onDelete={(key) =>
+          setTabs((prev) => prev.filter((tab) => tab.key !== key))
+        }
+      >
+        {tabs.map((tab) => (
+          <Tab key={tab.key} icon={tab.icon} title={tab.title}>
+            <Paragraph>
+              The selected tab is marked by its fill, as a selected item in a
+              menu or a list is.
+            </Paragraph>
+          </Tab>
+        ))}
+        <Tab key="locked" icon={<LockIcon />} title="locked.yml" isDisabled />
+      </Tabs>
+    );
+  },
 };
 
 /**

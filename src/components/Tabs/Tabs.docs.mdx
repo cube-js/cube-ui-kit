@@ -27,7 +27,7 @@ An accessible tabbed interface for organizing content into multiple panels, show
 
 - **`activeKey`** `Key` — Controlled active tab key
 - **`defaultActiveKey`** `Key` — Initial active tab key for uncontrolled mode
-- **`type`** `'default' | 'narrow' | 'file' | 'radio'` (default: `'default'`) — Visual style variant
+- **`type`** `'default' | 'chip' | 'narrow' | 'file' | 'radio'` (default: `'default'`) — Visual style variant
 - **`size`** `'xsmall' | 'small' | 'medium' | 'large'` (default: `'medium'`) — Tab size
 - **`placement`** `'top' | 'bottom' | 'left' | 'right'` (default: `'top'`) — Where the tab bar sits relative to its panels. `top` / `bottom` keep the bar horizontal; `left` / `right` switch it to a vertical strip. The selection indicator, scrolling, fades, scroll arrows, and per-type visuals (radius, file-style shadow, dividers) all adapt automatically.
 - **`prerender`** `boolean` (default: `false`) — If true, all tab panels are rendered but hidden
@@ -93,7 +93,7 @@ These properties allow direct style application without using the `styles` prop:
 
 The `mods` property accepts the following modifiers:
 
-- **`type`** `'default' \| 'narrow' \| 'file' \| 'radio'` — Current tab type
+- **`type`** `'default' \| 'chip' \| 'narrow' \| 'file' \| 'radio'` — Current tab type
 - **`segmented`** `boolean` — True for the `radio` type, the segmented control it shares with `Radio.Tabs`
 - **`placement`** `'top' \| 'bottom' \| 'left' \| 'right'` — Current bar placement
 - **`deletable`** `boolean` — True when onDelete callback is provided
@@ -104,7 +104,7 @@ The `mods` property accepts the following modifiers:
 
 For individual tabs:
 
-- **`type`** `'default' \| 'narrow' \| 'file' \| 'radio'` — Current tab type
+- **`type`** `'default' \| 'chip' \| 'narrow' \| 'file' \| 'radio'` — Current tab type
 - **`segmented`** `boolean` — True for a `radio` tab, a segment of the shared segmented control
 - **`active`** `boolean` — True when the tab is selected
 - **`deletable`** `boolean` — True when delete button is visible
@@ -124,6 +124,7 @@ Tabs has no theming props. To dress the tabs in your own colors and font, re-dec
 - **Active title** of a `default` or `narrow` tab, and a hovered `narrow` title — `#primary-accent-text`
 - **Selection indicator** — `#primary-accent-surface`: the line a `default` or `narrow` tab draws on the edge facing the panels, and the same edge of a selected `file` tab
 - **Title font** — `$font-sans`, which the tab's typography preset takes its font family from
+- **A `chip` tab** reads `Item`'s neutral selection colors instead of the accent ones above: its active title is `#surface-text`, and its hover and selected fills are `#surface-text` at a low opacity
 
 Tabs read these names directly, so overriding the legacy aliases they replaced (`#dark-02`, `#primary-text`, `#primary`) no longer reaches them.
 
@@ -170,11 +171,14 @@ A navigation strip with no panels, themed with your own tokens:
 ### Types
 
 - `default` - Standard tabs with selection indicator below (default)
+- `chip` - The `default` look without the accent highlight: no selection indicator, and the selected tab is a chip with `Item`'s neutral selected fill and a full-contrast title. Sizes, actions and placements match `default`; in a horizontal strip the chips sit `.5x` apart instead of `1x`. It is the tab look the kit is moving to, so prefer it for new strips
 - `narrow` - Same as default but with collapsed horizontal label padding for compact layouts
 - `file` - File-style tabs with border bottom highlight on selection, delimiter between tabs
 - `radio` - Radio button style for tab selection. This is the right choice for a compact switcher that is _not_ a form field — a view toolbar, a segmented control over page content. [`Radio.Tabs`](/docs/forms-radiogroup--docs) takes the same segmented look from one shared style definition (only the layout differs: its options size to their labels, while tabs share the track equally), but it is a form control, so keep it for choices inside a `Form`
 
 <Story of={TabsStories.DefaultType} />
+
+<Story of={TabsStories.ChipType} />
 
 <Story of={TabsStories.NarrowType} />
 
