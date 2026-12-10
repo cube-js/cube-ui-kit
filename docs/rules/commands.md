@@ -4,7 +4,7 @@ The commands not listed under [Commands](../../AGENTS.md#commands) in `AGENTS.md
 
 ## Commands
 
-- `pnpm test:browser` — run the `*.browser.test.tsx` specs in real Chromium (layout, pointer, observers)
+- `pnpm test:browser` — run the `*.browser.test.tsx` specs in real Chromium (layout, pointer, observers), through the release compiler transform; `UIKIT_REACT_COMPILER=off` runs them uncompiled
 - `pnpm size` — measure the bundle, then check its third-party packages against `scripts/bundle-deps-baseline.json` (needs `pnpm build` first). CI runs it on every PR, so it is not a pre-push step; `--update` re-approves every package. See [Bundle Size](ci.md#bundle-size-gate-dependencies-not-growth)
 - `pnpm chromatic` — visual regression
 - `pnpm chromatic:report` — snapshot inventory + TurboSnap blast radius. `pnpm chromatic:check` is the CI gate; `pnpm chromatic:duplicates` finds stories that photograph the same thing. All three read `storybook-static`, so run `pnpm build-storybook` first. See [The Snapshot Budget](storybook.md#the-snapshot-budget)
