@@ -22,7 +22,9 @@ export interface FieldBackendHandle {
   subscribe(listener: () => void): () => void;
   getSnapshot(): FieldView | undefined;
   getServerSnapshot(): FieldView | undefined;
-  register(): RegistrationToken<ReactNode> | undefined;
+  register(
+    options?: RegistrationOptions<ReactNode>,
+  ): RegistrationToken<ReactNode> | undefined;
   change(value: unknown, dontTouch: boolean, trigger: ValidateTrigger): void;
   blur(): void;
 }
@@ -64,9 +66,9 @@ export function createModernFieldBackend(
     subscribe: store.subscribe,
     getSnapshot: () => view(store.getSnapshot()),
     getServerSnapshot: () => view(getServerSnapshot()),
-    register: () => {
+    register: (options) => {
       trackPresses();
-      return store.register(name);
+      return store.register(name, options);
     },
     change: (value, dontTouch) =>
       store.setValue(name, value, {

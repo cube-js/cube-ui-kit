@@ -279,6 +279,15 @@ function getMeasureKey(part: ReactNode, ownTitle: ReactNode) {
 /** Which measured parts are cut off. */
 type Truncation = 'none' | 'label' | 'description' | 'both';
 
+/** Whether the caller set the tooltip's text, rather than the auto title. */
+function hasOwnTitle(tooltip: AutoTooltipValue | undefined): boolean {
+  if (typeof tooltip === 'string') return true;
+
+  return (
+    typeof tooltip === 'object' && tooltip != null && tooltip.title != null
+  );
+}
+
 /**
  * What the auto tooltip shows: the text that is cut off, and nothing the row
  * already shows in full. When both parts are, the description goes below the
@@ -651,8 +660,11 @@ export function useAutoTooltip({
     // `Layout.Header` title) passes that ref, and the element gets it too.
     const anchorRef = targetRef ?? triggerRef;
 
+    // The automatic tooltip shows the cut-off text, which the element already
+    // carries in full, so it doesn't describe the element: a screen reader
+    // would read the label twice. A title the caller set does describe it.
     const forwardedProps: Record<string, unknown> = {
-      'aria-describedby': describedBy,
+      'aria-describedby': hasOwnTitle(tooltip) ? describedBy : undefined,
     };
 
     for (const name of getTriggerHandlerNames()) {

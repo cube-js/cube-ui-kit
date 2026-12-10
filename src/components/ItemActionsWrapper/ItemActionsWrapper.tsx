@@ -90,12 +90,17 @@ const ItemActionsWrapperElement = tasty({
       // Both insets set, so the run's BOX spans the row and `placeItems: center`
       // puts the actions on its centre line. What sits in the box does not grow
       // with it — every child is a fixed `$action-size`, which is capped so a
-      // large row does not get oversized buttons.
-      inset: {
-        '': '1bw right dock',
-        'type=card': '(1bw + .5x) right dock',
-        '@block-description': '1bw 1bw auto auto',
-        'type=card & @block-description': '(1bw + .5x) (1bw + .5x) auto auto',
+      // large row does not get oversized buttons. Logical, so the run sits at
+      // the row's inline end in right-to-left text too.
+      blockInset: {
+        '': '1bw',
+        'type=card': '(1bw + .5x)',
+        '@block-description': '1bw auto',
+        'type=card & @block-description': '(1bw + .5x) auto',
+      },
+      inlineInset: {
+        '': 'auto 1bw',
+        'type=card': 'auto (1bw + .5x)',
       },
       display: 'flex',
       gap: '$item-gap',
@@ -130,6 +135,7 @@ const ItemActionsWrapperElement = tasty({
       translate: {
         '': '0 0',
         '!actions-shown & !preserve-actions-space': '.5x 0',
+        '!actions-shown & !preserve-actions-space & :dir(rtl)': '-.5x 0',
       },
       transition: 'theme, translate',
 
@@ -143,12 +149,14 @@ const ItemActionsWrapperElement = tasty({
     // Whatever a caller put in the run: interactive again, so the transparency
     // above applies only to the space BETWEEN and AROUND the actions. `*`
     // because the run's content is the caller's — there is no element name to
-    // key on.
+    // key on. A child that is not interactive says so with
+    // `data-pointer-transparent` (an `ItemBadge` with no tooltip), and a press
+    // on it reaches the row behind it.
     ActionsChild: {
       $: '>Actions>*',
       pointerEvents: {
         '': 'auto',
-        '!actions-shown': 'none',
+        '@own(pointer-transparent) | !actions-shown': 'none',
       },
     },
 

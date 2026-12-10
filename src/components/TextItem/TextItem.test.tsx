@@ -12,8 +12,12 @@ import {
 
 import { TextItem, TextItemWithNativeLink } from './TextItem';
 
-/** Hovers the button and expects the tooltip with `title`, or none for `null`. */
-async function expectTooltipOnHover(title: string | null) {
+/**
+ * Hovers the button and expects the tooltip with `title`, or none for `null`.
+ * The tooltip describes the button only when the caller set its title: the
+ * automatic one repeats the label, which is already the button's name.
+ */
+async function expectTooltipOnHover(title: string | null, describes = true) {
   await hoverWithPointer(screen.getByRole('button'));
   // Disabled/absent providers must stay absent past the open delay.
   if (title === null) {
@@ -24,10 +28,16 @@ async function expectTooltipOnHover(title: string | null) {
     await waitFor(() => {
       const tooltip = screen.getByRole('tooltip');
       expect(tooltip.textContent).toBe(title);
-      expect(screen.getByRole('button')).toHaveAttribute(
-        'aria-describedby',
-        tooltip.id,
-      );
+      if (describes) {
+        expect(screen.getByRole('button')).toHaveAttribute(
+          'aria-describedby',
+          tooltip.id,
+        );
+      } else {
+        expect(screen.getByRole('button')).not.toHaveAttribute(
+          'aria-describedby',
+        );
+      }
     });
   }
 }
@@ -48,11 +58,12 @@ describe('<TextItem /> tooltip contracts', () => {
     name: string;
     tooltip: AutoTooltipValue;
     title: string | null;
+    auto?: boolean;
   }>([
-    { name: 'automatic', tooltip: true, title: 'Label' },
+    { name: 'automatic', tooltip: true, title: 'Label', auto: true },
     { name: 'disabled', tooltip: false, title: null },
     { name: 'fixed string', tooltip: 'Fixed', title: 'Fixed' },
-    { name: 'automatic object', tooltip: {}, title: 'Label' },
+    { name: 'automatic object', tooltip: {}, title: 'Label', auto: true },
     { name: 'auto off', tooltip: { auto: false }, title: null },
     { name: 'fixed object', tooltip: { title: 'Fixed' }, title: 'Fixed' },
     {
@@ -70,13 +81,19 @@ describe('<TextItem /> tooltip contracts', () => {
       name: 'explicit undefined title',
       tooltip: { title: undefined },
       title: 'Label',
+      auto: true,
     },
-    { name: 'explicit null title', tooltip: { title: null }, title: 'Label' },
+    {
+      name: 'explicit null title',
+      tooltip: { title: null },
+      title: 'Label',
+      auto: true,
+    },
     // Empty content opens no bubble at all.
     { name: 'explicit empty title', tooltip: { title: '' }, title: null },
     { name: 'explicit false title', tooltip: { title: false }, title: null },
     { name: 'explicit zero title', tooltip: { title: 0 }, title: '0' },
-  ])('preserves $name resolution', async ({ tooltip, title }) => {
+  ])('preserves $name resolution', async ({ tooltip, title, auto }) => {
     await act(async () => {
       renderWithRoot(
         <TextItem as="button" tooltip={tooltip}>
@@ -84,7 +101,7 @@ describe('<TextItem /> tooltip contracts', () => {
         </TextItem>,
       );
     });
-    await expectTooltipOnHover(title);
+    await expectTooltipOnHover(title, !auto);
   });
 
   /**

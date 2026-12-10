@@ -3,6 +3,69 @@ import { createFormStore } from './store';
 import type { ValidationToken } from './types';
 
 describe('modern store lifecycle regressions', () => {
+  it('keeps errors set before a field mounts once it registers', () => {
+    const store = createFormStore();
+    store.setFieldErrors('details.name', ['Name is taken']);
+    store.register('details.name');
+    expect(store.getFieldSnapshot('details.name')).toMatchObject({
+      errors: ['Name is taken'],
+      status: 'invalid',
+    });
+    expect(store.getSnapshot().isInvalid).toBe(true);
+  });
+
+  it('keeps errors set before a field mounts when it seeds its own default', () => {
+    const store = createFormStore();
+    store.setFieldErrors('a', ['Name is taken']);
+    store.register('a', { defaultValue: 'x' });
+    expect(store.getValue('a')).toBe('x');
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: ['Name is taken'],
+      status: 'invalid',
+    });
+  });
+
+  it('keeps errors set before mount on a dependent when its dependency seeds a default', () => {
+    const store = createFormStore();
+    store.setFieldErrors('d', ['D is taken']);
+    store.register('d', { dependsOn: ['e'] });
+    store.register('e', { defaultValue: 'x' });
+    expect(store.getFieldSnapshot('d')).toMatchObject({
+      errors: ['D is taken'],
+      status: 'invalid',
+    });
+  });
+
+  it("keeps a field's errors across an unmount and a remount", () => {
+    const store = createFormStore();
+    const first = store.register('a');
+    store.setFieldErrors('a', ['Server error']);
+    first.release();
+    expect(store.getFieldSnapshot('a')?.errors).toEqual(['Server error']);
+    store.register('a', { rules: [{ required: true }] });
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: ['Server error'],
+      status: 'invalid',
+    });
+    expect(store.getSnapshot().isInvalid).toBe(true);
+    const validation = store.startValidation('a');
+    expect(validation.complete([])).toBe(true);
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: [],
+      status: 'valid',
+    });
+  });
+
+  it('drops errors a validation was replacing when the field unmounts during it', () => {
+    const store = createFormStore();
+    const field = store.register('a');
+    store.setFieldErrors('a', ['Server error']);
+    const validation = store.startValidation('a');
+    field.release();
+    expect(validation.signal.aborted).toBe(true);
+    expect(store.getFieldSnapshot('a')).toBeUndefined();
+  });
+
   it('keeps duplicate registrations quiet when both resend equivalent options', () => {
     const store = createFormStore();
     const first = store.register('a', { defaultValue: 1 });

@@ -272,6 +272,20 @@ export function createFormStore<
     if (controller) cancellations.add(controller);
   }
 
+  /**
+   * Invalidates a field whose registration changed (a mount, the owner
+   * leaving, an ownership change) but keeps the errors it shows, and the
+   * `invalid` status with them: a server error set with `setFieldErrors`
+   * before the field mounted, or the errors it had before a remount, stay
+   * until an edit or a validation replaces them. Errors under a validation
+   * this aborts are dropped, since that validation was replacing them.
+   */
+  function invalidateKeepingErrors(record: FieldRecord<ErrorValue>) {
+    const wasInvalid = record.status === 'invalid';
+    invalidate(record, !record.validation);
+    if (wasInvalid && record.errors.length) record.status = 'invalid';
+  }
+
   function cancelPending() {
     for (const controller of Array.from(cancellations)) {
       cancellations.delete(controller);
@@ -306,6 +320,7 @@ export function createFormStore<
     path: readonly string[],
     previous: object,
     config?: SetValueOptions,
+    keepErrors = false,
   ) {
     for (const record of records.values()) {
       const dependency = dependencyChanged(record, previous);
@@ -331,7 +346,8 @@ export function createFormStore<
         // show them for a value the user already replaced, so they hide until
         // it settles.
         const delayed = revalidate && !!record.owner?.options.validationDelay;
-        invalidate(record, revalidate && !delayed);
+        if (keepErrors) invalidateKeepingErrors(record);
+        else invalidate(record, revalidate && !delayed);
         if (delayed && showsErrors) record.errorsHidden = true;
         if (revalidate) void validateRecord(record, false);
       }
@@ -592,7 +608,10 @@ export function createFormStore<
       values = writePath(values, record.path, value);
       defaults = writePath(defaults, record.path, value);
       record.fieldDefault = { value };
-      invalidateRelated(record.path, previous);
+      // A seeded default is not an edit: the errors this field and the
+      // fields related to it mount with, such as a server error set before
+      // they mounted, stay.
+      invalidateRelated(record.path, previous, undefined, true);
     } else if (
       record.fieldDefault &&
       record.registrations.size > 1 &&
@@ -626,7 +645,7 @@ export function createFormStore<
       record.registrations.add(registration);
       record.owner = registration;
       seed(record, registration);
-      invalidate(record);
+      invalidateKeepingErrors(record);
     });
     return Object.freeze({
       name: record.name,
@@ -669,8 +688,10 @@ export function createFormStore<
           // after every React commit must not cause a publication loop.
           const revalidate =
             validationChanged && record.status !== 'unvalidated';
-          if (record.owner !== registration || validationChanged)
-            invalidate(record, revalidate);
+          if (record.owner !== registration || validationChanged) {
+            if (revalidate) invalidate(record, true);
+            else invalidateKeepingErrors(record);
+          }
           record.owner = registration;
           seed(record, registration);
           if (revalidate) void validateRecord(record, false);
@@ -685,7 +706,7 @@ export function createFormStore<
             record.owner = Array.from(record.registrations).sort(
               (a, b) => b.order - a.order,
             )[0];
-            invalidate(record);
+            invalidateKeepingErrors(record);
           }
           if (!record.registrations.size) {
             if (registration.options.preserve === false) {
@@ -714,9 +735,12 @@ export function createFormStore<
                 });
               } else removeValue();
             }
+            // A field with errors keeps its record, so they show again when
+            // it remounts, as its draft value does.
             if (
               !hasPath(values, record.path) &&
-              !hasPath(defaults, record.path)
+              !hasPath(defaults, record.path) &&
+              !record.errors.length
             )
               records.delete(record.name);
           }
