@@ -195,6 +195,10 @@ describe('DataTable tree navigation, on a row', () => {
     expect(row('fr')).toHaveAttribute('aria-rowindex', '3');
   });
 
+  // The virtual screen reader rebuilds its tree on every focus change, about
+  // 300 ms a key here. The release job runs the suite on one busy runner,
+  // where this ran past the 5 s default once (cut off at 5.2 s), against
+  // 1.8 s in PR CI.
   it('reads a row its level and expanded state, and its cells after it', async () => {
     renderTree({ defaultExpandedKeys: ['emea'] });
 
@@ -226,7 +230,7 @@ describe('DataTable tree navigation, on a row', () => {
         'row, APAC, not expanded, level 1, position 2, row index 5, set size 3',
       ),
     );
-  });
+  }, 15_000);
 
   it('focuses the row whose toggle a pointer presses, at the row', async () => {
     renderTree();
