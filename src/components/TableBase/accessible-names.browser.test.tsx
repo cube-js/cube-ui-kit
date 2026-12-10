@@ -112,6 +112,27 @@ describe('Chrome’s names for table headers and tree cells', () => {
     expect(await chromeNames('button')).toEqual(['Column menu Orders']);
   });
 
+  it('names a tree cell whose value renders empty by its content, toggle included', async () => {
+    renderWithRoot(
+      <DataTable
+        {...treeProps}
+        columns={[
+          {
+            ...COLUMNS[0],
+            render: (value, row) => (row.id === 'emea' ? null : String(value)),
+          },
+          COLUMNS[1],
+        ]}
+      />,
+    );
+
+    await screen.findByText('France');
+
+    // accname step 2B: an empty `aria-labelledby` result falls through to the
+    // cell's content. jsdom's dom-accessibility-api returns the empty name.
+    expect(await chromeNames('gridcell')).toContain('Collapse EMEA');
+  });
+
   it('names a tree cell and a group row’s cell by their value', async () => {
     const { unmount } = renderWithRoot(<DataTable {...treeProps} />);
 

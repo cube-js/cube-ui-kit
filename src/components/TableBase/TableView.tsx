@@ -57,6 +57,7 @@ import {
   normalizeMenuAction,
   ROW_MENU_COLUMN_KEY,
 } from './row-menu';
+import { rowRevealOffset } from './row-reveal';
 import {
   TableElement,
   TableHeaderItem,
@@ -207,6 +208,10 @@ function findMountedRow(body: HTMLElement | null, key: Key) {
  * focus scroll. An unmounted one in a virtualized body takes one immediate
  * offset, and takes focus once it mounts: `scrollToIndex` keeps re-applying
  * an offset that leaves out the sticky header.
+ *
+ * A row `TreeGridTable`'s own keys focused is already revealed (`revealRow`),
+ * so this finds it clear and leaves it: it is the backstop for the rows React
+ * Aria focuses by itself, and for a row that mounts after its key press.
  */
 function revealTreeRow(
   key: Key,
@@ -238,28 +243,19 @@ function revealTreeRow(
   if (offset != null) virtualizer?.scrollToOffset(offset);
 }
 
-/** Correct native table/header geometry only when completing row focus. */
+/**
+ * Scrolls a row the table focused clear of the sticky header and the pinned
+ * rows, where the cell navigation hook brings it too.
+ */
 function revealFocusedRow(
   row: HTMLTableRowElement,
   scroller: HTMLDivElement,
   isHeaderSticky: boolean,
 ) {
-  if (scroller.scrollHeight <= scroller.clientHeight) return;
-  const viewport = scroller.getBoundingClientRect();
-  const bounds = row.getBoundingClientRect();
-  const header = row.closest('table')?.tHead;
-  const headerHeight = isHeaderSticky
-    ? (header?.getBoundingClientRect().height ?? 0)
-    : 0;
-  const top = viewport.top + scroller.clientTop + headerHeight;
-  const bottom = viewport.top + scroller.clientTop + scroller.clientHeight;
-  if (bounds.top >= top && bounds.bottom <= bottom) return;
+  const offset = rowRevealOffset(row, scroller, isHeaderSticky);
 
-  const delta =
-    bounds.top < top || bounds.height > bottom - top
-      ? bounds.top - top
-      : bounds.bottom - bottom;
-  scroller.scrollTop += delta;
+  // Added to the offset rather than `scrollBy`: jsdom has no `scrollBy`.
+  if (offset) scroller.scrollTop += offset;
 }
 
 /** Visual/behavioural overrides a table adapter may attach to a single row. */
@@ -1700,7 +1696,13 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const content = renderColumnHeaderContent(
       column,
       sortState,
-      columnMenu.renderColumnMenuTrigger(column, menuItems, sortState, titleId),
+      columnMenu.renderColumnMenuTrigger(
+        column,
+        menuItems,
+        sortState,
+        tablePartId(tableId, 'menu', column.key),
+        titleId,
+      ),
       titleId,
       descriptionId,
     );
@@ -1759,6 +1761,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         {canResize ? (
           <ColumnResizer<T>
             column={column}
+            id={tablePartId(tableId, 'resizer', column.key)}
             label={t('itemTable.resizeColumn', 'Resize column')}
             labelledBy={titleId}
             onResize={onColumnResize!}

@@ -25,6 +25,8 @@ Two constraints follow and must not be "simplified" away:
 - `border-collapse: separate` is required. With `collapse`, a sticky `<thead>` loses its borders and they scroll away with the content. Row separators therefore live on cells, not on `<tr>`.
 - `table-layout: fixed` makes `<colgroup>` authoritative. Widths are resolved in JS (`use-table-columns.ts`) from a `ResizeObserver` measurement, not by the browser's auto layout.
 
+Pinned rows are not in the body: each edge's are a sticky `<tbody data-element="Body" data-pinned="top|bottom">` of their own, beside the one `bodyRef` holds, so their rows stack by table flow whatever their heights. Code that walks `bodyRef` never meets them; anything that measures the visible body area subtracts them through `row-reveal.ts`, as every row and cell reveal does.
+
 ## Row state is published as inherited custom properties
 
 Tasty sub-element state keys resolve against the **root**, not the element's DOM parent: inside `Cell: {}`, the key `hovered` compiles to `.t0.t0[data-hovered] […Cell]` — the _table_ hovered, not the row. A cell can therefore never react to its row's state through a state map.

@@ -3,6 +3,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 
+import { heightOf, pinnedRowsBeside, rowRevealOffset } from './row-reveal';
+
 import type { Key } from '@react-types/shared';
 import type { VirtualItem, Virtualizer } from '@tanstack/react-virtual';
 import type {
@@ -99,25 +101,6 @@ function cellAt(row: Element, ariaColIndex: number) {
   return row.querySelector<HTMLElement>(
     `:scope > [aria-colindex="${ariaColIndex}"]`,
   );
-}
-
-function heightOf(elements: Iterable<Element>) {
-  let height = 0;
-
-  for (const element of elements)
-    height += element.getBoundingClientRect().height;
-
-  return height;
-}
-
-/**
- * The pinned rows at `edge`, or at both: they sit beside the body, in the
- * `<tbody>` that sticks to their edge.
- */
-function pinnedRowsBeside(body: HTMLElement, edge?: 'top' | 'bottom') {
-  const group = edge ? `tbody[data-pinned="${edge}"]` : 'tbody[data-pinned]';
-
-  return body.parentElement?.querySelectorAll(`:scope > ${group} > tr`) ?? [];
 }
 
 /**
@@ -473,10 +456,8 @@ export function useCellNavigation<T>({
     const bounds = element.getBoundingClientRect();
     const rtl = isRtl(scroller);
     const left = viewport.left + scroller.clientLeft;
-    const top = viewport.top + scroller.clientTop;
     const isRow = element.tagName === 'TR';
     let dx = 0;
-    let dy = 0;
 
     if (
       !isRow &&
@@ -492,28 +473,7 @@ export function useCellNavigation<T>({
       else if (bounds.right > end) dx = bounds.right - end;
     }
 
-    const row = isRow ? element : element.parentElement;
-    const section = row?.parentElement;
-    const isBody = section?.tagName === 'TBODY';
-    // Sticky rows never leave the viewport: pinned rows, and a sticky header.
-    const isSticky = isBody ? row!.hasAttribute('data-pinned') : isHeaderSticky;
-
-    if (section && !isSticky) {
-      const head =
-        isBody && isHeaderSticky
-          ? (row!.closest('table')?.tHead?.getBoundingClientRect().height ?? 0)
-          : 0;
-      const start =
-        top + head + (isBody ? heightOf(pinnedRowsBeside(section, 'top')) : 0);
-      const end =
-        top +
-        scroller.clientHeight -
-        (isBody ? heightOf(pinnedRowsBeside(section, 'bottom')) : 0);
-
-      if (bounds.top < start || bounds.height > end - start)
-        dy = bounds.top - start;
-      else if (bounds.bottom > end) dy = bounds.bottom - end;
-    }
+    const dy = rowRevealOffset(element, scroller, isHeaderSticky);
 
     // Added to the offsets rather than `scrollBy`, the same move: jsdom, where
     // consumers' tests focus cells too, has no `scrollBy`.

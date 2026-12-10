@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react';
+import { useRef } from 'react';
 import { useMove } from 'react-aria';
 
 import { useEvent } from '../../hooks/use-event';
@@ -16,6 +16,8 @@ const RESIZE_MAX_WIDTH = 1000;
 
 export interface ColumnResizerProps<T> {
   column: CubeResolvedColumn<T>;
+  /** The handle's id, which its own name refers to before the title's. */
+  id: string;
   label: string;
   /**
    * The id of the column's title. The handle is named by `label` and then the
@@ -47,14 +49,13 @@ export interface ColumnResizerProps<T> {
 export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
   const {
     column,
+    id,
     label,
     labelledBy,
     onResize,
     onResizeEnd,
     tabIndex = 0,
   } = props;
-  const id = useId();
-
   // The width so far in the gesture.
   const widthRef = useRef(0);
   const currentWidth = column.width ?? column.minWidth;

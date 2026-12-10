@@ -37,7 +37,7 @@ const BOTTOM: Row[] = [
   { id: 'b2', name: 'Bottom 2', value: 2 },
 ];
 
-const grid = () => screen.getByRole('grid');
+const grid = () => screen.queryByRole('grid') ?? screen.getByRole('treegrid');
 const scroller = () =>
   grid().closest<HTMLElement>('[data-element="Scroller"]')!;
 const pinnedRows = (edge: 'top' | 'bottom') =>
@@ -194,6 +194,55 @@ describe('DataTable pinned rows', () => {
       pinnedRows('bottom')[0].top + 1,
     );
     expect(pinnedRows('bottom')[1].bottom).toBeCloseTo(port.bottom, 0);
+  });
+
+  it('scrolls a focused tree row clear of every pinned row with navigation off', async () => {
+    renderWithRoot(
+      <Table
+        height="320px"
+        cellSelectionMode="none"
+        getRowChildren={() => undefined}
+        pinnedTopRows={TOP}
+        pinnedBottomRows={BOTTOM}
+      />,
+    );
+    await vi.waitFor(() => expect(bodyRow('r0')).toBeInTheDocument());
+
+    /** The focused row sits between the pinned-top and pinned-bottom rows. */
+    function expectClearOfPinnedRows(key: string) {
+      const bounds = bodyRow(key)!.getBoundingClientRect();
+
+      expect(bounds.top).toBeGreaterThan(pinnedRows('top')[1].bottom - 1);
+      expect(bounds.bottom).toBeLessThan(pinnedRows('bottom')[0].top + 1);
+    }
+
+    await act(() => screen.getByRole('button', { name: 'Before' }).focus());
+    await act(() => realInput.keyboard('{Tab}'));
+    await vi.waitFor(() => expect(bodyRow('r0')).toHaveFocus());
+
+    // Down past the pinned-bottom rows, one row per press.
+    for (let index = 1; index <= 8; index++) {
+      await act(() => realInput.keyboard('{ArrowDown}'));
+      await vi.waitFor(() => expect(bodyRow(`r${index}`)).toHaveFocus());
+      expectClearOfPinnedRows(`r${index}`);
+    }
+
+    // Up onto a row that slid under the pinned-top rows.
+    const head = grid().querySelector('thead')!.getBoundingClientRect();
+
+    await scrollTo({
+      top:
+        scroller().scrollTop +
+        bodyRow('r7')!.getBoundingClientRect().top -
+        (head.bottom + pinnedRows('top')[0].height + 4),
+    });
+    expect(bodyRow('r7')!.getBoundingClientRect().top).toBeLessThan(
+      pinnedRows('top')[1].bottom,
+    );
+
+    await act(() => realInput.keyboard('{ArrowUp}'));
+    await vi.waitFor(() => expect(bodyRow('r7')).toHaveFocus());
+    expectClearOfPinnedRows('r7');
   });
 });
 

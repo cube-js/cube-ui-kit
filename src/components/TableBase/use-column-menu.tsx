@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
@@ -60,8 +60,6 @@ export function useColumnMenu<T>(options: UseColumnMenuOptions) {
   } = options;
   const { t } = useI18n();
   const isContextOnly = columnContextMenu === 'context-only';
-  // Prefixes each `⋮` trigger's id, which its own name refers to.
-  const triggerIdBase = useId();
 
   /**
    * The column whose menu is open, held for the whole table rather than per
@@ -183,22 +181,22 @@ export function useColumnMenu<T>(options: UseColumnMenuOptions) {
 
   /**
    * The `⋮` trigger, or `null` when the menu is context-only or absent.
-   * `titleId` is the id of the column's title, which the trigger's name ends
-   * with.
+   * `defaultId` is the trigger's id unless its props set one, which its own
+   * name refers to; `titleId` is the id of the column's title, which the
+   * trigger's name ends with.
    */
   function renderColumnMenuTrigger(
     column: CubeResolvedColumn<T>,
     items: ReactNode | null,
     sort: ColumnSortState,
+    defaultId: string,
     titleId?: string,
   ) {
     if (items == null || isContextOnly) return null;
 
     const header = column.header;
     const triggerId =
-      header?.menuTriggerProps?.id ??
-      columnMenuTriggerProps?.id ??
-      `${triggerIdBase}:${encodeURIComponent(column.key)}`;
+      header?.menuTriggerProps?.id ?? columnMenuTriggerProps?.id ?? defaultId;
 
     return (
       <MenuTrigger
