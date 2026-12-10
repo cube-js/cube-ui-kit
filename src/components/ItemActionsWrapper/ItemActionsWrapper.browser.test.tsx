@@ -491,7 +491,7 @@ describe('ItemButton actions run', () => {
       .closest('[data-element="Actions"]')!
       .getBoundingClientRect();
 
-    await waitFor(() => expect(run.width).toBeGreaterThan(0));
+    expect(run.width).toBeGreaterThan(0);
     expect(run.left - row.left).toBeLessThan(4);
     expect(run.right).toBeLessThan(row.left + row.width / 2);
   });
