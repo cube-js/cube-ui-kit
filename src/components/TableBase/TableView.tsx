@@ -1,7 +1,7 @@
 import { getInteractionModality } from '@react-aria/interactions';
 import { isMac } from '@react-aria/utils';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useGlobalStyles } from '@tenphi/tasty';
+import { mergeStyles, useGlobalStyles } from '@tenphi/tasty';
 import clsx from 'clsx';
 import {
   Fragment,
@@ -26,7 +26,6 @@ import { SIZE_NAME_TO_KEY, SIZES } from '../../tokens/sizes';
 import { mergeProps } from '../../utils/merge-props';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { Checkbox } from '../Checkbox/Checkbox';
-import { ItemAction } from '../ItemAction/ItemAction';
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import {
   clearContextClickWord,
@@ -58,6 +57,7 @@ import {
   ROW_MENU_COLUMN_KEY,
 } from './row-menu';
 import { revealAroundTable, rowRevealOffset } from './row-reveal';
+import { RowAction, RowActionContext } from './RowAction';
 import {
   TableElement,
   TableHeaderItem,
@@ -129,6 +129,9 @@ const CELL_CONTROL_SELECTOR =
   'a,button,input,select,textarea,label[for],label:has(button,input,select,textarea),[tabindex],[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],[role="button"],[role="checkbox"],[role="switch"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="radio"],[role="textbox"],[role="combobox"],[role="slider"],[role="spinbutton"],[role="link"]';
 const NATIVE_CELL_CONTROL_SELECTOR = `:where([data-element=CellContent][data-native-row-content]) :where(${CELL_CONTROL_SELECTOR})`;
 const NATIVE_CELL_CONTROL_STYLES: Styles = { position: 'relative', zIndex: 1 };
+// The `⋮` takes the last slot of `RowActions`, so a row with no primary action
+// leaves that slot empty rather than moving its `⋮` into it.
+const ROW_MENU_TRIGGER_STYLES: Styles = { gridColumn: '-2' };
 
 function isCellControl(target: Element, row: Element) {
   const control = target.closest(CELL_CONTROL_SELECTOR);
@@ -368,6 +371,8 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   rowContextMenu?: boolean | 'context-only';
   onRowMenuAction?: (action: string, row: T, key: Key) => void;
   rowMenuTriggerProps?: Record<string, any>;
+  /** Rendered before the `⋮`, in the trailing actions column. */
+  primaryRowAction?: (row: T, ctx: CubeTableRowContext<T>) => ReactNode | null;
   rowLink?: (row: T, index: number) => NavigateArg | undefined;
   onRowAction?: (row: T, key: Key) => void;
   /** Infinite scroll: fires once the end of the list comes into view. */
@@ -876,6 +881,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     rowContextMenu = false,
     onRowMenuAction,
     rowMenuTriggerProps,
+    primaryRowAction,
     rowLink,
     onRowAction,
     onLoadMore,
@@ -1556,7 +1562,46 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isLastRow: boolean,
     pinnedEdge?: 'top' | 'bottom',
   ) {
-    const items = resolveRowMenu(row, rowIndex, rowKey);
+    // The column also holds a `primaryRowAction`, so it can exist without the
+    // `⋮`: with `rowContextMenu="context-only"`, or with no `rowMenu`.
+    const items = hasMenuColumn ? resolveRowMenu(row, rowIndex, rowKey) : null;
+    const primaryAction = primaryRowAction?.(
+      row,
+      bodyRowContext(
+        row,
+        rowKey,
+        rowIndex,
+        !!selection?.isSelected(rowKey),
+        pinnedEdge == null ? rowTreeState(rowIndex) : undefined,
+      ),
+    );
+    const hasPrimaryAction = primaryAction != null && primaryAction !== false;
+    const menu = isMenuEmpty(items) ? null : (
+      <MenuTrigger
+        isDisabled={selection?.isRowDisabled(rowKey)}
+        shouldRestoreFocus={tree ? undefined : false}
+        onOpenChange={
+          tree
+            ? undefined
+            : (isOpen) => handleRowMenuOpenChange(isOpen, rowKey, rowIndex)
+        }
+      >
+        {/* Its tab stop comes from the row (`rowActionContext`). */}
+        <RowAction
+          icon={<MoreIcon />}
+          aria-label={t('itemTable.rowActions', 'Row actions')}
+          {...rowMenuTriggerProps}
+          styles={mergeStyles(
+            ROW_MENU_TRIGGER_STYLES,
+            rowMenuTriggerProps?.styles,
+          )}
+          isDisabled={
+            selection?.isRowDisabled(rowKey) || rowMenuTriggerProps?.isDisabled
+          }
+        />
+        <Menu onAction={menuActionHandler(row, rowKey, false)}>{items}</Menu>
+      </MenuTrigger>
+    );
 
     return (
       <td
@@ -1576,38 +1621,26 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         // oxlint-disable-next-line tasty/no-style-prop -- a native cell styled by `TableElement`; carries its column's measured pin offset
         style={pinStyle(column)}
       >
-        {isMenuEmpty(items) ? null : (
+        {menu || hasPrimaryAction ? (
           <div data-element="RowActions">
-            <MenuTrigger
-              isDisabled={selection?.isRowDisabled(rowKey)}
-              shouldRestoreFocus={tree ? undefined : false}
-              onOpenChange={
-                tree
-                  ? undefined
-                  : (isOpen) =>
-                      handleRowMenuOpenChange(isOpen, rowKey, rowIndex)
-              }
-            >
-              <ItemAction
-                // Flat rows expose their resting row's menu through Tab.
-                // Tree rows retain React Aria's in-row arrow navigation.
-                tabIndex={!tree && tabStopRow?.key === rowKey ? 0 : -1}
-                icon={<MoreIcon />}
-                aria-label={t('itemTable.rowActions', 'Row actions')}
-                {...rowMenuTriggerProps}
-                isDisabled={
-                  selection?.isRowDisabled(rowKey) ||
-                  rowMenuTriggerProps?.isDisabled
-                }
-              />
-              <Menu onAction={menuActionHandler(row, rowKey, false)}>
-                {items}
-              </Menu>
-            </MenuTrigger>
+            {primaryAction}
+            {menu}
           </div>
-        )}
+        ) : null}
       </td>
     );
+  }
+
+  /**
+   * What every `RowAction` in a body row takes from it, the `⋮` included: flat
+   * rows put their resting row's actions in the tab order, and tree rows keep
+   * React Aria's in-row arrow navigation; a disabled row disables them.
+   */
+  function rowActionContext(rowKey: Key) {
+    return {
+      tabIndex: !tree && tabStopRow?.key === rowKey ? 0 : -1,
+      isDisabled: !!selection?.isRowDisabled(rowKey),
+    };
   }
 
   function renderHeaderCell(column: CubeResolvedColumn<T>, rowSpan = 1) {
@@ -2086,20 +2119,22 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         role="row"
         aria-rowindex={pinnedRowIndex(index, edge)}
       >
-        {bodyColumns.map((segment) =>
-          segment.column
-            ? renderCell(
-                segment.column,
-                row,
-                index,
-                rowKey,
-                false,
-                edge,
-                undefined,
-                nativeLinkProps,
-              )
-            : renderColumnSpacer(segment.key, segment.span, edge),
-        )}
+        <RowActionContext.Provider value={rowActionContext(rowKey)}>
+          {bodyColumns.map((segment) =>
+            segment.column
+              ? renderCell(
+                  segment.column,
+                  row,
+                  index,
+                  rowKey,
+                  false,
+                  edge,
+                  undefined,
+                  nativeLinkProps,
+                )
+              : renderColumnSpacer(segment.key, segment.span, edge),
+          )}
+        </RowActionContext.Provider>
       </tr>
     );
     const link =
@@ -2136,24 +2171,28 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   ) {
     const rowKey = bodyRowKey(row, rowIndex);
 
-    return bodyColumns.map((segment) =>
-      segment.column
-        ? renderCell(
-            segment.column,
-            row,
-            rowIndex,
-            rowKey,
-            rowIndex === rows.length - 1,
-            undefined,
-            treeItemAria,
-            nativeLinkProps,
-          )
-        : renderColumnSpacer(
-            segment.key,
-            segment.span,
-            undefined,
-            rowIndex === rows.length - 1,
-          ),
+    return (
+      <RowActionContext.Provider value={rowActionContext(rowKey)}>
+        {bodyColumns.map((segment) =>
+          segment.column
+            ? renderCell(
+                segment.column,
+                row,
+                rowIndex,
+                rowKey,
+                rowIndex === rows.length - 1,
+                undefined,
+                treeItemAria,
+                nativeLinkProps,
+              )
+            : renderColumnSpacer(
+                segment.key,
+                segment.span,
+                undefined,
+                rowIndex === rows.length - 1,
+              ),
+        )}
+      </RowActionContext.Provider>
     );
   }
 
@@ -2236,7 +2275,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         {...cellNav.fullWidthCellProps(rowKey)}
       >
         <div data-element="FullWidthContent">
-          <div data-element="FullWidthLabel">{content}</div>
+          <div data-element="FullWidthLabel">
+            <RowActionContext.Provider value={rowActionContext(rowKey)}>
+              {content}
+            </RowActionContext.Provider>
+          </div>
         </div>
       </td>,
       ...gapSpans.map((gapSpan, index) =>

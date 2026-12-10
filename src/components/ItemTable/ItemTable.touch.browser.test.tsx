@@ -103,9 +103,11 @@ describe('ItemTable on a touch screen', () => {
     expect(matchMedia('(hover: none)').matches).toBe(true);
 
     for (const key of ['r0', 'r1']) {
-      const actions = row(key).querySelector('[data-element="RowActions"]')!;
+      const trigger = row(key).querySelector(
+        '[data-element="RowActions"] button',
+      )!;
 
-      expect(getComputedStyle(actions).opacity).toBe('1');
+      expect(getComputedStyle(trigger).opacity).toBe('1');
     }
   });
 

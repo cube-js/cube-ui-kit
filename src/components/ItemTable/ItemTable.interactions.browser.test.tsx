@@ -915,9 +915,11 @@ describe('ItemTable row menu on scroll', () => {
 });
 
 describe('ItemTable auto-hidden row actions', () => {
-  const rowActions = (key: string) =>
-    row(key).querySelector<HTMLElement>('[data-element="RowActions"]')!;
-  const opacityOf = (key: string) => getComputedStyle(rowActions(key)).opacity;
+  // The trigger hides itself, as every `RowAction` does, so it is the
+  // trigger's opacity that matters, not its wrapper's.
+  const trigger = (key: string) =>
+    within(row(key)).getByRole('button', { name: 'Row actions' });
+  const opacityOf = (key: string) => getComputedStyle(trigger(key)).opacity;
 
   function renderTable(autoHideRowActions = true) {
     renderWithRoot(
@@ -947,7 +949,7 @@ describe('ItemTable auto-hidden row actions', () => {
 
     for (const key of ['r0', 'r1', 'r2']) {
       await vi.waitFor(() => expect(opacityOf(key)).toBe('0'));
-      expect(rowActions(key).getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(trigger(key).getBoundingClientRect().width).toBeGreaterThan(0);
     }
 
     expect(screen.getAllByRole('button', { name: 'Row actions' })).toHaveLength(
@@ -992,7 +994,7 @@ describe('ItemTable auto-hidden row actions', () => {
     // end before reading it.
     await restPointer();
     await Promise.allSettled(
-      rowActions('r1')
+      trigger('r1')
         .getAnimations()
         .map((animation) => animation.finished),
     );

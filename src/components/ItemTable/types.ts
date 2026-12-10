@@ -271,10 +271,19 @@ export interface CubeItemTableProps<T = any>
   onRowMenuAction?: (action: string, row: T, key: Key) => void;
   rowMenuTriggerProps?: Partial<CubeItemActionProps>;
   /**
-   * Hides each row's `⋮` trigger until the row is hovered or holds focus, or
-   * the menu it opened is open. A device without hover always shows it. A
-   * hidden trigger keeps its place, its tab stop and its accessible name. Inert
-   * unless `rowContextMenu` is `true`, the only mode with a trigger.
+   * The row's main action, as an `ItemTable.RowAction`, just before its `⋮` in
+   * the actions column, which is one action wider for it. Return `null` to give
+   * a row none: its slot stays empty, so every `⋮` keeps its place. With no `⋮`
+   * column, the action takes the `⋮`'s place. More actions go in `rowMenu`, or
+   * in a cell, as `ItemTable.RowAction`s in a column's `render`.
+   */
+  primaryRowAction?: (row: T, ctx: CubeTableRowContext<T>) => ReactNode | null;
+  /**
+   * Hides each row's actions until the row is hovered or holds focus: its `⋮`
+   * trigger and every `ItemTable.RowAction` in it, except one with
+   * `autoHide={false}`. An action stays while it is pressed, and the `⋮` while
+   * its menu is open. A device without hover always shows them. A hidden
+   * action keeps its place, its tab stop and its accessible name.
    * @default false
    */
   autoHideRowActions?: boolean;

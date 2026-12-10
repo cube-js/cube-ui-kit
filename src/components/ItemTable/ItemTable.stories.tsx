@@ -1,9 +1,12 @@
+import { IconStar, IconStarFilled } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { DatabaseIcon } from '../../icons/DatabaseIcon';
 import { FolderIcon } from '../../icons/FolderIcon';
+import { PlayIcon } from '../../icons/PlayIcon';
 import { PlusIcon } from '../../icons/PlusIcon';
+import { ReloadIcon } from '../../icons/ReloadIcon';
 import { UserIcon } from '../../icons/UserIcon';
 import { waitForTransitions } from '../../stories/interactions';
 import { Button } from '../Button/Button';
@@ -1124,10 +1127,16 @@ export const RowInteraction: Story = {
 };
 
 /**
- * `autoHideRowActions`: the snapshot moves focus to the second row from the
- * keyboard, so only its `⋮` shows. It doesn't hover one: a play function's
- * synthetic pointer events never set CSS `:hover`, so the browser spec covers
- * hover with a real pointer.
+ * Row actions under `autoHideRowActions`: the `⋮`, a `primaryRowAction` before
+ * it (Restart, or Start for a stopped deployment, and none for a failed one),
+ * and an `ItemTable.RowAction` in a cell: the star right after the name, as
+ * Cloud's workbook list has it. A starred row's star opts out with
+ * `autoHide={false}`, so it shows at rest.
+ *
+ * The snapshot moves focus to the second row from the keyboard, so only its
+ * actions show, and the starred rows' stars. It doesn't hover one: a play
+ * function's synthetic pointer events never set CSS `:hover`, so the browser
+ * spec covers hover with a real pointer.
  */
 export const AutoHideRowActions: Story = {
   args: {
@@ -1140,6 +1149,50 @@ export const AutoHideRowActions: Story = {
         <Menu.Item key="delete">Delete</Menu.Item>
       </>
     ),
+    primaryRowAction: (row: Deployment) =>
+      row.status === 'failed' ? null : (
+        <ItemTable.RowAction
+          icon={row.status === 'running' ? <ReloadIcon /> : <PlayIcon />}
+          tooltip={`${row.status === 'running' ? 'Restart' : 'Start'} ${row.name}`}
+        />
+      ),
+  },
+  render: function AutoHideRowActionsStory(args) {
+    const [starred, setStarred] = useState<ReadonlySet<string>>(
+      () => new Set(['d1', 'd4']),
+    );
+    const toggleStar = (id: string) =>
+      setStarred((current) => {
+        const next = new Set(current);
+
+        if (!next.delete(id)) next.add(id);
+
+        return next;
+      });
+    const columns: CubeItemTableColumn<Deployment>[] = [
+      {
+        ...COLUMNS[0],
+        // The star sits right after the name, in the row's first cell.
+        render: (value, row) => {
+          const isStarred = starred.has(row.id);
+
+          return (
+            <Space gap=".5x" placeItems="center">
+              <Text ellipsis>{value}</Text>
+              <ItemTable.RowAction
+                icon={isStarred ? <IconStarFilled /> : <IconStar />}
+                tooltip={`${isStarred ? 'Unstar' : 'Star'} ${row.name}`}
+                autoHide={!isStarred}
+                onPress={() => toggleStar(row.id)}
+              />
+            </Space>
+          );
+        },
+      },
+      ...COLUMNS.slice(1),
+    ];
+
+    return <ItemTable {...args} columns={columns} />;
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -1148,8 +1201,9 @@ export const AutoHideRowActions: Story = {
       table.querySelector<HTMLTableRowElement>(
         `tbody tr[data-element="Row"][data-row-index="${index}"]`,
       )!;
-    const opacity = (index: number) =>
-      getComputedStyle(row(index).querySelector('[data-element="RowActions"]')!)
+    // Each action hides itself, the `⋮` included.
+    const opacity = (index: number, name: string | RegExp) =>
+      getComputedStyle(within(row(index)).getByRole('button', { name }))
         .opacity;
 
     row(0).focus();
@@ -1157,8 +1211,12 @@ export const AutoHideRowActions: Story = {
     await waitFor(() => expect(row(1)).toHaveFocus());
     await waitForTransitions(table);
     await waitFor(() => {
-      expect(opacity(1)).toBe('1');
-      expect(opacity(0)).toBe('0');
+      expect(opacity(1, 'Row actions')).toBe('1');
+      expect(opacity(1, /^Start/)).toBe('1');
+      expect(opacity(1, /^Star /)).toBe('1');
+      expect(opacity(0, 'Row actions')).toBe('0');
+      expect(opacity(0, /^Restart/)).toBe('0');
+      expect(opacity(0, /^Unstar/)).toBe('1');
     });
   },
 };

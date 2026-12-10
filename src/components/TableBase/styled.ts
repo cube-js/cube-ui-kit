@@ -103,17 +103,21 @@ const CELL_STYLES: Styles = {
   // shadows and both share this map, so the two compose rather than one
   // clobbering the other on a pinned selected cell.
   //
+  // The edge shows only while the table scrolls sideways (`scroll-x`): with
+  // nothing passing under the pin, it would only divide one column from the
+  // next, which a table without column dividers does nowhere else.
+  //
   // The ring is a shadow rather than an `outline`: an outline is drawn OUTSIDE
   // the box, over the row divider above and the column rule to the left. An
   // inset shadow lands exactly on the cell's own edges and costs no layout.
   shadow: {
     '': false,
-    '@own(pin-edge) & @own(pin=start)': 'inset -1bw 0 0 0 #border',
-    '@own(pin-edge) & @own(pin=end)': 'inset 1bw 0 0 0 #border',
+    'scroll-x & @own(pin-edge) & @own(pin=start)': 'inset -1bw 0 0 0 #border',
+    'scroll-x & @own(pin-edge) & @own(pin=end)': 'inset 1bw 0 0 0 #border',
     '@own(cell-selected)': 'inset 0 0 0 $ring-width #purple',
-    '@own(cell-selected) & @own(pin-edge) & @own(pin=start)':
+    'scroll-x & @own(cell-selected) & @own(pin-edge) & @own(pin=start)':
       'inset 0 0 0 $ring-width #purple, inset -1bw 0 0 0 #border',
-    '@own(cell-selected) & @own(pin-edge) & @own(pin=end)':
+    'scroll-x & @own(cell-selected) & @own(pin-edge) & @own(pin=end)':
       'inset 0 0 0 $ring-width #purple, inset 1bw 0 0 0 #border',
   },
   // The keyboard's active cell, body or header: an outline pulled inside the
@@ -693,33 +697,31 @@ export const TableElement = tasty({
       fontVariantNumeric: 'tabular-nums',
     },
 
-    /** Wraps the `⋮` trigger so it centres without becoming a table cell box. */
     CellContent: {
       $: '> Scroller > Table > Body > Row > Cell >',
       // A stable, inline owner preserves custom renderer flow and state.
       display: 'inline',
     },
 
+    /**
+     * The trailing actions cell's content: the row's `⋮`, and its
+     * `primaryRowAction` before it. One 24px slot each, an `ItemAction`'s size,
+     * `$item-gap` apart and centred: with a primary action the column is one
+     * slot wider (`ROW_ACTION_SLOT_WIDTH`), so the `⋮` keeps its x. The `⋮`
+     * takes the last slot itself, so a row with no primary action leaves its
+     * slot empty. Each action hides itself (`RowAction`).
+     */
     RowActions: {
       $: '> Scroller > Table > Body > Row > Cell >',
       position: 'relative',
       // Above `RowLink`, or the stretched anchor would swallow its clicks.
       zIndex: 1,
-      display: 'flex',
+      display: 'grid',
+      gridTemplateColumns: { '': '3x', 'primary-row-action': '3x 3x' },
+      gap: '$item-gap',
       placeContent: 'center',
       placeItems: 'center',
       height: '100%',
-      // `autoHideRowActions`: hidden until its row is hovered or holds focus,
-      // read from the row's `$row-actions-shown`, since a state key here would
-      // ask about the table. An open menu presses its trigger, so it stays
-      // while focus is in the menu. Opacity alone, so a hidden trigger keeps
-      // its place, its tab stop and its accessible name.
-      opacity: {
-        '': 1,
-        'auto-hide-row-actions': '$row-actions-shown',
-        'auto-hide-row-actions & (@own(:has([data-pressed])) | @media(hover: none))': 1,
-      },
-      transition: 'opacity',
     },
 
     /**
@@ -930,11 +932,14 @@ export const TableElement = tasty({
         '': 'none',
         '@own(:hover)': 'underline',
       },
-      // Read by `RowActions` under `auto-hide-row-actions`: 1 while the pointer
-      // is over the row or focus is in it, the row itself included.
+      // Read by every `RowAction` in the row, the `⋮` included: 1 shows them.
+      // Under `auto-hide-row-actions` only while the pointer is over the row or
+      // focus is in it, the row itself included, and always on a device
+      // without hover.
       '$row-actions-shown': {
-        '': 0,
-        '@own(:hover) | @own(:focus-within)': 1,
+        '': 1,
+        'auto-hide-row-actions': 0,
+        'auto-hide-row-actions & (@own(:hover) | @own(:focus-within) | @media(hover: none))': 1,
       },
     },
     /**
