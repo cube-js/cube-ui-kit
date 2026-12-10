@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { userEvent as realInput } from 'vitest/browser';
 
 import { EditIcon } from '../../icons/EditIcon';
@@ -400,5 +401,90 @@ describe('ItemTable actions column pinning', () => {
 
       expect(hit?.closest('button')).toBe(star);
     });
+  });
+
+  it('scrolls a header Tab reaches out from under the pinned column', async () => {
+    renderTable({
+      columns: [COLUMNS[0], COLUMNS[1], { ...COLUMNS[2], isSortable: true }],
+    });
+    await act(() => {
+      screen.getByTestId('Frame').style.width = '300px';
+    });
+    await vi.waitFor(() =>
+      expect(grid().closest('[data-scroll-x]')).not.toBeNull(),
+    );
+    // A sortable header is the table's first tab stop.
+    await act(() => screen.getByRole('button', { name: 'Before' }).focus());
+    await key('{Tab}');
+
+    const header = screen.getByRole('columnheader', { name: 'Star' });
+
+    expect(header).toHaveFocus();
+    await vi.waitFor(() => {
+      const box = header.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        (box.left + box.right) / 2,
+        (box.top + box.bottom) / 2,
+      );
+
+      expect(hit?.closest('th')).toBe(header);
+    });
+  });
+
+  it('leaves its scroll alone for focus in a portal opened from a cell', async () => {
+    const inner: CubeItemTableColumn<Row>[] = [
+      { key: 'name', title: 'Name', width: 240 },
+      {
+        key: 'go',
+        title: 'Go',
+        width: 120,
+        render: () => <button type="button">Inner</button>,
+      },
+    ];
+
+    renderTable({
+      columns: [
+        {
+          ...COLUMNS[0],
+          // React focus events bubble out of a portal to this table.
+          render: (value, r) => (
+            <>
+              {String(value)}
+              {r.id === 'r0' &&
+                createPortal(
+                  <div data-qa="Portal">
+                    <button type="button">Inner before</button>
+                    <ItemTable<Row>
+                      data={ROWS.slice(0, 1)}
+                      columns={inner}
+                      getRowKey={(x) => x.id}
+                      paginationMode="off"
+                    />
+                  </div>,
+                  document.body,
+                )}
+            </>
+          ),
+        },
+        ...COLUMNS.slice(1),
+      ],
+    });
+    await act(() => {
+      screen.getByTestId('Frame').style.width = '300px';
+    });
+
+    const outer = within(screen.getByTestId('Frame')).getByRole('grid');
+    const scroller = outer.parentElement!;
+
+    await vi.waitFor(() =>
+      expect(outer.closest('[data-scroll-x]')).not.toBeNull(),
+    );
+    await act(() =>
+      screen.getByRole('button', { name: 'Inner before' }).focus(),
+    );
+    await key('{Tab}');
+
+    expect(screen.getByRole('button', { name: 'Inner' })).toHaveFocus();
+    expect(scroller.scrollLeft).toBe(0);
   });
 });

@@ -65,8 +65,8 @@ export function rowRevealOffset(
 /**
  * How far to scroll `scroller` along the inline axis (as a `scrollLeft` delta)
  * to bring `element`, in a column that scrolls, clear of the columns pinned to
- * either side: by the least distance, or to the start when it is wider than
- * the room between them.
+ * either side: by the least distance, or, when it is wider than the room
+ * between them, with its left edge at the room's left edge.
  */
 export function pinnedColumnsRevealOffset(
   element: Element,

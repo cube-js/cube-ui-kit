@@ -538,7 +538,7 @@ A bounded height turns the body into a scroller and pins the header. Pinned colu
 
 The checkbox column stays with the columns pinned to the start, joining their block at its outer edge; with nothing pinned to the start, it scrolls with the rest. The actions column, with the `⋮` and the `primaryRowAction`, is always pinned to the end, so a row's actions stay in reach of a row that scrolls sideways.
 
-A pinned block draws an edge on its inner side only while the table scrolls sideways, where content passes under it. A table that fits shows none. Tab to a control that a pinned column covers scrolls it clear.
+A pinned block draws an edge on its inner side only while the table scrolls sideways, where content passes under it. A table that fits shows none. Tab to a header or a control that a pinned column covers scrolls it clear.
 
 ```jsx
 <ItemTable
@@ -678,13 +678,13 @@ This first version applies to flat tables with client, infinite or no pagination
 
 When no visible column is marked `isRowHeader`, a table with `rowLink` uses its first visible data column eligible for the row header. Set `isRowHeader={false}` on a column to exclude it from that default. Selection and action columns do not affect the choice. If no data column is eligible, the table renders no row links.
 
-Because it is a real `<a href>`, ⌘-click, middle-click and "Open in new tab" all work natively — none of which an `onClick` handler can give you. The anchor sits below the cells' own content in the stacking order, so a button or `⋮` trigger inside a cell still takes its own clicks, and its accessible name comes from the row-header cell rather than being announced as "link". The actions column and the pinned columns sit above it too, so a click there that misses a button doesn't navigate.
+Because it is a real `<a href>`, ⌘-click, middle-click and "Open in new tab" all work natively — none of which an `onClick` handler can give you. The anchor sits below the cells' own content in the stacking order, so a button or `⋮` trigger inside a cell still takes its own clicks, and its accessible name comes from the row-header cell rather than being announced as "link". The actions column and the pinned columns sit above it too, so a click in the actions column that misses a button, or in a pinned cell beside its text, doesn't navigate.
 
 The row-header cell is styled as a link — `#purple-text` at weight 600, matching the kit's `Link`, with an underline while the row is hovered. The anchor itself is invisible, so without that the row would give no sign that it navigates.
 
 `onRowAction` is the non-navigational alternative — Enter, or a click that did not land on a control inside a cell. Use one or the other, not both.
 
-Flat tables with row links, row actions or exposed row menus have a resting body-row tab stop. Up/Down move between rows, Home/End move to the first/last, and Enter activates the focused row's link or action. Down from a focused column header enters the body. Up/Down stop on a disabled row, so a screen reader announces it as disabled, but it stays inert: no link, action, menu, selection, expansion or reordering. Making a row unselectable only disables its checkbox. In-cell controls keep their own keys and Tab behavior, except `ItemTable.RowAction`, which takes the row's tab stop (see [Row Actions](#row-actions)). Reorderable rows retain their drag shortcuts.
+Flat tables with row links, row actions or exposed row menus have a resting body-row tab stop. Up/Down move between rows, Home/End move to the first/last, and Enter activates the focused row's link or action. Down from a focused column header enters the body. Up/Down stop on a disabled row, so a screen reader announces it as disabled, but it stays inert: no link, action, menu, selection, expansion or reordering. Making a row unselectable only disables its checkbox. In-cell controls keep their own keys and Tab behavior, except `ItemTable.RowAction`, which is in the tab order only while its row holds the table's tab stop (see [Row Actions](#row-actions)). Reorderable rows retain their drag shortcuts.
 
 Keyboard focus emphasizes the row background, including selected rows, matching the kit's list items. Controls inside a row keep their own focus appearance.
 

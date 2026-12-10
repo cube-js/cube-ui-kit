@@ -276,11 +276,13 @@ function revealFocusedRow(
 }
 
 /**
- * Tab to a control in a body cell is the browser's move, and its focus scroll
- * stops at the scrollport, blind to the pinned columns, so it can leave the
- * control under one. This clears it of them, as the table's own moves clear
- * their rows and cells. A pointer press leaves it where it is, and a control
- * in a pinned or full-width cell never sits under a pin.
+ * Tab to a header or to a control in a body cell is the browser's move, and
+ * its focus scroll stops at the scrollport, blind to the pinned columns, so it
+ * can leave the target under one. This clears it of them, as the table's own
+ * moves clear their rows and cells. A pointer press leaves it where it is, a
+ * pinned or full-width cell never sits under a pin, and a body cell that takes
+ * focus itself is cell navigation's to reveal. Focus that bubbles in through a
+ * portal, or from a table nested in a cell, is another scroller's.
  */
 function revealFocusedControl(
   target: EventTarget,
@@ -295,11 +297,14 @@ function revealFocusedControl(
   )
     return;
 
-  const cell = target.closest('[data-element="Cell"]');
+  const cell = target.closest(
+    '[data-element="Cell"], [data-element="HeaderCell"]',
+  );
 
   if (
     !cell ||
-    cell === target ||
+    cell.closest('[data-element="Scroller"]') !== scroller ||
+    (cell === target && cell.getAttribute('data-element') === 'Cell') ||
     cell.hasAttribute('data-pin') ||
     cell.hasAttribute('data-full-width')
   )
