@@ -1,5 +1,33 @@
 # @cube-dev/ui-kit
 
+## 0.233.0
+
+### Minor Changes
+
+- [#1802](https://github.com/cube-js/cube-ui-kit/pull/1802) [`6fbbac048`](https://github.com/cube-js/cube-ui-kit/commit/6fbbac048d931b3e3f74b1f57e60f22ed5a9852c) Thanks [@tenphi](https://github.com/tenphi)! - `useContextMenu` takes a `closeOnTargetPress` option for a list, grid or table that is one target with a menu per item: a primary press inside the target closes the open menu, as a press outside does, and the element pressed still gets the press. A press inside the menu never closes it, a right-click, Ctrl+click on a Mac, a long press and the menu keys still move it as without the option, and a control marked `data-popover-keep`, such as a `⋯` that opens the menu itself, keeps it open.
+
+### Patch Changes
+
+- [#1805](https://github.com/cube-js/cube-ui-kit/pull/1805) [`caeee20aa`](https://github.com/cube-js/cube-ui-kit/commit/caeee20aa891d436804c9d990add56a37b57339b) Thanks [@tenphi](https://github.com/tenphi)! - The automatic overflow tooltip of `Button`, `Item` and the other components that show one no longer sets `aria-describedby` on its trigger, so a screen reader reads a cut-off label once instead of twice. A tooltip with a title you set still describes its trigger.
+
+- [#1806](https://github.com/cube-js/cube-ui-kit/pull/1806) [`5eefea4da`](https://github.com/cube-js/cube-ui-kit/commit/5eefea4da5cb22d41e6970d802fe39b6298fd795) Thanks [@tenphi](https://github.com/tenphi)! - Focus rings drawn with `#focus` (table cells, column resizers and color swatches) now reach 3:1 contrast in every scheme against the table's row fills (`#surface`, `#surface-2`, `#surface-3`) and a selected cell on each, and the focus rings of `ListBox`, `FilterListBox`, `CopySnippet`, `CopyPasteBlock` and `DateRangeSeparatedPicker` use the Items' ring color, `#primary-accent-text`, instead of `#purple-03`, which fell below 3:1 in dark mode.
+
+- [#1805](https://github.com/cube-js/cube-ui-kit/pull/1805) [`caeee20aa`](https://github.com/cube-js/cube-ui-kit/commit/caeee20aa891d436804c9d990add56a37b57339b) Thanks [@tenphi](https://github.com/tenphi)! - Modern `Form`: errors set with `form.setFieldErrors()` before a field mounts now show once it mounts, and a field that unmounts and mounts again keeps its errors, as it keeps its draft value. An edit or a validation of the field replaces them, as before.
+
+- [#1805](https://github.com/cube-js/cube-ui-kit/pull/1805) [`caeee20aa`](https://github.com/cube-js/cube-ui-kit/commit/caeee20aa891d436804c9d990add56a37b57339b) Thanks [@tenphi](https://github.com/tenphi)! - `ItemButton` and the field triggers (`Select`, `Picker`, `FilterPicker`): `actions` and the caret now sit at the row's inline end in right-to-left text, the left, instead of over the start of the label.
+
+- [#1805](https://github.com/cube-js/cube-ui-kit/pull/1805) [`caeee20aa`](https://github.com/cube-js/cube-ui-kit/commit/caeee20aa891d436804c9d990add56a37b57339b) Thanks [@tenphi](https://github.com/tenphi)! - `ItemButton`: a click on an `ItemButton.Badge` in `actions` now presses the row when the badge has no tooltip. A badge with a tooltip keeps the pointer so its tooltip opens on hover.
+
+- [#1806](https://github.com/cube-js/cube-ui-kit/pull/1806) [`5eefea4da`](https://github.com/cube-js/cube-ui-kit/commit/5eefea4da5cb22d41e6970d802fe39b6298fd795) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable` and `ItemTable` column headers are named by their title, and tree and group cells by their value, so screen readers no longer read the resizer, the column menu or the expand toggle as part of them. Each resizer and column menu button now names its column ("Resize column Orders", "Column menu Orders").
+
+- [#1806](https://github.com/cube-js/cube-ui-kit/pull/1806) [`5eefea4da`](https://github.com/cube-js/cube-ui-kit/commit/5eefea4da5cb22d41e6970d802fe39b6298fd795) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable` and `ItemTable`: in Safari on high-density (Retina) screens, the footer's top border is visible again. The table's rows had covered it. A table is now a stacking context of its own (`isolation: isolate`), so the z-indexes inside it no longer compete with elements outside it.
+
+- [#1806](https://github.com/cube-js/cube-ui-kit/pull/1806) [`5eefea4da`](https://github.com/cube-js/cube-ui-kit/commit/5eefea4da5cb22d41e6970d802fe39b6298fd795) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable`: several pinned rows on one edge now stack in order instead of covering each other, pinned-top rows stick to the top edge when the header is hidden, and the row numbers stay pinned with start-pinned columns. Each edge's pinned rows are now a `Body` of their own, so `styles.Body` also matches them. `ItemTable`: the checkbox column stays pinned with start-pinned columns, and the `⋮` row menu column with end-pinned ones.
+
+- [#1806](https://github.com/cube-js/cube-ui-kit/pull/1806) [`5eefea4da`](https://github.com/cube-js/cube-ui-kit/commit/5eefea4da5cb22d41e6970d802fe39b6298fd795) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable` and `ItemTable`: a keyboard-focused row now draws the same focus ring as a focused cell, inside the row and above its pinned cells, on top of the row's focus fill. In forced colors, which drop that fill, the ring still marks the row.
+
+- [#1806](https://github.com/cube-js/cube-ui-kit/pull/1806) [`5eefea4da`](https://github.com/cube-js/cube-ui-kit/commit/5eefea4da5cb22d41e6970d802fe39b6298fd795) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable` and `ItemTable`: moving between rows with the arrow keys scrolls one row at a time instead of jumping, and keeps the row clear of the sticky header and pinned rows. In a table without a height, the page or panel around it scrolls to the focused row or cell. A table also no longer pulls focus back after the user clicks elsewhere on the page.
+
 ## 0.232.0
 
 ### Minor Changes
