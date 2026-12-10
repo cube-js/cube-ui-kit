@@ -94,7 +94,10 @@ export const TabsAction = forwardRef(function TabsAction(
   return (
     <TabsActionElement
       ref={ref}
-      type={type ?? (tabsType === 'default' ? 'outline' : 'clear')}
+      type={
+        type ??
+        (tabsType === 'default' || tabsType === 'chip' ? 'outline' : 'clear')
+      }
       size={effectiveSize}
       mods={combinedMods}
       {...rest}

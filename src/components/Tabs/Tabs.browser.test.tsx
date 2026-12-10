@@ -9,6 +9,7 @@ import {
   userEvent,
   waitFor,
 } from '../../test';
+import { Item } from '../Item/Item';
 import { Menu } from '../Menu';
 
 import { Tab, Tabs } from './Tabs';
@@ -724,5 +725,95 @@ describe('Tabs themed through the caller’s tokens', () => {
 
     expect(tabStyle('Themed').fontFamily).toMatch(/^georgia,/i);
     expect(tabStyle('Own').fontFamily).toMatch(/^courier,/i);
+  });
+});
+
+/**
+ * The chip type is the default look without the accent highlight: no
+ * indicator, and the selected tab takes `Item`'s own `item` colours rather
+ * than styles of Tabs' own. jsdom resolves neither the custom properties
+ * behind those colours nor the layout the geometry needs.
+ */
+describe('Chip-type tabs', () => {
+  const tabStyle = (name: string) =>
+    getComputedStyle(screen.getByRole('tab', { name }));
+
+  it('drops the indicator a default strip draws', async () => {
+    const strip = (type: 'default' | 'chip') => (
+      <Tabs type={type} defaultActiveKey="a">
+        <Tab key="a" title="Alpha" />
+        <Tab key="b" title="Beta" />
+      </Tabs>
+    );
+    const { rerender } = renderWithRoot(strip('default'));
+
+    await expectIndicatorUnder(screen.getByRole('tab', { name: 'Alpha' }));
+
+    rerender(strip('chip'));
+
+    await waitFor(() => expect(tabIndicator()).toBeUndefined());
+  });
+
+  it('colours the selected tab as a selected `item` Item, without the accent', () => {
+    renderWithRoot(
+      <>
+        <Tabs type="chip" defaultActiveKey="a">
+          <Tab key="a" title="Alpha" />
+          <Tab key="b" title="Beta" />
+        </Tabs>
+        <Item qa="SelectedItem" type="item" isSelected>
+          Reference
+        </Item>
+        <Item qa="RestingItem" type="item">
+          Reference
+        </Item>
+      </>,
+    );
+
+    const selectedItem = getComputedStyle(screen.getByTestId('SelectedItem'));
+    const restingItem = getComputedStyle(screen.getByTestId('RestingItem'));
+
+    expect(tabStyle('Alpha').backgroundColor).toBe(
+      selectedItem.backgroundColor,
+    );
+    expect(tabStyle('Alpha').color).toBe(selectedItem.color);
+    expect(tabStyle('Beta').backgroundColor).toBe(restingItem.backgroundColor);
+    expect(tabStyle('Beta').color).toBe(restingItem.color);
+  });
+
+  it('lays tabs out as the default type does', () => {
+    renderWithRoot(
+      <>
+        <Tabs type="default" defaultActiveKey="a">
+          <Tab key="a" title="Alpha" />
+        </Tabs>
+        <Tabs type="chip" defaultActiveKey="a">
+          <Tab key="a" title="Alpha" />
+        </Tabs>
+      </>,
+    );
+
+    const [defaultTab, chipTab] = screen
+      .getAllByRole('tab', { name: 'Alpha' })
+      .map((tab) => tab.getBoundingClientRect());
+
+    expect(chipTab.width).toBe(defaultTab.width);
+    expect(chipTab.height).toBe(defaultTab.height);
+    expect(chipTab.left).toBe(defaultTab.left);
+  });
+
+  it('colours the selected title from `#surface-text`', () => {
+    renderWithRoot(
+      <Tabs
+        type="chip"
+        defaultActiveKey="a"
+        tabListStyles={{ '#surface-text': 'rgb(0, 128, 0)' }}
+      >
+        <Tab key="a" title="Alpha" />
+        <Tab key="b" title="Beta" />
+      </Tabs>,
+    );
+
+    expect(tabStyle('Alpha').color).toBe('rgb(0, 128, 0)');
   });
 });

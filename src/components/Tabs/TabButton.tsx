@@ -35,7 +35,7 @@ import { useContextMenu } from '../Menu/use-context-menu';
 import { useBoardDragActive } from './BoardDragActiveProvider';
 import { POPOVER_PLACEMENT_BY_TABS_PLACEMENT } from './popover-placement';
 import { followTabInStrip, scrollTabIntoStrip } from './scroll-tab-into-strip';
-import { TabContainer, TabElement } from './styled';
+import { ChipTabElement, TabContainer, TabElement } from './styled';
 import { TabDropIndicator } from './TabDropIndicator';
 import { useTabsContext } from './TabsContext';
 import { ParsedTab, RADIO_SIZE_MAP, TabPlacement } from './types';
@@ -549,8 +549,11 @@ export function TabButton({
       ? RADIO_SIZE_MAP[effectiveSize === 'large' ? 'large' : 'medium']
       : effectiveSize;
 
-  // Determine Item type prop
-  const itemType = 'clear';
+  // A chip tab takes the `item` theme's colors; every other tab paints its own
+  // over `clear` (see `styled.ts`).
+  const isChipType = effectiveType === 'chip';
+  const itemType = isChipType ? 'item' : 'clear';
+  const TabItemElement = isChipType ? ChipTabElement : TabElement;
 
   // Determine shape - file type uses sharp edges
   const isFileType = effectiveType === 'file';
@@ -675,7 +678,7 @@ export function TabButton({
         actionsProps={ACTIONS_EVENT_HANDLERS}
       >
         {({ showActions, skipActionsWidthTransition }) => (
-          <TabElement
+          <TabItemElement
             insideWrapper
             hiddenActionsSpace="preserve"
             showActions={showActions}
@@ -707,7 +710,7 @@ export function TabButton({
             tooltip={tabElementTooltip}
           >
             {titleContent}
-          </TabElement>
+          </TabItemElement>
         )}
       </ItemActionsWrapper>
       {contextMenuEnabled && processedMenu && contextMenu.rendered}

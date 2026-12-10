@@ -10,7 +10,7 @@ import type { CubeMenuProps } from '../Menu';
 // =============================================================================
 
 /** Visual appearance type for tabs */
-export type TabType = 'default' | 'narrow' | 'file' | 'radio';
+export type TabType = 'default' | 'chip' | 'narrow' | 'file' | 'radio';
 
 /**
  * Where the tab bar sits relative to its panels.
@@ -125,6 +125,8 @@ export interface CubeTabsProps
   /**
    * Visual appearance type for tabs.
    * - `default` - Standard tabs with selection indicator below (default)
+   * - `chip` - Same as default without the accent highlight: the selected tab
+   *   is marked by a neutral fill, like a selected `Item`, with no indicator
    * - `narrow` - Same as default but with collapsed vertical padding on labels
    * - `file` - File-style tabs with border bottom highlight on selection, delimiter between tabs
    * - `radio` - Radio button style for tab selection
