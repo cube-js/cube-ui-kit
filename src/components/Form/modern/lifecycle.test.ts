@@ -25,6 +25,17 @@ describe('modern store lifecycle regressions', () => {
     });
   });
 
+  it('keeps errors set before mount on a dependent when its dependency seeds a default', () => {
+    const store = createFormStore();
+    store.setFieldErrors('d', ['D is taken']);
+    store.register('d', { dependsOn: ['e'] });
+    store.register('e', { defaultValue: 'x' });
+    expect(store.getFieldSnapshot('d')).toMatchObject({
+      errors: ['D is taken'],
+      status: 'invalid',
+    });
+  });
+
   it("keeps a field's errors across an unmount and a remount", () => {
     const store = createFormStore();
     const first = store.register('a');

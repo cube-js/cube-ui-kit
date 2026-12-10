@@ -320,6 +320,7 @@ export function createFormStore<
     path: readonly string[],
     previous: object,
     config?: SetValueOptions,
+    keepErrors = false,
   ) {
     for (const record of records.values()) {
       const dependency = dependencyChanged(record, previous);
@@ -345,7 +346,8 @@ export function createFormStore<
         // show them for a value the user already replaced, so they hide until
         // it settles.
         const delayed = revalidate && !!record.owner?.options.validationDelay;
-        invalidate(record, revalidate && !delayed);
+        if (keepErrors) invalidateKeepingErrors(record);
+        else invalidate(record, revalidate && !delayed);
         if (delayed && showsErrors) record.errorsHidden = true;
         if (revalidate) void validateRecord(record, false);
       }
@@ -606,14 +608,10 @@ export function createFormStore<
       values = writePath(values, record.path, value);
       defaults = writePath(defaults, record.path, value);
       record.fieldDefault = { value };
-      // Seeding a field's own default is not an edit of it: the errors it
-      // mounts with, such as a server error set before it mounted, stay.
-      const { errors, status } = record;
-      invalidateRelated(record.path, previous);
-      if (errors.length) {
-        record.errors = errors;
-        if (status === 'invalid') record.status = 'invalid';
-      }
+      // A seeded default is not an edit: the errors this field and the
+      // fields related to it mount with, such as a server error set before
+      // they mounted, stay.
+      invalidateRelated(record.path, previous, undefined, true);
     } else if (
       record.fieldDefault &&
       record.registrations.size > 1 &&
