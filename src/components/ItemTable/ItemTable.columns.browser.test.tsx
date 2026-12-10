@@ -521,54 +521,69 @@ describe('ItemTable body column window', () => {
     const onSelectionChange = vi.fn(),
       onRowAction = vi.fn(),
       onRowMenuAction = vi.fn();
-    renderWithRoot(
-      <Table
-        selectionMode="multiple"
-        onSelectionChange={onSelectionChange}
-        onRowAction={onRowAction}
-        rowContextMenu
-        rowMenu={<Menu.Item key="inspect">Inspect record</Menu.Item>}
-        onRowMenuAction={onRowMenuAction}
-      />,
-    );
-    await scrollTo(6000);
-    await act(() =>
-      realInput.click(
-        bodyRow().querySelector<HTMLElement>('[data-kind="selection"] input')!,
-      ),
-    );
-    await vi.waitFor(() =>
-      expect(onSelectionChange).toHaveBeenCalledWith(
-        ['r0'],
-        [expect.objectContaining({ id: 'r0' })],
-      ),
-    );
-    expect(onRowAction).not.toHaveBeenCalled();
-    await scrollTo(6000);
-    await vi.waitFor(() => expect(cell('c40')).toBeInTheDocument());
-    await act(() => realInput.click(cell('c40')!));
-    expect(onRowAction).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'r0' }),
-      'r0',
-    );
-    await act(() =>
-      realInput.click(
-        bodyRow().querySelector<HTMLElement>('[data-kind="actions"] button')!,
-      ),
-    );
-    await vi.waitFor(() =>
-      expect(
-        screen.getByRole('menuitem', { name: 'Inspect record' }),
-      ).toBeInTheDocument(),
-    );
-    await act(() =>
-      realInput.click(screen.getByRole('menuitem', { name: 'Inspect record' })),
-    );
-    expect(onRowMenuAction).toHaveBeenCalledWith(
-      'inspect',
-      expect.objectContaining({ id: 'r0' }),
-      'r0',
-    );
+    const width = window.innerWidth,
+      height = window.innerHeight;
+    try {
+      // Room for the table and its row menu. In the default 414px viewport the
+      // menu opens past the page's edge, so clicking an item scrolls the page
+      // first, and React Aria closes a menu whose trigger's page scrolls: the
+      // press then raced the closing menu and sometimes missed it.
+      await page.viewport(1200, 800);
+      renderWithRoot(
+        <Table
+          selectionMode="multiple"
+          onSelectionChange={onSelectionChange}
+          onRowAction={onRowAction}
+          rowContextMenu
+          rowMenu={<Menu.Item key="inspect">Inspect record</Menu.Item>}
+          onRowMenuAction={onRowMenuAction}
+        />,
+      );
+      await scrollTo(6000);
+      await act(() =>
+        realInput.click(
+          bodyRow().querySelector<HTMLElement>(
+            '[data-kind="selection"] input',
+          )!,
+        ),
+      );
+      await vi.waitFor(() =>
+        expect(onSelectionChange).toHaveBeenCalledWith(
+          ['r0'],
+          [expect.objectContaining({ id: 'r0' })],
+        ),
+      );
+      expect(onRowAction).not.toHaveBeenCalled();
+      await scrollTo(6000);
+      await vi.waitFor(() => expect(cell('c40')).toBeInTheDocument());
+      await act(() => realInput.click(cell('c40')!));
+      expect(onRowAction).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'r0' }),
+        'r0',
+      );
+      await act(() =>
+        realInput.click(
+          bodyRow().querySelector<HTMLElement>('[data-kind="actions"] button')!,
+        ),
+      );
+      await vi.waitFor(() =>
+        expect(
+          screen.getByRole('menuitem', { name: 'Inspect record' }),
+        ).toBeInTheDocument(),
+      );
+      await act(() =>
+        realInput.click(
+          screen.getByRole('menuitem', { name: 'Inspect record' }),
+        ),
+      );
+      expect(onRowMenuAction).toHaveBeenCalledWith(
+        'inspect',
+        expect.objectContaining({ id: 'r0' }),
+        'r0',
+      );
+    } finally {
+      await page.viewport(width, height);
+    }
   });
 
   it('reorders a focused DataTable header with the native keyboard delegate', async () => {
