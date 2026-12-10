@@ -10,13 +10,14 @@
  *    never coverage.
  *
  * 2. Has the job already passed on exactly these inputs? A job's inputs are
- *    every tracked file of a kind it reads, hashed by blob id. When a job goes
- *    green, the `Tests & lint` aggregator saves an empty cache entry named
- *    after that hash: a pass marker. A later push to the same PR that leaves
- *    the hash alone (one that only edits a story, say) finds the marker and
- *    skips the job. A merge from `main` or a runtime edit changes the hash, so
- *    the job runs again. Markers are only written and read by this
- *    repository's own PRs, and a "Re-run all jobs" attempt ignores them.
+ *    every tracked file of a kind it reads, hashed by blob id, and the PR's
+ *    changed paths among them, which select the specs the jsdom jobs run.
+ *    When a job goes green, the `Tests & lint` aggregator saves an empty cache
+ *    entry named after that hash: a pass marker. A later push to the same PR
+ *    that leaves the hash alone (one that only edits a story, say) finds the
+ *    marker and skips the job. A merge from `main` or a runtime edit changes
+ *    the hash, so the job runs again. Markers are only written and read by
+ *    this repository's own PRs, and a "Re-run all jobs" attempt ignores them.
  *
  * Chromatic is never skipped by a marker. Its skip marks the commit as
  * passing, which would approve visual changes an earlier push left unreviewed.
@@ -35,8 +36,20 @@ import { createHash } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-/** Every job group a file can be read by. */
-const ALL = ['tests', 'browser', 'a11y', 'chromatic', 'bundle', 'canary'];
+/**
+ * Every job group a file can be read by. `tests` is the jsdom suites, which
+ * select the specs a change reaches; `package` is the modern Form specs and
+ * the built, packed package.
+ */
+const ALL = [
+  'tests',
+  'package',
+  'browser',
+  'a11y',
+  'chromatic',
+  'bundle',
+  'canary',
+];
 
 /**
  * File kinds, first match wins. `reads` lists the job groups whose result the
@@ -71,13 +84,23 @@ export const KINDS = [
   },
   // Shipped in the package for harnesspm, and `src/harness.test.ts` imports its
   // script, so it comes before the catch-all `notes`.
-  { kind: 'harness', reads: ['tests', 'canary'], test: /^harness\// },
+  {
+    kind: 'harness',
+    reads: ['tests', 'package', 'canary'],
+    test: /^harness\//,
+  },
   // Read only by `pnpm test:types`, in `Lint, types & diagnostics`.
   { kind: 'type-fixture', reads: [], test: /^src\/.*\.test-d\.tsx?$/ },
   {
     kind: 'browser-spec',
     reads: ['browser'],
     test: /^src\/.*\.browser\.test\.tsx?$/,
+  },
+  // `React Compiler / Form & package` runs these, beside the package checks.
+  {
+    kind: 'form-spec',
+    reads: ['tests', 'package'],
+    test: /^src\/components\/Form\/modern\/(.*\.test\.tsx|(?:.*\/)?__snapshots__\/.+)$/,
   },
   {
     kind: 'spec',
@@ -90,7 +113,7 @@ export const KINDS = [
   // `src/eslint-plugin/` imports it.
   {
     kind: 'fixture',
-    reads: ['tests', 'browser'],
+    reads: ['tests', 'package', 'browser'],
     test: /^src\/.*\.fixture\.tsx?$/,
   },
   // Built into the package's `docs/` at pack time (`scripts/prepare-docs.mjs`),
@@ -133,7 +156,7 @@ const FULL = { kind: 'full', reads: ALL };
 export const JOBS = {
   tests: { reads: 'tests', marker: true },
   'compiled-tests': { reads: 'tests', marker: true },
-  'form-react': { reads: 'tests', marker: true },
+  'form-react': { reads: 'package', marker: true },
   'browser-tests': { reads: 'browser', marker: true },
   a11y: { reads: 'a11y', marker: true },
   chromatic: { reads: 'chromatic', marker: false },
@@ -150,7 +173,8 @@ export const kindOf = (path) =>
 /**
  * Hash of every tracked file a job group reads, from `git ls-tree -r` lines
  * (`<mode> <type> <blob>\t<path>`), so it changes exactly when one of them does.
- * The source-test job also hashes its changed paths, which select the suite.
+ * It also hashes the changed paths the group reads: they select the specs the
+ * jsdom jobs run, so a marker covers only the selection that passed.
  */
 export function inputHash(tree, group, changedPaths) {
   const hash = createHash('sha256');
@@ -190,12 +214,7 @@ export function plan({ jobs, files, tree = null, markers = null }) {
       if (affected && !affected.has(reads))
         return [job, { run: false, reason: 'unaffected', marker: '' }];
       const marker =
-        usesMarker && tree
-          ? markerKey(
-              job,
-              inputHash(tree, reads, job === 'tests' ? files : undefined),
-            )
-          : '';
+        usesMarker && tree ? markerKey(job, inputHash(tree, reads, files)) : '';
       if (marker && markers?.has(marker))
         return [job, { run: false, reason: 'passed', marker }];
       return [
