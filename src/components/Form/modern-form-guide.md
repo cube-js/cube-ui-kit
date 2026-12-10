@@ -244,6 +244,14 @@ Bind nested leaves directly with `name={['rows', index, 'email']}`. The optional
 
 Use `<Form.Submit>` for normal submission, including Enter in the form. It handles loading and stays enabled after validation errors so users can request feedback again. `disableOnInvalid` opts into disabling it on invalid state. Use `form.submit()` for a workflow controlled from an event handler; inspect its result (`submitted`, `invalid`, `failed`, `ignored`, or `stale`) before continuing. Choose the payload independently for each call: imperative `submit()` defaults to active values even if the root has `submitValues="all"`.
 
+Every submit validates: the modern form ignores `formNoValidate` on a submit button. For a "Save draft" button that saves without validation, use a `Button` that doesn't submit, and save the values in its `onPress`:
+
+```tsx
+<Button onPress={() => saveDraft(form.getValues())}>Save draft</Button>
+```
+
+A UI Kit `Button`'s `type` is its look, and `htmlType` its native type, which is `button` unless set, so this button doesn't submit the form. `getValues()` includes retained values of unmounted inputs; use `getActiveValues()` for only the mounted ones.
+
 To place actions or errors outside the root, pass the controller:
 
 ```tsx
