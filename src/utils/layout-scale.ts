@@ -1,7 +1,8 @@
 /**
  * How much an element is scaled on screen along an axis by an ancestor's
- * `transform: scale(…)`, such as a zoomable canvas: its on-screen size over its
- * layout size. `getBoundingClientRect()` measures in screen pixels, while
+ * `transform: scale(…)` or `scale`, such as a zoomable canvas, or a popover,
+ * which scales in from .9 on both axes as it opens: its on-screen size over
+ * its layout size. `getBoundingClientRect()` measures in screen pixels, while
  * `left`, `width` and `scrollLeft` are in layout pixels, so divide a measured
  * distance by this before using it in layout.
  */
