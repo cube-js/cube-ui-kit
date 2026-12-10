@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { useMove } from 'react-aria';
 
 import { useEvent } from '../../hooks/use-event';
@@ -17,6 +17,12 @@ const RESIZE_MAX_WIDTH = 1000;
 export interface ColumnResizerProps<T> {
   column: CubeResolvedColumn<T>;
   label: string;
+  /**
+   * The id of the column's title. The handle is named by `label` and then the
+   * title ("Resize column Orders"), as React Aria's resizer is named by its
+   * header, so the handles in a row are told apart.
+   */
+  labelledBy?: string;
   /** Live during the drag, so the column follows the pointer. */
   onResize: (columnKey: string, width: number) => void;
   /** Once, when the drag or key press finishes. For persistence and callbacks. */
@@ -39,7 +45,15 @@ export interface ColumnResizerProps<T> {
  * to its content.
  */
 export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
-  const { column, label, onResize, onResizeEnd, tabIndex = 0 } = props;
+  const {
+    column,
+    label,
+    labelledBy,
+    onResize,
+    onResizeEnd,
+    tabIndex = 0,
+  } = props;
+  const id = useId();
 
   // The width so far in the gesture.
   const widthRef = useRef(0);
@@ -146,7 +160,9 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
       // regions, and it is what makes the value readable to a screen reader.
       role="separator"
       tabIndex={tabIndex}
+      id={id}
       aria-label={label}
+      aria-labelledby={labelledBy ? `${id} ${labelledBy}` : undefined}
       aria-orientation="vertical"
       aria-valuenow={column.width ?? undefined}
       aria-valuemin={column.resizeMinWidth}
