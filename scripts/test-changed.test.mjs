@@ -1,5 +1,37 @@
 // @vitest-environment node
-import { vitestArgs } from './test-changed.mjs';
+import { parseArgs, vitestArgs } from './test-changed.mjs';
+
+it('passes the compiled job’s options to Vitest unchanged', () => {
+  expect(
+    parseArgs(
+      [
+        '--base',
+        'HEAD^1',
+        '--',
+        '--config',
+        'vitest.compiled.config.ts',
+        '--maxWorkers=2',
+        '--shard=1/3',
+      ],
+      {},
+    ),
+  ).toEqual({
+    base: 'HEAD^1',
+    options: [
+      '--config',
+      'vitest.compiled.config.ts',
+      '--maxWorkers=2',
+      '--shard=1/3',
+    ],
+  });
+});
+
+it('compares with the PR’s base branch when CI names one', () => {
+  expect(parseArgs([], { GITHUB_BASE_REF: 'main' })).toEqual({
+    base: 'origin/main',
+    options: [],
+  });
+});
 
 it('skips changes that the source suite does not read', () => {
   expect(vitestArgs(['docs/rules/ci.md'])).toEqual([]);

@@ -3,7 +3,7 @@ name: implement
 description: "Take a UI Kit task from its issue to a merged PR, stage by stage: understand, Entropy gate, ask, build, review rounds, PR, merge, finish. Use when asked to implement, fix or build a UI Kit task end to end from a Linear issue, a Slack thread, a GitHub issue or a description."
 argument-hint: "[Linear issue, Slack thread, GitHub issue or description]"
 metadata:
-  version: "1.4.0"
+  version: "1.5.0"
 ---
 
 # Implement a UI Kit task
@@ -35,7 +35,7 @@ Create the branch now, `type/scope` as [CONTRIBUTING](../../../CONTRIBUTING.md) 
 
 ## 2. Entropy task gate
 
-Before any question and any code, assess the plan as [`create-ticket` step 4](../create-ticket/SKILL.md#4-run-the-entropy-task-assessment) does, for UI Kit and for Cloud as its consumer. Reuse an assessment on the issue that still covers this scope. When you reassess an issue stage 1 filed, replace its assessment section and Entropy labels with the new result. On `pass` or `exception accepted`, go on. On `changes needed`, simplify the plan within the requirement, or narrow the scope with the user, and assess again. On `unverified`, get the missing evidence, or go on only with the user's agreement. Once the scope clears, file the issue stage 1 held back with `create-ticket`.
+Before any question and any code, assess the plan as [`create-ticket` step 4](../create-ticket/SKILL.md#4-run-the-entropy-task-assessment) does, for UI Kit and for Cloud as its consumer: in its short form, which you write yourself, when the task adds nothing. Reuse an assessment on the issue that still covers this scope. When you reassess an issue stage 1 filed, replace its assessment section and Entropy labels with the new result. On `pass` or `exception accepted`, go on. On `changes needed`, simplify the plan within the requirement, or narrow the scope with the user, and assess again. On `unverified`, get the missing evidence, or go on only with the user's agreement. Once the scope clears, file the issue stage 1 held back with `create-ticket`.
 
 **Done when** Decisions hold `pass` or `exception accepted` for the current scope, or the user's agreement to go on unverified.
 
@@ -58,14 +58,22 @@ Ask only what changes what you build: a later comment or document that contradic
 
 ## 5. Review rounds
 
-Each round reviews the whole committed branch diff against `origin/main`, after `git fetch origin main`:
+Reviewers are for what you could not check yourself. A change that adds nothing and whose effect you verified gets your own review; CI and the PR's approval stay its independent check. Round 1 reviews the whole committed branch diff against `origin/main`, after `git fetch origin main`, with the reviewers its diff calls for:
+
+| When the diff | Reviewers |
+| --- | --- |
+| changes nothing the package ships or documents: only specs, `scripts/`, `.github/`, `docs/rules/`, agent files, lint, test or CI config, or a dependency bump with no source change | none: review it yourself |
+| changes what the package ships or documents: anything else under `src/`, stories and `.docs.mdx` included, or the package's exports and build | [`ui-review`](../ui-review/SKILL.md) |
+| also adds something someone must learn or maintain ([`create-ticket` step 4](../create-ticket/SKILL.md#4-run-the-entropy-task-assessment) says what counts) | `ui-review` and [`entropy-review`](../entropy-review/SKILL.md), with `ui-review` told to leave Entropy to it |
 
 1. **Start the round's checks** in the background. A failing check is one of the round's findings.
-2. **Launch two read-only reviewers at once:** one runs [`ui-review`](../ui-review/SKILL.md), the other [`entropy-review`](../entropy-review/SKILL.md). Give each the plan, `sources.md` and the base and head SHAs, and ask for a severity on each finding: **High** breaks behaviour, accessibility or the public API for consumers; **Medium** breaks a repository rule or adds a burden a reviewer would block on; **Low** is polish. In Claude, use `Agent`; in Codex, its sub-agent tools. With no sub-agents, run the two passes yourself and say the review had no independent reviewers.
+2. **Launch the reviewers at once**, read-only. Give each the plan, `sources.md` and the base and head SHAs, and ask for a severity on each finding: **High** breaks behaviour, accessibility or the public API for consumers; **Medium** breaks a repository rule or adds a burden a reviewer would block on; **Low** is polish. In Claude, use `Agent`; in Codex, its sub-agent tools. With no sub-agents, run the passes yourself and say the review had no independent reviewers. **Reviewing it yourself:** read the diff once against the rules that govern its paths (the `AGENTS.md` sections and `docs/rules/` files that name them), with the same severities and the Entropy level line, and log the round as yours.
 3. **Triage.** Merge the reports and drop duplicates. Check every High and Medium against the lines it cites before acting: a severity label is not evidence. Record a verdict per finding in the Review log: **fix**, **decline** with the reason and the evidence (the next round reads it as settled), or **ask the user** (a product question). Entropy task objections go to the user and pause the work they affect.
 4. **Fix** what holds up and the cheap Lows, commit, and start the next round.
 
-**Stable** means a round with no confirmed High or Medium finding and every check green. **Cap: 4 rounds.** If the fourth still confirms a High or Medium finding, stop and bring it to the user: by then it is usually a design problem, not a polish problem.
+**Later rounds review the fixes:** `git diff <last reviewed sha>..HEAD`, with the whole diff as context, by `ui-review` when the fixes change what the package ships, else by you. Run round 1's shape again on the whole diff after a structural fix (a changed approach, a moved responsibility, a new public API), and when a fix moves the diff into a row with more reviewers.
+
+**Stable** means a round with no confirmed High or Medium finding and every check green: fixing its Lows needs no further round. **Cap: 4 rounds.** If the fourth still confirms a High or Medium finding, stop and bring it to the user: by then it is usually a design problem, not a polish problem.
 
 **Done when** a round is stable, or the user decided at the cap.
 

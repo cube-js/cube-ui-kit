@@ -188,10 +188,11 @@ jobs:
           name: react-compiler-package
           path: dist/react-compiler-report.json
 
-  # The full jsdom suite through the release compiler transform, sharded like
-  # `tests` above (~8 minutes in one job).
+  # The jsdom specs this change reaches, through the release compiler
+  # transform: selected and sharded like `tests` above. Tooling, configuration
+  # and dependency changes select the full suite (~8 minutes in one job).
   compiled-tests:
-    name: 'React Compiler / All components (${{ matrix.shard }}/3)'
+    name: 'React Compiler / Source tests (${{ matrix.shard }}/3)'
     needs: plan
     if: ${{ !cancelled() && github.head_ref != 'changeset-release/main' && needs.plan.outputs.compiled-tests != 'false' }}
     runs-on: ubuntu-latest
@@ -201,6 +202,8 @@ jobs:
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -208,8 +211,8 @@ jobs:
           cache: 'pnpm'
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Verify all components with the release compiler transform
-        run: pnpm test:compiled --maxWorkers=2 --shard=${{ matrix.shard }}/3
+      - name: Run the tests for the changed surface with the release compiler transform
+        run: pnpm test:changed --base HEAD^1 -- --config vitest.compiled.config.ts --maxWorkers=2 --shard=${{ matrix.shard }}/3
 
   browser-tests:
     name: 'Browser tests / Compiler ${{ matrix.compiler }} (${{ matrix.shard }}/2)'
