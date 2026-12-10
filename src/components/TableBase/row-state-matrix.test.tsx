@@ -36,7 +36,7 @@ function parseRules(css: string): Rule[] {
 }
 
 /**
- * Rules targeting a body `Row` itself, excluding `HeadRow`/`FootRow`.
+ * Rules targeting a body `Row` itself, excluding `HeadRow`.
  */
 function bodyRowRules(css: string): Rule[] {
   return parseRules(css).filter(

@@ -190,7 +190,8 @@ export const TableElement = tasty({
     },
     // The whole `<thead>`, where pinned-top rows stick. `TableView` sets the
     // measured height while there are pinned-top rows, since grouped and
-    // wrapped headers are taller than one row; this is one row and its border.
+    // wrapped headers are taller than one row, and 0 when the header is
+    // hidden; this is one row and its border.
     '$head-height': '($header-height + 1bw)',
     // 16px. Matches the `cellHorizontalPadding` the Cloud tables ship (ag-grid's
     // own default is 15px, which is off the 8px grid).
@@ -766,6 +767,26 @@ export const TableElement = tasty({
     /* ── body ─────────────────────────────────────────────────────────── */
     Body: {
       $: '> Scroller > Table >',
+      /**
+       * Totals and subtotals, pinned to the edges of the scroller.
+       *
+       * Each edge's pinned rows are a `<tbody>` of their own, so they keep
+       * ordinary row styling, and the group is sticky rather than each row:
+       * its rows stack by table flow, whatever their heights. The top offset is
+       * the header's own height — a pinned row sticks *under* the header, not
+       * over it: the whole `<thead>`, grouped and wrapped rows included
+       * (`$head-height`). A header that scrolls away leaves nothing to stick
+       * under.
+       */
+      position: { '': 'static', '@own(pinned)': 'sticky' },
+      insetBlockStart: {
+        '': 'auto',
+        '@own(pinned=top)': '$head-height',
+        '@own(pinned=top) & !sticky-header': 0,
+      },
+      insetBlockEnd: { '': 'auto', '@own(pinned=bottom)': 0 },
+      // Over the scrolling rows, under the head.
+      zIndex: { '': 'auto', '@own(pinned)': 1 },
     },
     SectionRow: {
       $: '> Scroller > Table > Body >',
@@ -809,25 +830,11 @@ export const TableElement = tasty({
       },
       // `position: relative` (below) is also the containing block for
       // `RowLink`, which stretches over the whole row from inside the
-      // row-header cell, and for the drop indicator.
-      /**
-       * Totals and subtotals, pinned to the edges of the scroller.
-       *
-       * They live in `<tbody>` so they keep ordinary row styling, so the
-       * stickiness has to be stated here. The top offset is the header's own
-       * height — a pinned row sticks *under* the header, not over it: the
-       * whole `<thead>`, grouped and wrapped rows included (`$head-height`).
-       * A header that scrolls away leaves nothing to stick under.
-       */
-      position: { '': 'relative', '@own(pinned)': 'sticky' },
-      insetBlockStart: {
-        '': 'auto',
-        '@own(pinned=top)': '$head-height',
-        '@own(pinned=top) & !sticky-header': 0,
-      },
-      insetBlockEnd: { '': 'auto', '@own(pinned=bottom)': 0 },
+      // row-header cell, and for the drop indicator. A pinned row is no
+      // exception: its `Body` is what sticks.
+      position: 'relative',
       // Keep cell/link layers inside their row, below pinned rows and the head.
-      zIndex: { '': 0, '@own(pinned)': 1 },
+      zIndex: 0,
 
       // The row being dragged, and a row that would receive a drop *on* it.
       // Landing *between* rows is drawn by `DropIndicator` instead.
@@ -1071,37 +1078,12 @@ export const TableElement = tasty({
       textAlign: 'center',
     },
 
-    /* ── foot (pinned totals) ─────────────────────────────────────────── */
-    /* ── consumer overlay ─────────────────────────────────────────────── */
-    /**
-     * Sits over the Scroller, not inside it, so it stays put while the rows
-     * underneath remain scrollable and readable.
-     *
-     * A refresh does NOT use this — it sweeps the table itself (see `Table`).
-     * A spinner parked in the middle of the rows covered the very content the
-     * "keep showing the previous result" behaviour exists to preserve.
-     */
-    Overlay: {
-      $: '>',
-      gridRow: 2,
-      position: 'absolute',
-      inset: 0,
-      display: 'flex',
-      placeContent: 'center',
-      placeItems: 'center',
-      // No scrim: the body already dims itself, and a second layer of dimming
-      // over the same rows only makes the previous result harder to read — the
-      // one thing this behaviour exists to preserve.
-      zIndex: 3,
-      pointerEvents: 'none',
-    },
-
     /**
      * The scroller's focus ring under keyboard cell navigation, while focus
      * is parked on it (a window unmounted the active cell). A layer over the
-     * scroller, as `Overlay` is, so it neither scrolls nor paints under the
-     * sticky header and the pinned cells, which an outline on the scroller
-     * did. An outline, not a shadow, so forced colors keep it.
+     * scroller, so it neither scrolls nor paints under the sticky header and
+     * the pinned cells, which an outline on the scroller did. An outline, not
+     * a shadow, so forced colors keep it.
      */
     FocusRing: {
       $: '>',
@@ -1110,8 +1092,7 @@ export const TableElement = tasty({
       gridRow: '2 / 3',
       position: 'absolute',
       inset: 0,
-      // Above the sticky header, the pinned cells and the foot (2); an
-      // overlay, later in tree order, stays above it.
+      // Above the sticky header (2) and the pinned rows (1).
       zIndex: 3,
       pointerEvents: 'none',
       // The frame's rounded corners, which the root clips to, as on the
@@ -1129,26 +1110,6 @@ export const TableElement = tasty({
       },
       outlineOffset: '(-2 * $ring-width)',
     },
-
-    Foot: {
-      $: '> Scroller > Table >',
-      position: 'sticky',
-      inset: '0 bottom',
-      zIndex: 2,
-    },
-    FootRow: {
-      $: '> Scroller > Table > Foot >',
-      position: 'relative',
-      '#row-base': '#surface-2',
-      '$row-overlay-weight': 0,
-      '#row-text': '#surface-text',
-      $dim: 1,
-    },
-    FootCell: mergeStyles(CELL_STYLES, {
-      $: '> Scroller > Table > Foot > FootRow >',
-      border: '1bw #border top',
-      preset: 't3m',
-    }),
   },
 });
 

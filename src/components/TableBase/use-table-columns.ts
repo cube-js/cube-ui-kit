@@ -338,8 +338,17 @@ function resolveColumnLayout<T>({
   leadingColumns,
   trailingColumns,
 }: UseTableColumnsOptions<T>): CubeTableColumnLayout<T> {
-  const leading = leadingColumns ?? [];
-  const trailing = trailingColumns ?? [];
+  // A structural column joins the pinned block on its side, if there is one,
+  // at its outer end: row numbers and the checkbox stay with a start-pinned
+  // column, the row menu with an end-pinned one.
+  const pinsStart = columns.some((c) => !c.isHidden && c.pin === 'start');
+  const pinsEnd = columns.some((c) => !c.isHidden && c.pin === 'end');
+  const leading = (leadingColumns ?? []).map((c) =>
+    pinsStart ? { ...c, pin: 'start' as const } : c,
+  );
+  const trailing = (trailingColumns ?? []).map((c) =>
+    pinsEnd ? { ...c, pin: 'end' as const } : c,
+  );
   const structuralKeys = new Set([...leading, ...trailing].map((c) => c.key));
   const specs = orderColumns([...leading, ...columns, ...trailing]).map(
     (column) =>

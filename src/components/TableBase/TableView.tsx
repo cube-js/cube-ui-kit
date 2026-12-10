@@ -387,9 +387,10 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   /**
    * Rows pinned above and below the scrolling ones — totals, subtotals.
    *
-   * Rendered inside `<tbody>` rather than `<thead>`/`<tfoot>` so they keep the
-   * body's own row and cell styling; the sub-element chains are anchored to
-   * `Body`. Stickiness comes from the row itself.
+   * Rendered in a `<tbody>` of their own at each edge rather than in
+   * `<thead>`/`<tfoot>` so they keep the body's own row and cell styling; the
+   * sub-element chains are anchored to `Body`. Stickiness comes from that
+   * `<tbody>`.
    */
   pinnedTopRows?: readonly T[];
   pinnedBottomRows?: readonly T[];
@@ -1624,6 +1625,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           data-element="HeaderCell"
           data-key={column.key}
           data-kind="row-number"
+          data-pin={column.pin}
+          data-pin-edge={column.isPinEdge ? '' : undefined}
           data-last-column={lastColumnFlag(column)}
           role="columnheader"
           scope="col"
@@ -1855,6 +1858,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           data-element="Cell"
           data-key={column.key}
           data-kind="row-number"
+          data-pin={column.pin}
+          data-pin-edge={column.isPinEdge ? '' : undefined}
           data-last-row={isLastRow ? '' : undefined}
           data-pinned={pinnedEdge}
           data-odd={cellBandFlag(rowIndex, pinnedEdge)}
@@ -2054,10 +2059,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   /**
    * A pinned row — a total or subtotal.
    *
-   * Rendered inside `<tbody>` rather than `<thead>`/`<tfoot>` so it keeps the
-   * body's own row and cell styling: the sub-element chains are anchored to
-   * `Body`, and a row in the head would match none of them. `data-pinned`
-   * carries the stickiness instead.
+   * Rendered in a `<tbody>` of its edge's own rather than in `<thead>`/
+   * `<tfoot>` so it keeps the body's own row and cell styling: the
+   * sub-element chains are anchored to `Body`, and a row in the head would
+   * match none of them. The `<tbody>` sticks, so the rows of one edge stack;
+   * the row's own `data-pinned` carries its paint.
    */
   function renderPinnedRow(row: T, index: number, edge: 'top' | 'bottom') {
     // The consumer's own key, not a positional one: a cell range spans pinned
@@ -2098,6 +2104,20 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       <TableRowLink key={`pinned-${edge}-${rowKey}`} to={link}>
         {render}
       </TableRowLink>
+    );
+  }
+
+  /** One edge's pinned rows, in the `<tbody>` that sticks to that edge. */
+  function renderPinnedGroup(
+    pinnedRows: readonly T[] | undefined,
+    edge: 'top' | 'bottom',
+  ) {
+    if (!pinnedRows?.length) return null;
+
+    return (
+      <tbody data-element="Body" data-pinned={edge}>
+        {pinnedRows.map((row, index) => renderPinnedRow(row, index, edge))}
+      </tbody>
     );
   }
 
@@ -2556,7 +2576,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     onChange: onContentWidthsChange,
   });
   const [headEl, setHeadEl] = useState<HTMLTableSectionElement | null>(null);
-  const headHeightToken = useHeadHeightToken(headEl, pinnedTopCount > 0);
+  const headHeightToken = useHeadHeightToken(
+    headEl,
+    pinnedTopCount > 0,
+    isHeaderHidden,
+  );
 
   // A tree's row keys move React Aria's focused row, which is brought on
   // screen here unless cell navigation, which focuses tree rows itself, is
@@ -3571,12 +3595,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           {headerRows}
         </thead>
       )}
+      {renderPinnedGroup(pinnedTopRows, 'top')}
       <tbody data-element="Body" {...collectionProps} ref={handleBodyRef}>
-        {pinnedTopRows?.map((row, index) => renderPinnedRow(row, index, 'top'))}
         {bodyContent}
-        {pinnedBottomRows?.map((row, index) =>
-          renderPinnedRow(row, index, 'bottom'),
-        )}
         {isLoadingMore
           ? renderSkeletonRows(loadMoreSkeletonCount, 'load-more')
           : null}
@@ -3588,6 +3609,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           </tr>
         ) : null}
       </tbody>
+      {renderPinnedGroup(pinnedBottomRows, 'bottom')}
     </>
   );
 

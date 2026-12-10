@@ -139,4 +139,125 @@ describe('useTableColumns', () => {
       expect(layout.columns.map((c) => c.resizeMinWidth)).toEqual([32, 20, 40]);
     });
   });
+
+  describe('structural columns', () => {
+    const leadingColumns = [{ key: 'select', width: 40 }];
+    const trailingColumns = [{ key: 'menu', width: 44 }];
+    const summary = (layout: ReturnType<typeof resolve>) =>
+      layout.columns.map((c) => ({
+        key: c.key,
+        pin: c.pin,
+        pinOffset: c.pinOffset,
+        isPinEdge: c.isPinEdge,
+        ariaColIndex: c.ariaColIndex,
+      }));
+
+    it('scroll with the rest when nothing is pinned', () => {
+      const layout = resolve({
+        columns: [{ key: 'a', width: 100 }, { key: 'b' }],
+        leadingColumns,
+        trailingColumns,
+      });
+
+      expect(layout.columns.map((c) => c.key)).toEqual([
+        'select',
+        'a',
+        'b',
+        'menu',
+      ]);
+      expect(layout.columns.every((c) => c.pin == null)).toBe(true);
+      expect(layout.pinnedStartWidth).toBe(0);
+      expect(layout.pinnedEndWidth).toBe(0);
+    });
+
+    it('join the pinned block on their side, at its outer end', () => {
+      const layout = resolve({
+        columns: [
+          { key: 'a', width: 100 },
+          { key: 'name', width: 140, pin: 'start' },
+          { key: 'status', width: 120, pin: 'end' },
+          { key: 'b', width: 100 },
+        ],
+        leadingColumns,
+        trailingColumns,
+      });
+
+      expect(summary(layout)).toEqual([
+        {
+          key: 'select',
+          pin: 'start',
+          pinOffset: 0,
+          isPinEdge: false,
+          ariaColIndex: 1,
+        },
+        {
+          key: 'name',
+          pin: 'start',
+          pinOffset: 40,
+          isPinEdge: true,
+          ariaColIndex: 2,
+        },
+        {
+          key: 'a',
+          pin: undefined,
+          pinOffset: null,
+          isPinEdge: false,
+          ariaColIndex: 3,
+        },
+        {
+          key: 'b',
+          pin: undefined,
+          pinOffset: null,
+          isPinEdge: false,
+          ariaColIndex: 4,
+        },
+        {
+          key: 'status',
+          pin: 'end',
+          pinOffset: 44,
+          isPinEdge: true,
+          ariaColIndex: 5,
+        },
+        {
+          key: 'menu',
+          pin: 'end',
+          pinOffset: 0,
+          isPinEdge: false,
+          ariaColIndex: 6,
+        },
+      ]);
+      expect(layout.pinnedStartWidth).toBe(180);
+      expect(layout.pinnedEndWidth).toBe(164);
+    });
+
+    it('follow only the side that has a pinned column', () => {
+      const layout = resolve({
+        columns: [{ key: 'a', width: 100, pin: 'end' }, { key: 'b' }],
+        leadingColumns,
+        trailingColumns,
+      });
+
+      expect(layout.columns.map((c) => [c.key, c.pin])).toEqual([
+        ['select', undefined],
+        ['b', undefined],
+        ['a', 'end'],
+        ['menu', 'end'],
+      ]);
+    });
+
+    it('ignore a hidden pinned column', () => {
+      const layout = resolve({
+        columns: [
+          { key: 'name', pin: 'start', isHidden: true },
+          { key: 'a', width: 100 },
+        ],
+        leadingColumns,
+      });
+
+      expect(layout.columns.map((c) => [c.key, c.pin])).toEqual([
+        ['select', undefined],
+        ['a', undefined],
+      ]);
+    });
+  });
 });
