@@ -5,6 +5,7 @@ import { DatabaseIcon } from '../../icons/DatabaseIcon';
 import { FolderIcon } from '../../icons/FolderIcon';
 import { PlusIcon } from '../../icons/PlusIcon';
 import { UserIcon } from '../../icons/UserIcon';
+import { waitForTransitions } from '../../stories/interactions';
 import { Button } from '../Button/Button';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Flex } from '../Flex/Flex';
@@ -1119,6 +1120,38 @@ export const RowInteraction: Story = {
         animations.map((animation) => animation.finished),
       );
     }
+  },
+};
+
+/**
+ * `autoHideRowActions` hides each row's `⋮` until the row is hovered or holds
+ * focus, or its menu is open. A touch screen always shows it. The snapshot
+ * hovers the second row, so only its trigger shows.
+ */
+export const AutoHideRowActions: Story = {
+  args: {
+    shape: 'card',
+    rowContextMenu: true,
+    autoHideRowActions: true,
+    rowMenu: (
+      <>
+        <Menu.Item key="restart">Restart</Menu.Item>
+        <Menu.Item key="delete">Delete</Menu.Item>
+      </>
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = await canvas.findByRole('grid');
+    const row = table.querySelector<HTMLTableRowElement>(
+      'tbody tr[data-element="Row"][data-row-index="1"]',
+    )!;
+    const actions = row.querySelector('[data-element="RowActions"]')!;
+
+    await userEvent.unhover(table);
+    await userEvent.hover(row.cells[0]);
+    await waitFor(() => expect(getComputedStyle(actions).opacity).toBe('1'));
+    await waitForTransitions(table);
   },
 };
 

@@ -92,6 +92,7 @@ function ItemTable<T = any>(
     rowContextMenu = false,
     onRowMenuAction,
     rowMenuTriggerProps,
+    autoHideRowActions = false,
     bulkBarPlacement = 'floating',
     bulkBarStyles,
     selectedKeys: selectedKeysProp,
@@ -653,7 +654,7 @@ function ItemTable<T = any>(
       bodyStyles={bodyStyles}
       rowStyles={rowStyles}
       cellStyles={cellStyles}
-      mods={mods}
+      mods={{ 'auto-hide-row-actions': autoHideRowActions, ...mods }}
       overlay={bulkBarPlacement === 'floating' ? bulkBar : null}
       tree={
         treeModel

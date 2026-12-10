@@ -87,6 +87,7 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`rowContextMenu`** `boolean | 'context-only'` (default: `false`) — `true` gives a `⋮` trigger column **and** right-click / touch long press / Shift+F10 / the Menu key; `'context-only'` gives the keyboard and pointer paths without the column.
 - **`onRowMenuAction`** `(action: string, row: T, key: Key) => void` — The action key as written on `Menu.Item`.
 - **`rowMenuTriggerProps`** `Partial<CubeItemActionProps>` — Forwarded to every `⋮` trigger.
+- **`autoHideRowActions`** `boolean` (default: `false`) — Hides each row's `⋮` trigger until the row is hovered or holds focus, or its menu is open. A device without hover always shows it. Inert unless `rowContextMenu` is `true`.
 - **`bulkActions`** `CubeTableBulkAction<T>[]` — Actions offered while rows are selected. Supplying any implies `selectionMode="multiple"`.
 - **`bulkBarPlacement`** `'floating' | 'toolbar'` (default: `'floating'`) — `floating` centres the bar over the body without changing the table's height; `toolbar` replaces the `actions` group while a selection exists.
 - **`bulkBarStyles`** `Styles` — Styles for the bar.
@@ -714,6 +715,22 @@ On a touch screen, holding a finger still on a row for 500 ms (iOS included, whi
 From a focused flat row, Tab reaches its visible `⋮` trigger; Shift+F10 or the Menu key opens its context menu below the row, including in `'context-only'` mode, and it closes when the table scrolls, as a right-click's does. Closing restores the opening row or control, or a surviving neighbor if the row was removed. A menu action that focuses another control keeps that focus.
 
 <Canvas of={ItemTableStories.RowInteraction} />
+
+#### Showing the `⋮` Only on Hover
+
+`autoHideRowActions` keeps a row's `⋮` out of sight until the row is hovered or holds focus, the row itself or any control in it, and while its menu is open. A device without hover, such as a touch screen, always shows it. A hidden trigger keeps its place, so nothing moves when it appears, and it keeps its tab stop and its accessible name: Tab from a focused row still reaches it, and a screen reader still announces it.
+
+```jsx
+<ItemTable
+  data={deployments}
+  columns={columns}
+  rowContextMenu
+  autoHideRowActions
+  rowMenu={<Menu.Item key="delete">Delete</Menu.Item>}
+/>
+```
+
+<Canvas of={ItemTableStories.AutoHideRowActions} />
 
 ### Bulk Actions
 
