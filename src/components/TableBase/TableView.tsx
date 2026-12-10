@@ -7,6 +7,7 @@ import {
   Fragment,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -56,6 +57,7 @@ import {
   normalizeMenuAction,
   ROW_MENU_COLUMN_KEY,
 } from './row-menu';
+import { revealAroundTable, rowRevealOffset } from './row-reveal';
 import {
   TableElement,
   TableHeaderItem,
@@ -206,6 +208,10 @@ function findMountedRow(body: HTMLElement | null, key: Key) {
  * focus scroll. An unmounted one in a virtualized body takes one immediate
  * offset, and takes focus once it mounts: `scrollToIndex` keeps re-applying
  * an offset that leaves out the sticky header.
+ *
+ * A row `TreeGridTable`'s own keys focused is already revealed (`revealRow`),
+ * so this finds it clear and leaves it: it is the backstop for the rows React
+ * Aria focuses by itself, and for a row that mounts after its key press.
  */
 function revealTreeRow(
   key: Key,
@@ -237,28 +243,22 @@ function revealTreeRow(
   if (offset != null) virtualizer?.scrollToOffset(offset);
 }
 
-/** Correct native table/header geometry only when completing row focus. */
+/**
+ * Scrolls a row the table focused into the page or panel around the table,
+ * then clear of the sticky header and the pinned rows, where the cell
+ * navigation hook brings it too.
+ */
 function revealFocusedRow(
   row: HTMLTableRowElement,
   scroller: HTMLDivElement,
   isHeaderSticky: boolean,
 ) {
-  if (scroller.scrollHeight <= scroller.clientHeight) return;
-  const viewport = scroller.getBoundingClientRect();
-  const bounds = row.getBoundingClientRect();
-  const header = row.closest('table')?.tHead;
-  const headerHeight = isHeaderSticky
-    ? (header?.getBoundingClientRect().height ?? 0)
-    : 0;
-  const top = viewport.top + scroller.clientTop + headerHeight;
-  const bottom = viewport.top + scroller.clientTop + scroller.clientHeight;
-  if (bounds.top >= top && bounds.bottom <= bottom) return;
+  revealAroundTable(row);
 
-  const delta =
-    bounds.top < top || bounds.height > bottom - top
-      ? bounds.top - top
-      : bounds.bottom - bottom;
-  scroller.scrollTop += delta;
+  const offset = rowRevealOffset(row, scroller, isHeaderSticky);
+
+  // Added to the offset rather than `scrollBy`: jsdom has no `scrollBy`.
+  if (offset) scroller.scrollTop += offset;
 }
 
 /** Visual/behavioural overrides a table adapter may attach to a single row. */
@@ -386,9 +386,10 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   /**
    * Rows pinned above and below the scrolling ones — totals, subtotals.
    *
-   * Rendered inside `<tbody>` rather than `<thead>`/`<tfoot>` so they keep the
-   * body's own row and cell styling; the sub-element chains are anchored to
-   * `Body`. Stickiness comes from the row itself.
+   * Rendered in a `<tbody>` of their own at each edge rather than in
+   * `<thead>`/`<tfoot>` so they keep the body's own row and cell styling; the
+   * sub-element chains are anchored to `Body`. Stickiness comes from that
+   * `<tbody>`.
    */
   pinnedTopRows?: readonly T[];
   pinnedBottomRows?: readonly T[];
@@ -773,8 +774,24 @@ function renderCellContent<T>(
 }
 
 /**
+ * The id of one of a table's parts, such as a column's title or a tree cell's
+ * value, from the table's own id and the keys the part belongs to. Keys rather
+ * than a `useId` per cell, so a row or column the virtual window unmounts
+ * comes back with the same id. Keys are URI-encoded: a space would split an
+ * `aria-labelledby` list, and no encoded key contains the `:` between them.
+ */
+function tablePartId(tableId: string, part: string, ...keys: Key[]) {
+  return [
+    tableId,
+    part,
+    ...keys.map((key) => encodeURIComponent(String(key))),
+  ].join(':');
+}
+
+/**
  * A tree column's cell content: indented to the row's level, with the expand
  * toggle — or a placeholder holding its place on a leaf — before the value.
+ * The value carries `valueId`, which names the cell.
  */
 function renderTreeCellContent<T>(
   entry: TableTreeNode<T>,
@@ -782,6 +799,7 @@ function renderTreeCellContent<T>(
   expandButtonProps:
     ReturnType<typeof useTreeItem>['expandButtonProps'] | undefined,
   content: ReactNode,
+  valueId: string,
 ) {
   return (
     <div
@@ -807,7 +825,9 @@ function renderTreeCellContent<T>(
           aria-hidden="true"
         />
       )}
-      <div data-element="TreeValue">{content}</div>
+      <div data-element="TreeValue" id={valueId}>
+        {content}
+      </div>
     </div>
   );
 }
@@ -945,6 +965,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   // it locally, and the adapter needs it to measure column widths.
   const { t } = useI18n();
   const toast = useToast();
+  // Prefixes the ids that name header and tree cells (`tablePartId`).
+  const tableId = useId();
 
   const [scrollerEl, setScrollerEl] = useState<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -1602,6 +1624,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           data-element="HeaderCell"
           data-key={column.key}
           data-kind="row-number"
+          data-pin={column.pin}
+          data-pin-edge={column.isPinEdge ? '' : undefined}
           data-last-column={lastColumnFlag(column)}
           role="columnheader"
           scope="col"
@@ -1660,10 +1684,30 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const menuItems = columnMenu.resolveColumnMenu(column);
     const hasMenu = menuItems != null;
 
+    // The header is named by its title alone. Named by its content, it would
+    // take in the resizer ("Orders Resize column", Chrome's "Orders 150") and
+    // the menu trigger, which name their column by this id instead.
+    const titleId =
+      header?.render || column.title != null
+        ? tablePartId(tableId, 'title', column.key)
+        : undefined;
+    const descriptionId =
+      !header?.render && header?.description != null
+        ? tablePartId(tableId, 'description', column.key)
+        : undefined;
+
     const content = renderColumnHeaderContent(
       column,
       sortState,
-      columnMenu.renderColumnMenuTrigger(column, menuItems, sortState),
+      columnMenu.renderColumnMenuTrigger(
+        column,
+        menuItems,
+        sortState,
+        tablePartId(tableId, 'menu', column.key),
+        titleId,
+      ),
+      titleId,
+      descriptionId,
     );
 
     const isDraggable = isColumnDraggable(column, isColumnReorderable);
@@ -1703,6 +1747,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             navProps?.tabIndex ??
             (isSortable || hasMenu || isDraggable ? 0 : -1),
           'aria-colindex': column.ariaColIndex,
+          'aria-labelledby': titleId,
+          'aria-describedby': descriptionId,
           'aria-sort': activeSort ? ARIA_SORT[activeSort.direction] : undefined,
           'aria-haspopup': hasMenu ? 'menu' : undefined,
           // A native header cell: TableElement styles it through sub-element
@@ -1718,7 +1764,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         {canResize ? (
           <ColumnResizer<T>
             column={column}
+            id={tablePartId(tableId, 'resizer', column.key)}
             label={t('itemTable.resizeColumn', 'Resize column')}
+            labelledBy={titleId}
             onResize={onColumnResize!}
             onResizeEnd={onColumnResizeEnd!}
             // Under cell navigation, Tab reaches the handle from its own active
@@ -1816,6 +1864,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           data-element="Cell"
           data-key={column.key}
           data-kind="row-number"
+          data-pin={column.pin}
+          data-pin-edge={column.isPinEdge ? '' : undefined}
           data-last-row={isLastRow ? '' : undefined}
           data-pinned={pinnedEdge}
           data-odd={cellBandFlag(rowIndex, pinnedEdge)}
@@ -1882,6 +1932,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     );
 
     const treeEntry = pinnedEdge == null ? tree?.entries[rowIndex] : undefined;
+    const treeValueId =
+      treeEntry && column.key === tree?.columnKey
+        ? tablePartId(tableId, 'value', rowKey, column.key)
+        : undefined;
     const displayContent =
       treeEntry && column.key === tree?.columnKey
         ? renderTreeCellContent(
@@ -1889,6 +1943,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             tree.state.expandedKeys.has(treeEntry.key),
             treeItemAria?.expandButtonProps,
             content,
+            treeValueId!,
           )
         : content;
 
@@ -1901,6 +1956,14 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         : column.cellStyles,
     );
     const extraCellProps = column.cellProps?.(ctx);
+    // A tree cell is named by its value, not by the toggle beside it too
+    // ("Collapse EMEA EMEA"). A name from `cellProps` wins: `aria-labelledby`
+    // would outrank its `aria-label`.
+    const treeLabelledBy =
+      extraCellProps?.['aria-label'] == null &&
+      extraCellProps?.['aria-labelledby'] == null
+        ? treeValueId
+        : undefined;
     // Asked once: with `isCellSelectable`, each answer looks the row up.
     const isSelectable = !!cellSelection?.canSelectCell(rangeKey, column.key);
 
@@ -1947,6 +2010,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           ? { scope: 'row' as const }
           : { role: 'gridcell' as const })}
         aria-colindex={column.ariaColIndex}
+        aria-labelledby={treeLabelledBy}
         // The anchor the column class's rule is built on (`column-styles.ts`).
         data-column-styles={columnClassName ? '' : undefined}
         // oxlint-disable-next-line tasty/no-style-prop -- a native cell styled by `TableElement`; carries its column's measured pin offset
@@ -2001,10 +2065,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   /**
    * A pinned row — a total or subtotal.
    *
-   * Rendered inside `<tbody>` rather than `<thead>`/`<tfoot>` so it keeps the
-   * body's own row and cell styling: the sub-element chains are anchored to
-   * `Body`, and a row in the head would match none of them. `data-pinned`
-   * carries the stickiness instead.
+   * Rendered in a `<tbody>` of its edge's own rather than in `<thead>`/
+   * `<tfoot>` so it keeps the body's own row and cell styling: the
+   * sub-element chains are anchored to `Body`, and a row in the head would
+   * match none of them. The `<tbody>` sticks, so the rows of one edge stack;
+   * the row's own `data-pinned` carries its paint.
    */
   function renderPinnedRow(row: T, index: number, edge: 'top' | 'bottom') {
     // The consumer's own key, not a positional one: a cell range spans pinned
@@ -2045,6 +2110,20 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       <TableRowLink key={`pinned-${edge}-${rowKey}`} to={link}>
         {render}
       </TableRowLink>
+    );
+  }
+
+  /** One edge's pinned rows, in the `<tbody>` that sticks to that edge. */
+  function renderPinnedGroup(
+    pinnedRows: readonly T[] | undefined,
+    edge: 'top' | 'bottom',
+  ) {
+    if (!pinnedRows?.length) return null;
+
+    return (
+      <tbody data-element="Body" data-pinned={edge}>
+        {pinnedRows.map((row, index) => renderPinnedRow(row, index, edge))}
+      </tbody>
     );
   }
 
@@ -2101,6 +2180,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       columns.find((entry) => !entry.isStructural);
     const treeEntry = tree?.entries[rowIndex];
     let content: ReactNode = null;
+    // Names the cell by its value, as a tree cell is.
+    let valueId: string | undefined;
 
     if (column) {
       // The row is one line tall whatever the column does, so the label
@@ -2123,11 +2204,13 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       );
 
       if (treeEntry) {
+        valueId = tablePartId(tableId, 'value', rowKey, column.key);
         content = renderTreeCellContent(
           treeEntry,
           tree!.state.expandedKeys.has(treeEntry.key),
           treeItemAria?.expandButtonProps,
           content,
+          valueId,
         );
       }
     }
@@ -2147,6 +2230,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         colSpan={firstSpan}
         aria-colindex={1}
         aria-colspan={span}
+        aria-labelledby={valueId}
         // Focusable under cell navigation, so its label is read on the way
         // past; the range, the copy and the cell menu leave it out.
         {...cellNav.fullWidthCellProps(rowKey)}
@@ -2320,9 +2404,13 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     if (height <= 0) return null;
 
     return (
-      <tr aria-hidden="true" data-spacer={position}>
-        {/* oxlint-disable-next-line tasty/no-style-prop -- a native spacer cell, with no Tasty element to carry a token; its height stands in for the rows outside the virtualizer's window */}
-        <td colSpan={Math.max(columnCount, 1)} style={{ height }} />
+      <tr data-element="SpacerRow" aria-hidden="true" data-spacer={position}>
+        <td
+          data-element="SpacerCell"
+          colSpan={Math.max(columnCount, 1)}
+          // oxlint-disable-next-line tasty/no-style-prop -- a native spacer cell, with no Tasty element to carry a token; its height stands in for the rows outside the virtualizer's window
+          style={{ height }}
+        />
       </tr>
     );
   }
@@ -2498,7 +2586,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     onChange: onContentWidthsChange,
   });
   const [headEl, setHeadEl] = useState<HTMLTableSectionElement | null>(null);
-  const headHeightToken = useHeadHeightToken(headEl, pinnedTopCount > 0);
+  const headHeightToken = useHeadHeightToken(
+    headEl,
+    pinnedTopCount > 0,
+    isHeaderHidden,
+  );
 
   // A tree's row keys move React Aria's focused row, which is brought on
   // screen here unless cell navigation, which focuses tree rows itself, is
@@ -2703,7 +2795,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     if (target) {
       pendingRowFocus.current = null;
       ownedRow.current = target;
-      target.focus({ preventScroll: shouldVirtualize });
+      // The browser's focus scroll centres a row below the edge; the reveal
+      // scrolls the least distance.
+      target.focus({ preventScroll: true });
       if (scrollerRef.current)
         revealFocusedRow(target, scrollerRef.current, isHeaderSticky);
     }
@@ -3513,12 +3607,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           {headerRows}
         </thead>
       )}
+      {renderPinnedGroup(pinnedTopRows, 'top')}
       <tbody data-element="Body" {...collectionProps} ref={handleBodyRef}>
-        {pinnedTopRows?.map((row, index) => renderPinnedRow(row, index, 'top'))}
         {bodyContent}
-        {pinnedBottomRows?.map((row, index) =>
-          renderPinnedRow(row, index, 'bottom'),
-        )}
         {isLoadingMore
           ? renderSkeletonRows(loadMoreSkeletonCount, 'load-more')
           : null}
@@ -3530,6 +3621,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           </tr>
         ) : null}
       </tbody>
+      {renderPinnedGroup(pinnedBottomRows, 'bottom')}
     </>
   );
 
@@ -3643,7 +3735,28 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             pendingRowFocus.current = null;
             // A row menu lives in a portal, but still owns the row's focus.
             if (!target.closest('[role="menu"]')) ownedRow.current = null;
+            return;
           }
+
+          // Focus left for no element, the page's body say, while the owned
+          // row is still mounted: give it up, so a window unmounting the row
+          // later does not pull focus back. Checked after the blur settles,
+          // because a row the window removes can blur on its way out, and
+          // that one must still park.
+          const owned = ownedRow.current;
+
+          if (target || !owned?.contains(event.target)) return;
+
+          queueMicrotask(() => {
+            if (
+              ownedRow.current === owned &&
+              owned.isConnected &&
+              !scrollerRef.current?.contains(document.activeElement)
+            ) {
+              pendingRowFocus.current = null;
+              ownedRow.current = null;
+            }
+          });
         }}
         // Escape is the standard way out of a selection, and it must work from
         // wherever focus happens to be inside the table.
@@ -3765,6 +3878,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             tree={tree}
             tableProps={tableProps}
             cellNavigation={cellNav.treeRows}
+            revealRow={(row) => {
+              if (scrollerRef.current)
+                revealFocusedRow(row, scrollerRef.current, isHeaderSticky);
+            }}
             // oxlint-disable-next-line tasty/no-style-prop -- the columns' resolved total width sizes the native table
             style={tableStyle}
           >

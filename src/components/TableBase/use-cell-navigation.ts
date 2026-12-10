@@ -3,6 +3,13 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 
+import {
+  heightOf,
+  pinnedRowsBeside,
+  revealAroundTable,
+  rowRevealOffset,
+} from './row-reveal';
+
 import type { Key } from '@react-types/shared';
 import type { VirtualItem, Virtualizer } from '@tanstack/react-virtual';
 import type {
@@ -99,15 +106,6 @@ function cellAt(row: Element, ariaColIndex: number) {
   return row.querySelector<HTMLElement>(
     `:scope > [aria-colindex="${ariaColIndex}"]`,
   );
-}
-
-function heightOf(elements: Iterable<Element>) {
-  let height = 0;
-
-  for (const element of elements)
-    height += element.getBoundingClientRect().height;
-
-  return height;
 }
 
 /**
@@ -403,10 +401,9 @@ export function useCellNavigation<T>({
     const index = rowIndexOf(rowKey);
 
     if (index < 0) return null;
-    if (index < pinnedTopCount)
-      return body.querySelectorAll(':scope > tr[data-pinned="top"]')[index];
+    if (index < pinnedTopCount) return pinnedRowsBeside(body, 'top')[index];
     if (index >= pinnedTopCount + bodyRowCount)
-      return body.querySelectorAll(':scope > tr[data-pinned="bottom"]')[
+      return pinnedRowsBeside(body, 'bottom')[
         index - pinnedTopCount - bodyRowCount
       ];
 
@@ -450,24 +447,26 @@ export function useCellNavigation<T>({
   }
 
   /**
-   * Scrolls a mounted cell or tree row clear of everything that sits over the
-   * scrolling area: the sticky header, pinned rows and pinned columns. A row,
-   * and a full-width cell, whose label sticks to the start of the scrollport,
-   * scroll vertically only.
+   * Scrolls a mounted cell or tree row into the page or panel around the
+   * table, then clear of everything that sits over the scrolling area: the
+   * sticky header, pinned rows and pinned columns. A row, and a full-width
+   * cell, whose label sticks to the start of the scrollport, scroll vertically
+   * only.
    */
   function reveal(element: HTMLElement) {
     const scroller = scrollerRef.current;
 
     if (!scroller) return;
 
+    // First, so the clearing below has the last word in the table's scroller.
+    revealAroundTable(element);
+
     const viewport = scroller.getBoundingClientRect();
     const bounds = element.getBoundingClientRect();
     const rtl = isRtl(scroller);
     const left = viewport.left + scroller.clientLeft;
-    const top = viewport.top + scroller.clientTop;
     const isRow = element.tagName === 'TR';
     let dx = 0;
-    let dy = 0;
 
     if (
       !isRow &&
@@ -483,36 +482,7 @@ export function useCellNavigation<T>({
       else if (bounds.right > end) dx = bounds.right - end;
     }
 
-    const row = isRow ? element : element.parentElement;
-    const section = row?.parentElement;
-    const isBody = section?.tagName === 'TBODY';
-    // Sticky rows never leave the viewport: pinned rows, and a sticky header.
-    const isSticky = isBody ? row!.hasAttribute('data-pinned') : isHeaderSticky;
-
-    if (section && !isSticky) {
-      const head =
-        isBody && isHeaderSticky
-          ? (row!.closest('table')?.tHead?.getBoundingClientRect().height ?? 0)
-          : 0;
-      const start =
-        top +
-        head +
-        (isBody
-          ? heightOf(section.querySelectorAll(':scope > tr[data-pinned="top"]'))
-          : 0);
-      const end =
-        top +
-        scroller.clientHeight -
-        (isBody
-          ? heightOf(
-              section.querySelectorAll(':scope > tr[data-pinned="bottom"]'),
-            )
-          : 0);
-
-      if (bounds.top < start || bounds.height > end - start)
-        dy = bounds.top - start;
-      else if (bounds.bottom > end) dy = bounds.bottom - end;
-    }
+    const dy = rowRevealOffset(element, scroller, isHeaderSticky);
 
     // Added to the offsets rather than `scrollBy`, the same move: jsdom, where
     // consumers' tests focus cells too, has no `scrollBy`.
@@ -654,13 +624,6 @@ export function useCellNavigation<T>({
       element.focus({ preventScroll: true });
       isMovingRef.current = false;
       reveal(element);
-      // The window that scroll mounts can settle a pixel or two off the
-      // virtualizer's offsets, nudging the cell or row back under an edge;
-      // once it has, reveal it again unless focus moved on.
-      requestAnimationFrame(() => {
-        if (ownedRef.current === element && document.activeElement === element)
-          reveal(element);
-      });
 
       return;
     }
@@ -772,7 +735,7 @@ export function useCellNavigation<T>({
     if (!scroller || !body) return 1;
 
     const head = scroller.querySelector('thead')?.getBoundingClientRect();
-    const pinned = heightOf(body.querySelectorAll(':scope > tr[data-pinned]'));
+    const pinned = heightOf(pinnedRowsBeside(body));
     const rowHeight =
       current?.closest('tr')?.getBoundingClientRect().height ||
       body.querySelector(':scope > tr')?.getBoundingClientRect().height ||

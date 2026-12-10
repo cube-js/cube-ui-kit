@@ -179,15 +179,24 @@ export function useColumnMenu<T>(options: UseColumnMenuOptions) {
     setOpenMenuColumnKey(column.key);
   }
 
-  /** The `⋮` trigger, or `null` when the menu is context-only or absent. */
+  /**
+   * The `⋮` trigger, or `null` when the menu is context-only or absent.
+   * `defaultId` is the trigger's id unless its props set one, which its own
+   * name refers to; `titleId` is the id of the column's title, which the
+   * trigger's name ends with.
+   */
   function renderColumnMenuTrigger(
     column: CubeResolvedColumn<T>,
     items: ReactNode | null,
     sort: ColumnSortState,
+    defaultId: string,
+    titleId?: string,
   ) {
     if (items == null || isContextOnly) return null;
 
     const header = column.header;
+    const triggerId =
+      header?.menuTriggerProps?.id ?? columnMenuTriggerProps?.id ?? defaultId;
 
     return (
       <MenuTrigger
@@ -203,6 +212,10 @@ export function useColumnMenu<T>(options: UseColumnMenuOptions) {
           tabIndex={-1}
           icon={<MoreIcon />}
           aria-label={t('itemTable.columnMenu', 'Column menu')}
+          // Its own label, then its column's: "Column menu Orders", as the
+          // resizer is named.
+          id={titleId ? triggerId : undefined}
+          aria-labelledby={titleId ? `${triggerId} ${titleId}` : undefined}
           {...columnMenuTriggerProps}
           {...header?.menuTriggerProps}
         />

@@ -100,8 +100,8 @@ const CopyButton = tasty(Button, {
     placeSelf: 'stretch',
     border: '#clear',
     shadow: {
-      '': '0 0 0 1ow #purple-03.0 inset',
-      focused: '0 0 0 1ow #purple-03 inset',
+      '': '0 0 0 1ow #primary-accent-text.0 inset',
+      focused: '0 0 0 1ow #primary-accent-text inset',
     },
     radius: {
       '': '0 1r 1r 0',

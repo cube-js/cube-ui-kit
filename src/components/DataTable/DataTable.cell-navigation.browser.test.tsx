@@ -251,9 +251,10 @@ describe('DataTable keyboard cell navigation', () => {
 
     const sc = scroller();
 
-    // Scrolled to the end. (Chromium stops the stable vertical gutter's width
-    // short of `scrollWidth - clientWidth`, so the end is measured against the
-    // border box.)
+    // Scrolled to the end. (Playwright's headless `--hide-scrollbars` leaves
+    // zero-thickness scrollbars in the stable gutter, so the scroll stops the
+    // gutter's width short of `scrollWidth - clientWidth`, and the end is
+    // measured against the border box.)
     expect(sc.scrollLeft).toBeGreaterThanOrEqual(
       sc.scrollWidth - sc.offsetWidth,
     );
@@ -297,6 +298,31 @@ describe('DataTable keyboard cell navigation', () => {
     await key('{Home}{ArrowRight}');
     await vi.waitFor(() => expect(cell('r0', 'c1')).toHaveFocus());
     expectClear(cell('r0', 'c1')!);
+  });
+
+  it('starts a cell wider than the room beside a pinned column at its edge', async () => {
+    renderWithRoot(
+      <Table
+        width="410px"
+        columns={[
+          { ...COLUMNS[0], width: 150, pin: 'start' },
+          { ...COLUMNS[1], width: 320 },
+          ...COLUMNS.slice(2),
+        ]}
+      />,
+    );
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowRight}');
+    expect(cell('r0', 'c1')).toHaveFocus();
+
+    // Its start, where its text begins, comes out from under the pinned
+    // column; its end runs past the scroller's.
+    expect(cell('r0', 'c1')!.getBoundingClientRect().left).toBeCloseTo(
+      cell('r0', 'name')!.getBoundingClientRect().right,
+      0,
+    );
   });
 
   it('keeps the active cell when the virtual window unmounts it', async () => {
@@ -347,6 +373,37 @@ describe('DataTable keyboard cell navigation', () => {
     expect(cell('r1', 'name')).toHaveFocus();
     // The cell draws the ring, not the scroller around it.
     await expectParkedRing(false);
+  });
+
+  it('scrolls the container around an auto-height table to the active cell', async () => {
+    renderWithRoot(
+      <div data-qa="Container" style={{ height: 300, overflow: 'auto' }}>
+        <Table isAutoHeight data={ROWS.slice(0, 30)} height={undefined} />
+      </div>,
+    );
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+    const container = screen.getByTestId('Container');
+
+    await enterTable();
+    expect(cell('r0', 'name')).toHaveFocus();
+
+    for (let index = 1; index <= 12; index++) {
+      const previousScroll = container.scrollTop;
+
+      await key('{ArrowDown}');
+
+      const active = cell(`r${index}`, 'name')!;
+      const bounds = active.getBoundingClientRect();
+      const port = container.getBoundingClientRect();
+
+      expect(active).toHaveFocus();
+      expect(bounds.top).toBeGreaterThan(port.top - 1);
+      expect(bounds.bottom).toBeLessThan(port.bottom + 1);
+      // The least distance: one row at most.
+      expect(
+        Math.abs(container.scrollTop - previousScroll),
+      ).toBeLessThanOrEqual(bounds.height + 1);
+    }
   });
 
   it('does not pull focus back once the user has left the grid', async () => {
@@ -639,8 +696,9 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
 
   /**
    * Focus stays put, with nothing pulling it back to an earlier row, and its
-   * row is on screen. A pinned end cell reaches into the scroller's
-   * scrollbar gutter, so only its row is checked there.
+   * row is on screen. Under Playwright's headless `--hide-scrollbars`, the
+   * scrollbars in the stable gutter have no thickness and a pinned end cell
+   * reaches into the gutter, so only its row is checked there.
    */
   async function expectSettledOn(element: HTMLElement) {
     await waitFrames(4);
@@ -684,6 +742,69 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
     // Right on an expanded row enters its first cell, in the pinned column.
     await key('{ArrowRight}');
     expect(cell('big', 'name')).toHaveFocus();
+  });
+
+  it('rings a focused row as it does a cell, over its pinned cells and in forced colors', async () => {
+    const ringWidth = (element: HTMLElement) =>
+      getComputedStyle(element, '::after').outlineWidth;
+
+    renderWithRoot(<TreeTable />);
+    await vi.waitFor(() => expect(row('big')).toBeInTheDocument());
+
+    await enterTable();
+    const focused = row('big')!;
+
+    expect(focused).toHaveFocus();
+    expect(focused.matches(':focus-visible')).toBe(true);
+
+    // Read from the screen, 1px inside the row: its top edge over a
+    // scrolling cell, and its start edge over the pinned cell, which would
+    // paint over an outline on the `<tr>` itself.
+    const sc = scroller();
+    const view = sc.getBoundingClientRect();
+    const bounds = focused.getBoundingClientRect();
+    const top = bounds.top - view.top;
+    const pixel = await screenshotPixels(sc);
+    const focus = rgbOf(getComputedStyle(sc).getPropertyValue('--focus-color'));
+
+    expect(
+      document
+        .elementFromPoint(bounds.left + 1, bounds.top + bounds.height / 2)
+        ?.closest('[data-pin="start"]'),
+    ).not.toBeNull();
+    expect(colorDistance(pixel(view.width / 2, top + 1), focus)).toBeLessThan(
+      16,
+    );
+    expect(
+      colorDistance(
+        pixel(bounds.left - view.left + 1, top + bounds.height / 2),
+        focus,
+      ),
+    ).toBeLessThan(16);
+
+    // A cell takes the ring over; the row's goes.
+    await key('{ArrowRight}');
+    expect(cell('big', 'name')).toHaveFocus();
+    expect(ringWidth(focused)).toBe('0px');
+
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'active' }],
+    });
+
+    try {
+      expect(matchMedia('(forced-colors: active)').matches).toBe(true);
+      // Forced colors paint a transparent outline, so a resting row must
+      // draw none at all.
+      expect(ringWidth(focused)).toBe('0px');
+
+      // They also drop the focus fill, which leaves the ring to mark the row.
+      await key('{ArrowLeft}');
+      expect(focused).toHaveFocus();
+      expect(getComputedStyle(focused, '::after').outlineStyle).toBe('solid');
+      expect(ringWidth(focused)).not.toBe('0px');
+    } finally {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    }
   });
 
   it('reaches unmounted rows and columns from a cell, and hands back to the row', async () => {
@@ -765,7 +886,7 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
     expect(after).toHaveFocus();
   });
 
-  it('keeps a row the arrows reach clear of the header with navigation off', async () => {
+  it('keeps a row the arrows reach clear of the header, one row per press, with navigation off', async () => {
     renderWithRoot(<TreeTable cellSelectionMode="none" />);
     await vi.waitFor(() => expect(row('big')).toBeInTheDocument());
 
@@ -773,6 +894,24 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
     const head = () => grid().querySelector('thead')!.getBoundingClientRect();
     const bottom = () =>
       sc.getBoundingClientRect().top + sc.clientTop + sc.clientHeight;
+
+    // Each press scrolls at most the row it moves to: never the browser's
+    // centring of a row below the edge.
+    async function press(input: string) {
+      const from = document.activeElement;
+      const scrolledFrom = sc.scrollTop;
+
+      await key(input);
+      await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
+      await waitFrames(2);
+
+      const active = document.activeElement as HTMLElement;
+
+      expectClear(active);
+      expect(Math.abs(sc.scrollTop - scrolledFrom)).toBeLessThanOrEqual(
+        active.getBoundingClientRect().height + 1,
+      );
+    }
 
     await act(() => {
       sc.scrollTop = 2000;
@@ -785,16 +924,10 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
     )!;
 
     await act(() => first.focus({ preventScroll: true }));
-    for (let press = 0; press < 3; press++) {
-      const from = document.activeElement;
+    for (let step = 0; step < 3; step++) await press('{ArrowUp}');
 
-      await key('{ArrowUp}');
-      await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
-      await waitFrames(2);
-      expectClear(document.activeElement as HTMLElement);
-    }
-
-    // Down from the last row above the scroller's bottom edge.
+    // Down from the last row above the scroller's bottom edge, past it more
+    // than once.
     const last = bodyRows()
       .reverse()
       .find(
@@ -802,14 +935,78 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
       )!;
 
     await act(() => last.focus({ preventScroll: true }));
-    for (let press = 0; press < 3; press++) {
-      const from = document.activeElement;
+    for (let step = 0; step < 5; step++) await press('{ArrowDown}');
+  });
 
-      await key('{ArrowDown}');
-      await vi.waitFor(() => expect(document.activeElement).not.toBe(from));
-      await waitFrames(2);
-      expectClear(document.activeElement as HTMLElement);
+  it('reveals a row that takes focus once it mounts, with navigation off', async () => {
+    renderWithRoot(<TreeTable cellSelectionMode="none" overscan={0} />);
+    await vi.waitFor(() => expect(row('big')).toBeInTheDocument());
+
+    const sc = scroller();
+    const head = () => grid().querySelector('thead')!.getBoundingClientRect();
+    const bottom = () =>
+      sc.getBoundingClientRect().top + sc.clientTop + sc.clientHeight;
+    const keyBeside = (element: HTMLElement, offset: number) => {
+      const rows = bodyRows();
+
+      return rows[rows.indexOf(element) + offset].dataset.key!;
+    };
+
+    /** Scrolls by `step` until the window unmounts `beside`, but not `from`. */
+    async function scrollUntilUnmounted(
+      from: string,
+      beside: string,
+      step: number,
+    ) {
+      for (let tries = 0; tries < 40 && row(beside); tries++) {
+        await act(() => {
+          sc.scrollTop += step;
+        });
+        await waitFrames(2);
+      }
+      expect(row(beside)).toBeNull();
+      expect(row(from)).not.toBeNull();
     }
+
+    await act(() => {
+      sc.scrollTop = 2000;
+    });
+    await waitFrames(4);
+
+    // Down from the last row the window mounts: its next row mounts only
+    // once the table scrolls to it, and lands at the bottom edge, not centred.
+    const down = bodyRows().find(
+      (element) => element.getBoundingClientRect().top >= head().bottom - 0.5,
+    )!;
+    const downKey = down.dataset.key!;
+    const below = keyBeside(down, 1);
+
+    await act(() => down.focus({ preventScroll: true }));
+    await scrollUntilUnmounted(downKey, below, -8);
+    await key('{ArrowDown}');
+    await vi.waitFor(() => expect(row(below)).toHaveFocus());
+    await waitFrames(4);
+    expect(row(below)).toHaveFocus();
+    expectClear(row(below)!);
+    expect(
+      bottom() - row(below)!.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(1);
+
+    // Up from the first row the window mounts: its previous row lands below
+    // the sticky header.
+    const up = bodyRows().find(
+      (element) => element.getBoundingClientRect().top >= head().bottom - 0.5,
+    )!;
+    const upKey = up.dataset.key!;
+    const above = keyBeside(up, -1);
+
+    await act(() => up.focus({ preventScroll: true }));
+    await scrollUntilUnmounted(upKey, above, 8);
+    await key('{ArrowUp}');
+    await vi.waitFor(() => expect(row(above)).toHaveFocus());
+    await waitFrames(4);
+    expect(row(above)).toHaveFocus();
+    expectClear(row(above)!);
   });
 
   describe('right to left', () => {

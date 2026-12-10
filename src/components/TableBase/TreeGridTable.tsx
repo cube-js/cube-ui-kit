@@ -43,15 +43,25 @@ export function TreeGridTable<T>(props: {
   tableProps: Record<string, any>;
   /** Keyboard cell navigation's part in the tree, while it is on. */
   cellNavigation?: ReturnType<typeof useCellNavigation>['treeRows'];
+  /** Brings a row the keys focused clear of the sticky header and edges. */
+  revealRow: (row: HTMLTableRowElement) => void;
   style?: CSSProperties;
   children: ReactNode;
 }) {
-  const { tree, tableProps, cellNavigation, style, children } = props;
+  const { tree, tableProps, cellNavigation, revealRow, style, children } =
+    props;
   const ref = useRef<HTMLTableElement>(null);
   const pendingFocusKey = useRef<Key | null>(null);
   const { gridProps } = useTree(tree.ariaProps as any, tree.state, ref);
   // React Aria reads a row's keys by the locale's direction.
   const { direction: localeDirection } = useLocale();
+
+  // The browser's own focus scroll centres a row below the edge, and leaves
+  // one under the sticky header; the reveal scrolls the least distance.
+  const focusRow = (target: HTMLTableRowElement) => {
+    target.focus({ preventScroll: true });
+    revealRow(target);
+  };
 
   // A virtualized destination may not exist until the focused key makes the
   // parent virtualizer scroll and render another window. Retry after each
@@ -79,7 +89,7 @@ export function TreeGridTable<T>(props: {
 
     if (target) {
       pendingFocusKey.current = null;
-      target.focus();
+      focusRow(target);
     }
   });
 
@@ -182,7 +192,7 @@ export function TreeGridTable<T>(props: {
       ).find((element) => element.dataset.key === String(next.key));
       if (target) {
         pendingFocusKey.current = null;
-        target.focus();
+        focusRow(target);
       } else pendingFocusKey.current = next.key;
       return true;
     };

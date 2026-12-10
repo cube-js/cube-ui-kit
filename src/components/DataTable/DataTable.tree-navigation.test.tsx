@@ -211,7 +211,7 @@ describe('DataTable tree navigation, on a row', () => {
     await userEvent.keyboard('{ArrowRight}');
     await waitFor(async () =>
       expect(await reader.lastSpokenPhrase()).toBe(
-        'gridcell, Collapse EMEA EMEA, column index 1, selected',
+        'gridcell, EMEA, column index 1, selected',
       ),
     );
 

@@ -30,9 +30,9 @@ export const FilterListBoxWrapperElement = tasty({
     color: '#dark-02',
     transition: 'theme',
     outline: {
-      '': '#purple-03.0',
+      '': '#primary-accent-text.0',
       'invalid & focused': '#danger.50',
-      focused: '#purple-03',
+      focused: '#primary-accent-text',
     },
     border: {
       '': true,
