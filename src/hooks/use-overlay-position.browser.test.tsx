@@ -838,9 +838,9 @@ describe('an open overlay whose trigger changes width', () => {
  */
 describe('an open overlay whose trigger moves with a surface around it', () => {
   /**
-   * A trigger as wide as a surface that scales in about its middle, as a
-   * popover or a fullscreen modal does: the trigger moves up and widens on
-   * both sides, its middle staying where it was.
+   * A trigger as wide as a surface that scales up about its middle, as a
+   * popover centered on its trigger does across its width: the trigger moves
+   * up and widens on both sides, its middle staying where it was.
    */
   function Host({ isOpen, isShown }: { isOpen: boolean; isShown: boolean }) {
     const targetRef = useRef<HTMLButtonElement>(null);

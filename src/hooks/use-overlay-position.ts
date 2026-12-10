@@ -176,8 +176,8 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
  * - **Resized in place**, with its start edge, end edge or middle still lined
  *   up with the place, as content that grew or shrank leaves it: the place
  *   stays. A layout change that resizes a trigger in place (a fluid field on a
- *   window resize) keeps it too, until the next opening: geometry alone cannot
- *   tell the two apart.
+ *   window resize) keeps it too, until the next opening or until a surface
+ *   around it stops moving: geometry alone cannot tell the two apart.
  * - **Resized and moved at once** (a reflow of a fluid field): the place
  *   anchors to the trigger as it is now.
  */
