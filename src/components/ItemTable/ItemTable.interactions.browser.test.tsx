@@ -151,7 +151,7 @@ describe('ItemTable row focus appearance', () => {
           </>,
         );
         await hover(screen.getByRole('button', { name: 'Before' }));
-        // A row can mount under the pointer the previous test left behind:
+        // A row can mount under the pointer an earlier test left behind:
         // read the rest colors once its hover fill has faded out.
         await vi.waitFor(() =>
           expect(document.getAnimations()).toHaveLength(0),
