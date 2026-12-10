@@ -67,7 +67,7 @@ export function useTabIndicator(
   if (!enabled && style) setStyle(null);
 
   const measure = useEffectEvent((container: HTMLElement) => {
-    // Found by key: a `NavTabs` link has no selected state of its own.
+    // Found by key, with the helper `NavTabs` also finds its current link with.
     const selectedTab =
       selectedKey == null ? null : findTabItem(container, selectedKey);
 

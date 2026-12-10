@@ -60,11 +60,16 @@ function renderNavTabs(path: string, { withRouter = true } = {}) {
 
 describe('NavTabs', () => {
   it.each(['top', 'bottom', 'left', 'right'] as const)(
-    'looks like Tabs with placement="%s"',
-    async (placement) => {
+    'looks like chip Tabs with placement="%s"',
+    (placement) => {
       render(
         <Root>
-          <Tabs label="Tabs" activeKey="users" placement={placement}>
+          <Tabs
+            label="Tabs"
+            type="chip"
+            activeKey="users"
+            placement={placement}
+          >
             <Tab key="profile" title="Profile" />
             <Tab key="users" title="Users" />
           </Tabs>
@@ -81,41 +86,35 @@ describe('NavTabs', () => {
 
       const tabs = screen.getByRole('tablist');
       const nav = screen.getByRole('navigation', { name: 'Nav' });
-      const box = (element: Element) => {
-        const { width, height } = element.getBoundingClientRect();
+      // Size, and the offset from the first item, which holds the gap.
+      const box = (element: Element, first: Element) => {
+        const { width, height, left, top } = element.getBoundingClientRect();
+        const start = first.getBoundingClientRect();
 
-        return { width, height };
+        return { width, height, left: left - start.left, top: top - start.top };
       };
+      const firstTab = within(tabs).getByRole('tab', { name: 'Profile' });
+      const firstLink = within(nav).getByRole('link', { name: 'Profile' });
 
       for (const name of ['Profile', 'Users']) {
         const tab = within(tabs).getByRole('tab', { name });
         const link = within(nav).getByRole('link', { name });
+        const tabStyle = getComputedStyle(tab);
+        const linkStyle = getComputedStyle(link);
 
         expect(link.tagName).toBe('A');
-        expect(box(link)).toEqual(box(tab));
-        expect(getComputedStyle(link).color).toBe(getComputedStyle(tab).color);
-        expect(getComputedStyle(link).textDecorationLine).toBe('none');
+        expect(box(link, firstLink)).toEqual(box(tab, firstTab));
+        // The current item is a chip, as the selected tab is: no accent.
+        expect(linkStyle.color).toBe(tabStyle.color);
+        expect(linkStyle.backgroundColor).toBe(tabStyle.backgroundColor);
+        expect(linkStyle.textDecorationLine).toBe('none');
       }
 
-      // The indicator sits under the current item, as under the selected tab.
-      const indicator = (list: Element) =>
-        list.querySelector<HTMLElement>(':scope > :not(:has([data-key]))');
+      // No indicator: the list holds the items alone.
+      const list = nav.querySelector('ul')!;
 
-      await waitFor(() => {
-        expect(indicator(tabs)).not.toBeNull();
-        expect(indicator(nav.querySelector('ul')!)).not.toBeNull();
-      });
-
-      const tabsIndicator = indicator(tabs)!.getBoundingClientRect();
-      const navIndicator = indicator(
-        nav.querySelector('ul')!,
-      )!.getBoundingClientRect();
-
-      expect(navIndicator.width).toBe(tabsIndicator.width);
-      expect(navIndicator.height).toBe(tabsIndicator.height);
-      expect(
-        indicator(nav.querySelector('ul')!)!.getAttribute('aria-hidden'),
-      ).toBe('true');
+      expect(list.children).toHaveLength(2);
+      expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     },
   );
 

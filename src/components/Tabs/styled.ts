@@ -422,9 +422,8 @@ const TAB_BASE_STYLES: Styles = {
 
 // The colors of the `default`, `narrow`, `file` and `radio` tabs. A radio tab
 // is a segment of the control `Radio.Tabs` shares: its look comes from
-// `segmented-styles.ts`, merged in after the tab's own styles. `NavTabs` items
-// wear the same look, so it lives in one place.
-export const TAB_ELEMENT_STYLES = mergeStyles(
+// `segmented-styles.ts`, merged in after the tab's own styles.
+const TAB_ELEMENT_STYLES = mergeStyles(
   TAB_BASE_STYLES,
   {
     // Tab colors read current tokens, not the legacy aliases that point at them
@@ -459,7 +458,8 @@ export const TAB_ELEMENT_STYLES = mergeStyles(
 // A chip tab declares no colors: it is an `Item` of type `item`
 // (`TabButton.tsx`), so that theme's fill and label mark it hovered, pressed
 // and selected, as they mark a menu row. No accent underline, no accent label.
-const CHIP_TAB_ELEMENT_STYLES = mergeStyles(TAB_BASE_STYLES, {
+// `NavTabs` items wear the same look, so it lives in one place.
+export const CHIP_TAB_ELEMENT_STYLES = mergeStyles(TAB_BASE_STYLES, {
   // Spring-load hint, added on top of the `item` theme's fill.
   // oxlint-disable-next-line tasty/require-default-state -- extends the theme's fill map
   fill: { 'drop-pending': '#primary-accent-surface.10' },

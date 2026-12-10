@@ -11,7 +11,7 @@ Navigation between routes that looks like [Tabs](/docs/navigation-tabs--docs). I
 ## When to Use
 
 - The items lead to different routes or pages, each with its own URL, such as the sections of a settings or detail page.
-- You want the look of `Tabs` for that navigation, at any width.
+- You want the look of `Tabs` for that navigation, at any width. NavTabs wears the `chip` tab look: the current item is a chip, with no accent underline.
 - Use [Tabs](/docs/navigation-tabs--docs) instead when the items switch content in place, without a URL of their own.
 
 ## Component
@@ -76,7 +76,7 @@ These properties allow direct style application without using the `styles` prop:
 
 The `mods` property accepts the following modifiers:
 
-- **`type`** `'default'` — Always `default`: NavTabs has the default Tabs look only
+- **`type`** `'chip'` — Always `chip`: NavTabs has the `chip` Tabs look only
 - **`placement`** `'top' \| 'bottom' \| 'left' \| 'right'` — Current strip placement
 - **`scrolling`** `boolean` — True while the items are being scrolled
 - **`fade-start`** `boolean` — True when more items exist in the start direction (left for horizontal, top for vertical)
@@ -91,7 +91,7 @@ For individual items:
 
 ### Theming
 
-NavTabs reads the same tokens as [Tabs](/docs/navigation-tabs--docs), so a theme carries over when you move panel-less `Tabs` to `NavTabs`: `#surface-text-soft` for an item, `#primary-accent-text` for the current item and the focus ring, `#primary-accent-surface` for the indicator, and `$font-sans` for the font. Re-declare them through `tabListStyles`, `styles` or `tokens`.
+NavTabs reads the same tokens as a `chip` [Tabs](/docs/navigation-tabs--docs) strip, so a theme carries over when you move panel-less chip `Tabs` to `NavTabs`: `#surface-text-soft` for an item's label, `#surface-text` for the current item's label and, at a low opacity, for the hover and current fills, `#primary-accent-text` for the focus ring, and `$font-sans` for the font. Re-declare them through `tabListStyles`, `styles` or `tokens`.
 
 ```jsx
 <NavTabs
@@ -99,8 +99,7 @@ NavTabs reads the same tokens as [Tabs](/docs/navigation-tabs--docs), so a theme
   activeKey={section}
   tabListStyles={{
     '#surface-text-soft': '#success-accent-text-soft',
-    '#primary-accent-text': '#success-accent-text',
-    '#primary-accent-surface': '#success-accent-surface',
+    '#surface-text': '#success-accent-text',
   }}
 >
   …

@@ -137,6 +137,20 @@ describe('<NavTabs />', () => {
     );
   });
 
+  it('wears the chip tab look, with no indicator', () => {
+    const { getByRole } = renderNavTabs();
+    const nav = getByRole('navigation', { name: 'Tenant' });
+    const list = within(nav).getByRole('list');
+
+    expect(nav).toHaveAttribute('data-type', 'chip');
+    expect(getByRole('link', { name: 'Profile' })).toHaveAttribute(
+      'data-type',
+      'chip',
+    );
+    // Every child of the list is an item.
+    expect(list.children).toHaveLength(3);
+  });
+
   it('names its parts for QA', () => {
     const { getByTestId } = renderNavTabs({ qa: 'TenantNav' });
 
