@@ -560,6 +560,28 @@ describe('<Tabs />', () => {
       expect(tab).toHaveAttribute('data-type', 'radio');
     });
 
+    it('marks the chip type on the strip and its tabs, with outline actions', () => {
+      const { getByTestId, getByRole } = renderWithRoot(
+        <Tabs
+          type="chip"
+          defaultActiveKey="tab1"
+          suffix={<Tabs.Action aria-label="Add tab">+</Tabs.Action>}
+        >
+          <Tab key="tab1" title="Tab 1">
+            Content 1
+          </Tab>
+        </Tabs>,
+      );
+
+      expect(getByTestId('Tabs')).toHaveAttribute('data-type', 'chip');
+      expect(getByRole('tab')).toHaveAttribute('data-type', 'chip');
+      // `Tabs.Action` takes the `default` strip's outline look.
+      expect(getByRole('button', { name: 'Add tab' })).toHaveAttribute(
+        'data-type',
+        'outline',
+      );
+    });
+
     it('should render with large size', () => {
       const { container } = renderWithRoot(
         <Tabs size="large" defaultActiveKey="tab1">

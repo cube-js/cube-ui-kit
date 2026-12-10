@@ -8,6 +8,8 @@ import {
   SEGMENTED_TRACK_STYLES,
 } from './segmented-styles';
 
+import type { Styles } from '@tenphi/tasty';
+
 // =============================================================================
 // Main Tabs Container — flex wrapper holding the tab Bar and the panels.
 // `placement` mod drives `flex-direction` so DOM order stays "bar then panels"
@@ -57,13 +59,10 @@ export const TabsElement = tasty({
         overflow: 'visible',
         border: {
           '': 0,
-          '(type=default | type=file | type=narrow) & has-panels': 'bottom',
-          '(type=default | type=file | type=narrow) & has-panels & placement=bottom':
-            'top',
-          '(type=default | type=file | type=narrow) & has-panels & placement=left':
-            'right',
-          '(type=default | type=file | type=narrow) & has-panels & placement=right':
-            'left',
+          '!type=radio & has-panels': 'bottom',
+          '!type=radio & has-panels & placement=bottom': 'top',
+          '!type=radio & has-panels & placement=left': 'right',
+          '!type=radio & has-panels & placement=right': 'left',
         },
         // Bar sizing — always follow the outer wrapper along the main axis so
         // `width` / `height` props on `<Tabs>` apply to the strip as they did
@@ -114,12 +113,13 @@ export const TabsElement = tasty({
       placeSelf: 'stretch',
       padding: {
         '': 0,
-        'type=default': '.5x 0 .5x 1x',
-        'type=default & (placement=left | placement=right)': '1x .5x 0 .5x',
+        'type=default | type=chip': '.5x 0 .5x 1x',
+        '(type=default | type=chip) & (placement=left | placement=right)':
+          '1x .5x 0 .5x',
       },
       gap: {
         '': 0,
-        'type=default': '.5x',
+        'type=default | type=chip': '.5x',
       },
       border: {
         '': 0,
@@ -140,12 +140,13 @@ export const TabsElement = tasty({
       placeSelf: 'stretch',
       padding: {
         '': 0,
-        'type=default': '.5x 1x .5x 0',
-        'type=default & (placement=left | placement=right)': '0 .5x 1x .5x',
+        'type=default | type=chip': '.5x 1x .5x 0',
+        '(type=default | type=chip) & (placement=left | placement=right)':
+          '0 .5x 1x .5x',
       },
       gap: {
         '': 0,
-        'type=default': '.5x',
+        'type=default | type=chip': '.5x',
       },
       border: {
         '': 0,
@@ -245,12 +246,14 @@ export const TabsElement = tasty({
         gap: {
           '': 0,
           'type=default': '1x',
+          // A chip's own fill marks its edges, so chips sit closer together.
+          'type=chip': '.5x',
           'type=narrow': '2x',
           // Tabs stack vertically — collapse the gap so the strip reads as a
           // single column. `narrow` is coerced to `default` in vertical, but we
           // keep the rule defensive in case the styled element is consumed
           // directly with a `type=narrow` mod set.
-          '(type=default | type=narrow) & (placement=left | placement=right)':
+          '(type=default | type=chip | type=narrow) & (placement=left | placement=right)':
             '$item-gap',
         },
         placeContent: 'start',
@@ -271,7 +274,7 @@ export const TabsElement = tasty({
         padding: {
           '': '0 $tablist-padding',
           'placement=left | placement=right': '$tablist-padding 0',
-          '(type=default | type=narrow) & (placement=left | placement=right)':
+          '(type=default | type=chip | type=narrow) & (placement=left | placement=right)':
             '$tablist-padding',
         },
 
@@ -280,8 +283,8 @@ export const TabsElement = tasty({
         // `tabListPadding` prop overrides this via inline CSS variable.
         '$tablist-padding': {
           '': '0',
-          'type=default | type=narrow': '1x',
-          '(type=default | type=narrow) & (placement=left | placement=right)':
+          'type=default | type=chip | type=narrow': '1x',
+          '(type=default | type=chip | type=narrow) & (placement=left | placement=right)':
             '.5x',
         },
       },
@@ -346,19 +349,83 @@ export const TabsElement = tasty({
 // Tab Button (extends Item)
 // =============================================================================
 
-// A radio tab is a segment of the control `Radio.Tabs` shares: its look comes
-// from `segmented-styles.ts`, merged in after the tab's own styles.
-// `NavTabs` items wear the same look, so it lives in one place.
-export const TAB_ELEMENT_STYLES = mergeStyles(
-  {
-    radius: {
-      '': false,
-      'type=default': true,
-      'type=narrow': 'top',
-      'type=narrow & placement=bottom': 'bottom',
-      'type=narrow & placement=left': 'left',
-      'type=narrow & placement=right': 'right',
+// What every tab shares whatever its look: its shape, type scale, focus and
+// rename rings and label layout. Its colors come on top, per element below.
+const TAB_BASE_STYLES: Styles = {
+  radius: {
+    '': false,
+    'type=default | type=chip': true,
+    'type=narrow': 'top',
+    'type=narrow & placement=bottom': 'bottom',
+    'type=narrow & placement=left': 'left',
+    'type=narrow & placement=right': 'right',
+  },
+  preset: {
+    '': 't3m',
+    'size=xsmall': 't4',
+  },
+  shadow: {
+    '': '$selection-shadow',
+    'focused & focus-visible':
+      'inset 0 0 0 $ring-width #primary-accent-text, $selection-shadow',
+    editing: 'inset 0 0 0 $ring-width #primary-accent-text, $selection-shadow',
+  },
+  outline: 'none',
+  // oxlint-disable-next-line tasty/require-default-state -- extends Item's own gridTemplate map
+  gridTemplate: {
+    // Sized by content like a radio button, but the label column keeps a
+    // zero minimum (as `Item`'s `1sf` does), so a tab given less room than
+    // its title truncates it — and gets the auto tooltip — instead of
+    // spilling the title out of the tab.
+    'type=radio':
+      '"icon prefix label suffix rightIcon actions" auto / max-content max-content minmax(0, max-content) max-content max-content max-content',
+  },
+  // File-type selection indicator: an inset shadow on the edge that faces
+  // the panel area. Flips with placement so the highlight always sits on
+  // the edge adjacent to the content.
+  '$selection-shadow': {
+    '': 'inset 0 0 0 0 #primary-accent-surface',
+    'type=file & selected':
+      'inset 0 (-1 * $tab-indicator-size) 0 0 #primary-accent-surface',
+    'type=file & selected & placement=bottom':
+      'inset 0 $tab-indicator-size 0 0 #primary-accent-surface',
+    'type=file & selected & placement=left':
+      'inset (-1 * $tab-indicator-size) 0 0 0 #primary-accent-surface',
+    'type=file & selected & placement=right':
+      'inset $tab-indicator-size 0 0 0 #primary-accent-surface',
+    '!type=file': 'inset 0 0 0 0 #primary-accent-surface.0',
+  },
+  // Collapse horizontal padding for narrow type
+  '$label-padding-left': {
+    '': '$inline-padding',
+    'has-start-content': 0,
+    'type=narrow': 0,
+  },
+  '$label-padding-right': {
+    '': '$inline-padding',
+    'has-end-content': 0,
+    'type=narrow': 0,
+  },
+  Label: {
+    placeSelf: {
+      '': 'center start',
+      'type=radio': 'center start',
+      'type=radio & !has-prefix & !has-suffix & !has-icon & !has-right-icon':
+        'center',
     },
+  },
+  Actions: {
+    transition: false,
+  },
+};
+
+// The colors of the `default`, `narrow`, `file` and `radio` tabs. A radio tab
+// is a segment of the control `Radio.Tabs` shares: its look comes from
+// `segmented-styles.ts`, merged in after the tab's own styles. `NavTabs` items
+// wear the same look, so it lives in one place.
+export const TAB_ELEMENT_STYLES = mergeStyles(
+  TAB_BASE_STYLES,
+  {
     // Tab colors read current tokens, not the legacy aliases that point at them
     // (`#dark-02`, `#primary-text`, `#primary`). Root resolves an alias once, on
     // the page root, so a caller re-declaring the current token on `Tabs` would
@@ -382,73 +449,29 @@ export const TAB_ELEMENT_STYLES = mergeStyles(
       '': '#clear',
       'type=file': '0 #clear',
     },
-    preset: {
-      '': 't3m',
-      'size=xsmall': 't4',
-    },
-    shadow: {
-      '': '$selection-shadow',
-      'focused & focus-visible':
-        'inset 0 0 0 $ring-width #primary-accent-text, $selection-shadow',
-      editing:
-        'inset 0 0 0 $ring-width #primary-accent-text, $selection-shadow',
-    },
-    outline: 'none',
-    // oxlint-disable-next-line tasty/require-default-state -- extends Item's own gridTemplate map
-    gridTemplate: {
-      // Sized by content like a radio button, but the label column keeps a
-      // zero minimum (as `Item`'s `1sf` does), so a tab given less room than
-      // its title truncates it — and gets the auto tooltip — instead of
-      // spilling the title out of the tab.
-      'type=radio':
-        '"icon prefix label suffix rightIcon actions" auto / max-content max-content minmax(0, max-content) max-content max-content max-content',
-    },
-    // File-type selection indicator: an inset shadow on the edge that faces
-    // the panel area. Flips with placement so the highlight always sits on
-    // the edge adjacent to the content.
-    '$selection-shadow': {
-      '': 'inset 0 0 0 0 #primary-accent-surface',
-      'type=file & selected':
-        'inset 0 (-1 * $tab-indicator-size) 0 0 #primary-accent-surface',
-      'type=file & selected & placement=bottom':
-        'inset 0 $tab-indicator-size 0 0 #primary-accent-surface',
-      'type=file & selected & placement=left':
-        'inset (-1 * $tab-indicator-size) 0 0 0 #primary-accent-surface',
-      'type=file & selected & placement=right':
-        'inset $tab-indicator-size 0 0 0 #primary-accent-surface',
-      '!type=file': 'inset 0 0 0 0 #primary-accent-surface.0',
-    },
-    // Collapse horizontal padding for narrow type
-    '$label-padding-left': {
-      '': '$inline-padding',
-      'has-start-content': 0,
-      'type=narrow': 0,
-    },
-    '$label-padding-right': {
-      '': '$inline-padding',
-      'has-end-content': 0,
-      'type=narrow': 0,
-    },
-    Label: {
-      placeSelf: {
-        '': 'center start',
-        'type=radio': 'center start',
-        'type=radio & !has-prefix & !has-suffix & !has-icon & !has-right-icon':
-          'center',
-      },
-    },
-    Actions: {
-      transition: false,
-    },
   },
   SEGMENTED_SEGMENT_STYLES,
   // The spring-load hint stays above the segment's own fill.
   { fill: { 'drop-pending': '@inherit' } },
 );
 
+// A chip tab declares no colors: it is an `Item` of type `item`
+// (`TabButton.tsx`), so that theme's fill and label mark it hovered, pressed
+// and selected, as they mark a menu row. No accent underline, no accent label.
+export const CHIP_TAB_ELEMENT_STYLES = mergeStyles(TAB_BASE_STYLES, {
+  // Spring-load hint, added on top of the `item` theme's fill.
+  // oxlint-disable-next-line tasty/require-default-state -- extends the theme's fill map
+  fill: { 'drop-pending': '#primary-accent-surface.10' },
+});
+
 export const TabElement = tasty(Item, {
   as: 'button',
   styles: TAB_ELEMENT_STYLES,
+});
+
+export const ChipTabElement = tasty(Item, {
+  as: 'button',
+  styles: CHIP_TAB_ELEMENT_STYLES,
 });
 
 // =============================================================================
@@ -463,11 +486,11 @@ export const TabContainer = tasty({
       '': 0,
       // Horizontal strip: .5x top/bottom creates space between the tab and the
       // bottom-edge indicator (which sits at `bottom: 0` of TabList).
-      'type=default': '.5x 0',
+      'type=default | type=chip': '.5x 0',
       // Vertical strip: the breathing room around the tabs and the gap from
       // the side indicator is provided by the TabList's own `.5x` padding —
       // don't add per-tab horizontal margin on top of it.
-      'type=default & (placement=left | placement=right)': 0,
+      '(type=default | type=chip) & (placement=left | placement=right)': 0,
     },
     border: {
       '': 0,
