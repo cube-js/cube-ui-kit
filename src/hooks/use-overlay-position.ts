@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 // oxlint-disable-next-line no-restricted-imports -- this is the wrapper the restriction points to
 import { useOverlayPosition as useAriaOverlayPosition } from 'react-aria';
 
-import type { RefObject } from 'react';
+import type { CSSProperties, RefObject } from 'react';
 import type { AriaPositionProps, PositionAria } from 'react-aria';
 
 /**
@@ -37,6 +37,13 @@ interface HorizontalAnchor {
  * there. See `keepHorizontalPlace` for when the overlay still follows its
  * trigger. Every opening anchors to the trigger as it is then. An overlay
  * placed beside its trigger still moves, so a wider trigger does not cover it.
+ *
+ * It also writes React Aria's `triggerAnchorPoint`, where the trigger meets
+ * the overlay in the overlay's own coordinates, into the overlay's style as
+ * `--trigger-anchor-point`, as React Aria Components do. A popover's
+ * `transformOrigin` reads it, so it grows out of its trigger: from the corner
+ * it is aligned to, or from the middle of the side it is centered on. It
+ * follows a flip and a shift that keeps the overlay on screen.
  */
 export function useOverlayPosition(props: AriaPositionProps): PositionAria {
   const {
@@ -103,7 +110,20 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
     };
   }, [isOpen, overlayRef]);
 
-  return position;
+  const { triggerAnchorPoint: anchor } = position;
+
+  if (!anchor) return position;
+
+  return {
+    ...position,
+    overlayProps: {
+      ...position.overlayProps,
+      style: {
+        ...position.overlayProps.style,
+        '--trigger-anchor-point': `${anchor.x}px ${anchor.y}px`,
+      } as CSSProperties,
+    },
+  };
 }
 
 /**

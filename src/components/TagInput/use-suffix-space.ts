@@ -1,5 +1,7 @@
 import { RefObject, useLayoutEffect, useRef } from 'react';
 
+import { getLayoutScale } from '../../utils/layout-scale';
+
 const SUFFIX = ':scope > [data-element="Suffix"]';
 
 /**
@@ -35,11 +37,13 @@ export function useSuffixSpace(
 
     const measure = () => {
       const gap = parseFloat(getComputedStyle(box).columnGap) || 0;
+      // In layout pixels: a popover scales in as it opens, and its rect with
+      // it, and a transform ending wakes no ResizeObserver to measure again.
+      const width =
+        suffix.getBoundingClientRect().width /
+        getLayoutScale(suffix, 'horizontal');
 
-      box.style.setProperty(
-        '--suffix-space',
-        `${suffix.getBoundingClientRect().width + gap}px`,
-      );
+      box.style.setProperty('--suffix-space', `${width + gap}px`);
     };
 
     measure();

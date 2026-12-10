@@ -141,6 +141,38 @@ describe('Menu.SubMenuTrigger placement', () => {
     );
   });
 
+  // The submenu scales in from 0.9 as it opens, and the room check runs then:
+  // read from its rect, a submenu up to a tenth too wide for the room fit.
+  it('opens over the parent when it is a little wider than the room beside it', async () => {
+    await page.viewport(1200, 900);
+    renderMenu();
+
+    await openSubmenu();
+    await waitFor(() =>
+      expect(submenuPopover()).toHaveAttribute('data-placement', 'right'),
+    );
+
+    const width = submenuPopover().offsetWidth;
+    const { left, right } = item('Data model').getBoundingClientRect();
+
+    await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('ParentMenu')).toBeNull());
+
+    // Room for 95% of it to the right, the side with more room: the default
+    // offset (4) and container padding (12) come off the viewport.
+    const viewport = Math.ceil(right + 4 + 12 + width * 0.95);
+
+    expect(viewport - right).toBeGreaterThan(left);
+    await page.viewport(viewport, 900);
+
+    await openSubmenu();
+
+    await waitFor(() =>
+      expect(submenuPopover()).toHaveAttribute('data-placement', 'bottom'),
+    );
+  });
+
   it('keeps a placement the consumer set', async () => {
     await page.viewport(390, 844);
     renderMenu({ placement: 'bottom end' });
