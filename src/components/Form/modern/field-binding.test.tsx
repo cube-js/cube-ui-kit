@@ -173,6 +173,23 @@ describe('modern field binding', () => {
     expect(view.getByText('Name is taken')).toBeInTheDocument();
   });
 
+  it('shows errors set before a field with a default value and rules mounts', () => {
+    const form = createFormController<{ a?: string }>();
+    act(() => form.setFieldErrors('a', ['Name is taken']));
+    const view = render(
+      <Control
+        form={form}
+        name="a"
+        label="A"
+        defaultValue="taken"
+        rules={[{ required: true }]}
+      />,
+    );
+    expect(view.getByRole('textbox')).toHaveValue('taken');
+    expect(view.getByText('Name is taken')).toBeInTheDocument();
+    expect(form.getSnapshot().isInvalid).toBe(true);
+  });
+
   it('keeps form defaults, including null and undefined, ahead of field defaults', () => {
     const form = createFormController({
       defaultValues: { a: null, b: undefined } as {

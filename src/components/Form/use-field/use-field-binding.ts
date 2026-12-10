@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffectEvent, useMemo, useRef } from 'react';
 import { useSyncExternalStoreWithSelector } from 'use-sync-external-store/with-selector.js';
 
 import { useEvent } from '../../../hooks/use-event';
@@ -97,8 +97,13 @@ export function useFieldBinding<
   const registration = useRef<RegistrationToken<ReactNode> | undefined>(
     undefined,
   );
+  // The field registers with its options, so the first `update()` below is
+  // not a rules change: the errors it mounts with stay.
+  const getRegistrationOptions = useEffectEvent(() =>
+    fieldRegistrationOptions(props, params.defaultValidationTrigger),
+  );
   useLayoutEffect(() => {
-    const token = handle.register();
+    const token = handle.register(getRegistrationOptions());
     registration.current = token;
     return () => {
       token?.release({ deferValueRemoval: true });

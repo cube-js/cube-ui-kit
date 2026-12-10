@@ -50,11 +50,6 @@ interface Registration<ErrorValue> {
   signature: string;
   order: number;
   defaultConsidered: boolean;
-  /**
-   * Registered with no options: a field binding registers on mount and sends
-   * its rules in the first `update()`, which is not a rules change.
-   */
-  awaitsOptions: boolean;
 }
 
 interface FieldRecord<ErrorValue> {
@@ -279,7 +274,7 @@ export function createFormStore<
 
   /**
    * Invalidates a field whose registration changed (a mount, the owner
-   * leaving, its first options) but keeps the errors it shows, and the
+   * leaving, an ownership change) but keeps the errors it shows, and the
    * `invalid` status with them: a server error set with `setFieldErrors`
    * before the field mounted, or the errors it had before a remount, stay
    * until an edit or a validation replaces them. Errors under a validation
@@ -611,7 +606,14 @@ export function createFormStore<
       values = writePath(values, record.path, value);
       defaults = writePath(defaults, record.path, value);
       record.fieldDefault = { value };
+      // Seeding a field's own default is not an edit of it: the errors it
+      // mounts with, such as a server error set before it mounted, stay.
+      const { errors, status } = record;
       invalidateRelated(record.path, previous);
+      if (errors.length) {
+        record.errors = errors;
+        if (status === 'invalid') record.status = 'invalid';
+      }
     } else if (
       record.fieldDefault &&
       record.registrations.size > 1 &&
@@ -639,7 +641,6 @@ export function createFormStore<
       signature,
       order: ++order,
       defaultConsidered: false,
-      awaitsOptions: Object.keys(config).length === 0,
     };
     let released = false;
     batch(() => {
@@ -655,8 +656,6 @@ export function createFormStore<
       },
       update(next: RegistrationOptions<ErrorValue>) {
         if (released || disposed) return;
-        const isFirstOptions = registration.awaitsOptions;
-        registration.awaitsOptions = false;
         const prepared = prepareRegistration(record.path, next);
         const signature = rulesSignature(prepared.rules, {
           hashFunctions: prepared.rulesKey === undefined,
@@ -689,12 +688,8 @@ export function createFormStore<
           registration.order = ++order;
           // Only an ownership change invalidates; equivalent options pushed
           // after every React commit must not cause a publication loop.
-          // The first options of a field that just mounted are not a rules
-          // change: they keep the errors it mounted with.
           const revalidate =
-            validationChanged &&
-            !isFirstOptions &&
-            record.status !== 'unvalidated';
+            validationChanged && record.status !== 'unvalidated';
           if (record.owner !== registration || validationChanged) {
             if (revalidate) invalidate(record, true);
             else invalidateKeepingErrors(record);

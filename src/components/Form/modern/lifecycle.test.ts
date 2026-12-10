@@ -14,13 +14,24 @@ describe('modern store lifecycle regressions', () => {
     expect(store.getSnapshot().isInvalid).toBe(true);
   });
 
+  it('keeps errors set before a field mounts when it seeds its own default', () => {
+    const store = createFormStore();
+    store.setFieldErrors('a', ['Name is taken']);
+    store.register('a', { defaultValue: 'x' });
+    expect(store.getValue('a')).toBe('x');
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: ['Name is taken'],
+      status: 'invalid',
+    });
+  });
+
   it("keeps a field's errors across an unmount and a remount", () => {
     const store = createFormStore();
     const first = store.register('a');
     store.setFieldErrors('a', ['Server error']);
     first.release();
     expect(store.getFieldSnapshot('a')?.errors).toEqual(['Server error']);
-    store.register('a').update({ rules: [{ required: true }] });
+    store.register('a', { rules: [{ required: true }] });
     expect(store.getFieldSnapshot('a')).toMatchObject({
       errors: ['Server error'],
       status: 'invalid',
