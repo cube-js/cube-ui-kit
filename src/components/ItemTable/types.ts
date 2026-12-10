@@ -281,9 +281,10 @@ export interface CubeItemTableProps<T = any>
   /**
    * Hides each row's actions until the row is hovered or holds focus: its `⋮`
    * trigger and every `ItemTable.RowAction` in it, except one with
-   * `autoHide={false}`. An action stays while it is pressed, and the `⋮` while
-   * its menu is open. A device without hover always shows them. A hidden
-   * action keeps its place, its tab stop and its accessible name.
+   * `autoHide={false}`. An action stays while it is pressed, and the `⋮` and
+   * the row's `primaryRowAction` while the `⋮`'s menu is open. A device
+   * without hover always shows them. A hidden action keeps its place, its tab
+   * stop and its accessible name.
    * @default false
    */
   autoHideRowActions?: boolean;

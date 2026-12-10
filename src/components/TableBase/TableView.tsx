@@ -57,7 +57,11 @@ import {
   normalizeMenuAction,
   ROW_MENU_COLUMN_KEY,
 } from './row-menu';
-import { revealAroundTable, rowRevealOffset } from './row-reveal';
+import {
+  pinnedColumnsRevealOffset,
+  revealAroundTable,
+  rowRevealOffset,
+} from './row-reveal';
 import { RowAction, RowActionContext } from './RowAction';
 import {
   TableElement,
@@ -269,6 +273,46 @@ function revealFocusedRow(
 
   // Added to the offset rather than `scrollBy`: jsdom has no `scrollBy`.
   if (offset) scroller.scrollTop += offset;
+}
+
+/**
+ * Tab to a control in a body cell is the browser's move, and its focus scroll
+ * stops at the scrollport, blind to the pinned columns, so it can leave the
+ * control under one. This clears it of them, as the table's own moves clear
+ * their rows and cells. A pointer press leaves it where it is, and a control
+ * in a pinned or full-width cell never sits under a pin.
+ */
+function revealFocusedControl(
+  target: EventTarget,
+  scroller: HTMLDivElement | null,
+  pinnedStartWidth: number,
+  pinnedEndWidth: number,
+) {
+  if (
+    !scroller ||
+    !(target instanceof Element) ||
+    getInteractionModality() === 'pointer'
+  )
+    return;
+
+  const cell = target.closest('[data-element="Cell"]');
+
+  if (
+    !cell ||
+    cell === target ||
+    cell.hasAttribute('data-pin') ||
+    cell.hasAttribute('data-full-width')
+  )
+    return;
+
+  const offset = pinnedColumnsRevealOffset(
+    target,
+    scroller,
+    pinnedStartWidth,
+    pinnedEndWidth,
+  );
+
+  if (offset) scroller.scrollLeft += offset;
 }
 
 /** Visual/behavioural overrides a table adapter may attach to a single row. */
@@ -3760,6 +3804,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         )}
         {...cellNav.scrollerProps}
         onFocusCapture={(event) => {
+          revealFocusedControl(
+            event.target,
+            scrollerRef.current,
+            layout.pinnedStartWidth,
+            layout.pinnedEndWidth,
+          );
           if (!hasFlatRowNavigation) return;
           const found = rowFromEvent(event.target);
           if (!found || focusableRowFrom(found.index, 1)?.key !== found.key) {

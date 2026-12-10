@@ -713,6 +713,10 @@ export const TableElement = tasty({
      */
     RowActions: {
       $: '> Scroller > Table > Body > Row > Cell >',
+      // `autoHideRowActions`: an open menu presses its `⋮`, and both actions
+      // here stay while it is open, though focus and the pointer have left the
+      // row for the menu. No default, so they read the row's value otherwise.
+      '$row-actions-shown': { '@own(:has([data-pressed]))': 1 },
       position: 'relative',
       // Above `RowLink`, or the stretched anchor would swallow its clicks.
       zIndex: 1,

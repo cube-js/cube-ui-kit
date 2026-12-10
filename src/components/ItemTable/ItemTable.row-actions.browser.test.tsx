@@ -89,23 +89,25 @@ function renderTable(props: Partial<CubeItemTableProps<Row>> = {}) {
   return renderWithRoot(
     <>
       <button type="button">Before</button>
-      <ItemTable<Row>
-        data={ROWS}
-        columns={COLUMNS}
-        getRowKey={(r) => r.id}
-        paginationMode="off"
-        rowContextMenu
-        rowMenu={(r) => <Menu.Item key="open">{`Open ${r.name}`}</Menu.Item>}
-        primaryRowAction={(r) =>
-          r.id === 'r1' ? null : (
-            <ItemTable.RowAction
-              icon={<ReloadIcon />}
-              tooltip={`Restart ${r.name}`}
-            />
-          )
-        }
-        {...props}
-      />
+      <div data-qa="Frame">
+        <ItemTable<Row>
+          data={ROWS}
+          columns={COLUMNS}
+          getRowKey={(r) => r.id}
+          paginationMode="off"
+          rowContextMenu
+          rowMenu={(r) => <Menu.Item key="open">{`Open ${r.name}`}</Menu.Item>}
+          primaryRowAction={(r) =>
+            r.id === 'r1' ? null : (
+              <ItemTable.RowAction
+                icon={<ReloadIcon />}
+                tooltip={`Restart ${r.name}`}
+              />
+            )
+          }
+          {...props}
+        />
+      </div>
     </>,
   );
 }
@@ -188,6 +190,32 @@ describe('ItemTable.RowAction', () => {
     expect(opacityOf(action('r1', 'Edit Record 1'))).toBe('0');
   });
 
+  it('keeps the primary action shown with the ⋮ while its menu is open', async () => {
+    renderTable({ autoHideRowActions: true });
+    await restPointer();
+
+    const menuTrigger = action('r2', 'Row actions');
+    const primary = action('r2', 'Restart Record 2');
+    const inCell = action('r2', 'Edit Record 2');
+
+    await hover(cell('r2', 'name'));
+    await click(menuTrigger);
+    await screen.findByRole('menuitem', { name: 'Open Record 2' });
+
+    // The menu holds focus, and the pointer leaves the row: let any fade end.
+    await restPointer();
+    await Promise.allSettled(
+      [menuTrigger, primary, inCell]
+        .flatMap((element) => element.getAnimations())
+        .map((animation) => animation.finished),
+    );
+
+    expect(opacityOf(menuTrigger)).toBe('1');
+    expect(opacityOf(primary)).toBe('1');
+    // An action in another cell follows the row.
+    expect(opacityOf(inCell)).toBe('0');
+  });
+
   it('shows every action in a table without autoHideRowActions', async () => {
     renderTable();
     await restPointer();
@@ -214,8 +242,8 @@ describe('ItemTable.RowAction', () => {
     ]) {
       await key('{Tab}');
       expect(action('r0', name)).toHaveFocus();
-      // Focus in the row shows its hidden actions.
-      expect(opacityOf(action('r0', name))).toBe('1');
+      // Focus in the row shows its hidden actions, once their fade ends.
+      await vi.waitFor(() => expect(opacityOf(action('r0', name))).toBe('1'));
     }
 
     for (const name of ['Edit Record 1', 'Row actions']) {
@@ -343,5 +371,34 @@ describe('ItemTable actions column pinning', () => {
     expect(actionsCell().getBoundingClientRect().right).toBeLessThanOrEqual(
       viewport.right + 1,
     );
+  });
+
+  it('scrolls a control Tab reaches out from under the pinned column', async () => {
+    renderTable({ autoHideRowActions: true });
+    // Columns of 180, 60 and 60, then the 69px actions column: 300px leaves
+    // the star column entirely under the pin.
+    await act(() => {
+      screen.getByTestId('Frame').style.width = '300px';
+    });
+    // The table knows it scrolls sideways.
+    await vi.waitFor(() =>
+      expect(grid().closest('[data-scroll-x]')).not.toBeNull(),
+    );
+    await enterTable();
+    await key('{Tab}');
+    await key('{Tab}');
+
+    const star = action('r0', 'Star Record 0');
+
+    expect(star).toHaveFocus();
+    await vi.waitFor(() => {
+      const box = star.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        (box.left + box.right) / 2,
+        (box.top + box.bottom) / 2,
+      );
+
+      expect(hit?.closest('button')).toBe(star);
+    });
   });
 });
