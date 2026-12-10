@@ -214,17 +214,17 @@ jobs:
       - name: Run the tests for the changed surface with the release compiler transform
         run: pnpm test:changed --base HEAD^1 -- --config vitest.compiled.config.ts --maxWorkers=2 --shard=${{ matrix.shard }}/3
 
+  # Through the release compiler transform only, as the package ships: the
+  # jsdom suites above cover uncompiled source. Split in two: a whole run of
+  # the suite takes ~4 minutes.
   browser-tests:
-    name: 'Browser tests / Compiler ${{ matrix.compiler }} (${{ matrix.shard }}/2)'
+    name: 'Browser tests (${{ matrix.shard }}/2)'
     needs: plan
     if: ${{ !cancelled() && github.head_ref != 'changeset-release/main' && needs.plan.outputs.browser-tests != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # Uncompiled source and the release compiler transform, each split in
-        # two: a whole run of the suite takes ~7.5 minutes.
-        compiler: ['off', 'on']
         shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
@@ -245,10 +245,8 @@ jobs:
       - name: Install Chromium
         uses: ./.github/actions/install-chromium
 
-      - name: Run the browser tests (compiler ${{ matrix.compiler }})
+      - name: Run the browser tests
         run: pnpm test:browser --shard=${{ matrix.shard }}/2
-        env:
-          UIKIT_REACT_COMPILER: ${{ matrix.compiler }}
 
   # Every story rendered in real Chromium and checked with axe-core against the
   # per-story baseline in `scripts/a11y-baseline.json`. A job of its own rather

@@ -55,9 +55,11 @@ export default defineConfig({
   // up front so discovering it cannot reload a running browser test.
   optimizeDeps: { include: ['react/compiler-runtime'] },
   plugins: [
-    ...(process.env.UIKIT_REACT_COMPILER === 'on'
-      ? [reactCompilerPlugin()]
-      : []),
+    // The release compiler transform, as the package ships and as CI runs
+    // this suite. `UIKIT_REACT_COMPILER=off` runs it uncompiled, to compare.
+    ...(process.env.UIKIT_REACT_COMPILER === 'off'
+      ? []
+      : [reactCompilerPlugin()]),
     {
       name: 'menu-native-link-destinations',
       configureServer(server) {
