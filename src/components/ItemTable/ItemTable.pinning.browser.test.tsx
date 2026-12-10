@@ -1,6 +1,4 @@
-import { act } from 'react';
-
-import { renderWithRoot, screen } from '../../test';
+import { act, renderWithRoot, screen } from '../../test';
 import { Menu } from '../Menu/Menu';
 
 import { ItemTable } from './ItemTable';

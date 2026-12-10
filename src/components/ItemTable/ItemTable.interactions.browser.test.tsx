@@ -343,6 +343,57 @@ describe('ItemTable flat row keyboard interaction', () => {
     },
   );
 
+  it('scrolls the container around a table without a height, one row per press', async () => {
+    renderWithRoot(
+      <>
+        <button type="button">Before</button>
+        <div data-qa="Container" style={{ height: 300, overflow: 'auto' }}>
+          <ItemTable
+            data={ROWS.slice(0, 30)}
+            columns={COLUMNS}
+            onRowAction={() => {}}
+            paginationMode="off"
+          />
+        </div>
+      </>,
+    );
+    const container = screen.getByTestId('Container');
+
+    /** The focused row is inside the container, which scrolled one row at most. */
+    function expectInContainer(key: string, previousScroll: number) {
+      const bounds = row(key).getBoundingClientRect();
+      const port = container.getBoundingClientRect();
+
+      expect(row(key)).toHaveFocus();
+      expect(bounds.top).toBeGreaterThan(port.top - 1);
+      expect(bounds.bottom).toBeLessThan(port.bottom + 1);
+      expect(
+        Math.abs(container.scrollTop - previousScroll),
+      ).toBeLessThanOrEqual(bounds.height + 1);
+    }
+
+    await enterTable();
+
+    for (let index = 1; index <= 12; index++) {
+      const previousScroll = container.scrollTop;
+
+      await key('{ArrowDown}');
+      expectInContainer(`r${index}`, previousScroll);
+    }
+
+    await key('{End}');
+    expect(row('r29')).toHaveFocus();
+    expect(row('r29').getBoundingClientRect().bottom).toBeLessThan(
+      container.getBoundingClientRect().bottom + 1,
+    );
+
+    await key('{Home}');
+    expect(row('r0')).toHaveFocus();
+    expect(row('r0').getBoundingClientRect().top).toBeGreaterThan(
+      container.getBoundingClientRect().top - 1,
+    );
+  });
+
   it('enters the body from a sortable header and supports row boundaries', async () => {
     renderWithRoot(
       <>

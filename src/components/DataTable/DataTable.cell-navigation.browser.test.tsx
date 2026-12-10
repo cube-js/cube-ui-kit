@@ -350,6 +350,37 @@ describe('DataTable keyboard cell navigation', () => {
     await expectParkedRing(false);
   });
 
+  it('scrolls the container around an auto-height table to the active cell', async () => {
+    renderWithRoot(
+      <div data-qa="Container" style={{ height: 300, overflow: 'auto' }}>
+        <Table isAutoHeight data={ROWS.slice(0, 30)} height={undefined} />
+      </div>,
+    );
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+    const container = screen.getByTestId('Container');
+
+    await enterTable();
+    expect(cell('r0', 'name')).toHaveFocus();
+
+    for (let index = 1; index <= 12; index++) {
+      const previousScroll = container.scrollTop;
+
+      await key('{ArrowDown}');
+
+      const active = cell(`r${index}`, 'name')!;
+      const bounds = active.getBoundingClientRect();
+      const port = container.getBoundingClientRect();
+
+      expect(active).toHaveFocus();
+      expect(bounds.top).toBeGreaterThan(port.top - 1);
+      expect(bounds.bottom).toBeLessThan(port.bottom + 1);
+      // The least distance: one row at most.
+      expect(
+        Math.abs(container.scrollTop - previousScroll),
+      ).toBeLessThanOrEqual(bounds.height + 1);
+    }
+  });
+
   it('does not pull focus back once the user has left the grid', async () => {
     renderWithRoot(
       <>

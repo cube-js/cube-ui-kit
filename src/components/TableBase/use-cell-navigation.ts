@@ -3,7 +3,12 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 
-import { heightOf, pinnedRowsBeside, rowRevealOffset } from './row-reveal';
+import {
+  heightOf,
+  pinnedRowsBeside,
+  revealAroundTable,
+  rowRevealOffset,
+} from './row-reveal';
 
 import type { Key } from '@react-types/shared';
 import type { VirtualItem, Virtualizer } from '@tanstack/react-virtual';
@@ -443,9 +448,9 @@ export function useCellNavigation<T>({
 
   /**
    * Scrolls a mounted cell or tree row clear of everything that sits over the
-   * scrolling area: the sticky header, pinned rows and pinned columns. A row,
-   * and a full-width cell, whose label sticks to the start of the scrollport,
-   * scroll vertically only.
+   * scrolling area: the sticky header, pinned rows and pinned columns, then
+   * into the page or panel around the table. A row, and a full-width cell,
+   * whose label sticks to the start of the scrollport, scroll vertically only.
    */
   function reveal(element: HTMLElement) {
     const scroller = scrollerRef.current;
@@ -479,6 +484,7 @@ export function useCellNavigation<T>({
     // consumers' tests focus cells too, has no `scrollBy`.
     if (dx) scroller.scrollLeft += dx;
     if (dy) scroller.scrollTop += dy;
+    revealAroundTable(element);
   }
 
   /**

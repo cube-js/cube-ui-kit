@@ -57,7 +57,7 @@ import {
   normalizeMenuAction,
   ROW_MENU_COLUMN_KEY,
 } from './row-menu';
-import { rowRevealOffset } from './row-reveal';
+import { revealAroundTable, rowRevealOffset } from './row-reveal';
 import {
   TableElement,
   TableHeaderItem,
@@ -245,7 +245,8 @@ function revealTreeRow(
 
 /**
  * Scrolls a row the table focused clear of the sticky header and the pinned
- * rows, where the cell navigation hook brings it too.
+ * rows, then into the page or panel around the table, where the cell
+ * navigation hook brings it too.
  */
 function revealFocusedRow(
   row: HTMLTableRowElement,
@@ -256,6 +257,7 @@ function revealFocusedRow(
 
   // Added to the offset rather than `scrollBy`: jsdom has no `scrollBy`.
   if (offset) scroller.scrollTop += offset;
+  revealAroundTable(row);
 }
 
 /** Visual/behavioural overrides a table adapter may attach to a single row. */

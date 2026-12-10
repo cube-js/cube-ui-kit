@@ -1,5 +1,5 @@
 /**
- * Where a focused row comes to rest vertically. Shared by the cell navigation
+ * Where a focused row or cell comes to rest. Shared by the cell navigation
  * hook and `TableView`'s row focus, so a row reaches the same place whichever
  * of them owns focus.
  */
@@ -60,4 +60,16 @@ export function rowRevealOffset(
     return bounds.top - start;
 
   return bounds.bottom > end ? bounds.bottom - end : 0;
+}
+
+/**
+ * Scrolls whatever holds the table, by the least distance, to show `element`
+ * once the table's own scroller has brought it clear. A table without a height
+ * never overflows its own scroller, so the page or panel around it scrolls
+ * instead, as the focus scroll that `preventScroll` turns off would have done.
+ * Inside the scroller the element is already in view, so that stays put.
+ */
+export function revealAroundTable(element: HTMLElement) {
+  // jsdom, where consumers' tests focus rows and cells too, has none.
+  element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
