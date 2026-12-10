@@ -429,3 +429,50 @@ describe('ItemButton with auto-hidden actions', () => {
     expect(suffix.getBoundingClientRect().right).toBe(end);
   });
 });
+
+describe('ItemButton actions run', () => {
+  /**
+   * The run gives each child the pointer back so actions work; a badge is not
+   * an action, and used to swallow a click meant for the row.
+   */
+  it('lets a click on a badge without a tooltip reach the row', async () => {
+    const onPress = vi.fn();
+
+    renderWithRoot(
+      <div style={{ width: '300px' }}>
+        <ItemButton
+          actions={<ItemButton.Badge qa="Badge" icon="checkmark" />}
+          onPress={onPress}
+        >
+          Row
+        </ItemButton>
+      </div>,
+    );
+
+    // `force`: a real click at the badge's centre. Without it, Playwright
+    // waits for the badge to take the pointer, which is what it must not do.
+    await browserUserEvent.click(screen.getByTestId('Badge'), { force: true });
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the pointer on a badge with a tooltip, so the tooltip opens', async () => {
+    renderWithRoot(
+      <div style={{ width: '300px' }}>
+        <ItemButton
+          actions={
+            <ItemButton.Badge qa="Badge" icon="checkmark" tooltip="Synced" />
+          }
+        >
+          Row
+        </ItemButton>
+      </div>,
+    );
+
+    const badge = screen.getByTestId('Badge');
+
+    expect(getComputedStyle(badge).pointerEvents).toBe('auto');
+    await browserUserEvent.hover(badge);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Synced');
+  });
+});

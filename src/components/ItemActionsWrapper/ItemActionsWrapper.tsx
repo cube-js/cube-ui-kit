@@ -143,12 +143,14 @@ const ItemActionsWrapperElement = tasty({
     // Whatever a caller put in the run: interactive again, so the transparency
     // above applies only to the space BETWEEN and AROUND the actions. `*`
     // because the run's content is the caller's — there is no element name to
-    // key on.
+    // key on. A child that is not interactive says so with
+    // `data-pointer-transparent` (an `ItemBadge` with no tooltip), and a press
+    // on it reaches the row behind it.
     ActionsChild: {
       $: '>Actions>*',
       pointerEvents: {
         '': 'auto',
-        '!actions-shown': 'none',
+        '@own(pointer-transparent) | !actions-shown': 'none',
       },
     },
 
