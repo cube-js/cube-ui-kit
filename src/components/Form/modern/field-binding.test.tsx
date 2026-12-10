@@ -167,6 +167,7 @@ describe('modern field binding', () => {
     const view = render(<Control form={form} name="a" label="A" />);
     expect(view.getByText('Name is taken')).toBeInTheDocument();
     expect(view.getByRole('textbox')).toHaveAttribute('aria-invalid', 'true');
+    expect(form.getSnapshot().isInvalid).toBe(true);
     view.rerender(<></>);
     view.rerender(<Control form={form} name="a" label="A" />);
     expect(view.getByText('Name is taken')).toBeInTheDocument();

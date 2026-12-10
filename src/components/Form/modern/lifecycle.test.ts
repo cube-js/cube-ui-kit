@@ -7,9 +7,11 @@ describe('modern store lifecycle regressions', () => {
     const store = createFormStore();
     store.setFieldErrors('details.name', ['Name is taken']);
     store.register('details.name');
-    expect(store.getFieldSnapshot('details.name')?.errors).toEqual([
-      'Name is taken',
-    ]);
+    expect(store.getFieldSnapshot('details.name')).toMatchObject({
+      errors: ['Name is taken'],
+      status: 'invalid',
+    });
+    expect(store.getSnapshot().isInvalid).toBe(true);
   });
 
   it("keeps a field's errors across an unmount and a remount", () => {
@@ -18,14 +20,28 @@ describe('modern store lifecycle regressions', () => {
     store.setFieldErrors('a', ['Server error']);
     first.release();
     expect(store.getFieldSnapshot('a')?.errors).toEqual(['Server error']);
-    store.register('a');
-    expect(store.getFieldSnapshot('a')?.errors).toEqual(['Server error']);
+    store.register('a').update({ rules: [{ required: true }] });
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: ['Server error'],
+      status: 'invalid',
+    });
+    expect(store.getSnapshot().isInvalid).toBe(true);
     const validation = store.startValidation('a');
     expect(validation.complete([])).toBe(true);
     expect(store.getFieldSnapshot('a')).toMatchObject({
       errors: [],
       status: 'valid',
     });
+  });
+
+  it('drops errors a validation was replacing when the field unmounts during it', () => {
+    const store = createFormStore();
+    const field = store.register('a');
+    store.setFieldErrors('a', ['Server error']);
+    const validation = store.startValidation('a');
+    field.release();
+    expect(validation.signal.aborted).toBe(true);
+    expect(store.getFieldSnapshot('a')).toBeUndefined();
   });
 
   it('keeps duplicate registrations quiet when both resend equivalent options', () => {

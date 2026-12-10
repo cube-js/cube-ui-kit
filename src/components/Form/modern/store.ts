@@ -50,6 +50,11 @@ interface Registration<ErrorValue> {
   signature: string;
   order: number;
   defaultConsidered: boolean;
+  /**
+   * Registered with no options: a field binding registers on mount and sends
+   * its rules in the first `update()`, which is not a rules change.
+   */
+  awaitsOptions: boolean;
 }
 
 interface FieldRecord<ErrorValue> {
@@ -273,13 +278,17 @@ export function createFormStore<
   }
 
   /**
-   * Invalidates a field whose registration changed hands (a mount, or the
-   * owner leaving) but keeps the errors it shows: a server error set with
-   * `setFieldErrors` before the field mounted, or the errors it had before a
-   * remount, stay until an edit or a validation replaces them.
+   * Invalidates a field whose registration changed (a mount, the owner
+   * leaving, its first options) but keeps the errors it shows, and the
+   * `invalid` status with them: a server error set with `setFieldErrors`
+   * before the field mounted, or the errors it had before a remount, stay
+   * until an edit or a validation replaces them. Errors under a validation
+   * this aborts are dropped, since that validation was replacing them.
    */
-  function invalidateOwner(record: FieldRecord<ErrorValue>) {
-    invalidate(record, true);
+  function invalidateKeepingErrors(record: FieldRecord<ErrorValue>) {
+    const wasInvalid = record.status === 'invalid';
+    invalidate(record, !record.validation);
+    if (wasInvalid && record.errors.length) record.status = 'invalid';
   }
 
   function cancelPending() {
@@ -630,13 +639,14 @@ export function createFormStore<
       signature,
       order: ++order,
       defaultConsidered: false,
+      awaitsOptions: Object.keys(config).length === 0,
     };
     let released = false;
     batch(() => {
       record.registrations.add(registration);
       record.owner = registration;
       seed(record, registration);
-      invalidateOwner(record);
+      invalidateKeepingErrors(record);
     });
     return Object.freeze({
       name: record.name,
@@ -645,6 +655,8 @@ export function createFormStore<
       },
       update(next: RegistrationOptions<ErrorValue>) {
         if (released || disposed) return;
+        const isFirstOptions = registration.awaitsOptions;
+        registration.awaitsOptions = false;
         const prepared = prepareRegistration(record.path, next);
         const signature = rulesSignature(prepared.rules, {
           hashFunctions: prepared.rulesKey === undefined,
@@ -677,14 +689,16 @@ export function createFormStore<
           registration.order = ++order;
           // Only an ownership change invalidates; equivalent options pushed
           // after every React commit must not cause a publication loop.
+          // The first options of a field that just mounted are not a rules
+          // change: they keep the errors it mounted with.
           const revalidate =
-            validationChanged && record.status !== 'unvalidated';
-          // The errors stay: a field mounts with no options and receives its
-          // rules here, so clearing would drop the errors it mounted with.
-          // When the rules changed on a validated field, the validation below
-          // replaces them.
-          if (record.owner !== registration || validationChanged)
-            invalidate(record, true);
+            validationChanged &&
+            !isFirstOptions &&
+            record.status !== 'unvalidated';
+          if (record.owner !== registration || validationChanged) {
+            if (revalidate) invalidate(record, true);
+            else invalidateKeepingErrors(record);
+          }
           record.owner = registration;
           seed(record, registration);
           if (revalidate) void validateRecord(record, false);
@@ -699,7 +713,7 @@ export function createFormStore<
             record.owner = Array.from(record.registrations).sort(
               (a, b) => b.order - a.order,
             )[0];
-            invalidateOwner(record);
+            invalidateKeepingErrors(record);
           }
           if (!record.registrations.size) {
             if (registration.options.preserve === false) {
