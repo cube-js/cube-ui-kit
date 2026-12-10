@@ -61,7 +61,7 @@ describe.each(['popover', 'modal'] as const)(
       const dialog = (
         <DialogTrigger type={type} isOpen={isOpen} onOpenChange={setOpen}>
           <Button qa="Trigger">Open</Button>
-          <Dialog>
+          <Dialog aria-label="Action dialog">
             <Button
               qa="Act"
               onPress={() => {
@@ -150,7 +150,7 @@ describe.each(['popover', 'modal'] as const)(
         <DialogTrigger type={type} shouldRestoreFocus={false}>
           <Button qa="Trigger">Open</Button>
           {(close: () => void) => (
-            <Dialog>
+            <Dialog aria-label="Action dialog">
               <Button qa="Act" onPress={close}>
                 Close
               </Button>
@@ -203,7 +203,7 @@ describe('DialogTrigger popover shouldCloseOnInteractOutside', () => {
             }
           >
             <Button qa="Trigger">Open</Button>
-            <Dialog>
+            <Dialog aria-label="Guarded popover">
               <Button qa="Inside">Inside</Button>
             </Dialog>
           </DialogTrigger>
@@ -243,7 +243,7 @@ describe('DialogTrigger popover shouldCloseOnInteractOutside', () => {
           }
         >
           <Button qa="Trigger">Open</Button>
-          <Dialog>
+          <Dialog aria-label="Guarded popover">
             <Button qa="Inside">Inside</Button>
           </Dialog>
         </DialogTrigger>
@@ -288,7 +288,7 @@ describe('Escape and a closing popup inside a Dialog (CUB-4839)', () => {
     return (
       <DialogTrigger type="modal">
         <Button qa="Trigger">Open</Button>
-        <Dialog>
+        <Dialog aria-label="Select dialog">
           <Select qa="Sel" aria-label="Colour" width="300px">
             <Select.Item key="blue">Blue</Select.Item>
             <Select.Item key="red">Red</Select.Item>
@@ -302,7 +302,7 @@ describe('Escape and a closing popup inside a Dialog (CUB-4839)', () => {
     return (
       <DialogTrigger type="modal">
         <Button qa="Trigger">Open</Button>
-        <Dialog>
+        <Dialog aria-label="Picker dialog">
           <Picker qa="Pick" aria-label="Colour" width="300px">
             <Picker.Item key="blue">Blue</Picker.Item>
             <Picker.Item key="red">Red</Picker.Item>
@@ -378,10 +378,10 @@ describe('Escape and a closing popup inside a Dialog (CUB-4839)', () => {
     renderWithRoot(
       <DialogTrigger type="modal">
         <Button qa="Trigger">Open</Button>
-        <Dialog>
+        <Dialog aria-label="Outer dialog">
           <DialogTrigger type="popover">
             <Button qa="Inner">Inner</Button>
-            <Dialog qa="InnerDialog">
+            <Dialog aria-label="Inner popover" qa="InnerDialog">
               <Button qa="InnerBtn">Act</Button>
             </Dialog>
           </DialogTrigger>
@@ -437,12 +437,12 @@ describe('Escape and a closing popup inside a Dialog (CUB-4839)', () => {
     renderWithRoot(
       <DialogTrigger type="modal">
         <Button qa="Trigger">Open</Button>
-        <Dialog>
+        <Dialog aria-label="Outer dialog">
           <DialogTrigger type="popover">
             <Button qa="Inner" tooltip="More options">
               Inner
             </Button>
-            <Dialog qa="InnerDialog">
+            <Dialog aria-label="Inner popover" qa="InnerDialog">
               <Button qa="InnerBtn">Act</Button>
             </Dialog>
           </DialogTrigger>
@@ -495,12 +495,12 @@ describe('Escape and a closing popup inside a Dialog (CUB-4839)', () => {
       renderWithRoot(
         <DialogTrigger type="modal">
           <Button qa="Trigger">Open</Button>
-          <Dialog>
+          <Dialog aria-label="Outer dialog">
             <DialogTrigger type="popover">
               <Button qa="Inner" tooltip="More options">
                 Inner
               </Button>
-              <Dialog qa="InnerDialog">
+              <Dialog aria-label="Inner popover" qa="InnerDialog">
                 <Button qa="InnerBtn">Act</Button>
               </Dialog>
             </DialogTrigger>
@@ -594,7 +594,7 @@ describe('A press on a closing list inside a Dialog (CUB-5293)', () => {
     return (
       <DialogTrigger type="modal">
         <Button qa="Trigger">Open</Button>
-        <Dialog>
+        <Dialog aria-label="Popup dialog">
           <div data-qa="Body">{children}</div>
         </Dialog>
       </DialogTrigger>
@@ -686,10 +686,10 @@ describe('A press on a closing list inside a Dialog (CUB-5293)', () => {
     return (
       <DialogTrigger type="modal">
         <Button qa="Trigger">Open</Button>
-        <Dialog>
+        <Dialog aria-label="Outer dialog">
           <DialogTrigger type={type}>
             <Button qa="Inner">Open inner</Button>
-            <Dialog qa="InnerDialog">
+            <Dialog aria-label="Inner dialog" qa="InnerDialog">
               <div data-qa="InnerBody">Inner</div>
             </Dialog>
           </DialogTrigger>
@@ -774,7 +774,7 @@ describe.each([
     return (
       <DialogTrigger type="modal" isDismissable={isDismissable}>
         <Button qa="Trigger">Open</Button>
-        <Dialog>
+        <Dialog aria-label="Tab dialog">
           {pickerAt === 'first' && renderPicker()}
           <Button qa="Second">Second</Button>
           <Button qa="Third">Third</Button>
@@ -916,7 +916,7 @@ it('filters and picks from the FilterPicker search field inside a Dialog (CUB-56
   renderWithRoot(
     <DialogTrigger type="modal">
       <Button qa="Trigger">Open</Button>
-      <Dialog>
+      <Dialog aria-label="FilterPicker dialog">
         <FilterPicker qa="Pick" aria-label="Colour" placeholder="Pick">
           <FilterPicker.Item key="blue">Blue</FilterPicker.Item>
           <FilterPicker.Item key="red">Red</FilterPicker.Item>
@@ -961,7 +961,7 @@ describe('DialogTrigger popover offset', () => {
       <div style={{ padding: 100 }}>
         <DialogTrigger type="popover" placement="bottom" offset={offset}>
           <Button qa="Trigger">Open</Button>
-          <Dialog>
+          <Dialog aria-label="Offset popover">
             <Button qa="Inside">Inside</Button>
           </Dialog>
         </DialogTrigger>

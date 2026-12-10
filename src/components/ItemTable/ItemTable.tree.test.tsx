@@ -1,6 +1,13 @@
 import { fireEvent } from '@testing-library/react';
 
-import { renderWithRoot, screen, userEvent, waitFor, within } from '../../test';
+import {
+  act,
+  renderWithRoot,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from '../../test';
 
 import { ItemTable } from './ItemTable';
 
@@ -134,7 +141,7 @@ describe('ItemTable tree rows', () => {
 
   it('navigates three levels with arrow keys', async () => {
     renderWithRoot(<ItemTable {...treeProps} />);
-    row('root').focus();
+    act(() => row('root').focus());
 
     await userEvent.keyboard('{ArrowRight}');
     expect(row('root')).toHaveAttribute('aria-expanded', 'true');
@@ -292,7 +299,7 @@ describe('ItemTable tree rows', () => {
       />,
     );
 
-    row('root').focus();
+    act(() => row('root').focus());
     await userEvent.keyboard('{ArrowDown}');
     expect(row('branch')).toHaveFocus();
     expect(row('branch')).toHaveAttribute('aria-disabled', 'true');

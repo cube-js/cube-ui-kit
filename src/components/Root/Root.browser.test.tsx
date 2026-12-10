@@ -1,8 +1,7 @@
 import { hasPendingStyleWrites, tasty } from '@tenphi/tasty';
-import { act, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { StrictMode, useLayoutEffect, useRef, useState } from 'react';
 
+import { act, render, screen, userEvent, waitFor } from '../../test';
 import { Button } from '../Button';
 import { Dialog, DialogTrigger } from '../Dialog';
 import { Portal } from '../Portal/Portal';
@@ -140,7 +139,7 @@ describe('Root batched injection', () => {
       <Root>
         <DialogTrigger type="popover">
           <Button>Open</Button>
-          <Dialog>
+          <Dialog aria-label="Batched dialog">
             <Box />
             <Probe />
           </Dialog>

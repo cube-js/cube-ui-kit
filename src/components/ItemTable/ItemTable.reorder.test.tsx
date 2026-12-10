@@ -1,6 +1,6 @@
 import { fireEvent } from '@testing-library/react';
 
-import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
 
 import { ItemTable } from './ItemTable';
 
@@ -94,7 +94,7 @@ describe('ItemTable row reordering', () => {
         />,
       );
 
-      rows()[0].focus();
+      act(() => rows()[0].focus());
       fireEvent.keyDown(rows()[0], { key: 'ArrowDown' });
 
       await waitFor(() => expect(document.activeElement).toBe(rows()[1]));
@@ -114,7 +114,7 @@ describe('ItemTable row reordering', () => {
         />,
       );
 
-      rows()[0].focus();
+      act(() => rows()[0].focus());
       fireEvent.keyDown(rows()[0], { key: 'ArrowDown' });
 
       // Leaving and returning to the grid lands on the row the user left.
@@ -132,7 +132,7 @@ describe('ItemTable row reordering', () => {
         />,
       );
 
-      rows()[0].focus();
+      act(() => rows()[0].focus());
       fireEvent.keyDown(rows()[0], { key: 'ArrowUp' });
 
       await waitFor(() => expect(document.activeElement).toBe(rows()[0]));
@@ -163,7 +163,7 @@ describe('ItemTable row reordering', () => {
     expect(rows()[0]).toHaveAttribute('draggable', 'true');
     expect(rows()[1]).not.toHaveAttribute('draggable');
 
-    rows()[0].focus();
+    act(() => rows()[0].focus());
     await userEvent.keyboard('{ArrowDown}');
     expect(rows()[1]).toHaveFocus();
     await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');

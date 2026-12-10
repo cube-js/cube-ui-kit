@@ -2,7 +2,14 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import userEvent from '@testing-library/user-event';
 import { createRef, useState } from 'react';
 
-import { act, fireEvent, renderWithRoot, screen, waitFor } from '../../test';
+import {
+  act,
+  fireEvent,
+  renderWithRoot,
+  screen,
+  wait,
+  waitFor,
+} from '../../test';
 import { startScreenReader } from '../../test/screen-reader';
 import { Menu } from '../Menu';
 
@@ -88,7 +95,7 @@ describe('<Tree />', () => {
     const fruitsToggle = rows[0].querySelector(
       'button[data-element="Toggle"]',
     ) as HTMLButtonElement;
-    await act(async () => await userEvent.click(fruitsToggle));
+    await userEvent.click(fruitsToggle);
 
     expect(getByText('Apple')).toBeInTheDocument();
     expect(onExpand).toHaveBeenCalled();
@@ -116,17 +123,17 @@ describe('<Tree />', () => {
       'button[data-element="Toggle"]',
     ) as HTMLButtonElement;
 
-    await act(async () => await userEvent.click(vegetablesToggle));
+    await userEvent.click(vegetablesToggle);
     let [, info] = onExpand.mock.calls[onExpand.mock.calls.length - 1];
     expect(info.expanded).toBe(true);
     expect(info.node.key).toBe('vegetables');
 
-    await act(async () => await userEvent.click(fruitsToggle));
+    await userEvent.click(fruitsToggle);
     [, info] = onExpand.mock.calls[onExpand.mock.calls.length - 1];
     expect(info.expanded).toBe(false);
     expect(info.node.key).toBe('fruits');
 
-    await act(async () => await userEvent.click(vegetablesToggle));
+    await userEvent.click(vegetablesToggle);
     [, info] = onExpand.mock.calls[onExpand.mock.calls.length - 1];
     expect(info.expanded).toBe(false);
     expect(info.node.key).toBe('vegetables');
@@ -203,7 +210,7 @@ describe('<Tree />', () => {
 
       const checkboxes = getAllByRole('checkbox') as HTMLInputElement[];
       // first checkbox should be the "Fruits" parent
-      await act(async () => await userEvent.click(checkboxes[0]));
+      await userEvent.click(checkboxes[0]);
 
       expect(onCheck).toHaveBeenCalled();
       const [keys] = onCheck.mock.calls[onCheck.mock.calls.length - 1];
@@ -225,7 +232,7 @@ describe('<Tree />', () => {
 
       const checkboxes = getAllByRole('checkbox') as HTMLInputElement[];
       // checkboxes order: Fruits, Apple, Banana, Vegetables
-      await act(async () => await userEvent.click(checkboxes[1]));
+      await userEvent.click(checkboxes[1]);
 
       const lastCall = onCheck.mock.calls[onCheck.mock.calls.length - 1];
       const [, info] = lastCall;
@@ -268,7 +275,7 @@ describe('<Tree />', () => {
       );
 
       const checkboxes = getAllByRole('checkbox') as HTMLInputElement[];
-      await act(async () => await userEvent.click(checkboxes[1]));
+      await userEvent.click(checkboxes[1]);
 
       const [arg] = onCheck.mock.calls[0];
       expect(arg).toHaveProperty('checked');
@@ -377,7 +384,7 @@ describe('<Tree />', () => {
       expect(rootCheckbox).not.toBeChecked();
       expect(b2Checkbox).not.toBeChecked();
 
-      await act(async () => await userEvent.click(b2Checkbox));
+      await userEvent.click(b2Checkbox);
 
       // Every leaf is now checked → the root checkbox must reflect that.
       expect(b2Checkbox).toBeChecked();
@@ -575,7 +582,7 @@ describe('<Tree />', () => {
 
       const rows = getAllByRole('row');
       // Click on the title cell of "Apple"
-      await act(async () => await userEvent.click(rows[1]));
+      await userEvent.click(rows[1]);
 
       expect(onSelect).toHaveBeenCalled();
       const [keys, info] = onSelect.mock.calls[0];
@@ -596,9 +603,9 @@ describe('<Tree />', () => {
 
       // Focus the tree, then trigger Ctrl+A to select all visible rows.
       const rows = getAllByRole('row');
-      await act(async () => await userEvent.click(rows[0]));
+      await userEvent.click(rows[0]);
       onSelect.mockClear();
-      await act(async () => await userEvent.keyboard('{Control>}a{/Control}'));
+      await userEvent.keyboard('{Control>}a{/Control}');
 
       expect(onSelect).toHaveBeenCalled();
       const [keys, info] = onSelect.mock.calls[onSelect.mock.calls.length - 1];
@@ -625,7 +632,7 @@ describe('<Tree />', () => {
       );
 
       const rows = getAllByRole('row');
-      await act(async () => await userEvent.click(rows[1]));
+      await userEvent.click(rows[1]);
 
       expect(onSelect).not.toHaveBeenCalled();
     });
@@ -829,7 +836,7 @@ describe('<Tree />', () => {
       const toggle = getAllByRole('row')[0].querySelector(
         'button[data-element="Toggle"]',
       ) as HTMLButtonElement;
-      await act(async () => await userEvent.click(toggle));
+      await userEvent.click(toggle);
 
       expect(loadData).toHaveBeenCalledTimes(1);
       expect(loadData.mock.calls[0][0].key).toBe('lazy');
@@ -853,7 +860,7 @@ describe('<Tree />', () => {
       ) as HTMLButtonElement | null;
       // Either no toggle, or clicking it does nothing
       if (toggle) {
-        await act(async () => await userEvent.click(toggle));
+        await userEvent.click(toggle);
       }
       expect(loadData).not.toHaveBeenCalled();
     });
@@ -1017,10 +1024,10 @@ describe('<Tree />', () => {
 
       // Open the first row's overflow menu (row "Fruits").
       const triggers = getAllByLabelText('Actions');
-      await act(async () => await userEvent.click(triggers[0]));
+      await userEvent.click(triggers[0]);
 
       // Click the "Rename" item.
-      await act(async () => await userEvent.click(getByText('Rename')));
+      await userEvent.click(getByText('Rename'));
 
       expect(onAction).toHaveBeenCalledWith('rename', 'fruits');
     });
@@ -1040,8 +1047,8 @@ describe('<Tree />', () => {
       );
 
       const triggers = getAllByLabelText('Actions');
-      await act(async () => await userEvent.click(triggers[0]));
-      await act(async () => await userEvent.click(getByText('Rename')));
+      await userEvent.click(triggers[0]);
+      await userEvent.click(getByText('Rename'));
 
       expect(treeOnAction).toHaveBeenCalledWith('rename', 'fruits');
       // Consumer's onAction must also fire with the same normalized key.
@@ -1088,9 +1095,7 @@ describe('<Tree />', () => {
       );
 
       const rows = getAllByRole('row');
-      await act(async () => {
-        await userEvent.pointer({ keys: '[MouseRight>]', target: rows[0] });
-      });
+      await userEvent.pointer({ keys: '[MouseRight>]', target: rows[0] });
 
       await waitFor(() => {
         expect(getByText('Delete')).toBeInTheDocument();
@@ -1123,10 +1128,8 @@ describe('<Tree />', () => {
       );
 
       const rows = getAllByRole('row');
-      await act(async () => {
-        await userEvent.pointer({ keys: '[MouseRight>]', target: rows[0] });
-      });
-      await act(async () => await userEvent.click(getByText('Delete')));
+      await userEvent.pointer({ keys: '[MouseRight>]', target: rows[0] });
+      await userEvent.click(getByText('Delete'));
 
       expect(treeOnAction).toHaveBeenCalledWith('delete', 'fruits');
       expect(menuOnAction).toHaveBeenCalledWith('delete');
@@ -1163,9 +1166,7 @@ describe('<Tree />', () => {
           ).toBeDisabled();
         }
 
-        await act(async () => {
-          await userEvent.pointer({ keys: '[MouseRight>]', target: beta });
-        });
+        await userEvent.pointer({ keys: '[MouseRight>]', target: beta });
         expect(queryByRole('menu')).toBeNull();
 
         await act(async () => alpha.focus());
@@ -1208,7 +1209,9 @@ describe('<Tree />', () => {
       await userEvent.keyboard('{/ContextMenu}');
 
       expect(isBrowserMenu).toBe(false);
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      // Inside `act()`, the menu's enter transition runs here too. A second
+      // menu still renders by the end of it, before the count.
+      await act(() => wait(20));
       expect(await findAllByRole('menu')).toHaveLength(1);
       expect(row.querySelector('button[aria-label="Actions"]')).toHaveAttribute(
         'aria-expanded',
@@ -1230,17 +1233,20 @@ describe('<Tree />', () => {
       const { getByRole, queryByRole, rerender } = renderWithRoot(tree(true));
 
       rerender(tree(false));
-      await act(async () => {
-        await userEvent.pointer({
-          keys: '[MouseRight>]',
-          target: getByRole('row'),
-        });
+      await userEvent.pointer({
+        keys: '[MouseRight>]',
+        target: getByRole('row'),
       });
       await waitFor(() => expect(getByRole('menu')).toBeInTheDocument());
 
-      // A menu open when its row becomes disabled stays until dismissed.
+      // A menu open when its row becomes disabled stays until dismissed. The
+      // hook's own close unmounts the menu, and a menu's close keeps it
+      // mounted for its exit, so query it again and read its popover.
+      const popover = () => getByRole('menu').closest('[data-qa="Popover"]');
+      await waitFor(() => expect(popover()).toHaveAttribute('data-entered'));
       rerender(tree(true));
-      expect(getByRole('menu')).toBeInTheDocument();
+      await act(() => wait(50));
+      expect(popover()).toHaveAttribute('data-entered');
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(queryByRole('menu')).toBeNull());
 

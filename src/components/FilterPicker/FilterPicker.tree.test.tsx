@@ -2,9 +2,12 @@ import { fireEvent } from '@testing-library/react';
 import { useState } from 'react';
 
 import {
+  act,
   renderWithForm,
   renderWithRoot,
+  screen,
   userEvent,
+  wait,
   waitFor,
   within,
 } from '../../test';
@@ -109,8 +112,15 @@ describe('<FilterPicker treeData />', () => {
       { keys: '[TouchA]', target: getByRole('button', { name: /Groups/ }) },
     ]);
     await waitFor(() => expect(search()).toBeInTheDocument());
-    // The popover Dialog moves focus in a timer after it mounts.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The popover Dialog moves focus in a timer after it mounts, and its open
+    // transition ends after that.
+    await waitFor(() =>
+      expect(
+        screen
+          .getByTestId('FilterPickerOverlay')
+          .closest('[data-qa="Popover"]'),
+      ).toHaveAttribute('data-entered'),
+    );
 
     expect(search()).not.toHaveFocus();
   });
@@ -170,7 +180,12 @@ describe('<FilterPicker treeData />', () => {
 
     expect(onSelectionChange).toHaveBeenLastCalledWith(['design:susan']);
     expect(checkState('design')).toBe('mixed');
-    expect(row('design')).toBeInTheDocument();
+    // A closed popover keeps its rows through its exit, so read the trigger.
+    await act(() => wait(50));
+    expect(getByRole('button', { name: /Groups/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
   it('keeps the ancestors of a match with only the matching branch, expanded', async () => {

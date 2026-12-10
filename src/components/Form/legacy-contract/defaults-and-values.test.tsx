@@ -108,10 +108,8 @@ describe('legacy contract: Form defaults (§7.1 #7, #8, #10)', () => {
       { formProps: { defaultValues: { a: 'one', b: 'two' } } },
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox', { name: 'A' }), '!');
-      await userEvent.type(getByRole('textbox', { name: 'B' }), '!');
-    });
+    await userEvent.type(getByRole('textbox', { name: 'A' }), '!');
+    await userEvent.type(getByRole('textbox', { name: 'B' }), '!');
 
     await act(async () => {
       formInstance.resetFields(['a']);
@@ -166,9 +164,7 @@ describe('legacy contract: field-level defaultValue (§7.1 #7, #9)', () => {
     // Only the first field default reached the baseline.
     expect(formInstance.isFieldDirty('a')).toBe(true);
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), '!');
-    });
+    await userEvent.type(getByRole('textbox'), '!');
 
     rerender(<Fixture defaultValue="three" />);
 
@@ -410,10 +406,8 @@ describe('legacy contract: registered-only getters and submission (§7.1 #13, #1
       formProps: { defaultValues: { b: 'default' } },
     });
 
-    await act(async () => {
-      await userEvent.clear(screen.getByRole('textbox', { name: 'B' }));
-      await userEvent.type(screen.getByRole('textbox', { name: 'B' }), 'typed');
-    });
+    await userEvent.clear(screen.getByRole('textbox', { name: 'B' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'B' }), 'typed');
 
     expect(formInstance.getFieldValue('b')).toBe('typed');
 

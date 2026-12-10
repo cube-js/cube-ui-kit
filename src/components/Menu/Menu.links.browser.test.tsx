@@ -1127,7 +1127,10 @@ describe('Menu navigation links', () => {
       );
     }
     render(
-      <MemoryRouter initialEntries={['/workbooks']}>
+      <MemoryRouter
+        initialEntries={['/workbooks']}
+        future={{ v7_relativeSplatPath: true, v7_startTransition: true }}
+      >
         <Root navigation={{ useHref, useNavigate }}>
           <Routes>
             <Route path="workbooks/*" element={<RoutedMenu />} />

@@ -165,15 +165,15 @@ describe.each([
       const { getByRole, container } = view;
       const swatches = within(getByRole('radiogroup', { name: 'Swatch' }));
 
+      await userEvent.click(getByRole('checkbox', { name: 'Checkbox' }));
+      await userEvent.click(swatches.getAllByRole('radio')[0]);
+      await userEvent.type(getByRole('textbox', { name: 'Token' }), '!');
+      await userEvent.click(getByRole('checkbox', { name: 'Agree' }));
+      await userEvent.selectOptions(
+        getByRole('combobox', { name: 'Plan' }),
+        'free',
+      );
       await act(async () => {
-        await userEvent.click(getByRole('checkbox', { name: 'Checkbox' }));
-        await userEvent.click(swatches.getAllByRole('radio')[0]);
-        await userEvent.type(getByRole('textbox', { name: 'Token' }), '!');
-        await userEvent.click(getByRole('checkbox', { name: 'Agree' }));
-        await userEvent.selectOptions(
-          getByRole('combobox', { name: 'Plan' }),
-          'free',
-        );
         view.setValues(CHANGED);
       });
 
@@ -231,11 +231,9 @@ describe.each([
       it('should reset every field to its form default through ResetButton', async () => {
         const view = await renderChanged(nativeProps);
 
-        await act(async () => {
-          await userEvent.click(view.getByRole('button', { name: 'Reset' }));
-          // The legacy `ResetButton` resets once more on the next tick.
-          await new Promise((resolve) => setTimeout(resolve));
-        });
+        await userEvent.click(view.getByRole('button', { name: 'Reset' }));
+        // The legacy `ResetButton` resets once more on the next tick.
+        await act(() => new Promise((resolve) => setTimeout(resolve)));
 
         expectDefaults(view);
       }, 10_000);
@@ -288,10 +286,8 @@ describe('native reset of a modern action form', () => {
       </Form>,
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox', { name: 'Text' }), '!');
-      await userEvent.type(getByRole('textbox', { name: 'Token' }), '!');
-    });
+    await userEvent.type(getByRole('textbox', { name: 'Text' }), '!');
+    await userEvent.type(getByRole('textbox', { name: 'Token' }), '!');
 
     await act(async () => {
       container.querySelector('form')!.reset();

@@ -1,8 +1,7 @@
-import { act } from 'react';
 import { page, userEvent as realInput } from 'vitest/browser';
 
 import { SlotProvider } from '../../providers/SlotProvider';
-import { cleanup, renderWithRoot, screen } from '../../test';
+import { act, cleanup, renderWithRoot, screen } from '../../test';
 import { DataTable } from '../DataTable/DataTable';
 import { Menu } from '../Menu/Menu';
 import { Root } from '../Root/Root';

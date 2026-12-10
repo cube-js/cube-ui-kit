@@ -1,4 +1,4 @@
-import { act, waitFor } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
 import userEvents from '@testing-library/user-event';
 
 import { renderWithForm } from '../../test/index';
@@ -25,10 +25,8 @@ describe('<SubmitError />', () => {
     const submit = getByRole('button');
     const input = getByRole('textbox');
 
-    await act(async () => {
-      await userEvents.type(input, 'test');
-      await userEvents.click(submit);
-    });
+    await userEvents.type(input, 'test');
+    await userEvents.click(submit);
 
     await waitFor(() => {
       // onSubmitFailed callback should only be called if onSubmit callback is called and failed
@@ -62,10 +60,8 @@ describe('<SubmitError />', () => {
     const submit = getByRole('button');
     const input = getByRole('textbox');
 
-    await act(async () => {
-      await userEvents.type(input, 'test');
-      await userEvents.click(submit);
-    });
+    await userEvents.type(input, 'test');
+    await userEvents.click(submit);
 
     await waitFor(() => {
       // onSubmitFailed callback should only be called if onSubmit callback is called and failed
@@ -83,7 +79,7 @@ describe('<SubmitError />', () => {
       expect(submitErrorElement).toBeInTheDocument();
     });
 
-    await act(() => userEvents.type(input, 'changed'));
+    await userEvents.type(input, 'changed');
 
     await waitFor(() => {
       expect(submitErrorElement).not.toBeInTheDocument();
@@ -110,10 +106,8 @@ describe('<SubmitError />', () => {
     const submit = getByRole('button');
     const input = getByRole('textbox');
 
-    await act(async () => {
-      await userEvents.type(input, 'test');
-      await userEvents.click(submit);
-    });
+    await userEvents.type(input, 'test');
+    await userEvents.click(submit);
 
     await waitFor(() => {
       // onSubmitFailed callback should only be called if onSubmit callback is called and failed

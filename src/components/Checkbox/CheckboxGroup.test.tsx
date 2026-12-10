@@ -92,7 +92,7 @@ describe('<CheckboxGroup />', () => {
     expect(checkbox[0]).toBeChecked();
     expect(checkbox[1]).not.toBeChecked();
 
-    await act(async () => await userEvent.click(checkbox[1]));
+    await userEvent.click(checkbox[1]);
 
     expect(checkbox[0]).toBeChecked();
     expect(checkbox[1]).toBeChecked();
@@ -112,7 +112,7 @@ describe('<CheckboxGroup />', () => {
     );
 
     const checkbox = getAllByRole('checkbox');
-    await act(async () => await userEvent.click(checkbox[0]));
+    await userEvent.click(checkbox[0]);
 
     expect(checkbox[0]).toBeChecked();
     expect(checkbox[1]).toBeChecked();
@@ -136,7 +136,7 @@ describe('<CheckboxGroup />', () => {
     // An option's own `isDisabled` still wins over the group's.
     expect(checkbox[1]).toBeDisabled();
 
-    await act(async () => await userEvent.click(checkbox[0]));
+    await userEvent.click(checkbox[0]);
 
     expect(checkbox[0]).toBeChecked();
   });
@@ -153,7 +153,7 @@ describe('<CheckboxGroup />', () => {
     expect(checkbox).not.toHaveAttribute('aria-readonly');
     expect(checkbox.closest('label')).not.toHaveAttribute('data-readonly');
 
-    await act(async () => await userEvent.click(checkbox));
+    await userEvent.click(checkbox);
 
     expect(checkbox).toBeChecked();
   });

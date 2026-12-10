@@ -257,9 +257,7 @@ describe('<SubMenuTrigger />', () => {
       });
 
       // Now navigate with keyboard - the menu should already have focus
-      await act(async () => {
-        await userEvent.keyboard('{ArrowDown}'); // Focus Share item
-      });
+      await userEvent.keyboard('{ArrowDown}'); // Focus Share item
 
       // Verify Share item is focused before trying to open submenu
       await waitFor(() => {
@@ -267,9 +265,7 @@ describe('<SubMenuTrigger />', () => {
         expect(shareItem).toHaveAttribute('data-focused');
       });
 
-      await act(async () => {
-        await userEvent.keyboard('{ArrowRight}');
-      });
+      await userEvent.keyboard('{ArrowRight}');
 
       await waitFor(
         () => {
@@ -312,9 +308,7 @@ describe('<SubMenuTrigger />', () => {
       });
 
       // Now navigate with keyboard - the menu should already have focus
-      await act(async () => {
-        await userEvent.keyboard('{ArrowDown}'); // Focus Share item
-      });
+      await userEvent.keyboard('{ArrowDown}'); // Focus Share item
 
       // Verify Share item is focused before trying to open submenu
       await waitFor(() => {
@@ -322,12 +316,10 @@ describe('<SubMenuTrigger />', () => {
         expect(shareItem).toHaveAttribute('data-focused');
       });
 
-      await act(async () => {
-        // Enter key on a menu item normally triggers action, but submenu trigger intercepts it
-        const shareItem = getByText('Share').closest('li');
-        shareItem?.focus();
-        await userEvent.keyboard('{Enter}');
-      });
+      // Enter key on a menu item normally triggers action, but submenu trigger intercepts it
+      const shareItem = getByText('Share').closest('li');
+      act(() => shareItem?.focus());
+      await userEvent.keyboard('{Enter}');
 
       await waitFor(
         () => {
@@ -458,9 +450,7 @@ describe('<SubMenuTrigger />', () => {
       });
 
       // Now navigate with keyboard - the menu should already have focus
-      await act(async () => {
-        await userEvent.keyboard('{ArrowDown}'); // Focus Share item
-      });
+      await userEvent.keyboard('{ArrowDown}'); // Focus Share item
 
       // Verify Share item is focused before trying to open submenu
       await waitFor(() => {
@@ -468,12 +458,10 @@ describe('<SubMenuTrigger />', () => {
         expect(shareItem).toHaveAttribute('data-focused');
       });
 
-      await act(async () => {
-        // Space key on a menu item normally triggers action, but submenu trigger intercepts it
-        const shareItem = getByText('Share').closest('li');
-        shareItem?.focus();
-        await userEvent.keyboard(' '); // Space key
-      });
+      // Space key on a menu item normally triggers action, but submenu trigger intercepts it
+      const shareItem = getByText('Share').closest('li');
+      act(() => shareItem?.focus());
+      await userEvent.keyboard(' '); // Space key
 
       await waitFor(
         () => {
@@ -516,9 +504,7 @@ describe('<SubMenuTrigger />', () => {
       });
 
       // Open submenu first
-      await act(async () => {
-        await userEvent.keyboard('{ArrowDown}'); // Focus Share item
-      });
+      await userEvent.keyboard('{ArrowDown}'); // Focus Share item
 
       // Verify Share item is focused before trying to open submenu
       await waitFor(() => {
@@ -526,9 +512,7 @@ describe('<SubMenuTrigger />', () => {
         expect(shareItem).toHaveAttribute('data-focused');
       });
 
-      await act(async () => {
-        await userEvent.keyboard('{ArrowRight}');
-      });
+      await userEvent.keyboard('{ArrowRight}');
 
       await waitFor(
         () => {
@@ -538,9 +522,7 @@ describe('<SubMenuTrigger />', () => {
       );
 
       // Close with ArrowLeft
-      await act(async () => {
-        await userEvent.keyboard('{ArrowLeft}');
-      });
+      await userEvent.keyboard('{ArrowLeft}');
 
       await waitFor(() => {
         expect(queryByText('Copy link')).not.toBeInTheDocument();
@@ -580,9 +562,7 @@ describe('<SubMenuTrigger />', () => {
       });
 
       // Open submenu
-      await act(async () => {
-        await userEvent.keyboard('{ArrowDown}'); // Focus Share item
-      });
+      await userEvent.keyboard('{ArrowDown}'); // Focus Share item
 
       // Verify Share item is focused before trying to open submenu
       await waitFor(() => {
@@ -590,9 +570,7 @@ describe('<SubMenuTrigger />', () => {
         expect(shareItem).toHaveAttribute('data-focused');
       });
 
-      await act(async () => {
-        await userEvent.keyboard('{ArrowRight}');
-      });
+      await userEvent.keyboard('{ArrowRight}');
 
       await waitFor(
         () => {
@@ -602,9 +580,7 @@ describe('<SubMenuTrigger />', () => {
       );
 
       // Close with Escape
-      await act(async () => {
-        await userEvent.keyboard('{Escape}');
-      });
+      await userEvent.keyboard('{Escape}');
 
       await waitFor(() => {
         expect(queryByText('Copy link')).not.toBeInTheDocument();
@@ -944,9 +920,7 @@ describe('<SubMenuTrigger />', () => {
         expect(shareItem).toHaveAttribute('data-has-submenu', 'true');
       });
 
-      await act(async () => {
-        await userEvent.keyboard('{ArrowDown}'); // Focus Share
-      });
+      await userEvent.keyboard('{ArrowDown}'); // Focus Share
 
       // Verify Share item is focused before trying to open submenu
       await waitFor(() => {
@@ -954,9 +928,7 @@ describe('<SubMenuTrigger />', () => {
         expect(shareItem).toHaveAttribute('data-focused');
       });
 
-      await act(async () => {
-        await userEvent.keyboard('{ArrowRight}');
-      });
+      await userEvent.keyboard('{ArrowRight}');
 
       await waitFor(
         () => {
@@ -1133,7 +1105,7 @@ describe('<SubMenuTrigger />', () => {
 
       // Step 1: Open first submenu with keyboard (ArrowRight)
       const shareItem = getByText('Share');
-      shareItem.focus();
+      act(() => shareItem.focus());
       await userEvent.keyboard('{ArrowRight}');
 
       // Wait for first submenu to open
@@ -1209,8 +1181,12 @@ describe('<SubMenuTrigger />', () => {
       // Step 2: Open second submenu with keyboard - click on Export then press ArrowRight
       const exportItem = getByText('Export');
       await userEvent.click(exportItem);
-      // Short pause to ensure focus
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      // Let the press settle: its sub-menu opens with focus in it.
+      await waitFor(() =>
+        expect(
+          getByText('Export as PDF').closest('[data-qa="Popover"]'),
+        ).toHaveAttribute('data-entered'),
+      );
       await userEvent.keyboard('{ArrowRight}');
 
       // Wait for second submenu to open and first to close

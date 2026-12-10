@@ -74,10 +74,8 @@ describe('legacy contract: deprecated Field / Form.Item (§7.1 #33)', () => {
     );
     const input = getByRole('textbox', { name: 'Label from item' });
 
-    await act(async () => {
-      await userEvent.type(input, 'ab');
-      await userEvent.tab();
-    });
+    await userEvent.type(input, 'ab');
+    await userEvent.tab();
 
     // `Field` replaces the child's `onChange` with the form handler rather than
     // chaining it (a dev warning says listeners on a `<Field>` child are unsupported).
@@ -166,13 +164,9 @@ describe('legacy contract: DialogForm (§7.1 #34)', () => {
   it('[frozen] DialogForm submits through the passed form and resets it 250ms after a successful submit', async () => {
     const { onSubmit, form } = renderDialogForm({});
 
-    await act(async () => {
-      await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'x');
-    });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'x');
 
-    await act(async () => {
-      await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    });
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ name: 'x' }));
     expect(form.getFieldValue('name')).toBe('x');
@@ -185,10 +179,8 @@ describe('legacy contract: DialogForm (§7.1 #34)', () => {
   it('[frozen] preserve keeps the values after a successful submit', async () => {
     const { onSubmit, form } = renderDialogForm({ preserve: true });
 
-    await act(async () => {
-      await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'x');
-      await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ name: 'x' }));
 
@@ -203,10 +195,8 @@ describe('legacy contract: DialogForm (§7.1 #34)', () => {
   it('[frozen] cancelling calls onDismiss and schedules the same delayed reset', async () => {
     const { onDismiss, onSubmit, form } = renderDialogForm({});
 
-    await act(async () => {
-      await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'x');
-      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(onDismiss).toHaveBeenCalledTimes(1);
     expect(onSubmit).not.toHaveBeenCalled();
@@ -217,10 +207,8 @@ describe('legacy contract: DialogForm (§7.1 #34)', () => {
   it('[frozen] DialogForm creates its own form when none is passed', async () => {
     const { onSubmit } = renderDialogForm({ ownForm: false });
 
-    await act(async () => {
-      await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'x');
-      await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    });
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'x');
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ name: 'x' }));
   });
@@ -266,9 +254,7 @@ describe('legacy contract: custom controls (§7.1 #35)', () => {
       'custom',
     );
 
-    await act(async () => {
-      await userEvent.type(input, 'ab');
-    });
+    await userEvent.type(input, 'ab');
 
     expect(formInstance.getFieldValue('custom')).toBe('ab');
     expect(formInstance.isFieldTouched('custom')).toBe(true);
@@ -302,9 +288,7 @@ describe('legacy contract: custom controls (§7.1 #35)', () => {
     const { formInstance, getByTestId } = renderWithForm(<Standalone />);
     const input = getByTestId('custom-input');
 
-    await act(async () => {
-      await userEvent.type(input, 'ab');
-    });
+    await userEvent.type(input, 'ab');
 
     expect(input).toHaveValue('AB');
     expect(input.getAttribute('id')).toBeTruthy();

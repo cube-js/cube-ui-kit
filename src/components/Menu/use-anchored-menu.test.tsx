@@ -1,7 +1,7 @@
 import { Key } from '@react-types/shared';
 import { useState } from 'react';
 
-import { act, renderWithRoot, userEvent, waitFor } from '../../test';
+import { act, renderWithRoot, userEvent, wait, waitFor } from '../../test';
 
 import { Menu } from './Menu';
 import { useAnchoredMenu } from './use-anchored-menu';
@@ -80,9 +80,7 @@ describe('useAnchoredMenu', () => {
       />,
     );
 
-    await act(async () => {
-      await userEvent.click(getByTestId('Trigger'));
-    });
+    await userEvent.click(getByTestId('Trigger'));
 
     await waitFor(() => {
       expect(getByRole('menu')).toBeInTheDocument();
@@ -95,16 +93,14 @@ describe('useAnchoredMenu', () => {
   it('keeps the anchored menu open when a nested submenu opens on hover', async () => {
     const onAction = vi.fn();
 
-    const { getByTestId, getByText, queryByText } = renderWithRoot(
+    const { getByTestId, getByText } = renderWithRoot(
       <TestWrapper
         Component={TestSubMenuComponent}
         defaultMenuProps={{ onAction }}
       />,
     );
 
-    await act(async () => {
-      await userEvent.click(getByTestId('Trigger'));
-    });
+    await userEvent.click(getByTestId('Trigger'));
 
     await waitFor(() => {
       expect(getByText('More')).toBeInTheDocument();
@@ -115,6 +111,9 @@ describe('useAnchoredMenu', () => {
       const moreItem = getByText('More').closest('li');
       expect(moreItem).toHaveAttribute('data-has-submenu', 'true');
     });
+
+    const parent = () => getByText('Edit').closest('[data-qa="Popover"]');
+    await waitFor(() => expect(parent()).toHaveAttribute('data-entered'));
 
     // Hover the submenu trigger to open the nested submenu.
     await userEvent.hover(getByText('More'));
@@ -127,9 +126,10 @@ describe('useAnchoredMenu', () => {
     );
 
     // The parent menu must still be open — the nested submenu opening must not
-    // have triggered `usePopoverSync`'s peer-close.
-    expect(queryByText('Edit')).toBeInTheDocument();
-    expect(queryByText('More')).toBeInTheDocument();
+    // have triggered `usePopoverSync`'s peer-close. A closed menu stays mounted
+    // for its exit, so read its popover.
+    await act(() => wait(50));
+    expect(parent()).toHaveAttribute('data-entered');
     expect(getByText('Nested 2')).toBeInTheDocument();
   });
   /**
@@ -178,9 +178,7 @@ describe('useAnchoredMenu', () => {
       <TestLiveDefaultsWrapper />,
     );
 
-    await act(async () => {
-      await userEvent.click(getByTestId('Trigger'));
-    });
+    await userEvent.click(getByTestId('Trigger'));
 
     await waitFor(() => {
       expect(getByRole('menu')).toBeInTheDocument();

@@ -30,16 +30,12 @@ describe('legacy contract: validation triggers and status (§7.1 #20)', () => {
       />,
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'ab');
-    });
+    await userEvent.type(getByRole('textbox'), 'ab');
 
     expect(formInstance.getFieldError('a')).toEqual([]);
     expect(formInstance.getFieldInstance('a')!.status).toBeUndefined();
 
-    await act(async () => {
-      await userEvent.tab();
-    });
+    await userEvent.tab();
 
     await waitFor(() =>
       expect(formInstance.getFieldError('a')).toEqual(['Too short']),
@@ -60,9 +56,7 @@ describe('legacy contract: validation triggers and status (§7.1 #20)', () => {
       />,
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'ab');
-    });
+    await userEvent.type(getByRole('textbox'), 'ab');
 
     await waitFor(() =>
       expect(formInstance.getFieldInstance('a')!.status).toBe('valid'),
@@ -83,9 +77,7 @@ describe('legacy contract: validation triggers and status (§7.1 #20)', () => {
     const setFieldValue = vi.spyOn(formInstance, 'setFieldValue');
     const validateField = vi.spyOn(formInstance, 'validateField');
 
-    await act(async () => {
-      await userEvent.click(getByTestId('probe-a-change'));
-    });
+    await userEvent.click(getByTestId('probe-a-change'));
 
     await waitFor(() =>
       expect(formInstance.getFieldInstance('a')!.status).toBe('valid'),
@@ -106,10 +98,8 @@ describe('legacy contract: validation triggers and status (§7.1 #20)', () => {
       />,
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'ab');
-      await userEvent.tab();
-    });
+    await userEvent.type(getByRole('textbox'), 'ab');
+    await userEvent.tab();
 
     await waitFor(() =>
       expect(formInstance.getFieldError('a')).toEqual(['Too short']),
@@ -124,9 +114,7 @@ describe('legacy contract: validation triggers and status (§7.1 #20)', () => {
     expect(formInstance.getFieldError('a')).toEqual([]);
     expect(formInstance.getFieldInstance('a')!.status).toBeUndefined();
 
-    await act(async () => {
-      await userEvent.tab();
-    });
+    await userEvent.tab();
 
     await waitFor(() =>
       expect(formInstance.getFieldInstance('a')!.status).toBe('valid'),
@@ -200,15 +188,19 @@ describe('legacy contract: validation triggers and status (§7.1 #20)', () => {
       </>,
     );
 
-    await expect(formInstance.validateFields()).rejects.toEqual([
-      { name: 'a', errors: ['A!'] },
-    ]);
+    await act(async () => {
+      await expect(formInstance.validateFields()).rejects.toEqual([
+        { name: 'a', errors: ['A!'] },
+      ]);
+    });
 
     await act(async () => {
       formInstance.resetFieldsValidation();
     });
 
-    await expect(formInstance.validateField('a')).rejects.toEqual(['A!']);
+    await act(async () => {
+      await expect(formInstance.validateField('a')).rejects.toEqual(['A!']);
+    });
   });
 
   it('[bug-eligible] a cached invalid status rejects with the bare error instead of the array', async () => {
@@ -216,7 +208,9 @@ describe('legacy contract: validation triggers and status (§7.1 #20)', () => {
       <FieldProbe name="a" rules={[{ required: true, message: 'A!' }]} />,
     );
 
-    await expect(formInstance.validateField('a')).rejects.toEqual(['A!']);
+    await act(async () => {
+      await expect(formInstance.validateField('a')).rejects.toEqual(['A!']);
+    });
     // Second call: `status === 'invalid'` short-circuits and rejects `errors[0]`.
     await expect(formInstance.validateField('a')).rejects.toBe('A!');
     await expect(formInstance.validateFields()).rejects.toEqual([
@@ -374,9 +368,7 @@ describe('legacy contract: overlapping, delayed and stale validation (§7.1 #21,
       />,
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'abc');
-    });
+    await userEvent.type(getByRole('textbox'), 'abc');
 
     await waitFor(() =>
       expect(formInstance.getFieldInstance('a')!.status).toBe('valid'),
@@ -457,7 +449,9 @@ describe('legacy contract: overlapping, delayed and stale validation (§7.1 #21,
       formProps: { defaultValues: { a: 'abc' } },
     });
 
-    await expect(formInstance.validateField('a')).rejects.toEqual(['Min 5']);
+    await act(async () => {
+      await expect(formInstance.validateField('a')).rejects.toEqual(['Min 5']);
+    });
 
     rerender(<Fixture min={2} />);
 
@@ -469,7 +463,9 @@ describe('legacy contract: overlapping, delayed and stale validation (§7.1 #21,
       formInstance.resetFieldsValidation(['a']);
     });
 
-    await expect(formInstance.validateField('a')).resolves.toBeUndefined();
+    await act(async () => {
+      await expect(formInstance.validateField('a')).resolves.toBeUndefined();
+    });
   });
 });
 
@@ -485,13 +481,19 @@ describe('legacy contract: error shape (§7.1 #23)', () => {
       />,
     );
 
-    await expect(formInstance.validateField('a')).rejects.toEqual(['Required']);
+    await act(async () => {
+      await expect(formInstance.validateField('a')).rejects.toEqual([
+        'Required',
+      ]);
+    });
 
     await act(async () => {
       formInstance.setFieldValue('a', 'ab');
     });
 
-    await expect(formInstance.validateField('a')).rejects.toEqual(['Min 5']);
+    await act(async () => {
+      await expect(formInstance.validateField('a')).rejects.toEqual(['Min 5']);
+    });
     expect(formInstance.getFieldError('a')).toEqual(['Min 5']);
   });
 
@@ -540,14 +542,16 @@ describe('legacy contract: error shape (§7.1 #23)', () => {
       </>,
     );
 
-    await expect(formInstance.validateField('error')).rejects.toEqual([
-      'From error',
-    ]);
-    await expect(formInstance.validateField('empty')).rejects.toEqual([
-      'Fallback',
-    ]);
-    await expect(formInstance.validateField('literal')).rejects.toEqual([
-      'literal',
-    ]);
+    await act(async () => {
+      await expect(formInstance.validateField('error')).rejects.toEqual([
+        'From error',
+      ]);
+      await expect(formInstance.validateField('empty')).rejects.toEqual([
+        'Fallback',
+      ]);
+      await expect(formInstance.validateField('literal')).rejects.toEqual([
+        'literal',
+      ]);
+    });
   });
 });

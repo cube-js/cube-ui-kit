@@ -37,15 +37,11 @@ describe('explicit form prop', () => {
 
     const { getByRole } = renderWithRoot(<Wrapper />);
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'Hello');
-    });
+    await userEvent.type(getByRole('textbox'), 'Hello');
 
     expect(formInstance.getFieldValue('text')).toBe('Hello');
 
-    await act(async () => {
-      await userEvent.click(getByRole('checkbox'));
-    });
+    await userEvent.click(getByRole('checkbox'));
 
     expect(formInstance.getFieldValue('checkbox')).toBe(true);
   });
@@ -111,9 +107,7 @@ describe('explicit form prop', () => {
 
     const { getByRole } = renderWithRoot(<Wrapper />);
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'Hi');
-    });
+    await userEvent.type(getByRole('textbox'), 'Hi');
 
     expect(explicitForm.getFieldValue('text')).toBe('Hi');
     expect(outerForm.getFieldValue('text')).toBeUndefined();
@@ -196,9 +190,7 @@ describe('form instance in the DOM', () => {
 
     const { getByRole } = renderWithRoot(<Wrapper />);
 
-    await act(async () => {
-      await userEvent.click(getByRole('button', { name: /color/i }));
-    });
+    await userEvent.click(getByRole('button', { name: /color/i }));
     await waitFor(() => expect(getByRole('dialog')).toBeInTheDocument());
 
     expect(

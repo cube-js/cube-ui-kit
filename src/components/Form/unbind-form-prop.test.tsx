@@ -1,5 +1,5 @@
 import { TextInput } from '../../index';
-import { act, renderWithForm, userEvent } from '../../test/index';
+import { renderWithForm, userEvent } from '../../test/index';
 
 import { useFormProps } from './index';
 
@@ -18,9 +18,7 @@ describe('unbinding a nested input from the form', () => {
 
     const { getByRole, formInstance } = renderWithForm(<Wrapper />);
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'Hi');
-    });
+    await userEvent.type(getByRole('textbox'), 'Hi');
 
     expect(formInstance.getFieldValue('text')).toBe('Hi');
   });
@@ -44,9 +42,7 @@ describe('unbinding a nested input from the form', () => {
 
     const { getByRole, formInstance } = renderWithForm(<Wrapper />);
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'Hi');
-    });
+    await userEvent.type(getByRole('textbox'), 'Hi');
 
     expect(formInstance.getFieldValue('text')).toBeUndefined();
     expect(onChange).toHaveBeenCalled();
@@ -64,9 +60,7 @@ describe('unbinding a nested input from the form', () => {
 
     const { getByRole, formInstance } = renderWithForm(<Wrapper />);
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'Hi');
-    });
+    await userEvent.type(getByRole('textbox'), 'Hi');
 
     expect(formInstance.getFieldValue('text')).toBeUndefined();
     expect(onChange).toHaveBeenCalled();

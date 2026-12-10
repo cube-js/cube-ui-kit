@@ -11,7 +11,6 @@ import {
   TextInput,
 } from '../../index';
 import {
-  act,
   fireEvent,
   hoverWithPointer,
   render,
@@ -93,7 +92,7 @@ describe('<TextInput />', () => {
 
     const input = getByRole('textbox');
 
-    await act(async () => await userEvent.type(input, 'Hello, World!'));
+    await userEvent.type(input, 'Hello, World!');
 
     expect(input).toHaveValue('Hello, World!');
   });
@@ -107,7 +106,7 @@ describe('<TextInput />', () => {
 
     const input = getByRole('textbox');
 
-    await act(async () => await userEvent.type(input, 'Hello, World!'));
+    await userEvent.type(input, 'Hello, World!');
 
     expect(input).toHaveValue('Hello, World!');
     expect(formInstance.getFieldValue('test')).toEqual('Hello, World!');
@@ -120,7 +119,7 @@ describe('<TextInput />', () => {
 
     const input = getByRole('textbox');
 
-    await act(async () => await userEvent.type(input, 'Hello, World!'));
+    await userEvent.type(input, 'Hello, World!');
 
     expect(input).toHaveValue('Hello, World!');
     expect(formInstance.getFieldValue('test')).toEqual('Hello, World!');

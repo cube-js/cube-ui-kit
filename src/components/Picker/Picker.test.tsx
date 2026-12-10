@@ -1,7 +1,14 @@
 import { createRef, useState } from 'react';
 
 import { Picker } from '../../index';
-import { act, renderWithRoot, userEvent, waitFor, within } from '../../test';
+import {
+  act,
+  renderWithRoot,
+  userEvent,
+  wait,
+  waitFor,
+  within,
+} from '../../test';
 
 vi.mock('../../hooks/use-warn');
 
@@ -58,9 +65,7 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Click to open popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Verify popover opened and options are visible
       expect(getByText('Apple')).toBeInTheDocument();
@@ -77,14 +82,10 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Open popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Select an item
-      await act(async () => {
-        await userEvent.click(getByText('Apple'));
-      });
+      await userEvent.click(getByText('Apple'));
 
       // Wait for the exit animation to complete
       await waitFor(() => {
@@ -106,16 +107,12 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Open popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       expect(getByText('Apple')).toBeInTheDocument();
 
       // Close popover by clicking trigger again
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Wait for exit animation to complete
       await waitFor(() => {
@@ -137,14 +134,10 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Open popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Select an item
-      await act(async () => {
-        await userEvent.click(getByText('Cherry'));
-      });
+      await userEvent.click(getByText('Cherry'));
 
       // Wait for popover to close
       await act(async () => {
@@ -169,17 +162,11 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Open popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Select multiple items
-      await act(async () => {
-        await userEvent.click(getByText('Apple'));
-      });
-      await act(async () => {
-        await userEvent.click(getByText('Cherry'));
-      });
+      await userEvent.click(getByText('Apple'));
+      await userEvent.click(getByText('Cherry'));
 
       // Trigger should show selected items
       expect(trigger).toHaveTextContent('Apple, Cherry');
@@ -279,9 +266,7 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Open popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Verify initial order
       let listbox = getByRole('listbox');
@@ -293,14 +278,10 @@ describe('<Picker />', () => {
       expect(options[4]).toHaveTextContent('Elderberry');
 
       // Select Date (3rd item)
-      await act(async () => {
-        await userEvent.click(getByText('Date'));
-      });
+      await userEvent.click(getByText('Date'));
 
       // Select Banana (1st item)
-      await act(async () => {
-        await userEvent.click(getByText('Banana'));
-      });
+      await userEvent.click(getByText('Banana'));
 
       // Order should remain the same while popover is open
       listbox = getByRole('listbox');
@@ -336,22 +317,14 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Open popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Select Cherry (2nd item) and Elderberry (4th item)
-      await act(async () => {
-        await userEvent.click(getByText('Cherry'));
-      });
-      await act(async () => {
-        await userEvent.click(getByText('Elderberry'));
-      });
+      await userEvent.click(getByText('Cherry'));
+      await userEvent.click(getByText('Elderberry'));
 
       // Close popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Wait for exit animation to complete
       await waitFor(() => {
@@ -361,9 +334,7 @@ describe('<Picker />', () => {
       });
 
       // Reopen popover - selected items should be sorted to top
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       const listbox = getByRole('listbox');
       const reorderedOptions = within(listbox).getAllByRole('option');
@@ -419,9 +390,7 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Step 1: Open the popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Step 1.5: Verify initial order within sections
       let listbox = getByRole('listbox');
@@ -442,22 +411,14 @@ describe('<Picker />', () => {
       expect(vegetablesOptions[2]).toHaveTextContent('Spinach');
 
       // Step 2: Select items from each section
-      await act(async () => {
-        await userEvent.click(getByText('Cherry'));
-      });
-      await act(async () => {
-        await userEvent.click(getByText('Spinach'));
-      });
+      await userEvent.click(getByText('Cherry'));
+      await userEvent.click(getByText('Spinach'));
 
       // Step 3: Close popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Step 4: Reopen popover and verify sorting within sections
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       listbox = getByRole('listbox');
       fruitsSection = within(listbox).getByText('Fruits').closest('li');
@@ -501,13 +462,9 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Open popover and select an item
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
-      await act(async () => {
-        await userEvent.click(getByText('Date'));
-      });
+      await userEvent.click(getByText('Date'));
 
       // Wait for popover to close
       await act(async () => {
@@ -515,9 +472,7 @@ describe('<Picker />', () => {
       });
 
       // Reopen to check sorting
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       const listbox = getByRole('listbox');
       const options = within(listbox).getAllByRole('option');
@@ -591,9 +546,7 @@ describe('<Picker />', () => {
 
       // Click clear button
       const clearButton = getByTestId('PickerClearButton');
-      await act(async () => {
-        await userEvent.click(clearButton);
-      });
+      await userEvent.click(clearButton);
 
       // Should call onClear and onSelectionChange with null
       expect(onClear).toHaveBeenCalled();
@@ -628,9 +581,7 @@ describe('<Picker />', () => {
 
       // Click clear button
       const clearButton = getByTestId('PickerClearButton');
-      await act(async () => {
-        await userEvent.click(clearButton);
-      });
+      await userEvent.click(clearButton);
 
       // Should clear all selections
       expect(onSelectionChange).toHaveBeenCalledWith([]);
@@ -651,9 +602,7 @@ describe('<Picker />', () => {
         </Picker>,
       );
 
-      await act(async () => {
-        await userEvent.click(getByTestId('PickerClearButton'));
-      });
+      await userEvent.click(getByTestId('PickerClearButton'));
 
       expect(queryByRole('listbox')).not.toBeInTheDocument();
     });
@@ -704,9 +653,7 @@ describe('<Picker />', () => {
         </Picker>,
       );
 
-      await act(async () => {
-        await userEvent.click(getByTestId('ResetAction'));
-      });
+      await userEvent.click(getByTestId('ResetAction'));
 
       expect(onReset).toHaveBeenCalledTimes(1);
       expect(queryByRole('listbox')).not.toBeInTheDocument();
@@ -724,9 +671,7 @@ describe('<Picker />', () => {
         </Picker>,
       );
 
-      await act(async () => {
-        await userEvent.click(getByTestId('PickerTrigger'));
-      });
+      await userEvent.click(getByTestId('PickerTrigger'));
 
       await waitFor(() => {
         expect(getByRole('listbox')).toBeInTheDocument();
@@ -782,23 +727,25 @@ describe('<Picker />', () => {
         </Picker>,
       );
 
-      await act(async () => {
-        await userEvent.click(getByTestId('PickerTrigger'));
-      });
+      await userEvent.click(getByTestId('PickerTrigger'));
       await waitFor(() => {
         expect(getByRole('listbox')).toBeInTheDocument();
       });
 
-      await act(async () => {
-        await userEvent.click(getByTestId('ResetAction'));
-      });
+      await userEvent.click(getByTestId('ResetAction'));
 
       // The overlay used to read a press on the trigger's own trailing run as a
       // press on the trigger itself, dismiss, and swallow the press — so the
       // first press on an action while the list was open did nothing but close
       // it. See `shouldCloseOnInteractOutside` in `DialogTrigger`.
       expect(onReset).toHaveBeenCalledTimes(1);
-      expect(queryByRole('listbox')).toBeInTheDocument();
+      // A closed list stays mounted for its exit, so read the trigger, once a
+      // close has had time to land.
+      await act(() => wait(50));
+      expect(getByTestId('PickerTrigger')).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
     });
 
     it('should clear while the popover is open', async () => {
@@ -818,16 +765,12 @@ describe('<Picker />', () => {
         </Picker>,
       );
 
-      await act(async () => {
-        await userEvent.click(getByTestId('PickerTrigger'));
-      });
+      await userEvent.click(getByTestId('PickerTrigger'));
       await waitFor(() => {
         expect(getByRole('listbox')).toBeInTheDocument();
       });
 
-      await act(async () => {
-        await userEvent.click(getByTestId('PickerClearButton'));
-      });
+      await userEvent.click(getByTestId('PickerClearButton'));
 
       expect(onClear).toHaveBeenCalledTimes(1);
       expect(onSelectionChange).toHaveBeenCalledWith(null);
@@ -865,9 +808,7 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Open the popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Look for checkboxes
       const listbox = getByRole('listbox');
@@ -889,15 +830,11 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Open the popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Click on the content area of an option (not the checkbox)
       const appleOption = getByText('Apple');
-      await act(async () => {
-        await userEvent.click(appleOption);
-      });
+      await userEvent.click(appleOption);
 
       // Popover should be closed after exit animation
       await waitFor(() => {
@@ -922,9 +859,7 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Open popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Should show "All Fruits" option
       expect(getByText('All Fruits')).toBeInTheDocument();
@@ -948,14 +883,10 @@ describe('<Picker />', () => {
       const trigger = getByRole('button');
 
       // Open popover
-      await act(async () => {
-        await userEvent.click(trigger);
-      });
+      await userEvent.click(trigger);
 
       // Click select all
-      await act(async () => {
-        await userEvent.click(getByText('All Fruits'));
-      });
+      await userEvent.click(getByText('All Fruits'));
 
       // Should call onSelectionChange with "all"
       expect(onSelectionChange).toHaveBeenCalledWith('all');
@@ -995,17 +926,13 @@ describe('<Picker />', () => {
       const secondTrigger = triggers[1];
 
       // Open first Picker
-      await act(async () => {
-        await userEvent.click(firstTrigger);
-      });
+      await userEvent.click(firstTrigger);
 
       // Verify first Picker is open
       expect(getByText('Apple')).toBeInTheDocument();
 
       // Open second Picker - this should close the first one
-      await act(async () => {
-        await userEvent.click(secondTrigger);
-      });
+      await userEvent.click(secondTrigger);
 
       // Wait for exit animation on first picker to complete
       await waitFor(() => {

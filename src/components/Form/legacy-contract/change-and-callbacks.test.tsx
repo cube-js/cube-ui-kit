@@ -27,9 +27,7 @@ describe('legacy contract: touched, dirty and change notifications (§7.1 #15–
       { formProps: { onValuesChange } },
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox', { name: 'A' }), 'x');
-    });
+    await userEvent.type(getByRole('textbox', { name: 'A' }), 'x');
 
     expect(formInstance.isFieldTouched('a')).toBe(true);
     expect(formInstance.isFieldDirty('a')).toBe(true);
@@ -141,9 +139,7 @@ describe('legacy contract: touched, dirty and change notifications (§7.1 #15–
       { formProps: { onValuesChange } },
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'ab');
-    });
+    await userEvent.type(getByRole('textbox'), 'ab');
 
     expect(onValuesChange.mock.calls).toEqual([
       [{ user: { name: 'a' } }],

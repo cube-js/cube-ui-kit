@@ -1,6 +1,6 @@
 import { ReactElement } from 'react';
 
-import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import { ComboBox } from '../ComboBox/ComboBox';
 import { CommandTextArea } from '../CommandTextArea/CommandTextArea';
 import { FilterListBox } from '../FilterListBox/FilterListBox';
@@ -26,9 +26,7 @@ describe('listGap', () => {
   const open = {
     none: async () => {},
     button: async () => {
-      await act(async () => {
-        await userEvent.click(screen.getByRole('button'));
-      });
+      await userEvent.click(screen.getByRole('button'));
     },
     type: async () => {
       await userEvent.type(screen.getByRole('combobox'), 'r');

@@ -472,7 +472,7 @@ describe('Select popup scrolling and geometry', () => {
     renderWithRoot(
       <DialogTrigger type="modal">
         <Button qa="OpenDialog">Open</Button>
-        <Dialog>
+        <Dialog aria-label="Clearable colour dialog">
           <Select
             isClearable
             aria-label="Colour"

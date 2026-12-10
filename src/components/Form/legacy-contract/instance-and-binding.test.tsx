@@ -158,9 +158,7 @@ describe('legacy contract: form context binding (§7.1 #2, #3)', () => {
       <TextInput form={null as any} name="a" label="A" />,
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'x');
-    });
+    await userEvent.type(getByRole('textbox'), 'x');
 
     expect(formInstance.getFieldNames()).toEqual([]);
     expect(getByRole('textbox')).toHaveValue('x');
@@ -186,9 +184,7 @@ describe('legacy contract: form identity changes after mount (§7.1 #4)', () => 
 
     rerender(<Fixture form={second} />);
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'x');
-    });
+    await userEvent.type(getByRole('textbox'), 'x');
 
     expect(first.getFieldValue('a')).toBe('x');
     expect(second.getFieldNames()).toEqual([]);
@@ -217,9 +213,7 @@ describe('legacy contract: form identity changes after mount (§7.1 #4)', () => 
     await waitFor(() => expect(second.getFieldNames()).toEqual(['a']));
     expect(first.getFieldNames()).toEqual(['a']);
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'x');
-    });
+    await userEvent.type(getByRole('textbox'), 'x');
 
     expect(second.getFieldValue('a')).toBe('x');
     expect(first.getFieldValue('a')).toBeUndefined();
@@ -255,9 +249,7 @@ describe('legacy contract: registration order and duplicate names (§7.1 #5)', (
 
     expect(formInstance.getFieldNames()).toEqual(['a']);
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox', { name: 'First' }), 'x');
-    });
+    await userEvent.type(getByRole('textbox', { name: 'First' }), 'x');
 
     expect(getByRole('textbox', { name: 'Second' })).toHaveValue('x');
 
@@ -281,9 +273,7 @@ describe('legacy contract: dynamic field names (§7.1 #6)', () => {
       <Fixture name="first" />,
     );
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'x');
-    });
+    await userEvent.type(getByRole('textbox'), 'x');
 
     expect(formInstance.getFieldValue('first')).toBe('x');
 
@@ -321,9 +311,7 @@ describe('legacy contract: instance created above the Form root (§7.1 #19)', ()
 
     const { getByRole } = render(<Owner />);
 
-    await act(async () => {
-      await userEvent.type(getByRole('textbox'), 'x');
-    });
+    await userEvent.type(getByRole('textbox'), 'x');
 
     expect(onValuesChange).toHaveBeenCalledWith({ a: 'x' });
 

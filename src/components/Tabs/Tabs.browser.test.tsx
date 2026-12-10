@@ -1,8 +1,8 @@
-import { act } from '@testing-library/react';
 import { useState } from 'react';
 import { userEvent as browserUserEvent } from 'vitest/browser';
 
 import {
+  act,
   fireEvent,
   renderWithRoot,
   screen,

@@ -1,4 +1,4 @@
-import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import { renderWithRoot, screen, userEvent, wait, waitFor } from '../../test';
 import { AlertDialog, CubeAlertDialogProps } from '../AlertDialog';
 import { Button } from '../Button/Button';
 import { Content } from '../Content/Content';
@@ -21,8 +21,14 @@ function renderAlertDialog(props: Partial<CubeAlertDialogProps> = {}) {
   );
 }
 
-// Past `Dialog`'s own focus pass, which runs a tick after it opens.
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+// Once it has opened, past `Dialog`'s own focus pass, which runs a tick after
+// it opens.
+async function settle() {
+  await waitFor(() =>
+    expect(screen.getByTestId('Modal')).toHaveAttribute('data-entered'),
+  );
+  await wait(50);
+}
 
 describe('<AlertDialog /> description', () => {
   it('describes the alert dialog by its message', async () => {

@@ -377,7 +377,7 @@ describe('ItemTable flat row keyboard interaction', () => {
             data={ROWS.slice(0, 3)}
             columns={COLUMNS}
             rowMenu={(record) => (
-              <Menu.Item key="open">Open {record.name}</Menu.Item>
+              <Menu.Item key="open">{`Open ${record.name}`}</Menu.Item>
             )}
             rowContextMenu={rowContextMenu}
             onRowMenuAction={onRowMenuAction}
@@ -557,7 +557,7 @@ describe('ItemTable flat virtual focus', () => {
           onRowAction={onRowAction}
           rowContextMenu="context-only"
           rowMenu={(record) => (
-            <Menu.Item key="open">Open {record.name}</Menu.Item>
+            <Menu.Item key="open">{`Open ${record.name}`}</Menu.Item>
           )}
           height="140px"
           isVirtualized
@@ -760,7 +760,7 @@ describe('ItemTable row menu on scroll', () => {
           columns={COLUMNS}
           rowContextMenu="context-only"
           rowMenu={(record) => (
-            <Menu.Item key="open">Open {record.name}</Menu.Item>
+            <Menu.Item key="open">{`Open ${record.name}`}</Menu.Item>
           )}
           height="140px"
           isVirtualized

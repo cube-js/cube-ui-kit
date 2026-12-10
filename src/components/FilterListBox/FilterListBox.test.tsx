@@ -115,9 +115,7 @@ describe('<FilterListBox />', () => {
 
       // Select a different option
       const bananaOption = getByText('Banana');
-      await act(async () => {
-        await userEvent.click(bananaOption);
-      });
+      await userEvent.click(bananaOption);
 
       expect(onSelectionChange).toHaveBeenCalledWith('banana');
     });
@@ -137,9 +135,7 @@ describe('<FilterListBox />', () => {
 
       // Select a different option
       const bananaOption = getByText('Banana');
-      await act(async () => {
-        await userEvent.click(bananaOption);
-      });
+      await userEvent.click(bananaOption);
 
       expect(onSelectionChange).toHaveBeenCalledWith('banana');
 
@@ -270,9 +266,7 @@ describe('<FilterListBox />', () => {
 
       // Click on Banana to add it to selection
       const bananaOption = getByText('Banana');
-      await act(async () => {
-        await userEvent.click(bananaOption);
-      });
+      await userEvent.click(bananaOption);
 
       // Should call onSelectionChange with both apple and banana
       expect(onSelectionChange).toHaveBeenCalledWith(['apple', 'banana']);
@@ -354,9 +348,7 @@ describe('<FilterListBox />', () => {
 
       // Filter to show only items containing 'a'
       const searchInput = getByPlaceholderText('Search...');
-      await act(async () => {
-        await userEvent.type(searchInput, 'a');
-      });
+      await userEvent.type(searchInput, 'a');
 
       // Apple should still be selected after filtering
       const filteredAppleOption = getByText('Apple');
@@ -366,9 +358,7 @@ describe('<FilterListBox />', () => {
       );
 
       // Clear the search
-      await act(async () => {
-        await userEvent.clear(searchInput);
-      });
+      await userEvent.clear(searchInput);
 
       // Apple should still be selected after clearing the search
       const unfilteredAppleOption = getByText('Apple');
@@ -394,15 +384,11 @@ describe('<FilterListBox />', () => {
       const appleOption = getByText('Apple');
       const bananaOption = getByText('Banana');
 
-      await act(async () => {
-        await userEvent.click(appleOption);
-      });
+      await userEvent.click(appleOption);
 
       expect(onSelectionChange).toHaveBeenCalledWith(['apple']);
 
-      await act(async () => {
-        await userEvent.click(bananaOption);
-      });
+      await userEvent.click(bananaOption);
 
       expect(onSelectionChange).toHaveBeenCalledWith(['apple', 'banana']);
     });
@@ -432,9 +418,7 @@ describe('<FilterListBox />', () => {
       expect(getByText('Cherry')).toBeInTheDocument();
 
       // Type in search - should call onSearchChange but NOT filter internally
-      await act(async () => {
-        await userEvent.type(searchInput, 'app');
-      });
+      await userEvent.type(searchInput, 'app');
 
       // onSearchChange should be called for each character as user types
       expect(onSearchChange).toHaveBeenCalledTimes(3);
@@ -484,9 +468,7 @@ describe('<FilterListBox />', () => {
       expect(getByText('Cherry')).toBeInTheDocument();
 
       // Search for "app"
-      await act(async () => {
-        await userEvent.type(searchInput, 'app');
-      });
+      await userEvent.type(searchInput, 'app');
 
       // Only Apple should be visible
       expect(getByText('Apple')).toBeInTheDocument();
@@ -504,16 +486,12 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Type something to filter
-      await act(async () => {
-        await userEvent.type(searchInput, 'app');
-      });
+      await userEvent.type(searchInput, 'app');
 
       expect(searchInput).toHaveValue('app');
 
       // Press escape to clear
-      await act(async () => {
-        await userEvent.keyboard('{Escape}');
-      });
+      await userEvent.keyboard('{Escape}');
 
       expect(searchInput).toHaveValue('');
       expect(getByText('Banana')).toBeInTheDocument(); // Should be visible again
@@ -529,9 +507,7 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Search for something that doesn't exist
-      await act(async () => {
-        await userEvent.type(searchInput, 'xyz');
-      });
+      await userEvent.type(searchInput, 'xyz');
 
       expect(getByText('No results found')).toBeInTheDocument();
       expect(queryByText('Apple')).not.toBeInTheDocument();
@@ -550,9 +526,7 @@ describe('<FilterListBox />', () => {
 
       const searchInput = getByPlaceholderText('Search...');
 
-      await act(async () => {
-        await userEvent.type(searchInput, 'xyz');
-      });
+      await userEvent.type(searchInput, 'xyz');
 
       expect(getByText('No fruits match your search')).toBeInTheDocument();
     });
@@ -573,29 +547,19 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // First, select an item by typing a search term that matches
-      await act(async () => {
-        await userEvent.type(searchInput, 'app');
-      });
+      await userEvent.type(searchInput, 'app');
 
       // Navigate to the first item and select it
-      await act(async () => {
-        await userEvent.keyboard('{ArrowDown}');
-      });
+      await userEvent.keyboard('{ArrowDown}');
 
-      await act(async () => {
-        await userEvent.keyboard('{Enter}');
-      });
+      await userEvent.keyboard('{Enter}');
 
       expect(onSelectionChange).toHaveBeenCalledWith('apple');
 
       // Clear the search input and type something that doesn't match
-      await act(async () => {
-        await userEvent.clear(searchInput);
-      });
+      await userEvent.clear(searchInput);
 
-      await act(async () => {
-        await userEvent.type(searchInput, 'xyz');
-      });
+      await userEvent.type(searchInput, 'xyz');
 
       // Verify empty state is shown
       expect(getByText('No results found')).toBeInTheDocument();
@@ -603,9 +567,7 @@ describe('<FilterListBox />', () => {
       // Try to press Enter - should not trigger selection change since no items are focused
       const selectionChangeCallCount = onSelectionChange.mock.calls.length;
 
-      await act(async () => {
-        await userEvent.keyboard('{Enter}');
-      });
+      await userEvent.keyboard('{Enter}');
 
       // Selection should not have changed
       expect(onSelectionChange).toHaveBeenCalledTimes(selectionChangeCallCount);
@@ -629,9 +591,7 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Search for "a" - should only show Apple (starts with A)
-      await act(async () => {
-        await userEvent.type(searchInput, 'a');
-      });
+      await userEvent.type(searchInput, 'a');
 
       expect(getByText('Apple')).toBeInTheDocument();
       expect(queryByText('Banana')).not.toBeInTheDocument(); // Banana contains 'a' but doesn't start with it
@@ -648,9 +608,7 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Search for "app" - should show Apple under Fruits section
-      await act(async () => {
-        await userEvent.type(searchInput, 'app');
-      });
+      await userEvent.type(searchInput, 'app');
 
       expect(getByText('Fruits')).toBeInTheDocument(); // Section should be visible
       expect(getByText('Apple')).toBeInTheDocument();
@@ -679,9 +637,7 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Search for "free" - should match the textValue, not the JSX content
-      await act(async () => {
-        await userEvent.type(searchInput, 'free');
-      });
+      await userEvent.type(searchInput, 'free');
 
       expect(getByText('Basic Plan')).toBeInTheDocument();
       expect(queryByText('Pro Plan')).not.toBeInTheDocument();
@@ -742,9 +698,7 @@ describe('<FilterListBox />', () => {
       expect(searchInput).toBeDisabled();
 
       const appleOption = getByText('Apple');
-      await act(async () => {
-        await userEvent.click(appleOption);
-      });
+      await userEvent.click(appleOption);
 
       expect(onSelectionChange).not.toHaveBeenCalled();
     });
@@ -795,13 +749,11 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Focus search input
-      searchInput.focus();
+      act(() => searchInput.focus());
       expect(searchInput).toHaveFocus();
 
       // Arrow down should move focus to first option
-      await act(async () => {
-        await userEvent.keyboard('{ArrowDown}');
-      });
+      await userEvent.keyboard('{ArrowDown}');
 
       // Note: This tests the keyboard handler, actual focus behavior may depend on React Aria implementation
     });
@@ -1245,9 +1197,7 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Search for a value that doesn't exist
-      await act(async () => {
-        await userEvent.type(searchInput, 'mango');
-      });
+      await userEvent.type(searchInput, 'mango');
 
       // Should not show the custom option
       expect(queryByText('mango')).not.toBeInTheDocument();
@@ -1267,9 +1217,7 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Search for a value that doesn't exist
-      await act(async () => {
-        await userEvent.type(searchInput, 'mango');
-      });
+      await userEvent.type(searchInput, 'mango');
 
       // Should show the custom option
       expect(getByText('mango')).toBeInTheDocument();
@@ -1289,9 +1237,7 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Search for an existing key
-      await act(async () => {
-        await userEvent.type(searchInput, 'apple');
-      });
+      await userEvent.type(searchInput, 'apple');
 
       // Should only show the original Apple option, not a duplicate custom one
       const appleOptions = getAllByText('Apple');
@@ -1315,15 +1261,11 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Search for a custom value
-      await act(async () => {
-        await userEvent.type(searchInput, 'mango');
-      });
+      await userEvent.type(searchInput, 'mango');
 
       // Click on the custom option
       const customOption = getByText('mango');
-      await act(async () => {
-        await userEvent.click(customOption);
-      });
+      await userEvent.click(customOption);
 
       expect(onSelectionChange).toHaveBeenCalledWith('mango');
     });
@@ -1347,22 +1289,16 @@ describe('<FilterListBox />', () => {
 
       // First select an existing option
       const appleOption = getByText('Apple');
-      await act(async () => {
-        await userEvent.click(appleOption);
-      });
+      await userEvent.click(appleOption);
 
       expect(onSelectionChange).toHaveBeenCalledWith(['apple']);
 
       // Now search for and select a custom value
-      await act(async () => {
-        await userEvent.clear(searchInput);
-        await userEvent.type(searchInput, 'mango');
-      });
+      await userEvent.clear(searchInput);
+      await userEvent.type(searchInput, 'mango');
 
       const customOption = getByText('mango');
-      await act(async () => {
-        await userEvent.click(customOption);
-      });
+      await userEvent.click(customOption);
 
       expect(onSelectionChange).toHaveBeenLastCalledWith(['apple', 'mango']);
     });
@@ -1385,19 +1321,13 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Search for and select a custom value
-      await act(async () => {
-        await userEvent.type(searchInput, 'mango');
-      });
+      await userEvent.type(searchInput, 'mango');
 
       const customOption = getByText('mango');
-      await act(async () => {
-        await userEvent.click(customOption);
-      });
+      await userEvent.click(customOption);
 
       // Clear search
-      await act(async () => {
-        await userEvent.clear(searchInput);
-      });
+      await userEvent.clear(searchInput);
 
       // The custom value should still be visible and selectable
       expect(getByText('mango')).toBeInTheDocument();
@@ -1421,28 +1351,20 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Search for and select a custom value
-      await act(async () => {
-        await userEvent.type(searchInput, 'mango');
-      });
+      await userEvent.type(searchInput, 'mango');
 
       const customOption = getByText('mango');
-      await act(async () => {
-        await userEvent.click(customOption);
-      });
+      await userEvent.click(customOption);
 
       expect(onSelectionChange).toHaveBeenCalledWith(['mango']);
 
       // Deselect the custom value by clicking it again
-      await act(async () => {
-        await userEvent.click(customOption);
-      });
+      await userEvent.click(customOption);
 
       expect(onSelectionChange).toHaveBeenLastCalledWith([]);
 
       // Clear search to check if custom value is removed
-      await act(async () => {
-        await userEvent.clear(searchInput);
-      });
+      await userEvent.clear(searchInput);
 
       // The custom value should no longer be visible
       expect(queryByText('mango')).not.toBeInTheDocument();
@@ -1466,32 +1388,22 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Add first custom value
-      await act(async () => {
-        await userEvent.type(searchInput, 'mango');
-      });
+      await userEvent.type(searchInput, 'mango');
 
       const mangoOption = getByText('mango');
-      await act(async () => {
-        await userEvent.click(mangoOption);
-      });
+      await userEvent.click(mangoOption);
 
       // Add second custom value
-      await act(async () => {
-        await userEvent.clear(searchInput);
-        await userEvent.type(searchInput, 'kiwi');
-      });
+      await userEvent.clear(searchInput);
+      await userEvent.type(searchInput, 'kiwi');
 
       const kiwiOption = getByText('kiwi');
-      await act(async () => {
-        await userEvent.click(kiwiOption);
-      });
+      await userEvent.click(kiwiOption);
 
       expect(onSelectionChange).toHaveBeenLastCalledWith(['mango', 'kiwi']);
 
       // Clear search and verify both custom values are visible
-      await act(async () => {
-        await userEvent.clear(searchInput);
-      });
+      await userEvent.clear(searchInput);
 
       expect(getByText('mango')).toBeInTheDocument();
       expect(getByText('kiwi')).toBeInTheDocument();
@@ -1514,15 +1426,11 @@ describe('<FilterListBox />', () => {
       expect(queryByText('custom')).not.toBeInTheDocument();
 
       // Type something then clear it
-      await act(async () => {
-        await userEvent.type(searchInput, 'custom');
-      });
+      await userEvent.type(searchInput, 'custom');
 
       expect(queryByText('custom')).toBeInTheDocument();
 
-      await act(async () => {
-        await userEvent.clear(searchInput);
-      });
+      await userEvent.clear(searchInput);
 
       // Custom option should disappear when search is cleared
       expect(queryByText('custom')).not.toBeInTheDocument();
@@ -1542,9 +1450,7 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Search for 'xyz' which should not match any existing options but show custom option
-      await act(async () => {
-        await userEvent.type(searchInput, 'xyz');
-      });
+      await userEvent.type(searchInput, 'xyz');
 
       const options = getAllByRole('option');
 
@@ -1570,15 +1476,11 @@ describe('<FilterListBox />', () => {
       const searchInput = getByPlaceholderText('Search...');
 
       // Search for a custom value
-      await act(async () => {
-        await userEvent.type(searchInput, 'mango');
-      });
+      await userEvent.type(searchInput, 'mango');
 
       // Use arrow key to navigate to the custom option and select with Enter
-      await act(async () => {
-        await userEvent.keyboard('{ArrowDown}');
-        await userEvent.keyboard('{Enter}');
-      });
+      await userEvent.keyboard('{ArrowDown}');
+      await userEvent.keyboard('{Enter}');
 
       expect(onSelectionChange).toHaveBeenCalledWith('mango');
     });
@@ -1610,10 +1512,8 @@ describe('<FilterListBox />', () => {
         const compose = (key: string) =>
           fireEvent.keyDown(searchInput, { key, ...init });
         const search = async (text: string) => {
-          await act(async () => {
-            await userEvent.clear(searchInput);
-            if (text) await userEvent.type(searchInput, text);
-          });
+          await userEvent.clear(searchInput);
+          if (text) await userEvent.type(searchInput, text);
         };
 
         // Each key is checked on its own, from a state where it would act.
@@ -1797,9 +1697,7 @@ describe('<FilterListBox />', () => {
       );
 
       const searchInput = getByPlaceholderText('Search...');
-      await act(async () => {
-        await userEvent.type(searchInput, 'zzz');
-      });
+      await userEvent.type(searchInput, 'zzz');
 
       const focused = document.querySelector('[role="option"][data-focused]');
       expect(focused).toHaveTextContent('zzz');
@@ -2042,18 +1940,14 @@ describe('<FilterListBox />', () => {
 
       if (searchInput) {
         // Filter to show only items containing "1"
-        await act(async () => {
-          await userEvent.type(searchInput, '1');
-        });
+        await userEvent.type(searchInput, '1');
 
         // After filtering, should still have some visible options
         const filteredOptions = container.querySelectorAll('[role="option"]');
         expect(filteredOptions.length).toBeGreaterThan(0);
 
         // Clear search to show all items again
-        await act(async () => {
-          await userEvent.clear(searchInput);
-        });
+        await userEvent.clear(searchInput);
 
         // Should have visible items again
         const allOptions = container.querySelectorAll('[role="option"]');
@@ -2120,19 +2014,15 @@ describe('<FilterListBox />', () => {
 
       if (searchInput) {
         // Filter to show items with "15" (which has a description)
-        await act(async () => {
-          await userEvent.type(searchInput, '15');
-        });
+        await userEvent.type(searchInput, '15');
 
         // Should have some filtered options
         const filteredOptions = container.querySelectorAll('[role="option"]');
         expect(filteredOptions.length).toBeGreaterThan(0);
 
         // Filter to show items with "1" (includes items 1, 10, 11-19, etc.)
-        await act(async () => {
-          await userEvent.clear(searchInput);
-          await userEvent.type(searchInput, '1');
-        });
+        await userEvent.clear(searchInput);
+        await userEvent.type(searchInput, '1');
 
         // Should have some filtered options
         const moreFilteredOptions =
@@ -2165,9 +2055,7 @@ describe('<FilterListBox />', () => {
 
       const firstVisibleOption = visibleOptions[0] as HTMLElement;
 
-      await act(async () => {
-        await userEvent.click(firstVisibleOption);
-      });
+      await userEvent.click(firstVisibleOption);
 
       // Verify that selection change was called (we can't predict the exact key due to virtualization)
       expect(onSelectionChange).toHaveBeenCalled();

@@ -115,7 +115,7 @@ export function DialogConsumer({ onSubmit }: { onSubmit: Submit }) {
         <DialogForm
           form={form}
           title="Edit profile"
-          submitProps={{ label: 'Save' }}
+          submitProps={{ children: 'Save' }}
           onSubmit={onSubmit}
         >
           <TextInput name={['profile', 'name']} label="Name" />
@@ -143,14 +143,14 @@ export function ControlledConsumer({ prefix }: { prefix: string }) {
 
 export function PanelTrayConsumer({ expanded }: { expanded: boolean }) {
   const [isOpen, setOpen] = useState(true);
-  const dimensions = {
-    width: expanded ? '100dvw' : '(100dvw - 2x)',
-    height: expanded ? '100dvh' : '60dvh',
-  };
+  const dimensions = expanded
+    ? { width: '100dvw', height: '100dvh' }
+    : { width: '(100dvw - 2x)', height: '60dvh' };
   return (
     <Root>
       <Layout height="100dvh">
         <Layout.Panel
+          aria-label="Draft panel"
           side="right"
           mode="dialog"
           isDialogOpen={isOpen}

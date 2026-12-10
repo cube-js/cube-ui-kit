@@ -89,7 +89,7 @@ export default defineConfig({
   test: {
     globals: true,
     include: ['src/**/*.browser.test.{ts,tsx}'],
-    setupFiles: ['./src/test/setup.browser.ts'],
+    setupFiles: ['./src/test/console-guard.ts', './src/test/setup.browser.ts'],
     sequence: { sequencer: TouchSpecsLast },
     browser: {
       enabled: true,
