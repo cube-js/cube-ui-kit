@@ -38,8 +38,11 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * Every job group a file can be read by. `tests` is the jsdom suites, which
- * select the specs a change reaches; `package` is the modern Form specs and
- * the built, packed package.
+ * select the specs a change reaches. `package` is `React Compiler / Form &
+ * package`: the modern Form specs, then the build, pack, consumer and package
+ * checks. The docs pages and readmes the package ships don't read `package`:
+ * `Lint, types & diagnostics` checks them with `check:harness`, and the canary
+ * packs them.
  */
 const ALL = [
   'tests',
@@ -97,6 +100,7 @@ export const KINDS = [
     test: /^src\/.*\.browser\.test\.tsx?$/,
   },
   // `React Compiler / Form & package` runs these, beside the package checks.
+  // Keep the pattern in step with `include` in `vitest.form-react.config.ts`.
   {
     kind: 'form-spec',
     reads: ['tests', 'package'],

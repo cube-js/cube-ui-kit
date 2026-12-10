@@ -71,11 +71,12 @@ export function vitestArgs(files) {
   return ['related', '--run', ...related];
 }
 
-function main(argv) {
-  // Usage: pnpm test:changed [--base <ref>] [-- <vitest options>]
-  let base = process.env.GITHUB_BASE_REF
-    ? `origin/${process.env.GITHUB_BASE_REF}`
-    : undefined;
+/**
+ * Usage: pnpm test:changed [--base <ref>] [-- <vitest options>]. PR CI passes
+ * the compiled config through the options, so they must reach Vitest intact.
+ */
+export function parseArgs(argv, env = process.env) {
+  let base = env.GITHUB_BASE_REF ? `origin/${env.GITHUB_BASE_REF}` : undefined;
   const options = [];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -90,7 +91,11 @@ function main(argv) {
       options.push(arg);
     }
   }
+  return { base, options };
+}
 
+function main(argv) {
+  const { base, options } = parseArgs(argv);
   const files = changedFiles(base ?? defaultBase());
   console.log(`test-changed: ${files.length} changed file(s)`);
   for (const file of files) console.log(`  ${file}`);

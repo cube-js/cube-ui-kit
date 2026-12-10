@@ -90,6 +90,14 @@ describe('plan by the PR’s files', () => {
     ]);
   });
 
+  it('runs the size check and the jsdom suites for the size baseline', () => {
+    expect(runs(['scripts/bundle-deps-baseline.json'])).toEqual([
+      'tests',
+      'compiled-tests',
+      'size',
+    ]);
+  });
+
   it('runs the Form & package checks for the harness the package ships', () => {
     expect(runs(['harness/plugin.json'])).toEqual([
       'tests',

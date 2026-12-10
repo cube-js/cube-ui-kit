@@ -192,7 +192,7 @@ jobs:
   # transform: selected and sharded like `tests` above. Tooling, configuration
   # and dependency changes select the full suite (~8 minutes in one job).
   compiled-tests:
-    name: 'React Compiler / All components (${{ matrix.shard }}/3)'
+    name: 'React Compiler / Source tests (${{ matrix.shard }}/3)'
     needs: plan
     if: ${{ !cancelled() && github.head_ref != 'changeset-release/main' && needs.plan.outputs.compiled-tests != 'false' }}
     runs-on: ubuntu-latest
