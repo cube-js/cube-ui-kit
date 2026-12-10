@@ -2,7 +2,7 @@
 name: create-ticket
 description: "File a Linear issue for a UI Kit or Tasty problem, gap or task: verify it, search every status for duplicates, run the Entropy task assessment and file only on pass, with the Entropy labels. Use when asked to file a ticket, create an issue or open a Linear ticket about UI Kit, and from implement when a task has no issue."
 metadata:
-  version: "1.3.0"
+  version: "1.4.0"
 ---
 
 # Create a UI Kit ticket
@@ -42,6 +42,8 @@ A search that failed or came back truncated is not "no duplicates": stop and say
 ## 4. Run the Entropy task assessment
 
 Every ticket carries an Entropy task assessment of the fix it proposes, and is filed only when the assessment passes, so no ticket asks for complexity nobody can justify. Apply the [Entropy rule](../../../docs/rules/entropy.md) to the proposal, read-only, with the current code as the baseline: no implementation, install or tests. Assess two contexts: UI Kit (implementation, public API and UX) and Cloud, its main consumer (the call sites and workarounds the fix changes, read from a Cloud checkout, with Cloud's `docs/entropy.md`). Without a Cloud checkout, the Cloud context is unverified.
+
+**A fix that adds nothing takes the short form.** It adds nothing when it restores intended or documented behaviour, or changes only CI, scripts, tests, docs or dependencies, and brings no new prop, export, component, token, state, option, changed default or user step, and no special case or workaround a maintainer must remember. Write the short section of step 5 yourself, with the source that states the intended behaviour (a doc, a story, a spec or the issue's design) as its evidence. Anything else, or a doubt, gets the full assessment below.
 
 Fill the assessment section of step 5 as you go. Keep the requirement apart from the proposed solution. The alternatives always include keeping the current contract and a consumer-side fix, and each one needs source or a measurement showing why it fails the requirement or costs more: an assertion is not evidence. When you find a simpler shape, change the proposal and say so under _Changes from the review_.
 
@@ -99,6 +101,19 @@ Scope: <the task as filed>, against UI Kit `<sha>` and Cloud `<sha>` (or: no Clo
 - **Entropy change: <level, or unverified: what is missing> — Cloud <affected context>.** <before → after>.
 
 **Conclusion: <pass | changes needed | exception accepted | unverified>.** <the benefit that justifies any increase, or what is missing>.
+```
+
+For a fix that adds nothing (step 4), the section is short:
+
+```markdown
+## Entropy task assessment
+
+Scope: <the task as filed>, against UI Kit `<sha>`. Short form: the fix adds nothing. <Why, with the source that states the intended behaviour.>
+
+- **Entropy change: Neutral — UI Kit <affected context>.**
+- **Entropy change: <Neutral, or Slightly Decreased when it makes a Cloud workaround removable> — Cloud <affected context>.**
+
+**Conclusion: pass.**
 ```
 
 **Labels:** one from each Entropy group, `UI Kit: <level>` (**Entropy · UI Kit**) and `Cloud: <level>` (**Entropy · Cloud**), with no label for an unverified context. Add the type and area labels the closest similar issue in the project carries (`Bug` or `Improvement`, `Area: …`).
