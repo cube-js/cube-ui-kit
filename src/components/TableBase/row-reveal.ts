@@ -67,8 +67,9 @@ export function rowRevealOffset(
  * the focus scroll that `preventScroll` turns off, which is all that scrolls
  * when the table has no height and so never overflows its own scroller. It
  * scrolls that scroller too, blind to the sticky header and pinned rows and
- * columns, so call it before clearing them there: that clearing moves the
- * element away from the scroller's edges, so it stays in view outside.
+ * columns, so call it before clearing them there. That clearing moves the
+ * element away from the scroller's edges, so it stays in view outside, unless
+ * the page or panel cuts the table inside its sticky header or pinned rows.
  */
 export function revealAroundTable(element: HTMLElement) {
   // jsdom, where consumers' tests focus rows and cells too, has none.
