@@ -1,6 +1,7 @@
 import { RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { useEvent } from '../../hooks/use-event';
+import { getLayoutScale } from '../../utils/layout-scale';
 
 /**
  * Computed properties that decide where text wraps and how tall a line box is.
@@ -85,14 +86,15 @@ function getContentWidth(
     ),
   );
 
+  // In layout pixels: a popover scales in as it opens, and its rect with it,
+  // and a transform ending wakes no ResizeObserver to measure again.
+  const width =
+    textarea.getBoundingClientRect().width /
+    getLayoutScale(textarea, 'horizontal');
+
   return Math.max(
     0,
-    textarea.getBoundingClientRect().width -
-      borderLeft -
-      borderRight -
-      scrollbar -
-      paddingLeft -
-      paddingRight,
+    width - borderLeft - borderRight - scrollbar - paddingLeft - paddingRight,
   );
 }
 

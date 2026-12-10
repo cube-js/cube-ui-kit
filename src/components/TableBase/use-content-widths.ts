@@ -1,5 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useRef } from 'react';
 
+import { getLayoutScale } from '../../utils/layout-scale';
+
 import { DEFAULT_MIN_WIDTH } from './use-table-columns';
 
 import type { RefObject } from 'react';
@@ -129,6 +131,10 @@ function measureColumnContents(
   }
 
   const widths: Record<string, number> = {};
+  // Rects are in screen pixels, and a popover that scales in as it opens
+  // scales the table with it. Nothing measures again when the scale ends, so
+  // the widths go into layout pixels.
+  const scale = getLayoutScale(table, 'horizontal');
 
   for (const { columnKey, parts, frame, limit } of measures) {
     let start = Number.POSITIVE_INFINITY;
@@ -142,7 +148,7 @@ function measureColumnContents(
       end = Math.max(end, rect.right);
     }
 
-    const content = end > start ? end - start : 0;
+    const content = end > start ? (end - start) / scale : 0;
     const width = Math.ceil(Math.min(content + frame, limit));
 
     widths[columnKey] = Math.max(widths[columnKey] ?? 0, width);
