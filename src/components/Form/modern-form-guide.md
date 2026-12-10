@@ -244,6 +244,14 @@ Bind nested leaves directly with `name={['rows', index, 'email']}`. The optional
 
 Use `<Form.Submit>` for normal submission, including Enter in the form. It handles loading and stays enabled after validation errors so users can request feedback again. `disableOnInvalid` opts into disabling it on invalid state. Use `form.submit()` for a workflow controlled from an event handler; inspect its result (`submitted`, `invalid`, `failed`, `ignored`, or `stale`) before continuing. Choose the payload independently for each call: imperative `submit()` defaults to active values even if the root has `submitValues="all"`.
 
+Every submit validates: the modern form ignores `formNoValidate` on a submit button. For a "Save draft" button that saves without validation, use a `Button` that doesn't submit, and save the values in its `onPress`:
+
+```tsx
+<Button onPress={() => saveDraft(form.getValues())}>Save draft</Button>
+```
+
+A UI Kit `Button`'s `type` is its look, and `htmlType` its native type, which is `button` unless set, so this button doesn't submit the form. `getValues()` includes retained values of unmounted inputs; use `getActiveValues()` for only the mounted ones.
+
 To place actions or errors outside the root, pass the controller:
 
 ```tsx
@@ -254,7 +262,7 @@ To place actions or errors outside the root, pass the controller:
 
 An explicit-controller Submit targets that controller's owning form even inside another DOM form. Return or await the request in `onSubmit(values, { signal, include })`; concurrent submissions are ignored. Throwing or rejecting sets `submitError`, which `Form.SubmitError` displays with a safe generic fallback. Supply `renderError` to format application errors. Ordinary edits keep that error; another submit or reset clears it.
 
-Use `setFieldErrors('email', ['Email is already registered'])` for a server error attached to an input and `clearFieldErrors('email')` to clear it. `setSubmitError` / `clearSubmitError` manage a form-level failure. `onSubmitFailed` receives `{ status: 'invalid', errors }` for field validation or `{ status: 'failed', error }` for a rejected submit callback; field validation does not set `submitError`.
+Use `setFieldErrors('email', ['Email is already registered'])` for a server error attached to an input and `clearFieldErrors('email')` to clear it. The errors show even when the input mounts later, such as in a collapsed section or a later step, and they survive an unmount as its draft value does, until an edit or a validation of the field replaces them, or `clearFieldErrors` or a reset drops them. `setSubmitError` / `clearSubmitError` manage a form-level failure. `onSubmitFailed` receives `{ status: 'invalid', errors }` for field validation or `{ status: 'failed', error }` for a rejected submit callback; field validation does not set `submitError`.
 
 `Form.Reset` is enabled when `state.canReset` is true: edits, touched/validation state, or a submit error can be cleared, and no submission is running. Use that selector for a custom reset UI. Direct `form.reset()` can also cancel an active submission; unmounting the owning root cancels it too. Action buttons preserve `onPress`; use `onClick` and `event.preventDefault()` to cancel their action. Root `onReset` can cancel before reset runs; `onResetCapture` is reserved for internal reset handling.
 

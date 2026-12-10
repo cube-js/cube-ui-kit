@@ -789,3 +789,105 @@ describe('useContextMenu across targets on a touch screen', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 });
+
+describe('useContextMenu with closeOnTargetPress on a touch screen', () => {
+  useTouchEmulation();
+
+  /**
+   * A list that is one target. `Toggle` opens or closes the menu, and shows
+   * whether it is open.
+   */
+  function List({ onPress }: { onPress: (id: string) => void }) {
+    const { targetRef, rendered, isOpen, open, close } =
+      useContextMenu<HTMLDivElement>(ContextMenu, undefined, undefined, {
+        closeOnTargetPress: true,
+      });
+
+    return (
+      <div
+        ref={targetRef}
+        style={{
+          position: 'fixed',
+          left: 20,
+          top: 20,
+          width: 300,
+          display: 'grid',
+          gap: 240,
+        }}
+      >
+        <ItemButton qa="Row1" onPress={() => onPress('1')}>
+          Row 1
+        </ItemButton>
+        <ItemButton qa="Row2" onPress={() => onPress('2')}>
+          Row 2
+        </ItemButton>
+        <ItemButton
+          qa="Toggle"
+          aria-expanded={isOpen}
+          onPress={() => (isOpen ? close() : open())}
+        >
+          Toggle
+        </ItemButton>
+        {rendered}
+      </div>
+    );
+  }
+
+  async function longPress(qa: string) {
+    const point = centerOf(screen.getByTestId(qa));
+
+    await touchHold(point, 700);
+    await screen.findByRole('menu', {}, { timeout: 2000 });
+
+    return point;
+  }
+
+  /** Whether the menu is open once a close a press scheduled has landed. */
+  async function expectOpen(isOpen: boolean) {
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
+    expect(screen.getByTestId('Toggle')).toHaveAttribute(
+      'aria-expanded',
+      String(isOpen),
+    );
+  }
+
+  it('closes the open menu on a tap on another row, and taps that row', async () => {
+    const onPress = vi.fn();
+
+    renderWithRoot(<List onPress={onPress} />);
+    await longPress('Row1');
+
+    await touchHold(pointIn(screen.getByTestId('Row2')), 100);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onPress).toHaveBeenCalledWith('2');
+  });
+
+  it('moves the menu on a long press on another row, and keeps it open', async () => {
+    const onPress = vi.fn();
+
+    renderWithRoot(<List onPress={onPress} />);
+    await longPress('Row1');
+    const point = await longPress('Row2');
+
+    await expectMenuClearOfFinger(point);
+    await expectOpen(true);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('lets a control that toggles the menu close it on a tap', async () => {
+    renderWithRoot(<List onPress={() => {}} />);
+    await longPress('Row1');
+
+    await touchHold(pointIn(screen.getByTestId('Toggle')), 100);
+
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+    await expectOpen(false);
+  });
+});

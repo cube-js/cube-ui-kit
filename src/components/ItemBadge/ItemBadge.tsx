@@ -138,8 +138,22 @@ export const ItemBadge = forwardRef<HTMLDivElement, CubeItemBadgeProps>(
       icon
     );
 
-    // Build modifiers
+    // Determine if we should show tooltip (icon-only badges)
+    const showTooltip = !children && tooltip;
+
+    // Extract tooltip content and props
+    const tooltipContent =
+      typeof tooltip === 'string'
+        ? tooltip
+        : typeof tooltip === 'object' && tooltip.title
+          ? tooltip.title
+          : undefined;
+
+    // Build modifiers. A badge with no tooltip takes no pointer in an actions
+    // run, so a press on it reaches the row (see `ItemActionsWrapper`); one
+    // with a tooltip keeps the pointer, which its tooltip needs for hover.
     const finalMods = {
+      'pointer-transparent': !(showTooltip && tooltipContent),
       checkmark: hasCheckmark,
       selected: isSelected,
       loading: isLoading,
@@ -158,17 +172,6 @@ export const ItemBadge = forwardRef<HTMLDivElement, CubeItemBadgeProps>(
         : typeof tooltip === 'object' && typeof tooltip.title === 'string'
           ? tooltip.title
           : undefined);
-
-    // Determine if we should show tooltip (icon-only badges)
-    const showTooltip = !children && tooltip;
-
-    // Extract tooltip content and props
-    const tooltipContent =
-      typeof tooltip === 'string'
-        ? tooltip
-        : typeof tooltip === 'object' && tooltip.title
-          ? tooltip.title
-          : undefined;
 
     const { title: _title, ...tooltipProps } =
       typeof tooltip === 'object' ? tooltip : {};

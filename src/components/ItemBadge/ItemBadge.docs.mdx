@@ -27,6 +27,8 @@ A non-interactive badge indicator for list items. Similar to `ItemAction` but wi
 
 A badge is never focusable. An icon-only badge with a name — `aria-label`, or a plain-text `tooltip` — is exposed as `role="img"` with that name. When the name is not the tooltip text, the tooltip text also becomes the badge's description (`aria-description`), so screen reader users get it without hovering. Rich tooltip content has no plain text, so it is available on hover only. Pass `role` to use another role.
 
+In an `ItemButton`'s `actions`, a badge without a tooltip lets presses through: a click on it presses the row. A badge with a tooltip keeps the pointer, so its tooltip opens on hover, and a press on it doesn't press the row.
+
 ### Base Properties
 
 Supports [Base properties](/docs/getting-started-base-properties--docs).
