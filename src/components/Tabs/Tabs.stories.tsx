@@ -424,9 +424,21 @@ export const ChipType: Story = {
         {...args}
         type="chip"
         defaultActiveKey="model"
-        suffix={<Tabs.Action icon={<PlusIcon />} aria-label="Add tab" />}
-        onDelete={(key) =>
-          setTabs((prev) => prev.filter((tab) => tab.key !== key))
+        suffix={
+          <Tabs.Action
+            icon={<PlusIcon />}
+            aria-label="Add tab"
+            onPress={() =>
+              setTabs((prev) => [
+                ...prev,
+                {
+                  key: `new-${prev.length}`,
+                  title: `new-${prev.length}.yml`,
+                  icon: <DatabaseIcon />,
+                },
+              ])
+            }
+          />
         }
       >
         {tabs.map((tab) => (

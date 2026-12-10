@@ -267,10 +267,11 @@ export const TabsElement = tasty({
           '': 'auto',
           'placement=left | placement=right': 'max-content',
         },
-        // For vertical default/narrow we apply `$tablist-padding` on ALL sides
-        // (instead of only the parallel axis) so the breathing room around the
-        // tabs and the selection indicator can be tuned via the `tabListPadding`
-        // prop — the same prop that controls horizontal start/end padding.
+        // For vertical default/chip/narrow we apply `$tablist-padding` on ALL
+        // sides (instead of only the parallel axis) so the breathing room around
+        // the tabs (and their selection indicator, where the type draws one) can
+        // be tuned via the `tabListPadding` prop — the same prop that controls
+        // horizontal start/end padding.
         padding: {
           '': '0 $tablist-padding',
           'placement=left | placement=right': '$tablist-padding 0',
@@ -278,8 +279,8 @@ export const TabsElement = tasty({
             '$tablist-padding',
         },
 
-        // Default `$tablist-padding` per type. Vertical default/narrow gets the
-        // smaller `.5x` default since it applies to all four sides; the
+        // Default `$tablist-padding` per type. Vertical default/chip/narrow gets
+        // the smaller `.5x` default since it applies to all four sides; the
         // `tabListPadding` prop overrides this via inline CSS variable.
         '$tablist-padding': {
           '': '0',
@@ -458,7 +459,7 @@ export const TAB_ELEMENT_STYLES = mergeStyles(
 // A chip tab declares no colors: it is an `Item` of type `item`
 // (`TabButton.tsx`), so that theme's fill and label mark it hovered, pressed
 // and selected, as they mark a menu row. No accent underline, no accent label.
-export const CHIP_TAB_ELEMENT_STYLES = mergeStyles(TAB_BASE_STYLES, {
+const CHIP_TAB_ELEMENT_STYLES = mergeStyles(TAB_BASE_STYLES, {
   // Spring-load hint, added on top of the `item` theme's fill.
   // oxlint-disable-next-line tasty/require-default-state -- extends the theme's fill map
   fill: { 'drop-pending': '#primary-accent-surface.10' },
@@ -484,12 +485,13 @@ export const TabContainer = tasty({
     display: 'grid',
     margin: {
       '': 0,
-      // Horizontal strip: .5x top/bottom creates space between the tab and the
-      // bottom-edge indicator (which sits at `bottom: 0` of TabList).
+      // Horizontal strip: .5x top/bottom is the space outside the tabs. For
+      // `default` it is also the gap to the bottom-edge indicator (which sits
+      // at `bottom: 0` of TabList); `chip` draws no indicator but keeps it.
       'type=default | type=chip': '.5x 0',
-      // Vertical strip: the breathing room around the tabs and the gap from
-      // the side indicator is provided by the TabList's own `.5x` padding —
-      // don't add per-tab horizontal margin on top of it.
+      // Vertical strip: the breathing room around the tabs (and the gap from
+      // the side indicator, for `default`) is provided by the TabList's own
+      // `.5x` padding — don't add per-tab horizontal margin on top of it.
       '(type=default | type=chip) & (placement=left | placement=right)': 0,
     },
     border: {
