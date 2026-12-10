@@ -709,6 +709,17 @@ export const TableElement = tasty({
       placeContent: 'center',
       placeItems: 'center',
       height: '100%',
+      // `autoHideRowActions`: hidden until its row is hovered or holds focus,
+      // read from the row's `$row-actions-shown`, since a state key here would
+      // ask about the table. An open menu presses its trigger, so it stays
+      // while focus is in the menu. Opacity alone, so a hidden trigger keeps
+      // its place, its tab stop and its accessible name.
+      opacity: {
+        '': 1,
+        'auto-hide-row-actions': '$row-actions-shown',
+        'auto-hide-row-actions & (@own(:has([data-pressed])) | @media(hover: none))': 1,
+      },
+      transition: 'opacity',
     },
 
     /**
@@ -918,6 +929,12 @@ export const TableElement = tasty({
       '$link-decoration': {
         '': 'none',
         '@own(:hover)': 'underline',
+      },
+      // Read by `RowActions` under `auto-hide-row-actions`: 1 while the pointer
+      // is over the row or focus is in it, the row itself included.
+      '$row-actions-shown': {
+        '': 0,
+        '@own(:hover) | @own(:focus-within)': 1,
       },
     },
     /**

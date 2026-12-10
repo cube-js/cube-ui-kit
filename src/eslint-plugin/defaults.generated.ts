@@ -484,6 +484,7 @@ export const DEFAULTS: DefaultsRegistry = {
     ItemTable: {
       props: {
         autoHidePagination: { kind: 'default', value: true },
+        autoHideRowActions: { kind: 'default', value: false },
         bulkBarPlacement: { kind: 'default', value: 'floating' },
         columnContextMenu: { kind: 'default', value: true },
         defaultPage: { kind: 'default', value: 1 },

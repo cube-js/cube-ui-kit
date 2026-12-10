@@ -270,6 +270,14 @@ export interface CubeItemTableProps<T = any>
   rowContextMenu?: boolean | 'context-only';
   onRowMenuAction?: (action: string, row: T, key: Key) => void;
   rowMenuTriggerProps?: Partial<CubeItemActionProps>;
+  /**
+   * Hides each row's `⋮` trigger until the row is hovered or holds focus, or
+   * the menu it opened is open. A device without hover always shows it. A
+   * hidden trigger keeps its place, its tab stop and its accessible name. Inert
+   * unless `rowContextMenu` is `true`, the only mode with a trigger.
+   * @default false
+   */
+  autoHideRowActions?: boolean;
 
   /* ── per-row ──────────────────────────────────────────────────────── */
   /**

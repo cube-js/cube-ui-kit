@@ -88,6 +88,27 @@ describe('ItemTable on a touch screen', () => {
     expect(onRowAction).not.toHaveBeenCalled();
   });
 
+  it('shows auto-hidden row triggers at rest, as nothing can hover', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        paginationMode="off"
+        rowMenu={<Menu.Item key="open">Open</Menu.Item>}
+        rowContextMenu
+        autoHideRowActions
+      />,
+    );
+
+    expect(matchMedia('(hover: none)').matches).toBe(true);
+
+    for (const key of ['r0', 'r1']) {
+      const actions = row(key).querySelector('[data-element="RowActions"]')!;
+
+      expect(getComputedStyle(actions).opacity).toBe('1');
+    }
+  });
+
   it('opens a column’s menu above the finger on a long press on its header, without sorting', async () => {
     renderWithRoot(
       <div style={ROOM_ABOVE}>
