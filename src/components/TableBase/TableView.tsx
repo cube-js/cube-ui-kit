@@ -281,8 +281,9 @@ function revealFocusedRow(
  * can leave the target under one. This clears it of them, as the table's own
  * moves clear their rows and cells. A pointer press leaves it where it is, a
  * pinned or full-width cell never sits under a pin, and a body cell that takes
- * focus itself is cell navigation's to reveal. Focus that bubbles in through a
- * portal, or from a table nested in a cell, is another scroller's.
+ * focus itself is cell navigation's to reveal. Only cells in this scroller
+ * count: focus that bubbles in through a portal isn't in this table, and a
+ * table nested in a cell clears only its own pins.
  */
 function revealFocusedControl(
   target: EventTarget,
