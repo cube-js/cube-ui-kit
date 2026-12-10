@@ -32,6 +32,14 @@ describe('kindOf', () => {
     ['src/components/Form/form-types.test-d.tsx', 'type-fixture'],
     ['src/components/Dialog/Dialog.browser.test.tsx', 'browser-spec'],
     ['src/components/Dialog/DialogTrigger.test.tsx', 'spec'],
+    ['src/components/Form/modern/dialog.test.tsx', 'form-spec'],
+    [
+      'src/components/Form/modern/__snapshots__/root.test.tsx.snap',
+      'form-spec',
+    ],
+    ['src/components/Form/modern/store.test.ts', 'spec'],
+    ['src/components/Form/modern/dialog.browser.test.tsx', 'browser-spec'],
+    ['src/components/Form/modern/react.test-d.tsx', 'type-fixture'],
     ['src/tokens/tasty-config.test.ts', 'spec'],
     ['src/components/Foo/__snapshots__/Foo.test.tsx.snap', 'spec'],
     ['src/__snapshots__/public-api.md', 'spec'],
@@ -68,15 +76,41 @@ describe('plan by the PR’s files', () => {
   });
 
   it('runs only the jsdom suites for a spec', () => {
-    expect(
-      runs(['src/components/Dialog/DialogTrigger.test.tsx']),
-    ).toEqual(['tests', 'compiled-tests', 'form-react']);
+    expect(runs(['src/components/Dialog/DialogTrigger.test.tsx'])).toEqual([
+      'tests',
+      'compiled-tests',
+    ]);
+  });
+
+  it('adds the Form & package checks for a modern Form spec', () => {
+    expect(runs(['src/components/Form/modern/dialog.test.tsx'])).toEqual([
+      'tests',
+      'compiled-tests',
+      'form-react',
+    ]);
+  });
+
+  it('runs the size check and the jsdom suites for the size baseline', () => {
+    expect(runs(['scripts/bundle-deps-baseline.json'])).toEqual([
+      'tests',
+      'compiled-tests',
+      'size',
+    ]);
+  });
+
+  it('runs the Form & package checks for the harness the package ships', () => {
+    expect(runs(['harness/plugin.json'])).toEqual([
+      'tests',
+      'compiled-tests',
+      'form-react',
+      'canary',
+    ]);
   });
 
   it('runs only the browser suite for a browser spec', () => {
-    expect(
-      runs(['src/components/Board/Board.browser.test.tsx']),
-    ).toEqual(['browser-tests']);
+    expect(runs(['src/components/Board/Board.browser.test.tsx'])).toEqual([
+      'browser-tests',
+    ]);
   });
 
   it('runs Storybook checks and the canary for a story', () => {
@@ -179,14 +213,18 @@ describe('plan by pass markers', () => {
     expect(decisions.tests.marker).toBe(passed('tests', changed, files));
   });
 
-  it('runs source tests again when the selected paths change on an identical tree', () => {
-    const markers = new Set([
-      passed('tests', tree, [source]),
-      passed('compiled-tests', tree),
-    ]);
+  it('runs a job again when the changed paths it reads change on an identical tree', () => {
+    const markers = new Set(
+      ['tests', 'compiled-tests', 'form-react'].map((job) =>
+        passed(job, tree, [source]),
+      ),
+    );
     const decisions = plan({ jobs, files: [source, spec], tree, markers });
+    // The spec selects more of the jsdom suites, which ran only for `source`.
     expect(decisions.tests.run).toBe(true);
-    expect(decisions['compiled-tests'].run).toBe(false);
+    expect(decisions['compiled-tests'].run).toBe(true);
+    // The Form & package checks don't read that spec.
+    expect(decisions['form-react'].reason).toBe('passed');
   });
 
   it('never skips Chromatic, the size check or the canary by marker', () => {

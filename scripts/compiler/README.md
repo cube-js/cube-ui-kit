@@ -13,7 +13,7 @@ The release transform and compiled source tests share `transform.mjs`. `baseline
 ## Verification
 
 - `pnpm test`: uncompiled source behavior.
-- `pnpm test:compiled`: the full component suite through the release transform.
+- `pnpm test:compiled`: the full component suite through the release transform. PR CI runs the specs a change reaches the same way: `pnpm test:changed -- --config vitest.compiled.config.ts`.
 - `pnpm test:form-compiled`: modern form consumers and adapters compiled together, including hydration and lifecycle contracts.
 - `pnpm build && pnpm pack:test && pnpm test:package`: consumers importing the extracted npm tarball, with and without compilation. CI runs React 19.3. The fixtures are also typechecked against the emitted declarations.
 - `pnpm build:uncompiled && UIKIT_TEST_UNCOMPILED=1 pnpm test:package`: the same consumer behavior against a separate uncompiled build in `dist-uncompiled`, leaving the release `dist` intact.
@@ -25,4 +25,4 @@ When fixing a failure, first reproduce it with compilation enabled and compare u
 
 Follow the canonical [React Compiler and callback rules](../../docs/rules/react-compiler.md) for plain handlers, local Effect Events, retained callbacks, manual dependencies and lifetime ownership. `pnpm diagnostics:hooks --check` runs official recommended Hooks rules across runtime source against `scripts/hooks-baseline.json`. Existing debt is recorded per file/rule; new findings fail. Effect Event adopters additionally pass strict `rules-of-hooks` and `exhaustive-deps` with inline directives disabled. Use the direct, unaliased named React import, which the pinned plugin can track. `pnpm diagnostics:form --check` is a Form/input view of that same baseline; update only via `diagnostics:hooks --update`, after reviewing actual improvements.
 
-`pnpm check:react-package` validates peer metadata, optimized native imports, absence of the compatibility runtime, internal source imports, and React-free tooling entry points. Canary and release publishing run it after build; packed/uncompiled consumer tests reuse these assertions. The required `Tests & lint` CI aggregate depends on source, Form/package, full compiled and browser checks. Browser compiler off/on coverage remains; there is one supported React runtime.
+`pnpm check:react-package` validates peer metadata, optimized native imports, absence of the compatibility runtime, internal source imports, and React-free tooling entry points. Canary and release publishing run it after build; packed/uncompiled consumer tests reuse these assertions. The required `Tests & lint` CI aggregate depends on source, Form/package, compiled and browser checks. Browser compiler off/on coverage remains; there is one supported React runtime.
