@@ -61,7 +61,7 @@ function renderNavTabs(path: string, { withRouter = true } = {}) {
 describe('NavTabs', () => {
   it.each(['top', 'bottom', 'left', 'right'] as const)(
     'looks like chip Tabs with placement="%s"',
-    (placement) => {
+    async (placement) => {
       render(
         <Root>
           <Tabs
@@ -110,7 +110,12 @@ describe('NavTabs', () => {
         expect(linkStyle.textDecorationLine).toBe('none');
       }
 
-      // No indicator: the list holds the items alone.
+      // No indicator: the list holds the items alone. An indicator would
+      // arrive after its first measurement, so wait two frames for it.
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+
       const list = nav.querySelector('ul')!;
 
       expect(list.children).toHaveLength(2);

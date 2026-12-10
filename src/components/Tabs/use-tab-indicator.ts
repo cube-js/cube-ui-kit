@@ -3,6 +3,8 @@ import { useEffectEvent, useState } from 'react';
 import { useLayoutEffect } from '../../hooks/use-layout-effect';
 import { getLayoutScale } from '../../utils/layout-scale';
 
+import { findTabItem } from './scroll-tab-into-strip';
+
 import type { Key } from '@react-types/shared';
 
 // =============================================================================
@@ -20,19 +22,6 @@ export interface IndicatorStyle {
 }
 
 export type IndicatorOrientation = 'horizontal' | 'vertical';
-
-/**
- * The item in `container` whose `data-key` is `key`: React Aria puts it on a
- * tab, `NavTabs` on a link. Compared rather than put in a selector, because
- * `CSS.escape` is missing in jsdom, which consumers' tests still run.
- */
-export function findTabItem(container: HTMLElement, key: Key) {
-  for (const element of container.querySelectorAll<HTMLElement>('[data-key]')) {
-    if (element.dataset.key === String(key)) return element;
-  }
-
-  return null;
-}
 
 // =============================================================================
 // Hook
@@ -67,7 +56,6 @@ export function useTabIndicator(
   if (!enabled && style) setStyle(null);
 
   const measure = useEffectEvent((container: HTMLElement) => {
-    // Found by key, with the helper `NavTabs` also finds its current link with.
     const selectedTab =
       selectedKey == null ? null : findTabItem(container, selectedKey);
 

@@ -91,15 +91,15 @@ For individual items:
 
 ### Theming
 
-NavTabs reads the same tokens as a `chip` [Tabs](/docs/navigation-tabs--docs) strip, so a theme carries over when you move panel-less chip `Tabs` to `NavTabs`: `#surface-text-soft` for an item's label, `#surface-text` for the current item's label and, at a low opacity, for the hover and current fills, `#primary-accent-text` for the focus ring, and `$font-sans` for the font. Re-declare them through `tabListStyles`, `styles` or `tokens`.
+NavTabs reads the same tokens as a `chip` [Tabs](/docs/navigation-tabs--docs) strip, so a theme carries over when you move panel-less chip `Tabs` to `NavTabs`: `#surface-text-soft` for an item's label, `#surface-text` for the current item's label and, at a low opacity, for the hover and current fills, `#primary-accent-text` for the focus ring, and `$font-sans` for the font. Re-declare them through `tabListStyles`, `styles` or `tokens`. Keep `#surface-text` clearly stronger than `#surface-text-soft`: that step and the faint fill are what mark the current item.
 
 ```jsx
 <NavTabs
   label="Reports"
   activeKey={section}
   tabListStyles={{
-    '#surface-text-soft': '#success-accent-text-soft',
-    '#surface-text': '#success-accent-text',
+    '#surface-text-soft': '#success-surface-text-soft',
+    '#surface-text': '#success-surface-text',
   }}
 >
   …

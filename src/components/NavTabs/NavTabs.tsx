@@ -6,7 +6,6 @@ import {
   ReactNode,
   Ref,
   useRef,
-  useState,
 } from 'react';
 import { useFocusVisible } from 'react-aria';
 
@@ -18,6 +17,7 @@ import { extractStyles } from '../../utils/styles';
 import { ItemButton } from '../ItemButton/ItemButton';
 import { useTinyScrollbar } from '../Layout/use-tiny-scrollbar';
 import {
+  findTabItem,
   followTabInStrip,
   scrollTabIntoStrip,
 } from '../Tabs/scroll-tab-into-strip';
@@ -26,7 +26,6 @@ import {
   TabContainer,
   TabsElement,
 } from '../Tabs/styled';
-import { findTabItem } from '../Tabs/use-tab-indicator';
 
 import type { OuterStyleProps, Styles } from '@tenphi/tasty';
 import type { To } from '../../providers/navigation.types';
@@ -179,13 +178,10 @@ function NavTabsRoot(props: CubeNavTabsProps) {
       'every `NavTabs.Item` needs a React `key`, which `activeKey` names. An item without one is not rendered.',
     ],
   });
-  const orientation =
-    placement === 'left' || placement === 'right' ? 'vertical' : 'horizontal';
+  const isVertical = placement === 'left' || placement === 'right';
 
   const scrollRef = useRef<HTMLDivElement>(null);
-  // An element rather than a ref, so a list that is replaced by a new one is
-  // searched in its place.
-  const [listElement, setListElement] = useState<HTMLUListElement | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
   // Changes when items come, go or move: the scroll below finds the current
   // item again.
@@ -201,7 +197,6 @@ function NavTabsRoot(props: CubeNavTabsProps) {
     isAtStartY,
     isAtEndY,
   } = useTinyScrollbar(scrollRef, true);
-  const isVertical = orientation === 'vertical';
   const hasOverflow = isVertical ? hasOverflowY : hasOverflowX;
 
   // Show the current item in a strip that overflows, and keep it there while it
@@ -209,10 +204,9 @@ function NavTabsRoot(props: CubeNavTabsProps) {
   // strip shown after mount still ends up in view. Only the strip scrolls,
   // never the page.
   useLayoutEffect(() => {
+    const list = listRef.current;
     const item =
-      listElement && activeKey != null
-        ? findTabItem(listElement, activeKey)
-        : null;
+      list && activeKey != null ? findTabItem(list, activeKey) : null;
 
     if (!item) return;
 
@@ -221,7 +215,7 @@ function NavTabsRoot(props: CubeNavTabsProps) {
     keep();
 
     return followTabInStrip(item, keep);
-  }, [listElement, activeKey, placement, orderToken]);
+  }, [activeKey, placement, orderToken]);
 
   const styles = useMergeStyles(extractStyles(props, OUTER_STYLES), {
     Bar: barStyles,
@@ -251,7 +245,7 @@ function NavTabsRoot(props: CubeNavTabsProps) {
         <div data-element="ScrollWrapper">
           <div ref={scrollRef} data-element="Scroll">
             <NavTabsList
-              ref={setListElement}
+              ref={listRef}
               data-element="TabList"
               tokens={
                 tabListPadding
