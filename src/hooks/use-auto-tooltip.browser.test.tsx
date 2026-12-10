@@ -2,7 +2,8 @@ import { ReactNode, StrictMode, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '../components/Button/Button';
-import { act, renderWithRoot, screen, waitFor } from '../test';
+import { act, renderWithRoot, screen, userEvent, waitFor } from '../test';
+import { readWithScreenReader } from '../test/screen-reader';
 
 import { AutoTooltipValue, useAutoTooltip } from './use-auto-tooltip';
 
@@ -706,5 +707,50 @@ describe('useAutoTooltip overflow measurement', () => {
         expect(label()).toHaveAttribute('data-overflowed', 'false');
       });
     });
+  });
+});
+
+/**
+ * The automatic tooltip shows the cut-off label, which is already the
+ * trigger's name in full: only CSS cuts it off. It used to describe the
+ * trigger too, so a screen reader read the label twice while it was open.
+ */
+describe('useAutoTooltip and screen readers', () => {
+  it('does not describe its trigger with the label it repeats', async () => {
+    renderWithRoot(
+      <div style={{ width: '80px' }}>
+        <Button tooltip>{LONG_LABEL}</Button>
+      </div>,
+    );
+
+    await userEvent.tab();
+    await screen.findByRole('tooltip');
+
+    const button = screen.getByRole('button');
+
+    expect(button).not.toHaveAttribute('aria-describedby');
+    // Once, as the name: a description would add the label again.
+    expect(await readWithScreenReader(button)).toContain(
+      `button, ${LONG_LABEL}`,
+    );
+  });
+
+  it('still describes its trigger with a title the caller set', async () => {
+    renderWithRoot(
+      <div style={{ width: '80px' }}>
+        <Button tooltip={{ title: 'Saves the draft', auto: true }}>
+          {LONG_LABEL}
+        </Button>
+      </div>,
+    );
+
+    await userEvent.tab();
+
+    const tooltip = await screen.findByRole('tooltip');
+
+    expect(screen.getByRole('button')).toHaveAttribute(
+      'aria-describedby',
+      tooltip.id,
+    );
   });
 });
