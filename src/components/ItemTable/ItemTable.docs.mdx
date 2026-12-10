@@ -271,11 +271,12 @@ These properties allow direct style application without using the `styles` prop:
 
 ### Modifiers
 
-| Modifier        | Type                | Description      |
-| --------------- | ------------------- | ---------------- |
-| `size`          | `SizeName`          | Row height scale |
-| `shape`         | `'plain' \| 'card'` | Frame treatment  |
-| `sticky-header` | `boolean`           | Header is pinned |
+| Modifier | Type | Description |
+| --- | --- | --- |
+| `size` | `SizeName` | Row height scale |
+| `shape` | `'plain' \| 'card'` | Frame treatment |
+| `sticky-header` | `boolean` | Header is pinned |
+| `auto-hide-row-actions` | `boolean` | Row `⋮` triggers hide until hover or focus |
 
 Row-level modifiers, set on each `<tr>`: `odd`, `selected`, `focused`, `dimmed`, `disabled`, `drop-target`, `placeholder`. Cell-level: `pin`, `pin-edge`, `align`, `wrap`, `state`.
 
@@ -718,7 +719,7 @@ From a focused flat row, Tab reaches its visible `⋮` trigger; Shift+F10 or the
 
 #### Showing the `⋮` Only on Hover
 
-`autoHideRowActions` keeps a row's `⋮` out of sight until the row is hovered or holds focus, the row itself or any control in it, and while the menu it opened is open. A menu opened by right-click, Shift+F10 or the Menu key opens beside the row instead, so it leaves the `⋮` as it is. A device without hover, such as a touch screen, always shows it. A hidden trigger keeps its place, so nothing moves when it appears, and it keeps its tab stop and its accessible name: Tab from a focused row still reaches it, and a screen reader still announces it.
+`autoHideRowActions` shows a row's `⋮` only while the row is hovered or holds focus (the row itself or any control in it), or while the menu it opened is open. A menu opened by right-click, Shift+F10 or the Menu key doesn't press the `⋮`, so the `⋮` keeps following the row's hover and focus. A device without hover, such as a touch screen, always shows it. A hidden trigger keeps its place, so nothing moves when it appears, and it keeps its tab stop and its accessible name: Tab from a focused row still reaches it, and a screen reader still announces it.
 
 ```jsx
 <ItemTable

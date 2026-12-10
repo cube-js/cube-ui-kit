@@ -1124,12 +1124,10 @@ export const RowInteraction: Story = {
 };
 
 /**
- * `autoHideRowActions` hides each row's `⋮` until the row is hovered or holds
- * focus, or the menu it opened is open. A touch screen always shows it. The
- * snapshot moves focus to the second row from the keyboard, so only its
- * trigger shows. It doesn't hover one: a play function's synthetic pointer
- * events never set CSS `:hover`, so the browser spec covers hover with a real
- * pointer.
+ * `autoHideRowActions`: the snapshot moves focus to the second row from the
+ * keyboard, so only its `⋮` shows. It doesn't hover one: a play function's
+ * synthetic pointer events never set CSS `:hover`, so the browser spec covers
+ * hover with a real pointer.
  */
 export const AutoHideRowActions: Story = {
   args: {
