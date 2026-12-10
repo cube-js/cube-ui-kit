@@ -218,7 +218,10 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
 
     const check = () => {
       const trigger = domTriggerRef.current;
-      const width = popover.getBoundingClientRect().width;
+      // The layout width, as React Aria sizes the overlay: the rect is scaled
+      // down while the submenu scales in, and read then it fit a submenu up
+      // to a tenth too wide for the room.
+      const width = popover.offsetWidth;
 
       if (!trigger || !width) return;
 
