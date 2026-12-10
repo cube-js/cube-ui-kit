@@ -36,6 +36,14 @@ function rect(element: Element) {
   return element.getBoundingClientRect();
 }
 
+/**
+ * The width a popover holds, from layout: it scales in from .9 as it opens,
+ * and its rect with it.
+ */
+function layoutWidth(element: HTMLElement) {
+  return element.offsetWidth;
+}
+
 /** Whether an element's text is cut: its content is wider than its box. */
 function isCut(element: Element) {
   return element.scrollWidth > element.clientWidth;
@@ -116,6 +124,10 @@ describe.each([
       ).toBe(false);
       expect(isCut(labelOf('America/Argentina/Rio_Gallegos_0'))).toBe(false);
     });
+    // Past the opening: until then the rect sits inside the popover's box.
+    await waitFor(() =>
+      expect(rect(popover).width).toBeCloseTo(layoutWidth(popover), 0),
+    );
     expect(rect(popover).left).toBeGreaterThanOrEqual(0);
     expect(rect(popover).right).toBeLessThanOrEqual(window.innerWidth);
   });
@@ -135,22 +147,22 @@ describe('picker popover width', () => {
     });
 
     await waitFor(() => expect(isCut(labelOf(LONG))).toBe(false));
-    const openWidth = rect(popover).width;
+    const openWidth = layoutWidth(popover);
     const list = screen.getByRole('listbox');
     const scrollElement = list.parentElement!;
 
     scrollElement.scrollTop = scrollElement.scrollHeight;
     await waitFor(() => expect(screen.getByText('Item 99')).toBeVisible());
-    expect(rect(popover).width).toBe(openWidth);
+    expect(layoutWidth(popover)).toBe(openWidth);
 
     scrollElement.scrollTop = 0;
     await waitFor(() => expect(screen.getByText('Item 0')).toBeVisible());
-    expect(rect(popover).width).toBe(openWidth);
+    expect(layoutWidth(popover)).toBe(openWidth);
 
     // Only short options match.
     await userEvent.keyboard('Item 1');
     await waitFor(() => expect(screen.queryByText(LONG)).toBeNull());
-    expect(rect(popover).width).toBe(openWidth);
+    expect(layoutWidth(popover)).toBe(openWidth);
   });
 
   it('holds the width of a reorderable list when a search starts', async () => {
@@ -163,13 +175,13 @@ describe('picker popover width', () => {
     });
 
     await waitFor(() => expect(isCut(labelOf(LONG))).toBe(false));
-    const openWidth = rect(popover).width;
+    const openWidth = layoutWidth(popover);
 
     // Searching, the list is no longer reorderable, and only short options
     // match.
     await userEvent.keyboard('Item 1');
     await waitFor(() => expect(screen.queryByText(LONG)).toBeNull());
-    expect(rect(popover).width).toBe(openWidth);
+    expect(layoutWidth(popover)).toBe(openWidth);
   });
 
   it('holds the width of a list with sections while filtering', async () => {
@@ -185,11 +197,11 @@ describe('picker popover width', () => {
     });
 
     await waitFor(() => expect(isCut(labelOf(LONG))).toBe(false));
-    const openWidth = rect(popover).width;
+    const openWidth = layoutWidth(popover);
 
     await userEvent.keyboard('Item 1');
     await waitFor(() => expect(screen.queryByText(LONG)).toBeNull());
-    expect(rect(popover).width).toBe(openWidth);
+    expect(layoutWidth(popover)).toBe(openWidth);
   });
 
   it('counts a long row far below the fold in tree mode, and holds the width while searching', async () => {
@@ -198,17 +210,17 @@ describe('picker popover width', () => {
     });
 
     await waitFor(() => expect(isCut(labelOf(LONG))).toBe(false));
-    const openWidth = rect(popover).width;
+    const openWidth = layoutWidth(popover);
 
     // Nothing matches, so the empty label replaces the tree.
     await userEvent.keyboard('zzz');
     await waitFor(() => expect(screen.queryByRole('treegrid')).toBeNull());
-    expect(rect(popover).width).toBe(openWidth);
+    expect(layoutWidth(popover)).toBe(openWidth);
 
     // Only short rows match.
     await userEvent.keyboard('{Backspace}{Backspace}{Backspace}Item 1');
     await waitFor(() => expect(screen.getByRole('treegrid')).toBeVisible());
-    expect(rect(popover).width).toBe(openWidth);
+    expect(layoutWidth(popover)).toBe(openWidth);
   });
 
   it('counts a long option far below the fold in Picker', async () => {

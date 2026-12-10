@@ -182,6 +182,117 @@ describe('useOverlayPosition', () => {
   });
 });
 
+/**
+ * A popover scales in out of `--trigger-anchor-point`: where its trigger meets
+ * it, in its own coordinates. Read back on the page, that point is on the
+ * overlay's edge facing the trigger, across from the trigger's edge or middle
+ * that the placement aligns it to.
+ */
+describe('useOverlayPosition --trigger-anchor-point', () => {
+  function Host({
+    placement,
+    spot,
+  }: {
+    placement: Placement;
+    spot: CSSProperties;
+  }) {
+    const targetRef = useRef<HTMLButtonElement>(null);
+    const overlayRef = useRef<HTMLDivElement>(null);
+    const { overlayProps } = useOverlayPosition({
+      targetRef,
+      overlayRef,
+      placement,
+      offset: 8,
+    });
+
+    return (
+      <>
+        <At spot={spot}>
+          <button ref={targetRef} style={{ width: 60, height: 30 }}>
+            Open
+          </button>
+        </At>
+        <div
+          ref={overlayRef}
+          data-qa="Overlay"
+          style={{ ...overlayProps.style, width: 200, height: 100 }}
+        />
+      </>
+    );
+  }
+
+  /** The anchor point, on the page. */
+  function anchorOnPage(overlay: HTMLElement) {
+    const [x, y] = overlay.style
+      .getPropertyValue('--trigger-anchor-point')
+      .split(' ')
+      .map((value) => parseFloat(value));
+    const rect = overlay.getBoundingClientRect();
+
+    return { x: rect.left + x, y: rect.top + y };
+  }
+
+  type Side = 'top' | 'bottom' | 'left' | 'right';
+  /** The trigger's start edge (left or top), middle, or end edge. */
+  type Align = 'start' | 'middle' | 'end';
+
+  it.each<[Placement, Side, Align, spot?: CSSProperties]>([
+    // Grows right and down.
+    ['bottom start', 'bottom', 'start'],
+    // Grows down, and to both sides equally.
+    ['bottom', 'bottom', 'middle'],
+    ['bottom end', 'bottom', 'end'],
+    ['top start', 'top', 'start'],
+    ['right top', 'right', 'start'],
+    ['left', 'left', 'middle'],
+    // Shifted right to stay on screen, it still grows out of the trigger.
+    ['bottom', 'bottom', 'middle', { top: 300, left: 8 }],
+  ])(
+    '%s opens on the %s and grows from the trigger’s %s',
+    async (placement, side, align, spot) => {
+      await page.viewport(1000, 800);
+      renderWithRoot(
+        <Host placement={placement} spot={spot ?? { top: 300, left: 470 }} />,
+      );
+
+      const overlay = screen.getByTestId('Overlay');
+
+      await waitFor(() =>
+        expect(
+          overlay.style.getPropertyValue('--trigger-anchor-point'),
+        ).not.toBe(''),
+      );
+
+      const trigger = screen
+        .getByRole('button', { name: 'Open' })
+        .getBoundingClientRect();
+      const box = overlay.getBoundingClientRect();
+      const anchor = anchorOnPage(overlay);
+      const isBeside = side === 'left' || side === 'right';
+
+      // Across the gap: on the overlay's edge that faces the trigger.
+      const facing = {
+        bottom: box.top,
+        top: box.bottom,
+        right: box.left,
+        left: box.right,
+      }[side];
+
+      expect(isBeside ? anchor.x : anchor.y).toBeCloseTo(facing, 0);
+
+      // Along that edge: the trigger's start, middle or end.
+      const [start, size] = isBeside
+        ? [trigger.top, trigger.height]
+        : [trigger.left, trigger.width];
+      const along = { start, middle: start + size / 2, end: start + size }[
+        align
+      ];
+
+      expect(isBeside ? anchor.y : anchor.x).toBeCloseTo(along, 0);
+    },
+  );
+});
+
 interface OverlayCase {
   name: string;
   viewport: [width: number, height: number];
@@ -697,9 +808,13 @@ describe('an open overlay whose trigger changes width', () => {
     await user.click(trigger);
     const dialog = await screen.findByRole('dialog');
 
-    // Past the opening animation, which scales the dialog.
+    // Past the opening animation, which scales the popover around the dialog:
+    // its rect is then as wide as its layout.
     await waitFor(() =>
-      expect(getComputedStyle(dialog).transform).toBe('none'),
+      expect(dialog.getBoundingClientRect().width).toBeCloseTo(
+        dialog.offsetWidth,
+        0,
+      ),
     );
     const opened = dialog.getBoundingClientRect();
     const triggerWidth = trigger.getBoundingClientRect().width;

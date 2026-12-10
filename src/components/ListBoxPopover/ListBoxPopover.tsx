@@ -147,6 +147,9 @@ const ListBoxPopoverWrapper = tasty({
   styles: {
     position: 'absolute',
     zIndex: 1000,
+    // `useOverlayPosition` sets the trigger's place in the style it positions
+    // this with, over this default; the list scales out of it.
+    '$trigger-anchor-point': 'top center',
   },
 });
 
@@ -169,22 +172,14 @@ const ListBoxPopoverElement = tasty({
       hidden: true,
     },
     boxSizing: 'border-box',
+    // As `Popover`: fades and scales out of its trigger. The wrapper React
+    // Aria places is this list's size, so its anchor point holds here too.
     transition:
-      'translate $transition ease-out, scale $transition ease-out, theme $transition ease-out',
-    translate: {
-      '': '0 0',
-      'open & [data-placement="top"]': '0 0',
-      '!open & [data-placement="top"]': '0 1x',
-      'open & ([data-placement="bottom"] | ![data-placement])': '0 0',
-      '!open & ([data-placement="bottom"] | ![data-placement])': '0 -1x',
-    },
-    transformOrigin: {
-      '': 'top center',
-      '[data-placement="top"]': 'bottom center',
-    },
+      'theme $transition ease-out, opacity $transition cubic-bezier(0, 0, .2, 1), scale $transition cubic-bezier(0, 0, .2, 1)',
+    transformOrigin: '$trigger-anchor-point',
     scale: {
-      '': '1 1',
-      '!open': '1 .9',
+      '': '1',
+      '!open': '.9',
     },
     opacity: {
       '': 1,

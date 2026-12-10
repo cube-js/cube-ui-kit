@@ -27,19 +27,21 @@ const PopoverElement = tasty({
     },
     pointerEvents: 'auto',
     position: 'absolute',
+    // Fades and scales out of its trigger, as Select's and ListBoxPopover's
+    // lists do. `useOverlayPosition` sets the trigger's place in the style it
+    // positions this with, over this default. The curve decelerates, so it
+    // looks open, or gone, early in the duration.
+    '$trigger-anchor-point': 'top center',
+    transformOrigin: '$trigger-anchor-point',
     transition:
-      'opacity $disclosure-transition linear, visibility 0ms linear, transform $disclosure-transition ease-in-out',
-    transform: {
-      '': 'scale(1, .9)',
-      open: 'initial',
+      'opacity $disclosure-transition cubic-bezier(0, 0, .2, 1), visibility 0ms linear, scale $disclosure-transition cubic-bezier(0, 0, .2, 1)',
+    scale: {
+      '': '.9',
+      open: '1',
     },
     opacity: {
       '': 0,
       open: '.9999',
-    },
-    transformOrigin: {
-      '': 'top center',
-      '[data-placement="top"]': 'bottom center',
     },
   },
 });
