@@ -90,12 +90,17 @@ const ItemActionsWrapperElement = tasty({
       // Both insets set, so the run's BOX spans the row and `placeItems: center`
       // puts the actions on its centre line. What sits in the box does not grow
       // with it — every child is a fixed `$action-size`, which is capped so a
-      // large row does not get oversized buttons.
-      inset: {
-        '': '1bw right dock',
-        'type=card': '(1bw + .5x) right dock',
-        '@block-description': '1bw 1bw auto auto',
-        'type=card & @block-description': '(1bw + .5x) (1bw + .5x) auto auto',
+      // large row does not get oversized buttons. Logical, so the run sits at
+      // the row's inline end in right-to-left text too.
+      blockInset: {
+        '': '1bw',
+        'type=card': '(1bw + .5x)',
+        '@block-description': '1bw auto',
+        'type=card & @block-description': '(1bw + .5x) auto',
+      },
+      inlineInset: {
+        '': 'auto 1bw',
+        'type=card': 'auto (1bw + .5x)',
       },
       display: 'flex',
       gap: '$item-gap',
@@ -130,6 +135,7 @@ const ItemActionsWrapperElement = tasty({
       translate: {
         '': '0 0',
         '!actions-shown & !preserve-actions-space': '.5x 0',
+        '!actions-shown & !preserve-actions-space & :dir(rtl)': '-.5x 0',
       },
       transition: 'theme, translate',
 

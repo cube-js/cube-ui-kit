@@ -475,4 +475,24 @@ describe('ItemButton actions run', () => {
     await browserUserEvent.hover(badge);
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Synced');
   });
+
+  it('puts the run at the inline end in right-to-left text', async () => {
+    renderWithRoot(
+      <div dir="rtl" style={{ width: '300px' }}>
+        <ItemButton actions={<ItemButton.Badge qa="Badge" icon="checkmark" />}>
+          Row
+        </ItemButton>
+      </div>,
+    );
+
+    const row = screen.getByRole('button').getBoundingClientRect();
+    const run = screen
+      .getByTestId('Badge')
+      .closest('[data-element="Actions"]')!
+      .getBoundingClientRect();
+
+    await waitFor(() => expect(run.width).toBeGreaterThan(0));
+    expect(run.left - row.left).toBeLessThan(4);
+    expect(run.right).toBeLessThan(row.left + row.width / 2);
+  });
 });
