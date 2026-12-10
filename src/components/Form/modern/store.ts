@@ -272,6 +272,16 @@ export function createFormStore<
     if (controller) cancellations.add(controller);
   }
 
+  /**
+   * Invalidates a field whose registration changed hands (a mount, or the
+   * owner leaving) but keeps the errors it shows: a server error set with
+   * `setFieldErrors` before the field mounted, or the errors it had before a
+   * remount, stay until an edit or a validation replaces them.
+   */
+  function invalidateOwner(record: FieldRecord<ErrorValue>) {
+    invalidate(record, true);
+  }
+
   function cancelPending() {
     for (const controller of Array.from(cancellations)) {
       cancellations.delete(controller);
@@ -626,7 +636,7 @@ export function createFormStore<
       record.registrations.add(registration);
       record.owner = registration;
       seed(record, registration);
-      invalidate(record);
+      invalidateOwner(record);
     });
     return Object.freeze({
       name: record.name,
@@ -669,8 +679,12 @@ export function createFormStore<
           // after every React commit must not cause a publication loop.
           const revalidate =
             validationChanged && record.status !== 'unvalidated';
+          // The errors stay: a field mounts with no options and receives its
+          // rules here, so clearing would drop the errors it mounted with.
+          // When the rules changed on a validated field, the validation below
+          // replaces them.
           if (record.owner !== registration || validationChanged)
-            invalidate(record, revalidate);
+            invalidate(record, true);
           record.owner = registration;
           seed(record, registration);
           if (revalidate) void validateRecord(record, false);
@@ -685,7 +699,7 @@ export function createFormStore<
             record.owner = Array.from(record.registrations).sort(
               (a, b) => b.order - a.order,
             )[0];
-            invalidate(record);
+            invalidateOwner(record);
           }
           if (!record.registrations.size) {
             if (registration.options.preserve === false) {
@@ -714,9 +728,12 @@ export function createFormStore<
                 });
               } else removeValue();
             }
+            // A field with errors keeps its record, so they show again when
+            // it remounts, as its draft value does.
             if (
               !hasPath(values, record.path) &&
-              !hasPath(defaults, record.path)
+              !hasPath(defaults, record.path) &&
+              !record.errors.length
             )
               records.delete(record.name);
           }

@@ -3,6 +3,31 @@ import { createFormStore } from './store';
 import type { ValidationToken } from './types';
 
 describe('modern store lifecycle regressions', () => {
+  it('keeps errors set before a field mounts once it registers', () => {
+    const store = createFormStore();
+    store.setFieldErrors('details.name', ['Name is taken']);
+    store.register('details.name');
+    expect(store.getFieldSnapshot('details.name')?.errors).toEqual([
+      'Name is taken',
+    ]);
+  });
+
+  it("keeps a field's errors across an unmount and a remount", () => {
+    const store = createFormStore();
+    const first = store.register('a');
+    store.setFieldErrors('a', ['Server error']);
+    first.release();
+    expect(store.getFieldSnapshot('a')?.errors).toEqual(['Server error']);
+    store.register('a');
+    expect(store.getFieldSnapshot('a')?.errors).toEqual(['Server error']);
+    const validation = store.startValidation('a');
+    expect(validation.complete([])).toBe(true);
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: [],
+      status: 'valid',
+    });
+  });
+
   it('keeps duplicate registrations quiet when both resend equivalent options', () => {
     const store = createFormStore();
     const first = store.register('a', { defaultValue: 1 });
