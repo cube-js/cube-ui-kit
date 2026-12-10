@@ -16,9 +16,12 @@ interface HorizontalAnchor {
   triggerWidth: number;
 }
 
+/** Transitions that move a box without changing the layout around it. */
+const MOVING_PROPERTY = /^(transform|translate|scale|rotate)$/;
+
 /**
- * React Aria's `useOverlayPosition`, with two fixes for an overlay that stays
- * open while something changes size.
+ * React Aria's `useOverlayPosition`, with three fixes for an overlay that
+ * stays open while something changes size or moves.
  *
  * **The overlay grows.** It is re-placed whenever it changes size while open:
  * a menu that gains an item, a list that filters, a calendar that shows a
@@ -38,6 +41,13 @@ interface HorizontalAnchor {
  * trigger. Every opening anchors to the trigger as it is then. An overlay
  * placed beside its trigger still moves, so a wider trigger does not cover it.
  *
+ * **A surface around the trigger moves.** A tray slides up, a modal drops in,
+ * a popover scales in: a trigger inside moves without a scroll or a resize,
+ * which is all React Aria listens for. An overlay opened from it meanwhile kept
+ * the place its trigger had then, off screen for a tray that had not risen
+ * yet. It is re-placed when a moving transition ends on a box around the
+ * trigger.
+ *
  * It also writes React Aria's `triggerAnchorPoint`, where the trigger meets
  * the overlay in the overlay's own coordinates, into the overlay's style as
  * `--trigger-anchor-point`, as React Aria Components do. A popover's
@@ -48,6 +58,7 @@ interface HorizontalAnchor {
 export function useOverlayPosition(props: AriaPositionProps): PositionAria {
   const {
     overlayRef,
+    targetRef,
     isOpen = true,
     placement = 'bottom',
     getTargetRect,
@@ -62,7 +73,7 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
       : getTargetRect,
   });
 
-  const onResize = useEffectEvent(() => {
+  const updatePosition = useEffectEvent(() => {
     position.updatePosition();
   });
 
@@ -98,7 +109,7 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
           observed = current;
         }
 
-        onResize();
+        updatePosition();
       });
     });
 
@@ -109,6 +120,31 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
       observer.disconnect();
     };
   }, [isOpen, overlayRef]);
+
+  // On the document, in the capture phase, so no handler between the surface
+  // and the document can stop it.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const onTransitionEnd = (event: TransitionEvent) => {
+      const trigger = targetRef.current;
+      const box = event.target;
+
+      if (
+        trigger &&
+        box instanceof Node &&
+        box.contains(trigger) &&
+        MOVING_PROPERTY.test(event.propertyName)
+      ) {
+        updatePosition();
+      }
+    };
+
+    document.addEventListener('transitionend', onTransitionEnd, true);
+
+    return () =>
+      document.removeEventListener('transitionend', onTransitionEnd, true);
+  }, [isOpen, targetRef]);
 
   const { triggerAnchorPoint: anchor } = position;
 

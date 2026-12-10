@@ -46,7 +46,7 @@ const TrayElement = tasty({
     width: '$min-dialog-size 90vw',
     pointerEvents: 'auto',
     // The decelerating curve popovers use: most of the way at once, then a
-    // long settle, so it opens slowly and hides fast.
+    // long settle, so a tray looks in place early and gone early.
     transition:
       'translate $overlay-transition cubic-bezier(0, 0, .2, 1), opacity $overlay-transition cubic-bezier(0, 0, .2, 1), visibility 0ms linear',
     // Attached to the bottom edge, a tray comes out of that edge: closed, it
