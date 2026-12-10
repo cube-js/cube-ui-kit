@@ -447,15 +447,19 @@ export function useCellNavigation<T>({
   }
 
   /**
-   * Scrolls a mounted cell or tree row clear of everything that sits over the
-   * scrolling area: the sticky header, pinned rows and pinned columns, then
-   * into the page or panel around the table. A row, and a full-width cell,
-   * whose label sticks to the start of the scrollport, scroll vertically only.
+   * Scrolls a mounted cell or tree row into the page or panel around the
+   * table, then clear of everything that sits over the scrolling area: the
+   * sticky header, pinned rows and pinned columns. A row, and a full-width
+   * cell, whose label sticks to the start of the scrollport, scroll vertically
+   * only.
    */
   function reveal(element: HTMLElement) {
     const scroller = scrollerRef.current;
 
     if (!scroller) return;
+
+    // First, so the clearing below has the last word in the table's scroller.
+    revealAroundTable(element);
 
     const viewport = scroller.getBoundingClientRect();
     const bounds = element.getBoundingClientRect();
@@ -484,7 +488,6 @@ export function useCellNavigation<T>({
     // consumers' tests focus cells too, has no `scrollBy`.
     if (dx) scroller.scrollLeft += dx;
     if (dy) scroller.scrollTop += dy;
-    revealAroundTable(element);
   }
 
   /**

@@ -300,6 +300,31 @@ describe('DataTable keyboard cell navigation', () => {
     expectClear(cell('r0', 'c1')!);
   });
 
+  it('starts a cell wider than the room beside a pinned column at its edge', async () => {
+    renderWithRoot(
+      <Table
+        width="410px"
+        columns={[
+          { ...COLUMNS[0], width: 150, pin: 'start' },
+          { ...COLUMNS[1], width: 320 },
+          ...COLUMNS.slice(2),
+        ]}
+      />,
+    );
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    await enterTable();
+    await key('{ArrowRight}');
+    expect(cell('r0', 'c1')).toHaveFocus();
+
+    // Its start, where its text begins, comes out from under the pinned
+    // column; its end runs past the scroller's.
+    expect(cell('r0', 'c1')!.getBoundingClientRect().left).toBeCloseTo(
+      cell('r0', 'name')!.getBoundingClientRect().right,
+      0,
+    );
+  });
+
   it('keeps the active cell when the virtual window unmounts it', async () => {
     renderWithRoot(
       <Table
