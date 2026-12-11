@@ -93,7 +93,6 @@ import {
   hasLinkModifier,
   ITEM_LINK,
   ItemLinkData,
-  resolveItemLink,
   useItemLink,
   useModifiedLinkPress,
 } from '../Item/item-link';
@@ -1220,10 +1219,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     );
   }
 
-  const listState = getValueSelectionState(
-    useListState(listStateProps),
-    useContext(ListBoxLinksContext),
-  );
+  const listState = getValueSelectionState(useListState(listStateProps));
   useDisabledFocusReset(listState);
 
   const hasSelectAll = !!showSelectAll && props.selectionMode === 'multiple';
@@ -2062,6 +2058,11 @@ function Option({
   dropState?: DroppableCollectionState;
 }) {
   const localRef = useRef<HTMLLIElement>(null);
+  // Only SearchComboBox's list follows a `SearchComboBox.Item`'s destination:
+  // in a list that holds a value, it stays an ordinary option.
+  const itemLink: ItemLinkData | undefined = useContext(ListBoxLinksContext)
+    ? item.props?.[ITEM_LINK]
+    : undefined;
 
   // Measure during the commit. After it, the browser can paint the option at
   // its estimated height first, overlapping the next one for a frame.
@@ -2284,8 +2285,6 @@ function Option({
     },
     children: item.rendered,
   };
-  const itemLink: ItemLinkData | undefined = item.props?.[ITEM_LINK];
-
   const listBoxItem = itemLink ? (
     <ListBoxLinkOption {...optionElementProps} link={itemLink} />
   ) : (
@@ -2321,10 +2320,7 @@ function ListBoxLinkOption({
   link,
   ...props
 }: ComponentProps<typeof ListBoxItem> & { link: ItemLinkData }) {
-  const { href } = useItemLink(
-    resolveItemLink(link.to, link.href, link.isCurrentDocument),
-    link.navigationOptions,
-  );
+  const { href } = useItemLink(link, link.navigationOptions);
   const optionProps: Record<string, any> = {};
   const rowProps: Record<string, any> = {};
 

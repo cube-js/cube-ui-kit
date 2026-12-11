@@ -94,7 +94,7 @@ describe('CommandMenu native navigation', () => {
       });
       expect(navigate).not.toHaveBeenCalled();
       expect(onAction).toHaveBeenCalledExactlyOnceWith('link', {
-        opensElsewhere: false,
+        opensElsewhere: true,
       });
     },
   );

@@ -59,7 +59,7 @@ import {
   ITEM_LINK,
   ItemLinkData,
   LinkModifiers,
-  resolveItemLink,
+  opensElsewhere,
 } from '../Item/item-link';
 import { ListBoxLinksContext } from '../ListBox/ListBoxLinksContext';
 import { getListBoxOptionId } from '../ListBox/option-id';
@@ -647,40 +647,32 @@ export const SearchComboBox = forwardRef(function SearchComboBox<
 
     if (!link) return false;
 
-    const resolved = resolveItemLink(
-      link.to,
-      link.href,
-      link.isCurrentDocument,
-    );
-    const ownerDocument = inputRef.current?.ownerDocument ?? document;
-    let anchor = ownerDocument.getElementById(
+    const anchor = (inputRef.current?.ownerDocument ?? document).getElementById(
       getListBoxOptionId(`SearchComboBoxListBox-${searchComboBoxId}`, key),
     );
 
-    // Not rendered: Enter came before the list mounted, or the option is
-    // outside its virtual window. Its own `to` or `href` stands in.
-    if (!(anchor instanceof HTMLAnchorElement)) {
-      anchor = ownerDocument.createElement('a');
-      anchor.setAttribute(
-        'href',
-        typeof resolved.cleanTo === 'string' ? resolved.cleanTo : '',
+    if (anchor instanceof HTMLAnchorElement) {
+      followItemLink(
+        anchor,
+        modifiers,
+        link,
+        navigation,
+        link.navigationOptions,
       );
-      if (link.target) anchor.setAttribute('target', link.target);
-      if (link.rel) anchor.setAttribute('rel', link.rel);
-      if (link.download != null && link.download !== false)
-        anchor.setAttribute(
-          'download',
-          link.download === true ? '' : link.download,
-        );
+    } else if (
+      // Not rendered: Enter came in the render that shows the list, before it
+      // mounted. Without the row's `href`, only the adapter resolves a route,
+      // so a plain commit of an in-app route goes through it. An open in
+      // another tab, on another site or as a download needs that `href`, so
+      // it doesn't happen.
+      !opensElsewhere(link, modifiers) &&
+      !link.isExternal &&
+      !link.nativeRoute &&
+      !link.isCurrentDocument &&
+      link.cleanTo !== undefined
+    ) {
+      navigation.navigate(link.cleanTo, link.navigationOptions);
     }
-
-    followItemLink(
-      anchor as HTMLAnchorElement,
-      modifiers,
-      resolved,
-      navigation,
-      link.navigationOptions,
-    );
 
     return true;
   };

@@ -166,4 +166,88 @@ describe('SearchComboBox navigation items', () => {
     expect(onSelectionChange).toHaveBeenCalledExactlyOnceWith('sales');
     expect(navigate).not.toHaveBeenCalled();
   });
+
+  describe('when Enter commits before the row mounts', () => {
+    function renderUnmountedRows() {
+      const navigate = vi.fn();
+      const onSelect = vi.fn();
+
+      render(
+        <Root navigation={{ useHref: String, useNavigate: () => navigate }}>
+          <SearchComboBox label="Search" onSelect={onSelect}>
+            <SearchComboBox.Item
+              key="sales"
+              to={{ pathname: '/workbooks/sales', search: '?tab=data' }}
+            >
+              Sales workbook
+            </SearchComboBox.Item>
+            <SearchComboBox.Item key="docs" to="!/docs/sales">
+              Sales docs
+            </SearchComboBox.Item>
+          </SearchComboBox>
+        </Root>,
+      );
+
+      // The commit finds no row anchor, as in the render that shows the list.
+      const getElementById = document.getElementById.bind(document);
+      vi.spyOn(document, 'getElementById').mockImplementation((id) =>
+        id.includes('-option-') ? null : getElementById(id),
+      );
+      // A native open clicks an anchor outside the page, which jsdom ignores.
+      const dispatch = vi.spyOn(HTMLAnchorElement.prototype, 'dispatchEvent');
+      const nativeOpens = () =>
+        dispatch.mock.contexts.filter(
+          (anchor) => !(anchor as HTMLAnchorElement).isConnected,
+        );
+
+      return {
+        navigate,
+        onSelect,
+        nativeOpens,
+        input: screen.getByRole('combobox'),
+      };
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('routes an in-app destination, a Path object included, through the adapter', async () => {
+      const { navigate, onSelect, input } = renderUnmountedRows();
+
+      await userEvent.type(input, 'Sales work');
+      await screen.findByRole('option', { name: 'Sales workbook' });
+      await userEvent.keyboard('{Enter}');
+
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(
+        { pathname: '/workbooks/sales', search: '?tab=data' },
+        undefined,
+      );
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+        'sales',
+        'Sales workbook',
+      );
+    });
+
+    it('opens nothing it needs the row for, and a modified Enter still keeps the text', async () => {
+      const { navigate, onSelect, nativeOpens, input } = renderUnmountedRows();
+
+      await userEvent.type(input, 'Sales work');
+      await screen.findByRole('option', { name: 'Sales workbook' });
+      await userEvent.keyboard('{Meta>}{Enter}{/Meta}');
+
+      expect(nativeOpens()).toEqual([]);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(onSelect).not.toHaveBeenCalled();
+      expect(input).toHaveValue('Sales work');
+
+      await userEvent.clear(input);
+      await userEvent.type(input, 'Sales docs');
+      await screen.findByRole('option', { name: 'Sales docs' });
+      await userEvent.keyboard('{Enter}');
+
+      // A new tab needs the row's `href`: the pick goes on without it.
+      expect(nativeOpens()).toEqual([]);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith('docs', 'Sales docs');
+    });
+  });
 });

@@ -1,10 +1,11 @@
 /** What `onAction` of `Menu` and `CommandMenu` learns about an activation. */
 export interface MenuActionDetails {
   /**
-   * A modifier key (Cmd/Ctrl, Shift or Alt with a click or Enter) made the
-   * browser open the link item in a new tab or window, or download it: the
-   * user stays on this page. A palette that closes after an action can stay
-   * open for the next one.
+   * The browser opened the link item in another tab or window, or downloaded
+   * it, so the user stays on this page: a modifier key (Cmd/Ctrl, Shift or
+   * Alt with a click, Enter or Space) asked for it, or the item's own
+   * `target`, `!` prefix on `to` or `download` did. A palette that closes
+   * after an action can stay open for the next one.
    */
   opensElsewhere: boolean;
 }

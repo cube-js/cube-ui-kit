@@ -1632,8 +1632,9 @@ describe('Menu navigation links', () => {
           { timeout: 1500 },
         );
         expect(navigate).not.toHaveBeenCalled();
+        // A `_blank` target or a modifier: either way the user stays here.
         expect(onAction).toHaveBeenCalledExactlyOnceWith('link', {
-          opensElsewhere: activation.startsWith('Meta'),
+          opensElsewhere: true,
         });
       } finally {
         history.replaceState(null, '', originalUrl);

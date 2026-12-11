@@ -3,7 +3,6 @@ import { Item, ItemProps } from 'react-stately';
 import { ListCollection } from 'react-stately/private/list/ListCollection';
 
 import { CubeItemProps } from '../Item/Item';
-import { ITEM_LINK } from '../Item/item-link';
 import { ItemAction } from '../ItemAction/ItemAction';
 import { ItemBadge } from '../ItemBadge/ItemBadge';
 
@@ -77,21 +76,15 @@ const NAVIGATION_PROPS = [
   'data-referrer-policy',
 ];
 
-/**
- * Keeps options as value selections even when a different item factory is used.
- * With `keepItemLink`, a `SearchComboBox.Item`'s destination stays for its row.
- */
+/** Keeps options as value selections even when a different item factory is used. */
 export function filterSelectionItemProps(
   itemProps: Record<PropertyKey, any> | undefined,
-  keepItemLink = false,
 ): Record<PropertyKey, any> {
   const filtered = { ...itemProps };
 
   for (const key of NAVIGATION_PROPS) {
     delete filtered[key];
   }
-
-  if (!keepItemLink) delete filtered[ITEM_LINK];
 
   if (filtered[COLLECTION_ITEM_CLICK] !== undefined) {
     filtered.onClick = filtered[COLLECTION_ITEM_CLICK];
@@ -101,18 +94,13 @@ export function filterSelectionItemProps(
   return filtered;
 }
 
-function hasNavigationItem<T>(
-  nodes: Iterable<Node<T>>,
-  keepItemLink: boolean,
-): boolean {
+function hasNavigationItem<T>(nodes: Iterable<Node<T>>): boolean {
   for (const node of nodes) {
     if (
       node.props?.href != null ||
       node.props?.to != null ||
       node.props?.['data-href'] != null ||
-      (!keepItemLink && node.props?.[ITEM_LINK] != null) ||
-      (node.type === 'section' &&
-        hasNavigationItem(node.childNodes, keepItemLink))
+      (node.type === 'section' && hasNavigationItem(node.childNodes))
     ) {
       return true;
     }
@@ -121,34 +109,22 @@ function hasNavigationItem<T>(
   return false;
 }
 
-function selectionNodes<T>(
-  nodes: Iterable<Node<T>>,
-  keepItemLink: boolean,
-): Node<T>[] {
+function selectionNodes<T>(nodes: Iterable<Node<T>>): Node<T>[] {
   return Array.from(nodes, (node) => ({
     ...node,
-    props: filterSelectionItemProps(node.props, keepItemLink),
-    childNodes: selectionNodes(node.childNodes, keepItemLink),
+    props: filterSelectionItemProps(node.props),
+    childNodes: selectionNodes(node.childNodes),
   }));
 }
 
-/**
- * Bound selection semantics at the control, including foreign item factories.
- * `allowsItemLinks` keeps `SearchComboBox.Item` destinations, for the search
- * field that owns them; every other destination still goes.
- */
-export function getValueSelectionState<S extends ListState<any>>(
-  state: S,
-  allowsItemLinks = false,
-): S {
-  if (!hasNavigationItem(state.collection, allowsItemLinks)) {
+/** Bound selection semantics at the control, including foreign item factories. */
+export function getValueSelectionState<S extends ListState<any>>(state: S): S {
+  if (!hasNavigationItem(state.collection)) {
     return state;
   }
 
   // ListCollection owns its nodes, so give it copies instead of changing the input.
-  const collection = new ListCollection(
-    selectionNodes(state.collection, allowsItemLinks),
-  );
+  const collection = new ListCollection(selectionNodes(state.collection));
 
   return {
     ...state,

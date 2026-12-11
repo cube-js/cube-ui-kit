@@ -23,6 +23,7 @@ import {
 import {
   followItemLink,
   hasLinkModifier,
+  opensElsewhere,
   resolveItemLink,
   useItemLink,
   useModifiedLinkPress,
@@ -244,7 +245,7 @@ function MenuItemContent<T>(
         (props.onClick ?? itemProps[COLLECTION_ITEM_CLICK])?.(event);
         // React Aria runs the menu's `onAction` right after this handler.
         recordMenuActivation(state, {
-          opensElsewhere: isLink && hasLinkModifier(event),
+          opensElsewhere: isLink && opensElsewhere(itemProps, event),
         });
         if (submenuContext?.onAction) {
           // A tap has no hover to move the highlight first, so the item that

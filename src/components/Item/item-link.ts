@@ -37,6 +37,24 @@ export function hasLinkModifier(event: LinkModifiers): boolean {
   return event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
 }
 
+const SAME_CONTEXT_TARGETS = new Set(['', '_self', '_parent', '_top']);
+
+/**
+ * Whether following a link with `event`'s modifiers leaves the user on this
+ * page: a modifier key, or the link's own `target` or `download`, has the
+ * browser open it in another tab or window, or download it.
+ */
+export function opensElsewhere(
+  link: { target?: string; download?: boolean | string },
+  event: LinkModifiers,
+): boolean {
+  return (
+    hasLinkModifier(event) ||
+    (link.target != null && !SAME_CONTEXT_TARGETS.has(link.target)) ||
+    (link.download != null && link.download !== false)
+  );
+}
+
 /**
  * A `SearchComboBox.Item`'s destination, kept under a private key on its
  * collection node. React Aria treats an item with `href` as a link that can't
@@ -46,10 +64,7 @@ export function hasLinkModifier(event: LinkModifiers): boolean {
 export const ITEM_LINK = Symbol('Item link');
 
 /** What a `SearchComboBox.Item` keeps under `ITEM_LINK` for its row. */
-export interface ItemLinkData {
-  to?: To;
-  href?: string;
-  isCurrentDocument: boolean;
+export interface ItemLinkData extends ResolvedItemLink {
   navigationOptions?: NavigateOptions;
   target?: string;
   rel?: string;

@@ -48,8 +48,9 @@ export interface CubeMenuProps<T>
     > {
   children?: ReactNode | CollectionChildren<T>;
   /**
-   * Called when an item is activated. `details.opensElsewhere` is true when a
-   * modifier key made the browser open a link item in a new tab or window.
+   * Called when an item is activated. `details.opensElsewhere` is true when
+   * the browser opened a link item in another tab or window, or downloaded
+   * it, so the user stays on this page.
    */
   onAction?: (key: Key, details: MenuActionDetails) => void;
   /**

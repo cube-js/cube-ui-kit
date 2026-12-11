@@ -6,7 +6,12 @@ import {
   CubeCollectionItemBaseProps,
   filterSelectionItemProps,
 } from '../CollectionItem/CollectionItem';
-import { ITEM_LINK, ItemLinkData, normalizeItemLink } from '../Item/item-link';
+import {
+  ITEM_LINK,
+  ItemLinkData,
+  normalizeItemLink,
+  resolveItemLink,
+} from '../Item/item-link';
 
 import type { LinkDOMProps } from '@react-types/shared';
 import type { NavigateOptions, To } from '../../providers/navigation.types';
@@ -42,9 +47,7 @@ const _SearchComboBoxItem: typeof SearchComboBoxItem &
         normalizeItemLink(props);
       const link: ItemLinkData | undefined = isLink
         ? {
-            to,
-            href,
-            isCurrentDocument,
+            ...resolveItemLink(to, href, isCurrentDocument),
             navigationOptions: props.navigationOptions,
             target,
             rel,
