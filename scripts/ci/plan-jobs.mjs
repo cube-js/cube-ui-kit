@@ -26,7 +26,9 @@
  *
  * Writes `<job>=true|false` for each job, plus `marker-<job>=<cache key>` for
  * jobs that use markers (empty when markers are off), to `$GITHUB_OUTPUT`.
- * Anything that is not a pull request runs every job.
+ * A push is planned by its files (its `before` against the head) only when
+ * every job asked for plans pushes (`push` in `JOBS`). Any other push, and
+ * anything else that is not a pull request, runs every job.
  *
  * The plan jobs run it on the runner's own Node, without `setup-node` or an
  * install, so it uses no dependency and nothing newer than Node 20.
@@ -78,6 +80,14 @@ export const KINDS = [
     kind: 'docs-guide',
     reads: ['chromatic', 'canary'],
     test: /^src\/components\/Form\/modern-form-(guide|migration)\.md$/,
+  },
+  // A `package.json` whose only change is its `version`, as in a Version
+  // Packages merge: `changedFiles` lists it under this name. The specs, the
+  // package and its banner read the version; nothing in Storybook shows it.
+  {
+    kind: 'version-bump',
+    reads: ['tests', 'package', 'browser', 'bundle', 'canary'],
+    test: /^package\.json \(version only\)$/,
   },
   // `tsdown` copies both into `dist/`.
   {
@@ -184,6 +194,9 @@ const FULL = { kind: 'full', reads: ALL };
 /**
  * The jobs this script plans, by the name each workflow asks for. `reads` is
  * the job group whose files the job reads; `marker` lets a pass marker skip it.
+ * `push` lets a push to `main` skip it by its files too: `UI Review` and
+ * TurboSnap walk back to the nearest `main` build, whose stories are the same.
+ * The size check has no `push`: every push measures `main` for the next PR.
  */
 export const JOBS = {
   tests: { reads: 'tests', marker: true },
@@ -191,7 +204,7 @@ export const JOBS = {
   'form-react': { reads: 'package', marker: true },
   'browser-tests': { reads: 'browser', marker: true },
   a11y: { reads: 'a11y', marker: true },
-  chromatic: { reads: 'chromatic', marker: false },
+  chromatic: { reads: 'chromatic', marker: false, push: true },
   size: { reads: 'bundle', marker: false },
   canary: { reads: 'canary', marker: false },
 };
@@ -201,6 +214,15 @@ const MARKER_PREFIX = 'ci-pass-v1-';
 
 export const kindOf = (path) =>
   KINDS.find(({ test }) => test.test(path)) ?? FULL;
+
+/** How `changedFiles` lists a `package.json` whose only change is `version`. */
+export const VERSION_BUMP = 'package.json (version only)';
+
+/** Whether two `package.json` texts differ in nothing but `version`. */
+export function isVersionBump(before, after) {
+  const rest = (text) => JSON.stringify({ ...JSON.parse(text), version: '' });
+  return rest(before) === rest(after);
+}
 
 /**
  * Hash of every tracked file a job group reads, from `git ls-tree -r` lines
@@ -258,11 +280,12 @@ export function plan({ jobs, files, tree = null, markers = null }) {
 }
 
 const REASONS = {
-  affected: 'This PR changes files it reads.',
-  unaffected: 'This PR changes no file it reads.',
-  passed:
+  affected: (change) => `This ${change} changes files it reads.`,
+  unaffected: (change) => `This ${change} changes no file it reads.`,
+  passed: () =>
     'It already passed on these exact inputs in an earlier run of this PR.',
-  unknown: 'The PR’s changes are unknown here, so it runs.',
+  unknown: (change) =>
+    `This ${change} is not planned by its files, so it runs.`,
 };
 
 function git(...args) {
@@ -274,11 +297,8 @@ function git(...args) {
     .filter(Boolean);
 }
 
-/**
- * The files the PR changes, or `null` when `HEAD` is not the two-parent merge
- * commit `actions/checkout` makes for a pull request (it needs `fetch-depth: 2`).
- */
-function changedFiles() {
+/** The commit `HEAD`'s first parent, or `null` unless `HEAD` is a merge. */
+function mergeBase() {
   const [, ...parents] = git(
     'rev-list',
     '--parents',
@@ -286,10 +306,36 @@ function changedFiles() {
     '1',
     'HEAD',
   )[0].split(' ');
-  if (parents.length !== 2) return null;
+  return parents.length === 2 ? parents[0] : null;
+}
+
+/**
+ * The files changed between `base` and `HEAD`, or `null` when `base` is not a
+ * commit the checkout has: a pull request's `HEAD` must be the merge commit
+ * `actions/checkout` makes, and a push's `before` is all zeros for a new branch
+ * and needs `fetch-depth: 2` for a one-commit push. A `package.json` whose only
+ * change is `version` is listed as `VERSION_BUMP`.
+ */
+function changedFiles(base) {
+  if (!base || /^0+$/.test(base)) return null;
+  try {
+    git('cat-file', '-e', `${base}^{commit}`);
+  } catch {
+    return null;
+  }
+  const show = (rev) => git('show', `${rev}:package.json`).join('\n');
+  const versionOnly = () => {
+    try {
+      return isVersionBump(show(base), show('HEAD'));
+    } catch {
+      return false; // Added, removed or not JSON: an ordinary change.
+    }
+  };
   // `--no-renames` lists both sides of a rename, so moving runtime code into
   // a story still counts the runtime path.
-  return git('diff', '--no-renames', '--name-only', 'HEAD^1', 'HEAD');
+  return git('diff', '--no-renames', '--name-only', base, 'HEAD').map((file) =>
+    file === 'package.json' && versionOnly() ? VERSION_BUMP : file,
+  );
 }
 
 /** Every pass-marker key saved for this pull request's merge ref. */
@@ -321,10 +367,10 @@ async function existingMarkers({ api, repository, token, ref }) {
   return keys;
 }
 
-function summary(decisions, files) {
+function summary(decisions, files, change) {
   const rows = Object.entries(decisions).map(
     ([job, { run, reason }]) =>
-      `| \`${job}\` | ${run ? '✅ runs' : '⏭️ skipped'} | ${REASONS[reason]} |`,
+      `| \`${job}\` | ${run ? '✅ runs' : '⏭️ skipped'} | ${REASONS[reason](change)} |`,
   );
   const lines = [
     '### 🧭 Job plan',
@@ -370,7 +416,13 @@ async function main(jobs) {
     : {};
   const pr =
     env.GITHUB_EVENT_NAME === 'pull_request' ? event.pull_request : null;
-  const files = pr ? changedFiles() : null;
+  const push =
+    env.GITHUB_EVENT_NAME === 'push' && jobs.every((job) => JOBS[job].push);
+  const files = pr
+    ? changedFiles(mergeBase())
+    : push
+      ? changedFiles(event.before)
+      : null;
 
   // A fork's PR runs code its author controls, so it neither saves markers
   // nor trusts them. A "Re-run all jobs" attempt reruns everything it needs.
@@ -400,7 +452,7 @@ async function main(jobs) {
       ...(JOBS[job].marker ? [`marker-${job}=${marker}`] : []),
     ],
   );
-  const text = summary(decisions, files);
+  const text = summary(decisions, files, pr ? 'PR' : 'push');
   console.log(text);
   if (env.GITHUB_OUTPUT)
     appendFileSync(env.GITHUB_OUTPUT, `${outputs.join('\n')}\n`);

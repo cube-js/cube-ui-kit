@@ -5,7 +5,15 @@ import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { inputHash, JOBS, kindOf, markerKey, plan } from './plan-jobs.mjs';
+import {
+  inputHash,
+  isVersionBump,
+  JOBS,
+  kindOf,
+  markerKey,
+  plan,
+  VERSION_BUMP,
+} from './plan-jobs.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./plan-jobs.mjs', import.meta.url));
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -73,6 +81,7 @@ describe('kindOf', () => {
     ['.github/workflows/pull-request.yml', 'full'],
     ['.storybook/preview.jsx', 'full'],
     ['package.json', 'full'],
+    [VERSION_BUMP, 'version-bump'],
     ['pnpm-lock.yaml', 'full'],
     ['some/unforeseen/path.txt', 'full'],
   ])('%s is %s', (path, kind) => {
@@ -173,6 +182,19 @@ describe('plan by the PR’s files', () => {
     expect(runs(['.github/workflows/pull-request.yml'])).toEqual(jobs);
   });
 
+  it('skips Storybook checks for a Version Packages merge', () => {
+    expect(
+      runs([VERSION_BUMP, 'CHANGELOG.md', '.changeset/brave-owls.md']),
+    ).toEqual([
+      'tests',
+      'compiled-tests',
+      'form-react',
+      'browser-tests',
+      'size',
+      'canary',
+    ]);
+  });
+
   it('runs every job for runtime source or an unknown file', () => {
     expect(runs(['src/components/Button/Button.tsx'])).toEqual(jobs);
     expect(runs(['unforeseen.txt'])).toEqual(jobs);
@@ -199,6 +221,24 @@ describe('plan by the PR’s files', () => {
       'chromatic',
       'canary',
     ]);
+  });
+});
+
+describe('isVersionBump', () => {
+  const pkg = (fields) =>
+    JSON.stringify({ name: 'ui', version: '1.0.0', ...fields }, null, 2);
+
+  it('is true when only the version changes', () => {
+    expect(isVersionBump(pkg(), pkg({ version: '1.1.0' }))).toBe(true);
+  });
+
+  it('is false when anything else changes', () => {
+    expect(
+      isVersionBump(
+        pkg(),
+        pkg({ version: '1.1.0', dependencies: { react: '19' } }),
+      ),
+    ).toBe(false);
   });
 });
 
@@ -418,6 +458,59 @@ describe('the command', () => {
       size: 'true',
       tests: 'true',
       'marker-tests': '',
+    });
+  });
+
+  /** Commit `change` on `main` and describe the push, `before` its parent. */
+  const push = (change, before = git('rev-parse', 'HEAD').trim()) => {
+    change();
+    git('add', '-A');
+    git('commit', '-qm', 'change');
+    const event = join(dir, '.event.json');
+    writeFileSync(event, JSON.stringify({ before }));
+    return { GITHUB_EVENT_NAME: 'push', GITHUB_EVENT_PATH: event };
+  };
+  const version = (value) =>
+    write('package.json', `${JSON.stringify({ version: value }, null, 2)}\n`);
+
+  it('plans a push for Chromatic by its files', () => {
+    const spec = push(() =>
+      write('src/Button.test.tsx', 'it("still works", () => {});\n'),
+    );
+    expect(run(spec, 'chromatic')).toEqual({ chromatic: 'false' });
+    const story = push(() =>
+      write('src/Button.stories.tsx', 'export default {};\n'),
+    );
+    expect(run(story, 'chromatic')).toEqual({ chromatic: 'true' });
+  });
+
+  it('skips Chromatic for a push that only bumps the version', () => {
+    version('1.0.0');
+    git('add', '-A');
+    git('commit', '-qm', 'package');
+    const env = push(() => {
+      version('1.1.0');
+      write('CHANGELOG.md', '# 1.1.0\n');
+    });
+    expect(run(env, 'chromatic')).toEqual({ chromatic: 'false' });
+  });
+
+  it('builds when the push’s base is unknown', () => {
+    const change = () => write('README.md', 'notes\n');
+    expect(run(push(change, '0'.repeat(40)), 'chromatic')).toEqual({
+      chromatic: 'true',
+    });
+    expect(run(push(change, 'f'.repeat(40)), 'chromatic')).toEqual({
+      chromatic: 'true',
+    });
+  });
+
+  it('measures the size on every push', () => {
+    const env = push(() => write('README.md', 'notes\n'));
+    expect(run(env, 'size')).toEqual({ size: 'true' });
+    expect(run(env, 'size', 'chromatic')).toEqual({
+      size: 'true',
+      chromatic: 'true',
     });
   });
 
