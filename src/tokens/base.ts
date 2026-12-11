@@ -73,11 +73,13 @@ export const BASE_TOKENS: Styles = {
    * Maximum dialog width (responsive): the viewport less a 4x gutter on each
    * side, or a 2x one on a phone-width screen (up to 700px, the default
    * `mobileViewport` of `DialogTrigger`), where a wider gutter would only
-   * waste space.
+   * waste space. The viewport excludes `$overlay-inset-left`, the space an
+   * app's own fixed side chrome takes.
    */
   '$dialog-max-size': {
-    '': 'calc(100dvw - (8 * var(--gap)))',
-    '@media(w <= 700px)': 'calc(100dvw - (4 * var(--gap)))',
+    '': 'calc(100dvw - var(--overlay-inset-left, 0px) - (8 * var(--gap)))',
+    '@media(w <= 700px)':
+      'calc(100dvw - var(--overlay-inset-left, 0px) - (4 * var(--gap)))',
   },
   /**
    * Minimum dialog width (responsive).

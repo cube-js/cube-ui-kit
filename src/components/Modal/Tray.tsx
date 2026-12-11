@@ -43,7 +43,7 @@ const TrayElement = tasty({
     },
     zIndex: 10,
     height: 'max 90dvh',
-    width: '$min-dialog-size 90vw',
+    width: '$min-dialog-size ((100vw - ($overlay-inset-left, 0px)) * .9)',
     pointerEvents: 'auto',
     // The decelerating curve popovers use: most of the way at once, then a
     // long settle, so a tray looks in place early and gone early.

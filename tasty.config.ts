@@ -67,6 +67,8 @@ export const componentTokens = [
   '#slider-thumb',
   // Notifications and Toast: an app sets it to keep the stack below its bar.
   '$overlay-inset-top',
+  // Modal and Tray: an app sets it to center dialogs beside its side chrome.
+  '$overlay-inset-left',
 ];
 
 /**

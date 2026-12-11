@@ -28,6 +28,13 @@ export const OVERLAY_WRAPPER_STYLES: Styles = {
     'type=fullscreen': 'center',
     'type=fullscreenTakeover | type=panel': 'stretch',
   },
+  // `$overlay-inset-left` keeps the space an app's own fixed side chrome takes,
+  // so a dialog centers in the area to its right. A takeover or panel spans
+  // the whole viewport.
+  padding: {
+    '': '($overlay-inset-left, 0px) left',
+    'type=fullscreenTakeover | type=panel': 0,
+  },
   boxSizing: 'border-box',
   width: '100vw',
   height: '100dvh',
