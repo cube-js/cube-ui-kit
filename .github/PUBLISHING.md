@@ -36,9 +36,11 @@ When changes are pushed to `main` (typically via merged PRs):
    - A "Release Pull Request" is created/updated automatically
    - This PR contains version bumps and changelog updates
    - No npm publish happens yet
+   - No tests run: the merged PR already tested this exact tree, as `main` takes only PRs that are up to date and green
 
    **If there are no pending changesets (Release PR was just merged):**
 
+   - The full source suite runs once (`release-tests`), unless the version is already on npm. "Re-run failed jobs" after a failed publish keeps its pass
    - The package is built and published to npm
    - Uses the version specified in `package.json` (updated by the Release PR)
    - Published with the `latest` tag

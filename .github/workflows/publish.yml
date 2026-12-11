@@ -23,8 +23,8 @@ permissions:
 # the release tag, and each push ran the pre-push hook — the full jsdom suite,
 # ~4 minutes — delaying the Version Packages PR after every merge, and running
 # after `npm publish`, where a flaky test failed a release that had already
-# shipped and kept its tag off GitHub. Stable releases run the full source suite
-# in the release job below, before the Changesets action.
+# shipped and kept its tag off GitHub. A release runs the full source suite in
+# `release-tests` below, before the Changesets action publishes.
 env:
   HUSKY: '0'
 
@@ -187,9 +187,76 @@ jobs:
               prNumber: ${{ github.event.number }}
             })
 
+  # Whether this push publishes. The Changesets action publishes only when no
+  # changeset is pending and the version in `package.json` is not on npm yet:
+  # the Version Packages merge, or a push after a publish that failed. Any
+  # other push only opens or updates the Version Packages PR, and its tree is
+  # the one the merged PR already tested: `main` takes only PRs that are up to
+  # date and green. When npm can't be read, the release is tested anyway.
+  plan-release:
+    name: 'Plan the release'
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      publishes: ${{ steps.plan.outputs.publishes }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check whether this push publishes
+        id: plan
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          pending=$(find .changeset -maxdepth 1 -name '*.md' ! -name README.md | head -n 1)
+          if [ -n "$pending" ]; then
+            publishes=false
+            why="Changesets are pending (\`$pending\`), so this push updates the Version Packages PR and publishes nothing."
+          elif [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
+            publishes=false
+            why="\`$name@$version\` is already on npm, so this push publishes nothing."
+          else
+            publishes=true
+            why="npm has no \`$name@$version\` (or could not be read), so this push runs the full test suite, then publishes it."
+          fi
+          echo "publishes=$publishes" >> "$GITHUB_OUTPUT"
+          echo "$why" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The full source suite, uncompiled, once per release. The PRs ran the
+  # tests their changes reach, compiled and uncompiled; this run also catches
+  # a test their selection missed, before it ships. A job of its own, so
+  # "Re-run failed jobs" after a failed publish keeps this pass instead of
+  # testing the same tree again.
+  release-tests:
+    name: 'Test the release'
+    needs: plan-release
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.plan-release.outputs.publishes != 'false' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run the full test suite
+        run: pnpm test
+
+  # Runs once the plan says this push publishes nothing, or once the release
+  # tests pass. A failed plan or failed tests publish nothing.
   publish-release:
     name: 'Publish release'
-    if: github.event_name == 'push'
+    needs: [plan-release, release-tests]
+    if: ${{ !cancelled() && !failure() && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     env:
       NODE_OPTIONS: --max-old-space-size=4096
@@ -229,10 +296,6 @@ jobs:
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
-
-      # Gate stable releases with the full source suite on pushes to main.
-      - name: Run the full test suite
-        run: pnpm test
 
       - name: Clear .npmrc auth token (use OIDC instead)
         run: npm config delete //registry.npmjs.org/:_authToken || true
