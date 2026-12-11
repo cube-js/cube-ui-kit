@@ -1,6 +1,6 @@
 # React Compiler and callback rules
 
-UI Kit requires React and React DOM 19.3 or newer. The release build runs React Compiler 1.0.0 with target `19` and imports the native `react/compiler-runtime`. Consumers receive compiled components without enabling Compiler in their applications. Compilation is incremental; known bailouts and legacy Form opt-outs remain explicit.
+UI Kit requires React and React DOM 19.3 or newer. The release build runs React Compiler 1.0.0 with target `19` and imports the native `react/compiler-runtime`. Consumers receive compiled components without enabling Compiler in their applications. Compilation is incremental; known bailouts remain explicit.
 
 ## Choose callbacks by their contract
 
@@ -22,7 +22,7 @@ Keep resource configuration reactive: connection identity, enablement, timing, l
 
 Do not add performance-only `useMemo` or `useCallback` to eligible compiled code. Use plain expressions and named pure helpers. When identity controls wiring in uncompiled execution, include every captured dependency, including stable callbacks. Prefer effect-local construction for effect-owned values. Preserve existing memos in functions that still bail out until both compilation and behavior are verified.
 
-A memo cache is not a permanent per-mount owner: React can discard it. Persistent instances belong in appropriate state/ref ownership; external setup and teardown belong in effects. Keep render pure and changing rendered data observable through props, state or subscriptions. Hidden mutable reads and discarded state counters do not make data Compiler-safe. Preserve the frozen legacy Form contract and its documented opt-outs; modern consumers subscribe with `Form.useValue`, selectors or `Form.Subscribe`. [Compiler guidance](https://react.dev/learn/react-compiler/introduction), [memo cache semantics](https://react.dev/reference/react/useMemo)
+A memo cache is not a permanent per-mount owner: React can discard it. Persistent instances belong in appropriate state/ref ownership; external setup and teardown belong in effects. Keep render pure and changing rendered data observable through props, state or subscriptions. Hidden mutable reads and discarded state counters do not make data Compiler-safe. Form consumers subscribe with `Form.useValue`, selectors or `Form.Subscribe`. [Compiler guidance](https://react.dev/learn/react-compiler/introduction), [memo cache semantics](https://react.dev/reference/react/useMemo)
 
 New components accept refs as props with the exact exposed DOM/imperative type. Existing `forwardRef` wrappers remain supported and migrate in focused batches that preserve generic inference, compound statics, merged refs and callback cleanup. Do not use a version branch or new compatibility wrapper.
 

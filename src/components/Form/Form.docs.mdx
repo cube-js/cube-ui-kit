@@ -5,14 +5,9 @@ import * as FormStories from './Form.stories';
 
 # Form
 
-Form provides field binding, validation, submission, and shared layout. UI Kit ships **two implementations behind the same component**:
+Form provides field binding, validation, submission, and shared layout. Create a controller with `Form.useController<Model>()` and pass it as `form`: every `<Form>` needs one. The controller gives typed models, narrow subscriptions, cancellable validation and submission, and is verified with React Compiler.
 
-| Implementation | How to select it | When to use it |
-| --- | --- | --- |
-| **Modern (recommended)** | `const form = Form.useController<Model>()`, then `<Form form={form}>` | New forms and incremental migrations; typed models, narrow subscriptions, cancellable validation/submission, and React Compiler verification |
-| Legacy | `Form.useForm()` or a root without a modern controller | Existing forms that have not been migrated |
-
-All examples on this page use the modern API. Existing legacy forms continue to work. [FormInstance (legacy)](/docs/forms-forminstance--docs) and [Field (legacy)](/docs/forms-field--docs) document compatibility APIs. Follow the [migration checklist](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/modern-form-migration.md) when converting a form; changing the creation hook alone is not sufficient.
+Upgrading from `Form.useForm()`, which is removed? Follow the [upgrade guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/modern-form-migration.md); changing the creation hook alone is not sufficient. To label content that is not an input inside a form, use [Field](/docs/forms-field--docs).
 
 ## Component
 
@@ -38,26 +33,25 @@ function EmailForm({ initialEmail, save }) {
 }
 ```
 
-Use `name` for ordinary bindings, including `name={['user', 'email']}` for nested data. Use an optional `field={form.field(path, options)}` descriptor for model-checked paths and inferred validator types. Modern strings are literal keys; dotted strings do not select nested data.
+Use `name` for ordinary bindings, including `name={['user', 'email']}` for nested data. Use an optional `field={form.field(path, options)}` descriptor for model-checked paths and inferred validator types. String names are literal keys; dotted strings do not select nested data.
 
-The [Modern Form guide](/docs/forms-modernform--docs) is the implementation reference. It covers [API choices](/docs/forms-modernform--docs#pick-one-binding-and-one-owner-for-each-concern), [reactive reads](/docs/forms-modernform--docs#read-a-value-show-status-or-reveal-a-section), [server defaults](/docs/forms-modernform--docs#load-server-data-refresh-defaults-or-discard-edits), [validation](/docs/forms-modernform--docs#validate-simple-rules-sibling-fields-or-an-api-response), [conditional fields](/docs/forms-modernform--docs#hide-fields-use-nested-data-or-build-a-wizard), [submission](/docs/forms-modernform--docs#submit-display-server-errors-and-reset), and [custom controls](/docs/forms-modernform--docs#implement-a-reusable-custom-control).
+The [Form guide](/docs/forms-modernform--docs) is the implementation reference. It covers [API choices](/docs/forms-modernform--docs#pick-one-binding-and-one-owner-for-each-concern), [reactive reads](/docs/forms-modernform--docs#read-a-value-show-status-or-reveal-a-section), [server defaults](/docs/forms-modernform--docs#load-server-data-refresh-defaults-or-discard-edits), [validation](/docs/forms-modernform--docs#validate-simple-rules-sibling-fields-or-an-api-response), [conditional fields](/docs/forms-modernform--docs#hide-fields-use-nested-data-or-build-a-wizard), [submission](/docs/forms-modernform--docs#submit-display-server-errors-and-reset), and [custom controls](/docs/forms-modernform--docs#implement-a-reusable-custom-control).
 
 ## Properties
 
 ### Form-specific Properties
 
-- **`form`** `FormController<T> | CubeFormInstance<T>` — Controller created by `Form.useController()` (recommended), or a legacy instance. Omitting it selects legacy behavior.
+- **`form`** `FormController<T>` — _(required)_ Controller created by `Form.useController()`
 - **`name`** `string` — Form name and prefix for generated field ids
-- **`onSubmit`** `(values: FormValues<T>, context: ModernSubmitContext) => void | Promise<void>` — Modern save callback after successful validation; context includes an `AbortSignal`
-- **`onSubmitFailed`** `(failure: ModernSubmitFailure) => void | Promise<void>` — Modern failure callback; inspect `status` for `'invalid'` or `'failed'`
-- **`onValuesChange`** `(values: FormValues<T>, change: FormChange) => void | Promise<void>` — Modern change callback with source, kind, and affected names
-- **`submitValues`** `'active' | 'all'` (default: `'active'`) — Modern native submission payload. Both modes validate active fields only.
-- **`onReset`** `(event: FormEvent<HTMLFormElement>) => void` — Modern native reset interception; `preventDefault()` cancels the reset
-- **`defaultValues`** `Partial<T>` — Legacy only. Modern defaults belong in the controller creation options; use explicit commands for later data.
+- **`onSubmit`** `(values: FormValues<T>, context: ModernSubmitContext) => void | Promise<void>` — Save callback after successful validation; context includes an `AbortSignal`
+- **`onSubmitFailed`** `(failure: ModernSubmitFailure) => void | Promise<void>` — Failure callback; inspect `status` for `'invalid'` or `'failed'`
+- **`onValuesChange`** `(values: FormValues<T>, change: FormChange) => void | Promise<void>` — Change callback with source, kind, and affected names
+- **`submitValues`** `'active' | 'all'` (default: `'active'`) — Native submission payload. Both modes validate active fields only.
+- **`onReset`** `(event: FormEvent<HTMLFormElement>) => void` — Native reset interception; `preventDefault()` cancels the reset
 - **`labelWidth`** `Styles['width']` — Label-area width with side-positioned labels
 - **`orientation`** `'vertical' | 'horizontal'` (default: `'vertical'`) — Form layout
 
-Root callbacks override controller callbacks; omitted callbacks fall back to the latest committed hook callbacks. Keep each callback in one place. Values passed to modern callbacks are readonly and potentially incomplete; map them to your API request type where necessary.
+Root callbacks override controller callbacks; omitted callbacks fall back to the latest committed hook callbacks. Keep each callback in one place. Values passed to callbacks are readonly and potentially incomplete; map them to your API request type where necessary.
 
 ### Inherited Form Properties
 
@@ -140,7 +134,7 @@ const form = Form.useController({ defaultValues: { email: 'user@example.com' } }
 form.reset({ values: { email: fetchedEmail } });
 ```
 
-Defaults initialize once. `adoptDefaultValues` can apply later API data while retaining user edits; `reset({ values })` replaces the baseline and current values. See the modern guide before choosing between them.
+Defaults initialize once. `adoptDefaultValues` can apply later API data while retaining user edits; `reset({ values })` replaces the baseline and current values. See the Form guide before choosing between them.
 
 <Canvas of={FormStories.WithDefaultValues} />
 
@@ -154,13 +148,13 @@ Defaults initialize once. `adoptDefaultValues` can apply later API data while re
 </Form>
 ```
 
-A thrown/rejected save error appears through `Form.SubmitError`. Validation errors appear on their fields. Modern Submit remains enabled after validation errors by default; pass `disableOnInvalid` to opt into disabling it. Double submission is guarded while work is pending.
+A thrown/rejected save error appears through `Form.SubmitError`. Validation errors appear on their fields. Submit remains enabled after validation errors by default; pass `disableOnInvalid` to opt into disabling it. Double submission is guarded while work is pending.
 
 <Canvas of={FormStories.WithValidationError} />
 
 ### Dialog forms
 
-[DialogForm](/docs/overlays-dialogform--docs) accepts the same modern controller and handles closing after success. It also supports existing legacy callers.
+[DialogForm](/docs/overlays-dialogform--docs) accepts the same controller and handles closing after success.
 
 ```tsx
 <DialogForm form={form} title="Edit profile" onSubmit={save}>
@@ -171,11 +165,11 @@ A thrown/rejected save error appears through `Form.SubmitError`. Validation erro
 
 A `Form` placed directly in a `Dialog`, wrapping its `Content` and `Footer`, lays itself out as the dialog's slot column: a flex column that grows into the dialog, lets `Content` scroll, and adds no space between the slots. That is the form's own `@in-dialog` state, so `styles` on the form still override it property by property. You can also name the state to change only the in-dialog case: `<Form styles={{ gap: { '': '2x', '@in-dialog': '1x' } }}>`. A form nested inside `Content` is an ordinary form.
 
-A modern `Form` anywhere in a dialog reports the user's unsaved edits to the dialog's `DialogTrigger` or `DialogContainer`, as `DialogForm` does, so Escape, a click outside and the close button ask "Discard changes?" first. A value set from code is not an edit, and a successful submit saves what it carried. Set `confirmDismiss={false}` on the trigger or container where backing out loses nothing. See [Unsaved edits](/docs/overlays-dialogtrigger--docs#unsaved-edits).
+A `Form` anywhere in a dialog reports the user's unsaved edits to the dialog's `DialogTrigger` or `DialogContainer`, as `DialogForm` does, so Escape, a click outside and the close button ask "Discard changes?" first. A value set from code is not an edit, and a successful submit saves what it carried. Set `confirmDismiss={false}` on the trigger or container where backing out loses nothing. See [Unsaved edits](/docs/overlays-dialogtrigger--docs#unsaved-edits).
 
 ## React Compiler
 
-The modern controller, subscriptions, input binding, and dialog workflows are tested with React Compiler on React 19.3. The published library is compiled using React’s native compiler runtime; consumers do not need to enable Compiler. Consumer render code must use `Form.useValue`, `Form.useFieldState`, or selectors to subscribe; imperative getters do not subscribe. This does not make legacy mutable instance reads Compiler-safe.
+The controller, subscriptions, input binding, and dialog workflows are tested with React Compiler on React 19.3. The published library is compiled using React’s native compiler runtime; consumers do not need to enable Compiler. Consumer render code must use `Form.useValue`, `Form.useFieldState`, or selectors to subscribe; imperative getters do not subscribe.
 
 ## Accessibility
 

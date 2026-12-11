@@ -8,7 +8,7 @@ Review the requested files or diff. By default, inspect staged, unstaged and rel
 
 Read [AGENTS.md](../../AGENTS.md) and the applicable authoring rules it links. They remain the source of truth; the checks below point to failure modes, not a second API manual. Include locale-only, documentation, story, type-fixture and tooling diffs when they affect a contract. Generated files and snapshots are evidence to check against their source, not hand-written implementation to lint.
 
-Library internals legitimately render native elements, integrate React Aria, implement tooltip providers and expose low-level state primitives. Cloud's app conventions about `Tabs`, `Layout.Panel`, member icons, query layers, navigation, hit-area thresholds or translation bindings do not become UI Kit requirements. Stories, docs and tests may intentionally demonstrate legacy APIs, invalid states and literal fixture text.
+Library internals legitimately render native elements, integrate React Aria, implement tooltip providers and expose low-level state primitives. Cloud's app conventions about `Tabs`, `Layout.Panel`, member icons, query layers, navigation, hit-area thresholds or translation bindings do not become UI Kit requirements. Stories, docs and tests may intentionally demonstrate deprecated APIs, invalid states and literal fixture text.
 
 ## Verify candidates before reporting
 
@@ -19,7 +19,7 @@ Actively try to disprove each candidate. Check surrounding branches, provider de
 - **Styles:** read the relevant [Tasty docs](../../AGENTS.md#tasty-and-glaze-documentation), then use [the probe](probe.md). `pnpm probe styles '{"gap":"2x"}'` checks generated CSS with Root's config loaded. A bare `renderStyles` import misses that config. Use `pnpm probe:browser render` for computed values, geometry, truncation, pointer behavior or screenshots; jsdom cannot establish those claims. Match viewport, state, font and scheme when comparing renders.
 - **Colors:** inspect [Usage](../../src/stories/Usage.docs.mdx#color-tokens), `src/tokens/palette.ts` and the installed [Glaze methodology](../../node_modules/.harnesspm/pkgs/@tenphi/glaze/harness/docs/methodology.md). Resolve aliases rather than treating references as literal colors. Check light/dark and both high-contrast variants when changing palette behavior; `pnpm probe tokens --scheme dark --hc` and browser renders can verify the affected pair.
 - **Accessibility:** hear the control with `pnpm probe render --sr` before reporting a name, description, state, reading-order or announcement defect; export `play` to drive focus and keys. Check [its limits](screen-reader.md#limits) before treating a silence as a bug, and say when a claim needs a real screen reader. For changed stories, `pnpm diagnostics:a11y --filter <title> --verbose` lists what axe-core finds in real Chromium, including contrast and target size; see [the accessibility baseline](storybook.md#the-accessibility-baseline).
-- **Forms and timing:** trace event ordering, cleanup and the selected backend. Follow [input rules](input-components.md) and [modern Form migration](../../src/components/Form/modern-form-migration.md) rather than applying legacy contracts to controllers. Use relevant existing behavior tests when needed to establish a candidate. Documentation-only reviews do not require component tests.
+- **Forms and timing:** trace event ordering, cleanup and subscriptions. Follow [input rules](input-components.md) and the [Form guide](../../src/components/Form/modern-form-guide.md). Use relevant existing behavior tests when needed to establish a candidate. Documentation-only reviews do not require component tests.
 
 Attach verification limits to each affected finding. Say what code proves and what a probe or test established; if runtime behavior was inferred only, label it `not verified — read-only`. Drop candidates whose premise cannot be established. Do not turn a missing tool or failing environment into a component bug.
 
@@ -121,15 +121,11 @@ Flag form inputs that duplicate provider merging, ids, validation normalization 
 
 ### Keep field chrome and DOM props in their owners
 
-Flag duplicate validation icons, missing `wrapWithField` wiring, stale label/control ids or a form instance passed as a DOM `form` attribute. Preserve the shared hook's legacy and modern handling rather than removing the supported input `form` prop. See [input rules](input-components.md).
+Flag duplicate validation icons, missing `wrapWithField` wiring, stale label/control ids or a form controller passed as a DOM `form` attribute. Keep the supported input `form` prop rather than removing it. See [input rules](input-components.md).
 
-### Preserve the selected form backend
+### Subscribe to form state during render
 
-Flag implicit legacy-to-modern migrations, controller casts through legacy wrappers or backend changes on a mounted root. Modern Form is opt-in per form; `Form.Item` stays legacy-only. Preserve existing compatibility contracts; see [migration](../../src/components/Form/modern-form-migration.md).
-
-### Subscribe to modern form state during render
-
-Flag controller getters or mutable legacy flags used as reactive modern render state. Use `useValue`, `useFieldState`, selectors or `Subscribe`. Register inputs and update their options after commit; see [input rules](input-components.md).
+Flag controller getters used as reactive render state. Use `useValue`, `useFieldState`, selectors or `Subscribe`. Register inputs and update their options after commit; see [input rules](input-components.md).
 
 ### Declare validator dependencies by their meaning
 

@@ -13,8 +13,8 @@ For modern forms, follow the [use-case guide](/docs/forms-modernform--docs). Bin
 ## Identity & Form Integration
 
 - **`field`** `FormField<Value>` — Typed modern binding created by `form.field(path, options)`. Supports nested paths and takes precedence over `form` and `name`. Built-in bindings accept `null` and `undefined` alongside their normal model value; display fallbacks do not replace stored nulls.
-- **`name`** `string | readonly (string | number)[]` — Field name when a descriptor is not supplied. Modern forms accept literal strings or nested tuple paths, such as `['users', 0, 'email']`. Legacy forms accept strings only and retain dot notation.
-- **`form`** `CubeFormInstance | FormController<T>` — Legacy instance or modern controller. Automatically provided when inside a Form context. Pass it explicitly to link an input to a form it is not nested in, or to override the surrounding form.
+- **`name`** `string | readonly (string | number)[]` — Field name when a descriptor is not supplied. Accepts literal strings or nested tuple paths, such as `['users', 0, 'email']`.
+- **`form`** `FormController<T>` — The form controller. Automatically provided inside a `<Form>`. Pass it explicitly to link an input to a form it is not nested in, or to override the surrounding form.
 - **`defaultValue`** `any` — Initial field value. Modern controller values/defaults take precedence, including explicit `null` and `undefined`.
 - **`preserve`** `boolean` (modern default: `true`) — Retain the value after the last input for this field unmounts.
 - **`isEqual`** `(previous, next) => boolean` — Modern field dirty-value comparator.
@@ -82,7 +82,7 @@ A style prop wins over `fieldStyles` for the same key. `fieldStyles` keeps worki
 
 A state map on a style prop resolves against the element it lands on, which is the wrapper on a labelled field. Use media, container or root states there, not the input's own states such as `focused`. A state map on `controlWidth` resolves against the control. `className`, `style`, `qa` and `ref` never move to the wrapper.
 
-Fields without labels no longer reserve an empty side or split label column. If a row should intentionally align with neighbouring side labels, add `fieldStyles={{ padding: '$full-label-width left' }}`. For a nameless legacy `Form.Item`, put that padding on the item's `styles` instead; it owns the wrapper. Remove deprecated `forceField` when migrating these rows.
+Fields without labels no longer reserve an empty side or split label column. If a row should intentionally align with neighbouring side labels, add `fieldStyles={{ padding: '$full-label-width left' }}`. Remove deprecated `forceField` when migrating these rows.
 
 ## Necessity Indicators
 
@@ -207,4 +207,4 @@ function ExampleForm() {
 
 - [Base Properties](/docs/getting-started-base-properties--docs) — Common styling and layout properties
 - [Form](/docs/forms-form--docs) — Form container with validation and state management
-- [Field](/docs/forms-field--docs) — Legacy field wrapper (for custom components only)
+- [Field](/docs/forms-field--docs) — A label around content that is not an input
