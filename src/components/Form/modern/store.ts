@@ -1218,11 +1218,14 @@ export function createFormStore<
         const owner = binding;
         const callbacks = resolveCallbacks();
         let result: ModernSubmitResult<ErrorValue>;
-        if (!validation.isValid) {
+        // Not `validation.isValid`, which is false without fields: a form with
+        // no inputs, such as a confirmation dialog, still submits.
+        const invalidFields = validation.fields.filter(
+          (field) => !field.isValid,
+        );
+        if (invalidFields.length) {
           const errors = Object.fromEntries(
-            validation.fields
-              .filter((field) => !field.isValid)
-              .map((field) => [field.name, field.errors]),
+            invalidFields.map((field) => [field.name, field.errors]),
           );
           result = { status: 'invalid', errors: Object.freeze(errors) };
           try {
