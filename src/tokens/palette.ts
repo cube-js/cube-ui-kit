@@ -96,9 +96,9 @@ const TINTED_SURFACE_TONE_OFFSET = 2;
  * `surface-4`), half the text ramp's. The faint `disabled-surface` chip keeps
  * its own `0.2`, which never read as a tint.
  *
- * A disabled control is grey in every theme and type, the way Material 3, Radix,
- * Spectrum and Fluent paint it: one neutral chip and one neutral label, never a
- * faded copy of the brand or status color. Color says what an action is (brand,
+ * A disabled control is grey in every theme but `special` and in every type, the
+ * way Material 3, Radix, Spectrum and Fluent paint it: neutral chips and labels,
+ * never a faded copy of the brand or status color. Color says what an action is (brand,
  * destructive, success), and a control nobody can press is none of those.
  *
  * Half the text ramp's share, because chroma shows more on a light grey: at the
@@ -1163,7 +1163,7 @@ function buildPalette(
 
   const defaultTheme = glaze(hue, saturation, instanceConfig);
 
-  // The disabled label, ~cr 2.0 against `surface` in light and dark: sub-AA on
+  // The disabled label, ~cr 2.0 against `surface` in light and 1.85 in dark: sub-AA on
   // purpose, so it reads as disabled, and the house figure the white-alpha labels
   // of the special theme are solved for too. High contrast takes it a step
   // further (~cr 2.35), as it does the surface ladder. See `DISABLED_SATURATION`.
@@ -1306,8 +1306,8 @@ function buildPalette(
     },
     // Disabled fill chip + text — both adaptive (mode 'auto') and positioned
     // with relative tone deltas against `surface` so the disabled state has the
-    // same perceived intensity in light and dark, and a step more in high
-    // contrast. No numeric contrast prop is needed: tone is already on a
+    // same perceived intensity in light and dark; high contrast steps the label
+    // up, not the chip. No numeric contrast prop is needed: tone is already on a
     // WCAG-uniform scale.
     //
     // The chip sits ~cr 1.11 vs `surface` (a faint greyed pill for the OUTLINE
@@ -1351,8 +1351,10 @@ function buildPalette(
     // `RadioGroup` with `buttonType="primary"` shows its selected option by this
     // chip alone. Its label is `disabledLabel`, the grey of every other disabled
     // label, at cr 1.53 on the chip in light, 1.45 in dark and 1.58 in high
-    // contrast, about what the white label on the old brand-tinted chip
-    // measured (1.58 and 1.57).
+    // contrast: about what the white label on the old brand-tinted chip
+    // measured in light and dark (1.58 and 1.57), and 0.1 under its high
+    // contrast 1.69, which a label of its own for that tier alone would win
+    // back at the cost of the one shared grey.
     //
     // `accent-disabled-text` labels a SELECTED disabled `outline`, `outline-2` or
     // `clear` control. That state keeps the enabled selected chip, which is what

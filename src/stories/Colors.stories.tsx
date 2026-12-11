@@ -541,7 +541,7 @@ export const DisabledStates: Story = {
   render: () => (
     <StoryPage
       title="Disabled states"
-      description="A disabled control is grey in every theme but special: one neutral label, on a faint chip for outline and item controls and a step stronger one for solid controls."
+      description="A disabled control is grey in every theme but special: a neutral label, a step stronger when selected, on a faint chip for outline and item controls and a step stronger one for solid controls."
     >
       <Grid>
         {disabledPairs.map((pair) => (

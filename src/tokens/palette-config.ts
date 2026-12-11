@@ -138,9 +138,8 @@ export interface PaletteConfig {
   /**
    * The **accent** zone — the brand. Drives the `accent-*` family on every theme,
    * `primary` / `purple` / `special`, and the brand-tinted `focus`. Its hue is also the
-   * default for
-   * {@link PaletteConfig.base}, and its saturation the default every status theme
-   * inherits.
+   * default for {@link PaletteConfig.base}, and its saturation the default every status
+   * theme inherits.
    *
    * **As numbers** — `{ hue, saturation }`. One saturation scale for the whole theme, by
    * design: every color's own `saturation` is a 0–1 factor of this seed — `surface` at
