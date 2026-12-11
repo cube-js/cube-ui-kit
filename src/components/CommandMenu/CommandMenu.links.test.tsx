@@ -53,6 +53,37 @@ describe('CommandMenu navigation items', () => {
     },
   );
 
+  it('routes a link in place with Ctrl+Enter on a Mac, where Ctrl opens no tab', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const user = userEvent.setup();
+    const menuAction = vi.fn();
+    const navigate = vi.fn();
+    render(
+      <Root navigation={{ useHref: String, useNavigate: () => navigate }}>
+        <CommandMenu onAction={menuAction}>
+          <CommandMenu.Item key="workbook" tooltip={false} to="/workbooks/mac">
+            Workbook
+          </CommandMenu.Item>
+        </CommandMenu>
+      </Root>,
+    );
+
+    try {
+      await user.click(screen.getByRole('searchbox'));
+      await user.keyboard('{ArrowDown}{Control>}{Enter}{/Control}');
+
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(
+        '/workbooks/mac',
+        undefined,
+      );
+      expect(menuAction).toHaveBeenCalledExactlyOnceWith('workbook', {
+        opensElsewhere: false,
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it.each(['command', 'to', 'href'])(
     'preserves a consumer-provided accessible label on a %s item',
     async (kind) => {

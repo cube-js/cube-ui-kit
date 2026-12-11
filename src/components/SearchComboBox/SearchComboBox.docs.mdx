@@ -174,7 +174,7 @@ The `mods` property accepts the following modifiers you can override:
 
 <Story of={SearchComboBoxStories.NavigationItems} />
 
-A suggestion with `to` or `href` leads somewhere. A click or `Enter` routes it through the app's navigation adapter (`Root`'s `navigation`), then fires `onSelect` and clears the input, as for any suggestion. Its row is a real link, so the browser's own gestures work too: Cmd/Ctrl-, Shift- or Alt-click, a middle click and Cmd/Ctrl/Shift/Alt+`Enter` open it natively (a new tab, a new window or a download), without `onSelect`, and the text and the list stay. A right click shows the link's own context menu.
+A suggestion with `to` or `href` leads somewhere. A click or `Enter` routes it through the app's navigation adapter (`Root`'s `navigation`), then fires `onSelect` and clears the input, as for any suggestion. Its row is a real link, so the browser's own gestures work too: Cmd/Ctrl-, Shift- or Alt-click, a middle click and Cmd/Ctrl/Shift/Alt+`Enter` open it natively (a new tab, a new window or a download), without `onSelect`, and the text and the list stay. Ctrl on a Mac is no new-tab key, so Ctrl+`Enter` there picks the suggestion as `Enter` does. A right click shows the link's own context menu.
 
 `to` reads as in `Menu.Item`: a `!` prefix opens a new tab and `@` a native route. `navigationOptions` go to the adapter's `navigate`, and `target`, `rel`, `download`, `ping`, `referrerPolicy` and `hrefLang` to the link.
 
@@ -271,7 +271,7 @@ useEffect(() => {
 - `ArrowDown` - Opens the popover (if closed) or moves focus to the next suggestion. A disabled option is reached too, as WAI-ARIA keeps it focusable, so a screen reader says why it is unavailable; Enter ignores it, and the list never highlights one on its own
 - `ArrowUp` - Opens the popover (if closed) or moves focus to the previous suggestion
 - `Enter` - Selects the highlighted suggestion, falling back to the first suggestion the user can pick; when there is none, submits the raw text via `onSubmit`. On a disabled suggestion the arrow keys reached, it does nothing
-- `Cmd`/`Ctrl`/`Shift`/`Alt` + `Enter` - On a suggestion with `to` or `href`, opens it natively instead, and nothing is picked
+- `Cmd`/`Ctrl`/`Shift`/`Alt` + `Enter` - On a suggestion with `to` or `href`, opens it natively instead, and nothing is picked (on a Mac, `Ctrl` + `Enter` picks it as `Enter` does)
 - `Escape` - Closes the popover (if open) or clears the input (if clearable and popover closed). A popover a load still holds back, before `loadingDelay` has passed, counts as closed: `Escape` cancels it and clears the input, or goes on to a surrounding dialog when the input is empty
 - `Home` / `End` - Moves focus to the first / last suggestion (when the popover is open)
 - Typing - Filters suggestions based on the input value

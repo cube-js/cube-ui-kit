@@ -1,4 +1,4 @@
-import { opensElsewhere } from './item-link';
+import { hasLinkModifier, opensElsewhere } from './item-link';
 
 const NO_KEYS = {
   ctrlKey: false,
@@ -8,7 +8,7 @@ const NO_KEYS = {
 };
 
 describe('opensElsewhere', () => {
-  it.each(['ctrlKey', 'metaKey', 'altKey', 'shiftKey'] as const)(
+  it.each(['metaKey', 'altKey', 'shiftKey'] as const)(
     'counts a link followed with %s as opened elsewhere',
     (key) => {
       expect(opensElsewhere({}, { ...NO_KEYS, [key]: true })).toBe(true);
@@ -40,6 +40,35 @@ describe('opensElsewhere', () => {
     'reads a plain activation with download $download as elsewhere: $expected',
     ({ download, expected }) => {
       expect(opensElsewhere({ download }, NO_KEYS)).toBe(expected);
+    },
+  );
+});
+
+describe('hasLinkModifier', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    { platform: 'MacIntel', key: 'metaKey', expected: true },
+    { platform: 'MacIntel', key: 'ctrlKey', expected: false },
+    { platform: 'Win32', key: 'ctrlKey', expected: true },
+    { platform: 'Linux x86_64', key: 'ctrlKey', expected: true },
+  ] as const)(
+    'on $platform, reads $key as a link key: $expected',
+    ({ platform, key, expected }) => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+
+      expect(hasLinkModifier({ ...NO_KEYS, [key]: true })).toBe(expected);
+      expect(opensElsewhere({}, { ...NO_KEYS, [key]: true })).toBe(expected);
+    },
+  );
+
+  it.each(['MacIntel', 'Win32'])(
+    'on %s, reads Shift and Alt as link keys',
+    (platform) => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+
+      expect(hasLinkModifier({ ...NO_KEYS, shiftKey: true })).toBe(true);
+      expect(hasLinkModifier({ ...NO_KEYS, altKey: true })).toBe(true);
     },
   );
 });

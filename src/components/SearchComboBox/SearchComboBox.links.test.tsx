@@ -66,6 +66,29 @@ describe('SearchComboBox navigation items', () => {
     },
   );
 
+  it('picks and routes a suggestion with Ctrl+Enter on a Mac, where Ctrl opens no tab', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+
+    try {
+      const { navigate, onSelect, input } = renderSearch();
+
+      await userEvent.type(input, 'Sales');
+      await screen.findByRole('option', { name: 'Sales workbook' });
+      await userEvent.keyboard('{Control>}{Enter}{/Control}');
+
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/workbooks/sales', {
+        replace: true,
+      });
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+        'sales',
+        'Sales workbook',
+      );
+      expect(input).toHaveValue('');
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('puts the option on an anchor that covers the row', async () => {
     const { input } = renderSearch();
 

@@ -1,4 +1,5 @@
 import {
+  isMac,
   openLink,
   shouldClientNavigate,
   useGlobalListeners,
@@ -32,9 +33,25 @@ export interface LinkModifiers {
   shiftKey: boolean;
 }
 
+/**
+ * The keys a browser reads on a link: Cmd or Ctrl for a new tab, Shift for a
+ * new window and Alt for a download. Ctrl on macOS isn't one: with a click it
+ * opens the context menu, and with Enter the link would load in this tab.
+ */
+export function getLinkModifiers(event: LinkModifiers): LinkModifiers {
+  return {
+    ctrlKey: event.ctrlKey && !isMac(),
+    metaKey: event.metaKey,
+    altKey: event.altKey,
+    shiftKey: event.shiftKey,
+  };
+}
+
 /** An activation the browser would follow natively rather than in place. */
 export function hasLinkModifier(event: LinkModifiers): boolean {
-  return event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
+  const { ctrlKey, metaKey, altKey, shiftKey } = getLinkModifiers(event);
+
+  return ctrlKey || metaKey || altKey || shiftKey;
 }
 
 const SAME_CONTEXT_TARGETS = new Set(['', '_self', '_parent', '_top']);
@@ -174,8 +191,10 @@ export function followItemLink(
   navigation: ItemLinkNavigation,
   navigationOptions?: NavigateOptions,
 ) {
+  const modifiers = getLinkModifiers(event);
+
   if (
-    shouldClientNavigate(anchor, event) &&
+    shouldClientNavigate(anchor, modifiers) &&
     !navigation.isDefault &&
     !link.isCurrentDocument &&
     !link.nativeRoute &&
@@ -191,8 +210,13 @@ export function followItemLink(
     // A clone, so the opening click reaches neither the row's handlers nor
     // React Aria's. `openLink` gives WebKit and Firefox the modifiers they
     // read from a script's click.
-    openLink(anchor.cloneNode(false) as HTMLAnchorElement, event, false);
+    openLink(anchor.cloneNode(false) as HTMLAnchorElement, modifiers, false);
   }
+}
+
+/** Any modifier key: a pointer gesture the browser handles on a link. */
+function hasPointerModifier(event: LinkModifiers) {
+  return event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
 }
 
 /**
@@ -214,7 +238,8 @@ export function useModifiedLinkPress<T extends Element>(
       skippedPointerUp.current = null;
       removeAllGlobalListeners();
       // A modified native gesture must not start Aria's delayed-click fallback.
-      if (isLink && hasLinkModifier(event)) {
+      // Ctrl counts on macOS too: there it opens the link's context menu.
+      if (isLink && hasPointerModifier(event)) {
         const pointerId = event.pointerId;
         const ownerDocument = event.currentTarget.ownerDocument;
         const recordSkippedUp = (up: globalThis.PointerEvent) => {
@@ -238,7 +263,7 @@ export function useModifiedLinkPress<T extends Element>(
         skippedPointerUp.current = null;
         return;
       }
-      if (isLink && hasLinkModifier(event)) return;
+      if (isLink && hasPointerModifier(event)) return;
       onPointerUp?.(event);
     },
   };
