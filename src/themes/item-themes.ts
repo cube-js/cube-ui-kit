@@ -81,7 +81,7 @@ export const DEFAULT_PRIMARY_STYLES: Styles = {
   // increasing contrast against `#surface` (cr ≈ 4.5 → 4.8 → 5.2 in light,
   // similar in dark), so hover and pressed read visibly *darker* than the
   // default state in both schemes. Disabled drops the brand: a neutral grey
-  // chip (`accent-disabled-surface`, cr ≈ 1.3 vs surface) under the grey label
+  // chip (`accent-disabled-surface`, cr ≈ 1.4 against the page) under the grey label
   // every disabled control takes, the same in every theme (see
   // `DISABLED_SATURATION` in `palette.ts`).
   fill: {
@@ -130,11 +130,12 @@ export const DEFAULT_OUTLINE_STYLES: Styles = mergeStyles(
     // `#primary-accent-surface.X` over the body would be, but visually almost
     // identical, and a solid color contrast checkers can read). Disabled
     // paints the neutral `#disabled-surface` chip. When SELECTED it keeps the
-    // enabled selected chip instead and fades
-    // only the LABEL, to `#accent-disabled-text`, the grey of every disabled
-    // label — so a disabled segmented control still shows which option is
-    // active (CUB-3912) without the chip changing weight at all. Every
-    // `selected & disabled` entry in this file exists for that reason.
+    // enabled selected chip instead and fades only the LABEL, to
+    // `#accent-disabled-text`: grey like every disabled label, but a step
+    // stronger than its siblings', because the 9% chip alone sits only ~1.05
+    // from theirs. Together they keep a disabled segmented control showing
+    // which option is active (CUB-3912) without the chip changing weight at
+    // all. Every `selected & disabled` entry in this file exists for that reason.
     //
     // Fading the label alone is what keeps the state honest. The chip is the
     // thing that says "this one is on", and a disabled control has no business

@@ -366,7 +366,8 @@ describe('palette tokens', () => {
    * the neutral ramp has. They used to be faded copies of the brand or status
    * color, at twice to six times the placeholder's chroma in each theme's own
    * hue. Measured against the placeholder of the same scheme, so the relation
-   * survives a re-seeded palette.
+   * holds whatever color seeds the base. A status theme seeded above the accent
+   * scales them with its own seed, as it scales `border`.
    */
   it('paints every disabled color in the neutral base zone', () => {
     const tokens = getPaletteTokens();
@@ -390,6 +391,29 @@ describe('palette tokens', () => {
         expect(chromaOf(colors[name]), `${name} @ '${state}'`).toBeLessThan(
           chromaOf(placeholder),
         );
+      }
+    }
+  });
+
+  /**
+   * A selected disabled `outline`, `outline-2` or `clear` control keeps its
+   * enabled selected chip, a 9% tint only ~1.05 from a sibling's disabled chip,
+   * so its label has to show the selection too (CUB-3912). Grey, it does so by
+   * weight: a step stronger than every other disabled label, in every scheme
+   * and every colored theme.
+   */
+  it('keeps a selected disabled label a step stronger than its siblings', () => {
+    const tokens = getPaletteTokens();
+
+    for (const state of ['', '@dark', '@hc', '@dark & @hc']) {
+      const colors = variant(tokens, state);
+      const sibling = colors['#disabled-surface-text'];
+
+      for (const theme of ['primary', 'danger', 'success', 'warning', 'note']) {
+        expect(
+          contrastOf(colors[`#${theme}-accent-disabled-text`], sibling),
+          `${theme} @ '${state}'`,
+        ).toBeGreaterThanOrEqual(1.3);
       }
     }
   });

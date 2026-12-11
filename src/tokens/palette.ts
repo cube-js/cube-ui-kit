@@ -91,8 +91,10 @@ const TINTED_SURFACE_SATURATION = 0.2;
 const TINTED_SURFACE_TONE_OFFSET = 2;
 
 /**
- * Saturation factor of every disabled color: the base zone's share for the
- * surface ladder (`surface-2` to `surface-4`), half the text ramp's.
+ * Saturation factor of the disabled labels and of the solid controls' disabled
+ * chip: the base zone's share for the surface ladder (`surface-2` to
+ * `surface-4`), half the text ramp's. The faint `disabled-surface` chip keeps
+ * its own `0.2`, which never read as a tint.
  *
  * A disabled control is grey in every theme and type, the way Material 3, Radix,
  * Spectrum and Fluent paint it: one neutral chip and one neutral label, never a
@@ -1161,15 +1163,16 @@ function buildPalette(
 
   const defaultTheme = glaze(hue, saturation, instanceConfig);
 
-  // The one disabled label, ~cr 2.0 against `surface` in every scheme: sub-AA on
+  // The disabled label, ~cr 2.0 against `surface` in light and dark: sub-AA on
   // purpose, so it reads as disabled, and the house figure the white-alpha labels
-  // of the special theme are solved for too. See `DISABLED_SATURATION`.
-  const disabledLabel = {
+  // of the special theme are solved for too. High contrast takes it a step
+  // further (~cr 2.35), as it does the surface ladder. See `DISABLED_SATURATION`.
+  const disabledLabel: RegularColorDef = {
     hue: baseHue,
     base: 'surface',
-    tone: '-23',
+    tone: ['-23', '-28'],
     saturation: baseChroma(DISABLED_SATURATION),
-  } as const;
+  };
 
   defaultTheme.colors({
     // ---- Surfaces (neutral, very low saturation) ----
@@ -1303,8 +1306,9 @@ function buildPalette(
     },
     // Disabled fill chip + text — both adaptive (mode 'auto') and positioned
     // with relative tone deltas against `surface` so the disabled state has the
-    // same perceived intensity in light, dark, and high-contrast schemes. No
-    // numeric contrast prop is needed: tone is already on a WCAG-uniform scale.
+    // same perceived intensity in light and dark, and a step more in high
+    // contrast. No numeric contrast prop is needed: tone is already on a
+    // WCAG-uniform scale.
     //
     // The chip sits ~cr 1.11 vs `surface` (a faint greyed pill for the OUTLINE
     // and item disabled states) and the label ~cr 2.02 (`disabledLabel`). Both
@@ -1340,28 +1344,33 @@ function buildPalette(
     // `hue: baseHue` puts them in the base zone, so a disabled danger button
     // greys out exactly as a primary one does (see `DISABLED_SATURATION`).
     //
-    // `accent-disabled-surface` is a PRIMARY button's disabled chip, ~cr 1.3
-    // against `surface` (Material 3's disabled container sits there too): a
-    // step stronger than `disabled-surface` (~cr 1.11), because a PRIMARY button
-    // has no border to draw its shape, and a disabled `RadioGroup` with
-    // `buttonType="primary"` shows its selected option by this chip alone. Its
-    // label is `disabledLabel`, the grey of every other disabled label, at
-    // cr 1.53 on the chip in light and 1.45 in dark, about what the white label
-    // on the old brand-tinted chip measured (1.58 and 1.57).
+    // `accent-disabled-surface` is a PRIMARY button's disabled chip, ~cr 1.4
+    // against the page (1.7 in high contrast; Material 3's disabled container
+    // sits there too): a step stronger than `disabled-surface` (~cr 1.11),
+    // because a PRIMARY button has no border to draw its shape, and a disabled
+    // `RadioGroup` with `buttonType="primary"` shows its selected option by this
+    // chip alone. Its label is `disabledLabel`, the grey of every other disabled
+    // label, at cr 1.53 on the chip in light, 1.45 in dark and 1.58 in high
+    // contrast, about what the white label on the old brand-tinted chip
+    // measured (1.58 and 1.57).
     //
     // `accent-disabled-text` labels a SELECTED disabled `outline`, `outline-2` or
     // `clear` control. That state keeps the enabled selected chip, which is what
-    // says "this one is on", and fades only the label, to the same grey.
+    // says "this one is on", but the chip is a 9% tint, only ~1.05 from a
+    // sibling's disabled chip, so the label has to say it too (CUB-3912). It
+    // once did by its brand hue; grey, it does by weight: a step stronger than
+    // `disabledLabel`, ~cr 2.8 against the page in light, 2.5 in dark and 3.6 in
+    // high contrast, ~1.35 from its siblings' label.
     //
     // The special theme keeps its own pair: its `surface` is a fixed dark tone.
     'accent-disabled-surface': {
       hue: baseHue,
       base: 'surface',
-      tone: '-9',
+      tone: ['-9', '-13'],
       saturation: baseChroma(DISABLED_SATURATION),
     },
     'accent-disabled-surface-text': disabledLabel,
-    'accent-disabled-text': disabledLabel,
+    'accent-disabled-text': { ...disabledLabel, tone: ['-32', '-38'] },
 
     // ---- Isometric cube faces ----
     // The three shading steps of the kit's isometric cube artwork: the lit top

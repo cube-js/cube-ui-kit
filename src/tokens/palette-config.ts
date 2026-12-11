@@ -137,8 +137,8 @@ export type PaletteThemeName =
 export interface PaletteConfig {
   /**
    * The **accent** zone — the brand. Drives the `accent-*` family on every theme,
-   * `primary` / `purple` / `special`, and the brand-tinted odds and ends (`focus`, the
-   * loading faces). Its hue is also the default for
+   * `primary` / `purple` / `special`, and the brand-tinted `focus`. Its hue is also the
+   * default for
    * {@link PaletteConfig.base}, and its saturation the default every status theme
    * inherits.
    *
@@ -188,7 +188,8 @@ export interface PaletteConfig {
   accent?: PaletteSeed;
   /**
    * The **base** zone: the neutral chrome — `surface` and its ladder, the
-   * `surface-text*` ramp, `border`, `placeholder`, and every theme's disabled colors.
+   * `surface-text*` ramp, `border`, `placeholder`, the loading faces, and the disabled
+   * colors of every theme but `special`.
    *
    * **Omit it and the zone follows the accent** — the chrome carries a faint tint of the
    * brand, at {@link SURFACE_SATURATION_SHARE} of its chroma, unless you say otherwise.

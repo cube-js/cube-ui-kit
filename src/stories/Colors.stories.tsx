@@ -378,13 +378,13 @@ const disabledPairs: ColorPair[] = [
     label: 'Primary disabled (selected)',
     fill: '#primary-accent-selected-fill',
     texts: ['#primary-accent-disabled-text'],
-    note: 'The selected chip kept as-is, with only the label faded — the selected disabled state of outline, outline-2 and clear',
+    note: 'The selected chip kept as-is, with a grey label a step stronger than its siblings — the selected disabled state of outline, outline-2 and clear',
   },
   {
     label: 'Special disabled',
     fill: '#special-accent-disabled-surface',
     texts: ['#special-accent-disabled-surface-text'],
-    note: 'Fixed-mode disabled pair for the special theme',
+    note: 'Fixed-mode disabled pair for the special theme, which keeps its own dark register',
   },
 ];
 
@@ -541,7 +541,7 @@ export const DisabledStates: Story = {
   render: () => (
     <StoryPage
       title="Disabled states"
-      description="A disabled control is grey in every theme: one neutral label, on a faint chip for outline and item controls and a step stronger one for solid controls."
+      description="A disabled control is grey in every theme but special: one neutral label, on a faint chip for outline and item controls and a step stronger one for solid controls."
     >
       <Grid>
         {disabledPairs.map((pair) => (

@@ -372,7 +372,7 @@ function Radio(rawProps: CubeRadioProps, ref) {
   // outline+selected look — this is the only place mods.selected intentionally
   // decouples from the aria/isSelected state. Suppressed while disabled: the
   // real selected radio is then painted with the primary disabled chip
-  // (`accent-disabled-surface`), a step darker than its siblings' outline
+  // (`accent-disabled-surface`), a step stronger than its siblings' outline
   // disabled chip, and faking `selected` on the siblings would give them the
   // tinted selected chip and erase the distinction.
   let forceSelectedMod = false;
