@@ -45,8 +45,19 @@ const TrayElement = tasty({
     height: 'max 90dvh',
     width: '$min-dialog-size 90vw',
     pointerEvents: 'auto',
+    // The decelerating curve popovers use: most of the way at once, then a
+    // long settle, so a tray looks in place early and gone early.
     transition:
-      'transform $overlay-transition ease-in-out, opacity $overlay-transition linear, visibility 0ms linear',
+      'translate $overlay-transition cubic-bezier(0, 0, .2, 1), opacity $overlay-transition cubic-bezier(0, 0, .2, 1), visibility 0ms linear',
+    // Attached to the bottom edge, a tray comes out of that edge: closed, it
+    // sits one full height below its place. Reduced motion keeps the fade.
+    // `none` in place, not a zero translate: any translate makes the tray the
+    // containing block of its fixed descendants, which would then position
+    // against it and be clipped. `none` still animates to and from `0 100%`.
+    translate: {
+      '': '0 100%',
+      'open | @reduced-motion': 'none',
+    },
     opacity: {
       '': 0,
       open: '.9999',
