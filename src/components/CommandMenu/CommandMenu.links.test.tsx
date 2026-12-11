@@ -40,7 +40,9 @@ describe('CommandMenu navigation items', () => {
       expect(onKeyDown).toHaveBeenCalledTimes(1);
       expect(onKeyDown.mock.calls[0][0].key).toBe('Enter');
       expect(itemAction).toHaveBeenCalledExactlyOnceWith();
-      expect(menuAction).toHaveBeenCalledExactlyOnceWith('workbook');
+      expect(menuAction).toHaveBeenCalledExactlyOnceWith('workbook', {
+        opensElsewhere: false,
+      });
       expect(search).toHaveFocus();
       if (kind === 'to' || kind === 'href')
         expect(navigate).toHaveBeenCalledExactlyOnceWith(
@@ -119,7 +121,9 @@ describe('CommandMenu navigation items', () => {
       expect(item).toHaveAttribute('href', '/workbooks/saved');
       await user.keyboard(key === 'Enter' ? '{Enter}' : ' ');
       expect(itemAction).toHaveBeenCalledExactlyOnceWith();
-      expect(menuAction).toHaveBeenCalledExactlyOnceWith('saved');
+      expect(menuAction).toHaveBeenCalledExactlyOnceWith('saved', {
+        opensElsewhere: false,
+      });
       expect(close).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledExactlyOnceWith('/workbooks/saved', {
         replace: true,
@@ -148,7 +152,9 @@ describe('CommandMenu navigation items', () => {
     await user.click(screen.getByPlaceholderText('Search commands...'));
     await user.keyboard('{ArrowDown}{Enter}');
     expect(itemAction).toHaveBeenCalledExactlyOnceWith();
-    expect(menuAction).toHaveBeenCalledExactlyOnceWith('create');
+    expect(menuAction).toHaveBeenCalledExactlyOnceWith('create', {
+      opensElsewhere: false,
+    });
     expect(calls).toEqual(['item', 'menu']);
   });
 
@@ -229,14 +235,18 @@ describe('CommandMenu navigation items', () => {
     expect(destination).not.toHaveAttribute('aria-checked');
     await user.keyboard('{ArrowDown}{Enter}');
     expect(onSelectionChange).toHaveBeenCalledExactlyOnceWith(['create']);
-    expect(onAction).toHaveBeenCalledExactlyOnceWith('create');
+    expect(onAction).toHaveBeenCalledExactlyOnceWith('create', {
+      opensElsewhere: false,
+    });
     await user.keyboard('{ArrowDown}{Enter}');
     expect(navigate).toHaveBeenCalledExactlyOnceWith(
       '/workbooks/saved',
       undefined,
     );
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
-    expect(onAction).toHaveBeenNthCalledWith(2, 'saved');
+    expect(onAction).toHaveBeenNthCalledWith(2, 'saved', {
+      opensElsewhere: false,
+    });
   });
 
   it('does not activate an item during composition or on a repeated key', async () => {
@@ -292,7 +302,9 @@ describe('CommandMenu navigation items', () => {
       screen.getByRole('menuitem', { name: 'Create workbook' }).id,
     );
     await user.keyboard('{Enter}');
-    expect(onAction).toHaveBeenCalledExactlyOnceWith('create');
+    expect(onAction).toHaveBeenCalledExactlyOnceWith('create', {
+      opensElsewhere: false,
+    });
     expect(navigate).not.toHaveBeenCalled();
     await user.click(disabled);
     expect(onAction).toHaveBeenCalledTimes(1);

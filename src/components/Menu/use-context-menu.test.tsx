@@ -279,7 +279,7 @@ describe('useContextMenu', () => {
     const editItem = getByText('Edit');
     await userEvent.click(editItem);
 
-    expect(onAction).toHaveBeenCalledWith('edit');
+    expect(onAction).toHaveBeenCalledWith('edit', { opensElsewhere: false });
   });
 
   it('should handle context menu events correctly', async () => {
@@ -494,7 +494,7 @@ describe('useContextMenu', () => {
     const editItem1 = getByText('Edit');
     await userEvent.click(editItem1);
 
-    expect(onAction1).toHaveBeenCalledWith('edit');
+    expect(onAction1).toHaveBeenCalledWith('edit', { opensElsewhere: false });
     expect(onAction2).not.toHaveBeenCalled();
 
     // Open with second action handler
@@ -503,7 +503,7 @@ describe('useContextMenu', () => {
     const editItem2 = getByText('Edit');
     await userEvent.click(editItem2);
 
-    expect(onAction2).toHaveBeenCalledWith('edit');
+    expect(onAction2).toHaveBeenCalledWith('edit', { opensElsewhere: false });
     expect(onAction1).toHaveBeenCalledTimes(1); // Should still be called only once
   });
 
@@ -892,7 +892,7 @@ describe('useContextMenu', () => {
     const editItem = getByText('Edit');
     await userEvent.click(editItem);
 
-    expect(onAction).toHaveBeenCalledWith('edit');
+    expect(onAction).toHaveBeenCalledWith('edit', { opensElsewhere: false });
   });
 
   it('should merge defaultMenuProps with runtime props when using open function', async () => {
@@ -931,7 +931,9 @@ describe('useContextMenu', () => {
     await userEvent.click(editItem);
 
     // Should use runtime action, not default action
-    expect(runtimeAction).toHaveBeenCalledWith('edit');
+    expect(runtimeAction).toHaveBeenCalledWith('edit', {
+      opensElsewhere: false,
+    });
     expect(defaultAction).not.toHaveBeenCalled();
 
     // Right-click should use default props
@@ -945,7 +947,9 @@ describe('useContextMenu', () => {
     await userEvent.click(editItem2);
 
     // Should use default action
-    expect(defaultAction).toHaveBeenCalledWith('edit');
+    expect(defaultAction).toHaveBeenCalledWith('edit', {
+      opensElsewhere: false,
+    });
   });
 
   it('should position menu at element center when no event is provided', async () => {
@@ -1000,7 +1004,7 @@ describe('useContextMenu', () => {
     const editItem = getByText('Edit');
     await userEvent.click(editItem);
 
-    expect(onAction).toHaveBeenCalledWith('edit');
+    expect(onAction).toHaveBeenCalledWith('edit', { opensElsewhere: false });
   });
 
   it('keeps the context menu open when a nested submenu opens on hover', async () => {
@@ -1170,7 +1174,9 @@ describe('useContextMenu', () => {
 
     await userEvent.click(getByText('Edit'));
 
-    expect(runtimeAction).toHaveBeenCalledWith('edit');
+    expect(runtimeAction).toHaveBeenCalledWith('edit', {
+      opensElsewhere: false,
+    });
     expect(defaultAction).not.toHaveBeenCalled();
   });
 });
@@ -1484,7 +1490,7 @@ describe('useContextMenu with closeOnTargetPress', () => {
 
     await userEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
 
-    expect(onAction).toHaveBeenCalledWith('edit');
+    expect(onAction).toHaveBeenCalledWith('edit', { opensElsewhere: false });
     await expectOpen();
   });
 

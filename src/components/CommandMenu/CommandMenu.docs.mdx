@@ -47,7 +47,7 @@ Choose a different component when the interaction has another outcome:
 - **`autoFocus`** `boolean | FocusStrategy` (default: `true`) — Whether to auto-focus the search input
 - **`items`** `Iterable<T>` — Collection of items for dynamic content with render function pattern
 - **`disabledKeys`** `Iterable<Key>` — Keys of items that should be disabled
-- **`onAction`** `(key: Key) => void` — Callback fired when an item is activated, after its own `onAction()`
+- **`onAction`** `(key: Key, details: MenuActionDetails) => void` — Callback fired when an item is activated, after its own `onAction()`. `details.opensElsewhere` is `true` when a modifier key made the browser open a link item in a new tab or window
 - **`isDisabled`** `boolean` — Whether the command menu is disabled
 - **`header`** `ReactNode` — Optional header content above the search input
 - **`footer`** `ReactNode` — Optional footer content below the menu
@@ -160,7 +160,7 @@ The same searchable collection can contain commands and links. Give commands an 
 </CommandMenu>
 ```
 
-Filtering, Arrow keys and Enter use the same primary items for both commands and links. The item's `onAction()` runs first, then the CommandMenu's `onAction(key)`, once each. Space activates the highlighted item only while the search is empty; while typing a query, Space inserts text. Disabled items cannot activate or navigate. Selection modes select commands; navigation items open their destination without becoming selected.
+Filtering, Arrow keys and Enter use the same primary items for both commands and links. The item's `onAction()` runs first, then the CommandMenu's `onAction(key, details)`, once each. A Cmd/Ctrl-, Shift- or Alt-click on a link, or Cmd/Ctrl/Shift/Alt+Enter, opens it natively in a new tab or window and passes `{ opensElsewhere: true }`: a palette that closes after an action can stay open, as the user is still on the page (`onAction={(key, { opensElsewhere }) => { if (!opensElsewhere) close(); }}`). Space activates the highlighted item only while the search is empty; while typing a query, Space inserts text. Disabled items cannot activate or navigate. Selection modes select commands; navigation items open their destination without becoming selected.
 
 Loading items are disabled by default. Set `isDisabled={false}` to keep a loading item available; `disabledKeys` still applies.
 

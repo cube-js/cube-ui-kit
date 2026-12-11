@@ -29,6 +29,7 @@ import {
 } from '../Item/item-link';
 import { ItemWithNativeLinks } from '../Item/ItemWithNativeLinks';
 
+import { recordMenuActivation } from './menu-action';
 import { CURRENT_DOCUMENT_LINK } from './MenuCollectionItem';
 import { useMenuContext } from './MenuContext';
 import { SubmenuTriggerContext } from './SubmenuTriggerContext';
@@ -209,6 +210,8 @@ function MenuItemContent<T>(
     }
   };
 
+  const isLink = itemProps.href != null && !submenuContext;
+
   const {
     menuItemProps: ariaMenuItemProps,
     labelProps,
@@ -239,6 +242,10 @@ function MenuItemContent<T>(
       onAction,
       onClick: (event) => {
         (props.onClick ?? itemProps[COLLECTION_ITEM_CLICK])?.(event);
+        // React Aria runs the menu's `onAction` right after this handler.
+        recordMenuActivation(state, {
+          opensElsewhere: isLink && hasLinkModifier(event),
+        });
         if (submenuContext?.onAction) {
           // A tap has no hover to move the highlight first, so the item that
           // opens the submenu takes it here.
@@ -281,7 +288,6 @@ function MenuItemContent<T>(
     ...itemOwnProps
   } = menuItemProps as typeof menuItemProps &
     AnchorHTMLAttributes<HTMLAnchorElement>;
-  const isLink = itemProps.href != null && !submenuContext;
   const primaryInCell =
     isLink ||
     (!!filteredItemProps.actions && filteredItemProps.actions !== true);

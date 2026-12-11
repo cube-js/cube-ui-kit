@@ -393,7 +393,9 @@ describe('<SubMenuTrigger />', () => {
       await userEvent.keyboard('{Enter}');
 
       expect(onSubAction).toHaveBeenCalledTimes(1);
-      expect(onSubAction).toHaveBeenCalledWith('share-link');
+      expect(onSubAction).toHaveBeenCalledWith('share-link', {
+        opensElsewhere: false,
+      });
     });
 
     // Enter used to set a flag for the click it would synthesise. Without that
@@ -769,7 +771,7 @@ describe('<SubMenuTrigger />', () => {
       // Click submenu item
       await userEvent.click(getByText('Copy link'));
 
-      expect(onAction).toHaveBeenCalledWith('link');
+      expect(onAction).toHaveBeenCalledWith('link', { opensElsewhere: false });
     });
 
     it('should close menu hierarchy after selection', async () => {

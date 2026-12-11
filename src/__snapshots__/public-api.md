@@ -510,6 +510,7 @@ value      LockFilledIcon
 value      LockIcon
 value      MAX_BASE_SATURATION
 value      Menu
+type       MenuActionDetails
 value      MenuContext
 type       MenuContextValue
 value      MenuItem

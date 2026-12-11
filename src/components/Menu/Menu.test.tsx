@@ -72,7 +72,9 @@ describe('<Menu />', () => {
       expect(loading).toHaveFocus();
       await userEvent.keyboard('{Enter}');
       if (isDisabled === false) {
-        expect(onAction).toHaveBeenCalledExactlyOnceWith('loading');
+        expect(onAction).toHaveBeenCalledExactlyOnceWith('loading', {
+          opensElsewhere: false,
+        });
       } else {
         expect(loading).toHaveAttribute('aria-disabled', 'true');
         expect(onAction).not.toHaveBeenCalled();
@@ -81,7 +83,9 @@ describe('<Menu />', () => {
       await userEvent.keyboard('{ArrowDown}');
       expect(ready).toHaveFocus();
       await userEvent.keyboard('{Enter}');
-      expect(onAction).toHaveBeenCalledExactlyOnceWith('ready');
+      expect(onAction).toHaveBeenCalledExactlyOnceWith('ready', {
+        opensElsewhere: false,
+      });
     },
   );
 
@@ -130,7 +134,9 @@ describe('<Menu />', () => {
       expect(onKeyDown).toHaveBeenCalledTimes(1);
       expect(onKeyDown.mock.calls[0][0].key).toBe('Enter');
       expect(onItemAction).toHaveBeenCalledExactlyOnceWith();
-      expect(onMenuAction).toHaveBeenCalledExactlyOnceWith('workbook');
+      expect(onMenuAction).toHaveBeenCalledExactlyOnceWith('workbook', {
+        opensElsewhere: false,
+      });
       if (kind === 'to' || kind === 'href')
         expect(navigate).toHaveBeenCalledExactlyOnceWith(
           '/workbooks/keyboard',
@@ -242,7 +248,9 @@ describe('<Menu />', () => {
       await userEvent.keyboard('{/Enter}');
       expect(repeats).toEqual([false, true, true]);
       expect(itemAction).toHaveBeenCalledExactlyOnceWith();
-      expect(menuAction).toHaveBeenCalledExactlyOnceWith('command');
+      expect(menuAction).toHaveBeenCalledExactlyOnceWith('command', {
+        opensElsewhere: false,
+      });
     },
   );
 
@@ -384,7 +392,9 @@ describe('<Menu />', () => {
         expect(navigate).not.toHaveBeenCalled();
         expect(onClick).toHaveBeenCalledTimes(1);
         expect(onItemAction).toHaveBeenCalledTimes(1);
-        expect(onMenuAction).toHaveBeenCalledExactlyOnceWith('row');
+        expect(onMenuAction).toHaveBeenCalledExactlyOnceWith('row', {
+          opensElsewhere: false,
+        });
         onClick.mockClear();
         onItemAction.mockClear();
         onMenuAction.mockClear();
@@ -396,7 +406,9 @@ describe('<Menu />', () => {
     expect(navigate).toHaveBeenCalledExactlyOnceWith('/last', undefined);
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(onItemAction).toHaveBeenCalledTimes(1);
-    expect(onMenuAction).toHaveBeenCalledExactlyOnceWith('row');
+    expect(onMenuAction).toHaveBeenCalledExactlyOnceWith('row', {
+      opensElsewhere: false,
+    });
     expect(screen.getByRole('menuitem', { name: 'Count 1' })).toBe(action);
   });
 
@@ -563,7 +575,26 @@ describe('<Menu />', () => {
     const copyItem = getByText('Copy');
     await userEvent.click(copyItem);
 
-    expect(onAction).toHaveBeenCalledWith('copy');
+    expect(onAction).toHaveBeenCalledWith('copy', { opensElsewhere: false });
+  });
+
+  it('reports a modified activation of a command as staying on the page', async () => {
+    const onAction = vi.fn();
+
+    const { getByText } = render(
+      <Menu id="test-menu" aria-label="Test menu" onAction={onAction}>
+        {basicItems}
+      </Menu>,
+    );
+
+    await userEvent.keyboard('{Meta>}');
+    await userEvent.click(getByText('Copy'));
+    await userEvent.keyboard('{/Meta}');
+
+    // Only a link opens elsewhere: a command runs as with a plain click.
+    expect(onAction).toHaveBeenCalledExactlyOnceWith('copy', {
+      opensElsewhere: false,
+    });
   });
 
   // Selection mode tests
@@ -734,7 +765,7 @@ describe('<Menu />', () => {
     // Clicking enabled item should call onAction
     await userEvent.click(pasteItem);
 
-    expect(onAction).toHaveBeenCalledWith('paste');
+    expect(onAction).toHaveBeenCalledWith('paste', { opensElsewhere: false });
   });
 
   // WAI-ARIA menus keep disabled items focusable, so a keyboard user reaches
@@ -1205,7 +1236,12 @@ describe('<Menu />', () => {
         const row = screen.getByRole('menuitem', { name: 'Destination' });
         const expectedCalls = [];
         if (callbacks !== 'menu') expectedCalls.push(['item']);
-        if (callbacks !== 'item') expectedCalls.push(['menu', 'destination']);
+        if (callbacks !== 'item')
+          expectedCalls.push([
+            'menu',
+            'destination',
+            { opensElsewhere: false },
+          ]);
 
         for (const key of [undefined, '{Enter}', ' ', 'a']) {
           if (key === undefined) await userEvent.click(row);
@@ -1305,7 +1341,7 @@ describe('<Menu />', () => {
       await userEvent.keyboard(key);
 
       expect(onAction).toHaveBeenCalledTimes(1);
-      expect(onAction).toHaveBeenCalledWith('copy');
+      expect(onAction).toHaveBeenCalledWith('copy', { opensElsewhere: false });
       expect(onItemAction).toHaveBeenCalledTimes(1);
     });
 
@@ -1348,7 +1384,7 @@ describe('<Menu />', () => {
       await userEvent.keyboard('{Enter}');
 
       expect(onAction).toHaveBeenCalledTimes(1);
-      expect(onAction).toHaveBeenCalledWith('copy');
+      expect(onAction).toHaveBeenCalledWith('copy', { opensElsewhere: false });
     });
   });
 
@@ -1563,7 +1599,7 @@ describe('<Menu />', () => {
     expect(onSelectionChange).toHaveBeenCalledTimes(1);
     const selectionArg = onSelectionChange.mock.calls[0][0];
     expect(selectionArg).toEqual(['copy']);
-    expect(onAction).toHaveBeenCalledWith('copy');
+    expect(onAction).toHaveBeenCalledWith('copy', { opensElsewhere: false });
   });
 
   it('should handle complex items with multiple features', () => {
@@ -2206,7 +2242,7 @@ describe('useAnchoredMenu', () => {
     const editItem = getByText('Edit');
     await userEvent.click(editItem);
 
-    expect(onAction).toHaveBeenCalledWith('edit');
+    expect(onAction).toHaveBeenCalledWith('edit', { opensElsewhere: false });
   });
 
   it('should pass trigger props to MenuTrigger', async () => {
@@ -2297,7 +2333,7 @@ describe('useAnchoredMenu', () => {
     const editItem1 = getByText('Edit');
     await userEvent.click(editItem1);
 
-    expect(onAction1).toHaveBeenCalledWith('edit');
+    expect(onAction1).toHaveBeenCalledWith('edit', { opensElsewhere: false });
     expect(onAction2).not.toHaveBeenCalled();
 
     // Open with second action handler
@@ -2306,7 +2342,7 @@ describe('useAnchoredMenu', () => {
     const editItem2 = getByText('Edit');
     await userEvent.click(editItem2);
 
-    expect(onAction2).toHaveBeenCalledWith('edit');
+    expect(onAction2).toHaveBeenCalledWith('edit', { opensElsewhere: false });
     expect(onAction1).toHaveBeenCalledTimes(1); // Should still be called only once
   });
 

@@ -277,7 +277,9 @@ describe('Menu navigation links', () => {
         { timeout: 1500 },
       );
       expect(navigate).not.toHaveBeenCalled();
-      expect(onAction).toHaveBeenCalledExactlyOnceWith('link');
+      expect(onAction).toHaveBeenCalledExactlyOnceWith('link', {
+        opensElsewhere: false,
+      });
     },
   );
 
@@ -355,7 +357,9 @@ describe('Menu navigation links', () => {
         { timeout: 1500 },
       );
       expect(onAction).toHaveBeenCalledTimes(1);
-      expect(menuAction).toHaveBeenCalledExactlyOnceWith('link');
+      expect(menuAction).toHaveBeenCalledExactlyOnceWith('link', {
+        opensElsewhere: false,
+      });
     },
   );
 
@@ -425,7 +429,9 @@ describe('Menu navigation links', () => {
         } else {
           expect(events[0].type).toBe('click');
           expect(onClick).toHaveBeenCalledTimes(1);
-          expect(onAction).toHaveBeenCalledExactlyOnceWith('link');
+          expect(onAction).toHaveBeenCalledExactlyOnceWith('link', {
+            opensElsewhere: true,
+          });
           if (
             modifier === 'Meta' ||
             modifier === 'Shift' ||
@@ -526,7 +532,9 @@ describe('Menu navigation links', () => {
       expect(onClick).toHaveBeenCalledTimes(1);
       expect(onClick.mock.calls[0][0].nativeEvent.isTrusted).toBe(true);
       expect(onAction).toHaveBeenCalledTimes(1);
-      expect(menuAction).toHaveBeenCalledExactlyOnceWith('link');
+      expect(menuAction).toHaveBeenCalledExactlyOnceWith('link', {
+        opensElsewhere: false,
+      });
       expect(navigate).toHaveBeenCalledExactlyOnceWith(destination, undefined);
       expect(getRowElement(row)).not.toHaveAttribute('data-pressed');
     },
@@ -653,7 +661,9 @@ describe('Menu navigation links', () => {
       await new Promise((resolve) => setTimeout(resolve, 150));
       expect(onClick).toHaveBeenCalledTimes(1);
       expect(onAction).toHaveBeenCalledTimes(1);
-      expect(menuAction).toHaveBeenCalledExactlyOnceWith('link');
+      expect(menuAction).toHaveBeenCalledExactlyOnceWith('link', {
+        opensElsewhere: false,
+      });
       expect(navigate).toHaveBeenCalledExactlyOnceWith(destination, undefined);
       expect(getRowElement(row)).not.toHaveAttribute('data-pressed');
     },
@@ -845,7 +855,9 @@ describe('Menu navigation links', () => {
 
     expect(navigate).toHaveBeenCalledExactlyOnceWith(destination, undefined);
     expect(onItemAction).toHaveBeenCalledTimes(1);
-    expect(onAction).toHaveBeenCalledExactlyOnceWith('workbook');
+    expect(onAction).toHaveBeenCalledExactlyOnceWith('workbook', {
+      opensElsewhere: false,
+    });
     await waitFor(() =>
       expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     );
@@ -887,7 +899,9 @@ describe('Menu navigation links', () => {
     await userEvent.click(
       screen.getByRole('menuitem', { name: 'Create workbook' }),
     );
-    expect(onAction).toHaveBeenCalledExactlyOnceWith('create');
+    expect(onAction).toHaveBeenCalledExactlyOnceWith('create', {
+      opensElsewhere: false,
+    });
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -1096,9 +1110,9 @@ describe('Menu navigation links', () => {
     expect(navigate).toHaveBeenCalledTimes(2);
     expect(navigate).toHaveBeenLastCalledWith('/hotkey-inline-link', undefined);
     expect(menuAction.mock.calls).toEqual([
-      ['command'],
-      ['link'],
-      ['inline-link'],
+      ['command', { opensElsewhere: false }],
+      ['link', { opensElsewhere: false }],
+      ['inline-link', { opensElsewhere: false }],
     ]);
     expect(commandAction).toHaveBeenCalledTimes(1);
     expect(linkAction).toHaveBeenCalledTimes(1);
@@ -1618,7 +1632,9 @@ describe('Menu navigation links', () => {
           { timeout: 1500 },
         );
         expect(navigate).not.toHaveBeenCalled();
-        expect(onAction).toHaveBeenCalledExactlyOnceWith('link');
+        expect(onAction).toHaveBeenCalledExactlyOnceWith('link', {
+          opensElsewhere: activation.startsWith('Meta'),
+        });
       } finally {
         history.replaceState(null, '', originalUrl);
       }

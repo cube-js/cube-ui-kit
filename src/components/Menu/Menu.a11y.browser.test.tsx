@@ -290,7 +290,9 @@ describe('Mixed menu accessibility', () => {
       expect(command).toHaveAttribute('aria-checked', 'false');
       expect(selectionChange).toHaveBeenCalledExactlyOnceWith([]);
       expect(commandAction).toHaveBeenCalledTimes(1);
-      expect(menuAction).toHaveBeenCalledExactlyOnceWith('command');
+      expect(menuAction).toHaveBeenCalledExactlyOnceWith('command', {
+        opensElsewhere: false,
+      });
       expect(close).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
 
@@ -299,7 +301,10 @@ describe('Mixed menu accessibility', () => {
       expect(destination).not.toHaveAttribute('aria-checked');
       expect(selectionChange).toHaveBeenCalledTimes(1);
       expect(commandAction).toHaveBeenCalledTimes(1);
-      expect(menuAction.mock.calls).toEqual([['command'], ['link']]);
+      expect(menuAction.mock.calls).toEqual([
+        ['command', { opensElsewhere: false }],
+        ['link', { opensElsewhere: false }],
+      ]);
       expect(close).toHaveBeenCalledTimes(1);
       expect(navigate).toHaveBeenCalledExactlyOnceWith(
         '/workbooks/saved',
