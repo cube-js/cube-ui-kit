@@ -2,6 +2,7 @@ import { Styles } from '@tenphi/tasty';
 import { ReactNode } from 'react';
 
 import { useValidationProps } from '../../hooks/use-validation-props';
+import { useProviderProps } from '../../providers/Provider';
 import { FieldBaseProps } from '../../types/form';
 import { warnAboutLegacyTooltip } from '../../utils/legacy-tooltip';
 import { FieldWrapper } from '../FieldWrapper/FieldWrapper';
@@ -22,6 +23,7 @@ export interface CubeFieldProps extends Pick<
   | 'message'
   | 'errorMessage'
   | 'necessityIndicator'
+  | 'requiredMark'
   | 'isRequired'
   | 'isOptional'
   | 'isHidden'
@@ -57,6 +59,7 @@ export function Field(props: CubeFieldProps) {
     message,
     errorMessage,
     necessityIndicator,
+    requiredMark,
     isRequired,
     isOptional,
     isHidden,
@@ -64,7 +67,11 @@ export function Field(props: CubeFieldProps) {
     isInvalid,
     isValid,
     styles,
-  } = useValidationProps(useFormProps(props)) as CubeFieldProps;
+    // Provider defaults, then form context, as an input reads them: a disabled
+    // `<Form>` reaches its fields through the provider.
+  } = useValidationProps(
+    useFormProps(useProviderProps(props)),
+  ) as CubeFieldProps;
 
   if (label) {
     warnAboutLegacyTooltip(props);
@@ -79,6 +86,7 @@ export function Field(props: CubeFieldProps) {
       isInvalid={!!isInvalid}
       isValid={!!isValid}
       necessityIndicator={necessityIndicator}
+      requiredMark={requiredMark}
       isRequired={isRequired}
       isOptional={isOptional}
       label={label}

@@ -42,6 +42,7 @@ The [Form guide](/docs/forms-modernform--docs) is the implementation reference. 
 ### Form-specific Properties
 
 - **`form`** `FormController<T>` — _(required)_ Controller created by `Form.useController()`
+- **`defaultValues`** — Not accepted: pass them to `Form.useController({ defaultValues })`
 - **`name`** `string` — Form name and prefix for generated field ids
 - **`onSubmit`** `(values: FormValues<T>, context: ModernSubmitContext) => void | Promise<void>` — Save callback after successful validation; context includes an `AbortSignal`
 - **`onSubmitFailed`** `(failure: ModernSubmitFailure) => void | Promise<void>` — Failure callback; inspect `status` for `'invalid'` or `'failed'`

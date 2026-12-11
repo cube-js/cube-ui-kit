@@ -5,7 +5,7 @@ import * as FieldStories from './Field.stories';
 
 # Field
 
-`Field` puts a label, a description and messages around content that is not an input: a read-only value, a code snippet, a group of buttons. It follows the layout of an enclosing `<Form>` (`labelPosition`, `labelStyles`, `necessityIndicator`) and binds nothing: it has no `name`, no `rules` and no value.
+`Field` puts a label, a description and messages around content that is not an input: a read-only value, a code snippet, a group of buttons. It follows the layout and state of an enclosing `<Form>` (`labelPosition`, `labelStyles`, `necessityIndicator`, `requiredMark`, `isDisabled`) and binds nothing: it has no `name`, no `rules` and no value.
 
 ## When to Use
 
@@ -27,7 +27,7 @@ import * as FieldStories from './Field.stories';
 
 - **`label`** `ReactNode` — Label text
 - **`description`** `ReactNode` — Text under the label
-- **`extra`** `ReactNode` — Additional information displayed below the description
+- **`extra`** `ReactNode` — Additional content at the end of the label row
 - **`labelTooltip`** `ReactNode` — Info badge content next to the label (formerly `tooltip`)
 - **`errorMessage`** `ReactNode` — Error message
 - **`message`** `ReactNode` — _(deprecated)_ Use `errorMessage`
@@ -36,9 +36,10 @@ import * as FieldStories from './Field.stories';
 - **`labelProps`** `object` — Additional props for the label element
 - **`labelSuffix`** `ReactNode` — Content after the label
 - **`necessityIndicator`** `'icon' | 'label' | null` — How `isRequired` and `isOptional` mark the label
+- **`requiredMark`** `boolean` (default: the form's, else `true`) — Whether `isRequired` shows its mark
 - **`isRequired`** `boolean` — Marks the label as required
 - **`isOptional`** `boolean` — Marks the label with an `(optional)` note
-- **`isDisabled`** `boolean` — Shows the label as disabled
+- **`isDisabled`** `boolean` (default: the form's) — Shows the label as disabled and hides the message
 - **`isHidden`** `boolean` — Hides the whole field
 - **`isInvalid`** `boolean` — Shows the invalid state
 - **`isValid`** `boolean` — Shows the valid state
@@ -46,6 +47,8 @@ import * as FieldStories from './Field.stories';
 - **`id`** `string` — The id of a labelable element inside (a button or a native input): the label gets `for={id}`
 - **`styles`** `Styles` — Styles of the field wrapper
 - **`children`** `ReactNode` — The content the label describes. `Field` renders nothing without it.
+
+Of the [Base properties](/docs/getting-started-base-properties--docs), `Field` takes only `styles`.
 
 ### Styling Properties
 
@@ -55,10 +58,11 @@ Customizes the field wrapper element.
 
 **Sub-elements:**
 
-- `Label` - The field label element
-- `Description` - The field description text
-- `Message` - Error or help message text
-- `Extra` - Additional information area
+- `LabelArea` - The label column: the label and `extra`, and the description beside a side or split label
+- `InputArea` - The content, then the message, and the description under a top label
+- `Description` - The description text
+
+The label itself takes `labelStyles`.
 
 #### labelStyles
 

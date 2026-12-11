@@ -78,19 +78,19 @@ export interface FieldCoreProps<Value = unknown> {
   shouldUpdate?: boolean | ((prevValues, nextValues) => boolean);
   /** Validation rules */
   rules?: (FieldValidationRule | any[])[];
-  /** Manual modern function revision, skipping source comparison. Declarative constraints are always compared. */
+  /** Manual function revision, skipping source comparison. Declarative constraints are always compared. */
   rulesKey?: string;
-  /** Modern field paths that trigger revalidation. Declare conditional validator reads too. */
+  /** Field paths that trigger revalidation. Declare conditional validator reads too. */
   dependsOn?: readonly FormPath[];
-  /** External modern validator inputs, compared by Object.is (e.g. organizationId). */
+  /** External validator inputs, compared by Object.is (e.g. organizationId). */
   deps?: readonly unknown[];
-  /** Modern rule error ordering policy; defaults to the controller policy. */
+  /** Rule error ordering policy; defaults to the controller policy. */
   errorPolicy?: 'first' | 'all';
   /** Debounce in milliseconds for validation */
   validationDelay?: number;
-  /** Modern fields retain their value on unmount by default. */
+  /** Fields retain their value on unmount by default. */
   preserve?: boolean;
-  /** Modern field dirty comparison override. Values must be immutable. */
+  /** Field dirty comparison override. Values must be immutable. */
   isEqual?: (previous: unknown, next: unknown) => boolean;
   /**
    * @deprecated Use `errorMessage` for error messages and `description` for field descriptions instead.

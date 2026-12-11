@@ -109,9 +109,6 @@ const VALIDATORS = {
 
     return value.length >= min ? Promise.resolve() : Promise.reject();
   },
-  async validator(value, rule) {
-    return rule.validator(rule, value);
-  },
   async type(value, rule) {
     const type = rule.type;
 
@@ -123,20 +120,15 @@ const VALIDATORS = {
 
 const VALIDATOR_NAMES = Object.keys(VALIDATORS);
 
-export async function applyRule(value, rule, form) {
-  if (typeof rule === 'function') {
-    rule = rule(form);
-  }
+/**
+ * Runs the built-in checks a rule names (`required`, `type`, `pattern`, …) and
+ * rejects on the first that fails. `runRules` applies `transform` and runs the
+ * rule's own `validator` itself.
+ */
+export async function applyRule(value, checks) {
+  for (const validatorName of VALIDATOR_NAMES) {
+    if (!(validatorName in checks)) continue;
 
-  if (typeof rule.transform === 'function') {
-    value = rule.transform(value);
-  }
-
-  for (let validatorName of VALIDATOR_NAMES) {
-    if (!(validatorName in rule)) continue;
-
-    const checker = VALIDATORS[validatorName];
-
-    await checker(value, rule);
+    await VALIDATORS[validatorName](value, checks);
   }
 }

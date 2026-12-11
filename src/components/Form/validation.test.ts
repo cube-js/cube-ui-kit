@@ -1,9 +1,9 @@
 import { applyRule } from './validation';
 
-/** Runs one rule's checkers and rejects with its message, as the form does. */
+/** Runs one rule's built-in checks and rejects with its message, as the form does. */
 async function check(value, rule) {
   try {
-    await applyRule(value, rule, {});
+    await applyRule(value, rule);
   } catch (err) {
     throw (err instanceof Error ? err.message : err) || rule.message;
   }
@@ -32,20 +32,6 @@ describe('Form validation', () => {
       },
       ['test'],
       [''],
-    );
-  });
-
-  it('"validator" rule applying', () => {
-    return apply(
-      {
-        required: true,
-        validator(rule, val) {
-          return val.length >= 8 ? Promise.resolve() : Promise.reject();
-        },
-        message: 'This field should be at least 8 symbols long',
-      },
-      ['verylong'],
-      ['short', ''],
     );
   });
 
@@ -112,20 +98,6 @@ describe('Form validation', () => {
       },
       ['abcz', 'a6z'],
       ['abc', '234'],
-    );
-  });
-
-  it('transformation before validation', () => {
-    return apply(
-      {
-        required: true,
-        transform(v) {
-          return v.trim();
-        },
-        message: 'This field should be non-empty',
-      },
-      [' asd ', 'xc'],
-      ['\t  ', ' '],
     );
   });
 });

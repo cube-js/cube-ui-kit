@@ -90,7 +90,6 @@ export async function runRules<ErrorValue>(
         // Judged on the field's own value too: a `transform` such as `Number`
         // turns a cleared `''` into a non-empty `0`.
         activeChecks(checks, isEmptyFormValue(value) ? value : transformed),
-        undefined,
       );
       if (context.signal.aborted) break;
       const result = await validator?.(rule, transformed, context);

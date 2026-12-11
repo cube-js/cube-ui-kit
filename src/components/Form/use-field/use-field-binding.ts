@@ -17,12 +17,16 @@ import {
 } from '../modern/values';
 
 import type { ReactNode } from 'react';
-import type { ValidateTrigger } from '../../../types/form';
+import type {
+  NecessityIndicator,
+  ValidateTrigger,
+  ValidationProps,
+} from '../../../types/form';
 import type { FormController } from '../modern/controller';
 import type { FieldBackendHandle, FieldView } from '../modern/field-binding';
 import type { RegistrationToken } from '../modern/types';
 import type { FieldTypes } from '../types';
-import type { FieldReturnValue, UseFieldProps } from './types';
+import type { UseFieldProps } from './types';
 
 export type UseFieldParams = {
   defaultValidationTrigger?: ValidateTrigger;
@@ -32,6 +36,39 @@ export type UseFieldParams = {
    * order) but registers nothing.
    */
   unbound?: boolean;
+};
+
+/** What the binding hands `useFieldProps`: the field's value, handlers and state. */
+type FieldBinding = ValidationProps & {
+  id: string;
+  name: string;
+  value: any;
+  validateTrigger?: ValidateTrigger;
+  form?: FormController<any>;
+  isLoading?: boolean;
+  onChange?: (
+    value: any,
+    dontTouch: boolean,
+    validateTrigger: ValidateTrigger,
+  ) => void;
+  /**
+   * @deprecated Use `errorMessage` for error messages and `description` for field descriptions instead.
+   * Message for the field. Some additional information or error notice
+   */
+  message?: ReactNode;
+  /** Description for the field. Will be placed below the label */
+  description?: ReactNode;
+  /** Error message for the field. Always displayed in danger state regardless of validation state */
+  errorMessage?: ReactNode;
+  isRequired?: boolean;
+  /**
+   * Set to `null` when `isRequired` was derived from a `required` rule rather
+   * than authored, which suppresses the label marker while leaving validation
+   * and `aria-required` in place. Absent otherwise, so an authored indicator
+   * survives the merge in `useFieldProps`.
+   */
+  necessityIndicator?: NecessityIndicator | null;
+  onBlur: () => void;
 };
 
 const noop = () => {};
@@ -61,7 +98,7 @@ const UNBOUND_HANDLE: FieldBackendHandle = {
 export function useFieldBinding<
   T extends FieldTypes,
   P extends UseFieldProps<T>,
->(props: P, params: UseFieldParams, generatedId: string): FieldReturnValue<T> {
+>(props: P, params: UseFieldParams, generatedId: string): FieldBinding {
   const controller =
     !params.unbound && isModernFormController(props.form)
       ? (props.form as FormController<any>)
@@ -134,7 +171,6 @@ export function useFieldBinding<
       name,
       value: undefined,
       onBlur,
-      nonInput: !name,
     };
   }
 
@@ -148,7 +184,6 @@ export function useFieldBinding<
     form: controller,
     name,
     id,
-    nonInput: false,
     value: field ? field.value : props.defaultValue,
     onChange,
     onBlur,

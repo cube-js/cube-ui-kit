@@ -1,7 +1,7 @@
 ## Components
 
 - Build screens from `@cube-dev/ui-kit` components before writing your own. Before you use a component, read its `.docs.mdx` page next to it in `src/components/`.
-- For a new form, use `Form.useController`. Read `src/components/Form/modern-form-guide.md` first.
+- Every `<Form>` takes a controller from `Form.useController`. Read `src/components/Form/modern-form-guide.md` first.
 
 ## Styling
 

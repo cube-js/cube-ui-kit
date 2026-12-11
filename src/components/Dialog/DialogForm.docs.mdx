@@ -24,6 +24,7 @@ Pass a controller from `Form.useController<Model>()` as `form`: `DialogForm` nee
 ## Properties
 
 - **`form`** `FormController<T>` — _(required)_ Controller created by `Form.useController()`
+- **`defaultValues`** — Not accepted: pass them to `Form.useController({ defaultValues })`
 - **`title`** `string` — Dialog title
 - **`danger`** `boolean` — Give the submit button the danger theme
 - **`submitProps`** `Omit<CubeSubmitButtonProps<T>, 'form'>` — Customize the submit button, including its text (`children`) and `disableOnInvalid`

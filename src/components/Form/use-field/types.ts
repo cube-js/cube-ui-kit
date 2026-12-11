@@ -1,5 +1,3 @@
-import { ReactNode } from 'react';
-
 import {
   FieldCoreProps,
   NecessityIndicator,
@@ -34,36 +32,3 @@ export interface UseFieldProps<T extends FieldTypes>
    */
   necessityIndicator?: NecessityIndicator | null;
 }
-
-export type FieldReturnValue<T extends FieldTypes> = ValidationProps & {
-  id: string;
-  name: string;
-  value: any;
-  validateTrigger?: ValidateTrigger;
-  form?: FormController<any>;
-  isLoading?: boolean;
-  onChange?: (
-    value: any,
-    dontTouch: boolean,
-    validateTrigger: ValidateTrigger,
-  ) => void;
-  /**
-   * @deprecated Use `errorMessage` for error messages and `description` for field descriptions instead.
-   * Message for the field. Some additional information or error notice
-   */
-  message?: ReactNode;
-  /** Description for the field. Will be placed below the label */
-  description?: ReactNode;
-  /** Error message for the field. Always displayed in danger state regardless of validation state */
-  errorMessage?: ReactNode;
-  isRequired?: boolean;
-  /**
-   * Set to `null` when `isRequired` was derived from a `required` rule rather
-   * than authored, which suppresses the label marker while leaving validation
-   * and `aria-required` in place. Absent otherwise, so an authored indicator
-   * survives the merge in `useFieldProps`.
-   */
-  necessityIndicator?: NecessityIndicator | null;
-  onBlur: () => void;
-  nonInput: boolean;
-};

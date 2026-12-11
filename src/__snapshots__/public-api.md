@@ -385,7 +385,6 @@ value      Field
 type       FieldBaseProps
 type       FieldCoreProps
 type       FieldLayoutStyleProps
-type       FieldReturnValue
 type       FieldTypes
 type       FieldValidationRule
 value      FieldWrapper

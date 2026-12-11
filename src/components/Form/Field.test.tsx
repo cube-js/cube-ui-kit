@@ -103,6 +103,33 @@ describe('<Field />', () => {
     expect(screen.getByTestId('Label')).toHaveAttribute('data-side');
   });
 
+  it("drops the required mark with the form's `requiredMark={false}`", () => {
+    renderWithForm(
+      <Field isRequired label="Plan">
+        <span>Pro</span>
+      </Field>,
+      { formProps: { requiredMark: false } },
+    );
+
+    expect(
+      screen
+        .getByTestId('Label')
+        .querySelector('[data-element="RequiredIcon"]'),
+    ).toBeNull();
+  });
+
+  it('is disabled with a disabled form, as the inputs beside it are', () => {
+    renderWithForm(
+      <Field label="Plan" message="Hidden while disabled">
+        <span>Pro</span>
+      </Field>,
+      { formProps: { isDisabled: true } },
+    );
+
+    expect(screen.getByTestId('Label')).toHaveAttribute('data-disabled');
+    expect(screen.queryByTestId('FieldMessage')).not.toBeInTheDocument();
+  });
+
   it('renders `labelTooltip` as a badge in the label', () => {
     render(
       <Field label="Plan" labelTooltip="Where it runs.">

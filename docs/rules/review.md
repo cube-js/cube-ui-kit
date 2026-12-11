@@ -133,7 +133,7 @@ Flag external captures missing `deps`, or sibling-path revalidation missing `dep
 
 ### Verify reset, defaults and submission together
 
-Flag changed form behavior that loses drafts, defaults, active-field payloads or cancellation. Check both backends where shared code changes. Form action helpers own submit/reset state unless an independent condition is needed; see [migration](../../src/components/Form/modern-form-migration.md).
+Flag changed form behavior that loses drafts, defaults, active-field payloads or cancellation. Check the bound path and the standalone (no form) path where shared field code changes. Form action helpers own submit/reset state unless an independent condition is needed; see [migration](../../src/components/Form/modern-form-migration.md).
 
 ## Translation, stories and maintenance
 
