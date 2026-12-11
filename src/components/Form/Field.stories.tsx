@@ -32,7 +32,7 @@ export default {
     },
     extra: {
       control: { type: 'text' },
-      description: 'Additional information displayed below help text',
+      description: 'Additional content at the end of the label row',
     },
     labelTooltip: {
       control: { type: 'text' },
@@ -79,9 +79,13 @@ export default {
     },
     isDisabled: {
       control: { type: 'boolean' },
-      description: 'Whether the field is disabled',
+      description: "Whether the field is disabled. Defaults to the form's",
+    },
+    requiredMark: {
+      control: { type: 'boolean' },
+      description: 'Whether `isRequired` shows its mark',
       table: {
-        defaultValue: { summary: false },
+        defaultValue: { summary: "the form's, else true" },
       },
     },
     isHidden: {
@@ -94,17 +98,12 @@ export default {
     isInvalid: {
       control: { type: 'boolean' },
       description:
-        'Whether the input should display its invalid visual styling. Takes precedence over isValid',
-      table: {
-        defaultValue: { summary: false },
-      },
+        "Whether the field shows the invalid state. Takes precedence over isValid. Defaults to the form's",
     },
     isValid: {
       control: { type: 'boolean' },
-      description: 'Whether the input should display its valid visual styling',
-      table: {
-        defaultValue: { summary: false },
-      },
+      description:
+        "Whether the field shows the valid state. Defaults to the form's",
     },
     validationState: {
       control: { type: 'radio' },

@@ -42,7 +42,7 @@ export interface CubeFieldProps extends Pick<
 
 /**
  * A label, description and messages around content that is not an input. It
- * follows the layout of an enclosing `<Form>` and binds nothing.
+ * follows the layout and state of an enclosing `<Form>` and binds nothing.
  */
 export function Field(props: CubeFieldProps) {
   const {

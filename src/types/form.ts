@@ -63,7 +63,7 @@ export interface FieldValidationRule extends Omit<
 
 /** Core field identity and validation props */
 export interface FieldCoreProps<Value = unknown> {
-  /** Typed modern descriptor. Its form, path, and supplied options override matching input props. */
+  /** Typed field descriptor. Its form, path, and supplied options override matching input props. */
   field?: FormField<Value>;
 
   /** The unique ID of the field */

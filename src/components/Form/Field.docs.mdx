@@ -5,7 +5,7 @@ import * as FieldStories from './Field.stories';
 
 # Field
 
-`Field` puts a label, a description and messages around content that is not an input: a read-only value, a code snippet, a group of buttons. It follows the layout and state of an enclosing `<Form>` (`labelPosition`, `labelStyles`, `necessityIndicator`, `requiredMark`, `isDisabled`) and binds nothing: it has no `name`, no `rules` and no value.
+`Field` puts a label, a description and messages around content that is not an input: a read-only value, a code snippet, a group of buttons. It follows the layout and state of an enclosing `<Form>` (`labelPosition`, `labelStyles`, `necessityIndicator`, `requiredMark`, `isDisabled`, `isInvalid`, `isValid`) and binds nothing: it has no `name`, no `rules` and no value.
 
 ## When to Use
 
@@ -41,14 +41,14 @@ import * as FieldStories from './Field.stories';
 - **`isOptional`** `boolean` — Marks the label with an `(optional)` note
 - **`isDisabled`** `boolean` (default: the form's) — Shows the label as disabled and hides the message
 - **`isHidden`** `boolean` — Hides the whole field
-- **`isInvalid`** `boolean` — Shows the invalid state
-- **`isValid`** `boolean` — Shows the valid state
+- **`isInvalid`** `boolean` (default: the form's) — Shows the invalid state
+- **`isValid`** `boolean` (default: the form's) — Shows the valid state
 - **`validationState`** `'valid' | 'invalid'` — _(deprecated)_ Use `isInvalid` / `isValid`
 - **`id`** `string` — The id of a labelable element inside (a button or a native input): the label gets `for={id}`
 - **`styles`** `Styles` — Styles of the field wrapper
 - **`children`** `ReactNode` — The content the label describes. `Field` renders nothing without it.
 
-Of the [Base properties](/docs/getting-started-base-properties--docs), `Field` takes only `styles`.
+Of the [Base properties](/docs/getting-started-base-properties--docs), `Field` takes only `styles` and `isHidden`.
 
 ### Styling Properties
 
@@ -59,7 +59,7 @@ Customizes the field wrapper element.
 **Sub-elements:**
 
 - `LabelArea` - The label column: the label and `extra`, and the description beside a side or split label
-- `InputArea` - The content, then the message, and the description under a top label
+- `InputArea` - The content, the description under a top label, then the message
 - `Description` - The description text
 
 The label itself takes `labelStyles`.
