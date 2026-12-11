@@ -496,9 +496,14 @@ function LayoutPanel(
   // still shown, so its width does not change as it closes.
   const reopenSizeRef = useRef<{ size: number; from: number } | null>(null);
   // The size a keyboard step, or a drag with no pointer press, moved to,
-  // until its move ends. A keyboard step runs its start, move and end in one
-  // keydown, before the new size renders, so the end reads it here.
+  // until that size renders. A keyboard step runs its start, move and end in
+  // one keydown, before the new size renders, so the end reads it here, and so
+  // does the next step when keydowns arrive faster than renders.
   const stepSizeRef = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    stepSizeRef.current = null;
+  }, [size]);
 
   const extractedStyles = extractStyles(otherProps, CONTAINER_STYLES);
 
@@ -576,7 +581,6 @@ function LayoutPanel(
   const { moveProps } = useMove({
     onMoveStart() {
       if (!isResizable || isDialogMode) return;
-      stepSizeRef.current = null;
       setIsDragging(true);
       setContextDragging(true);
     },
@@ -699,7 +703,6 @@ function LayoutPanel(
       // which runs during render.
       const finalSize = Math.round(clampValue(stepSizeRef.current ?? size));
 
-      stepSizeRef.current = null;
       setSize(finalSize);
       onSizeChange?.(finalSize);
       setStoredSize(finalSize);
