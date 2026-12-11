@@ -1,18 +1,20 @@
 name: Chromatic
 
-# Every commit on `main` gets a Chromatic build, auto-accepted as the baseline.
-# A PR's `UI Review` compares its build with the build of its merge base on
-# `main`, walking back to the nearest `main` build when that commit has none;
-# and TurboSnap traces a PR's changed files from that same build. With `main`
-# built only on a release, every PR was compared with the last release: a PR
-# with no visual change of its own waited for a person to approve the UI that
-# other PRs had merged since, and re-captured it at full price.
+# Every commit on `main` that changes what Storybook shows gets a Chromatic
+# build, auto-accepted as the baseline. A PR's `UI Review` compares its build
+# with the build of its merge base on `main`, walking back to the nearest `main`
+# build when that commit has none; and TurboSnap traces a PR's changed files
+# from that same build. With `main` built only on a release, every PR was
+# compared with the last release: a PR with no visual change of its own waited
+# for a person to approve the UI that other PRs had merged since, and
+# re-captured it at full price.
 #
 # Its own workflow, with no concurrency group: in `publish.yml`, whose runs a
 # later push cancels, the next merge cancelled the build. The release needs no
-# build of its own, as merging the Version Packages PR is a push like any
-# other. `deploy-chromatic` in pull-request.yml waits for this run on the
-# PR's merge base.
+# build of its own: merging the Version Packages PR changes only the version,
+# which nothing in Storybook shows. `deploy-chromatic` in pull-request.yml waits
+# for this run on the PR's merge base, and a run that built nothing ends in
+# seconds.
 on:
   push:
     branches:
@@ -26,8 +28,27 @@ env:
   HUSKY: '0'
 
 jobs:
+  # Whether this push changes a file Storybook is built from, by the kinds a
+  # PR's plan uses (scripts/ci/plan-jobs.mjs). A push that changes none (specs,
+  # notes, a Version Packages merge) builds nothing, as its stories are those
+  # of the last build. A push it cannot read, and a failed plan, still build.
+  plan:
+    name: 'Plan the Chromatic build'
+    runs-on: ubuntu-latest
+    outputs:
+      chromatic: ${{ steps.plan.outputs.chromatic }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Plan the Chromatic build
+        id: plan
+        run: node scripts/ci/plan-jobs.mjs chromatic
+
   deploy-chromatic:
     name: 'Deploy storybook to Chromatic'
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.chromatic != 'false' }}
     runs-on: ubuntu-latest
     environment:
       name: Chromatic Production
