@@ -311,31 +311,6 @@ describe('Layout.Panel dialog size preservation', () => {
   beforeEach(() => localStorage.removeItem(DIALOG_SIZE_KEY));
   afterEach(() => localStorage.removeItem(DIALOG_SIZE_KEY));
 
-  // A keyboard resize and an inline clamp write the stored size from a state
-  // updater, during render, so React reports "Cannot update a component
-  // (`Layout.Panel`) while rendering a different component" (CUB-10695).
-  // React prints it once per page, for whichever test gets there first, so no
-  // single test can assert it. Every other message still fails the test.
-  // Remove this filter with that fix.
-  beforeEach(() => {
-    const original = console.error;
-
-    vi.spyOn(console, 'error').mockImplementation((message, ...args) => {
-      if (
-        typeof message === 'string' &&
-        message.startsWith('Cannot update a component') &&
-        // The component updated, then the one rendering.
-        args[0] === 'Layout.Panel' &&
-        args[1] === 'Layout.Panel'
-      ) {
-        return;
-      }
-
-      original.call(console, message, ...args);
-    });
-  });
-  afterEach(() => vi.mocked(console.error).mockRestore());
-
   it.each([
     [null, false],
     [null, true],

@@ -611,6 +611,63 @@ describe('Layout.Panel resize handler', () => {
     expect(onSizeChange).toHaveBeenLastCalledWith(400);
     expect(resizeHandler).toHaveAttribute('aria-valuenow', '400');
   });
+
+  // An arrow key reports and stores its size from the key press, not from a
+  // state updater during render: React would report a consumer's state update
+  // there, and runs an updater twice in StrictMode (CUB-10695).
+  it('reports and stores an arrow-key step once, outside render', async () => {
+    const storageKey = 'layout-test-keyboard-step';
+    const reported: number[] = [];
+
+    function Consumer() {
+      const [width, setWidth] = useState(240);
+
+      return (
+        <Layout>
+          <Layout.Panel
+            isResizable
+            side="left"
+            defaultSize={240}
+            sizeStorageKey={storageKey}
+            onSizeChange={(size) => {
+              reported.push(size);
+              setWidth(size);
+            }}
+          >
+            <div data-qa="Width">{width}</div>
+          </Layout.Panel>
+        </Layout>
+      );
+    }
+
+    localStorage.removeItem(storageKey);
+
+    render(
+      <StrictMode>
+        <Root>
+          <Consumer />
+        </Root>
+      </StrictMode>,
+    );
+
+    const resizeHandler = screen.getByRole('separator');
+
+    await userEvent.tab();
+    expect(resizeHandler).toHaveFocus();
+
+    await userEvent.keyboard('{ArrowRight}');
+    expect(reported).toEqual([250]);
+    expect(resizeHandler).toHaveAttribute('aria-valuenow', '250');
+    expect(screen.getByTestId('Width')).toHaveTextContent('250');
+    expect(JSON.parse(localStorage.getItem(storageKey) ?? 'null')).toBe(250);
+
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    expect(reported).toEqual([250, 300]);
+    expect(resizeHandler).toHaveAttribute('aria-valuenow', '300');
+    expect(JSON.parse(localStorage.getItem(storageKey) ?? 'null')).toBe(300);
+
+    localStorage.removeItem(storageKey);
+  });
 });
 
 describe('Layout.Pane resize handler', () => {
