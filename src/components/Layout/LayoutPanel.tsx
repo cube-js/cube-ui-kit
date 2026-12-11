@@ -495,6 +495,15 @@ function LayoutPanel(
   // the size the drag left it at. Applied as it opens, never while it is
   // still shown, so its width does not change as it closes.
   const reopenSizeRef = useRef<{ size: number; from: number } | null>(null);
+  // The size a keyboard step, or a drag with no pointer press, moved to,
+  // until that size renders. A keyboard step runs its start, move and end in
+  // one keydown, before the new size renders, so the end reads it here, and so
+  // does the next step when keydowns arrive faster than renders.
+  const stepSizeRef = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    stepSizeRef.current = null;
+  }, [size]);
 
   const extractedStyles = extractStyles(otherProps, CONTAINER_STYLES);
 
@@ -586,7 +595,8 @@ function LayoutPanel(
         const direction = side === 'right' || side === 'bottom' ? -1 : 1;
         const delta = rawDelta * step * direction;
 
-        setSize((currentSize) => clampValue(currentSize + delta));
+        stepSizeRef.current = clampValue((stepSizeRef.current ?? size) + delta);
+        setSize(stepSizeRef.current);
         return;
       }
 
@@ -600,7 +610,8 @@ function LayoutPanel(
       // pointer events where there are none, as in jsdom under test, and a
       // test may send no `pointerdown` at all. Such a drag moves by steps.
       if (!press) {
-        setSize((currentSize) => clampValue(currentSize + delta));
+        stepSizeRef.current = clampValue((stepSizeRef.current ?? size) + delta);
+        setSize(stepSizeRef.current);
         return;
       }
 
@@ -687,15 +698,14 @@ function LayoutPanel(
         return;
       }
 
-      // Round to integer on release and notify parent
-      setSize((currentSize) => {
-        const finalSize = Math.round(clampValue(currentSize));
-        // Call onSizeChange synchronously to ensure parent state is updated
-        onSizeChange?.(finalSize);
-        // Persist to localStorage if key is provided
-        setStoredSize(finalSize);
-        return finalSize;
-      });
+      // A keyboard step, or a drag with no press, ends at the size it moved
+      // to, rounded, and reports it here rather than from a state updater,
+      // which runs during render.
+      const finalSize = Math.round(clampValue(stepSizeRef.current ?? size));
+
+      setSize(finalSize);
+      onSizeChange?.(finalSize);
+      setStoredSize(finalSize);
     },
   });
 
@@ -741,16 +751,13 @@ function LayoutPanel(
       return;
     }
 
-    setSize((prev) => {
-      const clamped = clampValue(prev);
+    const clamped = clampValue(size);
 
-      if (clamped !== prev) {
-        onSizeChange?.(Math.round(clamped));
-        setStoredSize(Math.round(clamped));
-      }
+    if (clamped === size) return;
 
-      return clamped;
-    });
+    setSize(clamped);
+    onSizeChange?.(Math.round(clamped));
+    setStoredSize(Math.round(clamped));
   });
 
   useEffect(() => {
