@@ -44,6 +44,21 @@ it.each(['scripts/a11y-diagnostics.mjs', 'src/removed-module.ts'])(
   },
 );
 
+it('traces a CI script to its specs instead of running the full suite', () => {
+  expect(
+    vitestArgs([
+      'scripts/ci/check-required-jobs.cjs',
+      'scripts/ci/plan-jobs.mjs',
+    ]),
+  ).toEqual([
+    'related',
+    '--run',
+    'scripts/ci/check-required-jobs.cjs',
+    'scripts/ci/plan-jobs.mjs',
+    'scripts/ci/plan-jobs.test.mjs',
+  ]);
+});
+
 it('includes the specs that read source directly for a package subpath change', () => {
   expect(vitestArgs(['src/probe/index.ts'])).toEqual([
     'related',

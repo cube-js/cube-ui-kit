@@ -149,6 +149,34 @@ export const KINDS = [
     reads: ['a11y'],
     test: /^scripts\/a11y-baseline\.json$/,
   },
+  // This planner, the required-jobs check and the jsdom jobs' spec selector
+  // change only the jobs that always run (`plan`, `Tests & lint`) and the
+  // jsdom jobs' selection, so only their specs can fail on them. Specs reach
+  // them by import alone, so `test:changed` selects those specs.
+  {
+    kind: 'ci-script',
+    reads: ['tests'],
+    test: /^scripts\/(ci\/(plan-jobs|check-required-jobs)|test-changed)(\.test)?\.[cm]js$/,
+  },
+  // On a PR, `publish.yml` runs only the canary: its release jobs run on
+  // pushes to `main`.
+  {
+    kind: 'canary-workflow',
+    reads: ['canary'],
+    test: /^\.github\/workflows\/publish\.yml$/,
+  },
+  // Workflows with no planned PR job: Chromatic's build of `main` and the
+  // Chromium cache warmer run on `main` only, and CodeQL runs on every PR.
+  {
+    kind: 'unplanned-workflow',
+    reads: [],
+    test: /^\.github\/workflows\/(chromatic|codeql-analysis|warm-chromium-cache)\.yml$/,
+  },
+  {
+    kind: 'chromium-action',
+    reads: ['browser', 'a11y'],
+    test: /^\.github\/actions\/install-chromium\//,
+  },
 ];
 
 const FULL = { kind: 'full', reads: ALL };

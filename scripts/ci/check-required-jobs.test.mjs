@@ -1,9 +1,7 @@
 // @vitest-environment node
-import { createRequire } from 'node:module';
+// A static import, so `test:changed` traces the script to this spec.
+import { checkRequiredJobs } from './check-required-jobs.cjs';
 
-const { checkRequiredJobs } = createRequire(import.meta.url)(
-  './check-required-jobs.cjs',
-);
 const jobs = [
   'tests',
   'static-checks',

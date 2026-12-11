@@ -55,7 +55,21 @@ describe('kindOf', () => {
     ['src/components/Button/Button.tsx', 'full'],
     ['src/probe/index.ts', 'full'],
     ['scripts/compiler/baseline.json', 'full'],
-    ['scripts/ci/plan-jobs.mjs', 'full'],
+    ['scripts/ci/plan-jobs.mjs', 'ci-script'],
+    ['scripts/ci/plan-jobs.test.mjs', 'ci-script'],
+    ['scripts/ci/check-required-jobs.cjs', 'ci-script'],
+    ['scripts/ci/check-required-jobs.test.mjs', 'ci-script'],
+    ['scripts/test-changed.mjs', 'ci-script'],
+    ['scripts/test-changed.test.mjs', 'ci-script'],
+    ['scripts/test-once.mjs', 'full'],
+    ['scripts/ci/set-message.cjs', 'full'],
+    ['.github/workflows/publish.yml', 'canary-workflow'],
+    ['.github/workflows/chromatic.yml', 'unplanned-workflow'],
+    ['.github/workflows/codeql-analysis.yml', 'unplanned-workflow'],
+    ['.github/workflows/warm-chromium-cache.yml', 'unplanned-workflow'],
+    ['.github/workflows/size-limit.yml', 'size-config'],
+    ['.github/actions/install-chromium/action.yml', 'chromium-action'],
+    ['.github/PUBLISHING.md', 'notes'],
     ['.github/workflows/pull-request.yml', 'full'],
     ['.storybook/preview.jsx', 'full'],
     ['package.json', 'full'],
@@ -126,6 +140,37 @@ describe('plan by the PR’s files', () => {
       'chromatic',
       'canary',
     ]);
+  });
+
+  it('runs only the jsdom suites for the planner and its checks', () => {
+    expect(
+      runs(['scripts/ci/plan-jobs.mjs', 'scripts/ci/check-required-jobs.cjs']),
+    ).toEqual(['tests', 'compiled-tests']);
+  });
+
+  it('runs only the canary for the publish workflow', () => {
+    expect(runs(['.github/workflows/publish.yml'])).toEqual(['canary']);
+  });
+
+  it('runs nothing for a workflow with no planned PR job', () => {
+    expect(
+      runs([
+        '.github/workflows/chromatic.yml',
+        '.github/workflows/codeql-analysis.yml',
+        '.github/workflows/warm-chromium-cache.yml',
+      ]),
+    ).toEqual([]);
+  });
+
+  it('runs the browser suite and a11y for the Chromium action', () => {
+    expect(runs(['.github/actions/install-chromium/action.yml'])).toEqual([
+      'browser-tests',
+      'a11y',
+    ]);
+  });
+
+  it('runs every job for the PR workflow', () => {
+    expect(runs(['.github/workflows/pull-request.yml'])).toEqual(jobs);
   });
 
   it('runs every job for runtime source or an unknown file', () => {
