@@ -182,6 +182,10 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     placementProp ?? (isRtl ? DEFAULT_RTL_PLACEMENT : DEFAULT_PLACEMENT);
 
   const openSubmenu = (byHover: boolean) => {
+    // Opening it ends a hover's delay, as React Aria's does: the pointer
+    // starts one on its way to a click, and left running it reopened a
+    // submenu closed before the delay was up.
+    cancelHoverOpen();
     setIsOpenedByHover(byHover);
     setIsRtl(isRightToLeft(domTriggerRef.current));
     state.open();
@@ -375,6 +379,13 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
   const isHoveringRef = useRef(false);
   const isHoveringSubmenuRef = useRef(false);
 
+  const cancelHoverOpen = () => {
+    if (hoverOpenTimerRef.current) {
+      clearTimeout(hoverOpenTimerRef.current);
+      hoverOpenTimerRef.current = null;
+    }
+  };
+
   const checkShouldClose = () => {
     // Only close if mouse is not over trigger OR submenu
     if (!isHoveringRef.current && !isHoveringSubmenuRef.current) {
@@ -411,12 +422,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
 
   const handleMouseLeave = () => {
     isHoveringRef.current = false;
-
-    // Clear open timer if it exists
-    if (hoverOpenTimerRef.current) {
-      clearTimeout(hoverOpenTimerRef.current);
-      hoverOpenTimerRef.current = null;
-    }
+    cancelHoverOpen();
 
     // Check if we should close
     checkShouldClose();
