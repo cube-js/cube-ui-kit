@@ -189,9 +189,13 @@
     "hideBanner": "Ẩn biểu ngữ"
   },
   "tabs": {
+    "allTabs": "Tất cả tab",
     "close": "Đóng",
     "editTabTitle": "Chỉnh sửa tiêu đề tab",
-    "selectTab": "Chọn tab"
+    "scrollDown": "Cuộn tab xuống",
+    "scrollLeft": "Cuộn tab sang trái",
+    "scrollRight": "Cuộn tab sang phải",
+    "scrollUp": "Cuộn tab lên"
   },
   "contextMenu": {
     "openContextMenu": "Mở menu ngữ cảnh",

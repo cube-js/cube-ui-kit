@@ -189,9 +189,13 @@
     "hideBanner": "Skjul banner"
   },
   "tabs": {
+    "allTabs": "Alle faner",
     "close": "Lukk",
     "editTabTitle": "Rediger fanetittel",
-    "selectTab": "Velg fane"
+    "scrollDown": "Rull faner ned",
+    "scrollLeft": "Rull faner til venstre",
+    "scrollRight": "Rull faner til høyre",
+    "scrollUp": "Rull faner opp"
   },
   "contextMenu": {
     "openContextMenu": "Åpne kontekstmeny",

@@ -1,0 +1,5 @@
+---
+"@cube-dev/ui-kit": minor
+---
+
+`Tabs` with many tabs are easier to navigate. The tab picker's button shows a list icon instead of `⋮`, which read as "more actions", and is named "All tabs" in a tooltip and for screen readers (previously "Select tab"). The scroll arrows show their names in tooltips, and their labels are now translated. A vertical mouse wheel over a horizontal strip that overflows scrolls the tabs sideways; the wheel goes on to the page when the strip can't move further that way.
