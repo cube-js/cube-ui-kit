@@ -25,8 +25,8 @@ import { usePaletteVersion } from '../../tokens/palette-config';
 import { SIZE_NAME_TO_KEY, SIZES } from '../../tokens/sizes';
 import { mergeProps } from '../../utils/merge-props';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
+import { mergeStyleLayers } from '../../utils/styles';
 import { Checkbox } from '../Checkbox/Checkbox';
-import { ItemAction } from '../ItemAction/ItemAction';
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import {
   clearContextClickWord,
@@ -57,7 +57,12 @@ import {
   normalizeMenuAction,
   ROW_MENU_COLUMN_KEY,
 } from './row-menu';
-import { revealAroundTable, rowRevealOffset } from './row-reveal';
+import {
+  pinnedColumnsRevealOffset,
+  revealAroundTable,
+  rowRevealOffset,
+} from './row-reveal';
+import { RowAction, RowActionContext } from './RowAction';
 import {
   TableElement,
   TableHeaderItem,
@@ -129,6 +134,9 @@ const CELL_CONTROL_SELECTOR =
   'a,button,input,select,textarea,label[for],label:has(button,input,select,textarea),[tabindex],[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],[role="button"],[role="checkbox"],[role="switch"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"],[role="radio"],[role="textbox"],[role="combobox"],[role="slider"],[role="spinbutton"],[role="link"]';
 const NATIVE_CELL_CONTROL_SELECTOR = `:where([data-element=CellContent][data-native-row-content]) :where(${CELL_CONTROL_SELECTOR})`;
 const NATIVE_CELL_CONTROL_STYLES: Styles = { position: 'relative', zIndex: 1 };
+// The `⋮` takes the last slot of `RowActions`, so a row with no primary action
+// leaves that slot empty rather than moving its `⋮` into it.
+const ROW_MENU_TRIGGER_STYLES: Styles = { gridColumn: '-2' };
 
 function isCellControl(target: Element, row: Element) {
   const control = target.closest(CELL_CONTROL_SELECTOR);
@@ -136,6 +144,12 @@ function isCellControl(target: Element, row: Element) {
 }
 
 type FlatRowFocus = { key: Key; index: number };
+
+/** A `RowAction`'s tab stop: see `RowActionContext`. */
+function rowActionTabIndex(holdsTabStop: boolean, isFocusableRow: boolean) {
+  if (holdsTabStop) return 0;
+  return isFocusableRow ? -1 : undefined;
+}
 
 function flatRowTabStop(
   restingRow: FlatRowFocus | null,
@@ -261,6 +275,52 @@ function revealFocusedRow(
   if (offset) scroller.scrollTop += offset;
 }
 
+/**
+ * Tab to a header or to a control in a body cell is the browser's move, and
+ * its focus scroll stops at the scrollport, blind to the pinned columns, so it
+ * can leave the target under one. This clears it of them, as the table's own
+ * moves clear their rows and cells. A pointer press leaves it where it is, a
+ * pinned or full-width cell never sits under a pin, and a body cell that takes
+ * focus itself is cell navigation's to reveal. Only cells in this scroller
+ * count: focus that bubbles in through a portal isn't in this table, and a
+ * table nested in a cell clears only its own pins.
+ */
+function revealFocusedControl(
+  target: EventTarget,
+  scroller: HTMLDivElement | null,
+  pinnedStartWidth: number,
+  pinnedEndWidth: number,
+) {
+  if (
+    !scroller ||
+    !(target instanceof Element) ||
+    getInteractionModality() === 'pointer'
+  )
+    return;
+
+  const cell = target.closest(
+    '[data-element="Cell"], [data-element="HeaderCell"]',
+  );
+
+  if (
+    !cell ||
+    cell.closest('[data-element="Scroller"]') !== scroller ||
+    (cell === target && cell.getAttribute('data-element') === 'Cell') ||
+    cell.hasAttribute('data-pin') ||
+    cell.hasAttribute('data-full-width')
+  )
+    return;
+
+  const offset = pinnedColumnsRevealOffset(
+    target,
+    scroller,
+    pinnedStartWidth,
+    pinnedEndWidth,
+  );
+
+  if (offset) scroller.scrollLeft += offset;
+}
+
 /** Visual/behavioural overrides a table adapter may attach to a single row. */
 export interface CubeTableRowRenderProps {
   isDimmed?: boolean;
@@ -368,6 +428,8 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   rowContextMenu?: boolean | 'context-only';
   onRowMenuAction?: (action: string, row: T, key: Key) => void;
   rowMenuTriggerProps?: Record<string, any>;
+  /** Rendered before the `⋮`, in the trailing actions column. */
+  primaryRowAction?: (row: T, ctx: CubeTableRowContext<T>) => ReactNode | null;
   rowLink?: (row: T, index: number) => NavigateArg | undefined;
   onRowAction?: (row: T, key: Key) => void;
   /** Infinite scroll: fires once the end of the list comes into view. */
@@ -876,6 +938,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     rowContextMenu = false,
     onRowMenuAction,
     rowMenuTriggerProps,
+    primaryRowAction,
     rowLink,
     onRowAction,
     onLoadMore,
@@ -1556,7 +1619,45 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isLastRow: boolean,
     pinnedEdge?: 'top' | 'bottom',
   ) {
-    const items = resolveRowMenu(row, rowIndex, rowKey);
+    // The column also holds a `primaryRowAction`, so it can exist without the
+    // `⋮`: with `rowContextMenu="context-only"`, or with no `rowMenu`.
+    const items = hasMenuColumn ? resolveRowMenu(row, rowIndex, rowKey) : null;
+    const primaryAction = primaryRowAction?.(
+      row,
+      bodyRowContext(
+        row,
+        rowKey,
+        rowIndex,
+        !!selection?.isSelected(rowKey),
+        pinnedEdge == null ? rowTreeState(rowIndex) : undefined,
+      ),
+    );
+    const hasPrimaryAction = primaryAction != null && primaryAction !== false;
+    const menu = isMenuEmpty(items) ? null : (
+      <MenuTrigger
+        isDisabled={selection?.isRowDisabled(rowKey)}
+        shouldRestoreFocus={tree ? undefined : false}
+        onOpenChange={
+          tree
+            ? undefined
+            : (isOpen) => handleRowMenuOpenChange(isOpen, rowKey, rowIndex)
+        }
+      >
+        {/* Its tab stop comes from the row (`rowActionContext`). A tree row
+            reaches its menu with Shift+F10 or the Menu key instead. */}
+        <RowAction
+          icon={<MoreIcon />}
+          aria-label={t('itemTable.rowActions', 'Row actions')}
+          tabIndex={tree ? -1 : undefined}
+          {...rowMenuTriggerProps}
+          styles={rowMenuTriggerStyles}
+          isDisabled={
+            selection?.isRowDisabled(rowKey) || rowMenuTriggerProps?.isDisabled
+          }
+        />
+        <Menu onAction={menuActionHandler(row, rowKey, false)}>{items}</Menu>
+      </MenuTrigger>
+    );
 
     return (
       <td
@@ -1576,38 +1677,31 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         // oxlint-disable-next-line tasty/no-style-prop -- a native cell styled by `TableElement`; carries its column's measured pin offset
         style={pinStyle(column)}
       >
-        {isMenuEmpty(items) ? null : (
+        {menu || hasPrimaryAction ? (
           <div data-element="RowActions">
-            <MenuTrigger
-              isDisabled={selection?.isRowDisabled(rowKey)}
-              shouldRestoreFocus={tree ? undefined : false}
-              onOpenChange={
-                tree
-                  ? undefined
-                  : (isOpen) =>
-                      handleRowMenuOpenChange(isOpen, rowKey, rowIndex)
-              }
-            >
-              <ItemAction
-                // Flat rows expose their resting row's menu through Tab.
-                // Tree rows retain React Aria's in-row arrow navigation.
-                tabIndex={!tree && tabStopRow?.key === rowKey ? 0 : -1}
-                icon={<MoreIcon />}
-                aria-label={t('itemTable.rowActions', 'Row actions')}
-                {...rowMenuTriggerProps}
-                isDisabled={
-                  selection?.isRowDisabled(rowKey) ||
-                  rowMenuTriggerProps?.isDisabled
-                }
-              />
-              <Menu onAction={menuActionHandler(row, rowKey, false)}>
-                {items}
-              </Menu>
-            </MenuTrigger>
+            {primaryAction}
+            {menu}
           </div>
-        )}
+        ) : null}
       </td>
     );
+  }
+
+  /**
+   * What every `RowAction` in a body row takes from it, the `⋮` included. A
+   * row flat navigation stops on puts its actions in the tab order only while
+   * it holds the row tab stop, so Tab from a focused row reaches its own
+   * actions; any other row, and a tree's, leaves them in the natural tab order.
+   * A disabled row disables them.
+   */
+  function rowActionContext(row: T, rowIndex: number, rowKey: Key) {
+    return {
+      tabIndex: rowActionTabIndex(
+        tabStopRow?.key === rowKey,
+        hasFlatRowNavigation && isFocusableRow(row, rowIndex, rowKey),
+      ),
+      isDisabled: !!selection?.isRowDisabled(rowKey),
+    };
   }
 
   function renderHeaderCell(column: CubeResolvedColumn<T>, rowSpan = 1) {
@@ -2136,24 +2230,30 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   ) {
     const rowKey = bodyRowKey(row, rowIndex);
 
-    return bodyColumns.map((segment) =>
-      segment.column
-        ? renderCell(
-            segment.column,
-            row,
-            rowIndex,
-            rowKey,
-            rowIndex === rows.length - 1,
-            undefined,
-            treeItemAria,
-            nativeLinkProps,
-          )
-        : renderColumnSpacer(
-            segment.key,
-            segment.span,
-            undefined,
-            rowIndex === rows.length - 1,
-          ),
+    return (
+      <RowActionContext.Provider
+        value={rowActionContext(row, rowIndex, rowKey)}
+      >
+        {bodyColumns.map((segment) =>
+          segment.column
+            ? renderCell(
+                segment.column,
+                row,
+                rowIndex,
+                rowKey,
+                rowIndex === rows.length - 1,
+                undefined,
+                treeItemAria,
+                nativeLinkProps,
+              )
+            : renderColumnSpacer(
+                segment.key,
+                segment.span,
+                undefined,
+                rowIndex === rows.length - 1,
+              ),
+        )}
+      </RowActionContext.Provider>
     );
   }
 
@@ -2688,6 +2788,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
   const isMenuEnabled = rowMenu != null && rowContextMenu !== false;
   const hasMenuColumn = isMenuEnabled && rowContextMenu !== 'context-only';
+  // Once per render for every row's `⋮`; layers keep a consumer's `null`
+  // resets (coding.md, Tasty lint rules).
+  const rowMenuTriggerStyles = mergeStyleLayers(
+    ROW_MENU_TRIGGER_STYLES,
+    rowMenuTriggerProps?.styles,
+  );
   const hasRowLinkColumn = columns.some((column) => column.isRowHeader);
   const hasFlatRowNavigation =
     !tree &&
@@ -2710,19 +2816,22 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isCell?: boolean;
   } | null>(null);
 
-  // A disabled row is focusable, as WAI-ARIA keeps a disabled row reachable;
-  // the row action, link and menu guards keep it inert.
+  // Whether flat row navigation stops on the row. A disabled row is focusable,
+  // as WAI-ARIA keeps a disabled row reachable; the row action, link and menu
+  // guards keep it inert.
+  function isFocusableRow(row: T, index: number, key: Key) {
+    return (
+      isReorderable ||
+      onRowAction != null ||
+      (hasRowLinkColumn && rowLink?.(row, index) !== undefined) ||
+      hasRowMenu(row, index, key)
+    );
+  }
+
   function focusableRowFrom(index: number, direction: number) {
     for (; index >= 0 && index < rows.length; index += direction) {
-      const row = rows[index];
-      const key = bodyRowKey(row, index);
-      if (
-        isReorderable ||
-        onRowAction != null ||
-        (hasRowLinkColumn && rowLink?.(row, index) !== undefined) ||
-        hasRowMenu(row, index, key)
-      )
-        return { key, index };
+      const key = bodyRowKey(rows[index], index);
+      if (isFocusableRow(rows[index], index, key)) return { key, index };
     }
     return null;
   }
@@ -3701,6 +3810,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         )}
         {...cellNav.scrollerProps}
         onFocusCapture={(event) => {
+          revealFocusedControl(
+            event.target,
+            scrollerRef.current,
+            layout.pinnedStartWidth,
+            layout.pinnedEndWidth,
+          );
           if (!hasFlatRowNavigation) return;
           const found = rowFromEvent(event.target);
           if (!found || focusableRowFrom(found.index, 1)?.key !== found.key) {

@@ -299,6 +299,7 @@ type       CubeTableColumnHeader
 type       CubeTableHeaderContext
 type       CubeTableLayoutProps
 type       CubeTablePageInfo
+type       CubeTableRowActionProps
 type       CubeTableRowContext
 type       CubeTableRowExpandInfo
 type       CubeTableRowRenderProps

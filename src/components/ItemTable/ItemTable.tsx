@@ -8,9 +8,11 @@ import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-
 import { extractStyles, mergeStyleLayers } from '../../utils/styles';
 import { DraggableCollection } from '../DraggableCollection/DraggableCollection';
 import {
+  ROW_ACTION_SLOT_WIDTH,
   ROW_MENU_COLUMN_KEY,
   ROW_MENU_COLUMN_WIDTH,
 } from '../TableBase/row-menu';
+import { RowAction } from '../TableBase/RowAction';
 import { filterTableTree } from '../TableBase/table-tree';
 import { TableView } from '../TableBase/TableView';
 import { useContainerWidth } from '../TableBase/use-container-width';
@@ -92,6 +94,7 @@ function ItemTable<T = any>(
     rowContextMenu = false,
     onRowMenuAction,
     rowMenuTriggerProps,
+    primaryRowAction,
     autoHideRowActions = false,
     bulkBarPlacement = 'floating',
     bulkBarStyles,
@@ -415,19 +418,27 @@ function ItemTable<T = any>(
     [rowMenu],
   );
 
+  // The row's actions column: the `⋮`, a primary action before it, or both.
+  // `use-table-columns.ts` pins it to the end; its edge shows only while the
+  // table scrolls sideways (`styled.ts`).
+  const hasMenuColumn = resolveRowMenu != null && rowContextMenu === true;
+  const hasPrimaryRowAction = primaryRowAction != null;
   const trailingColumns = useMemo(
     () =>
-      resolveRowMenu && rowContextMenu === true
+      hasMenuColumn || hasPrimaryRowAction
         ? [
             {
               key: ROW_MENU_COLUMN_KEY,
               width:
-                ROW_MENU_COLUMN_WIDTH[size] ?? ROW_MENU_COLUMN_WIDTH.medium,
+                (ROW_MENU_COLUMN_WIDTH[size] ?? ROW_MENU_COLUMN_WIDTH.medium) +
+                (hasMenuColumn && hasPrimaryRowAction
+                  ? ROW_ACTION_SLOT_WIDTH
+                  : 0),
               align: 'center' as const,
             },
           ]
         : undefined,
-    [resolveRowMenu, rowContextMenu, size],
+    [hasMenuColumn, hasPrimaryRowAction, size],
   );
 
   const leadingColumns = useMemo(
@@ -628,6 +639,7 @@ function ItemTable<T = any>(
       rowContextMenu={rowContextMenu}
       onRowMenuAction={onRowMenuAction}
       rowMenuTriggerProps={rowMenuTriggerProps}
+      primaryRowAction={primaryRowAction}
       skeletonRowCount={skeletonRowCount}
       emptyLabel={emptyLabel ?? t('itemTable.noItems', 'No items')}
       noResultsLabel={
@@ -654,7 +666,13 @@ function ItemTable<T = any>(
       bodyStyles={bodyStyles}
       rowStyles={rowStyles}
       cellStyles={cellStyles}
-      mods={{ 'auto-hide-row-actions': autoHideRowActions, ...mods }}
+      mods={{
+        'auto-hide-row-actions': autoHideRowActions,
+        // Two action slots, the primary one before the `⋮`, as the column's
+        // width above (`RowActions` in `styled.ts`).
+        'primary-row-action': hasMenuColumn && hasPrimaryRowAction,
+        ...mods,
+      }}
       overlay={bulkBarPlacement === 'floating' ? bulkBar : null}
       tree={
         treeModel
@@ -734,6 +752,12 @@ export interface ItemTableComponent extends ItemTableRoot {
   Toolbar: typeof ItemTableToolbar;
   /** The selection action bar, for placing it outside the default chrome. */
   BulkBar: typeof ItemTableBulkBar;
+  /**
+   * A row's icon action, in a cell's `render` or in `primaryRowAction`. Hides
+   * and shows with the row's `⋮` under `autoHideRowActions`, unless
+   * `autoHide={false}`.
+   */
+  RowAction: typeof RowAction;
 }
 
 const _ItemTable: ItemTableComponent = Object.assign(
@@ -742,6 +766,7 @@ const _ItemTable: ItemTableComponent = Object.assign(
     Search: ItemTableSearch,
     Toolbar: ItemTableToolbar,
     BulkBar: ItemTableBulkBar,
+    RowAction,
   },
 );
 

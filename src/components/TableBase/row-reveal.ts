@@ -63,6 +63,31 @@ export function rowRevealOffset(
 }
 
 /**
+ * How far to scroll `scroller` along the inline axis (as a `scrollLeft` delta)
+ * to bring `element`, in a column that scrolls, clear of the columns pinned to
+ * either side: by the least distance, or, when it is wider than the room
+ * between them, with its left edge at the room's left edge.
+ */
+export function pinnedColumnsRevealOffset(
+  element: Element,
+  scroller: HTMLElement,
+  pinnedStartWidth: number,
+  pinnedEndWidth: number,
+) {
+  const rtl = getComputedStyle(scroller).direction === 'rtl';
+  const left = scroller.getBoundingClientRect().left + scroller.clientLeft;
+  const start = left + (rtl ? pinnedEndWidth : pinnedStartWidth);
+  const end =
+    left + scroller.clientWidth - (rtl ? pinnedStartWidth : pinnedEndWidth);
+  const bounds = element.getBoundingClientRect();
+
+  if (bounds.left < start || bounds.width > end - start)
+    return bounds.left - start;
+
+  return bounds.right > end ? bounds.right - end : 0;
+}
+
+/**
  * Scrolls whatever holds the table, by the least distance, to show `element`:
  * the focus scroll that `preventScroll` turns off, which is all that scrolls
  * when the table has no height and so never overflows its own scroller. It

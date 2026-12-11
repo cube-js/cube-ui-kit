@@ -87,7 +87,8 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`rowContextMenu`** `boolean | 'context-only'` (default: `false`) — `true` gives a `⋮` trigger column **and** right-click / touch long press / Shift+F10 / the Menu key; `'context-only'` gives the keyboard and pointer paths without the column.
 - **`onRowMenuAction`** `(action: string, row: T, key: Key) => void` — The action key as written on `Menu.Item`.
 - **`rowMenuTriggerProps`** `Partial<CubeItemActionProps>` — Forwarded to every `⋮` trigger.
-- **`autoHideRowActions`** `boolean` (default: `false`) — Hides each row's `⋮` trigger until the row is hovered or holds focus, or the menu it opened is open. A device without hover always shows it. Inert unless `rowContextMenu` is `true`.
+- **`primaryRowAction`** `(row, ctx) => ReactNode | null` — The row's main action, as an `ItemTable.RowAction`, just before its `⋮` in the actions column, which grows by one action for it. Return `null` to give a row none.
+- **`autoHideRowActions`** `boolean` (default: `false`) — Hides each row's actions, its `⋮` and every `ItemTable.RowAction` in it, until the row is hovered or holds focus. An action stays while pressed, the `⋮` and the primary action while the `⋮`'s menu is open, and one with `autoHide={false}` always. A device without hover always shows them.
 - **`bulkActions`** `CubeTableBulkAction<T>[]` — Actions offered while rows are selected. Supplying any implies `selectionMode="multiple"`.
 - **`bulkBarPlacement`** `'floating' | 'toolbar'` (default: `'floating'`) — `floating` centres the bar over the body without changing the table's height; `toolbar` replaces the `actions` group while a selection exists.
 - **`bulkBarStyles`** `Styles` — Styles for the bar.
@@ -276,9 +277,10 @@ These properties allow direct style application without using the `styles` prop:
 | `size` | `SizeName` | Row height scale |
 | `shape` | `'plain' \| 'card'` | Frame treatment |
 | `sticky-header` | `boolean` | Header is pinned |
-| `auto-hide-row-actions` | `boolean` | Row `⋮` triggers hide until hover or focus |
+| `auto-hide-row-actions` | `boolean` | Each row's actions, its `⋮` and every `ItemTable.RowAction`, hide until hover or focus |
+| `primary-row-action` | `boolean` | The actions column holds a `primaryRowAction` slot before the `⋮` |
 
-Row-level modifiers, set on each `<tr>`: `odd`, `selected`, `focused`, `dimmed`, `disabled`, `drop-target`, `placeholder`. Cell-level: `pin`, `pin-edge`, `align`, `wrap`, `state`.
+Row-level modifiers, set on each `<tr>`: `odd`, `selected`, `focused`, `dimmed`, `disabled`, `drop-target`, `placeholder`. Cell-level: `pin`, `pin-edge`, `align`, `wrap`, `state`. `ItemTable.RowAction`: `auto-hide`, its `autoHide` prop.
 
 ## Examples
 
@@ -534,7 +536,9 @@ With no rows yet, `overlay` and `skeleton` both render skeleton rows — there i
 
 A bounded height turns the body into a scroller and pins the header. Pinned columns are sticky `<th>`/`<td>` — one scroller, no lanes, no scroll sync. They are moved to the edges in DOM order too, so `aria-colindex` stays truthful.
 
-The checkbox column stays with the columns pinned to the start, and the `⋮` column with those pinned to the end: each joins its side's pinned block at the outer edge. With nothing pinned on a side, its structural column scrolls with the rest.
+The checkbox column stays with the columns pinned to the start, joining their block at its outer edge; with nothing pinned to the start, it scrolls with the rest. The actions column, with the `⋮` and the `primaryRowAction`, is always pinned to the end, so a row's actions stay in reach of a row that scrolls sideways.
+
+A pinned block draws an edge on its inner side only while the table scrolls sideways, where content passes under it. A table that fits shows none. Tab to a header or a control that a pinned column covers scrolls it clear.
 
 ```jsx
 <ItemTable
@@ -674,13 +678,13 @@ This first version applies to flat tables with client, infinite or no pagination
 
 When no visible column is marked `isRowHeader`, a table with `rowLink` uses its first visible data column eligible for the row header. Set `isRowHeader={false}` on a column to exclude it from that default. Selection and action columns do not affect the choice. If no data column is eligible, the table renders no row links.
 
-Because it is a real `<a href>`, ⌘-click, middle-click and "Open in new tab" all work natively — none of which an `onClick` handler can give you. The anchor sits below the cells' own content in the stacking order, so a button or `⋮` trigger inside a cell still takes its own clicks, and its accessible name comes from the row-header cell rather than being announced as "link".
+Because it is a real `<a href>`, ⌘-click, middle-click and "Open in new tab" all work natively — none of which an `onClick` handler can give you. The anchor sits below the cells' own content in the stacking order, so a button or `⋮` trigger inside a cell still takes its own clicks, and its accessible name comes from the row-header cell rather than being announced as "link". The actions column and the pinned columns sit above it too, so a click in the actions column that misses a button, or in a pinned cell beside its text, doesn't navigate.
 
 The row-header cell is styled as a link — `#purple-text` at weight 600, matching the kit's `Link`, with an underline while the row is hovered. The anchor itself is invisible, so without that the row would give no sign that it navigates.
 
 `onRowAction` is the non-navigational alternative — Enter, or a click that did not land on a control inside a cell. Use one or the other, not both.
 
-Flat tables with row links, row actions or exposed row menus have a resting body-row tab stop. Up/Down move between rows, Home/End move to the first/last, and Enter activates the focused row's link or action. Down from a focused column header enters the body. Up/Down stop on a disabled row, so a screen reader announces it as disabled, but it stays inert: no link, action, menu, selection, expansion or reordering. Making a row unselectable only disables its checkbox. In-cell controls keep their own keys and Tab behavior. Reorderable rows retain their drag shortcuts.
+Flat tables with row links, row actions or exposed row menus have a resting body-row tab stop. Up/Down move between rows, Home/End move to the first/last, and Enter activates the focused row's link or action. Down from a focused column header enters the body. Up/Down stop on a disabled row, so a screen reader announces it as disabled, but it stays inert: no link, action, menu, selection, expansion or reordering. Making a row unselectable only disables its checkbox. In-cell controls keep their own keys and Tab behavior, except `ItemTable.RowAction`, which is in the tab order only while its row holds the table's tab stop (see [Row Actions](#row-actions)). Reorderable rows retain their drag shortcuts.
 
 Keyboard focus emphasizes the row background, including selected rows, matching the kit's list items. Controls inside a row keep their own focus appearance.
 
@@ -717,14 +721,58 @@ From a focused flat row, Tab reaches its visible `⋮` trigger; Shift+F10 or the
 
 <Canvas of={ItemTableStories.RowInteraction} />
 
-#### Showing the `⋮` Only on Hover
+#### Row Actions
 
-`autoHideRowActions` shows a row's `⋮` only while the row is hovered or holds focus (the row itself or any control in it), or while the menu it opened is open. A menu opened by right-click, Shift+F10 or the Menu key doesn't press the `⋮`, so the `⋮` keeps following the row's hover and focus. A device without hover, such as a touch screen, always shows it. A hidden trigger keeps its place, so nothing moves when it appears, and it keeps its tab stop and its accessible name: Tab from a focused row still reaches it, and a screen reader still announces it.
+A row's most used action can sit in plain sight as an icon button, with the rest in its `⋮`. `primaryRowAction` puts one just before the `⋮`, as an `ItemTable.RowAction`: an `ItemAction` whose `tooltip` is its accessible name. The actions column grows by one action for it, and a row whose resolver returns `null` leaves that slot empty, so every `⋮` keeps its place. Without a `⋮` column, the action takes the `⋮`'s place.
 
 ```jsx
 <ItemTable
   data={deployments}
   columns={columns}
+  rowContextMenu
+  rowMenu={<Menu.Item key="delete">Delete</Menu.Item>}
+  primaryRowAction={(row) =>
+    row.status === 'failed' ? null : (
+      <ItemTable.RowAction
+        icon={<ReloadIcon />}
+        tooltip={`Restart ${row.name}`}
+        onPress={() => restart(row)}
+      />
+    )
+  }
+/>
+```
+
+`ItemTable.RowAction` works in any cell too, through a column's `render`, such as a star right after a row's name that marks a favourite. In a row the arrow keys stop on (one with a link, a `⋮` or `onRowAction`), it is in the tab order only while that row holds the table's tab stop, as the `⋮` is, so Tab from a focused row reaches that row's actions, not every row's. Elsewhere, and in a tree, it keeps the natural tab order of a button in a cell. A disabled row disables it; its own `tabIndex` and `isDisabled` win. A press on it runs its own `onPress`, never the row's link or `onRowAction`.
+
+#### Showing Row Actions Only on Hover
+
+`autoHideRowActions` shows a row's actions, its `⋮` and every `ItemTable.RowAction` in it, only while the row is hovered or holds focus (the row itself or any control in it). An action stays while it is pressed, and the `⋮` and the row's primary action while the menu the `⋮` opened is open. A menu opened by right-click, Shift+F10 or the Menu key doesn't press the `⋮`, so both keep following the row's hover and focus. A device without hover, such as a touch screen, always shows them. A hidden action keeps its place, so nothing moves when it appears, and it keeps its tab stop and its accessible name: Tab from a focused row still reaches it, and a screen reader still announces it.
+
+`autoHide={false}` keeps one `ItemTable.RowAction` shown while the rest hide, for a state the row should always show, such as a starred row's star.
+
+```jsx
+<ItemTable
+  data={deployments}
+  columns={[
+    {
+      key: 'name',
+      title: 'Name',
+      isRowHeader: true,
+      render: (value, row) => (
+        <Space gap=".5x" placeItems="center">
+          <Text ellipsis>{value}</Text>
+          <ItemTable.RowAction
+            icon={row.isStarred ? <IconStarFilled /> : <IconStar />}
+            tooltip={`${row.isStarred ? 'Unstar' : 'Star'} ${row.name}`}
+            autoHide={!row.isStarred}
+            onPress={() => toggleStar(row)}
+          />
+        </Space>
+      ),
+    },
+    statusColumn,
+  ]}
   rowContextMenu
   autoHideRowActions
   rowMenu={<Menu.Item key="delete">Delete</Menu.Item>}

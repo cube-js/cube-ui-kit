@@ -579,13 +579,19 @@ describe('<DialogTrigger type="popover" shouldCloseOnInteractOutside />', () => 
       </>,
     );
 
+  // Past its enter too: the enter's last frame updates state, which in a plain
+  // `setTimeout` wait would land outside `act`.
   const open = async (baseElement: HTMLElement) => {
     await user.click(
       baseElement.querySelector('[data-qa="Trigger"]') as HTMLElement,
     );
 
     return waitFor(() =>
-      expect(baseElement.querySelector('[data-qa="Dialog"]')).toBeTruthy(),
+      expect(
+        baseElement
+          .querySelector('[data-qa="Dialog"]')
+          ?.closest('[data-qa="Popover"]'),
+      ).toHaveAttribute('data-entered'),
     );
   };
 
@@ -727,8 +733,14 @@ describe('<DialogTrigger type="popover" /> with an actions row as the trigger', 
     await user.click(
       baseElement.querySelector('[data-qa="Trigger"]') as HTMLElement,
     );
+    // Past its enter, whose last frame would otherwise update state in the
+    // plain wait below, outside `act`.
     await waitFor(() =>
-      expect(baseElement.querySelector('[data-qa="Dialog"]')).toBeTruthy(),
+      expect(
+        baseElement
+          .querySelector('[data-qa="Dialog"]')
+          ?.closest('[data-qa="Popover"]'),
+      ).toHaveAttribute('data-entered'),
     );
 
     await user.click(
@@ -847,13 +859,19 @@ describe('<DialogTrigger type="popover" isDismissable={false} />', () => {
       </>,
     );
 
+  // Past its enter too: the enter's last frame updates state, which in a plain
+  // `setTimeout` wait would land outside `act`.
   const open = async (baseElement: HTMLElement) => {
     await user.click(
       baseElement.querySelector('[data-qa="Trigger"]') as HTMLElement,
     );
 
     return waitFor(() =>
-      expect(baseElement.querySelector('[data-qa="Dialog"]')).toBeTruthy(),
+      expect(
+        baseElement
+          .querySelector('[data-qa="Dialog"]')
+          ?.closest('[data-qa="Popover"]'),
+      ).toHaveAttribute('data-entered'),
     );
   };
 

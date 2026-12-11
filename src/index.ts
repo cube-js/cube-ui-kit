@@ -289,6 +289,7 @@ export type {
   CubeTableRowExpandInfo,
 } from './components/TableBase/types';
 export type { CubeTableRowRenderProps } from './components/TableBase/TableView';
+export type { CubeTableRowActionProps } from './components/TableBase/RowAction';
 
 // molecules
 export { StatsCard } from './components/StatsCard/StatsCard';
