@@ -1320,21 +1320,30 @@ describe('<Tabs />', () => {
       expect(await findByRole('tooltip')).toHaveTextContent('The first tab');
     });
 
-    it.each(['All tabs', 'Scroll tabs left', 'Scroll tabs right'])(
-      'names the %s button in a tooltip',
-      async (name) => {
-        const { getByRole, findByRole } = renderWithRoot(
-          <Tabs showTabPicker showScrollArrows defaultActiveKey="tab1">
-            <Tab key="tab1" title="Tab 1" />
-            <Tab key="tab2" title="Tab 2" />
-          </Tabs>,
-        );
+    it('names the tab picker button in a tooltip', async () => {
+      const { getByRole, findByRole } = renderWithRoot(
+        <Tabs showTabPicker defaultActiveKey="tab1">
+          <Tab key="tab1" title="Tab 1" />
+          <Tab key="tab2" title="Tab 2" />
+        </Tabs>,
+      );
 
-        await hoverWithPointer(getByRole('button', { name }));
+      await hoverWithPointer(getByRole('button', { name: 'All tabs' }));
 
-        expect(await findByRole('tooltip')).toHaveTextContent(name);
-      },
-    );
+      expect(await findByRole('tooltip')).toHaveTextContent('All tabs');
+    });
+
+    // A tooltip would keep a disabled arrow focusable, as `aria-disabled`.
+    it('keeps scroll arrows natively disabled when there is nowhere to scroll', () => {
+      const { getByRole } = renderWithRoot(
+        <Tabs showScrollArrows defaultActiveKey="tab1">
+          <Tab key="tab1" title="Tab 1" />
+        </Tabs>,
+      );
+
+      expect(getByRole('button', { name: 'Scroll tabs left' })).toBeDisabled();
+      expect(getByRole('button', { name: 'Scroll tabs right' })).toBeDisabled();
+    });
   });
 
   describe('Context menu modes', () => {

@@ -481,7 +481,25 @@ describe('Mouse wheel over the tab strip', () => {
 
     wheel({ deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE });
 
-    expect(strip().scrollLeft).toBe(48);
+    expect(strip().scrollLeft).toBe(120);
+  });
+
+  it('scrolls towards the end of a right-to-left strip', () => {
+    renderWithRoot(
+      <div dir="rtl">
+        <ManyTabs count={30} />
+      </div>,
+    );
+
+    const event = wheel({ deltaY: 100 });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(strip().scrollLeft).toBe(-100);
+
+    // Back to the start, which a right-to-left strip may put a pixel past 0.
+    strip().scrollLeft = strip().scrollWidth;
+
+    expect(wheel({ deltaY: -100 }).defaultPrevented).toBe(false);
   });
 
   it('leaves the wheel to the page when the strip does not overflow', () => {
@@ -512,6 +530,27 @@ describe('Mouse wheel over the tab strip', () => {
 
     expect(wheel(init).defaultPrevented).toBe(false);
     expect(strip().scrollLeft).toBe(0);
+  });
+
+  it('names a scroll arrow that can scroll in a tooltip', async () => {
+    renderWithRoot(
+      <div style={{ width: 300 }}>
+        <Tabs hideTabListScroll showScrollArrows defaultActiveKey="tab0">
+          {Array.from({ length: 30 }, (_, i) => (
+            <Tab key={`tab${i}`} title={`Report ${i}`} />
+          ))}
+        </Tabs>
+      </div>,
+    );
+
+    const arrow = screen.getByRole('button', { name: 'Scroll tabs right' });
+
+    await waitFor(() => expect(arrow).toBeEnabled());
+    await browserUserEvent.hover(arrow);
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Scroll tabs right',
+    );
   });
 
   it('leaves a vertical strip alone', () => {

@@ -739,7 +739,9 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
           <DirectionIcon to={orientation === 'vertical' ? 'top' : 'left'} />
         }
         aria-label={scrollStartLabel}
-        tooltip={scrollStartLabel}
+        // Off while disabled, so the arrow keeps native `disabled` and
+        // stays out of the Tab order.
+        tooltip={{ title: scrollStartLabel, isDisabled: isAtStart }}
         isDisabled={isAtStart}
         onPress={handleScrollStart}
       />
@@ -748,7 +750,9 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
           <DirectionIcon to={orientation === 'vertical' ? 'bottom' : 'right'} />
         }
         aria-label={scrollEndLabel}
-        tooltip={scrollEndLabel}
+        // Off while disabled, so the arrow keeps native `disabled` and
+        // stays out of the Tab order.
+        tooltip={{ title: scrollEndLabel, isDisabled: isAtEnd }}
         isDisabled={isAtEnd}
         onPress={handleScrollEnd}
       />
