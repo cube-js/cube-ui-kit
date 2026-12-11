@@ -91,6 +91,22 @@ const TINTED_SURFACE_SATURATION = 0.2;
 const TINTED_SURFACE_TONE_OFFSET = 2;
 
 /**
+ * Saturation factor of every disabled color: the base zone's share for the
+ * surface ladder (`surface-2` to `surface-4`), half the text ramp's.
+ *
+ * A disabled control is grey in every theme and type, the way Material 3, Radix,
+ * Spectrum and Fluent paint it: one neutral chip and one neutral label, never a
+ * faded copy of the brand or status color. Color says what an action is (brand,
+ * destructive, success), and a control nobody can press is none of those.
+ *
+ * Half the text ramp's share, because chroma shows more on a light grey: at the
+ * ramp's `0.2` the label (tone ~78) measured oklch chroma 0.022 and still read
+ * lilac beside a red button, while at `0.1` it measures 0.011, the tint of
+ * `#surface-text-soft`.
+ */
+const DISABLED_SATURATION = 0.1;
+
+/**
  * How far `surfaceMode: 'tinted'` moves the neutral ramp off the end of the tone
  * scale.
  *
@@ -1145,6 +1161,16 @@ function buildPalette(
 
   const defaultTheme = glaze(hue, saturation, instanceConfig);
 
+  // The one disabled label, ~cr 2.0 against `surface` in every scheme: sub-AA on
+  // purpose, so it reads as disabled, and the house figure the white-alpha labels
+  // of the special theme are solved for too. See `DISABLED_SATURATION`.
+  const disabledLabel = {
+    hue: baseHue,
+    base: 'surface',
+    tone: '-23',
+    saturation: baseChroma(DISABLED_SATURATION),
+  } as const;
+
   defaultTheme.colors({
     // ---- Surfaces (neutral, very low saturation) ----
     surface: {
@@ -1267,9 +1293,12 @@ function buildPalette(
       contrast: [4.25, 5.75],
       inherit: false,
     },
+    // Legacy, kept for the `#<theme>-disabled` aliases in `colors.ts`. Grey like
+    // every other disabled color (see `DISABLED_SATURATION`).
     disabled: {
+      hue: baseHue,
       tone: 80.8,
-      saturation: 0.4,
+      saturation: baseChroma(DISABLED_SATURATION),
       inherit: false,
     },
     // Disabled fill chip + text — both adaptive (mode 'auto') and positioned
@@ -1277,14 +1306,10 @@ function buildPalette(
     // same perceived intensity in light, dark, and high-contrast schemes. No
     // numeric contrast prop is needed: tone is already on a WCAG-uniform scale.
     //
-    // Tone deltas reproduce the legacy palette's disabled appearance exactly:
-    // the chip sits ~cr 1.11 vs `surface` (a faint greyed pill for
-    // OUTLINE/SECONDARY/item disabled states) and the label ~cr 2.02 vs
-    // `surface` — intentionally sub-AA so it reads as disabled while staying the
-    // same softness clear/link disabled labels had before. PRIMARY-style buttons
-    // use the brand-tinted `accent-disabled-*` variants below instead. Both
-    // tokens stay default-only (`inherit: false`) — colored themes inherit their
-    // own disabled chip via the accent variants.
+    // The chip sits ~cr 1.11 vs `surface` (a faint greyed pill for the OUTLINE
+    // and item disabled states) and the label ~cr 2.02 (`disabledLabel`). Both
+    // stay default-only (`inherit: false`); the colored themes get the same grey
+    // through the `accent-disabled-*` tokens below.
     'disabled-surface': {
       hue: baseHue,
       base: 'surface',
@@ -1292,12 +1317,7 @@ function buildPalette(
       saturation: baseChroma(0.2),
       inherit: false,
     },
-    'disabled-surface-text': {
-      base: 'surface',
-      tone: '-23',
-      saturation: 0.3,
-      inherit: false,
-    },
+    'disabled-surface-text': { ...disabledLabel, inherit: false },
 
     // Fixed-mode "always dark" surface for elements that intentionally stay
     // inverted regardless of scheme (tooltips, code blocks, popovers with their
@@ -1316,61 +1336,32 @@ function buildPalette(
     // Two arrangements, one per seeding mode — see `accentColors`.
     ...accentColors(accent),
 
-    // Brand-tinted disabled chip + label for PRIMARY-style buttons (solid brand
-    // fill). The chip is scheme-symmetric (`mode: 'fixed'`) so the muted state
-    // reads the same weight in light/dark/HC; saturation is bumped so it stays
-    // identifiable as a muted brand color.
+    // The disabled states the colored themes inherit, grey in every one of them:
+    // `hue: baseHue` puts them in the base zone, so a disabled danger button
+    // greys out exactly as a primary one does (see `DISABLED_SATURATION`).
     //
-    // The label rides the extreme away from the chip (`tone: 'max'`, ~cr 1.7):
-    // deliberately faint, so it reads as disabled rather than as live text.
-    // `'max'` is the authored intent — it was temporarily hand-approximated as a
-    // relative `tone: '+15'` with `autoFlip: false`, because Glaze < 1.2.0
-    // re-mapped the extreme through the dark tone window, compressing the
-    // base-to-extreme span and dropping the dark label's contrast. Glaze 1.2.0
-    // (tenphi/glaze#82) instead replays the light scheme's base→extreme tone
-    // shift against the base's resolved dark tone — same-signed under
-    // `mode: 'fixed'` — so `'max'` holds its intended separation in every scheme
-    // and the approximation is no longer needed. Inherited per theme.
+    // `accent-disabled-surface` is a PRIMARY button's disabled chip, ~cr 1.3
+    // against `surface` (Material 3's disabled container sits there too): a
+    // step stronger than `disabled-surface` (~cr 1.11), because a PRIMARY button
+    // has no border to draw its shape, and a disabled `RadioGroup` with
+    // `buttonType="primary"` shows its selected option by this chip alone. Its
+    // label is `disabledLabel`, the grey of every other disabled label, at
+    // cr 1.53 on the chip in light and 1.45 in dark, about what the white label
+    // on the old brand-tinted chip measured (1.58 and 1.57).
     //
-    // The special theme keeps its own relative `+18` pair: its `surface` is a
-    // fixed dark tone, so an extreme there would resolve to white and read as
-    // live text rather than disabled.
+    // `accent-disabled-text` labels a SELECTED disabled `outline`, `outline-2` or
+    // `clear` control. That state keeps the enabled selected chip, which is what
+    // says "this one is on", and fades only the label, to the same grey.
+    //
+    // The special theme keeps its own pair: its `surface` is a fixed dark tone.
     'accent-disabled-surface': {
+      hue: baseHue,
       base: 'surface',
-      tone: '-13',
-      saturation: 0.5,
-      mode: 'fixed',
+      tone: '-9',
+      saturation: baseChroma(DISABLED_SATURATION),
     },
-    'accent-disabled-surface-text': {
-      base: 'accent-disabled-surface',
-      tone: 'max',
-      saturation: 0.4,
-      mode: 'fixed',
-    },
-
-    // The disabled counterpart of `accent-text-soft`, for the SELECTED disabled
-    // state of the non-solid types (`outline`, `outline-2`, `clear`).
-    //
-    // Those types express `selected & disabled` by keeping the enabled selected
-    // CHIP and fading only the LABEL, so this is the one token the state needs.
-    // It is the neutral `disabled-surface-text` geometry — the same `-23` tone
-    // delta against `surface`, adaptive, so it reads exactly as disabled as
-    // every other disabled label in light, dark and HC — carrying brand chroma
-    // instead of neutral: roughly 2x `disabled-surface-text` and comfortably
-    // under `accent-text-soft`, which is the live label it must not be mistaken
-    // for. Selection therefore survives as a hue on a label of unchanged
-    // paleness.
-    //
-    // The pair above (`accent-disabled-surface` / `-text`) stays what it always
-    // was: the muted chip for a PRIMARY button, whose enabled state is an opaque
-    // brand fill under `#white`. Borrowing it here got the state backwards — its
-    // mid-tone chip is a step DOWN from a solid fill but a step UP from a 9%
-    // tint, and its `tone: 'max'` label resolves to literal white in light mode.
-    'accent-disabled-text': {
-      base: 'surface',
-      tone: '-23',
-      saturation: 0.6,
-    },
+    'accent-disabled-surface-text': disabledLabel,
+    'accent-disabled-text': disabledLabel,
 
     // ---- Isometric cube faces ----
     // The three shading steps of the kit's isometric cube artwork: the lit top

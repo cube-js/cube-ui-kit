@@ -371,9 +371,10 @@ function Radio(rawProps: CubeRadioProps, ref) {
   // visual-only `selected` mod (mods.selected=true) to render the brand-tinted
   // outline+selected look — this is the only place mods.selected intentionally
   // decouples from the aria/isSelected state. Suppressed while disabled: the
-  // real selected radio is then painted with the brand-tinted disabled chip
-  // (`accent-disabled-surface`), and faking `selected` on its siblings would
-  // give them the outline variant of that same chip and erase the distinction.
+  // real selected radio is then painted with the primary disabled chip
+  // (`accent-disabled-surface`), a step darker than its siblings' outline
+  // disabled chip, and faking `selected` on the siblings would give them the
+  // tinted selected chip and erase the distinction.
   let forceSelectedMod = false;
   if (isSegmented) {
     effectiveButtonType = 'clear';

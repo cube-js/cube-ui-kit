@@ -342,20 +342,55 @@ describe('palette tokens', () => {
    * take a fraction of the *brand* seed saturation, which put the shadowed one
    * at eight times `border`'s chroma.
    *
-   * `#disabled` is the ceiling because it is the most tinted of the greys, and a
-   * face is allowed to be as tinted as the greys are but no more. An absolute
-   * number would not survive a re-seeded palette; the faces and `#disabled` both
-   * take a normalised share of the same surface saturation, so the relation does.
+   * At the text ramp's share the shadowed face measures under three times
+   * `border`, so the ceiling is four: clear of the shipped faces, and half of
+   * what the brand share gave. An absolute number would not survive a re-seeded
+   * palette; the faces and `border` both take a normalised share of the same
+   * surface saturation, so the ratio does.
    */
   it('keeps the cube faces inside the neutral chrome chroma band', () => {
     const colors = variant(getPaletteTokens(), '');
-    const ceiling = chromaOf(colors['#disabled']);
+    const ceiling = 4 * chromaOf(colors['#border']);
 
     for (const index of [1, 2, 3]) {
       expect(
         chromaOf(colors[`#loading-face-${index}`]),
         `face ${index}`,
       ).toBeLessThanOrEqual(ceiling);
+    }
+  });
+
+  /**
+   * A disabled control is grey in every theme: its chip and label carry the
+   * base zone's hue, and no more chroma than a placeholder, the faintest text
+   * the neutral ramp has. They used to be faded copies of the brand or status
+   * color, at twice to six times the placeholder's chroma in each theme's own
+   * hue. Measured against the placeholder of the same scheme, so the relation
+   * survives a re-seeded palette.
+   */
+  it('paints every disabled color in the neutral base zone', () => {
+    const tokens = getPaletteTokens();
+    const names = Object.keys(tokens).filter((name) =>
+      /^#((primary|purple|success|danger|warning|note)-)?(disabled|disabled-surface|disabled-surface-text|accent-disabled-surface|accent-disabled-surface-text|accent-disabled-text)$/.test(
+        name,
+      ),
+    );
+
+    // The six default tokens, and three per colored theme.
+    expect(names).toHaveLength(6 + 3 * 6);
+
+    for (const state of ['', '@dark', '@hc', '@dark & @hc']) {
+      const colors = variant(tokens, state);
+      const placeholder = colors['#placeholder'];
+
+      for (const name of names) {
+        expect(hueOf(colors[name]), `${name} @ '${state}'`).toBe(
+          hueOf(placeholder),
+        );
+        expect(chromaOf(colors[name]), `${name} @ '${state}'`).toBeLessThan(
+          chromaOf(placeholder),
+        );
+      }
     }
   });
 
@@ -2068,9 +2103,14 @@ describe('accent color seeds', () => {
     // The one guarantee this must not break: a brand — or a chrome — expressed as a
     // color cannot re-chromatize the status themes. They inherit the palette seed,
     // and no color writes to it.
+    //
+    // Their disabled colors are the exception, on purpose: those belong to the
+    // base zone in every theme, so they follow a base seed as `border` does.
     const baseline = renderPaletteTokens({ scheme: 'light' });
-    const statuses = Object.keys(baseline).filter((name) =>
-      /^#(success|danger|warning|note)-/.test(name),
+    const statuses = Object.keys(baseline).filter(
+      (name) =>
+        /^#(success|danger|warning|note)-/.test(name) &&
+        !name.includes('-disabled'),
     );
 
     expect(statuses.length).toBeGreaterThan(10);
