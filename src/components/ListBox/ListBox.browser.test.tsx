@@ -656,6 +656,41 @@ describe('ListBox virtualized option heights', () => {
     expect(overlapping).toEqual([]);
     expect(gaps()).toEqual(Array(next(METRICS).length - 1).fill(1));
   });
+
+  // Cube Cloud saw a height that never settled (CUB-10898): each measure
+  // re-rendered the list, which measured again, until React gave up with
+  // "Maximum update depth exceeded" and the page went with it. Here one option
+  // reads a different height on every measure.
+  it('stays up when an option measures a different height each time', async () => {
+    renderWithRoot(<Metrics />);
+
+    const list = screen.getByRole('listbox');
+
+    await vi.waitFor(() => expect(gaps()).toEqual([1, 1, 1]));
+    await settled(list);
+
+    const [first] = screen.getAllByRole('option');
+    const height = first.offsetHeight;
+    let isTaller = false;
+
+    Object.defineProperty(first, 'offsetHeight', {
+      configurable: true,
+      get: () => {
+        isTaller = !isTaller;
+
+        return isTaller ? height + 8 : height;
+      },
+    });
+
+    const before = commits;
+
+    setTimeout(() => update((metrics) => [...metrics]));
+    await vi.waitFor(() => expect(commits).toBeGreaterThan(before));
+    await settled(list);
+
+    expect(list.isConnected).toBe(true);
+    expect(screen.getAllByRole('option')).toHaveLength(METRICS.length);
+  });
 });
 
 /**

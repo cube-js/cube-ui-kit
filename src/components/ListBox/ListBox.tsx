@@ -26,6 +26,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import {
   AriaListBoxProps,
@@ -1409,6 +1410,22 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     shouldVirtualize,
   );
 
+  // Rows measure in each commit (`measureRow`). A measure that finds a new
+  // height re-renders the list in the same task, and that commit only moves
+  // rows, so it measures only the rows it mounts. Otherwise a row whose height
+  // reads differently each time would re-render the list until React gives up
+  // ("Maximum update depth exceeded"). The virtualizer's ResizeObserver still
+  // sees a later change, and a row whose height changes in that same render,
+  // from another update batched into it, waits for it a frame. `resizes`
+  // counts those re-renders, and a commit whose count differs from the last
+  // committed one is one of them.
+  const [resizes, setResizes] = useState(0);
+  const rowMeasure = useRef({
+    isMeasuring: false,
+    committedResizes: 0,
+    measured: new WeakSet<Element>(),
+  });
+
   const rowVirtualizer = useVirtualizer({
     // The loading row is one more row after the options, placed and measured
     // like them.
@@ -1461,7 +1478,40 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
         options,
         instance,
       ),
+    // Called in the same task as the re-render it schedules, so the count
+    // goes up in that render.
+    onChange: () => {
+      if (rowMeasure.current.isMeasuring) {
+        setResizes((count) => count + 1);
+      }
+    },
   });
+
+  // After the rows' layout effects: they compare against the last commit.
+  useLayoutEffect(() => {
+    rowMeasure.current.committedResizes = resizes;
+  });
+
+  // Measures a row in the commit, before paint (see `rowMeasure`). Null lets
+  // the virtualizer drop rows that left the DOM.
+  const measureRow = (element: HTMLElement | null) => {
+    const measure = rowMeasure.current;
+
+    if (element) {
+      if (
+        resizes !== measure.committedResizes &&
+        measure.measured.has(element)
+      ) {
+        return;
+      }
+
+      measure.measured.add(element);
+    }
+
+    measure.isMeasuring = true;
+    rowVirtualizer.measureElement(element);
+    measure.isMeasuring = false;
+  };
 
   // The virtualizer caches positions without the gap, so re-measure when it
   // changes. Not when the items do: their positions follow `getItemKey`, and
@@ -1883,7 +1933,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                         rowRef={loadingRowRef}
                         size={size}
                         label={loadingMoreLabel}
-                        virtualRef={rowVirtualizer.measureElement as any}
+                        virtualRef={measureRow}
                         virtualOffset={virtualItem.start}
                         virtualIndex={virtualItem.index}
                       />
@@ -1905,7 +1955,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                       isListFocused={isListFocused}
                       isCheckable={isCheckable}
                       // Measures the option's real height; the virtualizer adds the gap.
-                      virtualRef={rowVirtualizer.measureElement as any}
+                      virtualRef={measureRow}
                       virtualOffset={virtualItem.start}
                       virtualIndex={virtualItem.index}
                       lastFocusSourceRef={lastFocusSourceRef}
@@ -2046,7 +2096,7 @@ function Option({
   onClick?: (key: Key) => void;
   /** The option's offset from the list's top, in pixels, when virtualized */
   virtualOffset?: number;
-  /** react-virtual's `measureElement`, called with the option after every commit */
+  /** The list's row measure, called with the option after every commit */
   virtualRef?: (element: HTMLElement | null) => void;
   /** Virtual index from react-virtual for data-index attribute */
   virtualIndex?: number;
@@ -2065,7 +2115,8 @@ function Option({
     : undefined;
 
   // Measure during the commit. After it, the browser can paint the option at
-  // its estimated height first, overlapping the next one for a frame.
+  // its estimated height first, overlapping the next one for a frame. The list
+  // skips the measure in a commit that its own measure caused.
   useLayoutEffect(() => {
     virtualRef?.(localRef.current);
   });
@@ -2395,7 +2446,7 @@ function LoadingMoreRow({
   size: 'small' | 'medium' | 'large';
   label: string;
   rowRef: RefObject<HTMLLIElement | null>;
-  /** react-virtual's `measureElement`, as for an option */
+  /** The list's row measure, as for an option */
   virtualRef?: (element: HTMLElement | null) => void;
   /** The row's offset from the list's top, in pixels, when virtualized */
   virtualOffset?: number;
