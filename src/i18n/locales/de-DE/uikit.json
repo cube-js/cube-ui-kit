@@ -189,9 +189,13 @@
     "hideBanner": "Banner ausblenden"
   },
   "tabs": {
+    "allTabs": "Alle Tabs",
     "close": "Schließen",
     "editTabTitle": "Tab-Titel bearbeiten",
-    "selectTab": "Tab auswählen"
+    "scrollDown": "Tabs nach unten scrollen",
+    "scrollLeft": "Tabs nach links scrollen",
+    "scrollRight": "Tabs nach rechts scrollen",
+    "scrollUp": "Tabs nach oben scrollen"
   },
   "contextMenu": {
     "openContextMenu": "Kontextmenü öffnen",

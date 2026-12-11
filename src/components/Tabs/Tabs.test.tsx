@@ -447,7 +447,7 @@ describe('<Tabs />', () => {
         </Tabs>,
       );
 
-      await userEvent.click(getByRole('button', { name: 'Select tab' }));
+      await userEvent.click(getByRole('button', { name: 'All tabs' }));
       const option = await findByRole('option', { name: 'Tab 2' });
       expect(option).toHaveAttribute('aria-disabled', 'true');
 
@@ -1314,11 +1314,27 @@ describe('<Tabs />', () => {
         </Tabs>,
       );
 
-      await userEvent.click(getByRole('button', { name: 'Select tab' }));
+      await userEvent.click(getByRole('button', { name: 'All tabs' }));
       await hoverWithPointer(await findByRole('option', { name: 'Tab 1' }));
 
       expect(await findByRole('tooltip')).toHaveTextContent('The first tab');
     });
+
+    it.each(['All tabs', 'Scroll tabs left', 'Scroll tabs right'])(
+      'names the %s button in a tooltip',
+      async (name) => {
+        const { getByRole, findByRole } = renderWithRoot(
+          <Tabs showTabPicker showScrollArrows defaultActiveKey="tab1">
+            <Tab key="tab1" title="Tab 1" />
+            <Tab key="tab2" title="Tab 2" />
+          </Tabs>,
+        );
+
+        await hoverWithPointer(getByRole('button', { name }));
+
+        expect(await findByRole('tooltip')).toHaveTextContent(name);
+      },
+    );
   });
 
   describe('Context menu modes', () => {

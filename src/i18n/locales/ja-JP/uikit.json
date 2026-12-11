@@ -189,9 +189,13 @@
     "hideBanner": "バナーを非表示"
   },
   "tabs": {
+    "allTabs": "すべてのタブ",
     "close": "閉じる",
     "editTabTitle": "タブのタイトルを編集",
-    "selectTab": "タブを選択"
+    "scrollDown": "タブを下にスクロール",
+    "scrollLeft": "タブを左にスクロール",
+    "scrollRight": "タブを右にスクロール",
+    "scrollUp": "タブを上にスクロール"
   },
   "contextMenu": {
     "openContextMenu": "コンテキストメニューを開く",

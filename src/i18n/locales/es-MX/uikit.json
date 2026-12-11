@@ -189,9 +189,13 @@
     "hideBanner": "Ocultar banner"
   },
   "tabs": {
+    "allTabs": "Todas las pestañas",
     "close": "Cerrar",
     "editTabTitle": "Editar el título de la pestaña",
-    "selectTab": "Seleccionar pestaña"
+    "scrollDown": "Desplazar pestañas hacia abajo",
+    "scrollLeft": "Desplazar pestañas a la izquierda",
+    "scrollRight": "Desplazar pestañas a la derecha",
+    "scrollUp": "Desplazar pestañas hacia arriba"
   },
   "contextMenu": {
     "openContextMenu": "Abrir el menú contextual",

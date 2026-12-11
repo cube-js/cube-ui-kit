@@ -433,6 +433,102 @@ describe('Active tab at the end of a crowded strip', () => {
   );
 });
 
+describe('Mouse wheel over the tab strip', () => {
+  function ManyTabs({ count }: { count: number }) {
+    return (
+      <div style={{ width: 300 }}>
+        <Tabs hideTabListScroll defaultActiveKey="tab0">
+          {Array.from({ length: count }, (_, i) => (
+            <Tab key={`tab${i}`} title={`Report ${i}`} />
+          ))}
+        </Tabs>
+      </div>
+    );
+  }
+
+  const strip = () =>
+    screen
+      .getByRole('tab', { name: 'Report 0' })
+      .closest('[data-element="Scroll"]') as HTMLElement;
+
+  const wheel = (init: WheelEventInit) => {
+    const event = new WheelEvent('wheel', {
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    });
+
+    strip().dispatchEvent(event);
+
+    return event;
+  };
+
+  it('scrolls an overflowing strip sideways and keeps the page still', () => {
+    renderWithRoot(<ManyTabs count={30} />);
+
+    const event = wheel({ deltaY: 100 });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(strip().scrollLeft).toBe(100);
+
+    wheel({ deltaY: -40 });
+
+    expect(strip().scrollLeft).toBe(60);
+  });
+
+  it('scrolls by lines when the wheel reports lines', () => {
+    renderWithRoot(<ManyTabs count={30} />);
+
+    wheel({ deltaY: 3, deltaMode: WheelEvent.DOM_DELTA_LINE });
+
+    expect(strip().scrollLeft).toBe(48);
+  });
+
+  it('leaves the wheel to the page when the strip does not overflow', () => {
+    renderWithRoot(<ManyTabs count={2} />);
+
+    const event = wheel({ deltaY: 100 });
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(strip().scrollLeft).toBe(0);
+  });
+
+  it('leaves the wheel to the page at the end the wheel points to', () => {
+    renderWithRoot(<ManyTabs count={30} />);
+
+    expect(wheel({ deltaY: -100 }).defaultPrevented).toBe(false);
+
+    strip().scrollLeft = strip().scrollWidth;
+
+    expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(false);
+  });
+
+  it.each([
+    ['a sideways swipe', { deltaX: 100, deltaY: 10 }],
+    ['Shift+wheel', { deltaY: 100, shiftKey: true }],
+    ['a pinch zoom', { deltaY: 100, ctrlKey: true }],
+  ] as const)('leaves %s to the browser', (_, init) => {
+    renderWithRoot(<ManyTabs count={30} />);
+
+    expect(wheel(init).defaultPrevented).toBe(false);
+    expect(strip().scrollLeft).toBe(0);
+  });
+
+  it('leaves a vertical strip alone', () => {
+    renderWithRoot(
+      <div style={{ height: 120 }}>
+        <Tabs placement="left" defaultActiveKey="tab0">
+          {Array.from({ length: 30 }, (_, i) => (
+            <Tab key={`tab${i}`} title={`Report ${i}`} />
+          ))}
+        </Tabs>
+      </div>,
+    );
+
+    expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(false);
+  });
+});
+
 /**
  * Tabs on a zoomable canvas: an ancestor's `transform: scale()` shrinks the
  * tabs on screen, while the indicator is positioned in the tab list's own,
