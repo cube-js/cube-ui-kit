@@ -52,7 +52,7 @@ Solid accent fills are fixed brand colors with a dedicated light foreground. The
 
 ## Disabled states
 
-Disabled pairs intentionally have lower contrast than active content. Use the neutral pair for low-emphasis controls and the accent-disabled pair for muted solid semantic controls. Do not use disabled text for active information or content that must meet normal text contrast requirements.
+Disabled pairs intentionally have lower contrast than active content. They are neutral grey in every theme: a disabled control drops its brand or status color rather than showing a faded copy of it. Use the `disabled-surface` pair for outline, clear, link and item controls, and the `accent-disabled` pair, a step stronger chip with the same label, for solid controls. A disabled selected control keeps its selected chip and greys only its label. Do not use disabled text for active information or content that must meet normal text contrast requirements.
 
 <Canvas of={ColorsStories.DisabledStates} />
 

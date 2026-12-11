@@ -372,33 +372,13 @@ const disabledPairs: ColorPair[] = [
     label: 'Primary disabled',
     fill: '#primary-accent-disabled-surface',
     texts: ['#primary-accent-disabled-surface-text'],
-    note: 'Muted brand fill for solid primary controls',
+    note: 'A step stronger grey chip for solid controls, with the same label; success, danger, warning and note resolve to the same pair',
   },
   {
     label: 'Primary disabled (selected)',
     fill: '#primary-accent-selected-fill',
     texts: ['#primary-accent-disabled-text'],
     note: 'The selected chip kept as-is, with only the label faded — the selected disabled state of outline, outline-2 and clear',
-  },
-  {
-    label: 'Success disabled',
-    fill: '#success-accent-disabled-surface',
-    texts: ['#success-accent-disabled-surface-text'],
-  },
-  {
-    label: 'Danger disabled',
-    fill: '#danger-accent-disabled-surface',
-    texts: ['#danger-accent-disabled-surface-text'],
-  },
-  {
-    label: 'Warning disabled',
-    fill: '#warning-accent-disabled-surface',
-    texts: ['#warning-accent-disabled-surface-text'],
-  },
-  {
-    label: 'Note disabled',
-    fill: '#note-accent-disabled-surface',
-    texts: ['#note-accent-disabled-surface-text'],
   },
   {
     label: 'Special disabled',
@@ -561,7 +541,7 @@ export const DisabledStates: Story = {
   render: () => (
     <StoryPage
       title="Disabled states"
-      description="Neutral disabled tokens support low-emphasis controls; semantic pairs retain a muted brand tint on solid controls."
+      description="A disabled control is grey in every theme: one neutral label, on a faint chip for outline and item controls and a step stronger one for solid controls."
     >
       <Grid>
         {disabledPairs.map((pair) => (
