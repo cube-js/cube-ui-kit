@@ -830,6 +830,95 @@ describe('an open overlay whose trigger changes width', () => {
   });
 });
 
+/**
+ * A surface around a trigger moves without a scroll or a resize: a tray slides
+ * up, a modal drops in, a popover scales in. An overlay opened from the
+ * trigger meanwhile is placed against where the trigger was, so it moves to
+ * where the trigger ends once the surface stops moving.
+ */
+describe('an open overlay whose trigger moves with a surface around it', () => {
+  /**
+   * A trigger as wide as a surface that scales up about its middle, as a
+   * popover centered on its trigger does across its width: the trigger moves
+   * up and widens on both sides, its middle staying where it was.
+   */
+  function Host({ isOpen, isShown }: { isOpen: boolean; isShown: boolean }) {
+    const targetRef = useRef<HTMLButtonElement>(null);
+    const overlayRef = useRef<HTMLDivElement>(null);
+    const { overlayProps } = useOverlayPosition({
+      targetRef,
+      overlayRef,
+      isOpen,
+      placement: 'bottom start',
+      offset: 8,
+    });
+
+    return (
+      <>
+        <At spot={{ top: 100, left: 200 }}>
+          <div
+            data-qa="Surface"
+            style={{
+              width: 300,
+              height: 200,
+              scale: isShown ? '1' : '.9',
+              transition: 'scale 200ms linear',
+            }}
+          >
+            <button ref={targetRef} style={{ width: '100%', height: 32 }}>
+              Open
+            </button>
+          </div>
+        </At>
+        {isOpen ? (
+          <div
+            ref={overlayRef}
+            data-qa="Overlay"
+            style={{ ...overlayProps.style, width: 120, height: 40 }}
+          />
+        ) : null}
+      </>
+    );
+  }
+
+  it('moves an overlay opened while the surface scales in to where its trigger ends', async () => {
+    const view = renderWithRoot(<Host isOpen={false} isShown={false} />);
+    const surface = screen.getByTestId('Surface');
+
+    // Styled small first, so showing it starts a transition.
+    surface.getBoundingClientRect();
+    view.rerender(<Host isOpen={false} isShown />);
+
+    const scaling = surface.getAnimations()[0];
+
+    scaling.pause();
+    view.rerender(<Host isOpen isShown />);
+    // The overlay settles against the trigger mid-scale before the scale ends.
+    await nextFrames(4);
+
+    const ended = new Promise((resolve) =>
+      surface.addEventListener('transitionend', resolve, { once: true }),
+    );
+
+    // Played to its end rather than finished: Chrome sends no `transitionend`
+    // for this paused transition when it is finished from script.
+    scaling.play();
+    await ended;
+    await nextFrames(2);
+
+    const trigger = screen
+      .getByRole('button', { name: 'Open' })
+      .getBoundingClientRect();
+    const overlay = screen.getByTestId('Overlay').getBoundingClientRect();
+
+    // Below the trigger, and lined up with its start edge, which moved out
+    // while its middle stayed put.
+    expect(overlay.top).toBeCloseTo(trigger.bottom + 8, 0);
+    expect(overlay.left).toBeCloseTo(trigger.left, 0);
+    expect(windowErrors).toEqual([]);
+  });
+});
+
 /** Presses `Escape` until no overlay is left open (a submenu takes two). */
 async function closeAll(user: User) {
   const countOpen = () =>

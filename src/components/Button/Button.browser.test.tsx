@@ -258,16 +258,33 @@ describe('<Button /> label truncation', () => {
     const renders = { long: 0, short: 0 };
 
     renderWithRoot(
-      <div data-qa="Box" style={{ width: 1000 }}>
-        <Profiler id="long" onRender={() => (renders.long += 1)}>
-          <Button icon={<PlusIcon />}>{LONG_LABEL}</Button>
-        </Profiler>
-        <Profiler id="short" onRender={() => (renders.short += 1)}>
-          <Button icon={<PlusIcon />}>Save</Button>
-        </Profiler>
-      </div>,
+      <>
+        <div data-qa="Box" style={{ width: 1000 }}>
+          <Profiler id="long" onRender={() => (renders.long += 1)}>
+            <Button icon={<PlusIcon />}>{LONG_LABEL}</Button>
+          </Profiler>
+          <Profiler id="short" onRender={() => (renders.short += 1)}>
+            <Button icon={<PlusIcon />}>Save</Button>
+          </Profiler>
+        </div>
+        <div
+          data-qa="Corner"
+          style={{
+            position: 'fixed',
+            right: 0,
+            bottom: 0,
+            width: 8,
+            height: 8,
+          }}
+        />
+      </>,
     );
 
+    // The short button jumps to the next line as the box narrows. A spec that
+    // ran earlier on this page can leave the real pointer where it lands, and
+    // the hover that starts and ends there re-renders it. Park the pointer in
+    // a corner no button reaches.
+    await userEvent.hover(screen.getByTestId('Corner'));
     await settle();
 
     const before = { ...renders };
