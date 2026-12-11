@@ -5,6 +5,7 @@ import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 
 import {
   heightOf,
+  pinnedColumnsRevealOffset,
   pinnedRowsBeside,
   revealAroundTable,
   rowRevealOffset,
@@ -461,27 +462,17 @@ export function useCellNavigation<T>({
     // First, so the clearing below has the last word in the table's scroller.
     revealAroundTable(element);
 
-    const viewport = scroller.getBoundingClientRect();
-    const bounds = element.getBoundingClientRect();
-    const rtl = isRtl(scroller);
-    const left = viewport.left + scroller.clientLeft;
-    const isRow = element.tagName === 'TR';
-    let dx = 0;
-
-    if (
-      !isRow &&
-      !element.hasAttribute('data-pin') &&
-      !element.hasAttribute('data-full-width')
-    ) {
-      const start = left + (rtl ? pinnedEndWidth : pinnedStartWidth);
-      const end =
-        left + scroller.clientWidth - (rtl ? pinnedStartWidth : pinnedEndWidth);
-
-      if (bounds.left < start || bounds.width > end - start)
-        dx = bounds.left - start;
-      else if (bounds.right > end) dx = bounds.right - end;
-    }
-
+    const dx =
+      element.tagName === 'TR' ||
+      element.hasAttribute('data-pin') ||
+      element.hasAttribute('data-full-width')
+        ? 0
+        : pinnedColumnsRevealOffset(
+            element,
+            scroller,
+            pinnedStartWidth,
+            pinnedEndWidth,
+          );
     const dy = rowRevealOffset(element, scroller, isHeaderSticky);
 
     // Added to the offsets rather than `scrollBy`, the same move: jsdom, where

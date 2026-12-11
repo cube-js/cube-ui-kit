@@ -1,5 +1,6 @@
 import { fireEvent } from '@testing-library/react';
 
+import { EditIcon } from '../../icons/EditIcon';
 import {
   act,
   renderWithRoot,
@@ -8,6 +9,7 @@ import {
   waitFor,
   within,
 } from '../../test';
+import { Menu } from '../Menu/Menu';
 
 import { ItemTable } from './ItemTable';
 
@@ -377,5 +379,27 @@ describe('ItemTable tree rows', () => {
     );
     expect(row('root')).not.toHaveAttribute('draggable');
     warn.mockRestore();
+  });
+
+  it('leaves a row action in the natural tab order, and the ⋮ to the Menu key', () => {
+    renderWithRoot(
+      <ItemTable
+        {...treeProps}
+        rowContextMenu
+        rowMenu={<Menu.Item key="open">Open</Menu.Item>}
+        primaryRowAction={(r) => (
+          <ItemTable.RowAction icon={<EditIcon />} tooltip={`Edit ${r.name}`} />
+        )}
+      />,
+    );
+
+    const actions = within(row('root'));
+
+    expect(
+      actions.getByRole('button', { name: 'Edit Root' }),
+    ).not.toHaveAttribute('tabindex');
+    expect(
+      actions.getByRole('button', { name: 'Row actions' }),
+    ).toHaveAttribute('tabindex', '-1');
   });
 });

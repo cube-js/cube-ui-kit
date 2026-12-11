@@ -19,6 +19,13 @@ export const ROW_MENU_COLUMN_WIDTH: Record<string, number> = {
 };
 
 /**
+ * What a `primaryRowAction` beside the `⋮` adds to the column: an
+ * `ItemAction` (24px at every table size) and the `$item-gap` (1px) before the
+ * `⋮`, as `RowActions` lays them out in `styled.ts`.
+ */
+export const ROW_ACTION_SLOT_WIDTH = 25;
+
+/**
  * Whether a resolved menu actually contains anything.
  *
  * A resolver returning `null` — or an empty fragment — gets no trigger at all,
