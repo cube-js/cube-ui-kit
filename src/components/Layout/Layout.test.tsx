@@ -641,6 +641,7 @@ describe('Layout.Panel resize handler', () => {
     }
 
     localStorage.removeItem(storageKey);
+    onTestFinished(() => localStorage.removeItem(storageKey));
 
     render(
       <StrictMode>
@@ -665,8 +666,6 @@ describe('Layout.Panel resize handler', () => {
     expect(reported).toEqual([250, 300]);
     expect(resizeHandler).toHaveAttribute('aria-valuenow', '300');
     expect(JSON.parse(localStorage.getItem(storageKey) ?? 'null')).toBe(300);
-
-    localStorage.removeItem(storageKey);
   });
 });
 
