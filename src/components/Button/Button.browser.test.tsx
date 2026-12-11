@@ -17,6 +17,28 @@ function settle() {
   });
 }
 
+/**
+ * Moves the real pointer to the viewport's bottom-right corner, which no button
+ * here reaches. Vitest runs browser spec files one after another on one page,
+ * and the pointer stays wherever the last one left it. A button that moves in
+ * or out from under it starts or ends a hover, which re-renders it, so a spec
+ * that counts renders parks the pointer first.
+ */
+async function parkPointer() {
+  const corner = document.createElement('div');
+
+  Object.assign(corner.style, {
+    position: 'fixed',
+    right: '0',
+    bottom: '0',
+    width: '8px',
+    height: '8px',
+  });
+  document.body.append(corner);
+  await userEvent.hover(corner);
+  corner.remove();
+}
+
 describe('<Button /> shape', () => {
   const radius = (qa: string) =>
     getComputedStyle(screen.getByTestId(qa)).borderTopLeftRadius;
@@ -258,33 +280,18 @@ describe('<Button /> label truncation', () => {
     const renders = { long: 0, short: 0 };
 
     renderWithRoot(
-      <>
-        <div data-qa="Box" style={{ width: 1000 }}>
-          <Profiler id="long" onRender={() => (renders.long += 1)}>
-            <Button icon={<PlusIcon />}>{LONG_LABEL}</Button>
-          </Profiler>
-          <Profiler id="short" onRender={() => (renders.short += 1)}>
-            <Button icon={<PlusIcon />}>Save</Button>
-          </Profiler>
-        </div>
-        <div
-          data-qa="Corner"
-          style={{
-            position: 'fixed',
-            right: 0,
-            bottom: 0,
-            width: 8,
-            height: 8,
-          }}
-        />
-      </>,
+      <div data-qa="Box" style={{ width: 1000 }}>
+        <Profiler id="long" onRender={() => (renders.long += 1)}>
+          <Button icon={<PlusIcon />}>{LONG_LABEL}</Button>
+        </Profiler>
+        <Profiler id="short" onRender={() => (renders.short += 1)}>
+          <Button icon={<PlusIcon />}>Save</Button>
+        </Profiler>
+      </div>,
     );
 
-    // The short button jumps to the next line as the box narrows. A spec that
-    // ran earlier on this page can leave the real pointer where it lands, and
-    // the hover that starts and ends there re-renders it. Park the pointer in
-    // a corner no button reaches.
-    await userEvent.hover(screen.getByTestId('Corner'));
+    // The short button jumps to the next line as the box narrows.
+    await parkPointer();
     await settle();
 
     const before = { ...renders };
@@ -464,6 +471,8 @@ describe('<Button /> collapsing', () => {
       </Bar>,
     );
 
+    // The label goes as the button collapses to its icon.
+    await parkPointer();
     await settle();
 
     const button = screen.getByRole('button', { name: 'Add item' });
