@@ -80,9 +80,10 @@ export const DEFAULT_PRIMARY_STYLES: Styles = {
   // The brand ramp `accent-surface` → `-2` → `-3` gives a monotonically
   // increasing contrast against `#surface` (cr ≈ 4.5 → 4.8 → 5.2 in light,
   // similar in dark), so hover and pressed read visibly *darker* than the
-  // default state in both schemes. Disabled uses the brand-tinted,
-  // scheme-symmetric chip (`accent-disabled-surface` cr ≈ 1.4 vs surface)
-  // so the muted state stays identifiable as a brand color.
+  // default state in both schemes. Disabled drops the brand: a neutral grey
+  // chip (`accent-disabled-surface`, cr ≈ 1.3 vs surface) under the grey label
+  // every disabled control takes, the same in every theme (see
+  // `DISABLED_SATURATION` in `palette.ts`).
   fill: {
     '': '#primary-accent-surface',
     hovered: '#primary-accent-surface-2',
@@ -130,19 +131,16 @@ export const DEFAULT_OUTLINE_STYLES: Styles = mergeStyles(
     // identical, and a solid color contrast checkers can read). Disabled
     // paints the neutral `#disabled-surface` chip. When SELECTED it keeps the
     // enabled selected chip instead and fades
-    // only the LABEL, to `#accent-disabled-text` — so a disabled segmented
-    // control still shows which option is active (CUB-3912) without the chip
-    // changing weight at all. Every `selected & disabled` entry in this file
-    // exists for that reason.
+    // only the LABEL, to `#accent-disabled-text`, the grey of every disabled
+    // label — so a disabled segmented control still shows which option is
+    // active (CUB-3912) without the chip changing weight at all. Every
+    // `selected & disabled` entry in this file exists for that reason.
     //
     // Fading the label alone is what keeps the state honest. The chip is the
     // thing that says "this one is on", and a disabled control has no business
     // saying that more loudly than a live one — which is exactly what happened
-    // while the state borrowed `accent-disabled-surface`: the mid-tone pill a
-    // PRIMARY button steps DOWN to is a step UP from a 9% tint, and its
-    // `tone: 'max'` label resolved to literal white in light mode. Building the
-    // chip from the neutral disabled tone at brand chroma fixed the weight but
-    // read over-saturated next to the enabled selected chips it sits beside.
+    // while the state borrowed `accent-disabled-surface`: the chip a PRIMARY
+    // button steps DOWN to is a step UP from a 9% tint.
     fill: {
       '': '#surface-2',
       hovered: '#surface-2+#surface-text.03',
@@ -401,7 +399,7 @@ export const DANGER_ITEM_STYLES: Styles = {
     '': '#danger-accent-text',
     hovered: '#danger-accent-text',
     pressed: '#danger-accent-text',
-    disabled: '#danger-accent-text.4',
+    disabled: '#disabled-surface-text',
   },
 } as const;
 
@@ -531,7 +529,7 @@ export const SUCCESS_ITEM_STYLES: Styles = {
     '': '#success-accent-text',
     hovered: '#success-accent-text',
     pressed: '#success-accent-text',
-    disabled: '#success-accent-text.4',
+    disabled: '#disabled-surface-text',
   },
 } as const;
 
@@ -661,7 +659,7 @@ export const WARNING_ITEM_STYLES: Styles = {
     '': '#warning-accent-text',
     hovered: '#warning-accent-text',
     pressed: '#warning-accent-text',
-    disabled: '#warning-accent-text.4',
+    disabled: '#disabled-surface-text',
   },
 } as const;
 
@@ -788,7 +786,7 @@ export const NOTE_ITEM_STYLES: Styles = {
     '': '#note-accent-text',
     hovered: '#note-accent-text',
     pressed: '#note-accent-text',
-    disabled: '#note-accent-text.4',
+    disabled: '#disabled-surface-text',
   },
 } as const;
 
