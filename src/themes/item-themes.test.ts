@@ -280,3 +280,40 @@ describe('item rows keep the focus fill when disabled', () => {
     expect(fill['disabled & focused']).toBe(fill.disabled);
   });
 });
+
+/**
+ * A disabled control is grey in every theme: its label is one of the disabled
+ * tokens, which the palette keeps in the neutral base zone, never a faded copy
+ * of the theme's own color. `special` and `current` paint over surfaces of
+ * their own and keep their own fades.
+ */
+describe('disabled labels', () => {
+  const THEMES = ['default', 'danger', 'success', 'warning', 'note'] as const;
+  const TYPES = [
+    'primary',
+    'outline',
+    'outline-2',
+    'clear',
+    'link',
+    'item',
+  ] as const;
+  const DISABLED_LABEL =
+    /^#((primary|danger|success|warning|note)-)?(accent-)?disabled(-surface)?-text$/;
+
+  it.each(THEMES.flatMap((theme) => TYPES.map((type) => `${theme}.${type}`)))(
+    '%s takes a disabled token',
+    (variant) => {
+      const color = ITEM_VARIANTS[variant as keyof typeof ITEM_VARIANTS]
+        .color as Record<string, string>;
+      const disabled = Object.entries(color).filter(([state]) =>
+        state.includes('disabled'),
+      );
+
+      expect(disabled.length).toBeGreaterThan(0);
+
+      for (const [, value] of disabled) {
+        expect(value).toMatch(DISABLED_LABEL);
+      }
+    },
+  );
+});

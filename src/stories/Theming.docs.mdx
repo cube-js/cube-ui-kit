@@ -33,10 +33,10 @@ Every zone below takes a `PaletteSeed`: either a color string, or `{ hue?, satur
 
 | Option | Scope | Default |
 | --- | --- | --- |
-| `accent` | The **accent** zone — the brand. Drives the `accent-*` family on every theme, `primary` / `purple` / `special`, and the brand-tinted `focus`, loading faces and disabled chip. | `{ hue: 280.3 }` |
+| `accent` | The **accent** zone — the brand. Drives the `accent-*` family on every theme, `primary` / `purple` / `special`, and the brand-tinted `focus`. | `{ hue: 280.3 }` |
 | `accent` as a color | Contributes hue, chroma **and tone**, so the brand fill renders as the color you passed. Its chroma reaches the accent family through Glaze's `from`, not through the zone's seed. | unset |
 | `accent.saturation` | Seed saturation (0–100) for the `default` theme, and the fallback every status theme inherits. Setting it **turns `pastel` off**, which is the path it belongs to. | `100` |
-| `base` | The **base** zone — the neutral chrome: `surface` and its ladder, the `surface-text*` ramp, `border`, `placeholder`. Omit it and the zone follows the accent. | follows `accent` |
+| `base` | The **base** zone — the neutral chrome: `surface` and its ladder, the `surface-text*` ramp, `border`, `placeholder`, the loading faces, and the disabled colors of every theme but `special`. Omit it and the zone follows the accent. | follows `accent` |
 | `base` as a color | Contributes hue **and saturation**, clipped to 50; its tone is discarded. | unset |
 | `base.saturation` | Seed saturation (0–100) of the base zone, on the same scale as the accent's. The shipped chrome is `12`. | `(accent's chroma) × 0.12` |
 | `themes.<status>` | Seed for `success` / `danger` / `warning` / `note`. | `156.9` / `23.1` / `84.3` / `302.3` |
@@ -96,8 +96,8 @@ setPaletteConfig((config) => ({ ...config, accent: { hue: 300 } }));
 
 #### The zones
 
-- **Accent** (`accent`) — the `accent-*` family on every theme, `primary` / `purple` / `special`, plus `focus`, the loading faces and the disabled chip. Its saturation is also the fallback every status theme inherits.
-- **Base** (`base`) — the neutral chrome: `surface` and its ladder, the `surface-text*` ramp, `border`, `placeholder`.
+- **Accent** (`accent`) — the `accent-*` family on every theme, `primary` / `purple` / `special`, plus `focus`. Its saturation is also the fallback every status theme inherits.
+- **Base** (`base`) — the neutral chrome: `surface` and its ladder, the `surface-text*` ramp, `border`, `placeholder`, the loading faces, and the disabled colors of every theme but `special`, so a disabled control is grey whatever its theme.
 - **Status** (`themes.success` / `danger` / `warning` / `note`) — one seed each. See [Status themes](#status-themes).
 - **Syntax** (`themes.code`) — the exception: a saturation and nothing else. See [The `code-*` family is the exception](#the-code--family-is-the-exception).
 

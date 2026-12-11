@@ -73,7 +73,7 @@ const LEGACY_ALIASES: Styles = {
   // ---- Disabled state aliases ----
   // `#disabled-surface` and `#disabled-surface-text` are emitted directly by
   // the Glaze palette (`palette.ts`) as scheme-symmetric, contrast-driven
-  // tokens — no alias needed here. `#disabled` stays as a brand-tinted
+  // tokens — no alias needed here. `#disabled` stays as a neutral grey
   // backwards-compat anchor for the per-theme `#<theme>-disabled` aliases below.
 
   // ---- Primary / Purple legacy ----

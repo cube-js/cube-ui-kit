@@ -82,16 +82,19 @@ const FileInputElement = tasty(Action, {
       padding: '0 1x',
       preset: 't3m',
       radius: '(1r - 1bw)',
+      // Disabled, the chip drops the brand tint for the grey pair a disabled
+      // primary button wears.
       fill: {
         '': '#primary-accent-surface.12',
         'hovered | drag-hover': '#primary-accent-surface.18',
         pressed: '#primary-accent-surface.24',
+        disabled: '#primary-accent-disabled-surface',
       },
       // The accent text token, not the accent fill: it keeps AA contrast on
       // the tinted chip in every scheme.
       color: {
         '': '#primary-accent-text',
-        disabled: '#primary-accent-disabled-text',
+        disabled: '#primary-accent-disabled-surface-text',
       },
       transition: 'theme',
     },
