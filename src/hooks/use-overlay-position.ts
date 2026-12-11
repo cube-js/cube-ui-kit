@@ -16,9 +16,12 @@ interface HorizontalAnchor {
   triggerWidth: number;
 }
 
+/** Transitions that move a box without changing the layout around it. */
+const MOVING_PROPERTY = /^(transform|translate|scale|rotate)$/;
+
 /**
- * React Aria's `useOverlayPosition`, with two fixes for an overlay that stays
- * open while something changes size.
+ * React Aria's `useOverlayPosition`, with three fixes for an overlay that
+ * stays open while something changes size or moves.
  *
  * **The overlay grows.** It is re-placed whenever it changes size while open:
  * a menu that gains an item, a list that filters, a calendar that shows a
@@ -38,6 +41,14 @@ interface HorizontalAnchor {
  * trigger. Every opening anchors to the trigger as it is then. An overlay
  * placed beside its trigger still moves, so a wider trigger does not cover it.
  *
+ * **A surface around the trigger moves.** A tray slides up, a modal drops in,
+ * a popover scales in: a trigger inside moves without a scroll or a resize,
+ * which is all React Aria listens for. An overlay opened from it meanwhile kept
+ * the place its trigger had then, off screen for a tray that had not risen
+ * yet. It is re-placed when a moving transition ends on a box around the
+ * trigger, anchored to the trigger as it is then: a trigger that scaled with
+ * the surface also changed width.
+ *
  * It also writes React Aria's `triggerAnchorPoint`, where the trigger meets
  * the overlay in the overlay's own coordinates, into the overlay's style as
  * `--trigger-anchor-point`, as React Aria Components do. A popover's
@@ -48,6 +59,7 @@ interface HorizontalAnchor {
 export function useOverlayPosition(props: AriaPositionProps): PositionAria {
   const {
     overlayRef,
+    targetRef,
     isOpen = true,
     placement = 'bottom',
     getTargetRect,
@@ -62,7 +74,7 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
       : getTargetRect,
   });
 
-  const onResize = useEffectEvent(() => {
+  const updatePosition = useEffectEvent(() => {
     position.updatePosition();
   });
 
@@ -98,7 +110,7 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
           observed = current;
         }
 
-        onResize();
+        updatePosition();
       });
     });
 
@@ -109,6 +121,32 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
       observer.disconnect();
     };
   }, [isOpen, overlayRef]);
+
+  // On the document, in the capture phase, so no handler between the surface
+  // and the document can stop it.
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const onTransitionEnd = (event: TransitionEvent) => {
+      if (!MOVING_PROPERTY.test(event.propertyName)) return;
+
+      const trigger = targetRef.current;
+      const box = event.target;
+
+      if (!trigger || !(box instanceof Node) || !box.contains(trigger)) return;
+
+      // The trigger moved with the surface, and changed width if it scaled:
+      // anchor to it as it is now, not to its place while it moved.
+      if (box !== trigger) anchorRef.current = null;
+
+      updatePosition();
+    };
+
+    document.addEventListener('transitionend', onTransitionEnd, true);
+
+    return () =>
+      document.removeEventListener('transitionend', onTransitionEnd, true);
+  }, [isOpen, targetRef]);
 
   const { triggerAnchorPoint: anchor } = position;
 
@@ -138,8 +176,8 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
  * - **Resized in place**, with its start edge, end edge or middle still lined
  *   up with the place, as content that grew or shrank leaves it: the place
  *   stays. A layout change that resizes a trigger in place (a fluid field on a
- *   window resize) keeps it too, until the next opening: geometry alone cannot
- *   tell the two apart.
+ *   window resize) keeps it too, until the next opening or until a surface
+ *   around it stops moving: geometry alone cannot tell the two apart.
  * - **Resized and moved at once** (a reflow of a fluid field): the place
  *   anchors to the trigger as it is now.
  */
