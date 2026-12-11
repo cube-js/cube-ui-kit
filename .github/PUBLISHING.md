@@ -21,6 +21,7 @@ When you create or update a pull request:
 3. **Storybook Review** — Storybook is deployed to Chromatic for visual review
 
    - A comment is posted with review and preview links
+   - `UI Review` compares the PR with the `main` build of its merge base, so it lists only the PR's own visual changes. The job waits for that build when it is still running
 
 4. **Size** — Bundle size is measured and reported in a PR comment; the check fails when a third-party package enters or leaves the bundle or grows more than 10 KB past its approved size, or when tree-shaking breaks
 
@@ -42,8 +43,9 @@ When changes are pushed to `main` (typically via merged PRs):
    - Uses the version specified in `package.json` (updated by the Release PR)
    - Published with the `latest` tag
 
-2. **Storybook Deployment** — If no publish happened, Storybook is deployed to Chromatic production
+2. **Storybook Deployment** — Every push to `main` deploys Storybook to Chromatic production (`chromatic.yml`), a release included
    - Auto-accepts visual changes since this is the main branch
+   - A later push never cancels it: a PR's `UI Review` compares with the build of its merge base
 
 ### Release Workflow Summary
 
@@ -145,7 +147,8 @@ Once everything is working:
 
 | File | Purpose |
 | --- | --- |
-| `publish.yml` | Handles all npm publishing (canary on PRs, releases on main) and Chromatic deployment |
+| `publish.yml` | Handles all npm publishing (canary on PRs, releases on main) |
+| `chromatic.yml` | Deploys Storybook to Chromatic production on every push to main |
 | `pull-request.yml` | PR workflow for tests and Chromatic staging |
 | `size-limit.yml` | Bundle size report, dependency and tree-shaking checks |
 | `codeql-analysis.yml` | Security analysis |

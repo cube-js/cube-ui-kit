@@ -409,6 +409,31 @@ jobs:
       - name: Check Chromatic snapshot budget
         run: pnpm chromatic:check
 
+      # `UI Review` compares this build with the `main` build of the PR's merge
+      # base (chromatic.yml), and TurboSnap traces the changed files from it.
+      # Without that build, both fall back to an older `main` build and take in
+      # what the merges since then changed. A PR rebased right after a merge
+      # gets here about when that merge's build does, so wait for it. The wait
+      # never fails the job: a base with no run, or a run that takes too long,
+      # only costs a noisier review.
+      - name: Wait for main's Chromatic build of the merge base
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=$(git merge-base HEAD^1 HEAD^2)
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/chromatic.yml/runs?event=push&head_sha=$base&per_page=1"
+          while status=$(gh api "$runs" --jq '.workflow_runs[0].status // "none"'); do
+            if [ "$status" = completed ] || [ "$status" = none ]; then
+              echo "main's Chromatic run for $base: $status"
+              exit 0
+            fi
+            echo "main's Chromatic run for $base is $status; checking again in 15 s"
+            sleep 15
+          done
+          echo "::warning::Could not read main's Chromatic run for $base; publishing without waiting for it."
+
       - name: Publish to Chromatic
         id: publish_chromatic
         uses: chromaui/action@v11
@@ -448,13 +473,12 @@ jobs:
   # passing instead. Two kinds of PR take it:
   #
   # - The Version Packages PR. A real build there is pure cost. Nobody
-  #   reviews it, the build that follows the release on main photographs the
-  #   same tree, and it has run with TurboSnap disabled, snapshotting all ~1100
-  #   stories.
+  #   reviews it, the build that follows its merge on main (chromatic.yml)
+  #   photographs the same tree, and it has run with TurboSnap disabled,
+  #   snapshotting all ~1100 stories.
   # - A PR that changes nothing Storybook shows (specs, scripts' baselines,
-  #   repository notes). TurboSnap would still re-capture every story `main`
-  #   changed since its last release build, and bill a fifth of a snapshot
-  #   for each of the rest.
+  #   repository notes). TurboSnap would still bill a fifth of a snapshot for
+  #   every story it copies.
   #
   # Only the PR's files decide this. Skipping a later push of a PR because it
   # left Storybook's inputs alone would pass visual changes an earlier push
