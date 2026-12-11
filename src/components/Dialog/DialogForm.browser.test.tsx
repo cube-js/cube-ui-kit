@@ -3,13 +3,15 @@ import { page } from 'vitest/browser';
 import { renderWithRoot, screen, waitFor } from '../../test';
 import { Content } from '../Content/Content';
 import { Footer } from '../Footer/Footer';
-import { Form } from '../Form/Form';
-import { createFormController } from '../Form/modern/controller';
+import { Form } from '../Form/index';
 import { TextInput } from '../TextInput/TextInput';
 
 import { Dialog } from './Dialog';
 import { DialogContainer } from './DialogContainer';
 import { DialogForm } from './DialogForm';
+
+import type { CubeFormProps } from '../Form/Form';
+import type { CubeDialogFormProps } from './DialogForm';
 
 /**
  * A dialog pins its footer and scrolls its body, and both halves of that are
@@ -33,6 +35,20 @@ import { DialogForm } from './DialogForm';
  */
 
 const FIELDS = Array.from({ length: 30 }, (_, i) => i);
+
+/** A `DialogForm` with the controller it requires. */
+function TestDialogForm(props: Omit<CubeDialogFormProps, 'form'>) {
+  const form = Form.useController();
+
+  return <DialogForm {...props} form={form} />;
+}
+
+/** A `Form` with the controller it requires. */
+function TestForm(props: Omit<CubeFormProps, 'form'>) {
+  const form = Form.useController();
+
+  return <Form {...props} form={form} />;
+}
 
 function longBody() {
   return FIELDS.map((i) => (
@@ -88,9 +104,9 @@ describe('DialogForm pins its footer', () => {
   it('keeps the submit button visible while the body scrolls', async () => {
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
-        <DialogForm title="Long" onSubmit={() => {}}>
+        <TestDialogForm title="Long" onSubmit={() => {}}>
           {longBody()}
-        </DialogForm>
+        </TestDialogForm>
       </DialogContainer>,
     );
 
@@ -107,9 +123,9 @@ describe('DialogForm pins its footer', () => {
   it('gives the body its own scroll rather than growing the dialog', async () => {
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
-        <DialogForm title="Long" onSubmit={() => {}}>
+        <TestDialogForm title="Long" onSubmit={() => {}}>
           {longBody()}
-        </DialogForm>
+        </TestDialogForm>
       </DialogContainer>,
     );
 
@@ -124,45 +140,18 @@ describe('DialogForm pins its footer', () => {
     });
   });
 
-  /**
-   * `DialogForm` forks on the controller: a modern one renders
-   * `ModernDialogForm`, which is its own JSX tree. The cases above all take the
-   * legacy branch (no `form` prop), so the modern one needs saying separately —
-   * it is the branch a build could restructure and leave behind.
-   */
-  it('pins the footer on the modern branch too', async () => {
-    const form = createFormController<{ f0: string }>({ defaultValues: {} });
-
-    renderWithRoot(
-      <DialogContainer isOpen onDismiss={() => {}}>
-        <DialogForm form={form} title="Long" onSubmit={() => {}}>
-          {longBody()}
-        </DialogForm>
-      </DialogContainer>,
-    );
-
-    const dialog = await screen.findByTestId('Dialog');
-    const submit = await screen.findByRole('button', { name: 'Submit' });
-    const content = screen.getByTestId('Content');
-
-    await waitFor(() => {
-      expect(isWithin(submit, dialog)).toBe(true);
-      expect(content.scrollHeight).toBeGreaterThan(content.clientHeight);
-    });
-  });
-
   // The second half of CUB-4920: the same shape composed by hand, with no
   // styles passed on the form at all.
   it('pins a hand-composed Dialog > Form > Content + Footer with no plumbing', async () => {
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
         <Dialog aria-label="Pinned footer dialog">
-          <Form>
+          <TestForm>
             <Content>{longBody()}</Content>
             <Footer>
               <button type="button">Pinned</button>
             </Footer>
-          </Form>
+          </TestForm>
         </Dialog>
       </DialogContainer>,
     );
@@ -196,35 +185,23 @@ describe('the form adds no space between the slots', () => {
     [
       'DialogForm',
       () => (
-        <DialogForm title="Short" onSubmit={() => {}}>
+        <TestDialogForm title="Short" onSubmit={() => {}}>
           <TextInput name="only" label="Only field" />
-        </DialogForm>
-      ),
-    ],
-    [
-      'the modern DialogForm branch',
-      () => (
-        <DialogForm
-          form={createFormController<{ only: string }>({ defaultValues: {} })}
-          title="Short"
-          onSubmit={() => {}}
-        >
-          <TextInput name="only" label="Only field" />
-        </DialogForm>
+        </TestDialogForm>
       ),
     ],
     [
       'a hand-composed Dialog > Form',
       () => (
         <Dialog aria-label="Form dialog">
-          <Form>
+          <TestForm>
             <Content>
               <TextInput name="only" label="Only field" />
             </Content>
             <Footer>
               <button type="button">Done</button>
             </Footer>
-          </Form>
+          </TestForm>
         </Dialog>
       ),
     ],
@@ -260,14 +237,14 @@ describe('the form adds no space between the slots', () => {
       renderWithRoot(
         <DialogContainer isOpen onDismiss={() => {}}>
           <Dialog aria-label="Form dialog">
-            <Form styles={styles}>
+            <TestForm styles={styles}>
               <Content>
                 <TextInput name="only" label="Only field" />
               </Content>
               <Footer>
                 <button type="button">Done</button>
               </Footer>
-            </Form>
+            </TestForm>
           </Dialog>
         </DialogContainer>,
       );
@@ -300,10 +277,10 @@ describe('the form adds no space between the slots', () => {
       <DialogContainer isOpen onDismiss={() => {}}>
         <Dialog aria-label="Nested form dialog">
           <Content>
-            <Form>
+            <TestForm>
               <TextInput name="first" label="First" />
               <TextInput name="second" label="Second" />
-            </Form>
+            </TestForm>
           </Content>
         </Dialog>
       </DialogContainer>,
@@ -326,9 +303,9 @@ describe('the footer line follows the body', () => {
   function LongOrShort({ long }: { long: boolean }) {
     return (
       <DialogContainer isOpen onDismiss={() => {}}>
-        <DialogForm title="Form" onSubmit={() => {}}>
+        <TestDialogForm title="Form" onSubmit={() => {}}>
           {long ? longBody() : <TextInput name="only" label="Only field" />}
-        </DialogForm>
+        </TestDialogForm>
       </DialogContainer>
     );
   }

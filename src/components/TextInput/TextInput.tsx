@@ -37,6 +37,11 @@ export type CubeTextInputProps = WithNullableValue<
 
 export { useTextField };
 
+/**
+ * TextInputs are text inputs that allow users to input custom text entries
+ * with a keyboard. Various decorations can be displayed around the field to
+ * communicate the entry requirements.
+ */
 export const TextInput = forwardRef(function TextInput(
   rawProps: CubeTextInputProps,
   ref: ForwardedRef<HTMLElement>,
@@ -104,11 +109,3 @@ export const TextInput = forwardRef(function TextInput(
     />
   );
 });
-
-/**
- * TextInputs are text inputs that allow users to input custom text entries
- * with a keyboard. Various decorations can be displayed around the field to
- * communicate the entry requirements.
- */
-
-(TextInput as any).cubeInputType = 'Text';

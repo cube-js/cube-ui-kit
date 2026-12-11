@@ -152,11 +152,11 @@ describe('buffered value in text fields', () => {
       await typeInto(input, 'abc', 0);
 
       expect(input).toHaveValue('abc');
-      expect(formInstance.getFieldValue('field')).toBe('abc');
+      expect(formInstance.getValue('field')).toBe('abc');
 
       // A programmatic write from outside has to win over the buffer.
       await act(async () => {
-        formInstance.setFieldValue('field', 'from the form');
+        formInstance.setValue('field', 'from the form');
       });
 
       expect(input).toHaveValue('from the form');

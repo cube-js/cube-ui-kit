@@ -45,7 +45,10 @@ export interface ValidationProps {
 /** On which event perform the validation for the field */
 export type ValidateTrigger = 'onBlur' | 'onChange' | 'onSubmit';
 
-/** Shared inputs also accept legacy validators with arbitrary success values. */
+/**
+ * A rule on an input. Its `validator` may return any value: `undefined`, `null`
+ * and `''` pass, anything else is the error.
+ */
 export interface FieldValidationRule extends Omit<
   ModernValidationRule<any>,
   'validator'
@@ -67,9 +70,9 @@ export interface FieldCoreProps<Value = unknown> {
   id?: string;
   /** The id prefix for the field to avoid collisions between forms */
   idPrefix?: string;
-  /** Literal name, or a nested tuple path with a modern form controller. */
+  /** Literal name, or a nested tuple path. */
   name?: FormPath;
-  /** The form instance */
+  /** The form controller, for an input outside its `<Form>` */
   form?: any;
   /** Function that checks whether to perform update of the form state. */
   shouldUpdate?: boolean | ((prevValues, nextValues) => boolean);

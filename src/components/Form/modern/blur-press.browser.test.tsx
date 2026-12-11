@@ -48,10 +48,10 @@ const fields = (
   </>
 );
 
-function renderSignIn(backend: 'legacy' | 'modern') {
+function renderSignIn() {
   const submit = vi.fn();
   const failed = vi.fn();
-  function Modern() {
+  function SignIn() {
     const form = Form.useController({
       defaultValues: { email: '', password: '' },
     });
@@ -61,62 +61,49 @@ function renderSignIn(backend: 'legacy' | 'modern') {
       </Form>
     );
   }
-  renderWithRoot(
-    backend === 'legacy' ? (
-      <Form defaultValues={{ email: '', password: '' }} onSubmit={submit}>
-        {fields}
-      </Form>
-    ) : (
-      <Modern />
-    ),
-  );
+  renderWithRoot(<SignIn />);
   return { submit, failed };
 }
 
-async function expectSubmitted(
-  backend: 'legacy' | 'modern',
-  { submit, failed }: ReturnType<typeof renderSignIn>,
-) {
+async function expectSubmitted({
+  submit,
+  failed,
+}: ReturnType<typeof renderSignIn>) {
   // Only a submit validates the password field, which was never focused.
   await waitFor(() =>
     expect(screen.getByText('Password required')).toBeInTheDocument(),
   );
   expect(screen.getByText('E-mail required')).toBeInTheDocument();
-  if (backend === 'modern') expect(failed).toHaveBeenCalledTimes(1);
+  expect(failed).toHaveBeenCalledTimes(1);
   expect(submit).not.toHaveBeenCalled();
 }
 
 // The press moves focus on pointer down, so the email field blurs and turns
 // invalid while the pointer is still down. Its error renders above the button;
 // if it rendered before the pointer came up, the press would end beside the
-// button and the form would not submit. Legacy is the reference behaviour.
+// button and the form would not submit.
 describe('a press on submit while the focused field turns invalid', () => {
-  it.each([
-    ['legacy', 0],
-    ['legacy', 120],
-    ['modern', 0],
-    ['modern', 120],
-  ] as const)('%s form submits, press held %i ms', async (backend, hold) => {
-    const form = renderSignIn(backend);
+  it.each([0, 120])('the form submits, press held %i ms', async (hold) => {
+    const form = renderSignIn();
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveFocus(),
     );
     await press(screen.getByRole('button', { name: 'Sign in' }), hold);
-    await expectSubmitted(backend, form);
+    await expectSubmitted(form);
   });
 });
 
 describe('a tap on submit while the focused field turns invalid', () => {
   useTouchEmulation();
 
-  it.each(['legacy', 'modern'] as const)('%s form submits', async (backend) => {
-    const form = renderSignIn(backend);
+  it('the form submits', async () => {
+    const form = renderSignIn();
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: 'E-mail' })).toHaveFocus(),
     );
     await act(() =>
       tapAt(centerOf(screen.getByRole('button', { name: 'Sign in' }))),
     );
-    await expectSubmitted(backend, form);
+    await expectSubmitted(form);
   });
 });

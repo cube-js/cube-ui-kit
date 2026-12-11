@@ -81,6 +81,8 @@ import { ItemActionProvider } from '../providers/ItemActionContext';
 
 import { Fixture } from './probe';
 
+import type { CubeDialogFormProps, CubeFormProps } from '../index';
+
 /**
  * Render fixtures for the prover.
  *
@@ -93,10 +95,26 @@ import { Fixture } from './probe';
  * changes under one of them is excluded from the rule.
  */
 
+/** A `<Form>` with the controller it requires; the probed props pass through. */
+function ControlledForm(props: Omit<CubeFormProps, 'form'>) {
+  const form = Form.useController();
+
+  return <Form {...props} form={form} />;
+}
+
+/** A `<DialogForm>` with the controller it requires. */
+function ControlledDialogForm(props: Omit<CubeDialogFormProps, 'form'>) {
+  const form = Form.useController();
+
+  return <DialogForm {...props} form={form} />;
+}
+
 /** A `<Form orientation="horizontal">` supplies `labelPosition` to every field. */
 const insideHorizontalForm = {
   label: 'inside <Form orientation="horizontal">',
-  wrap: (ui: React.ReactElement) => <Form orientation="horizontal">{ui}</Form>,
+  wrap: (ui: React.ReactElement) => (
+    <ControlledForm orientation="horizontal">{ui}</ControlledForm>
+  ),
 };
 
 /**
@@ -613,11 +631,9 @@ export const FIXTURES: Fixture[] = [
   {
     name: 'Form',
     render: (props) => (
-      <Form {...props}>
-        <Form.Item name="field" label="Field">
-          <TextInput />
-        </Form.Item>
-      </Form>
+      <ControlledForm {...props}>
+        <TextInput name="field" label="Field" />
+      </ControlledForm>
     ),
     ignoreProps: ['children'],
   },
@@ -747,9 +763,9 @@ export const FIXTURES: Fixture[] = [
     render: (props) => (
       <DialogTrigger defaultOpen>
         <Button>Open</Button>
-        <DialogForm title="Form" onSubmit={async () => {}} {...props}>
+        <ControlledDialogForm title="Form" onSubmit={async () => {}} {...props}>
           <TextInput name="name" label="Name" />
-        </DialogForm>
+        </ControlledDialogForm>
       </DialogTrigger>
     ),
     ignoreProps: ['children', 'title', 'onSubmit'],

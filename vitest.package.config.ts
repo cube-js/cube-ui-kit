@@ -34,7 +34,6 @@ export default defineConfig({
                   Object.keys(report.diagnostics).length ||
                   ![
                     'ModernConsumer',
-                    'ImplicitConsumer',
                     'DialogConsumer',
                     'ControlledConsumer',
                     'TextItemConsumer',

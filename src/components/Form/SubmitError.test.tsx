@@ -42,11 +42,12 @@ describe('<SubmitError />', () => {
     });
   });
 
-  it('should clean the submit error if any value is changed', async () => {
-    const onSubmit = vi.fn(() => Promise.reject('Custom Error'));
+  // An edit keeps the submit error; the next submit or a reset clears it.
+  it('should keep the submit error through edits and clear it on the next submit', async () => {
+    const onSubmit = vi.fn((): Promise<void> => Promise.reject('Custom Error'));
     const onSubmitFailed = vi.fn();
 
-    const { getByRole, getByText } = renderWithForm(
+    const { getByRole, getByText, queryByText } = renderWithForm(
       <>
         <TextInput name="test" label="Test" />
 
@@ -72,17 +73,23 @@ describe('<SubmitError />', () => {
       expect(onSubmit).toBeCalledTimes(1);
     });
 
-    let submitErrorElement;
-
     await waitFor(() => {
-      submitErrorElement = getByText('Custom Error');
-      expect(submitErrorElement).toBeInTheDocument();
+      expect(getByText('Custom Error')).toBeInTheDocument();
     });
 
     await userEvents.type(input, 'changed');
 
+    expect(getByText('Custom Error')).toBeInTheDocument();
+
+    onSubmit.mockImplementation(() => Promise.resolve());
+    await userEvents.click(submit);
+
     await waitFor(() => {
-      expect(submitErrorElement).not.toBeInTheDocument();
+      expect(onSubmit).toBeCalledTimes(2);
+    });
+
+    await waitFor(() => {
+      expect(queryByText('Custom Error')).not.toBeInTheDocument();
     });
   });
 

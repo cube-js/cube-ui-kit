@@ -740,9 +740,8 @@ export const Button = forwardRef(function Button(
   // A button that is only loading keeps the focus it has, so a keyboard press
   // that starts the work does not drop it to the page, but Tab skips it, as it
   // would a disabled one, unless the caller's tooltip is there to be read. One
-  // that is also `isDisabled` stays natively disabled: `SubmitButton` sets both
-  // while a submission runs, and the frozen legacy Form contract pins that
-  // button as `disabled`.
+  // that is also `isDisabled` stays natively disabled, as `SubmitButton` is
+  // while a submission runs.
   //
   // The attribute is skipped for links too, where it is not valid markup and
   // `aria-disabled` is the only thing announcing the state.

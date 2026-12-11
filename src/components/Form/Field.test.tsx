@@ -1,419 +1,134 @@
-import { render, waitFor } from '@testing-library/react';
-import { useEffect, useState } from 'react';
+import { render, renderWithForm, screen } from '../../test/index';
 
-import { renderWithForm, userEvent } from '../../test/index';
-import { Radio } from '../RadioGroup/Radio';
-import { Root } from '../Root/Root';
-import { TextInput } from '../TextInput/TextInput';
+import { Field } from './index';
 
-import { Field, Form } from './index';
-
-vi.mock('../../hooks/use-warn');
-
-describe('Legacy <Field />', () => {
-  it('should set default value as value', () => {
-    const { getByRole, formInstance } = renderWithForm(
-      <Field name="test" defaultValue="Hello, World!">
-        <TextInput label="test" />
+/**
+ * `Field` is presentation only: a label, description, messages and necessity
+ * around content that is not an input. It binds nothing.
+ */
+describe('<Field />', () => {
+  it('renders the label, description and message around its content', () => {
+    render(
+      <Field label="Plan" description="Billing plan" message="Renews monthly">
+        <span>Pro</span>
       </Field>,
     );
 
-    const input = getByRole('textbox');
-
-    expect(input).toHaveValue('Hello, World!');
-    expect(formInstance.getFieldValue('test')).toBe('Hello, World!');
+    expect(screen.getByTestId('Label')).toHaveTextContent('Plan');
+    expect(screen.getByTestId('FieldDescription')).toHaveTextContent(
+      'Billing plan',
+    );
+    expect(screen.getByTestId('FieldMessage')).toHaveTextContent(
+      'Renews monthly',
+    );
+    expect(screen.getByTestId('Field')).toContainElement(
+      screen.getByText('Pro'),
+    );
   });
 
-  it('should update default value', () => {
-    const { rerender, formInstance } = renderWithForm(
-      <Field name="test" defaultValue="Hello, World!">
-        <TextInput label="test" />
+  it('points the label at `id` when one is given', () => {
+    const { rerender } = render(
+      <Field label="Plan">
+        <span>Pro</span>
       </Field>,
     );
 
-    expect(formInstance.getFieldValue('test')).toBe('Hello, World!');
+    expect(screen.getByTestId('Label')).not.toHaveAttribute('for');
 
     rerender(
-      <Field name="test" defaultValue="World!">
-        <TextInput label="test" />
+      <Field id="plan" label="Plan">
+        <output id="plan">Pro</output>
       </Field>,
     );
 
-    expect(formInstance.getFieldValue('test')).toBe('World!');
+    expect(screen.getByTestId('Label')).toHaveAttribute('for', 'plan');
   });
 
-  it('should not update default value if field is touched', async () => {
-    const { rerender, formInstance, getByRole } = renderWithForm(
-      <Field name="test" defaultValue="Hello, World!">
-        <TextInput label="test" />
+  it('shows necessity and the disabled state', () => {
+    const { rerender } = render(
+      <Field isRequired isDisabled label="Plan" message="Hidden while disabled">
+        <span>Pro</span>
       </Field>,
     );
 
-    expect(formInstance.getFieldValue('test')).toBe('Hello, World!');
+    const label = screen.getByTestId('Label');
 
-    const input = getByRole('textbox');
-
-    await userEvent.clear(input);
-    await userEvent.type(input, 'Test!');
+    expect(label.querySelector('[data-element="RequiredIcon"]')).not.toBeNull();
+    expect(label).toHaveAttribute('data-disabled');
+    expect(screen.queryByTestId('FieldMessage')).not.toBeInTheDocument();
 
     rerender(
-      <Field name="test" defaultValue="World!">
-        <TextInput label="test" />
+      <Field isOptional label="Plan">
+        <span>Pro</span>
       </Field>,
     );
 
-    expect(formInstance.getFieldValue('test')).toBe('Test!');
+    expect(screen.getByTestId('Label')).toHaveTextContent('(optional)');
   });
 
-  it('should not replace changed value with default value', async () => {
-    const { rerender, formInstance, getByRole } = renderWithForm(
-      <Field name="test" defaultValue="Hello, World!">
-        <TextInput label="test" />
+  it('shows the validation state from `validationState`', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    render(
+      <Field label="Plan" validationState="invalid" errorMessage="Pick a plan">
+        <span>Pro</span>
       </Field>,
     );
 
-    const input = getByRole('textbox');
+    expect(warn).toHaveBeenCalledWith(
+      'CubeUIKit:',
+      expect.stringContaining('"validationState" property is deprecated'),
+    );
+    warn.mockRestore();
 
-    await userEvent.clear(input);
-    await userEvent.type(input, 'Hello!');
+    expect(screen.getByTestId('Field')).toHaveAttribute('data-invalid');
+    expect(screen.getByTestId('Label')).toHaveAttribute('data-invalid');
+    expect(screen.getByRole('alert')).toHaveTextContent('Pick a plan');
+  });
 
-    rerender(
-      <Field name="test" defaultValue="World!">
-        <TextInput label="test" />
+  it('renders nothing without content', () => {
+    const { container } = render(<Field label="Plan">{null}</Field>);
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('follows the layout of an enclosing form', () => {
+    renderWithForm(
+      <Field label="Plan">
+        <span>Pro</span>
+      </Field>,
+      { formProps: { labelPosition: 'side' } },
+    );
+
+    expect(screen.getByTestId('Label')).toHaveAttribute('data-side');
+  });
+
+  it('renders `labelTooltip` as a badge in the label', () => {
+    render(
+      <Field label="Plan" labelTooltip="Where it runs.">
+        <span>Pro</span>
       </Field>,
     );
 
-    expect(formInstance.getFieldValue('test')).toBe('Hello!');
+    expect(screen.getByTestId('Label')).toContainElement(
+      screen.getByRole('img', { name: 'Where it runs.' }),
+    );
   });
 
-  it('should change value', async () => {
-    const { getByRole, formInstance } = renderWithForm(
-      <Field name="test" defaultValue="Hello">
-        <TextInput label="test" />
+  it('warns about the legacy `tooltip` prop', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const legacy = { tooltip: 'Where it runs.' } as object;
+
+    render(
+      <Field label="Plan" {...legacy}>
+        <span>Pro</span>
       </Field>,
     );
 
-    const input = getByRole('textbox');
-
-    await userEvent.type(input, ', World!');
-
-    expect(input).toHaveValue('Hello, World!');
-    expect(formInstance.getFieldValue('test')).toBe('Hello, World!');
-  });
-
-  it('should infer default value from <Form />', () => {
-    const { getByRole, formInstance } = renderWithForm(
-      <Field name="test">
-        <TextInput label="test" />
-      </Field>,
-      {
-        formProps: {
-          defaultValues: {
-            test: 'Hello, World!',
-          },
-        },
-      },
+    expect(warn).toHaveBeenCalledWith(
+      'CubeUIKit:',
+      expect.stringContaining('Pass the badge content as `labelTooltip`'),
     );
-
-    const input = getByRole('textbox');
-
-    expect(formInstance.getFieldValue('test')).toBe('Hello, World!');
-    expect(input).toHaveValue('Hello, World!');
-  });
-
-  it('should work without <Field /> in controlled mode, when name is null', async () => {
-    function Content() {
-      const [deployMode, setDeployMode] = useState('cli');
-
-      return (
-        <Radio.Group
-          label="Deploy mode"
-          value={deployMode}
-          onChange={(v) => setDeployMode(v)}
-        >
-          <Radio value="cli">Deploy with CLI</Radio>
-          <Radio value="git">Deploy with GIT</Radio>
-        </Radio.Group>
-      );
-    }
-    const { getByRole } = renderWithForm(<Content />);
-
-    const cliRadio = getByRole('radio', { name: 'Deploy with CLI' });
-    const gitRadio = getByRole('radio', { name: 'Deploy with GIT' });
-
-    expect(cliRadio).toBeChecked();
-
-    await userEvent.click(gitRadio);
-
-    expect(gitRadio).toBeChecked();
-  });
-
-  it('should ignore value in form-controlled mode, when name != null', async () => {
-    function Content() {
-      const [deployMode] = useState('git');
-
-      return (
-        <Radio.Group
-          defaultValue="cli"
-          label="Deploy mode"
-          name="test"
-          value={deployMode}
-        >
-          <Radio value="cli">Deploy with CLI</Radio>
-          <Radio value="git">Deploy with GIT</Radio>
-        </Radio.Group>
-      );
-    }
-    const { getByRole, formInstance } = renderWithForm(<Content />);
-
-    const cliRadio = getByRole('radio', { name: 'Deploy with CLI' });
-    const gitRadio = getByRole('radio', { name: 'Deploy with GIT' });
-
-    expect(cliRadio).toBeChecked();
-
-    await userEvent.click(gitRadio);
-
-    expect(formInstance.getFieldValue('test')).toBe('git');
-    expect(gitRadio).toBeChecked();
-  });
-
-  it("shouldn't override onChange in component", async () => {
-    const onChange = vi.fn();
-
-    const { getByRole, formInstance } = renderWithForm(
-      <Radio.Group label="Deploy mode" name="test" onChange={onChange}>
-        <Radio value="cli">Deploy with CLI</Radio>
-        <Radio value="git">Deploy with GIT</Radio>
-      </Radio.Group>,
-    );
-
-    const cliRadio = getByRole('radio', { name: 'Deploy with CLI' });
-
-    await userEvent.click(cliRadio);
-
-    expect(formInstance.getFieldValue('test')).toBe('cli');
-    expect(onChange).toHaveBeenCalled();
-  });
-
-  it('should work if children == null', () => {
-    expect(() =>
-      renderWithForm(
-        <Field name="test">
-          {/* @ts-expect-error */}
-          {null}
-        </Field>,
-      ),
-    ).not.toThrow();
-  });
-
-  it('should render default values correctly after form re-render', () => {
-    const TestForm = ({ defaultValues }) => {
-      const [form] = Form.useForm();
-
-      return (
-        <Root>
-          <Form form={form} defaultValues={defaultValues}>
-            <Field name="test">
-              <TextInput label="test" />
-            </Field>
-            {defaultValues.test2 && (
-              <Field name="test2">
-                <TextInput label="test2" />
-              </Field>
-            )}
-          </Form>
-        </Root>
-      );
-    };
-
-    // Initial render with a single input and default values
-    const { getByRole, rerender } = render(
-      <TestForm defaultValues={{ test: 'Hello, world!' }} />,
-    );
-
-    // Check initial input value
-    const input1 = getByRole('textbox', { name: 'test' });
-    expect(input1).toHaveValue('Hello, world!');
-
-    // Re-render with two inputs and updated default values
-    rerender(
-      <TestForm
-        defaultValues={{ test: 'Hello, world!', test2: 'Goodbye, world!' }}
-      />,
-    );
-
-    // Check both inputs for default values
-    const input2 = getByRole('textbox', { name: 'test2' });
-    expect(input1).toHaveValue('Hello, world!');
-    expect(input2).toHaveValue('Goodbye, world!');
-  });
-
-  it("shouldn't change current value after default values change in form", () => {
-    const TestForm = ({ defaultValues }) => {
-      const [form] = Form.useForm();
-
-      return (
-        <Root>
-          <Form form={form} defaultValues={defaultValues}>
-            <Field name="test">
-              <TextInput label="test" />
-            </Field>
-          </Form>
-        </Root>
-      );
-    };
-
-    // Initial render with a single input and default values
-    const { getByRole, rerender } = render(
-      <TestForm defaultValues={{ test: 'Hello, world!' }} />,
-    );
-
-    // Check initial input value
-    const input = getByRole('textbox', { name: 'test' });
-    expect(input).toHaveValue('Hello, world!');
-
-    // Re-render with two inputs and updated default values
-    rerender(<TestForm defaultValues={{ test: 'Goodbye, world!' }} />);
-
-    expect(input).toHaveValue('Hello, world!');
-  });
-
-  it('should set to new default value after its change and form reset', async () => {
-    const TestForm = ({ defaultValues, forceReset = false }) => {
-      const [form] = Form.useForm();
-
-      useEffect(() => {
-        if (forceReset) {
-          form.resetFields();
-        }
-      }, [form, forceReset]);
-
-      return (
-        <Root>
-          <Form form={form} defaultValues={defaultValues}>
-            <Field name="test">
-              <TextInput label="test" />
-            </Field>
-          </Form>
-        </Root>
-      );
-    };
-
-    // Initial render with a single input and default values
-    const { getByRole, rerender } = render(
-      <TestForm defaultValues={{ test: 'Hello, world!' }} />,
-    );
-
-    // Check initial input value
-    const input = getByRole('textbox', { name: 'test' });
-    expect(input).toHaveValue('Hello, world!');
-
-    // Re-render with two inputs and updated default values
-    rerender(<TestForm defaultValues={{ test: 'Goodbye, world!' }} />);
-
-    expect(input).toHaveValue('Hello, world!');
-
-    // Re-render with two inputs and updated default values
-    rerender(
-      <TestForm
-        defaultValues={{ test: 'Goodbye, world!' }}
-        forceReset={true}
-      />,
-    );
-
-    await waitFor(() => {
-      // Check that default value is reset
-      expect(input).toHaveValue('Goodbye, world!');
-    });
-  });
-
-  it('should display custom errorMessage when provided', async () => {
-    const customErrorMessage = 'Custom error message';
-
-    const { getByRole, getByText, formInstance } = renderWithForm(
-      <TextInput
-        name="test"
-        label="Test Input"
-        errorMessage={customErrorMessage}
-        rules={[
-          { required: true, message: 'Field is required' },
-          { min: 5, message: 'Must be at least 5 characters' },
-        ]}
-      />,
-    );
-
-    const input = getByRole('textbox');
-
-    // Enter a short value to trigger validation errors
-    await userEvent.type(input, 'ab');
-    await userEvent.tab(); // Trigger onBlur validation
-
-    // Should display the custom error message instead of validation errors
-    await waitFor(() => {
-      expect(getByText(customErrorMessage)).toBeInTheDocument();
-    });
-  });
-
-  it('should display first validation error when errorMessage is not provided', async () => {
-    const { getByRole, getByText, formInstance } = renderWithForm(
-      <TextInput
-        name="test"
-        label="Test Input"
-        rules={[
-          { required: true, message: 'Field is required' },
-          { min: 5, message: 'Must be at least 5 characters' },
-        ]}
-      />,
-    );
-
-    const input = getByRole('textbox');
-
-    // Enter a short value to trigger validation errors
-    await userEvent.type(input, 'ab');
-    await userEvent.tab(); // Trigger onBlur validation
-
-    // Should display the first validation error
-    await waitFor(() => {
-      expect(getByText('Must be at least 5 characters')).toBeInTheDocument();
-    });
-  });
-
-  it('should add required validation rule when isRequired prop is true', async () => {
-    const { getByRole, formInstance } = renderWithForm(
-      <TextInput isRequired name="test" label="Test Input" />,
-    );
-
-    const input = getByRole('textbox');
-
-    // Type something and then clear to trigger required validation
-    await userEvent.type(input, 'test');
-    await userEvent.clear(input);
-    await userEvent.tab(); // Trigger onBlur validation
-
-    await waitFor(() => {
-      expect(
-        formInstance.getFieldInstance('test')?.errors?.length,
-      ).toBeGreaterThan(0);
-    });
-  });
-
-  it('should not duplicate required rule when isRequired prop is true and rules already contain required', async () => {
-    const { formInstance } = renderWithForm(
-      <TextInput
-        isRequired
-        name="test"
-        label="Test Input"
-        rules={[{ required: true, message: 'Custom required message' }]}
-      />,
-    );
-
-    const field = formInstance.getFieldInstance('test');
-    const requiredRules = field?.rules?.filter(
-      (rule) => 'required' in rule && rule.required === true,
-    );
-
-    // Should have exactly one required rule (not duplicated)
-    expect(requiredRules?.length).toBe(1);
-    expect(requiredRules?.[0].message).toBe('Custom required message');
+    warn.mockRestore();
   });
 });

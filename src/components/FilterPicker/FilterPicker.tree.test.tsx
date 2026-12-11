@@ -894,7 +894,7 @@ describe('<FilterPicker treeData />', () => {
     await open(getByRole);
     await user.click(within(row('contractors')!).getByRole('checkbox'));
 
-    expect(formInstance.getFieldValue('groups')).toEqual([
+    expect(formInstance.getValue('groups')).toEqual([
       'support',
       'support:ada',
       'support:linus',
@@ -1227,7 +1227,7 @@ describe('<FilterPicker treeData selectionMode="single" />', () => {
     await open(getByRole);
     await user.click(within(row('contractors')!).getByText('Contractors'));
 
-    expect(formInstance.getFieldValue('person')).toBe('contractors');
+    expect(formInstance.getValue('person')).toBe('contractors');
   });
 });
 

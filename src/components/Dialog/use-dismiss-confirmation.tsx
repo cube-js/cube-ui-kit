@@ -20,7 +20,7 @@ interface Answer extends PendingDismissal {
  * `DialogContainer`. A passive dismissal (Escape, an outside click, the close
  * button) goes through `requestDismiss`, which asks "Discard changes?" first
  * while `confirmDismiss` is `true`, or, when it is unset, while a form inside
- * (a modern `Form` root, or a legacy `DialogForm`) reports unsaved edits, or
+ * (a `Form` root, `DialogForm`'s included) reports unsaved edits, or
  * its own `confirmDismiss`, through `registerUnsavedChanges`. Explicit actions
  * (submit, Cancel, a `close` the consumer calls) bypass it.
  *

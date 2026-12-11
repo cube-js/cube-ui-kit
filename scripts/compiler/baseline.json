@@ -310,7 +310,7 @@
   "src/components/Dialog/DialogForm.tsx": {
     "compiled": 1,
     "diagnostics": {},
-    "optOuts": 1
+    "optOuts": 0
   },
   "src/components/Dialog/DialogTrigger.tsx": {
     "compiled": 1,
@@ -414,17 +414,13 @@
     "optOuts": 0
   },
   "src/components/Form/Field.tsx": {
-    "compiled": 2,
-    "diagnostics": {
-      "Immutability": 1
-    },
+    "compiled": 1,
+    "diagnostics": {},
     "optOuts": 0
   },
   "src/components/Form/Form.tsx": {
     "compiled": 1,
-    "diagnostics": {
-      "Todo": 1
-    },
+    "diagnostics": {},
     "optOuts": 0
   },
   "src/components/Form/FormContext.tsx": {
@@ -440,12 +436,12 @@
   "src/components/Form/ResetButton.tsx": {
     "compiled": 1,
     "diagnostics": {},
-    "optOuts": 1
+    "optOuts": 0
   },
   "src/components/Form/SubmitButton.tsx": {
     "compiled": 1,
     "diagnostics": {},
-    "optOuts": 1
+    "optOuts": 0
   },
   "src/components/Form/SubmitError.tsx": {
     "compiled": 3,
@@ -475,20 +471,6 @@
   "src/components/Form/use-field/use-field-props.tsx": {
     "compiled": 1,
     "diagnostics": {},
-    "optOuts": 0
-  },
-  "src/components/Form/use-field/use-field.ts": {
-    "compiled": 0,
-    "diagnostics": {
-      "Todo": 1
-    },
-    "optOuts": 0
-  },
-  "src/components/Form/use-form.tsx": {
-    "compiled": 0,
-    "diagnostics": {
-      "Immutability": 1
-    },
     "optOuts": 0
   },
   "src/components/GlobalStyles/GlobalStyles.tsx": {

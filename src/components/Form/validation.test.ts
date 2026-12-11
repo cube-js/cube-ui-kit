@@ -1,18 +1,25 @@
-import { applyRules } from './validation';
+import { applyRule } from './validation';
+
+/** Runs one rule's checkers and rejects with its message, as the form does. */
+async function check(value, rule) {
+  try {
+    await applyRule(value, rule, {});
+  } catch (err) {
+    throw (err instanceof Error ? err.message : err) || rule.message;
+  }
+}
 
 async function apply(rule, valid: any[] = [], invalid: any[] = []) {
   for (const validCase of valid) {
     await expect(
-      applyRules({ value: validCase, rules: [rule] }, {}).catch((err) => {
+      check(validCase, rule).catch((err) => {
         console.error('fails with', err);
       }),
     ).resolves.toBeEmpty;
   }
 
   for (const invalidCase of invalid) {
-    await expect(
-      applyRules({ value: invalidCase, rules: [rule] }, {}),
-    ).rejects.toEqual(rule.message);
+    await expect(check(invalidCase, rule)).rejects.toEqual(rule.message);
   }
 }
 

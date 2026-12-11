@@ -49,6 +49,9 @@ import { renderWithRoot, screen } from '../test';
 
 import { PeriodPicker } from './DatePicker/PeriodPicker';
 
+import type { CubeDialogFormProps } from './Dialog/DialogForm';
+import type { CubeFormProps } from './Form/Form';
+
 const customization = {
   qaVal: 'example',
   className: 'custom-control',
@@ -84,10 +87,16 @@ const dates = [
   ['YearPicker', YearPicker],
 ] as const;
 
-function ModernForm() {
+function TestForm(props: Omit<CubeFormProps, 'form'>) {
   const form = Form.useController();
 
-  return <Form form={form} qa="custom" mods={{ custom: true }} />;
+  return <Form {...props} form={form} />;
+}
+
+function TestDialogForm(props: Omit<CubeDialogFormProps, 'form'>) {
+  const form = Form.useController();
+
+  return <DialogForm {...props} form={form} />;
 }
 
 describe('component base props', () => {
@@ -208,9 +217,9 @@ describe('component base props', () => {
     ],
     [
       'DialogForm',
-      <DialogForm {...customization} qa="custom" title="Form">
+      <TestDialogForm {...customization} qa="custom" title="Form">
         Content
-      </DialogForm>,
+      </TestDialogForm>,
       'customDialog',
     ],
     [
@@ -377,7 +386,7 @@ describe('component base props', () => {
     const props = { theme: 'unsupported-theme' };
     renderWithRoot(
       <>
-        <Form {...props} qa="form" />
+        <TestForm {...props} qa="form" />
         <Layout {...props} qa="layout">
           <Layout.Header {...props} qa="header" title="Heading" />
         </Layout>
@@ -423,8 +432,7 @@ describe('component base props', () => {
       'Placeholder',
       <Placeholder qa="custom" mods={{ custom: true, animated: false }} />,
     ],
-    ['Form', <Form qa="custom" mods={{ custom: true }} />],
-    ['modern Form', <ModernForm />],
+    ['Form', <TestForm qa="custom" mods={{ custom: true }} />],
     [
       'Label',
       <Label qa="custom" mods={{ custom: true }}>

@@ -12,7 +12,7 @@ export function isLibrarySource(id) {
   return (
     file.startsWith('src/') &&
     /\.[jt]sx?$/.test(file) &&
-    !/(\.test[.-]|\.stories\.|\.fixture\.|\.d\.ts$|\/test\/|\/stories\/|\/legacy-contract\/)/.test(
+    !/(\.test[.-]|\.stories\.|\.fixture\.|\.d\.ts$|\/test\/|\/stories\/)/.test(
       file,
     )
   );

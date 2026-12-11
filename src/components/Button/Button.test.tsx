@@ -424,8 +424,8 @@ describe('<Button />', () => {
     });
 
     it('should stay natively disabled while loading and disabled', () => {
-      // `SubmitButton` sets both while a submission runs, and the frozen
-      // legacy Form contract pins it as `disabled`.
+      // `Form.Submit` sets both while a submission runs, and
+      // `Form/modern/submission.test.tsx` expects it `disabled` then.
       render(
         <Button isLoading isDisabled>
           Save

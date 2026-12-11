@@ -2,9 +2,6 @@ import { cloneElement, createRef, useState } from 'react';
 
 import { Checkbox } from '../components/Checkbox/Checkbox';
 import { DatePicker } from '../components/DatePicker/DatePicker';
-import { Field } from '../components/Form/Field';
-import { Form } from '../components/Form/Form';
-import { createFormController } from '../components/Form/modern/controller';
 import { SearchComboBox } from '../components/SearchComboBox/SearchComboBox';
 import { SearchInput } from '../components/SearchInput/SearchInput';
 import { TagInput } from '../components/TagInput/TagInput';
@@ -401,7 +398,7 @@ describe('field chrome without a label', () => {
       );
 
       await act(async () => {
-        await formInstance.validateFields().catch(() => {});
+        await formInstance.validate();
       });
 
       expect(screen.getAllByTestId('Field')).toHaveLength(1);
@@ -427,7 +424,7 @@ describe('field chrome without a label', () => {
     );
 
     await act(async () => {
-      await formInstance.validateFields().catch(() => {});
+      await formInstance.validate();
     });
 
     expect(screen.queryByTestId('Field')).not.toBeInTheDocument();
@@ -438,42 +435,24 @@ describe('field chrome without a label', () => {
     );
   });
 
-  // The legacy `<Field>` binds its child and hands it the error.
-  it('shows the rule error of a label-less legacy Form.Item child', async () => {
+  it('describes a label-less bound Checkbox with its rule error', async () => {
     const { formInstance } = renderWithForm(
-      <Field
+      <Checkbox
         name="terms"
         rules={[{ required: true, message: 'You must accept' }]}
       >
-        <Checkbox>Accept</Checkbox>
-      </Field>,
+        Accept
+      </Checkbox>,
     );
 
     await act(async () => {
-      await formInstance.validateFields().catch(() => {});
+      await formInstance.validate();
     });
 
     expect(
       screen.getByRole('checkbox', { name: 'Accept' }),
     ).toHaveAccessibleDescription('You must accept');
   });
-
-  it.each([undefined, 'region'])(
-    'keeps exactly one wrapper for a legacy Form.Item with name %s',
-    (name) => {
-      const { formInstance } = renderWithForm(
-        <Field name={name} label="Region">
-          <TextInput {...(name ? {} : { 'aria-label': 'Region' })} />
-        </Field>,
-      );
-
-      expect(screen.getAllByTestId('Field')).toHaveLength(1);
-      expect(
-        screen.getByRole('textbox', { name: 'Region' }),
-      ).toBeInTheDocument();
-      expect(formInstance.getFieldNames()).toEqual(name ? [name] : []);
-    },
-  );
 });
 
 /**
@@ -1096,7 +1075,7 @@ describe('field message slot precedence', () => {
     expect(screen.queryByText('Legacy fallback')).not.toBeInTheDocument();
   });
 
-  describe.each(['legacy', 'modern'] as const)('%s form errors', (backend) => {
+  describe('form errors', () => {
     it.each([
       ['an explicit null error slot', { errorMessage: null }, false],
       ['an undefined error slot', { errorMessage: undefined }, true],
@@ -1113,20 +1092,13 @@ describe('field message slot precedence', () => {
           />
         );
 
-        if (backend === 'legacy') {
-          const { formInstance } = renderWithForm(control);
+        const { formInstance } = renderWithForm(control, {
+          formProps: { defaultValues: { region: '' } },
+        });
 
-          await act(async () => {
-            await formInstance.validateFields().catch(() => {});
-          });
-        } else {
-          const form = createFormController({ defaultValues: { region: '' } });
-          renderWithRoot(<Form form={form}>{control}</Form>);
-
-          await act(async () => {
-            await form.validate();
-          });
-        }
+        await act(async () => {
+          await formInstance.validate();
+        });
 
         const input = screen.getByRole('textbox', { name: 'Region' });
         expect(input).toHaveAttribute('aria-invalid', 'true');

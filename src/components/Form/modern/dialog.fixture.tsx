@@ -7,16 +7,14 @@ import { DialogTrigger } from '../../Dialog/DialogTrigger';
 import { TextInput } from '../../TextInput/TextInput';
 import { Form } from '../index';
 
-import type { ModernDialogFormProps } from '../../Dialog/DialogForm';
+import type { CubeDialogFormProps } from '../../Dialog/DialogForm';
 
 export interface DialogValues {
   profile: { name: string | null };
   hidden?: string;
 }
 
-export function PopoverDialogFixture(
-  props: ModernDialogFormProps<DialogValues>,
-) {
+export function PopoverDialogFixture(props: CubeDialogFormProps<DialogValues>) {
   return (
     <DialogTrigger type="popover" defaultOpen>
       <Button>Open</Button>
@@ -40,7 +38,7 @@ export function DialogFixture({
   required = false,
   hideOnClose = true,
   ...props
-}: ModernDialogFormProps<DialogValues> & {
+}: CubeDialogFormProps<DialogValues> & {
   required?: boolean;
   hideOnClose?: boolean;
 }) {

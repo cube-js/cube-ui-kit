@@ -7,8 +7,6 @@ import { renderToString } from 'react-dom/server';
 import {
   ControlledConsumer,
   DialogConsumer,
-  ImplicitConsumer,
-  LegacyConsumer,
   ModernConsumer,
   PanelTrayConsumer,
   TextItemConsumer,
@@ -96,35 +94,6 @@ it('updates modern tuple fields and selectors, submits once, and resets nullable
   expect(screen.getByRole('checkbox')).not.toBeChecked();
   expect(screen.getByRole('status')).toHaveTextContent('Empty');
 });
-
-it('preserves mutable legacy reads, programmatic updates, and reset', async () => {
-  const submit = vi.fn();
-  render(<LegacyConsumer onSubmit={submit} />);
-  const name = screen.getByRole('textbox', { name: 'Name' });
-  await userEvent.type(name, ' edited');
-  await userEvent.click(screen.getByRole('button', { name: 'Set name' }));
-  expect(name).toHaveValue('Programmatic');
-  expect(screen.getByRole('status')).toHaveTextContent('Programmatic');
-  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() =>
-    expect(submit).toHaveBeenCalledWith({ name: 'Programmatic' }),
-  );
-  await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
-  await waitFor(() => expect(name).toHaveValue('Initial'));
-});
-
-it.each([false, true])(
-  'preserves the implicit legacy instance (empty form: %s)',
-  async (empty) => {
-    const submit = vi.fn();
-    render(<ImplicitConsumer onSubmit={submit} empty={empty} />);
-    if (!empty) await userEvent.type(screen.getByRole('textbox'), 'Alice');
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() =>
-      expect(submit).toHaveBeenCalledWith(empty ? {} : { name: 'Alice' }),
-    );
-  },
-);
 
 it('keeps a popover open during submission and closes only after success', async () => {
   let finish!: () => void;

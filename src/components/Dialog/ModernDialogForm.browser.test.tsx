@@ -11,16 +11,15 @@ import { DialogContainer } from './DialogContainer';
 import { DialogForm } from './DialogForm';
 
 /**
- * A modern `DialogForm` (one driven by a controller) marked its whole `<form>`
- * `data-popover-keep`, so a press on its buttons would not dismiss a popover
- * the dialog lives in. A field's listbox reads the same attribute as "a click
- * here is not outside me", so an open `Picker` or `FilterPicker` stayed open
- * on a click anywhere in the dialog and closed only on a click outside it
- * (CUB-5251). `ComboBox` and `Select` close on blur either way; they are here
- * for coverage. The form now opts out of press dismissal
- * alone, with `data-popover-keep-on-press`. The legacy branch never set either.
- * Real clicks need a browser: whether the click moves focus, and where, is
- * what decides it.
+ * `DialogForm` marked its whole `<form>` `data-popover-keep`, so a press on
+ * its buttons would not dismiss a popover the dialog lives in. A field's
+ * listbox reads the same attribute as "a click here is not outside me", so an
+ * open `Picker` or `FilterPicker` stayed open on a click anywhere in the
+ * dialog and closed only on a click outside it (CUB-5251). `ComboBox` and
+ * `Select` close on blur either way; they are here for coverage. The form now
+ * opts out of press dismissal alone, with `data-popover-keep-on-press`. Real
+ * clicks need a browser: whether the click moves focus, and where, is what
+ * decides it.
  */
 
 type Values = { fruit: string };
@@ -60,29 +59,17 @@ function renderField(field: Field) {
   }
 }
 
-function renderDialog(field: Field, modern: boolean) {
-  const body = (
-    <>
-      <p data-qa="Blank">Blank space</p>
-      {renderField(field)}
-    </>
-  );
-
+function renderDialog(field: Field) {
   renderWithRoot(
     <DialogContainer isOpen onDismiss={() => {}}>
-      {modern ? (
-        <DialogForm
-          form={createFormController<Values>({ defaultValues: {} })}
-          title="Delivery"
-          onSubmit={() => {}}
-        >
-          {body}
-        </DialogForm>
-      ) : (
-        <DialogForm title="Delivery" onSubmit={() => {}}>
-          {body}
-        </DialogForm>
-      )}
+      <DialogForm
+        form={createFormController<Values>({ defaultValues: {} })}
+        title="Delivery"
+        onSubmit={() => {}}
+      >
+        <p data-qa="Blank">Blank space</p>
+        {renderField(field)}
+      </DialogForm>
     </DialogContainer>,
   );
 }
@@ -97,28 +84,24 @@ async function expectClosesOnBlankClick() {
 }
 
 describe('DialogForm: a field listbox closes on a click inside the dialog', () => {
-  for (const modern of [true, false]) {
-    const branch = modern ? 'modern' : 'legacy';
+  it('ComboBox', async () => {
+    renderDialog('combobox');
 
-    it(`ComboBox (${branch})`, async () => {
-      renderDialog('combobox', modern);
+    const input = await screen.findByRole('combobox', { name: 'Fruit' });
 
-      const input = await screen.findByRole('combobox', { name: 'Fruit' });
+    await act(() => userEvent.click(input));
+    await act(() => userEvent.keyboard('{ArrowDown}'));
+    await expectClosesOnBlankClick();
+  });
 
-      await act(() => userEvent.click(input));
-      await act(() => userEvent.keyboard('{ArrowDown}'));
+  for (const field of ['select', 'picker', 'filter-picker'] as const) {
+    it(field, async () => {
+      renderDialog(field);
+
+      const trigger = await screen.findByRole('button', { name: /Fruit/ });
+
+      await act(() => userEvent.click(trigger));
       await expectClosesOnBlankClick();
     });
-
-    for (const field of ['select', 'picker', 'filter-picker'] as const) {
-      it(`${field} (${branch})`, async () => {
-        renderDialog(field, modern);
-
-        const trigger = await screen.findByRole('button', { name: /Fruit/ });
-
-        await act(() => userEvent.click(trigger));
-        await expectClosesOnBlankClick();
-      });
-    }
   }
 });

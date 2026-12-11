@@ -7,8 +7,7 @@ import {
   ValidationProps,
   ValidationState,
 } from '../../../types/form';
-import { CubeFieldData, FieldTypes } from '../types';
-import { CubeFormInstance } from '../use-form';
+import { FieldTypes } from '../types';
 
 import type { FormController } from '../modern/controller';
 
@@ -16,8 +15,8 @@ export interface UseFieldProps<T extends FieldTypes>
   extends FieldCoreProps, ValidationProps {
   /** The initial value of the input. */
   defaultValue?: any;
-  /** The form instance */
-  form?: CubeFormInstance<T> | FormController<any>;
+  /** The form controller, when the field is not inside its `<Form>` */
+  form?: FormController<any>;
   /**
    * The validation state of the field
    * @deprecated Use `isInvalid` / `isValid` instead.
@@ -25,7 +24,7 @@ export interface UseFieldProps<T extends FieldTypes>
   validationState?: ValidationState;
   /** Whether to show valid state */
   showValid?: boolean;
-  /** Explicit loading presentation overrides the modern validation state. */
+  /** Explicit loading presentation overrides the field's validation state. */
   isLoading?: boolean;
   /** On which event perform the validation for the field */
   validateTrigger?: ValidateTrigger;
@@ -41,7 +40,8 @@ export type FieldReturnValue<T extends FieldTypes> = ValidationProps & {
   name: string;
   value: any;
   validateTrigger?: ValidateTrigger;
-  form?: CubeFormInstance<T>;
+  form?: FormController<any>;
+  isLoading?: boolean;
   onChange?: (
     value: any,
     dontTouch: boolean,
@@ -66,5 +66,4 @@ export type FieldReturnValue<T extends FieldTypes> = ValidationProps & {
   necessityIndicator?: NecessityIndicator | null;
   onBlur: () => void;
   nonInput: boolean;
-  field?: CubeFieldData<keyof FieldTypes & string, T[keyof FieldTypes]>;
 };
