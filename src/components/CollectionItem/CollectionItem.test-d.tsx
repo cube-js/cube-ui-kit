@@ -18,9 +18,14 @@ export const comboBoxTo = (
   // @ts-expect-error The arbitrary metadata index must not allow `to`.
   <ComboBox.Item to="/workbooks">Workbooks</ComboBox.Item>
 );
+// SearchComboBox holds no value, so a suggestion may lead somewhere.
 export const searchComboBoxHref = (
-  // @ts-expect-error Search results select a value rather than navigate.
   <SearchComboBox.Item href="/workbooks">Workbooks</SearchComboBox.Item>
+);
+export const searchComboBoxTo = (
+  <SearchComboBox.Item to="/workbooks" navigationOptions={{ replace: true }}>
+    Workbooks
+  </SearchComboBox.Item>
 );
 export const selectHref = (
   // @ts-expect-error Select options select a value rather than navigate.

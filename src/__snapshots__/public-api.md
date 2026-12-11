@@ -274,6 +274,7 @@ type       CubeResultProps
 type       CubeResultSize
 type       CubeResultStatus
 type       CubeRootProps
+type       CubeSearchComboBoxItemProps
 type       CubeSearchComboBoxProps
 type       CubeSearchInputAttributes
 type       CubeSearchInputProps

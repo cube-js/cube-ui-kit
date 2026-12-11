@@ -10,6 +10,7 @@ A single-line input for **search-and-act** flows. The user types a query, choose
 ## When to Use
 
 - "Add item" inputs, resource launchers, or focused searches where every result choice is a discrete action
+- Quick find in a page, where a suggestion opens a resource: give it `to` or `href` (see [Navigation Items](#navigation-items))
 - Server-driven suggestions where results are fetched based on the query (use `filter={false}`)
 - When you want the input to reset after every pick instead of showing the selected label
 - When you optionally want to submit a free-form query that matches no suggestion
@@ -169,6 +170,25 @@ The `mods` property accepts the following modifiers you can override:
 </SearchComboBox>
 ```
 
+### Navigation Items
+
+<Story of={SearchComboBoxStories.NavigationItems} />
+
+A suggestion with `to` or `href` leads somewhere. A click or `Enter` routes it through the app's navigation adapter (`Root`'s `navigation`), then fires `onSelect` and clears the input, as for any suggestion. Its row is a real link, so the browser's own gestures work too: Cmd/Ctrl-, Shift- or Alt-click, a middle click and Cmd/Ctrl/Shift/Alt+`Enter` open it natively (a new tab, a new window or a download), without `onSelect`, and the text and the list stay. A right click shows the link's own context menu.
+
+`to` reads as in `Menu.Item`: a `!` prefix opens a new tab and `@` a native route. `navigationOptions` go to the adapter's `navigate`, and `target`, `rel`, `download`, `ping`, `referrerPolicy` and `hrefLang` to the link.
+
+```jsx
+<SearchComboBox label="Quick find" onSelect={(key) => track(key)}>
+  <SearchComboBox.Item key="sales" to="/workbooks/sales">
+    Sales overview
+  </SearchComboBox.Item>
+  <SearchComboBox.Item key="docs" to="!https://cube.dev/docs">
+    Documentation
+  </SearchComboBox.Item>
+</SearchComboBox>
+```
+
 ### Submit Free-form Text
 
 <Story of={SearchComboBoxStories.WithSubmit} />
@@ -251,6 +271,7 @@ useEffect(() => {
 - `ArrowDown` - Opens the popover (if closed) or moves focus to the next suggestion. A disabled option is reached too, as WAI-ARIA keeps it focusable, so a screen reader says why it is unavailable; Enter ignores it, and the list never highlights one on its own
 - `ArrowUp` - Opens the popover (if closed) or moves focus to the previous suggestion
 - `Enter` - Selects the highlighted suggestion, falling back to the first suggestion the user can pick; when there is none, submits the raw text via `onSubmit`. On a disabled suggestion the arrow keys reached, it does nothing
+- `Cmd`/`Ctrl`/`Shift`/`Alt` + `Enter` - On a suggestion with `to` or `href`, opens it natively instead, and nothing is picked
 - `Escape` - Closes the popover (if open) or clears the input (if clearable and popover closed). A popover a load still holds back, before `loadingDelay` has passed, counts as closed: `Escape` cancels it and clears the input, or goes on to a surrounding dialog when the input is empty
 - `Home` / `End` - Moves focus to the first / last suggestion (when the popover is open)
 - Typing - Filters suggestions based on the input value
@@ -265,7 +286,7 @@ While an input method (IME) is composing text, these keys go to it: none of them
 - `aria-expanded` - Indicates whether the popover is open
 - `aria-haspopup="listbox"` - Indicates the combobox has a listbox popup
 - `aria-controls` - References the listbox ID when the popover is open
-- `aria-activedescendant` - References the currently focused suggestion
+- `aria-activedescendant` - References the currently focused suggestion. A suggestion with `to` or `href` is an `a` element with `role="option"`, so assistive tech reads it as an option and the browser as a link
 - `aria-label` - Provides an accessible label when no visible label exists
 
 ## Best Practices
