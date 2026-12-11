@@ -647,9 +647,35 @@ export const SearchComboBox = forwardRef(function SearchComboBox<
 
     if (!link) return false;
 
-    const anchor = (inputRef.current?.ownerDocument ?? document).getElementById(
+    const ownerDocument = inputRef.current?.ownerDocument ?? document;
+    let anchor = ownerDocument.getElementById(
       getListBoxOptionId(`SearchComboBoxListBox-${searchComboBoxId}`, key),
     );
+
+    // Not rendered: Enter came in the render that shows the list, before it
+    // mounted. An address on another site is its own `href`, so a stand-in
+    // anchor opens it as the row would.
+    if (!(anchor instanceof HTMLAnchorElement) && link.isExternal) {
+      anchor = ownerDocument.createElement('a');
+      anchor.setAttribute('href', String(link.cleanTo));
+      for (const [name, value] of [
+        ['target', link.target],
+        ['rel', link.rel],
+        ['ping', link.ping],
+        ['referrerpolicy', link.referrerPolicy],
+        ['hreflang', link.hrefLang],
+        [
+          'download',
+          typeof link.download === 'string'
+            ? link.download
+            : link.download
+              ? ''
+              : null,
+        ],
+      ] as const) {
+        if (value != null) anchor.setAttribute(name, value);
+      }
+    }
 
     if (anchor instanceof HTMLAnchorElement) {
       followItemLink(
@@ -660,13 +686,10 @@ export const SearchComboBox = forwardRef(function SearchComboBox<
         link.navigationOptions,
       );
     } else if (
-      // Not rendered: Enter came in the render that shows the list, before it
-      // mounted. Without the row's `href`, only the adapter resolves a route,
-      // so a plain commit of an in-app route goes through it. An open in
-      // another tab, on another site or as a download needs that `href`, so
-      // it doesn't happen.
+      // An in-app route needs the adapter to resolve it without the row's
+      // `href`, so only a plain commit of one goes through: an open in another
+      // tab or as a download needs that `href`, and doesn't happen.
       !opensElsewhere(link, modifiers) &&
-      !link.isExternal &&
       !link.nativeRoute &&
       !link.isCurrentDocument &&
       link.cleanTo !== undefined

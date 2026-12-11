@@ -168,24 +168,43 @@ describe('SearchComboBox navigation items', () => {
   });
 
   describe('when Enter commits before the row mounts', () => {
-    function renderUnmountedRows() {
-      const navigate = vi.fn();
-      const onSelect = vi.fn();
+    const navigate = vi.fn();
+    const onSelect = vi.fn();
+    const originalUrl = location.href;
+
+    function renderUnmountedRows(withAdapter = true) {
+      const items = (
+        <SearchComboBox label="Search" onSelect={onSelect}>
+          <SearchComboBox.Item
+            key="sales"
+            to={{ pathname: '/workbooks/sales', search: '?tab=data' }}
+          >
+            Sales workbook
+          </SearchComboBox.Item>
+          <SearchComboBox.Item key="section" to={{ hash: 'sales' }}>
+            Sales section
+          </SearchComboBox.Item>
+          <SearchComboBox.Item key="docs" to="!/docs/sales">
+            Sales docs
+          </SearchComboBox.Item>
+          <SearchComboBox.Item
+            key="site"
+            href="https://example.com/sales"
+            referrerPolicy="no-referrer"
+          >
+            Sales site
+          </SearchComboBox.Item>
+        </SearchComboBox>
+      );
 
       render(
-        <Root navigation={{ useHref: String, useNavigate: () => navigate }}>
-          <SearchComboBox label="Search" onSelect={onSelect}>
-            <SearchComboBox.Item
-              key="sales"
-              to={{ pathname: '/workbooks/sales', search: '?tab=data' }}
-            >
-              Sales workbook
-            </SearchComboBox.Item>
-            <SearchComboBox.Item key="docs" to="!/docs/sales">
-              Sales docs
-            </SearchComboBox.Item>
-          </SearchComboBox>
-        </Root>,
+        withAdapter ? (
+          <Root navigation={{ useHref: String, useNavigate: () => navigate }}>
+            {items}
+          </Root>
+        ) : (
+          <Root>{items}</Root>
+        ),
       );
 
       // The commit finds no row anchor, as in the render that shows the list.
@@ -193,29 +212,40 @@ describe('SearchComboBox navigation items', () => {
       vi.spyOn(document, 'getElementById').mockImplementation((id) =>
         id.includes('-option-') ? null : getElementById(id),
       );
-      // A native open clicks an anchor outside the page, which jsdom ignores.
-      const dispatch = vi.spyOn(HTMLAnchorElement.prototype, 'dispatchEvent');
+      // A native open clicks an anchor outside the page: record it rather
+      // than let jsdom, which can't load another document, follow it.
+      const { dispatchEvent } = HTMLAnchorElement.prototype;
+      const dispatch = vi
+        .spyOn(HTMLAnchorElement.prototype, 'dispatchEvent')
+        .mockImplementation(function (this: HTMLAnchorElement, event) {
+          return this.isConnected ? dispatchEvent.call(this, event) : true;
+        });
       const nativeOpens = () =>
         dispatch.mock.contexts.filter(
           (anchor) => !(anchor as HTMLAnchorElement).isConnected,
-        );
+        ) as HTMLAnchorElement[];
 
-      return {
-        navigate,
-        onSelect,
-        nativeOpens,
-        input: screen.getByRole('combobox'),
-      };
+      return { nativeOpens, input: screen.getByRole('combobox') };
     }
 
-    afterEach(() => vi.restoreAllMocks());
+    async function commit(input: HTMLElement, query: string, keys: string) {
+      await userEvent.clear(input);
+      await userEvent.type(input, query);
+      await screen.findByRole('option', { name: query });
+      await userEvent.keyboard(keys);
+    }
 
-    it('routes an in-app destination, a Path object included, through the adapter', async () => {
-      const { navigate, onSelect, input } = renderUnmountedRows();
+    afterEach(() => {
+      vi.restoreAllMocks();
+      navigate.mockReset();
+      onSelect.mockReset();
+      history.replaceState(null, '', originalUrl);
+    });
 
-      await userEvent.type(input, 'Sales work');
-      await screen.findByRole('option', { name: 'Sales workbook' });
-      await userEvent.keyboard('{Enter}');
+    it('routes an in-app destination through the adapter', async () => {
+      const { input } = renderUnmountedRows();
+
+      await commit(input, 'Sales workbook', '{Enter}');
 
       expect(navigate).toHaveBeenCalledExactlyOnceWith(
         { pathname: '/workbooks/sales', search: '?tab=data' },
@@ -227,22 +257,42 @@ describe('SearchComboBox navigation items', () => {
       );
     });
 
-    it('opens nothing it needs the row for, and a modified Enter still keeps the text', async () => {
-      const { navigate, onSelect, nativeOpens, input } = renderUnmountedRows();
+    it('follows a Path object without a router as its row would', async () => {
+      const { nativeOpens, input } = renderUnmountedRows(false);
 
-      await userEvent.type(input, 'Sales work');
-      await screen.findByRole('option', { name: 'Sales workbook' });
-      await userEvent.keyboard('{Meta>}{Enter}{/Meta}');
+      await commit(input, 'Sales section', '{Enter}');
+
+      expect(location.hash).toBe('#sales');
+      expect(nativeOpens()).toEqual([]);
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+        'section',
+        'Sales section',
+      );
+    });
+
+    it('opens an address on another site with its own attributes', async () => {
+      const { nativeOpens, input } = renderUnmountedRows();
+
+      await commit(input, 'Sales site', '{Enter}');
+
+      expect(nativeOpens()).toHaveLength(1);
+      expect(nativeOpens()[0].href).toBe('https://example.com/sales');
+      expect(nativeOpens()[0]).toHaveAttribute('referrerpolicy', 'no-referrer');
+      expect(navigate).not.toHaveBeenCalled();
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith('site', 'Sales site');
+    });
+
+    it('opens no in-app route elsewhere, and a modified Enter keeps the text', async () => {
+      const { nativeOpens, input } = renderUnmountedRows();
+
+      await commit(input, 'Sales workbook', '{Meta>}{Enter}{/Meta}');
 
       expect(nativeOpens()).toEqual([]);
       expect(navigate).not.toHaveBeenCalled();
       expect(onSelect).not.toHaveBeenCalled();
-      expect(input).toHaveValue('Sales work');
+      expect(input).toHaveValue('Sales workbook');
 
-      await userEvent.clear(input);
-      await userEvent.type(input, 'Sales docs');
-      await screen.findByRole('option', { name: 'Sales docs' });
-      await userEvent.keyboard('{Enter}');
+      await commit(input, 'Sales docs', '{Enter}');
 
       // A new tab needs the row's `href`: the pick goes on without it.
       expect(nativeOpens()).toEqual([]);
