@@ -8,7 +8,7 @@ import {
   TextInput,
 } from '@cube-dev/ui-kit';
 
-import type { CubeMenuProps } from '@cube-dev/ui-kit';
+import type { CubeMenuProps, MenuActionDetails } from '@cube-dev/ui-kit';
 
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
@@ -21,7 +21,7 @@ function assertType<T extends true>(): T | void {}
 assertType<
   Equal<
     Parameters<NonNullable<CubeMenuProps<object>['onAction']>>,
-    [string | number]
+    [string | number, MenuActionDetails]
   >
 >();
 

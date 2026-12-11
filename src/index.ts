@@ -378,6 +378,7 @@ export type {
 } from './components/TagInput/TagInput';
 export { SearchComboBox } from './components/SearchComboBox/SearchComboBox';
 export type { CubeSearchComboBoxProps } from './components/SearchComboBox/SearchComboBox';
+export type { CubeSearchComboBoxItemProps } from './components/SearchComboBox/SearchComboBoxItem';
 export * from './components/ListBox/ListBox';
 
 export * from './components/FilterListBox/FilterListBox';

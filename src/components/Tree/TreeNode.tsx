@@ -29,6 +29,7 @@ import type { Key, Node } from '@react-types/shared';
 import type { Styles } from '@tenphi/tasty';
 import type { KeyboardEvent, MouseEvent, ReactNode, Ref } from 'react';
 import type { TreeState } from 'react-stately';
+import type { MenuActionDetails } from '../Menu/menu-action';
 import type {
   CubeTreeNodeData,
   TreeContextMenu,
@@ -207,19 +208,21 @@ function TreeNodeInner(props: TreeNodeProps) {
   // Controlled state for menu trigger (enables keyboard opening with Shift+F10)
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  const handleMenuAction = useEvent((action: Key) => {
-    // Strip the ".$" prefix that React adds via Children.toArray/map.
-    const actionStr = String(action);
-    const normalizedAction = actionStr.startsWith('.$')
-      ? actionStr.slice(2)
-      : actionStr;
-    data.onAction?.(normalizedAction);
-    treeOnAction?.(normalizedAction, node.key);
-    // Forward to the consumer-supplied `menuProps.onAction` so users
-    // who pass extra `Menu` props through `menuProps` still receive
-    // the action stream alongside the tree-level callback.
-    menuProps?.onAction?.(normalizedAction);
-  });
+  const handleMenuAction = useEvent(
+    (action: Key, details: MenuActionDetails) => {
+      // Strip the ".$" prefix that React adds via Children.toArray/map.
+      const actionStr = String(action);
+      const normalizedAction = actionStr.startsWith('.$')
+        ? actionStr.slice(2)
+        : actionStr;
+      data.onAction?.(normalizedAction);
+      treeOnAction?.(normalizedAction, node.key);
+      // Forward to the consumer-supplied `menuProps.onAction` so users
+      // who pass extra `Menu` props through `menuProps` still receive
+      // the action stream alongside the tree-level callback.
+      menuProps?.onAction?.(normalizedAction, details);
+    },
+  );
 
   // No placement: the hook's default opens a long press's menu clear of the
   // finger, and a right-click's at the pointer (`Tree.touch.browser.test.tsx`).

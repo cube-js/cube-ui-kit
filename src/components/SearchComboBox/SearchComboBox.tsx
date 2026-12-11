@@ -31,6 +31,7 @@ import { DirectionIcon } from '../../icons/DirectionIcon';
 import { LoadingIcon } from '../../icons/LoadingIcon';
 import { SearchIcon } from '../../icons/SearchIcon';
 import { useProviderProps } from '../../providers/Provider';
+import { useNavigation } from '../../providers/use-navigation';
 import { FieldBaseProps, TextFieldKeyboardProps } from '../../types/form';
 import { isItemDisabled } from '../../utils/disabled-behavior';
 import { asksForFieldChrome, withFieldChrome } from '../../utils/field-chrome';
@@ -52,7 +53,15 @@ import {
   SEARCH_TEXT_SERVICES,
 } from '../../utils/search-text-services';
 import { wrapWithField } from '../../utils/wrap-with-field';
-import { CollectionItem as Item } from '../CollectionItem/CollectionItem';
+import {
+  followItemLink,
+  hasLinkModifier,
+  ITEM_LINK,
+  ItemLinkData,
+  LinkModifiers,
+  opensElsewhere,
+} from '../Item/item-link';
+import { ListBoxLinksContext } from '../ListBox/ListBoxLinksContext';
 import { getListBoxOptionId } from '../ListBox/option-id';
 import { EmptyLabelStatus } from '../ListBoxPopover/EmptyLabelStatus';
 import {
@@ -76,11 +85,20 @@ import {
 } from '../TextInput/TextInputBase';
 import { getValidationIcon } from '../ValidationIndicator/ValidationIndicator';
 
+import { SearchComboBoxItem as Item } from './SearchComboBoxItem';
+
 import type { ComponentBasePropsWithoutChildren } from '../../utils/component-base-props';
 
 type FilterFn = (textValue: string, inputValue: string) => boolean;
 
 export type PopoverTriggerAction = 'focus' | 'input' | 'manual';
+
+const NO_LINK_MODIFIERS: LinkModifiers = {
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+  shiftKey: false,
+};
 
 const SearchComboBoxWrapperElement = tasty({
   qa: 'SearchComboBoxWrapper',
@@ -619,11 +637,76 @@ export const SearchComboBox = forwardRef(function SearchComboBox<
     }, 0);
   });
 
-  // Selection handler — fire onSelect and clear the input.
+  const navigation = useNavigation('.');
+
+  // Opens the destination of the suggestion keyed `key`, as a click with
+  // `modifiers` on its row would. False when it has none.
+  const followSuggestionLink = (key: Key, modifiers: LinkModifiers) => {
+    const link: ItemLinkData | undefined =
+      localCollectionState.collection.getItem(key)?.props?.[ITEM_LINK];
+
+    if (!link) return false;
+
+    const ownerDocument = inputRef.current?.ownerDocument ?? document;
+    let anchor = ownerDocument.getElementById(
+      getListBoxOptionId(`SearchComboBoxListBox-${searchComboBoxId}`, key),
+    );
+
+    // Not rendered: Enter came in the render that shows the list, before it
+    // mounted. An address on another site is its own `href`, so a stand-in
+    // anchor opens it as the row would.
+    if (!(anchor instanceof HTMLAnchorElement) && link.isExternal) {
+      anchor = ownerDocument.createElement('a');
+      anchor.setAttribute('href', String(link.cleanTo));
+      for (const [name, value] of [
+        ['target', link.target],
+        ['rel', link.rel],
+        ['ping', link.ping],
+        ['referrerpolicy', link.referrerPolicy],
+        ['hreflang', link.hrefLang],
+        [
+          'download',
+          typeof link.download === 'string'
+            ? link.download
+            : link.download
+              ? ''
+              : null,
+        ],
+      ] as const) {
+        if (value != null) anchor.setAttribute(name, value);
+      }
+    }
+
+    if (anchor instanceof HTMLAnchorElement) {
+      followItemLink(
+        anchor,
+        modifiers,
+        link,
+        navigation,
+        link.navigationOptions,
+      );
+    } else if (
+      // An in-app route needs the adapter to resolve it without the row's
+      // `href`, so only a plain commit of one goes through: an open in another
+      // tab or as a download needs that `href`, and doesn't happen.
+      !opensElsewhere(link, modifiers) &&
+      !link.nativeRoute &&
+      !link.isCurrentDocument &&
+      link.cleanTo !== undefined
+    ) {
+      navigation.navigate(link.cleanTo, link.navigationOptions);
+    }
+
+    return true;
+  };
+
+  // Selection handler — follow the suggestion's destination, fire onSelect
+  // and clear the input.
   const handleSelectionChange = useEvent((selection: Key | Key[] | null) => {
     const key = Array.isArray(selection) ? selection[0] : selection;
 
     if (key != null) {
+      followSuggestionLink(key, NO_LINK_MODIFIERS);
       const textValue = getItemLabel(key);
       onSelect?.(String(key), textValue);
     }
@@ -794,6 +877,11 @@ export const SearchComboBox = forwardRef(function SearchComboBox<
     }
 
     if (keyToSelect != null) {
+      // A modified Enter opens a destination as the browser's own gesture
+      // would (a new tab or window, a download): nothing is picked, and the
+      // text and the list stay.
+      if (hasLinkModifier(e) && followSuggestionLink(keyToSelect, e)) return;
+
       if (listState) {
         listState.selectionManager.select(keyToSelect, e);
       } else {
@@ -1066,39 +1154,41 @@ export const SearchComboBox = forwardRef(function SearchComboBox<
           />
         ) : null}
       </div>
-      <ListBoxPopover
-        isOpen={shouldShowPopover}
-        triggerRef={wrapperRef as RefObject<HTMLElement>}
-        popoverRef={popoverRef}
-        listBoxRef={listBoxRef}
-        direction={direction}
-        shouldFlip={shouldFlip}
-        overlayOffset={overlayOffset}
-        containerPadding={containerPadding}
-        comboBoxWidth={searchComboBoxWidth}
-        listBoxId={`SearchComboBoxListBox-${searchComboBoxId}`}
-        overlayStyles={overlayStyles}
-        listBoxStyles={listBoxStyles}
-        optionStyles={optionStyles}
-        sectionStyles={sectionStyles}
-        headingStyles={headingStyles}
-        listGap={listGap}
-        selectedKey={null}
-        isDisabled={isDisabled}
-        disabledKeys={disabledKeys}
-        items={items}
-        listStateRef={listStateRef}
-        label={label}
-        ariaLabel={(props as any)['aria-label']}
-        compositeFocusProps={compositeFocusProps}
-        filter={filterFn}
-        size={size}
-        emptyLabel={resolvedEmptyLabel}
-        onSelectionChange={handleSelectionChange}
-        onClose={() => setIsPopoverOpen(false)}
-      >
-        {children}
-      </ListBoxPopover>
+      <ListBoxLinksContext.Provider value={true}>
+        <ListBoxPopover
+          isOpen={shouldShowPopover}
+          triggerRef={wrapperRef as RefObject<HTMLElement>}
+          popoverRef={popoverRef}
+          listBoxRef={listBoxRef}
+          direction={direction}
+          shouldFlip={shouldFlip}
+          overlayOffset={overlayOffset}
+          containerPadding={containerPadding}
+          comboBoxWidth={searchComboBoxWidth}
+          listBoxId={`SearchComboBoxListBox-${searchComboBoxId}`}
+          overlayStyles={overlayStyles}
+          listBoxStyles={listBoxStyles}
+          optionStyles={optionStyles}
+          sectionStyles={sectionStyles}
+          headingStyles={headingStyles}
+          listGap={listGap}
+          selectedKey={null}
+          isDisabled={isDisabled}
+          disabledKeys={disabledKeys}
+          items={items}
+          listStateRef={listStateRef}
+          label={label}
+          ariaLabel={(props as any)['aria-label']}
+          compositeFocusProps={compositeFocusProps}
+          filter={filterFn}
+          size={size}
+          emptyLabel={resolvedEmptyLabel}
+          onSelectionChange={handleSelectionChange}
+          onClose={() => setIsPopoverOpen(false)}
+        >
+          {children}
+        </ListBoxPopover>
+      </ListBoxLinksContext.Provider>
     </SearchComboBoxWrapperElement>
   );
 

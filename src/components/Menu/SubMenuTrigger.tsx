@@ -28,6 +28,8 @@ import { Popover } from '../Modal/Popover';
 import { MenuContext, MenuContextValue, useMenuContext } from './MenuContext';
 import { SubmenuTriggerContext } from './SubmenuTriggerContext';
 
+import type { MenuActionDetails } from './menu-action';
+
 // Default placement & offset for sub-menus (matches Spectrum / Aria): at the
 // inline end of the item, which is its left in right-to-left text.
 const DEFAULT_PLACEMENT: Placement = 'right top';
@@ -77,7 +79,7 @@ export interface CubeSubMenuTriggerProps extends AriaMenuTriggerProps {
    * Callback fired when an action is selected from the sub-menu.
    * Bubbles the `onAction` event from the sub-menu to parent components.
    */
-  onAction?: (key: Key) => void;
+  onAction?: (key: Key, details: MenuActionDetails) => void;
 
   /**
    * Controls focus behavior when the sub-menu opens.
@@ -580,10 +582,10 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
                 {React.cloneElement(menu, {
                   ...(menu.props as any),
                   autoFocus: submenuAutoFocus,
-                  onAction: (key: Key) => {
+                  onAction: (key: Key, details: MenuActionDetails) => {
                     // Call original menu onAction first
-                    (menu.props as any).onAction?.(key);
-                    onAction?.(key);
+                    (menu.props as any).onAction?.(key, details);
+                    onAction?.(key, details);
                     // Don't close here - MenuItem will handle it via context.onClose
                   },
                   onKeyDown: (e: React.KeyboardEvent) => {

@@ -53,7 +53,7 @@ Use `Menu` when users expect a composite popup with arrow-key navigation and Tab
 - **`itemStyles`** `Styles` — Custom styles for menu items
 - **`sectionStyles`** `Styles` — Custom styles for section containers
 - **`sectionHeadingStyles`** `Styles` — Custom styles for section headings
-- **`onAction`** `(key: Key) => void` — Handler called when an item is activated
+- **`onAction`** `(key: Key, details: MenuActionDetails) => void` — Handler called when an item is activated. `details.opensElsewhere` is `true` when the browser opened a link item in another tab or window, or downloaded it, because a modifier key asked for it or the item's `target`, `!` prefix on `to` or `download` did (see [Navigation Items](#navigation-items))
 - **`onSelectionChange`** `(keys: Selection) => void` — Handler called when selection changes
 - **`onClose`** `() => void` — Handler called when menu should close
 - **`id`** `string` — Unique identifier for the menu
@@ -143,7 +143,7 @@ The `mods` property accepts the following modifiers you can override:
 
 ### Event Properties
 
-- **`onAction`** `(key: Key) => void` — Handler for item activation
+- **`onAction`** `(key: Key, details: MenuActionDetails) => void` — Handler for item activation (see `onAction` above)
 - **`onClose`** `() => void` — Handler for menu close requests
 
 ### Content Properties
@@ -221,6 +221,18 @@ An item's `onAction()` and the Menu's `onAction(key)` compose: when both are sup
 ```
 
 Use the item callback for a command that belongs to that item, or handle commands centrally using the Menu callback and item keys. Supplying both is useful for additional observation, such as recording an activation; avoid executing the same command in both callbacks.
+
+A Cmd/Ctrl-, Shift- or Alt-click on a link, or a modified Enter or Space, leaves the browser to open it in a new tab or window, or to download it, and still runs both callbacks. Ctrl on a Mac is no such key, so Ctrl+Enter follows the link in place. So does a plain activation of a link whose `target`, `!` prefix on `to` or `download` sends it elsewhere. The Menu's callback gets `{ opensElsewhere: true }` as its second argument in both cases, and `{ opensElsewhere: false }` for every other activation, a command's included. The user stays on the page, so a surface that closes after an action can stay open for the next one:
+
+```tsx
+<Menu
+  onAction={(key, { opensElsewhere }) => {
+    if (!opensElsewhere) closePanel();
+  }}
+>
+  <Menu.Item key="browse" to="/workbooks">Browse all</Menu.Item>
+</Menu>
+```
 
 The native link target covers the complete row, including padding, gaps and whitespace. The icon, label and description pass pointer presses through to it, so it receives every click, modified click, middle click and right-click on the row, however long the text. Right-click anywhere on that target offers the browser's link commands. Independent controls in the prefix, suffix or actions slots retain their own targets. The primary native anchor owns menu-item semantics and keyboard focus, while Item's original list element owns layout and styling. Command content has no link destination.
 
@@ -326,7 +338,7 @@ In tests, click a navigation row, or a command row with inline actions, through 
 
 - **`children`** `[ReactNode, ReactElement]` — Must be exactly two elements: trigger (Menu.Item) and submenu (Menu)
 - **`isDisabled`** `boolean` (default: `false`) — Whether the submenu trigger is disabled
-- **`onAction`** `(key: Key) => void` — Callback that bubbles onAction events from the submenu
+- **`onAction`** `(key: Key, details: MenuActionDetails) => void` — Callback that bubbles onAction events from the submenu, with the submenu's `details`
 - **`autoFocus`** `boolean \| 'first' \| 'last'` (default: `'first'`) — Whether and how the submenu receives focus when a key or a click opens it. A hover opens it without moving focus
 
 ### Menu.SubMenuTrigger Positioning Properties

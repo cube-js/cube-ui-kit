@@ -274,6 +274,7 @@ type       CubeResultProps
 type       CubeResultSize
 type       CubeResultStatus
 type       CubeRootProps
+type       CubeSearchComboBoxItemProps
 type       CubeSearchComboBoxProps
 type       CubeSearchInputAttributes
 type       CubeSearchInputProps
@@ -509,6 +510,7 @@ value      LockFilledIcon
 value      LockIcon
 value      MAX_BASE_SATURATION
 value      Menu
+type       MenuActionDetails
 value      MenuContext
 type       MenuContextValue
 value      MenuItem
