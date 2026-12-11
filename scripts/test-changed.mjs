@@ -47,9 +47,12 @@ export function vitestArgs(files) {
 
   // The planner knows which tooling and configuration can affect the suite.
   // It also catches missing inputs whose old imports can no longer be traced.
+  // Outside `src/`, only the CI scripts reach their specs by import alone.
   if (
     inputs.some(
-      (file) => !file.startsWith('src/') || !existsSync(resolve(root, file)),
+      (file) =>
+        !(file.startsWith('src/') || kindOf(file).kind === 'ci-script') ||
+        !existsSync(resolve(root, file)),
     )
   ) {
     return ['run'];
