@@ -263,6 +263,89 @@ describe('Dialog width limits', () => {
 });
 
 /**
+ * An app with a fixed sidebar sets `$overlay-inset-left`, and page-covering
+ * dialogs center in the area to its right instead of in the whole viewport.
+ */
+describe('Dialog with `$overlay-inset-left`', () => {
+  const INSET = 100;
+  const VIEWPORT = 1280;
+
+  beforeEach(async () => {
+    await page.viewport(VIEWPORT, 900);
+    document.documentElement.style.setProperty(
+      '--overlay-inset-left',
+      `${INSET}px`,
+    );
+  });
+
+  afterEach(async () => {
+    document.documentElement.style.removeProperty('--overlay-inset-left');
+    await page.viewport(414, 896);
+  });
+
+  function renderInset(
+    type: 'modal' | 'tray' | 'fullscreen' | 'fullscreenTakeover',
+    dialogProps: Partial<Parameters<typeof Dialog>[0]> = {},
+  ) {
+    renderWithRoot(
+      <DialogContainer isOpen type={type} onDismiss={() => {}}>
+        <Dialog aria-label="Inset dialog" {...dialogProps}>
+          <Content>Body</Content>
+        </Dialog>
+      </DialogContainer>,
+    );
+  }
+
+  /** Dialogs slide or scale in, so assert on where they come to rest. */
+  async function expectBox(check: (box: DOMRect) => void) {
+    const dialog = await screen.findByTestId('Dialog');
+
+    await waitFor(() => check(dialog.getBoundingClientRect()));
+  }
+
+  const contentCenter = INSET + (VIEWPORT - INSET) / 2;
+
+  it.each(['modal', 'tray'] as const)(
+    'centers a %s in the area right of the inset',
+    async (type) => {
+      renderInset(type);
+
+      await expectBox((box) => {
+        expect(box.width).toBeGreaterThan(0);
+        expect(box.left + box.width / 2).toBeCloseTo(contentCenter, 0);
+      });
+    },
+  );
+
+  it('keeps a fullscreen dialog inside the area right of the inset', async () => {
+    renderInset('fullscreen');
+
+    await expectBox((box) => {
+      expect(box.left).toBe(INSET + 32);
+      expect(box.right).toBe(VIEWPORT - 32);
+    });
+  });
+
+  it('caps a wide dialog to the area right of the inset', async () => {
+    renderInset('modal', { width: `${VIEWPORT}px` });
+
+    await expectBox((box) => {
+      expect(box.width).toBe(VIEWPORT - INSET - 64);
+      expect(box.left).toBe(INSET + 32);
+    });
+  });
+
+  it('lets a takeover span the whole viewport', async () => {
+    renderInset('fullscreenTakeover');
+
+    await expectBox((box) => {
+      expect(box.left).toBe(0);
+      expect(box.width).toBe(VIEWPORT);
+    });
+  });
+});
+
+/**
  * `Dialog`'s gutters are declared as custom properties on the dialog root, and
  * consumers are documented to read them so one child can span the full dialog
  * width while its siblings keep the gutter (see Dialog.docs.mdx, "Padding
