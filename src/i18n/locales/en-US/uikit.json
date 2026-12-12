@@ -189,9 +189,13 @@
     "hideBanner": "Hide banner"
   },
   "tabs": {
+    "allTabs": "All tabs",
     "close": "Close",
     "editTabTitle": "Edit tab title",
-    "selectTab": "Select tab"
+    "scrollDown": "Scroll tabs down",
+    "scrollLeft": "Scroll tabs left",
+    "scrollRight": "Scroll tabs right",
+    "scrollUp": "Scroll tabs up"
   },
   "contextMenu": {
     "openContextMenu": "Open context menu",

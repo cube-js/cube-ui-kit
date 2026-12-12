@@ -25,6 +25,7 @@ import {
 import { useEvent } from '../../hooks/use-event';
 import { useMergeStyles } from '../../hooks/use-merge-styles';
 import { useWarn } from '../../hooks/use-warn';
+import { useI18n } from '../../i18n/use-i18n';
 import { DirectionIcon } from '../../icons/DirectionIcon';
 import { mergeProps } from '../../utils/merge-props';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
@@ -42,6 +43,7 @@ import { TabsAction } from './TabsAction';
 import { TabsContextValue, TabsProvider } from './TabsContext';
 import { useTabEditing } from './use-tab-editing';
 import { useTabIndicator } from './use-tab-indicator';
+import { useWheelScrollStrip } from './use-wheel-scroll-strip';
 
 import type { Key } from '@react-types/shared';
 import type {
@@ -159,6 +161,7 @@ TabList.displayName = 'CubeTabList';
 // =============================================================================
 
 function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
+  const { t } = useI18n();
   const {
     label = 'Tabs',
     defaultActiveKey,
@@ -247,6 +250,8 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
     setListElement(element);
   }, []);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  useWheelScrollStrip(scrollRef, orientation === 'horizontal');
 
   // Track visited tabs for keepMounted functionality
   const visitedKeysRef = useRef<Set<string>>(new Set());
@@ -718,15 +723,25 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
   // =========================================================================
   // Action Elements (TabPicker and Scroll Arrows)
   // =========================================================================
+  const scrollStartLabel =
+    orientation === 'vertical'
+      ? t('tabs.scrollUp', 'Scroll tabs up')
+      : t('tabs.scrollLeft', 'Scroll tabs left');
+  const scrollEndLabel =
+    orientation === 'vertical'
+      ? t('tabs.scrollDown', 'Scroll tabs down')
+      : t('tabs.scrollRight', 'Scroll tabs right');
+
   const scrollArrowsElement = shouldShowScrollArrows ? (
     <>
       <TabsAction
         icon={
           <DirectionIcon to={orientation === 'vertical' ? 'top' : 'left'} />
         }
-        aria-label={
-          orientation === 'vertical' ? 'Scroll tabs up' : 'Scroll tabs left'
-        }
+        aria-label={scrollStartLabel}
+        // Off while disabled, so the arrow keeps native `disabled` and
+        // stays out of the Tab order.
+        tooltip={{ title: scrollStartLabel, isDisabled: isAtStart }}
         isDisabled={isAtStart}
         onPress={handleScrollStart}
       />
@@ -734,9 +749,10 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
         icon={
           <DirectionIcon to={orientation === 'vertical' ? 'bottom' : 'right'} />
         }
-        aria-label={
-          orientation === 'vertical' ? 'Scroll tabs down' : 'Scroll tabs right'
-        }
+        aria-label={scrollEndLabel}
+        // Off while disabled, so the arrow keeps native `disabled` and
+        // stays out of the Tab order.
+        tooltip={{ title: scrollEndLabel, isDisabled: isAtEnd }}
         isDisabled={isAtEnd}
         onPress={handleScrollEnd}
       />

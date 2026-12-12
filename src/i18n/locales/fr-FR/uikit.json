@@ -189,9 +189,13 @@
     "hideBanner": "Masquer la bannière"
   },
   "tabs": {
+    "allTabs": "Tous les onglets",
     "close": "Fermer",
     "editTabTitle": "Modifier le titre de l’onglet",
-    "selectTab": "Sélectionner l’onglet"
+    "scrollDown": "Faire défiler les onglets vers le bas",
+    "scrollLeft": "Faire défiler les onglets vers la gauche",
+    "scrollRight": "Faire défiler les onglets vers la droite",
+    "scrollUp": "Faire défiler les onglets vers le haut"
   },
   "contextMenu": {
     "openContextMenu": "Ouvrir le menu contextuel",

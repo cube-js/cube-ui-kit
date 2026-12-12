@@ -189,9 +189,13 @@
     "hideBanner": "Nascondi banner"
   },
   "tabs": {
+    "allTabs": "Tutte le schede",
     "close": "Chiudi",
     "editTabTitle": "Modifica il titolo della scheda",
-    "selectTab": "Seleziona scheda"
+    "scrollDown": "Scorri le schede in basso",
+    "scrollLeft": "Scorri le schede a sinistra",
+    "scrollRight": "Scorri le schede a destra",
+    "scrollUp": "Scorri le schede in alto"
   },
   "contextMenu": {
     "openContextMenu": "Apri il menu contestuale",

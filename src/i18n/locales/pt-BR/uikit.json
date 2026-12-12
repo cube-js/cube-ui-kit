@@ -189,9 +189,13 @@
     "hideBanner": "Ocultar banner"
   },
   "tabs": {
+    "allTabs": "Todas as abas",
     "close": "Fechar",
     "editTabTitle": "Editar o título da aba",
-    "selectTab": "Selecionar aba"
+    "scrollDown": "Rolar abas para baixo",
+    "scrollLeft": "Rolar abas para a esquerda",
+    "scrollRight": "Rolar abas para a direita",
+    "scrollUp": "Rolar abas para cima"
   },
   "contextMenu": {
     "openContextMenu": "Abrir o menu de contexto",
