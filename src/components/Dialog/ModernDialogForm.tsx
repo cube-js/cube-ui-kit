@@ -19,7 +19,7 @@ import { Dialog } from './Dialog';
 import { useDialogContext } from './DialogContext';
 
 import type { FormController } from '../Form/modern/controller';
-import type { ModernDialogFormProps } from './DialogForm';
+import type { CubeDialogFormProps } from './DialogForm';
 
 interface DialogSession<T extends object> {
   form: FormController<T>;
@@ -50,7 +50,7 @@ function settleSession<T extends object>(session?: DialogSession<T>) {
 
 /** Modern dialogs own the editing session, including retained/hidden roots. */
 export function ModernDialogForm<T extends object>(
-  props: ModernDialogFormProps<T>,
+  props: CubeDialogFormProps<T>,
 ) {
   const {
     form,

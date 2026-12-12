@@ -10,7 +10,11 @@ import { filterComponentBaseProps } from '../../utils/component-base-props';
 import { extractStyles } from '../../utils/styles';
 import { useDialogContext } from '../Dialog/DialogContext';
 
-import { FormContext, FormPresentationContext } from './FormContext';
+import {
+  EMPTY_FORM_SCOPE,
+  FormPresentationContext,
+  FormScopeContext,
+} from './FormContext';
 import { FormElement, formPropNames } from './FormElement';
 import { getControllerInternals } from './modern/controller';
 import { ModernControllerContext } from './modern/ModernControllerContext';
@@ -19,33 +23,10 @@ import { resetUnboundControls } from './reset-unbound-controls';
 import type { FormEvent, ReactElement, ReactNode, Ref } from 'react';
 import type { CubeFormProps } from './Form';
 import type { FormPresentationContextValue } from './FormContext';
-import type { FormController } from './modern/controller';
-import type { CallbackBinding, FormCallbacks } from './modern/types';
-
-/** Modern root owns callback bindings; subscriptions stay in descendants. */
-export interface ModernFormProps<
-  T extends object = Record<string, unknown>,
-> extends Omit<
-  CubeFormProps<T>,
-  'form' | 'defaultValues' | 'onSubmit' | 'onSubmitFailed' | 'onValuesChange'
-> {
-  form: FormController<T>;
-  defaultValues?: never;
-  /** Runs before a controller reset; preventDefault cancels the reset, including nested controls. */
-  onReset?: (event: FormEvent<HTMLFormElement>) => void;
-  /** Reserved for controller reset interception. Use onReset to cancel. */
-  onResetCapture?: never;
-  onSubmit?: FormCallbacks<T, ReactNode>['onSubmit'];
-  onSubmitFailed?: FormCallbacks<T, ReactNode>['onSubmitFailed'];
-  onValuesChange?: FormCallbacks<T, ReactNode>['onValuesChange'];
-  /** Payload selection for native submission, including Enter and external buttons. */
-  submitValues?: 'active' | 'all';
-}
-
-const EMPTY_LEGACY_CONTEXT = {};
+import type { CallbackBinding } from './modern/types';
 
 /** Wrapper hooks, intentionally absent from the public Form props. */
-interface InternalModernFormProps<T extends object> extends ModernFormProps<T> {
+interface InternalModernFormProps<T extends object> extends CubeFormProps<T> {
   onSubmitted?: () => void;
   /**
    * What the form reports to its dialog instead of its own unsaved edits:
@@ -99,7 +80,7 @@ function ModernFormRoot<T extends object>(
   );
   if (defaultValues !== undefined) {
     throw new Error(
-      'A modern <Form> does not accept defaultValues. Seed Form.useController() or use an explicit defaults command.',
+      '<Form> does not accept defaultValues. Seed Form.useController() or use an explicit defaults command.',
     );
   }
   const binding = useRef<CallbackBinding<T, ReactNode> | undefined>(undefined);
@@ -198,7 +179,7 @@ function ModernFormRoot<T extends object>(
       onSubmit={otherProps.action == null ? handleSubmit : undefined}
       onResetCapture={handleReset}
     >
-      <FormContext.Provider value={EMPTY_LEGACY_CONTEXT}>
+      <FormScopeContext.Provider value={EMPTY_FORM_SCOPE}>
         <ModernControllerContext.Provider value={form}>
           <FormPresentationContext.Provider value={presentation}>
             <Provider
@@ -212,7 +193,7 @@ function ModernFormRoot<T extends object>(
             </Provider>
           </FormPresentationContext.Provider>
         </ModernControllerContext.Provider>
-      </FormContext.Provider>
+      </FormScopeContext.Provider>
     </FormElement>
   );
 }

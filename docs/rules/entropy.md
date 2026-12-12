@@ -28,7 +28,7 @@ These signals guide investigation; none is an automatic violation.
 | Extra work | A wrapper that exposes no useful boundary, or a new API that makes every consumer implement the same workaround. | Extra navigation, repeated input or remembering information between steps to complete one user goal. |
 | Unnecessary flexibility | Options and extension points without an actual supported use case. | Rare choices competing with the common path without helping the intended user. |
 
-For library changes, inspect supported overrides and representative callers as well as internals. An additional prop can simplify consumer code; an internal abstraction can increase it. Keep distinct contracts separate, and do not break the frozen legacy Form contract to make implementation smaller.
+For library changes, inspect supported overrides and representative callers as well as internals. An additional prop can simplify consumer code; an internal abstraction can increase it. Keep distinct contracts separate.
 
 For UX, name the user goal and relevant audience. Compare the concepts, decisions, steps and information the user must remember before and after the change. Use familiar control semantics and expose complexity when it becomes useful. Hiding a frequently needed action or removing a helpful label can increase burden even when the screen looks simpler. Verify interaction, focus, keyboard behavior and layout through the shared review procedure where relevant; screenshots alone cannot prove task difficulty.
 

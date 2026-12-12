@@ -1,4 +1,4 @@
-import { Checkbox, Field } from '../../index';
+import { Checkbox } from '../../index';
 import { act, render, renderWithForm, screen, userEvent } from '../../test';
 
 vi.mock('../../hooks/use-warn');
@@ -97,18 +97,17 @@ describe('<CheckboxGroup />', () => {
     expect(checkbox[0]).toBeChecked();
     expect(checkbox[1]).toBeChecked();
 
-    expect(formInstance.getFieldValue('test')).toEqual(['one', 'two']);
+    expect(formInstance.getValue('test')).toEqual(['one', 'two']);
   });
 
-  it('should interop with <Form />', async () => {
+  it('should take its value from the form defaults', async () => {
     const { getAllByRole, formInstance } = renderWithForm(
-      <Field name="test" defaultValue={['two']}>
-        <Checkbox.Group label="test">
-          <Checkbox value="one">Buy milk</Checkbox>
-          <Checkbox value="two">Buy coffee</Checkbox>
-          <Checkbox value="three">Buy bread</Checkbox>
-        </Checkbox.Group>
-      </Field>,
+      <Checkbox.Group label="test" name="test">
+        <Checkbox value="one">Buy milk</Checkbox>
+        <Checkbox value="two">Buy coffee</Checkbox>
+        <Checkbox value="three">Buy bread</Checkbox>
+      </Checkbox.Group>,
+      { formProps: { defaultValues: { test: ['two'] } } },
     );
 
     const checkbox = getAllByRole('checkbox');
@@ -116,7 +115,7 @@ describe('<CheckboxGroup />', () => {
 
     expect(checkbox[0]).toBeChecked();
     expect(checkbox[1]).toBeChecked();
-    expect(formInstance.getFieldValue('test')).toEqual(['two', 'one']);
+    expect(formInstance.getValue('test')).toEqual(['two', 'one']);
   });
 
   it('enables its options with isDisabled={false} in a disabled form', async () => {

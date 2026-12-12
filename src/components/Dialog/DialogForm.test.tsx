@@ -5,20 +5,25 @@ import { TextInput } from '../TextInput/TextInput';
 import { DialogContext } from './DialogContext';
 import { DialogForm } from './DialogForm';
 
-function LegacyFixture({
+/**
+ * A `DialogForm` with only a dialog context around it: no container, so no
+ * exit animation to wait for.
+ */
+function Fixture({
   preserve = false,
   onSubmit = vi.fn(),
   onClose = vi.fn(),
   onDismiss = vi.fn(),
 }) {
-  const [form] = Form.useForm<{ name: string }>();
+  const form = Form.useController<{ name: string }>({
+    defaultValues: { name: 'Initial' },
+  });
   return (
     <DialogContext.Provider value={{ onClose }}>
       <DialogForm
         form={form}
-        title="Legacy"
+        title="Profile"
         preserve={preserve}
-        defaultValues={{ name: 'Initial' }}
         onSubmit={onSubmit}
         onDismiss={onDismiss}
       >
@@ -28,18 +33,14 @@ function LegacyFixture({
   );
 }
 
-describe('DialogForm legacy compatibility', () => {
+describe('DialogForm', () => {
   it.each([false, true])(
-    'retains the legacy cancel/reset contract with preserve=%s',
+    'closes, dismisses and resets on cancel with preserve=%s',
     async (preserve) => {
       const close = vi.fn();
       const dismiss = vi.fn();
       renderWithRoot(
-        <LegacyFixture
-          preserve={preserve}
-          onClose={close}
-          onDismiss={dismiss}
-        />,
+        <Fixture preserve={preserve} onClose={close} onDismiss={dismiss} />,
       );
       const input = screen.getByRole('textbox', { name: 'Name' });
       await userEvent.clear(input);
@@ -47,17 +48,20 @@ describe('DialogForm legacy compatibility', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       expect(close).toHaveBeenCalledTimes(1);
       expect(dismiss).toHaveBeenCalledTimes(1);
-      expect(input).toHaveValue('Edited');
-      if (!preserve) await waitFor(() => expect(input).toHaveValue('Initial'));
+      // With no exit animation to wait for, the reset is immediate.
+      await waitFor(() =>
+        expect(input).toHaveValue(preserve ? 'Edited' : 'Initial'),
+      );
     },
   );
 
-  it('keeps legacy callback payloads and closes after a successful save', async () => {
+  it('submits the defaults and closes after a successful save', async () => {
     const save = vi.fn();
     const close = vi.fn();
-    renderWithRoot(<LegacyFixture onSubmit={save} onClose={close} />);
+    renderWithRoot(<Fixture onSubmit={save} onClose={close} />);
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
     await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
-    expect(save).toHaveBeenCalledExactlyOnceWith({ name: 'Initial' });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][0]).toEqual({ name: 'Initial' });
   });
 });

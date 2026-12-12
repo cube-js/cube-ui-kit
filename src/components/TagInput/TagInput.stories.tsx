@@ -767,14 +767,12 @@ export const WithoutDelimiters: StoryFn<CubeTagInputProps> = (args) => (
 WithoutDelimiters.parameters = NO_SNAPSHOT;
 
 export const InForm: StoryFn<CubeTagInputProps> = (args) => {
-  const [form] = Form.useForm();
+  const form = Form.useController({
+    defaultValues: { recipients: ['ana@acme.com'] },
+  });
 
   return (
-    <Form
-      form={form}
-      defaultValues={{ recipients: ['ana@acme.com'] }}
-      onSubmit={(values) => console.log('submit', values)}
-    >
+    <Form form={form} onSubmit={(values) => console.log('submit', values)}>
       <TagInput
         {...args}
         name="recipients"

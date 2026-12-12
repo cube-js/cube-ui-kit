@@ -101,9 +101,7 @@ export function FormSubscribe<
   const fromContext = useContext(ModernControllerContext);
   const controller = Object.hasOwn(props, 'form') ? props.form : fromContext;
   if (!controller) {
-    throw new Error(
-      '<Form.Subscribe> requires a modern form prop or a modern <Form> root.',
-    );
+    throw new Error('<Form.Subscribe> requires a form prop or a <Form> root.');
   }
   const selected = useFormSelector(controller, props.selector, {
     isEqual: props.isEqual,

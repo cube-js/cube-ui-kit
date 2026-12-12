@@ -25,8 +25,6 @@ export function Consumer() {
   );
   // @ts-expect-error modern defaults must be seeded on the controller
   const defaults = <Form form={form} defaultValues={{ amount: 2 }} />;
-  // @ts-expect-error legacy creator cannot adopt modern controllers
-  Form.useForm(form);
   return (
     <>
       {modern}

@@ -453,7 +453,7 @@ describe('<CommandTextArea />', () => {
     );
     const input = getByRole('combobox');
     await userEvent.type(input, 'Hello');
-    expect(formInstance.getFieldValue('message')).toEqual('Hello');
+    expect(formInstance.getValue('message')).toEqual('Hello');
   });
 
   it('mounts a caret anchor inside the input wrapper for popover positioning', async () => {

@@ -21,13 +21,12 @@ import { createFormController } from './controller';
 
 import type { ReactNode } from 'react';
 import type { FieldBaseProps } from '../../../types/form';
-import type { CubeFormInstance } from '../use-form';
 
-type Binding = 'legacy' | 'tuple name' | 'descriptor';
+type Binding = 'tuple name' | 'descriptor';
 type BoundProps = Pick<FieldBaseProps<any>, 'name' | 'field'>;
 
-// Exercise the same UI workflow through each public binding, including the
-// legacy dot-path payload contract. Keep actual input adapters in the loop.
+// Exercise the same UI workflow through each public binding. Keep actual
+// input adapters in the loop.
 function renderWorkflow(
   binding: Binding,
   profile: Record<string, unknown>,
@@ -36,13 +35,10 @@ function renderWorkflow(
   const onSubmit = vi.fn();
   const onValuesChange = vi.fn();
   const modern = createFormController({ defaultValues: { profile } });
-  let legacy!: CubeFormInstance<Record<string, unknown>>;
   const bind = (key: string): BoundProps =>
-    binding === 'legacy'
-      ? { name: `profile.${key}` }
-      : binding === 'tuple name'
-        ? { name: ['profile', key] }
-        : { field: modern.field(['profile', key]) };
+    binding === 'tuple name'
+      ? { name: ['profile', key] }
+      : { field: modern.field(['profile', key]) };
   const content = (
     <>
       {children(bind)}
@@ -50,43 +46,23 @@ function renderWorkflow(
       <Form.Reset>Reset</Form.Reset>
     </>
   );
-  function Legacy() {
-    [legacy] = Form.useForm();
-    return (
-      <Form
-        form={legacy}
-        defaultValues={{ profile }}
-        onSubmit={onSubmit}
-        onValuesChange={onValuesChange}
-      >
-        {content}
-      </Form>
-    );
-  }
   const view = renderWithRoot(
-    binding === 'legacy' ? (
-      <Legacy />
-    ) : (
-      <Form form={modern} onSubmit={onSubmit} onValuesChange={onValuesChange}>
-        {content}
-      </Form>
-    ),
+    <Form form={modern} onSubmit={onSubmit} onValuesChange={onValuesChange}>
+      {content}
+    </Form>,
   );
   return {
     ...view,
     modern,
     onSubmit,
     onValuesChange,
-    values: () =>
-      binding === 'legacy' ? legacy.getFormData() : modern.getActiveValues(),
+    values: () => modern.getActiveValues(),
     set: (key: string, value: unknown) =>
-      binding === 'legacy'
-        ? legacy.setFieldValue(`profile.${key}`, value)
-        : modern.setValue(['profile', key], value),
+      modern.setValue(['profile', key], value),
   };
 }
 
-describe.each<Binding>(['legacy', 'tuple name', 'descriptor'])(
+describe.each<Binding>(['tuple name', 'descriptor'])(
   '%s input workflows',
   (binding) => {
     it('submits numeric and boolean edits once and restores their displayed defaults', async () => {
@@ -295,8 +271,8 @@ describe.each<Binding>(['legacy', 'tuple name', 'descriptor'])(
   },
 );
 
-// A cleared NumberInput reports `NaN`. A modern form stores `null`, its empty
-// value, so only `required` judges the field. The legacy form keeps `NaN`.
+// A cleared NumberInput reports `NaN`. The form stores `null`, its empty
+// value, so only `required` judges the field.
 describe.each<Binding>(['tuple name', 'descriptor'])(
   '%s cleared number',
   (binding) => {
@@ -405,12 +381,3 @@ describe.each<Binding>(['tuple name', 'descriptor'])(
     });
   },
 );
-
-it('keeps NaN for a cleared number in the legacy form', async () => {
-  const view = renderWorkflow('legacy', { count: 3 }, (bind) => (
-    <NumberInput {...bind('count')} label="Count" />
-  ));
-  await userEvent.clear(view.getByRole('textbox', { name: 'Count' }));
-  await userEvent.tab();
-  expect(view.values()).toEqual({ profile: { count: NaN } });
-});

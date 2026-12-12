@@ -8,7 +8,6 @@ import {
   screen,
 } from '../../test';
 import { warnAboutLegacyTooltip } from '../../utils/legacy-tooltip';
-import { Field } from '../Form/Field';
 
 import { Checkbox } from './Checkbox';
 import { CheckboxGroup } from './CheckboxGroup';
@@ -52,22 +51,7 @@ describe('<Checkbox />', () => {
     await userEvent.click(checkboxElement);
 
     expect(checkboxElement).toBeChecked();
-    expect(formInstance.getFieldValue('test')).toBe(true);
-  });
-
-  it('should interop with legacy <Field />', async () => {
-    const { getByRole, formInstance } = renderWithForm(
-      <Field name="test">
-        <Checkbox>Test</Checkbox>
-      </Field>,
-    );
-
-    const checkboxElement = getByRole('checkbox');
-
-    await userEvent.click(checkboxElement);
-
-    expect(checkboxElement).toBeChecked();
-    expect(formInstance.getFieldValue('test')).toBe(true);
+    expect(formInstance.getValue('test')).toBe(true);
   });
 });
 
@@ -199,12 +183,8 @@ describe('<Checkbox /> name', () => {
     ).toBeInTheDocument();
   });
 
-  it('is named by a legacy Field label', () => {
-    renderWithForm(
-      <Field name="terms" label="Accept terms">
-        <Checkbox />
-      </Field>,
-    );
+  it('is named by its field label inside a form', () => {
+    renderWithForm(<Checkbox name="terms" label="Accept terms" />);
 
     expect(
       screen.getByRole('checkbox', { name: 'Accept terms' }),

@@ -11,13 +11,7 @@ import {
   TextArea,
   TextInput,
 } from '../../index';
-import {
-  act,
-  renderWithForm,
-  renderWithRoot,
-  userEvent,
-  within,
-} from '../../test/index';
+import { act, renderWithRoot, userEvent, within } from '../../test/index';
 
 import { createFormController } from './modern/controller';
 
@@ -89,26 +83,7 @@ function Fields() {
   );
 }
 
-function renderLegacy(nativeProps: NativeProps) {
-  const onValuesChange = vi.fn();
-  const view = renderWithForm(<Fields />, {
-    formProps: { defaultValues: DEFAULTS, onValuesChange, ...nativeProps },
-  });
-
-  return {
-    ...view,
-    onValuesChange,
-    getValues: () => view.formInstance.getFieldsValue(),
-    setValues: (values: typeof CHANGED) =>
-      view.formInstance.setFieldsValue(values, true),
-    adoptDefaults: (values: typeof DEFAULTS) => {
-      view.formInstance.setInitialFieldsValue(values);
-      view.formInstance.resetFields();
-    },
-  };
-}
-
-function renderModern(nativeProps: NativeProps) {
+function renderForm(nativeProps: NativeProps) {
   const onValuesChange = vi.fn();
   const form = createFormController({
     defaultValues: DEFAULTS as Record<string, unknown>,
@@ -135,147 +110,137 @@ function renderModern(nativeProps: NativeProps) {
  * owner, React Aria's `useFormReset` listener on each input would write the
  * value it started with through `onChange` on every native reset, and ignore
  * `preventDefault`. A `CheckboxGroup` lands on `[]` that way, because React
- * Stately's `removeValue` filters the values from before the event. Both roots
- * reset the form once instead, in capture, before those listeners run, and
- * report the reset values to `onValuesChange` once. That cancels the native
+ * Stately's `removeValue` filters the values from before the event. The root
+ * resets the form once instead, in capture, before those listeners run, and
+ * reports the reset values to `onValuesChange` once. That cancels the native
  * reset, so the root runs it itself on the named controls it does not own.
  * `action` changes nothing here: it hands the browser the submit, not the
  * form's values.
  */
-describe.each([
-  ['legacy', renderLegacy],
-  ['modern', renderModern],
-])(
-  'native reset of a %s form',
-  (_, renderForm: typeof renderLegacy | typeof renderModern) => {
-    const errors: unknown[] = [];
-    const onError = (event: ErrorEvent) => errors.push(event.error);
+describe('native reset of a form', () => {
+  const errors: unknown[] = [];
+  const onError = (event: ErrorEvent) => errors.push(event.error);
 
-    beforeEach(() => {
-      errors.length = 0;
-      window.addEventListener('error', onError);
+  beforeEach(() => {
+    errors.length = 0;
+    window.addEventListener('error', onError);
+  });
+
+  afterEach(() => {
+    window.removeEventListener('error', onError);
+  });
+
+  async function renderChanged(nativeProps: NativeProps) {
+    const view = renderForm(nativeProps);
+    const { getByRole, container } = view;
+    const swatches = within(getByRole('radiogroup', { name: 'Swatch' }));
+
+    await userEvent.click(getByRole('checkbox', { name: 'Checkbox' }));
+    await userEvent.click(swatches.getAllByRole('radio')[0]);
+    await userEvent.type(getByRole('textbox', { name: 'Token' }), '!');
+    await userEvent.click(getByRole('checkbox', { name: 'Agree' }));
+    await userEvent.selectOptions(
+      getByRole('combobox', { name: 'Plan' }),
+      'free',
+    );
+    await act(async () => {
+      view.setValues(CHANGED);
     });
 
-    afterEach(() => {
-      window.removeEventListener('error', onError);
-    });
+    expect(view.getValues()).not.toEqual(DEFAULTS);
 
-    async function renderChanged(nativeProps: NativeProps) {
-      const view = renderForm(nativeProps);
-      const { getByRole, container } = view;
-      const swatches = within(getByRole('radiogroup', { name: 'Swatch' }));
+    // Every control belongs to the form, so the reset event reaches them all.
+    const formElement = container.querySelector('form')!;
+    const controls = container.querySelectorAll<HTMLInputElement>(
+      'input, textarea, select',
+    );
 
-      await userEvent.click(getByRole('checkbox', { name: 'Checkbox' }));
-      await userEvent.click(swatches.getAllByRole('radio')[0]);
-      await userEvent.type(getByRole('textbox', { name: 'Token' }), '!');
-      await userEvent.click(getByRole('checkbox', { name: 'Agree' }));
-      await userEvent.selectOptions(
-        getByRole('combobox', { name: 'Plan' }),
-        'free',
-      );
+    expect(controls.length).toBeGreaterThan(10);
+    expect(
+      Array.from(controls, (control) => control.form === formElement),
+    ).not.toContain(false);
+
+    view.onValuesChange.mockClear();
+
+    return { ...view, formElement };
+  }
+
+  function expectDefaults({
+    getValues,
+    getByRole,
+    container,
+    onValuesChange,
+  }: Awaited<ReturnType<typeof renderChanged>>) {
+    expect(errors).toEqual([]);
+    expect(getValues()).toEqual(DEFAULTS);
+    // One report of the reset, and none of React Aria's per-input writes.
+    expect(onValuesChange).toHaveBeenCalledTimes(1);
+    expect(onValuesChange.mock.lastCall?.[0]).toEqual(
+      expect.objectContaining(DEFAULTS),
+    );
+    expect(getByRole('checkbox', { name: 'Checkbox' })).toBeChecked();
+    expect(getByRole('switch', { name: 'Switch' })).toBeChecked();
+    expect(getByRole('checkbox', { name: 'One' })).toBeChecked();
+    expect(getByRole('checkbox', { name: 'Two' })).not.toBeChecked();
+    expect(getByRole('radio', { name: 'One' })).toBeChecked();
+    expect(container.querySelector('select[name="select"]')).toHaveValue('one');
+    // The browser's own reset, for the controls the form does not own.
+    expect(getByRole('textbox', { name: 'Token' })).toHaveValue('initial');
+    expect(getByRole('checkbox', { name: 'Agree' })).toBeChecked();
+    expect(getByRole('combobox', { name: 'Plan' })).toHaveValue('pro');
+  }
+
+  describe.each<[string, NativeProps]>([
+    ['without action', {}],
+    ['with action', { action: '/save', method: 'post' }],
+  ])('%s', (__, nativeProps) => {
+    // Drives eleven inputs through user-event, which can outrun the 5s default
+    // on a busy runner.
+    it('should reset every field to its form default through ResetButton', async () => {
+      const view = await renderChanged(nativeProps);
+
+      await userEvent.click(view.getByRole('button', { name: 'Reset' }));
+
+      expectDefaults(view);
+    }, 10_000);
+
+    it('should reset every field to its form default through form.reset()', async () => {
+      const view = await renderChanged(nativeProps);
+
       await act(async () => {
-        view.setValues(CHANGED);
+        view.formElement.reset();
       });
 
-      expect(view.getValues()).not.toEqual(DEFAULTS);
+      expectDefaults(view);
+    }, 10_000);
 
-      // Every control belongs to the form, so the reset event reaches them all.
-      const formElement = container.querySelector('form')!;
-      const controls = container.querySelectorAll<HTMLInputElement>(
-        'input, textarea, select',
-      );
+    // The browser would put a checkbox back to what it rendered on mount, which
+    // is why the root cancels the native reset for the inputs it owns.
+    it('should keep bound inputs at defaults that arrived after mount', async () => {
+      const view = renderForm(nativeProps);
+      const adopted = { ...DEFAULTS, checkbox: false, switch: false };
+      const checkbox = view.getByRole('checkbox', { name: 'Checkbox' });
+      const toggle = view.getByRole('switch', { name: 'Switch' });
 
-      expect(controls.length).toBeGreaterThan(10);
-      expect(
-        Array.from(controls, (control) => control.form === formElement),
-      ).not.toContain(false);
+      await act(async () => {
+        view.adoptDefaults(adopted);
+      });
 
-      view.onValuesChange.mockClear();
-
-      return { ...view, formElement };
-    }
-
-    function expectDefaults({
-      getValues,
-      getByRole,
-      container,
-      onValuesChange,
-    }: Awaited<ReturnType<typeof renderChanged>>) {
-      expect(errors).toEqual([]);
-      expect(getValues()).toEqual(DEFAULTS);
-      // One report of the reset, and none of React Aria's per-input writes.
-      expect(onValuesChange).toHaveBeenCalledTimes(1);
-      expect(onValuesChange.mock.lastCall?.[0]).toEqual(
-        expect.objectContaining(DEFAULTS),
-      );
-      expect(getByRole('checkbox', { name: 'Checkbox' })).toBeChecked();
-      expect(getByRole('switch', { name: 'Switch' })).toBeChecked();
-      expect(getByRole('checkbox', { name: 'One' })).toBeChecked();
-      expect(getByRole('checkbox', { name: 'Two' })).not.toBeChecked();
-      expect(getByRole('radio', { name: 'One' })).toBeChecked();
-      expect(container.querySelector('select[name="select"]')).toHaveValue(
-        'one',
-      );
-      // The browser's own reset, for the controls the form does not own.
-      expect(getByRole('textbox', { name: 'Token' })).toHaveValue('initial');
-      expect(getByRole('checkbox', { name: 'Agree' })).toBeChecked();
-      expect(getByRole('combobox', { name: 'Plan' })).toHaveValue('pro');
-    }
-
-    describe.each<[string, NativeProps]>([
-      ['without action', {}],
-      ['with action', { action: '/save', method: 'post' }],
-    ])('%s', (__, nativeProps) => {
-      // Drives eleven inputs through user-event, which can outrun the 5s default
-      // on a busy runner.
-      it('should reset every field to its form default through ResetButton', async () => {
-        const view = await renderChanged(nativeProps);
-
-        await userEvent.click(view.getByRole('button', { name: 'Reset' }));
-        // The legacy `ResetButton` resets once more on the next tick.
-        await act(() => new Promise((resolve) => setTimeout(resolve)));
-
-        expectDefaults(view);
-      }, 10_000);
-
-      it('should reset every field to its form default through form.reset()', async () => {
-        const view = await renderChanged(nativeProps);
-
-        await act(async () => {
-          view.formElement.reset();
-        });
-
-        expectDefaults(view);
-      }, 10_000);
-
-      // The browser would put a checkbox back to what it rendered on mount, which
-      // is why the root cancels the native reset for the inputs it owns.
-      it('should keep bound inputs at defaults that arrived after mount', async () => {
-        const view = renderForm(nativeProps);
-        const adopted = { ...DEFAULTS, checkbox: false, switch: false };
-        const checkbox = view.getByRole('checkbox', { name: 'Checkbox' });
-        const toggle = view.getByRole('switch', { name: 'Switch' });
-
-        await act(async () => {
-          view.adoptDefaults(adopted);
-        });
-
-        await act(async () => {
-          view.container.querySelector('form')!.reset();
-          // Before React renders again, so a re-render cannot hide a native write.
-          expect(checkbox).not.toBeChecked();
-          expect(toggle).not.toBeChecked();
-        });
-
-        expect(view.getValues()).toEqual(adopted);
+      await act(async () => {
+        view.container.querySelector('form')!.reset();
+        // Before React renders again, so a re-render cannot hide a native write.
         expect(checkbox).not.toBeChecked();
         expect(toggle).not.toBeChecked();
       });
-    });
-  },
-);
 
-describe('native reset of a modern action form', () => {
+      expect(view.getValues()).toEqual(adopted);
+      expect(checkbox).not.toBeChecked();
+      expect(toggle).not.toBeChecked();
+    });
+  });
+});
+
+describe('native reset of an action form', () => {
   it('should run onReset first and let it cancel the reset', async () => {
     const onReset = vi.fn((event: FormEvent) => event.preventDefault());
     const form = createFormController({ defaultValues: { text: 'text' } });

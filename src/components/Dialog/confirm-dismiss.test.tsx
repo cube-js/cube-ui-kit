@@ -548,46 +548,4 @@ describe('confirmDismiss', () => {
       expect(onDismiss).toHaveBeenCalledTimes(1);
     });
   });
-
-  describe('legacy DialogForm', () => {
-    function LegacyDialog() {
-      const [form] = Form.useForm<Values>();
-
-      return (
-        <DialogTrigger>
-          <Button>Open</Button>
-          <DialogForm form={form} title="Profile">
-            <TextInput name="name" label="Name" />
-            <Button
-              onPress={() => form.setFieldsValue({ name: 'From the server' })}
-            >
-              Load
-            </Button>
-          </DialogForm>
-        </DialogTrigger>
-      );
-    }
-
-    it('asks once the user edited a field', async () => {
-      renderWithRoot(<LegacyDialog />);
-
-      await edit();
-      await userEvent.keyboard('{Escape}');
-
-      expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
-    });
-
-    it('does not count a value set from code as an edit', async () => {
-      renderWithRoot(<LegacyDialog />);
-
-      const input = await open();
-
-      await userEvent.click(screen.getByRole('button', { name: 'Load' }));
-      expect(input).toHaveValue('From the server');
-      await userEvent.keyboard('{Escape}');
-
-      await expectClosed();
-      expect(question()).not.toBeInTheDocument();
-    });
-  });
 });

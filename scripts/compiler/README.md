@@ -2,7 +2,7 @@
 
 `pnpm build` compiles UI Kit's own runtime source with React Compiler 1.0.0 before tsdown lowers TypeScript and JSX. The target is React 19; output imports the native `react/compiler-runtime`, and consumers require React and React DOM 19.3 or newer. Consumers do not need to enable Compiler. Dependencies, stories, tests, fixtures, and declarations are not transformed by the release plugin.
 
-This is incremental adoption. Compiler's known diagnostics leave the affected functions unoptimized; they do not establish compatibility for every function in the library. Legacy form roots, field adapters, and action components explicitly use `"use no memo"` because their render contract reads mutable state. Applications that compile their own legacy form consumers still need to exclude those consumers or migrate their render reads to modern subscriptions. Forms without an explicit controller retain the legacy backend.
+This is incremental adoption. Compiler's known diagnostics leave the affected functions unoptimized; they do not establish compatibility for every function in the library.
 
 ## Coverage
 
@@ -14,7 +14,7 @@ The release transform and compiled source tests share `transform.mjs`. `baseline
 
 - `pnpm test`: uncompiled source behavior.
 - `pnpm test:compiled`: the full component suite through the release transform. PR CI runs the specs a change reaches the same way: `pnpm test:changed -- --config vitest.compiled.config.ts`.
-- `pnpm test:form-compiled`: modern form consumers and adapters compiled together, including hydration and lifecycle contracts.
+- `pnpm test:form-compiled`: form consumers and adapters compiled together, including hydration and lifecycle contracts.
 - `pnpm build && pnpm pack:test && pnpm test:package`: consumers importing the extracted npm tarball, with and without compilation. CI runs React 19.3. The fixtures are also typechecked against the emitted declarations.
 - `pnpm build:uncompiled && UIKIT_TEST_UNCOMPILED=1 pnpm test:package`: the same consumer behavior against a separate uncompiled build in `dist-uncompiled`, leaving the release `dist` intact.
 - `pnpm test:browser`: real browser interactions, layout, and observers using the release transform. Storybook uses this transform too; story functions stay uncompiled. `UIKIT_REACT_COMPILER=off pnpm test:browser` runs the suite uncompiled, to compare.

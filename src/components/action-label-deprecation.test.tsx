@@ -6,7 +6,10 @@ import { AlertDialog } from './AlertDialog/AlertDialog';
 import { Button } from './Button/Button';
 import { DialogContainer } from './Dialog/DialogContainer';
 import { DialogForm } from './Dialog/DialogForm';
+import { Form } from './Form/index';
 import { ItemAction } from './ItemAction/ItemAction';
+
+import type { CubeDialogFormProps } from './Dialog/DialogForm';
 
 /**
  * `label` on the action components is deprecated in favour of `aria-label`
@@ -17,6 +20,12 @@ import { ItemAction } from './ItemAction/ItemAction';
  */
 
 const DEPRECATION = 'is deprecated';
+
+function EditDialogForm(props: Omit<CubeDialogFormProps, 'form'>) {
+  const form = Form.useController();
+
+  return <DialogForm {...props} form={form} />;
+}
 
 function deprecationWarnings(spy: ReturnType<typeof vi.spyOn>) {
   return spy.mock.calls.filter((args) =>
@@ -38,9 +47,9 @@ describe('action `label` deprecation', () => {
   it('gives DialogForm its default button text without the deprecated prop', () => {
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
-        <DialogForm title="Edit" onSubmit={() => {}}>
+        <EditDialogForm title="Edit" onSubmit={() => {}}>
           Body
-        </DialogForm>
+        </EditDialogForm>
       </DialogContainer>,
     );
 
@@ -91,13 +100,13 @@ describe('action `label` deprecation', () => {
   it('keeps the default text on a dialog button named by `aria-label`', () => {
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
-        <DialogForm
+        <EditDialogForm
           title="Edit"
           submitProps={{ 'aria-label': 'Save the draft' }}
           onSubmit={() => {}}
         >
           Body
-        </DialogForm>
+        </EditDialogForm>
       </DialogContainer>,
     );
 
@@ -109,7 +118,7 @@ describe('action `label` deprecation', () => {
   it('keeps the default text beside an icon given as a function', () => {
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
-        <DialogForm
+        <EditDialogForm
           title="Edit"
           submitProps={{
             icon: ({ loading }) => (loading ? <IconTrash /> : null),
@@ -117,7 +126,7 @@ describe('action `label` deprecation', () => {
           onSubmit={() => {}}
         >
           Body
-        </DialogForm>
+        </EditDialogForm>
       </DialogContainer>,
     );
 
@@ -144,14 +153,14 @@ describe('action `label` deprecation', () => {
   it('keeps a consumer `label` on dialog buttons, and warns once', () => {
     renderWithRoot(
       <DialogContainer isOpen onDismiss={() => {}}>
-        <DialogForm
+        <EditDialogForm
           title="Edit"
           submitProps={{ label: 'Save' }}
           cancelProps={{ label: 'Discard' }}
           onSubmit={() => {}}
         >
           <Button label="Plain" />
-        </DialogForm>
+        </EditDialogForm>
       </DialogContainer>,
     );
 

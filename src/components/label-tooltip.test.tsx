@@ -1,6 +1,5 @@
 import {
   hoverWithPointer,
-  renderWithForm,
   renderWithRoot,
   screen,
   waitFor,
@@ -44,10 +43,10 @@ describe('labelTooltip', () => {
     expect(badge()).toBeNull();
   });
 
-  it('is forwarded to its input by the legacy Field', () => {
-    renderWithForm(
-      <Field name="email" label="Email" labelTooltip="Where we write">
-        <TextInput />
+  it('renders on a Field around content that is not an input', () => {
+    renderWithRoot(
+      <Field label="Email" labelTooltip="Where we write">
+        <span>me@example.com</span>
       </Field>,
     );
 
@@ -105,15 +104,15 @@ describe('labelTooltip', () => {
       spy.mockRestore();
     });
 
-    // Neither goes through `wrapWithField`: the legacy `Field` hands its child
-    // a curated prop set, and `FieldWrapper` can be rendered directly.
-    it('is caught on a legacy Field and on a bare FieldWrapper', () => {
+    // Neither goes through `wrapWithField`: `Field` renders its own
+    // `FieldWrapper`, and `FieldWrapper` can be rendered directly.
+    it('is caught on a Field and on a bare FieldWrapper', () => {
       const legacy = { tooltip: 'Where we write' } as object;
 
-      renderWithForm(
+      renderWithRoot(
         <>
-          <Field name="email" label="Email" {...legacy}>
-            <TextInput />
+          <Field label="Email" {...legacy}>
+            <span>me@example.com</span>
           </Field>
           <FieldWrapper label="Name" Component={<input />} {...legacy} />
         </>,

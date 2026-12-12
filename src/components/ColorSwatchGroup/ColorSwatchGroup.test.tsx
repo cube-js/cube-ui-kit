@@ -264,7 +264,7 @@ describe('<ColorSwatchGroup />', () => {
 
     await userEvent.click(getByRole('radio', { name: '#ff0000' }));
 
-    expect(formInstance.getFieldValue('accent')).toBe('#ff0000');
+    expect(formInstance.getValue('accent')).toBe('#ff0000');
   });
 
   it("puts the caller's base props on the group, with and without a label", () => {

@@ -88,7 +88,7 @@ describe('DatePicker family validation chrome', () => {
     expect(container.querySelector('[data-valid]')).toBeNull();
 
     await act(async () => {
-      await formInstance.validateField('date');
+      await formInstance.validate(['date']);
     });
 
     expect(container.querySelector('[data-valid]')).not.toBeNull();

@@ -358,10 +358,3 @@ export const ColorPicker = forwardRef(function ColorPicker(
     tooltip: undefined,
   });
 });
-
-/**
- * Drives the legacy `<Field>` wiring: `Picker` validates on change and passes
- * the value through untouched, where `Text` would default to `onBlur` and
- * coerce `null` into an empty string.
- */
-(ColorPicker as any).cubeInputType = 'Picker';

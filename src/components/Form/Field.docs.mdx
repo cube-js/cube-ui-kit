@@ -1,55 +1,54 @@
-import { Meta, Canvas, Story } from '@storybook/addon-docs/blocks';
-import { Badge } from 'storybook/internal/components';
+import { Meta, Story } from '@storybook/addon-docs/blocks';
 import * as FieldStories from './Field.stories';
 
 <Meta of={FieldStories} />
 
-# Field (legacy)
+# Field
 
-The Field component is a **legacy wrapper** for form inputs that provides field-specific styling and behavior. Built-in input components already provide field support on both backends, so pass field properties directly to them. For custom controls in a modern controller form, use `useFieldProps` and `wrapWithField` as described in [Modern Form](/docs/forms-modernform--docs#implement-a-reusable-custom-control); `Field` / `Form.Item` does not support that backend.
+`Field` puts a label, a description and messages around content that is not an input: a read-only value, a code snippet, a group of buttons. It follows the layout and state of an enclosing `<Form>` (`labelPosition`, `labelStyles`, `necessityIndicator`, `requiredMark`, `isDisabled`, `isInvalid`, `isValid`) and binds nothing: it has no `name`, no `rules` and no value.
 
 ## When to Use
 
-- **❌ Don't use** for regular input components (TextInput, Select, etc.) - they have built-in field support
-- For read-only values in new forms, use a built-in input with `isReadOnly`. Compose labels and layout components for display-only content.
-- **✅ Use only** when wrapping custom components in legacy forms that don't have built-in field support
+- **✅ Use** to label content that is not an input, so it lines up with the inputs around it.
+- **❌ Don't use** around an input (`TextInput`, `Select`, `Checkbox`, …). An input takes `label`, `description`, `isRequired` and its messages itself, and binds to a form with `name`.
+- **❌ Don't use** to connect a custom control to a form. Build it with `useFieldProps` and `wrapWithField`, as [Form](/docs/forms-modernform--docs#implement-a-reusable-custom-control) explains.
 
 ## Component
 
 <Story of={FieldStories.Default} />
 
----
+```jsx
+<Field label="Connection string" description="Paste it into your client's settings.">
+  <CopySnippet code="postgres://cube@db.example.com:5432/cube" />
+</Field>
+```
 
-### Properties
+## Properties
 
-- **`label`** `string` — Field label text
-- **`description`** `string` — Field description text
-- **`extra`** `string` — Additional information displayed below help text
-- **`labelTooltip`** `string` — Info badge content next to the field label (formerly `tooltip`)
-- **`errorMessage`** `string` — Error message
-- **`name`** `string` — Field name for form data
-- **`defaultValue`** `string` — Default field value
-- **`rules`** — Validation rules array
-- **`labelPosition`** `'top' | 'side' | 'split'` (default: `top`) — Position of the field label
-- **`necessityIndicator`** `'icon' | 'label' | null` — Type of necessity indicator
-- **`isRequired`** `boolean` (default: `false`) — Whether the field is required. Marks the label, unlike a bare `required` rule
-- **`isOptional`** `boolean` (default: `false`) — Marks the label with an `(optional)` note
-- **`isDisabled`** `boolean` (default: `false`) — Whether the field is disabled
-- **`isLoading`** `boolean` (default: `false`) — Whether the field is in loading state
-- **`isHidden`** `boolean` (default: `false`) — Whether the field is hidden
-- **`isInvalid`** `boolean` — Whether the field is invalid
-- **`isValid`** `boolean` — Whether the field is valid
-- **`validationState`** `'valid' | 'invalid'` — _(deprecated)_ Use `isInvalid` / `isValid` instead
-- **`styles`** — Style map for the field wrapper
-- **`labelStyles`** — Style map for the field label
-- **`labelProps`** — Additional props for the label element
-- **`labelSuffix`** — Content to display after the label
-- **`form`** — Form instance
-- **`children`** — Field content (input component or function)
+- **`label`** `ReactNode` — Label text
+- **`description`** `ReactNode` — Text under the label
+- **`extra`** `ReactNode` — Additional content at the end of the label row
+- **`labelTooltip`** `ReactNode` — Info badge content next to the label (formerly `tooltip`)
+- **`errorMessage`** `ReactNode` — Error message
+- **`message`** `ReactNode` — _(deprecated)_ Use `errorMessage`
+- **`labelPosition`** `'top' | 'side' | 'split'` (default: the form's, else `top`) — Where the label goes
+- **`labelStyles`** `Styles` — Styles of the label
+- **`labelProps`** `object` — Additional props for the label element
+- **`labelSuffix`** `ReactNode` — Content after the label
+- **`necessityIndicator`** `'icon' | 'label' | null` — How `isRequired` and `isOptional` mark the label
+- **`requiredMark`** `boolean` (default: the form's, else `true`) — Whether `isRequired` shows its mark
+- **`isRequired`** `boolean` — Marks the label as required
+- **`isOptional`** `boolean` — Marks the label with an `(optional)` note
+- **`isDisabled`** `boolean` (default: the form's) — Shows the label as disabled and hides the message
+- **`isHidden`** `boolean` — Hides the whole field
+- **`isInvalid`** `boolean` (default: the form's) — Shows the invalid state
+- **`isValid`** `boolean` (default: the form's) — Shows the valid state
+- **`validationState`** `'valid' | 'invalid'` — _(deprecated)_ Use `isInvalid` / `isValid`
+- **`id`** `string` — The id of a labelable element inside (a button or a native input): the label gets `for={id}`
+- **`styles`** `Styles` — Styles of the field wrapper
+- **`children`** `ReactNode` — The content the label describes. `Field` renders nothing without it.
 
-### Base Properties
-
-Supports [Base properties](/docs/getting-started-base-properties--docs)
+Of the [Base properties](/docs/getting-started-base-properties--docs), `Field` takes only `styles` and `isHidden`.
 
 ### Styling Properties
 
@@ -59,297 +58,49 @@ Customizes the field wrapper element.
 
 **Sub-elements:**
 
-- `Label` - The field label element
-- `Description` - The field description text
-- `Message` - Error or help message text
-- `Extra` - Additional information area
+- `LabelArea` - The label column: the label and `extra`, and the description beside a side or split label
+- `InputArea` - The content, the description under a top label, then the message
+- `Description` - The description text
+
+The label itself takes `labelStyles`.
 
 #### labelStyles
 
-Customizes the field label specifically.
+Customizes the field label.
 
-### Style Properties
+## Examples
 
-These properties allow direct style application without using the `styles` prop:
+### Inside a form
 
-- **Base:** `display`, `font`, `preset`, `hide`, `whiteSpace`, `opacity`, `transition`
-- **Position:** `gridArea`, `order`, `gridColumn`, `gridRow`, `placeSelf`, `alignSelf`, `justifySelf`, `zIndex`, `margin`, `blockMargin`, `inlineMargin`, `inset`, `blockInset`, `inlineInset`, `position`, `scrollMargin`, `blockScrollMargin`, `inlineScrollMargin`, `scrollPadding`, `blockScrollPadding`, `inlineScrollPadding`
-- **Dimension:** `width`, `height`, `blockSize`, `inlineSize`, `flexBasis`, `flexGrow`, `flexShrink`, `flex`
-- **Block:** `border`, `blockBorder`, `inlineBorder`, `radius`, `shadow`, `outline`, `padding`, `blockPadding`, `inlinePadding`, `overflow`, `scrollbar`, `textAlign`
-- **Color:** `color`, `fill`, `fade`, `image`
-- **Flow:** `flow`, `place`, `placeItems`, `placeContent`, `alignItems`, `alignContent`, `justifyItems`, `justifyContent`, `align`, `justify`, `gap`, `columnGap`, `rowGap`, `gridColumns`, `gridRows`, `gridTemplate`, `gridAreas`
-
-### Field Properties
-
-- **`name`** `string` — Field name for form data
-- **`label`** `ReactNode` — Field label text
-- **`description`** `ReactNode` — Field description text
-- **`extra`** `ReactNode` — Additional information displayed below help text
-- **`labelTooltip`** `ReactNode` — Info badge content next to the field label (formerly `tooltip`)
-- **`message`** `ReactNode` — Error or help message
-- **`defaultValue`** `any` — Default field value
-- **`rules`** `ValidationRule[]` — Validation rules array
-
-### Presentation Properties
-
-- **`labelPosition`** `'top' | 'side'` — Position of the field label
-- **`necessityIndicator`** `'icon' | 'label' | null` — Type of necessity indicator
-- **`isOptional`** `boolean` — Marks the label with an `(optional)` note
-- **`labelProps`** `object` — Additional props for the label element
-- **`labelSuffix`** `ReactNode` — Content to display after the label
-
-### State Properties
-
-- **`isRequired`** `boolean` — Whether the field is required. Marks the label, unlike a bare `required` rule
-- **`isDisabled`** `boolean` — Whether the field is disabled
-- **`isLoading`** `boolean` — Whether the field is in loading state
-- **`isReadOnly`** `boolean` — Whether the field is read-only
-- **`isHidden`** `boolean` — Whether the field is hidden
-- **`isInvalid`** `boolean` — Whether the field is invalid
-- **`isValid`** `boolean` — Whether the field is valid
-
-### Advanced Properties
-
-- **`form`** `CubeFormInstance` — Form instance (automatically provided within Form)
-- **`children`** `ReactElement | (form) => ReactElement` — Field content or render function
-
-## Modern Usage (Recommended)
-
-**✅ Use input components directly with built-in field support:**
+`Field` follows the form's layout, so labelled content lines up with the inputs:
 
 ```jsx
-import { Form, TextInput, Select } from '@cube-dev/ui-kit';
-
-function ModernForm() {
-  return (
-    <Form onSubmit={handleSubmit}>
-      {/* Pass field properties directly to input components */}
-      <TextInput
-        name="email"
-        label="Email Address"
-        placeholder="Enter your email"
-        isRequired
-        rules={[{ required: true, type: 'email' }]}
-      />
-
-      <Select
-        name="country"
-        label="Country"
-        placeholder="Select country"
-        isRequired
-      >
-        <Select.Item key="us">United States</Select.Item>
-        <Select.Item key="uk">United Kingdom</Select.Item>
-      </Select>
-
-      <Form.Submit>Submit</Form.Submit>
-    </Form>
-  );
-}
+<Form form={form} labelPosition="side">
+  <TextInput name="name" label="Name" />
+  <Field label="Created" description="Set by the server.">
+    <Text>12 Dec 2026</Text>
+  </Field>
+</Form>
 ```
 
-## Legacy Usage (Deprecated)
-
-**❌ Avoid using Field wrapper for input components:**
+### Instead of wrapping an input
 
 ```jsx
-// Don't do this - Field wrapper is unnecessary
+// ❌ Field no longer binds or labels an input
 <Field name="email" label="Email" isRequired>
-  <TextInput placeholder="Enter your email" />
+  <TextInput />
 </Field>
 
-// Do this instead - direct field properties
-<TextInput
-  name="email"
-  label="Email"
-  placeholder="Enter your email"
-  isRequired
-/>
-```
-
-## Valid Use Cases
-
-### Wrapping Read-only Content
-
-<Story of={FieldStories.ReadOnlyContent} />
-
-```jsx
-<Field label="Current Status" description="System operational status">
-  <Block padding="2x" border="#success-text.20" radius="1r">
-    <Text color="#success-text">System Online</Text>
-  </Block>
-</Field>
-```
-
-### Custom Components Without Field Support
-
-```jsx
-<Field
-  name="customWidget"
-  label="Custom Widget"
-  rules={[{ required: true }]}
->
-  <MyCustomComponent />
-</Field>
-```
-
-## Creating Custom Input Components
-
-To create your own input component with built-in field support, use `useFieldProps`. It applies the provider and form context for you, so it is the only hook you need:
-
-```jsx
-import { forwardRef, useRef } from 'react';
-import { tasty } from '@tenphi/tasty';
-import { useFieldProps } from '@cube-dev/ui-kit';
-
-// Simple styled input wrapper
-const InputElement = tasty({
-  as: 'input',
-  styles: {
-    display: 'block',
-    width: '100%',
-    padding: '1x 1.5x',
-    border: true,
-    radius: '1r',
-    fill: '#surface',
-    color: '#dark-02',
-    transition: 'theme',
-
-    '&:focus': {
-      outline: '#purple-03',
-      border: '#purple-text',
-    },
-
-    '&:invalid': {
-      border: '#danger-text',
-    },
-  },
-});
-
-const CustomTextInput = forwardRef(function CustomTextInput(props, ref) {
-  // Apply field behavior (provider + form context, validation, form integration)
-  props = useFieldProps(props, {
-    defaultValidationTrigger: 'onBlur',
-    valuePropsMapper: ({ value, onChange }) => ({
-      value: value?.toString() ?? '',
-      onChange: (e) => onChange(e.target.value),
-    }),
-  });
-
-  const inputRef = useRef(null);
-
-  return (
-    <InputElement
-      {...props}
-      ref={ref}
-      type="text"
-      // Add ARIA attributes for accessibility
-      aria-invalid={props.isInvalid}
-      aria-describedby={props.message ? `${props.id}-message` : undefined}
-    />
-  );
-});
-
-// Usage in forms - works exactly like built-in components
-function MyForm() {
-  return (
-    <Form onSubmit={handleSubmit}>
-      <CustomTextInput
-        name="customField"
-        label="Custom Field"
-        placeholder="Enter text..."
-        isRequired
-        rules={[{ required: true, min: 3 }]}
-      />
-    </Form>
-  );
-}
-```
-
-### Key Integration Points
-
-1. **`useFormProps`** - Inherits form-level properties (labelPosition, validation settings, etc.)
-2. **`useFieldProps`** - Provides field behavior (validation, form integration, state management)
-3. **`valuePropsMapper`** - Maps form values to component props (customize for different input types)
-4. **`defaultValidationTrigger`** - When validation should occur ('onBlur', 'onChange', 'onSubmit')
-
-### Value Mappers for Different Input Types
-
-```jsx
-// Text inputs
-valuePropsMapper: ({ value, onChange }) => ({
-  value: value?.toString() ?? '',
-  onChange: (e) => onChange(e.target.value),
-})
-
-// Checkbox inputs
-valuePropsMapper: ({ value, onChange }) => ({
-  isSelected: Boolean(value),
-  onChange: (isSelected) => onChange(isSelected),
-})
-
-// Select inputs
-valuePropsMapper: ({ value, onChange }) => ({
-  selectedKey: value ?? null,
-  onSelectionChange: onChange,
-})
+// ✅ The input takes its own field props
+<TextInput name="email" label="Email" isRequired />
 ```
 
 ## Accessibility
 
-### Keyboard Navigation
-
-- Field labels are properly associated with their inputs via `id` and `for` attributes
-- Required fields are indicated to screen readers
-- Validation errors are announced when they appear
-
-### Screen Reader Support
-
-- Field labels are announced as associated with their inputs
-- Validation state changes are communicated
-- Help text and descriptions are properly associated via `aria-describedby`
-
-### ARIA Properties
-
-- `aria-invalid` - Indicates validation state
-- `aria-describedby` - Associates help text and error messages
-- `aria-required` - Indicates required fields
-
-## Best Practices
-
-1. **✅ Do**: Use input components directly with field properties
-
-   ```jsx
-   <TextInput name="email" label="Email" isRequired />
-   ```
-
-2. **❌ Don't**: Wrap input components in Field unnecessarily
-
-   ```jsx
-   <Field name="email" label="Email">
-     <TextInput />
-   </Field>
-   ```
-
-3. **✅ Do**: Use Field only for read-only content or custom components
-
-   ```jsx
-   <Field label="Status">
-     <StatusDisplay />
-   </Field>
-   ```
-
-4. **✅ Do**: Implement `useFieldProps` in custom input components for consistency
-
-## Integration with Forms
-
-The Field component automatically integrates with Form when used within a Form context. All field properties are inherited from the Form configuration and can be overridden at the field level.
-
-When creating custom input components, using `useFieldProps` ensures they work seamlessly with Form validation, state management, and submission.
+- `Field` renders a `<label>`. When the content is a single button or native input, pass its `id` to `Field` so the label names it.
+- Plain content, such as text or a snippet, needs no `id`: the label reads as text before it.
 
 ## Related Components
 
 - [Form](/docs/forms-form--docs) - Form container with validation and state management
-- [TextInput](/docs/forms-textinput--docs) - Text input with built-in field support
-- [Select](/docs/forms-select--docs) - Select input with built-in field support
-- [FieldWrapper](/docs/forms-fieldwrapper--docs) - Internal component used by Field for styling
+- [FieldWrapper](/docs/forms-fieldwrapper--docs) - The layout `Field` renders

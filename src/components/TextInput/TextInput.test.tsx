@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 
 import {
   CommandTextArea,
-  Field,
   NumberInput,
   PasswordInput,
   SearchInput,
@@ -97,21 +96,6 @@ describe('<TextInput />', () => {
     expect(input).toHaveValue('Hello, World!');
   });
 
-  it('should interop with legacy <Field />', async () => {
-    const { getByRole, formInstance } = renderWithForm(
-      <Field name="test">
-        <TextInput label="test" />
-      </Field>,
-    );
-
-    const input = getByRole('textbox');
-
-    await userEvent.type(input, 'Hello, World!');
-
-    expect(input).toHaveValue('Hello, World!');
-    expect(formInstance.getFieldValue('test')).toEqual('Hello, World!');
-  });
-
   it('should interop with <Form />', async () => {
     const { getByRole, formInstance } = renderWithForm(
       <TextInput label="test" name="test" />,
@@ -122,7 +106,7 @@ describe('<TextInput />', () => {
     await userEvent.type(input, 'Hello, World!');
 
     expect(input).toHaveValue('Hello, World!');
-    expect(formInstance.getFieldValue('test')).toEqual('Hello, World!');
+    expect(formInstance.getValue('test')).toEqual('Hello, World!');
   });
 
   it('should correctly assign the inputRef to the input element', () => {

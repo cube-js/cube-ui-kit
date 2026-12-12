@@ -6,7 +6,6 @@ import { useFieldProps } from '../use-field/use-field-props';
 
 import type {
   FormController,
-  ModernFormState,
   ModernSubmitResult,
   ModernValidationResult,
   ModernValidationRule,
@@ -58,7 +57,7 @@ export function ModernTypes() {
   // @ts-expect-error controller commands have stable readonly identities
   form.reset = () => {};
   useFieldProps({ form, name: 'name', preserve: false, isEqual: Object.is });
-  // @ts-expect-error Form.Item remains legacy-only
+  // @ts-expect-error Form.Item is gone: an input takes its name itself
   const item = <Form.Item form={form} name="name" />;
   const root = <Form form={form} ref={createRef<HTMLFormElement>()} />;
   // @ts-expect-error defaults belong on the creator
@@ -86,16 +85,4 @@ export function ModernTypes() {
     </Form.Subscribe>
   );
   return [root, defaults, submit, dialog, subscriber, context, item];
-}
-
-export function LegacyTypes() {
-  const [legacy] = Form.useForm<Values>();
-  // @ts-expect-error legacy state is not reactive
-  Form.useSelector(legacy, (state: ModernFormState<Values>) => state.isDirty);
-  return (
-    // @ts-expect-error Subscribe does not accept legacy instances
-    <Form.Subscribe form={legacy} selector={(state) => state.isDirty}>
-      {String}
-    </Form.Subscribe>
-  );
 }

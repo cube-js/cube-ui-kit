@@ -145,7 +145,7 @@ describe('FieldWrapper inherited side label layout', () => {
     expect(controlOffset(field)).toBeGreaterThan(0);
   });
 
-  it('lets a nameless legacy Form.Item align custom content with explicit padding', () => {
+  it('lets an unlabeled Field align custom content with explicit padding', () => {
     const { container } = renderWithForm(
       <>
         <TextInput name="title" label="Title" />

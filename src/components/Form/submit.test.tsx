@@ -19,7 +19,7 @@ describe('<Form />', () => {
 
     const { getByRole, formInstance } = renderWithForm(
       <>
-        <Form.Item
+        <TextInput
           name="test"
           label="Test"
           rules={[
@@ -29,9 +29,7 @@ describe('<Form />', () => {
               },
             },
           ]}
-        >
-          <TextInput />
-        </Form.Item>
+        />
 
         <SubmitButton>Submit</SubmitButton>
 
@@ -47,17 +45,21 @@ describe('<Form />', () => {
 
     await userEvents.click(submit);
 
+    // A validation failure is reported as `invalid`; it never reaches onSubmit
+    // and sets no submit error.
     await waitFor(() => {
-      // onSubmitFailed callback should only be called if onSubmit callback is called and failed
-      expect(onSubmitFailed).not.toBeCalled();
+      expect(onSubmitFailed).toHaveBeenCalledExactlyOnceWith({
+        status: 'invalid',
+        errors: { test: ['invalid'] },
+      });
     });
 
-    await waitFor(() => {
-      expect(formInstance.submitError).toBeNull();
-    });
+    expect(onSubmit).not.toBeCalled();
+    expect(formInstance.getSnapshot().submitError).toBeUndefined();
   });
 
-  it('should throw uncaught rejection if error is not handled', async () => {
+  // `submit()` resolves with a tagged result instead of rejecting.
+  it('should report an onSubmit error as a failed submit', async () => {
     const onSubmit = vi.fn(() => {
       throw new Error('Custom Error');
     });
@@ -65,9 +67,7 @@ describe('<Form />', () => {
 
     const { getByRole, getByText, formInstance } = renderWithForm(
       <>
-        <Form.Item name="test" label="Test">
-          <TextInput />
-        </Form.Item>
+        <TextInput name="test" label="Test" />
 
         <SubmitButton>Submit</SubmitButton>
 
@@ -78,9 +78,13 @@ describe('<Form />', () => {
 
     const input = getByRole('textbox');
 
+    await userEvents.type(input, 'test');
+
     await act(async () => {
-      await userEvents.type(input, 'test');
-      await expect(formInstance.submit()).rejects.toThrow('Custom Error');
+      await expect(formInstance.submit()).resolves.toEqual({
+        status: 'failed',
+        error: new Error('Custom Error'),
+      });
     });
 
     await expect(onSubmitFailed).toBeCalledTimes(1);
@@ -96,7 +100,7 @@ describe('<Form />', () => {
 
     const { getByRole, getByText } = renderWithForm(
       <>
-        <Form.Item
+        <TextInput
           name="test"
           label="Test"
           rules={[
@@ -106,9 +110,7 @@ describe('<Form />', () => {
               },
             },
           ]}
-        >
-          <TextInput />
-        </Form.Item>
+        />
 
         <SubmitButton>Submit</SubmitButton>
         <ResetButton>Reset</ResetButton>
@@ -132,8 +134,10 @@ describe('<Form />', () => {
       expect(getByText('Required')).toBeInTheDocument();
     });
 
-    expect(submitButton).toBeDisabled();
-    expect(resetButton).toBeDisabled();
+    // Submit stays enabled after errors (no `disableOnInvalid`), and reset is
+    // enabled because the field now has a validation state to clear.
+    expect(submitButton).toBeEnabled();
+    expect(resetButton).toBeEnabled();
 
     // Type into input and verify reset button becomes active
     await userEvents.type(input, 'test');
@@ -158,7 +162,7 @@ describe('<Form />', () => {
 
     const { getByRole } = renderWithForm(
       <>
-        <Form.Item
+        <TextInput
           name="test"
           label="Test"
           rules={[
@@ -168,9 +172,7 @@ describe('<Form />', () => {
               },
             },
           ]}
-        >
-          <TextInput />
-        </Form.Item>
+        />
 
         {/* Explicitly set isDisabled */}
         <SubmitButton isDisabled={true}>Submit</SubmitButton>
@@ -202,7 +204,7 @@ describe('<Form />', () => {
     // Render with isDisabled = false for buttons
     const { getByRole: getByRoleNew } = renderWithForm(
       <>
-        <Form.Item
+        <TextInput
           name="test"
           label="Test"
           rules={[
@@ -212,9 +214,7 @@ describe('<Form />', () => {
               },
             },
           ]}
-        >
-          <TextInput />
-        </Form.Item>
+        />
 
         <SubmitButton isDisabled={false}>Submit</SubmitButton>
         <ResetButton isDisabled={false}>Reset</ResetButton>
@@ -245,12 +245,12 @@ describe('<Form />', () => {
     });
   });
 
-  it('should clear validation errors using clearFieldsValidation', async () => {
+  it('should clear validation errors using clearFieldErrors and reset', async () => {
     const onSubmit = vi.fn(() => Promise.reject('Submit Error'));
 
     const { getByRole, getByText, formInstance } = renderWithForm(
       <>
-        <Form.Item
+        <TextInput
           name="test"
           label="Test"
           rules={[
@@ -262,9 +262,7 @@ describe('<Form />', () => {
               },
             },
           ]}
-        >
-          <TextInput />
-        </Form.Item>
+        />
 
         <SubmitButton>Submit</SubmitButton>
       </>,
@@ -284,9 +282,9 @@ describe('<Form />', () => {
       expect(getByText('Field is required')).toBeInTheDocument();
     });
 
-    // Clear all validation errors
+    // Clear the field's validation errors
     await act(async () => {
-      formInstance.resetFieldsValidation();
+      formInstance.clearFieldErrors('test');
     });
 
     await waitFor(() => {
@@ -300,9 +298,9 @@ describe('<Form />', () => {
       expect(getByText('Field is required')).toBeInTheDocument();
     });
 
-    // Clear validation error for specific field
+    // A reset clears every field's validation errors
     await act(async () => {
-      formInstance.resetFieldsValidation(['test']);
+      formInstance.reset();
     });
 
     await waitFor(() => {
@@ -310,12 +308,12 @@ describe('<Form />', () => {
     });
   });
 
-  it('should set validation error using setFieldError', async () => {
+  it('should set validation error using setFieldErrors', async () => {
     const onSubmit = vi.fn(() => Promise.resolve());
 
     const { getByRole, getByText, formInstance } = renderWithForm(
       <>
-        <Form.Item
+        <TextInput
           name="test"
           label="Test"
           rules={[
@@ -327,9 +325,7 @@ describe('<Form />', () => {
               },
             },
           ]}
-        >
-          <TextInput />
-        </Form.Item>
+        />
 
         <SubmitButton>Submit</SubmitButton>
       </>,
@@ -344,7 +340,7 @@ describe('<Form />', () => {
 
     // Set validation error programmatically
     await act(async () => {
-      formInstance.setFieldError('test', 'Custom Error Message');
+      formInstance.setFieldErrors('test', ['Custom Error Message']);
     });
 
     await waitFor(() => {
@@ -366,22 +362,20 @@ describe('<Form />', () => {
     const onSubmit = vi.fn(() => Promise.resolve());
     const { getByRole, formInstance } = renderWithForm(
       <>
-        <Form.Item name="test" label="Test">
-          <TextInput />
-        </Form.Item>
+        <TextInput name="test" label="Test" />
         <SubmitButton>Submit</SubmitButton>
       </>,
     );
 
     // Initially, isTouched should be false
-    expect(formInstance.isTouched).toBeFalsy();
+    expect(formInstance.getSnapshot().isTouched).toBeFalsy();
 
     // Simulate user interaction
     const input = getByRole('textbox');
     await userEvents.type(input, 'hello');
 
     // After typing, isTouched should be true
-    expect(formInstance.isTouched).toBeTruthy();
+    expect(formInstance.getSnapshot().isTouched).toBeTruthy();
   });
 
   it('should update isDirty when input value differs from the initial value', async () => {
@@ -396,7 +390,7 @@ describe('<Form />', () => {
     );
 
     // Initially, isDirty should be false because the value is same as initial
-    expect(formInstance.isDirty).toBeFalsy();
+    expect(formInstance.getSnapshot().isDirty).toBeFalsy();
 
     // Change the input value
     const input = getByRole('textbox');
@@ -404,7 +398,7 @@ describe('<Form />', () => {
     await userEvents.type(input, 'changed');
 
     // After change, isDirty should be true
-    expect(formInstance.isDirty).toBeTruthy();
+    expect(formInstance.getSnapshot().isDirty).toBeTruthy();
   });
 
   it('should maintain isTouched true but set isDirty false when input value reverts to initial', async () => {
@@ -412,17 +406,15 @@ describe('<Form />', () => {
     const initialValue = { test: 'initial' };
     const { getByRole, formInstance } = renderWithForm(
       <>
-        <Form.Item name="test" label="Test">
-          <TextInput />
-        </Form.Item>
+        <TextInput name="test" label="Test" />
         <SubmitButton>Submit</SubmitButton>
       </>,
       { formProps: { onSubmit, defaultValues: initialValue } },
     );
 
     // Initially, both isTouched and isDirty should be false
-    expect(formInstance.isTouched).toBeFalsy();
-    expect(formInstance.isDirty).toBeFalsy();
+    expect(formInstance.getSnapshot().isTouched).toBeFalsy();
+    expect(formInstance.getSnapshot().isDirty).toBeFalsy();
 
     // Change the input to a different value
     const input = getByRole('textbox');
@@ -430,15 +422,15 @@ describe('<Form />', () => {
     await userEvents.type(input, 'changed');
 
     // After change, both isTouched and isDirty should be true
-    expect(formInstance.isTouched).toBeTruthy();
-    expect(formInstance.isDirty).toBeTruthy();
+    expect(formInstance.getSnapshot().isTouched).toBeTruthy();
+    expect(formInstance.getSnapshot().isDirty).toBeTruthy();
 
     // Revert the input back to its initial value
     await userEvents.clear(input);
     await userEvents.type(input, 'initial');
 
     // After reverting, isTouched remains true, but isDirty should be false
-    expect(formInstance.isTouched).toBeTruthy();
-    expect(formInstance.isDirty).toBeFalsy();
+    expect(formInstance.getSnapshot().isTouched).toBeTruthy();
+    expect(formInstance.getSnapshot().isDirty).toBeFalsy();
   });
 });

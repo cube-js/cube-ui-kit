@@ -960,9 +960,3 @@ Picker.Item = ListBox.Item;
 Picker.Section = BaseSection;
 
 Picker.Action = ItemAction;
-
-Object.defineProperty(Picker, 'cubeInputType', {
-  value: 'Picker',
-  enumerable: false,
-  configurable: false,
-});

@@ -109,9 +109,6 @@ const VALIDATORS = {
 
     return value.length >= min ? Promise.resolve() : Promise.reject();
   },
-  async validator(value, rule) {
-    return rule.validator(rule, value);
-  },
   async type(value, rule) {
     const type = rule.type;
 
@@ -123,61 +120,15 @@ const VALIDATORS = {
 
 const VALIDATOR_NAMES = Object.keys(VALIDATORS);
 
-export async function applyRule(value, rule, form) {
-  if (typeof rule === 'function') {
-    rule = rule(form);
-  }
+/**
+ * Runs the built-in checks a rule names (`required`, `type`, `pattern`, …) and
+ * rejects on the first that fails. `runRules` applies `transform` and runs the
+ * rule's own `validator` itself.
+ */
+export async function applyRule(value, checks) {
+  for (const validatorName of VALIDATOR_NAMES) {
+    if (!(validatorName in checks)) continue;
 
-  if (typeof rule.transform === 'function') {
-    value = rule.transform(value);
-  }
-
-  for (let validatorName of VALIDATOR_NAMES) {
-    if (!(validatorName in rule)) continue;
-
-    const checker = VALIDATORS[validatorName];
-
-    await checker(value, rule);
+    await VALIDATORS[validatorName](value, checks);
   }
 }
-
-export async function applyRules(field, form, validationId = 0) {
-  const { value, rules } = field;
-
-  if (!rules || !rules.length) return;
-
-  for (let rule of rules) {
-    if (field.validationId && validationId !== field.validationId) return;
-
-    await applyRule(value, rule, form).catch((err) => {
-      if (err instanceof Error) {
-        err = err?.message || rule.message;
-      }
-
-      throw err || rule.message;
-    });
-  }
-}
-
-export const delayValidationRule = (timeout = 500) => {
-  let timeoutId: ReturnType<typeof setTimeout>;
-  let storedResolve: () => void;
-
-  return {
-    async validator(): Promise<void> {
-      clearTimeout(timeoutId);
-
-      if (storedResolve) {
-        storedResolve();
-      }
-
-      return new Promise((resolve) => {
-        storedResolve = resolve;
-
-        timeoutId = setTimeout(() => {
-          resolve();
-        }, timeout);
-      });
-    },
-  };
-};

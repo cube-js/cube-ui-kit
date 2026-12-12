@@ -20,7 +20,7 @@ describe('unbinding a nested input from the form', () => {
 
     await userEvent.type(getByRole('textbox'), 'Hi');
 
-    expect(formInstance.getFieldValue('text')).toBe('Hi');
+    expect(formInstance.getValue('text')).toBe('Hi');
   });
 
   it('should unbind when form is explicitly set to undefined', async () => {
@@ -44,7 +44,7 @@ describe('unbinding a nested input from the form', () => {
 
     await userEvent.type(getByRole('textbox'), 'Hi');
 
-    expect(formInstance.getFieldValue('text')).toBeUndefined();
+    expect(formInstance.getValue('text')).toBeUndefined();
     expect(onChange).toHaveBeenCalled();
     expect(getByRole('textbox')).toHaveValue('Hi');
   });
@@ -62,7 +62,7 @@ describe('unbinding a nested input from the form', () => {
 
     await userEvent.type(getByRole('textbox'), 'Hi');
 
-    expect(formInstance.getFieldValue('text')).toBeUndefined();
+    expect(formInstance.getValue('text')).toBeUndefined();
     expect(onChange).toHaveBeenCalled();
   });
 

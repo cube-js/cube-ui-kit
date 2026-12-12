@@ -21,6 +21,9 @@ import { TextInput } from '../TextInput/TextInput';
 
 import { ComboBox } from './ComboBox';
 
+// The form calls `onSubmit` with the values and a submit context.
+const SUBMIT_CONTEXT = expect.objectContaining({ include: 'active' });
+
 const items = [
   { key: 'red', children: 'Red' },
   { key: 'orange', children: 'Orange' },
@@ -655,7 +658,10 @@ describe('<ComboBox />', () => {
       await userEvent.keyboard('{Enter}');
 
       await waitFor(() =>
-        expect(onSubmit).toHaveBeenCalledWith({ color: 'green' }),
+        expect(onSubmit).toHaveBeenCalledWith(
+          { color: 'green' },
+          SUBMIT_CONTEXT,
+        ),
       );
       expect(combobox).toHaveValue('Green');
     });
@@ -674,7 +680,10 @@ describe('<ComboBox />', () => {
         }
 
         await waitFor(() =>
-          expect(onSubmit).toHaveBeenCalledWith({ color: 'green' }),
+          expect(onSubmit).toHaveBeenCalledWith(
+            { color: 'green' },
+            SUBMIT_CONTEXT,
+          ),
         );
         expect(combobox).toHaveValue('Green');
       },
@@ -687,7 +696,7 @@ describe('<ComboBox />', () => {
       await userEvent.keyboard('{Enter}');
 
       await waitFor(() =>
-        expect(onSubmit).toHaveBeenCalledWith({ color: 'red' }),
+        expect(onSubmit).toHaveBeenCalledWith({ color: 'red' }, SUBMIT_CONTEXT),
       );
       expect(combobox).toHaveValue('Red');
     });
@@ -701,7 +710,7 @@ describe('<ComboBox />', () => {
       await userEvent.keyboard('{Enter}');
 
       await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-      expect(formInstance.getFieldValue('color')).toBeNull();
+      expect(formInstance.getValue('color')).toBeNull();
       expect(combobox).toHaveValue('');
     });
 
@@ -712,7 +721,7 @@ describe('<ComboBox />', () => {
       await userEvent.keyboard('{Enter}');
 
       await waitFor(() =>
-        expect(onSubmit).toHaveBeenCalledWith({ color: 'red' }),
+        expect(onSubmit).toHaveBeenCalledWith({ color: 'red' }, SUBMIT_CONTEXT),
       );
       expect(combobox).toHaveValue('Red');
     });
@@ -725,12 +734,10 @@ describe('<ComboBox />', () => {
       expect(combobox).toHaveAttribute('aria-expanded', 'true');
       await userEvent.keyboard('{Enter}');
 
-      await waitFor(() =>
-        expect(formInstance.getFieldValue('color')).toBe('green'),
-      );
+      await waitFor(() => expect(formInstance.getValue('color')).toBe('green'));
       expect(combobox).toHaveValue('Green');
       // Form calls `onSubmit` a moment later, but marks the submit at once.
-      expect(formInstance.isSubmitting).toBe(false);
+      expect(formInstance.getSnapshot().isSubmitting).toBe(false);
       expect(onSubmit).not.toHaveBeenCalled();
     });
 
@@ -751,7 +758,10 @@ describe('<ComboBox />', () => {
         await userEvent.keyboard('{Enter}');
 
         await waitFor(() =>
-          expect(onSubmit).toHaveBeenCalledWith({ color: 'purple' }),
+          expect(onSubmit).toHaveBeenCalledWith(
+            { color: 'purple' },
+            SUBMIT_CONTEXT,
+          ),
         );
         expect(combobox).toHaveValue('purple');
       },
@@ -768,7 +778,7 @@ describe('<ComboBox />', () => {
       await userEvent.keyboard('{Enter}');
 
       await waitFor(() =>
-        expect(onSubmit).toHaveBeenCalledWith({ color: 'red' }),
+        expect(onSubmit).toHaveBeenCalledWith({ color: 'red' }, SUBMIT_CONTEXT),
       );
       expect(combobox).toHaveValue('Red');
       expect(combobox).toHaveAttribute('aria-expanded', 'false');
@@ -794,8 +804,8 @@ describe('<ComboBox />', () => {
         await userEvent.keyboard('{Enter}');
 
         expect(combobox).toHaveValue('');
-        expect(formInstance.getFieldValue('color')).toBeFalsy();
-        expect(formInstance.isSubmitting).toBe(false);
+        expect(formInstance.getValue('color')).toBeFalsy();
+        expect(formInstance.getSnapshot().isSubmitting).toBe(false);
         expect(onSubmit).not.toHaveBeenCalled();
       });
 
@@ -805,7 +815,7 @@ describe('<ComboBox />', () => {
         await typeAndShowAll(combobox);
         await userEvent.tab();
 
-        expect(formInstance.getFieldValue('color')).toBeFalsy();
+        expect(formInstance.getValue('color')).toBeFalsy();
         expect(combobox).toHaveValue('');
       });
     });
@@ -1006,8 +1016,11 @@ describe('<ComboBox />', () => {
     await userEvent.keyboard('{Enter}');
 
     await waitFor(() => {
-      expect(formInstance.getFieldValue('tag')).toBe('CustomValue');
-      expect(onSubmit).toHaveBeenCalledWith({ tag: 'CustomValue' });
+      expect(formInstance.getValue('tag')).toBe('CustomValue');
+      expect(onSubmit).toHaveBeenCalledWith(
+        { tag: 'CustomValue' },
+        SUBMIT_CONTEXT,
+      );
     });
   });
 
@@ -1526,7 +1539,7 @@ describe('<ComboBox />', () => {
     await userEvent.click(options[0]);
 
     await waitFor(() => {
-      expect(formInstance.getFieldValue('color')).toBe('red');
+      expect(formInstance.getValue('color')).toBe('red');
       expect(combobox).toHaveValue('Red');
     });
   });
@@ -2175,7 +2188,7 @@ describe('<ComboBox />', () => {
       await userEvent.keyboard('{Enter}');
 
       expect(onSubmit).not.toHaveBeenCalled();
-      expect(formInstance.getFieldValue('tag')).toBeUndefined();
+      expect(formInstance.getValue('tag')).toBeUndefined();
       expect(combobox).toHaveValue('CustomValue');
 
       await act(async () => {
@@ -2183,7 +2196,7 @@ describe('<ComboBox />', () => {
       });
 
       await waitFor(() => {
-        expect(formInstance.getFieldValue('tag')).toBe('CustomValue');
+        expect(formInstance.getValue('tag')).toBe('CustomValue');
       });
       expect(onSubmit).not.toHaveBeenCalled();
     });
@@ -3353,12 +3366,10 @@ describe('<ComboBox />', () => {
 
     await user.type(combobox, 'Cherry{Enter}');
 
-    await waitFor(() =>
-      expect(formInstance.getFieldValue('fruit')).toBe('cherry'),
-    );
+    await waitFor(() => expect(formInstance.getValue('fruit')).toBe('cherry'));
     expect(combobox).toHaveValue('Cherry');
     // Form calls `onSubmit` a moment later, but marks the submit at once.
-    expect(formInstance.isSubmitting).toBe(false);
+    expect(formInstance.getSnapshot().isSubmitting).toBe(false);
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
