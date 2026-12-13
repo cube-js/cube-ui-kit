@@ -37,7 +37,7 @@ The following API mapping describes migration choices; names are not mechanicall
 | `useField` | `useFieldProps` |
 | `FormContext`, `CubeFormInstance`, `Fields` | `Form.useControllerContext()`, `FormController`, your own model type |
 | `ModernFormProps`, `ModernDialogFormProps` | `CubeFormProps`, `CubeDialogFormProps` |
-| The other `Modern*` types, such as `ModernValidationRule`, `ModernSubmitFailure`, `ModernSubmitContext` | The same name with `Form` for `Modern`: `FormValidationRule`, `FormSubmitFailure`, `FormSubmitContext`. `ModernFormState` is `FormState`. |
+| `ModernValidationRule`, `ModernValidationContext`, `ModernValidationResult`, `ModernFieldValidationResult`, `ModernFieldState`, `ModernFormState`, `ModernSubmitContext`, `ModernSubmitFailure`, `ModernSubmitResult` | `FormValidationRule`, `FormValidationContext`, `FormValidationResult`, `FormFieldValidationResult`, `FormFieldState`, `FormState`, `FormSubmitContext`, `FormSubmitFailure`, `FormSubmitResult` |
 
 For `DialogForm`, pass the controller, move defaults to its creation options, and review dismissal/reset behavior: dialogs cancel pending submission and reset when the editing session ends unless `preserve` is set. Keep the controller outside the dialog when preserving drafts across unmounts. Your own wrappers that took a `Form.useForm()` instance need the same migration; casting a controller to the old instance type does not migrate them.
 

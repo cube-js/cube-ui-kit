@@ -21,16 +21,16 @@ import {
 import type { FormValues } from './read-types';
 import type {
   CallbackBinding,
-  FieldState,
   FormCallbacks,
   FormChange,
-  FormState,
   FormStore,
   FormStoreOptions,
   RegistrationOptions,
   RegistrationToken,
   SetValueOptions,
+  StoreFieldState,
   StoreFieldValidationResult,
+  StoreFormState,
   StoreSubmitResult,
   StoreValidationResult,
   SubmissionToken,
@@ -71,7 +71,7 @@ interface FieldRecord<ErrorValue> {
    * kept errors, until a run settles or the errors are cleared for good.
    */
   errorsHidden?: boolean;
-  status: FieldState['status'];
+  status: StoreFieldState['status'];
   validationRevision: number;
   validation?: AbortController;
   reads?: Map<string, readonly string[]>;
@@ -172,7 +172,7 @@ export function createFormStore<
   let changes: FormChange[] = [];
   const cancellations = new Set<AbortController>();
 
-  let state: FormState<T, ErrorValue> = Object.freeze({
+  let state: StoreFormState<T, ErrorValue> = Object.freeze({
     values: values as FormValues<T>,
     defaultValues: defaults as FormValues<T>,
     activeValues: EMPTY_OBJECT as FormValues<T>,
@@ -374,8 +374,10 @@ export function createFormStore<
     return projectActive(values, tree, state.activeValues) as object;
   }
 
-  function buildSnapshot(): FormState<T, ErrorValue> {
-    const fields: Record<string, FieldState<ErrorValue>> = Object.create(null);
+  function buildSnapshot(): StoreFormState<T, ErrorValue> {
+    const fields: Record<string, StoreFieldState<ErrorValue>> = Object.create(
+      null,
+    );
     const dirtyNames = new Set<string>();
     const touchedNames = new Set<string>();
     let activeCount = 0;
@@ -384,7 +386,7 @@ export function createFormStore<
     let validating = false;
     let resettable = submitError != null;
     for (const record of records.values()) {
-      const field: FieldState<ErrorValue> = {
+      const field: StoreFieldState<ErrorValue> = {
         name: record.name,
         value: readPath(values, record.path),
         defaultValue: readPath(defaults, record.path),
@@ -417,7 +419,7 @@ export function createFormStore<
         validating ||= field.status === 'validating';
       }
     }
-    const next: FormState<T, ErrorValue> = {
+    const next: StoreFormState<T, ErrorValue> = {
       values: values as FormValues<T>,
       defaultValues: defaults as FormValues<T>,
       activeValues: activeValues() as FormValues<T>,
@@ -1329,7 +1331,7 @@ export function createFormStore<
     getActiveValues: () => activeValues() as FormValues<T>,
     subscribe,
     subscribeSelector<Selected>(
-      selector: (snapshot: FormState<T, ErrorValue>) => Selected,
+      selector: (snapshot: StoreFormState<T, ErrorValue>) => Selected,
       listener: (value: Selected, previous: Selected) => void,
       isEqual: (a: Selected, b: Selected) => boolean = Object.is,
     ) {

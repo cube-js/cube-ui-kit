@@ -5,7 +5,7 @@ import type { FormPath } from './values';
 
 export type FieldStatus = 'unvalidated' | 'validating' | 'valid' | 'invalid';
 
-export interface FieldState<ErrorValue = unknown> {
+export interface StoreFieldState<ErrorValue = unknown> {
   readonly name: string;
   readonly value: unknown;
   readonly defaultValue: unknown;
@@ -18,11 +18,11 @@ export interface FieldState<ErrorValue = unknown> {
   readonly validationRevision: number;
 }
 
-export interface FormState<T extends object, ErrorValue = unknown> {
+export interface StoreFormState<T extends object, ErrorValue = unknown> {
   readonly values: FormValues<T>;
   readonly activeValues: FormValues<T>;
   readonly defaultValues: FormValues<T>;
-  readonly fields: Readonly<Record<string, FieldState<ErrorValue>>>;
+  readonly fields: Readonly<Record<string, StoreFieldState<ErrorValue>>>;
   readonly dirtyFields: ReadonlySet<string>;
   readonly touchedFields: ReadonlySet<string>;
   readonly isDirty: boolean;
@@ -159,15 +159,15 @@ export interface FormStore<
   T extends object = Record<string, unknown>,
   ErrorValue = unknown,
 > extends FormControllerBrand {
-  getSnapshot(): FormState<T, ErrorValue>;
-  getFieldSnapshot(path: FormPath): FieldState<ErrorValue> | undefined;
+  getSnapshot(): StoreFormState<T, ErrorValue>;
+  getFieldSnapshot(path: FormPath): StoreFieldState<ErrorValue> | undefined;
   getValue<K extends keyof T & string>(name: K): T[K] | undefined;
   getValue(path: FormPath): unknown;
   getValues(): FormValues<T>;
   getActiveValues(): FormValues<T>;
   subscribe(listener: () => void): () => void;
   subscribeSelector<Selected>(
-    selector: (state: FormState<T, ErrorValue>) => Selected,
+    selector: (state: StoreFormState<T, ErrorValue>) => Selected,
     listener: (value: Selected, previous: Selected) => void,
     isEqual?: (a: Selected, b: Selected) => boolean,
   ): () => void;

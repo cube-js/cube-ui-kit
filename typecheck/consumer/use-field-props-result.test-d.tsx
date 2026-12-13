@@ -79,6 +79,8 @@ export function StrippedBindingInputs(
   props.dependsOn;
   assertType<Equal<typeof props.name, string | undefined>>();
   assertType<Equal<typeof props.value, string | undefined>>();
+  // `FieldBaseProps` types `form` as a controller, so it is stripped too.
+  assertType<Equal<typeof props.form, undefined>>();
 
   return props;
 }

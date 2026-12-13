@@ -6,15 +6,15 @@ import type { ReactNode } from 'react';
 import type { FieldCoreProps, ValidateTrigger } from '../../../types/form';
 import type { FormController, FormState } from './controller';
 import type {
-  FieldState,
   RegistrationOptions,
   RegistrationToken,
+  StoreFieldState,
 } from './types';
 import type { FormPath } from './values';
 
 /** The only state a bound input renders; metadata stays in selector subscribers. */
 export type FieldView = Pick<
-  FieldState<ReactNode>,
+  StoreFieldState<ReactNode>,
   'value' | 'errors' | 'status'
 >;
 
