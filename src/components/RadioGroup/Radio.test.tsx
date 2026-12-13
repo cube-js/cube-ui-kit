@@ -60,7 +60,7 @@ describe('<Radio /> and <RadioGroup />', () => {
 
     expect(radio[0]).toBeChecked();
 
-    expect(formInstance.getFieldValue('test')).toBe('test');
+    expect(formInstance.getValue('test')).toBe('test');
   });
 
   it('should not select a loading button radio', async () => {

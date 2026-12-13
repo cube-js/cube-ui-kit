@@ -162,7 +162,7 @@ export function getControllerInternals<T extends object>(
     : undefined;
   if (!internals) {
     throw new Error(
-      `${receiver} requires a modern form controller created by Form.useController(). Legacy Form instances and bare backend brands are not supported.`,
+      `${receiver} requires a form controller created by Form.useController().`,
     );
   }
   return internals;

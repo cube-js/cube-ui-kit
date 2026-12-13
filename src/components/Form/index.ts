@@ -1,6 +1,6 @@
 import { Field } from './Field';
 import { Form as _Form } from './Form';
-import { FormContext, FormScopeMask, useFormProps } from './FormContext';
+import { FormScopeMask, useFormProps } from './FormContext';
 import { useFormControllerContext } from './modern/ModernControllerContext';
 import {
   FormSubscribe,
@@ -12,16 +12,13 @@ import {
 import { ResetButton } from './ResetButton';
 import { SubmitButton } from './SubmitButton';
 import { SubmitError } from './SubmitError';
-import { useForm } from './use-form';
 
 import type { FormRootComponent } from './Form';
 
 export interface FormComponent extends FormRootComponent {
-  Item: typeof Field;
   SubmitError: typeof SubmitError;
   Submit: typeof SubmitButton;
   Reset: typeof ResetButton;
-  useForm: typeof useForm;
   useController: typeof useFormController;
   useSelector: typeof useFormSelector;
   useValue: typeof useFormValue;
@@ -31,8 +28,6 @@ export interface FormComponent extends FormRootComponent {
 }
 
 const Form: FormComponent = Object.assign(_Form, {
-  Item: Field,
-  useForm,
   useController: useFormController,
   useSelector: useFormSelector,
   useValue: useFormValue,
@@ -48,10 +43,10 @@ export * from './SubmitError';
 export * from './SubmitButton';
 export * from './ResetButton';
 export * from './use-field';
-export { useFormProps, Form, Field, useForm, FormContext, FormScopeMask };
-export type { CubeFormProps } from './Form';
+export { useFormProps, Form, Field, FormScopeMask };
+export type { CubeFormProps, ModernFormProps } from './Form';
 export type { CubeFieldProps } from './Field';
-export type { ModernFormProps } from './ModernFormRoot';
+export type { FormScopeValue } from './FormContext';
 export type {
   FormController,
   ModernFormState,
@@ -72,8 +67,7 @@ export type {
 export type { ModernValidationContext } from './modern/validation';
 export type { FormPath } from './modern/values';
 export type { FormValueAtPath } from './modern/path-types';
-export type { CubeFormInstance } from './use-form';
-export type { FieldTypes, Fields } from './types';
+export type { FieldTypes } from './types';
 
 export type {
   FormField,

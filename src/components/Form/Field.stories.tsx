@@ -2,6 +2,7 @@ import { StoryFn } from '@storybook/react-vite';
 
 import { baseProps } from '../../stories/lists/base-props';
 import { Block } from '../Block/Block';
+import { CopySnippet } from '../CopySnippet/CopySnippet';
 
 import { CubeFieldProps, Field } from './Field';
 
@@ -12,7 +13,7 @@ export default {
     docs: {
       description: {
         component:
-          'Legacy compatibility reference. New forms bind built-in inputs directly; use isReadOnly for read-only input values.',
+          'A label, description and messages around content that is not an input: a value, a snippet, a group of controls. An input takes its label, description and messages itself.',
       },
     },
     controls: {
@@ -31,7 +32,7 @@ export default {
     },
     extra: {
       control: { type: 'text' },
-      description: 'Additional information displayed below help text',
+      description: 'Additional content at the end of the label row',
     },
     labelTooltip: {
       control: { type: 'text' },
@@ -41,19 +42,9 @@ export default {
       control: { type: 'text' },
       description: 'Error message',
     },
-
-    /* Field Properties */
-    name: {
+    message: {
       control: { type: 'text' },
-      description: 'Field name for form data',
-    },
-    defaultValue: {
-      control: { type: 'text' },
-      description: 'Default field value',
-    },
-    rules: {
-      control: { type: null },
-      description: 'Validation rules array',
+      description: 'Message below the content',
     },
 
     /* Presentation */
@@ -88,16 +79,13 @@ export default {
     },
     isDisabled: {
       control: { type: 'boolean' },
-      description: 'Whether the field is disabled',
-      table: {
-        defaultValue: { summary: false },
-      },
+      description: "Whether the field is disabled. Defaults to the form's",
     },
-    isLoading: {
+    requiredMark: {
       control: { type: 'boolean' },
-      description: 'Whether the field is in loading state',
+      description: 'Whether `isRequired` shows its mark',
       table: {
-        defaultValue: { summary: false },
+        defaultValue: { summary: "the form's, else true" },
       },
     },
     isHidden: {
@@ -110,17 +98,12 @@ export default {
     isInvalid: {
       control: { type: 'boolean' },
       description:
-        'Whether the input should display its invalid visual styling. Takes precedence over isValid',
-      table: {
-        defaultValue: { summary: false },
-      },
+        "Whether the field shows the invalid state. Takes precedence over isValid. Defaults to the form's",
     },
     isValid: {
       control: { type: 'boolean' },
-      description: 'Whether the input should display its valid visual styling',
-      table: {
-        defaultValue: { summary: false },
-      },
+      description:
+        "Whether the field shows the valid state. Defaults to the form's",
     },
     validationState: {
       control: { type: 'radio' },
@@ -147,37 +130,24 @@ export default {
     },
 
     /* Advanced */
-    form: {
-      control: { type: null },
-      description: 'Form instance',
+    id: {
+      control: { type: 'text' },
+      description: 'Id of the element the label points at',
     },
     children: {
       control: { type: null },
-      description: 'Field content (input component or function)',
-    },
-
-    isReadOnly: {
-      control: 'boolean',
-      description: 'Whether the field is read-only',
-      table: {
-        type: { summary: 'boolean' },
-      },
+      description: 'The content the label describes. Not an input',
     },
   },
 };
 
-const Template: StoryFn<CubeFieldProps<any>> = (args) => (
-  <Field {...args}>
-    <Block padding="2x" border="#purple-text.10" radius="1r">
-      Read-only content styled as a field
-    </Block>
-  </Field>
-);
+const Template: StoryFn<CubeFieldProps> = (args) => <Field {...args} />;
 
 export const Default = Template.bind({});
 Default.args = {
-  label: 'Field Label',
-  description: 'This is a field description',
+  label: 'Install command',
+  description: 'Run it in your project folder',
+  children: <CopySnippet code="npm install @cube-dev/ui-kit" prefix="$ " />,
 };
 
 export const ReadOnlyContent = Template.bind({});
@@ -185,11 +155,22 @@ ReadOnlyContent.args = {
   label: 'Status',
   description: 'Current system status',
   isValid: true,
+  children: (
+    <Block padding="2x" border="#purple-text.10" radius="1r">
+      System online
+    </Block>
+  ),
 };
 
 export const WithError = Template.bind({});
 WithError.args = {
-  label: 'Error Field',
+  label: 'Region',
+  isRequired: true,
   isInvalid: true,
-  errorMessage: 'This field has an error',
+  errorMessage: 'Pick a region before you deploy',
+  children: (
+    <Block padding="2x" border="#purple-text.10" radius="1r">
+      No region selected
+    </Block>
+  ),
 };

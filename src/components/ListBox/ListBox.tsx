@@ -2625,9 +2625,3 @@ const ListBoxSectionComponent = Object.assign(BaseSection, {
 ListBox.Item = CollectionItem;
 
 ListBox.Section = ListBoxSectionComponent;
-
-Object.defineProperty(ListBox, 'cubeInputType', {
-  value: 'ListBox',
-  enumerable: false,
-  configurable: false,
-});

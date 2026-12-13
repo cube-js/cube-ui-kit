@@ -12,50 +12,31 @@ import type { FormController } from './controller';
 // Real focus/keyboard events exercise subscriptions across conditional field
 // unmount/remount and native form reset. No snapshots are needed for this gate.
 describe('modern subscriptions in Chromium', () => {
-  it.each(['legacy', 'modern'] as const)(
-    '%s custom combobox commits all typed text on native Enter',
-    async (backend) => {
-      const save = vi.fn();
-      const input = (
-        <ComboBox
-          name={backend === 'legacy' ? 'profile.tag' : ['profile', 'tag']}
-          label="Tag"
-          allowsCustomValue
-        >
-          <ComboBox.Item key="known">Known</ComboBox.Item>
-        </ComboBox>
+  it('custom combobox commits all typed text on native Enter', async () => {
+    const save = vi.fn();
+    function Example() {
+      const form = Form.useController({
+        defaultValues: { profile: { tag: '' } },
+      });
+      return (
+        <Form form={form} onSubmit={save}>
+          <ComboBox name={['profile', 'tag']} label="Tag" allowsCustomValue>
+            <ComboBox.Item key="known">Known</ComboBox.Item>
+          </ComboBox>
+          <Form.Submit>Save</Form.Submit>
+        </Form>
       );
-      function Modern() {
-        const form = Form.useController({
-          defaultValues: { profile: { tag: '' } },
-        });
-        return (
-          <Form form={form} onSubmit={save}>
-            {input}
-            <Form.Submit>Save</Form.Submit>
-          </Form>
-        );
-      }
-      renderWithRoot(
-        backend === 'legacy' ? (
-          <Form defaultValues={{ profile: { tag: '' } }} onSubmit={save}>
-            {input}
-            <Form.Submit>Save</Form.Submit>
-          </Form>
-        ) : (
-          <Modern />
-        ),
-      );
-      const combobox = screen.getByRole('combobox', { name: 'Tag' });
-      await userEvent.type(combobox, 'Custom');
-      await waitFor(() =>
-        expect(combobox).toHaveAttribute('aria-expanded', 'false'),
-      );
-      await userEvent.keyboard('{Enter}');
-      await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-      expect(save.mock.calls[0][0]).toEqual({ profile: { tag: 'Custom' } });
-    },
-  );
+    }
+    renderWithRoot(<Example />);
+    const combobox = screen.getByRole('combobox', { name: 'Tag' });
+    await userEvent.type(combobox, 'Custom');
+    await waitFor(() =>
+      expect(combobox).toHaveAttribute('aria-expanded', 'false'),
+    );
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0][0]).toEqual({ profile: { tag: 'Custom' } });
+  });
 
   it('cancels native resets before nested React Aria controls can overwrite current values', async () => {
     const changes = vi.fn();

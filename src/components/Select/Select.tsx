@@ -1270,8 +1270,6 @@ const _Select = forwardRef(
   props: CubeSelectProps<T> & { ref?: ForwardedRef<HTMLDivElement> },
 ) => ReactElement;
 
-(_Select as any).cubeInputType = 'Select';
-
 type SectionComponent = typeof BaseSection;
 
 const SelectSectionComponent = Object.assign(BaseSection, {

@@ -1609,9 +1609,3 @@ export const ComboBox = forwardRef(function ComboBox<T extends object>(
 ComboBox.Item = Item;
 
 ComboBox.Section = BaseSection;
-
-Object.defineProperty(ComboBox, 'cubeInputType', {
-  value: 'ComboBox',
-  enumerable: false,
-  configurable: false,
-});

@@ -14,10 +14,10 @@ import {
 } from '@cube-dev/ui-kit';
 import { Ref, useState } from 'react';
 
-import type { ModernFormProps } from '@cube-dev/ui-kit';
+import type { CubeFormProps } from '@cube-dev/ui-kit';
 
 type Values = { profile: { name: string | null }; enabled: boolean };
-type Submit = ModernFormProps<Values>['onSubmit'];
+type Submit = CubeFormProps<Values>['onSubmit'];
 
 export function TextItemConsumer({
   styled,
@@ -59,46 +59,6 @@ export function ModernConsumer({ onSubmit }: { onSubmit: Submit }) {
         <Form.Submit>Save</Form.Submit>
         <Form.Reset>Reset</Form.Reset>
         <Form.SubmitError />
-      </Form>
-    </Root>
-  );
-}
-
-export function LegacyConsumer({
-  onSubmit,
-}: {
-  onSubmit: (values: unknown) => void;
-}) {
-  'use no memo';
-  // Mutable legacy reads in application code still need an opt-out.
-  const [form] = Form.useForm();
-  return (
-    <Root>
-      <Form form={form} defaultValues={{ name: 'Initial' }} onSubmit={onSubmit}>
-        <TextInput name="name" label="Name" />
-        <output>{form.getFieldValue('name')}</output>
-        <Button onPress={() => form.setFieldValue('name', 'Programmatic')}>
-          Set name
-        </Button>
-        <Form.Submit>Save</Form.Submit>
-        <Form.Reset>Reset</Form.Reset>
-      </Form>
-    </Root>
-  );
-}
-
-export function ImplicitConsumer({
-  onSubmit,
-  empty = false,
-}: {
-  onSubmit: (values: unknown) => void;
-  empty?: boolean;
-}) {
-  return (
-    <Root>
-      <Form onSubmit={onSubmit}>
-        {!empty && <TextInput name="name" label="Name" />}
-        <Form.Submit>Save</Form.Submit>
       </Form>
     </Root>
   );

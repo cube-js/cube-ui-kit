@@ -8,55 +8,16 @@ import { isModernFormController } from './backend';
 import { useFormProps } from './FormContext';
 import { ModernSubmitButton } from './modern/ModernActions';
 import { FieldTypes } from './types';
-import { CubeFormInstance } from './use-form';
 
 import type { FormController } from './modern/controller';
 
 export interface CubeSubmitButtonProps<
-  T extends FieldTypes = FieldTypes,
+  T extends object = FieldTypes,
 > extends Omit<CubeButtonProps, 'form'> {
-  form?: CubeFormInstance<T> | FormController<T>;
-  /** Modern forms: disable after validation fails. Defaults to false so submit can show errors. */
+  /** The controller, when the button is not inside its `<Form>`. */
+  form?: FormController<T>;
+  /** Disable after validation fails. Defaults to false so submit can show errors. */
   disableOnInvalid?: boolean;
-}
-
-function LegacySubmitButton(
-  props: Omit<CubeSubmitButtonProps, 'form'> & {
-    form?: CubeFormInstance<FieldTypes>;
-  },
-  ref: FocusableRef<HTMLElement>,
-) {
-  'use no memo';
-  // Legacy form state is mutable; preserve its render-time reads until migration.
-
-  const providerProps = useProviderProps({} as CubeButtonProps);
-
-  props = useFormProps(props);
-
-  const { isDisabled: isContextDisabled } = providerProps;
-
-  props = useFormProps(props);
-
-  const {
-    form,
-    isDisabled,
-    disableOnInvalid: _disableOnInvalid,
-    ...otherProps
-  } = props;
-  const isSomethingDisabled = isDisabled || isContextDisabled;
-
-  return (
-    <Button
-      ref={ref}
-      type="primary"
-      htmlType="submit"
-      isLoading={form?.isSubmitting}
-      isDisabled={
-        isSomethingDisabled || form?.isSubmitting ? true : form?.isInvalid
-      }
-      {...otherProps}
-    />
-  );
 }
 
 function SubmitButton(
@@ -64,6 +25,10 @@ function SubmitButton(
   ref: FocusableRef<HTMLElement>,
 ) {
   const resolved = useFormProps(props);
+  const { isDisabled: isContextDisabled } = useProviderProps(
+    {} as CubeButtonProps,
+  );
+
   if (isModernFormController(resolved.form)) {
     return (
       <ModernSubmitButton
@@ -73,17 +38,26 @@ function SubmitButton(
       />
     );
   }
+
+  // No controller: a plain submit button for a native form.
+  const {
+    form: _form,
+    disableOnInvalid: _disableOnInvalid,
+    isDisabled,
+    ...otherProps
+  } = resolved;
+
   return (
-    <LegacySubmitButtonWithRef
-      {...(props as Omit<CubeSubmitButtonProps, 'form'> & {
-        form?: CubeFormInstance<FieldTypes>;
-      })}
+    <Button
       ref={ref}
+      type="primary"
+      htmlType="submit"
+      isDisabled={isDisabled || isContextDisabled}
+      {...otherProps}
     />
   );
 }
 
-const LegacySubmitButtonWithRef = forwardRef(LegacySubmitButton);
 const _SubmitButton = forwardRef(SubmitButton);
 
 _SubmitButton.displayName = 'SubmitButton';

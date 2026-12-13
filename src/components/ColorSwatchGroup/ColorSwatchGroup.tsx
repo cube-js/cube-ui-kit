@@ -439,5 +439,3 @@ export const ColorSwatchGroup = forwardRef(function ColorSwatchGroup(
     labelProps: mergeProps(props.labelProps, labelProps),
   });
 });
-
-(ColorSwatchGroup as any).cubeInputType = 'Picker';

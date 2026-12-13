@@ -15,7 +15,7 @@ export function ModernDialogConsumer() {
   const form = Form.useController<Profile>({
     defaultValues: { email: null, user: { name: '' } },
   });
-  const props: ModernDialogFormProps<Profile> = {
+  const props: CubeDialogFormProps<Profile> = {
     form,
     title: 'Profile',
     submitValues: 'all',
@@ -58,8 +58,8 @@ export function ModernDialogConsumer() {
   );
   // @ts-expect-error modern defaults belong on the creator
   const defaults = <DialogForm form={form} defaultValues={{ email: '' }} />;
-  // @ts-expect-error legacy prop bags cannot accept a modern controller
-  const legacyProps: CubeDialogFormProps<Profile> = { form };
+  // The deprecated alias still names the same props.
+  const aliased: ModernDialogFormProps<Profile> = props;
   return (
     <>
       <DialogForm {...props} noActions>
@@ -76,25 +76,7 @@ export function ModernDialogConsumer() {
       </DialogForm>
       {root}
       {defaults}
-      {String(legacyProps)}
+      {String(aliased)}
     </>
-  );
-}
-
-export function LegacyDialogConsumer() {
-  const [form] = Form.useForm<{ email: string }>();
-  return (
-    <DialogForm
-      form={form}
-      defaultValues={{ email: '' }}
-      onSubmit={(values) => {
-        const email: string | undefined = values.email;
-        // @ts-expect-error legacy inline inference is preserved
-        const invalid: number = values.email;
-        void [email, invalid];
-      }}
-    >
-      <TextInput name="email" label="Email" rules={[{ required: true }]} />
-    </DialogForm>
   );
 }

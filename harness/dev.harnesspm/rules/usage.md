@@ -3,7 +3,7 @@
 ## Components
 
 - Build screens from `@cube-dev/ui-kit` components before writing your own. Before you use a component, read its page in the UI Kit docs index.
-- For a new form, use `Form.useController`. Read the modern form guide in the UI Kit docs index first.
+- Every `<Form>` takes a controller from `Form.useController`. Read the modern form guide in the UI Kit docs index first.
 
 ## Styling
 

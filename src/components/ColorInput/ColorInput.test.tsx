@@ -449,7 +449,7 @@ describe('<ColorInput />', () => {
       await userEvent.click(getByRole('textbox'));
       await userEvent.paste('rgb(255 0 0)');
 
-      expect(formInstance.getFieldValue('brand')).toBe('#ff0000');
+      expect(formInstance.getValue('brand')).toBe('#ff0000');
     });
 
     it('takes its initial value from the form', () => {
@@ -485,7 +485,7 @@ describe('<ColorInput />', () => {
         fireEvent.change(green, { target: { value: '200' } });
       });
 
-      expect(formInstance.getFieldValue('brand')).toBe('#7ac8bf');
+      expect(formInstance.getValue('brand')).toBe('#7ac8bf');
     }, 10000);
 
     it('reports a validation error', async () => {

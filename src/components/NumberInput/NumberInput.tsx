@@ -153,7 +153,7 @@ function NumberInput(
       ? [
           {
             message: integerError,
-            // Rejected, not returned: the legacy form ignores a returned error.
+            // Rejected without a reason, so the error shown is `message`.
             validator: (_rule, value) =>
               isFraction(value) ? Promise.reject() : undefined,
           },
@@ -326,8 +326,6 @@ function NumberInput(
  * NumberFields allow users to enter a number and increment or decrement the value using stepper buttons.
  */
 const _NumberInput = forwardRef(NumberInput);
-
-(_NumberInput as any).cubeInputType = 'Number';
 
 _NumberInput.displayName = 'NumberInput';
 

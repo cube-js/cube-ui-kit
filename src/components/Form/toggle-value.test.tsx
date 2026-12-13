@@ -4,7 +4,7 @@ import { renderWithRoot, screen, userEvent } from '../../test/index';
 import { Checkbox } from '../Checkbox/Checkbox';
 import { Switch } from '../Switch/Switch';
 
-import { Form, useForm } from './index';
+import { Form } from './index';
 
 vi.mock('../../hooks/use-warn');
 
@@ -21,27 +21,14 @@ describe.each([
   ],
   ['Switch', 'switch', <Switch name="terms" value="yes" aria-label="Terms" />],
 ] as [string, string, ReactElement][])('a form-bound %s', (_, role, toggle) => {
-  function LegacyForm() {
-    const [form] = useForm();
-
-    return (
-      <Form form={form} defaultValues={{ terms: false }}>
-        {toggle}
-      </Form>
-    );
-  }
-
-  function ModernForm() {
+  function TermsForm() {
     const form = Form.useController({ defaultValues: { terms: false } });
 
     return <Form form={form}>{toggle}</Form>;
   }
 
-  it.each([
-    ['legacy', LegacyForm],
-    ['modern', ModernForm],
-  ])('keeps its own value attribute in a %s form', async (_, Wrapper) => {
-    renderWithRoot(<Wrapper />);
+  it('keeps its own value attribute', async () => {
+    renderWithRoot(<TermsForm />);
 
     const input = screen.getByRole(role) as HTMLInputElement;
 

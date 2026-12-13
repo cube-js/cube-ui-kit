@@ -11,7 +11,7 @@ export function useFormControllerContext<
   const controller = useContext(ModernControllerContext);
   if (!controller) {
     throw new Error(
-      'Form.useControllerContext() requires a modern <Form> root. Legacy forms and FormScopeMask do not provide a modern controller.',
+      'Form.useControllerContext() requires a <Form> root. FormScopeMask does not provide a controller.',
     );
   }
   return controller;

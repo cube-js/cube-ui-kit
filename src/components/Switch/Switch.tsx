@@ -310,7 +310,6 @@ function Switch(rawProps: WithNullableSelected<CubeSwitchProps>, ref) {
  */
 let _Switch = forwardRef(Switch);
 
-(_Switch as any).cubeInputType = 'Checkbox';
 _Switch.displayName = 'Switch';
 
 export { _Switch as Switch };

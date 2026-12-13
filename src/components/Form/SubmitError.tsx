@@ -10,7 +10,6 @@ import { useI18n } from '../../i18n/use-i18n';
 import { Alert } from '../Alert/Alert';
 import { CubeAlertProps } from '../Alert/types';
 
-import { FormContext } from './FormContext';
 import { ModernControllerContext } from './modern/ModernControllerContext';
 import { useFormSelector } from './modern/react';
 
@@ -81,17 +80,10 @@ function SubmitError(
   ref: ForwardedRef<HTMLDivElement>,
 ) {
   const context = useContext(ModernControllerContext);
-  const modern = form ?? context;
-  const legacy = useContext(FormContext) as SubmitErrorContextProps;
-  return modern ? (
-    <ModernSubmitError {...props} form={modern} alertRef={ref} />
-  ) : (
-    <ForwardedErrorAlert
-      {...props}
-      ref={ref}
-      submitError={legacy.submitError}
-    />
-  );
+  const controller = form ?? context;
+  return controller ? (
+    <ModernSubmitError {...props} form={controller} alertRef={ref} />
+  ) : null;
 }
 
 /**

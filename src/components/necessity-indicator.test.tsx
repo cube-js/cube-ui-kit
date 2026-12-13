@@ -29,6 +29,19 @@ describe('necessity indicators', () => {
       expect(getByRole('textbox')).toHaveAttribute('aria-required', 'true');
     });
 
+    it('should keep the mark when a required rule joins isRequired', () => {
+      const { container } = renderWithForm(
+        <TextInput
+          name="email"
+          label="Email"
+          isRequired
+          rules={[{ required: true }]}
+        />,
+      );
+
+      expect(star(container)).not.toBeNull();
+    });
+
     it('should mark a field outside of a form', () => {
       const { container } = renderWithRoot(
         <TextInput label="Email" isRequired />,
@@ -171,32 +184,12 @@ describe('necessity indicators', () => {
     });
   });
 
-  describe('legacy <Field />', () => {
-    it('should not mark a field that is only required by a rule', () => {
-      const { container, getByRole } = renderWithForm(
-        <Field name="email" rules={[{ required: true }]}>
-          <TextInput label="Email" />
-        </Field>,
-      );
-
-      expect(star(container)).toBeNull();
-      expect(getByRole('textbox')).toHaveAttribute('aria-required', 'true');
-    });
-
-    it('should mark a field with an explicit isRequired', () => {
-      const { container } = renderWithForm(
-        <Field name="email" isRequired>
-          <TextInput label="Email" />
-        </Field>,
-      );
-
-      expect(star(container)).not.toBeNull();
-    });
-
-    it('should keep a mark the input asks for itself', () => {
-      const { container } = renderWithForm(
-        <Field name="email" rules={[{ required: true }]}>
-          <TextInput label="Email" isRequired />
+  // `Field` puts the same marks on content that is not an input.
+  describe('<Field />', () => {
+    it('should mark it with an explicit isRequired', () => {
+      const { container } = renderWithRoot(
+        <Field label="Email" isRequired>
+          <span>me@example.com</span>
         </Field>,
       );
 
@@ -204,9 +197,9 @@ describe('necessity indicators', () => {
     });
 
     it('should render an (optional) note', () => {
-      const { getByText } = renderWithForm(
-        <Field name="nickname" isOptional>
-          <TextInput label="Nickname" />
+      const { getByText } = renderWithRoot(
+        <Field label="Nickname" isOptional>
+          <span>Bob</span>
         </Field>,
       );
 

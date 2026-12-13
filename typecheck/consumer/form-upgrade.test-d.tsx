@@ -2,9 +2,10 @@ import { Form, TextInput } from '@cube-dev/ui-kit';
 
 import type { ValidationRule } from '@cube-dev/ui-kit';
 
-// Existing Cloud forms pass inline one-argument callbacks without annotations.
+// Existing Cloud forms pass inline one-argument callbacks without annotations,
+// and legacy validator rules, typed and nested, to inputs.
 export function LegacyUpgrade() {
-  const [form] = Form.useForm<{ email: string }>();
+  const form = Form.useController<{ email: string; query: string }>();
   const legacyRules = [
     {
       validator: (_rule: ValidationRule, value: string) =>
@@ -20,31 +21,18 @@ export function LegacyUpgrade() {
     ],
   ];
   return (
-    <>
-      <Form
-        onSubmit={(values) => {
-          console.log(values);
-        }}
-        onSubmitFailed={(error) => {
-          console.log(error);
-        }}
-      />
-      <Form
-        form={form}
-        onSubmit={(values) => {
-          const email: string = values.email;
-          // @ts-expect-error legacy callback inference must not degrade to any
-          const wrong: number = values.email;
-          console.log(email, wrong);
-        }}
-        onSubmitFailed={(error) => {
-          console.log(error);
-        }}
-      >
-        <TextInput name="email" rules={legacyRules} />
-        <TextInput name="query" rules={legacyNestedRules} />
-      </Form>
-    </>
+    <Form
+      form={form}
+      onSubmit={(values) => {
+        console.log(values);
+      }}
+      onSubmitFailed={(error) => {
+        console.log(error);
+      }}
+    >
+      <TextInput name="email" rules={legacyRules} />
+      <TextInput name="query" rules={legacyNestedRules} />
+    </Form>
   );
 }
 

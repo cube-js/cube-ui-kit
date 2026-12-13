@@ -820,7 +820,7 @@ describe('<NumberInput />', () => {
 
     // A descriptor's own options replace the input's `rules`, so the
     // control's rule has to reach the binding past them.
-    describe.each(['legacy', 'name', 'descriptor'] as const)(
+    describe.each(['name', 'descriptor'] as const)(
       'in a form bound by %s',
       (binding) => {
         const renderInForm = (rules?: FieldValidationRule[]) => {
@@ -846,24 +846,10 @@ describe('<NumberInput />', () => {
             </>
           );
 
-          function Legacy() {
-            const [form] = Form.useForm();
-
-            return (
-              <Form form={form} onSubmit={onSubmit}>
-                {input}
-              </Form>
-            );
-          }
-
           renderWithRoot(
-            binding === 'legacy' ? (
-              <Legacy />
-            ) : (
-              <Form form={modern} onSubmit={onSubmit}>
-                {input}
-              </Form>
-            ),
+            <Form form={modern} onSubmit={onSubmit}>
+              {input}
+            </Form>,
           );
 
           return { onSubmit, input: screen.getByRole('textbox') };

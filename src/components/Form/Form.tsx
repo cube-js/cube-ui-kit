@@ -1,5 +1,4 @@
-import { useObjectRef } from '@react-aria/utils';
-import { CONTAINER_STYLES, ContainerStyleProps, Styles } from '@tenphi/tasty';
+import { ContainerStyleProps, Styles } from '@tenphi/tasty';
 import {
   FormEvent,
   FormHTMLAttributes,
@@ -7,45 +6,25 @@ import {
   ReactElement,
   ReactNode,
   Ref,
-  useRef,
 } from 'react';
 
-import { useCombinedRefs } from '../../hooks/use-combined-refs';
-import { useEvent } from '../../hooks/use-event';
-import { useValidationProps } from '../../hooks/use-validation-props';
-import { Provider, useProviderProps } from '../../providers/Provider';
 import { FormBaseProps } from '../../types/form';
-import { filterComponentBaseProps } from '../../utils/component-base-props';
-import { timeout } from '../../utils/promise';
-import { extractStyles } from '../../utils/styles';
 
-import { isModernFormController } from './backend';
-import {
-  FormContext,
-  FormPresentationContext,
-  FormPresentationContextValue,
-} from './FormContext';
-import { FormElement, formPropNames } from './FormElement';
-import { ModernControllerContext } from './modern/ModernControllerContext';
 import { ModernFormRoot } from './ModernFormRoot';
-import { resetUnboundControls } from './reset-unbound-controls';
 import { FieldTypes } from './types';
-import { CubeFormData, CubeFormInstance, useForm } from './use-form';
 
 import type { ComponentBaseProps } from '../../utils/component-base-props';
-import type { ModernFormProps } from './ModernFormRoot';
+import type { FormController } from './modern/controller';
+import type { FormCallbacks } from './modern/types';
 
-/** Separate overloads retain contextual callback typing for each backend. */
 export interface FormRootComponent {
-  <T extends FieldTypes = FieldTypes>(
+  <T extends object = FieldTypes>(
     props: CubeFormProps<T> & { ref?: Ref<HTMLFormElement> },
-  ): ReactElement;
-  <T extends FieldTypes = FieldTypes>(
-    props: ModernFormProps<T> & { ref?: Ref<HTMLFormElement> },
   ): ReactElement;
 }
 
-export interface CubeFormProps<T extends FieldTypes = FieldTypes>
+/** The root owns callback bindings; subscriptions stay in descendants. */
+export interface CubeFormProps<T extends object = FieldTypes>
   extends
     FormBaseProps,
     ComponentBaseProps,
@@ -54,251 +33,35 @@ export interface CubeFormProps<T extends FieldTypes = FieldTypes>
       FormHTMLAttributes<HTMLFormElement>,
       'action' | 'autoComplete' | 'encType' | 'method' | 'target'
     > {
+  /** The controller created by `Form.useController()`. */
+  form: FormController<T>;
   /** Form name */
   name?: string;
-  /** Default field values */
-  defaultValues?: Partial<T>;
-  /** Trigger when any value of the Field is changed */
-  onValuesChange?: CubeFormInstance<T>['onValuesChange'];
-  /** Trigger on form submit and success */
-  onSubmit?: CubeFormInstance<T>['onSubmit'];
-  /** Trigger on form submit and failed */
-  onSubmitFailed?: (any?) => void | Promise<any>;
-  /** Set form instance created by useForm */
-  form?: CubeFormInstance<T, CubeFormData<T>>;
+  /** Seed defaults in `Form.useController({ defaultValues })` instead. */
+  defaultValues?: never;
+  /** Runs before a controller reset; preventDefault cancels the reset, including nested controls. */
+  onReset?: (event: FormEvent<HTMLFormElement>) => void;
+  /** Reserved for controller reset interception. Use onReset to cancel. */
+  onResetCapture?: never;
+  onSubmit?: FormCallbacks<T, ReactNode>['onSubmit'];
+  onSubmitFailed?: FormCallbacks<T, ReactNode>['onSubmitFailed'];
+  onValuesChange?: FormCallbacks<T, ReactNode>['onValuesChange'];
+  /** Payload selection for native submission, including Enter and external buttons. */
+  submitValues?: 'active' | 'all';
   /** The size of the side area with labels. Only for `labelPosition="side"` */
   labelWidth?: Styles['width'];
   orientation?: 'vertical' | 'horizontal';
 }
 
-/**
- * The legacy backend's root: the current engine under an internal name. Its
- * role is compatibility; see `legacy-contract/README.md` for what is frozen.
- */
-function LegacyFormRoot<T extends FieldTypes>(
+/** @deprecated Use `CubeFormProps`: a form has one engine now. */
+export type ModernFormProps<T extends object = Record<string, unknown>> =
+  CubeFormProps<T>;
+
+function Form<T extends object>(
   props: CubeFormProps<T>,
   ref: Ref<HTMLFormElement>,
 ) {
-  'use no memo';
-  // Legacy form state is mutable; preserve its render-time reads until migration.
-
-  props = useValidationProps(useProviderProps(props));
-  let {
-    qa,
-    name,
-    children,
-    labelPosition,
-    orientation,
-    necessityIndicator,
-    isDisabled,
-    isReadOnly,
-    isInvalid,
-    isValid,
-    labelStyles,
-    validateTrigger,
-    showValid,
-    defaultValues,
-    onValuesChange,
-    requiredMark = true,
-    form,
-    labelWidth,
-    onSubmit,
-    onSubmitFailed,
-    ...otherProps
-  } = props;
-  const defaultValuesRef = useRef(defaultValues);
-  const firstRunRef = useRef(true);
-  const isHorizontal = orientation === 'horizontal';
-
-  if (!orientation) {
-    orientation = 'vertical';
-  }
-
-  if (!labelPosition) {
-    labelPosition = isHorizontal ? 'side' : 'top';
-  }
-
-  if (!labelWidth) {
-    labelWidth = isHorizontal ? 'auto' : undefined;
-  }
-
-  ref = useCombinedRefs(ref);
-
-  let onSubmitCallback;
-
-  if ((onSubmit || onSubmitFailed) && !otherProps.action) {
-    onSubmitCallback = async (e) => {
-      if (e && e?.preventDefault) {
-        e && e?.preventDefault && e?.preventDefault();
-        e && e?.stopPropagation && e?.stopPropagation();
-
-        if (e.nativeEvent) {
-          const evt = e.nativeEvent;
-
-          if (
-            evt.submitter &&
-            evt.submitter.getAttribute('type') !== 'submit'
-          ) {
-            return;
-          }
-        }
-      }
-
-      if (!form || form.isSubmitting) return;
-
-      form.submitError = null;
-      form.setSubmitting(true);
-
-      try {
-        try {
-          await form.validateFields();
-        } catch (e) {
-          form?.setSubmitting(false);
-
-          return;
-        }
-
-        await timeout();
-        await onSubmit?.(form.getFormData());
-      } catch (e) {
-        await timeout();
-
-        // errors are shown
-        form.submitError = e as ReactNode;
-        // transfer errors to the callback
-        onSubmitFailed?.(e);
-
-        if (e instanceof Error) {
-          throw e;
-        }
-      } finally {
-        form?.setSubmitting(false);
-      }
-
-      // output data from form directly
-      // onSubmit(Object.fromEntries(new FormData(e.target).entries()));
-    };
-  }
-
-  [form] = useForm<T>(form, ref && ref.current, {
-    onSubmit: onSubmitCallback,
-    onValuesChange,
-  });
-
-  // A native reset (`ResetButton` is `type="reset"`) reaches React Aria's
-  // `useFormReset` listener on every input, which writes the value the input
-  // started with through `onChange` and ignores `preventDefault`; a
-  // `CheckboxGroup` even lands on `[]`. Reset the form once instead, in
-  // capture, before those listeners run, as `ModernFormRoot` does, and report
-  // the result to `onValuesChange`. Also with `action`: it hands only the submit
-  // to the browser, and the form still owns every bound value. Controls it does
-  // not own get the browser's reset from `resetUnboundControls`.
-  const handleReset = useEvent((event: FormEvent<HTMLFormElement>) => {
-    event.stopPropagation();
-    event.preventDefault();
-    resetUnboundControls(
-      event.currentTarget,
-      (name) => form.getFieldInstance(name) != null,
-    );
-    form.resetFields();
-    form.onValuesChange?.(form.getFormData());
-  });
-
-  let styles = extractStyles(otherProps, CONTAINER_STYLES);
-
-  if (labelWidth) {
-    styles['$label-width'] = labelWidth;
-  }
-
-  let domRef = useObjectRef(ref);
-
-  const presentation: FormPresentationContextValue = {
-    labelPosition,
-    labelStyles,
-    orientation,
-    necessityIndicator,
-    validateTrigger,
-    requiredMark,
-    showValid,
-    idPrefix: name,
-  };
-
-  let ctx = {
-    ...presentation,
-    form,
-    submitError: form.submitError,
-  };
-
-  if (firstRunRef.current && form) {
-    if (defaultValues) {
-      form.setInitialFieldsValue(defaultValues);
-      form.resetFields(undefined, true);
-      firstRunRef.current = false;
-    }
-  }
-
-  if (defaultValuesRef.current !== defaultValues) {
-    form?.setInitialFieldsValue(defaultValues ?? {});
-    defaultValuesRef.current = defaultValues;
-  }
-
-  return (
-    <FormElement
-      {...filterComponentBaseProps(otherProps, { propNames: formPropNames })}
-      ref={domRef}
-      noValidate
-      qa={qa}
-      styles={styles}
-      mods={{
-        'has-sider': labelPosition === 'side',
-        'has-split': labelPosition === 'split',
-        horizontal: isHorizontal,
-        ...otherProps.mods,
-      }}
-      onSubmit={onSubmitCallback}
-      onResetCapture={handleReset}
-    >
-      <ModernControllerContext.Provider value={null}>
-        <FormPresentationContext.Provider value={presentation}>
-          <FormContext.Provider value={ctx}>
-            <Provider
-              insideForm={true}
-              isDisabled={isDisabled}
-              isReadOnly={isReadOnly}
-              isInvalid={isInvalid}
-              isValid={isValid}
-            >
-              {children}
-            </Provider>
-          </FormContext.Provider>
-        </FormPresentationContext.Provider>
-      </ModernControllerContext.Provider>
-    </FormElement>
-  );
-}
-
-const _LegacyFormRoot = forwardRef(LegacyFormRoot) as unknown as <
-  T extends FieldTypes,
->(
-  props: CubeFormProps<T> & { ref?: Ref<HTMLFormElement> },
-) => ReactElement;
-
-(_LegacyFormRoot as any).displayName = 'LegacyFormRoot';
-
-/**
- * The `<Form>` facade. It chooses the root by the brand of the `form` prop
- * before any backend hook runs. Without an explicit modern controller it is
- * the legacy root, so existing `<Form>` and `Form.useForm()` keep their behavior.
- */
-function Form<T extends FieldTypes>(
-  props: CubeFormProps<T> | ModernFormProps<T>,
-  ref: Ref<HTMLFormElement>,
-) {
-  if (isModernFormController(props.form)) {
-    return <ModernFormRoot {...(props as ModernFormProps<T>)} ref={ref} />;
-  }
-
-  return <_LegacyFormRoot {...(props as CubeFormProps<T>)} ref={ref} />;
+  return <ModernFormRoot {...props} ref={ref} />;
 }
 
 /**
@@ -308,4 +71,4 @@ const _Form = forwardRef(Form) as unknown as FormRootComponent;
 
 (_Form as any).displayName = 'Form';
 
-export { _Form as Form, _LegacyFormRoot as LegacyFormRoot };
+export { _Form as Form };

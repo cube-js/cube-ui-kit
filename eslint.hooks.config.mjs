@@ -16,7 +16,6 @@ const ignores = {
     '**/*.d.ts',
     'src/test/**',
     'src/stories/**',
-    '**/legacy-contract/**',
     '**/__mocks__/**',
     'src/eslint-plugin/fixtures.tsx',
   ],

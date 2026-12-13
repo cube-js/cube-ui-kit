@@ -10,8 +10,6 @@ import {
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 
-import { CubeFormInstance } from '../use-form';
-
 import { createFormController, getControllerInternals } from './controller';
 import { useFormController, useFormSelector } from './react';
 
@@ -232,13 +230,13 @@ describe('modern React creation and selection', () => {
     ).toBe(0);
   });
 
-  it('rejects a legacy instance with an actionable error', () => {
+  it('rejects an object that is not a controller with an actionable error', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       expect(() =>
         renderHook(() =>
           useFormSelector(
-            new CubeFormInstance() as unknown as FormController,
+            { getSnapshot() {} } as unknown as FormController,
             (state) => state.isDirty,
           ),
         ),

@@ -260,7 +260,7 @@ A dialog's width never comes from its content: it is the `dialog` query containe
    ```jsx
    <Dialog>
      <Header><Title>Edit</Title></Header>
-     <Form>
+     <Form form={form} onSubmit={save}>
        <Content>{/* long body, scrolls */}</Content>
        <Footer>
          <Button type="primary" htmlType="submit">Save</Button>

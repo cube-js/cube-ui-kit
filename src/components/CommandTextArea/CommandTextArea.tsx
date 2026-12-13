@@ -870,10 +870,4 @@ Object.assign(_CommandTextArea, {
   displayName: 'CommandTextArea',
 });
 
-Object.defineProperty(_CommandTextArea, 'cubeInputType', {
-  value: 'CommandTextArea',
-  enumerable: false,
-  configurable: false,
-});
-
 export { _CommandTextArea as CommandTextArea };

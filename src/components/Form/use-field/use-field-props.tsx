@@ -11,7 +11,6 @@ import { mergeProps } from '../../../utils/merge-props';
 import { warn } from '../../../utils/warnings';
 import { useFieldDescribedBy } from '../../FieldWrapper/field-description';
 import { isModernFormController } from '../backend';
-import { useInsideLegacyField } from '../Field';
 import { useFormProps } from '../FormContext';
 import { getFieldKey } from '../modern/values';
 
@@ -60,15 +59,15 @@ const defaultValuePropsMapper = ({ value, onChange }) => ({
 type StrippedFieldKey = 'field' | 'dependsOn' | 'deps';
 
 /**
- * A modern controller is stripped at runtime, so each member of `form` that is
- * one becomes `undefined`; a legacy instance survives, and `any` stays `any`.
- * Distributive, so it still applies when `Props` is a type parameter.
+ * A form controller is stripped at runtime, so each member of `form` that is
+ * one becomes `undefined`, and `any` stays `any`. Distributive, so it still
+ * applies when `Props` is a type parameter.
  */
 type ResolvedFieldForm<Form> = Form extends ModernFormBrand ? undefined : Form;
 
 /**
  * The input's declared prop shape minus what the hook always strips: a DOM-safe
- * name, no binding inputs, and no modern controller in `form`.
+ * name, no binding inputs, and no controller in `form`.
  */
 type ResolvedFieldProps<Props> = {
   [
@@ -85,11 +84,9 @@ type ResolvedFieldProps<Props> = {
  * `docs/rules/input-components.md`).
  *
  * Every hook below runs on every render, whatever the mode: standalone (no
- * `name`), inside the deprecated `<Field>`, disabled through
- * `unsafe__isDisabled`, or bound to a form. The mode only decides which props
- * come back, so an input can gain or lose a `name`, or move between forms,
- * without changing its hook order. The legacy binding (`useField`) is the
- * legacy backend's adapter and is inert when the field is not bound to it.
+ * `name`), disabled through `unsafe__isDisabled`, or bound to a form. The mode
+ * only decides which props come back, so an input can gain or lose a `name`,
+ * or move between forms, without changing its hook order.
  */
 export function useFieldProps<
   T extends FieldTypes,
@@ -128,8 +125,6 @@ export function useFieldProps<
     showsValidateErrors = false,
   } = params;
 
-  const isInsideLegacyField = useInsideLegacyField();
-
   if (props.rules && !props.name) {
     warn(
       `The "rules" prop is not suitable for fields that are not part of a form. Use "name" prop to link the field to a form.`,
@@ -138,7 +133,7 @@ export function useFieldProps<
 
   const hasName = props.name != null;
   const generatedId = useId();
-  const isBound = hasName && !isInsideLegacyField && !isDisabled;
+  const isBound = hasName && !isDisabled;
 
   const field = useFieldBinding<T, Props>(
     params.controlRules?.length
@@ -162,7 +157,7 @@ export function useFieldProps<
   });
 
   function resolveResult(): Props {
-    if (isInsideLegacyField || isDisabled) {
+    if (isDisabled) {
       return props;
     }
 
@@ -228,20 +223,15 @@ export function useFieldProps<
   // A field without a `label` still renders the field chrome when it is bound
   // to a form, its caller gives the chrome something to show (see
   // `asksForFieldChrome`), or it shows the errors of a `validate`
-  // (`showsValidateErrors`). A nameless legacy Field already owns its child's
-  // chrome. A named one binds its child and delegates presentation to it; its
-  // message props come and go with the error, so they decide nothing.
-  const resolved = isInsideLegacyField
-    ? hasName
-      ? withFieldChrome(resolveResult())
-      : { ...resolveResult(), isBare: true }
-    : (isBound && !isOutsideOfForm) ||
-        asksForFieldChrome(inputProps) ||
-        (showsValidateErrors && 'validate' in inputProps)
+  // (`showsValidateErrors`).
+  const resolved =
+    (isBound && !isOutsideOfForm) ||
+    asksForFieldChrome(inputProps) ||
+    (showsValidateErrors && 'validate' in inputProps)
       ? withFieldChrome(resolveResult())
       : resolveResult();
-  // React Aria forwards `form` to native inputs. A modern controller is a
-  // binding source, never an HTML form id, including in standalone/group mode.
+  // React Aria forwards `form` to native inputs. A controller is a binding
+  // source, never an HTML form id, including in standalone/group mode.
   const result = isModernFormController(resolved.form)
     ? { ...resolved, form: undefined }
     : resolved;

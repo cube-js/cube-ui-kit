@@ -496,7 +496,7 @@ describe('<ToggleGroup />', () => {
       expect(onBlur).toHaveBeenCalledTimes(1);
     });
 
-    it('validates on blur and marks the field touched (modern form)', async () => {
+    it('validates on blur and marks the field touched', async () => {
       const form = createFormController({
         defaultValues: { display: null as Key | null },
       });
@@ -526,7 +526,7 @@ describe('<ToggleGroup />', () => {
   });
 
   describe('form', () => {
-    it('binds a single selection to a key or null (legacy form)', async () => {
+    it('binds a single selection to a key or null', async () => {
       const { formInstance } = renderWithForm(
         <ToggleGroup name="display" label="Display">
           {options()}
@@ -536,13 +536,13 @@ describe('<ToggleGroup />', () => {
       const [, sparkline] = screen.getAllByRole('radio');
 
       await userEvent.click(sparkline);
-      expect(formInstance.getFieldValue('display')).toBe('sparkline');
+      expect(formInstance.getValue('display')).toBe('sparkline');
 
       await userEvent.click(sparkline);
-      expect(formInstance.getFieldValue('display')).toBeNull();
+      expect(formInstance.getValue('display')).toBeNull();
     });
 
-    it('binds a multiple selection to an array (modern form)', async () => {
+    it('binds a multiple selection to an array', async () => {
       const form = createFormController({
         defaultValues: { format: ['bold'] as Key[] | null },
       });

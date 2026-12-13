@@ -16,7 +16,7 @@ import { SubmitError } from './SubmitError';
 
 import { Form } from './index';
 
-import type { ModernFormProps } from './ModernFormRoot';
+import type { CubeFormProps } from './Form';
 
 const meta: Meta<typeof Form> = {
   title: 'Forms/Form',
@@ -52,15 +52,10 @@ const meta: Meta<typeof Form> = {
       control: { type: 'text' },
       description: 'Form name attribute',
     },
-    defaultValues: {
-      control: { type: null },
-      description:
-        'Legacy roots only. Modern defaults belong in Form.useController().',
-    },
     form: {
       control: { type: null },
       description:
-        'Modern controller from Form.useController() (recommended), or a legacy useForm() instance',
+        'Required. The controller from Form.useController(), which also takes the defaults',
     },
 
     /* Field Defaults */
@@ -179,7 +174,7 @@ const meta: Meta<typeof Form> = {
 
 export default meta;
 type Story = StoryObj<
-  Omit<ModernFormProps<{ email: string; password: string }>, 'form'>
+  Omit<CubeFormProps<{ email: string; password: string }>, 'form'>
 >;
 
 export const Default: Story = {

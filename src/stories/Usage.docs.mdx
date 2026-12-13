@@ -25,9 +25,9 @@ DialogContainer accepts `type="tray"` and `styles` for its overlay content shell
 
 ## React Compiler
 
-UI Kit ships components optimized with React Compiler and requires React and React DOM 19.3 or newer. Your application does not need to enable Compiler to use this build. Adoption is incremental: functions with known compatibility diagnostics remain unoptimized, and the legacy form's mutable render paths are explicitly excluded.
+UI Kit ships components optimized with React Compiler and requires React and React DOM 19.3 or newer. Your application does not need to enable Compiler to use this build. Adoption is incremental: functions with known compatibility diagnostics remain unoptimized.
 
-Compiling UI Kit does not make mutable legacy form reads in your application reactive. When enabling Compiler in an application, migrate those consumers to the modern Form subscriptions (`Form.useValue`, `Form.useSelector`, or `Form.Subscribe`) or keep the affected consumer components uncompiled with `"use no memo"`. Forms without an explicit instance still use the legacy implementation.
+Read form state in render through the Form subscriptions (`Form.useValue`, `Form.useSelector`, or `Form.Subscribe`): imperative controller getters do not subscribe, compiled or not.
 
 ## Units
 
@@ -609,11 +609,11 @@ DataTable also accepts nested column definitions for already-shaped pivot result
 
 ## Form System
 
-UI Kit provides modern and legacy implementations. **Use the modern API for new forms.** Existing callers remain on the legacy implementation until explicitly migrated.
+Every `<Form>` takes a controller from `Form.useController()`.
 
-### Modern forms
+### Create a form
 
-For a new modern form, create a typed controller, put defaults on the controller, and bind inputs with `name`. Modern names accept strings and nested tuples; `field` is an optional typed binding:
+Create a typed controller, put defaults on the controller, and bind inputs with `name`. Names accept strings and nested tuples; `field` is an optional typed binding:
 
 ```tsx
 const form = Form.useController<{ email: string | null }>({
@@ -629,14 +629,10 @@ const form = Form.useController<{ email: string | null }>({
 
 Inputs subscribe to their own values and errors. For other reactive UI, use `Form.useValue(form, path)` for one value, `Form.useFieldState(form, path)` for field metadata, or a selector for derived state. `<Form.Subscribe>` keeps an inline region's subscription separate from its parent. Keep imperative getters in handlers and effects.
 
-[Modern Form](/docs/forms-modernform--docs) explains which API to choose for server data, nullable values, nested fields, conditional sections, cross-field and remote validation, errors, and external actions. Use that guide for implementation recipes and the [migration checklist](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/modern-form-migration.md) when converting an existing form.
-
-### Legacy forms
-
-`Form.useForm()` and roots without a modern controller keep the legacy backend. `DialogForm` also supports modern controllers; `Form.Item` remains legacy-only. See [FormInstance (legacy)](/docs/forms-forminstance--docs) for legacy instance methods, defaults, and dot notation.
+The [Form guide](/docs/forms-modernform--docs) explains which API to choose for server data, nullable values, nested fields, conditional sections, cross-field and remote validation, errors, and external actions. Use that guide for implementation recipes, and the [upgrade guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/modern-form-migration.md) for a form that still uses the removed `Form.useForm()`.
 
 ### Shared field integration
 
-Built-in inputs have field support; they do not need a `Field` wrapper. Modern `name` and `field` bindings, and legacy string `name` bindings, connect through `useFieldProps`. Custom controls use that hook and `wrapWithField`. [Field Properties](/docs/getting-started-field-properties--docs) documents shared labels, validation, state, and presentation props.
+Built-in inputs have field support; they do not need a `Field` wrapper, which only labels content that is not an input. `name` and `field` bindings connect through `useFieldProps`. Custom controls use that hook and `wrapWithField`. [Field Properties](/docs/getting-started-field-properties--docs) documents shared labels, validation, state, and presentation props.
 
 Fields render their chrome when there is something to show: a label, a form binding, or a description, message, field styles or props, or `isHidden`, and on `TextInput`, `TextArea`, `PasswordInput` and `NumberInput` a `validate`. A field with none of them renders only the control. Use `isBare` for an inline control with no room for its chrome, or when a parent owns the field layout and feedback; a supplied label remains accessible but visually hidden. `isBare={false}` renders the chrome anyway. Message content never chooses whether the wrapper exists. `errorMessage={null}` suppresses error text and its fallback while preserving the description and invalid state.

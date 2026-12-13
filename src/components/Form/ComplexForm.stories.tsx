@@ -25,9 +25,9 @@ import { TextInput } from '../TextInput/TextInput';
 
 import { Form } from './index';
 
-import type { ModernFormProps } from './ModernFormRoot';
+import type { CubeFormProps } from './Form';
 
-type StoryProps = Omit<ModernFormProps, 'form'>;
+type StoryProps = Omit<CubeFormProps, 'form'>;
 
 export default {
   title: 'Forms/ComplexForm',

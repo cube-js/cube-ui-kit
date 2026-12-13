@@ -213,14 +213,4 @@ describe('modern tuple field names', () => {
     expect(duplicate).toHaveValue('nested!');
     expect(form.getValue('user.email')).toBe('literal');
   });
-
-  it('rejects tuple names on a legacy form instead of creating a comma-separated key', () => {
-    function Legacy() {
-      const [form] = Form.useForm();
-      return <TextInput form={form} name={['user', 'email']} label="Email" />;
-    }
-    expect(() => render(<Legacy />)).toThrow(
-      'Tuple field names require a modern form controller',
-    );
-  });
 });

@@ -4,7 +4,7 @@ import { StrictMode, Suspense } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 
-import { renderWithRoot } from '../../../test/render';
+import { renderWithForm, renderWithRoot } from '../../../test/render';
 import { wrapWithField } from '../../../utils/wrap-with-field';
 import { Checkbox } from '../../Checkbox/Checkbox';
 import { CheckboxGroup } from '../../Checkbox/CheckboxGroup';
@@ -13,16 +13,15 @@ import { NumberInput } from '../../NumberInput/NumberInput';
 import { Radio } from '../../RadioGroup/Radio';
 import { RadioGroup } from '../../RadioGroup/RadioGroup';
 import { Select } from '../../Select/Select';
+import { Slider } from '../../Slider/Slider';
 import { TextInput } from '../../TextInput/TextInput';
 import { TextInputMapper } from '../../TextInputMapper/TextInputMapper';
 import { Form } from '../index';
-import { RenderErrorBoundary } from '../legacy-contract/helpers';
 import { useFieldProps } from '../use-field/use-field-props';
 
 import { createFormController, getControllerInternals } from './controller';
 
 import type { FieldBaseProps } from '../../../types/form';
-import type { CubeFormInstance } from '../use-form';
 import type { FormController } from './controller';
 
 function Control(
@@ -259,47 +258,23 @@ describe('modern field binding', () => {
     expect(view.getByRole('textbox')).toHaveValue('one');
   });
 
-  it('can move a mounted input between legacy and modern backends', () => {
-    const modern = createFormController({ defaultValues: { a: 'modern' } });
-    function Fixture({ mode }: { mode: 'legacy' | 'modern' | 'none' }) {
-      const [legacy] = Form.useForm();
-      return (
-        <Control
-          name="a"
-          defaultValue="legacy"
-          form={
-            mode === 'modern' ? modern : mode === 'legacy' ? legacy : undefined
-          }
-        />
-      );
-    }
-    const view = render(<Fixture mode="legacy" />);
-    expect(view.getByRole('textbox')).toHaveValue('legacy');
-    view.rerender(<Fixture mode="modern" />);
-    expect(view.getByRole('textbox')).toHaveValue('modern');
-    view.rerender(<Fixture mode="none" />);
-    expect(modern.getActiveValues()).toEqual({});
-    view.rerender(<Fixture mode="legacy" />);
-    expect(view.getByRole('textbox')).toHaveValue('legacy');
-  });
-
-  it('releases legacy registrations and aborts validation when a nested input changes backend', async () => {
+  it('releases the old registration and aborts validation when a nested input changes controller', async () => {
     const modern = createFormController({
       defaultValues: { profile: { name: 'modern' } },
     });
-    let legacy!: CubeFormInstance<any>;
+    const other = createFormController({
+      defaultValues: { profile: { name: 'other' } },
+    });
     let signal: AbortSignal | undefined;
     const validator = vi.fn((_rule, _value, context) => {
       signal = context.signal;
       return new Promise(() => {});
     });
-    function Fixture({ mode }: { mode: 'legacy' | 'modern' }) {
-      [legacy] = Form.useForm();
+    function Fixture({ mode }: { mode: 'modern' | 'other' }) {
       return (
         <TextInput
-          form={mode === 'legacy' ? legacy : modern}
-          name={mode === 'legacy' ? 'profile.name' : ['profile', 'name']}
-          defaultValue="legacy"
+          form={mode === 'other' ? other : modern}
+          name={['profile', 'name']}
           label="Name"
           rules={mode === 'modern' ? [{ validator }] : undefined}
         />
@@ -307,19 +282,19 @@ describe('modern field binding', () => {
     }
     const view = render(
       <StrictMode>
-        <Fixture mode="legacy" />
+        <Fixture mode="other" />
       </StrictMode>,
     );
     const input = view.getByRole('textbox', { name: 'Name' });
     await userEvent.type(input, '!');
-    expect(legacy.getFormData()).toEqual({ profile: { name: 'legacy!' } });
+    expect(other.getValues()).toEqual({ profile: { name: 'other!' } });
     view.rerender(
       <StrictMode>
         <Fixture mode="modern" />
       </StrictMode>,
     );
     expect(view.getByRole('textbox', { name: 'Name' })).toBe(input);
-    expect(legacy.getFieldNames()).toEqual([]);
+    expect(other.getActiveValues()).toEqual({});
     expect(input).toHaveValue('modern');
     let pending!: ReturnType<typeof modern.validate>;
     act(() => {
@@ -328,7 +303,7 @@ describe('modern field binding', () => {
     await waitFor(() => expect(validator).toHaveBeenCalledTimes(1));
     view.rerender(
       <StrictMode>
-        <Fixture mode="legacy" />
+        <Fixture mode="other" />
       </StrictMode>,
     );
     expect(signal?.aborted).toBe(true);
@@ -337,9 +312,11 @@ describe('modern field binding', () => {
     });
     expect(modern.getActiveValues()).toEqual({});
     expect(modern.getValue(['profile', 'name'])).toBe('modern');
-    expect(input).toHaveValue('legacy');
+    expect(input).toHaveValue('other!');
     view.unmount();
-    expect(legacy.getFieldNames()).toEqual([]);
+    expect(
+      getControllerInternals(other, 'test').store.debug.registrationCount(),
+    ).toBe(0);
     expect(
       getControllerInternals(modern, 'test').store.debug.listenerCount(),
     ).toBe(0);
@@ -533,20 +510,15 @@ describe('modern field binding', () => {
     expect(form.getValue('a')).toBe('baseline');
   });
 
-  it('keeps Form.Item legacy-only with a migration error', () => {
+  it('rejects an object that carries the brand without a controller behind it', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const form = createFormController();
-    const view = render(
-      <Form form={form}>
-        <RenderErrorBoundary>
-          <Form.Item name="a">
-            <TextInput label="A" />
-          </Form.Item>
-        </RenderErrorBoundary>
-      </Form>,
-    );
-    expect(view.getByTestId('render-error')).toHaveTextContent(
-      /Form.Item.*legacy-only/,
+    const stub = {
+      [Symbol.for('@cube-dev/ui-kit/form-backend')]: 'modern',
+    } as unknown as FormController;
+    expect(() =>
+      renderWithRoot(<TextInput name="a" label="A" form={stub} />),
+    ).toThrow(
+      'The "a" field requires a form controller created by Form.useController().',
     );
   });
 });
@@ -651,5 +623,369 @@ describe('modern built-in input integration', () => {
     expect(
       getControllerInternals(form, 'test').store.debug.registrationCount(),
     ).toBe(1);
+  });
+});
+
+/**
+ * An input can gain or lose its name or its controller after mount: every
+ * hook stays mounted and the binding registers like a first mount.
+ */
+describe('rebinding after mount', () => {
+  const CONTROLLED_STATE_WARNING =
+    /changed from (un)?controlled to (un)?controlled/;
+
+  function controlledStateWarnings(warn: ReturnType<typeof vi.spyOn>) {
+    return warn.mock.calls
+      .map((call) => String(call[0]))
+      .filter((message) => CONTROLLED_STATE_WARNING.test(message));
+  }
+
+  it('an input that loses its name releases the field and keeps what was typed', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    function Fixture({ name }: { name?: string }) {
+      return <TextInput name={name} label="A" />;
+    }
+
+    const { formInstance, rerender, getByRole } = renderWithForm(
+      <Fixture name="a" />,
+    );
+
+    await userEvent.type(getByRole('textbox'), 'x');
+
+    expect(formInstance.getValue('a')).toBe('x');
+
+    rerender(<Fixture />);
+
+    expect(formInstance.getActiveValues()).toEqual({});
+    // React Aria keeps the last value when a control becomes uncontrolled,
+    // and says so in development.
+    expect(getByRole('textbox')).toHaveValue('x');
+    expect(controlledStateWarnings(warn)).toEqual([
+      'WARN: A component changed from controlled to uncontrolled.',
+    ]);
+
+    await userEvent.type(getByRole('textbox'), 'y');
+
+    expect(getByRole('textbox')).toHaveValue('xy');
+    expect(formInstance.getActiveValues()).toEqual({});
+  });
+
+  it('an input that gains a name binds like a first mount: typed text is dropped, the default seeds the field', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    function Fixture({ name }: { name?: string }) {
+      return <TextInput name={name} label="A" defaultValue="init" />;
+    }
+
+    const { formInstance, rerender, getByRole, getByTestId } = renderWithForm(
+      <Fixture />,
+      { formProps: { name: 'shell' } },
+    );
+
+    await userEvent.type(getByRole('textbox'), 'x');
+
+    expect(getByRole('textbox')).toHaveValue('initx');
+    expect(formInstance.getActiveValues()).toEqual({});
+
+    rerender(<Fixture name="gained" />);
+
+    expect(formInstance.getActiveValues()).toEqual({ gained: 'init' });
+
+    const input = getByRole('textbox');
+
+    // The field, not the DOM, is the source of truth once bound: it starts
+    // from `defaultValue`, which is also the dirty baseline.
+    expect(input).toHaveValue('init');
+    expect(formInstance.getFieldSnapshot('gained')?.dirty).toBe(false);
+    expect(controlledStateWarnings(warn)).toEqual([
+      'WARN: A component changed from uncontrolled to controlled.',
+    ]);
+
+    // The id is derived from the current binding, and the label follows it.
+    expect(input.id).toMatch(/^shell_gained-/);
+    expect(getByTestId('Label')).toHaveAttribute('for', input.id);
+
+    await userEvent.type(input, 'y');
+
+    expect(formInstance.getValue('gained')).toBe('inity');
+    expect(formInstance.getFieldSnapshot('gained')?.dirty).toBe(true);
+
+    act(() => {
+      formInstance.reset();
+    });
+
+    expect(formInstance.getValue('gained')).toBe('init');
+    expect(formInstance.getFieldSnapshot('gained')?.dirty).toBe(false);
+  });
+
+  it("a switch changes the id in one step: no commit carries the previous binding's id", async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    function Fixture({ name }: { name?: string }) {
+      return <TextInput name={name} label="A" />;
+    }
+
+    const { rerender, getByRole, getByTestId } = renderWithForm(<Fixture />, {
+      formProps: { name: 'shell' },
+    });
+
+    const input = getByRole('textbox');
+    const label = getByTestId('Label');
+    const ids: string[] = [input.getAttribute('id')!];
+    const fors: string[] = [label.getAttribute('for')!];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        const target = record.target as Element;
+
+        if (target === input) ids.push(target.getAttribute('id')!);
+        if (target === label) fors.push(target.getAttribute('for')!);
+      }
+    });
+
+    observer.observe(input, { attributes: true, attributeFilter: ['id'] });
+    observer.observe(label, { attributes: true, attributeFilter: ['for'] });
+
+    for (const name of ['a', undefined, 'b']) {
+      rerender(<Fixture name={name} />);
+      // MutationObserver delivers records as microtasks.
+      await act(async () => {});
+    }
+
+    observer.disconnect();
+
+    // One transition per switch, so no commit can duplicate a sibling's id.
+    expect(ids).toEqual([
+      expect.not.stringMatching(/^shell_/),
+      expect.stringMatching(/^shell_a-/),
+      expect.not.stringMatching(/^shell_/),
+      expect.stringMatching(/^shell_b-/),
+    ]);
+    expect(fors).toEqual(ids);
+    // Binding, unbinding and binding again switch who owns the value.
+    expect(controlledStateWarnings(warn)).toEqual([
+      'WARN: A component changed from uncontrolled to controlled.',
+      'WARN: A component changed from controlled to uncontrolled.',
+      'WARN: A component changed from uncontrolled to controlled.',
+    ]);
+  });
+
+  it('switching a name back and forth reuses the same id', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    function Fixture({ name }: { name?: string }) {
+      return <TextInput name={name} label="A" />;
+    }
+
+    const { rerender, getByRole } = renderWithForm(<Fixture name="flip" />, {
+      formProps: { name: 'shell' },
+    });
+    const id = getByRole('textbox').id;
+
+    expect(id).toMatch(/^shell_flip-/);
+
+    rerender(<Fixture />);
+    rerender(<Fixture name="flip" />);
+
+    await waitFor(() => expect(getByRole('textbox')).toHaveAttribute('id', id));
+  });
+
+  it.each([
+    {
+      component: 'NumberInput',
+      render: (name?: string) => <NumberInput name={name} label="N" />,
+      role: 'textbox',
+    },
+    {
+      component: 'Slider',
+      render: (name?: string) => (
+        <Slider name={name} label="S" minValue={0} maxValue={10} />
+      ),
+      role: 'group',
+    },
+  ])(
+    '$component keeps its label pointing at the element after the id changes',
+    ({ render: renderInput, role }) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const { rerender, getByRole, getByTestId } = renderWithForm(
+        renderInput(),
+        { formProps: { name: 'shell' } },
+      );
+
+      const before = getByRole(role).getAttribute('id');
+
+      expect(getByTestId('Label')).toHaveAttribute('for', before);
+
+      rerender(renderInput('n'));
+
+      // react-aria seeds its ids once; the components re-apply the current id.
+      const after = getByRole(role).getAttribute('id');
+
+      expect(after).toMatch(/^shell_n-/);
+      expect(getByTestId('Label')).toHaveAttribute('for', after);
+    },
+  );
+
+  it('a field created after mount carries its rules, so a late controller still validates it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let form!: FormController<{ a?: string }>;
+
+    function Owner({ late }: { late: boolean }) {
+      form = Form.useController<{ a?: string }>();
+
+      return (
+        <TextInput
+          name="a"
+          label="A"
+          rules={[{ required: true }]}
+          form={late ? form : undefined}
+        />
+      );
+    }
+
+    const { rerender } = renderWithRoot(<Owner late={false} />);
+
+    expect(form.getActiveValues()).toEqual({});
+    // Its rules have no form until the form arrives, and it says so.
+    expect(warn).toHaveBeenCalledWith(
+      'CubeUIKit:',
+      expect.stringContaining('The "rules" prop is not supported'),
+    );
+
+    rerender(<Owner late />);
+
+    expect(form.getFieldSnapshot('a')?.active).toBe(true);
+
+    await act(async () => {
+      expect((await form.validate()).isValid).toBe(false);
+    });
+
+    expect(form.getFieldSnapshot('a')?.status).toBe('invalid');
+  });
+
+  it('an input that receives a controller after mount registers with its default', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let form!: FormController<{ a?: string }>;
+
+    function Owner({ late }: { late: boolean }) {
+      form = Form.useController<{ a?: string }>();
+
+      return (
+        <TextInput
+          id="fixed"
+          name="a"
+          label="A"
+          defaultValue="init"
+          rules={[{ required: true }]}
+          form={late ? form : undefined}
+        />
+      );
+    }
+
+    const { rerender, getByRole } = renderWithRoot(<Owner late={false} />);
+
+    expect(form.getActiveValues()).toEqual({});
+    expect(warn).toHaveBeenCalledWith(
+      'CubeUIKit:',
+      expect.stringContaining('The "rules" prop is not supported'),
+    );
+
+    rerender(<Owner late />);
+
+    expect(form.getActiveValues()).toEqual({ a: 'init' });
+    expect(form.getSnapshot().isDirty).toBe(false);
+
+    await userEvent.type(getByRole('textbox'), 'x');
+
+    expect(form.getValue('a')).toBe('initx');
+  });
+
+  it('unmounting releases the field from a controller that arrived after mount', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let form!: FormController<{ a?: string }>;
+
+    function Owner({ late }: { late: boolean }) {
+      form = Form.useController<{ a?: string }>();
+
+      return (
+        <TextInput
+          name="a"
+          label="A"
+          rules={[{ required: true }]}
+          form={late ? form : undefined}
+        />
+      );
+    }
+
+    const { rerender, unmount } = renderWithRoot(<Owner late={false} />);
+
+    rerender(<Owner late />);
+
+    expect(form.getFieldSnapshot('a')?.active).toBe(true);
+
+    unmount();
+
+    // A ghost registration would keep failing the required rule.
+    expect(
+      getControllerInternals(form, 'test').store.debug.registrationCount(),
+    ).toBe(0);
+    await act(async () => {
+      expect((await form.validate()).fields).toEqual([]);
+    });
+  });
+
+  it('a Form name change moves the ids under the new prefix', () => {
+    function Fixture({ prefix, twice }: { prefix: string; twice?: boolean }) {
+      const form = Form.useController();
+
+      return (
+        <Form form={form} name={prefix}>
+          <TextInput name="a" label="A" />
+          {twice ? <TextInput name="a" label="B" /> : null}
+        </Form>
+      );
+    }
+
+    const { rerender, getAllByRole, getAllByTestId } = renderWithRoot(
+      <Fixture prefix="one" />,
+    );
+
+    expect(getAllByRole('textbox').map((el) => el.id)).toEqual([
+      expect.stringMatching(/^one_a-/),
+    ]);
+
+    rerender(<Fixture prefix="two" />);
+    rerender(<Fixture prefix="two" twice />);
+
+    const ids = getAllByRole('textbox').map((el) => el.id);
+
+    expect(ids).toEqual([
+      expect.stringMatching(/^two_a-/),
+      expect.stringMatching(/^two_a-/),
+    ]);
+    expect(new Set(ids).size).toBe(2);
+    expect(getAllByTestId('Label').map((el) => el.getAttribute('for'))).toEqual(
+      ids,
+    );
+  });
+
+  it('a renamed field is seeded like a first mount: its default is the new baseline', () => {
+    function Fixture({ name }: { name: string }) {
+      return <TextInput name={name} label="A" defaultValue="init" />;
+    }
+
+    const { formInstance, rerender } = renderWithForm(<Fixture name="a" />);
+
+    act(() => {
+      formInstance.setValue('a', 'typed');
+    });
+
+    expect(formInstance.getFieldSnapshot('a')?.dirty).toBe(true);
+
+    rerender(<Fixture name="b" />);
+
+    expect(formInstance.getActiveValues()).toEqual({ b: 'init' });
+    expect(formInstance.getFieldSnapshot('b')?.dirty).toBe(false);
   });
 });

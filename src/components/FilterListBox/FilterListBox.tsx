@@ -1174,9 +1174,3 @@ export const FilterListBox = forwardRef(function FilterListBox<
 FilterListBox.Item = Item;
 
 FilterListBox.Section = BaseSection;
-
-Object.defineProperty(FilterListBox, 'cubeInputType', {
-  value: 'FilterListBox',
-  enumerable: false,
-  configurable: false,
-});

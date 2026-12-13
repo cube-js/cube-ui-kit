@@ -17,7 +17,7 @@ import { Paragraph } from '../Paragraph/Paragraph';
 import { Text } from '../Text/Text';
 
 import { DialogContainer } from './DialogContainer';
-import { DialogForm, ModernDialogFormProps } from './DialogForm';
+import { CubeDialogFormProps, DialogForm } from './DialogForm';
 import { DialogTrigger } from './DialogTrigger';
 
 export default {
@@ -27,7 +27,7 @@ export default {
 } as Meta<typeof DialogForm>;
 
 const TemplateTrigger: StoryFn<
-  Omit<ModernDialogFormProps<{ name: string; email: string }>, 'form'>
+  Omit<CubeDialogFormProps<{ name: string; email: string }>, 'form'>
 > = (args) => {
   const form = Form.useController({ defaultValues: { name: '', email: '' } });
   return (
@@ -40,7 +40,7 @@ const TemplateTrigger: StoryFn<
 };
 
 const TemplateContainer: StoryFn<
-  Omit<ModernDialogFormProps<{ name: string; email: string }>, 'form'>
+  Omit<CubeDialogFormProps<{ name: string; email: string }>, 'form'>
 > = (args) => {
   const form = Form.useController({ defaultValues: { name: '', email: '' } });
   const [isOpen, setIsOpen] = useState(false);
@@ -57,7 +57,7 @@ const TemplateContainer: StoryFn<
 };
 
 export const Default: StoryFn<
-  Omit<ModernDialogFormProps<{ name: string; email: string }>, 'form'>
+  Omit<CubeDialogFormProps<{ name: string; email: string }>, 'form'>
 > = (args) => {
   const form = Form.useController({ defaultValues: { name: '', email: '' } });
   return (
@@ -186,7 +186,7 @@ Default.play = async ({ canvasElement, viewMode }) => {
 
 /** Escape on a form with edits asks before it discards them. */
 export const UnsavedChanges: StoryFn<
-  Omit<ModernDialogFormProps<{ name: string }>, 'form'>
+  Omit<CubeDialogFormProps<{ name: string }>, 'form'>
 > = (args) => {
   const form = Form.useController({ defaultValues: { name: '' } });
 

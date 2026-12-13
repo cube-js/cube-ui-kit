@@ -9,7 +9,6 @@ import {
   DatePicker,
   DateRangePicker,
   DateRangeSeparatedPicker,
-  Form,
   NumberInput,
   PasswordInput,
   PeriodPicker,
@@ -22,7 +21,12 @@ import {
   TextInput,
   TimeInput,
 } from '../index';
-import { hoverWithPointer, renderWithRoot, screen } from '../test';
+import {
+  hoverWithPointer,
+  renderWithForm,
+  renderWithRoot,
+  screen,
+} from '../test';
 
 import type { ReactElement } from 'react';
 
@@ -261,15 +265,16 @@ describe('readonly mod', () => {
   });
 
   it('follows a read-only Form into every field', () => {
-    renderWithRoot(
-      <Form isReadOnly>
+    renderWithForm(
+      <>
         <TextInput label="Name" name="name" />
         <Checkbox name="agree">Agree</Checkbox>
         <Switch name="wifi">Wifi</Switch>
         <Radio.Group label="Plan" name="plan">
           <Radio value="a">A</Radio>
         </Radio.Group>
-      </Form>,
+      </>,
+      { formProps: { isReadOnly: true } },
     );
 
     expect(screen.getByTestId('InputWrapper')).toHaveAttribute('data-readonly');

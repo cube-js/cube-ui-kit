@@ -1,16 +1,12 @@
 import { useFieldProps } from '@cube-dev/ui-kit';
 
-import type {
-  CubeFormInstance,
-  FieldBaseProps,
-  FormController,
-} from '@cube-dev/ui-kit';
+import type { FieldBaseProps, FormController } from '@cube-dev/ui-kit';
 
 /**
  * Consumer-facing type fixture, compiled against `dist/` by
  * `pnpm test:types:consumer`. `useFieldProps` strips `field`, `dependsOn`,
- * `deps` and a modern controller before it returns (CUB-5085), so a custom
- * control must not be able to read them off the result.
+ * `deps` and the controller before it returns (CUB-5085), so a custom control
+ * must not be able to read them off the result.
  */
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
@@ -66,34 +62,6 @@ export function OptionalModernControl(input: OptionalModernControlProps) {
   // The common `props = useFieldProps(props)` shape keeps compiling.
   let props = input;
   props = useFieldProps(props);
-
-  return props;
-}
-
-// `useFieldProps` cannot infer a legacy instance's field types, so a typed
-// `CubeFormInstance<Values>` is not accepted here, before or after CUB-5085.
-interface LegacyControlProps extends FieldBaseProps<string[]> {
-  form?: CubeFormInstance<any>;
-}
-
-export function LegacyControl(input: LegacyControlProps) {
-  const props = useFieldProps(input);
-
-  // A legacy instance survives the hook.
-  assertType<Equal<typeof props.form, CubeFormInstance<any> | undefined>>();
-  props.form?.setFieldValue('rows', []);
-
-  return props;
-}
-
-interface EitherControlProps extends FieldBaseProps<string[]> {
-  form?: CubeFormInstance<any> | FormController<Values>;
-}
-
-export function EitherControl(input: EitherControlProps) {
-  const props = useFieldProps(input);
-
-  assertType<Equal<typeof props.form, CubeFormInstance<any> | undefined>>();
 
   return props;
 }

@@ -35,7 +35,9 @@ import {
 
 import type { FormPath } from '@cube-dev/ui-kit';
 
-// Every built-in input must accept tuple names in the published declarations.
+// Every built-in input must accept tuple names and a controller in `form` in
+// the published declarations: react-aria's DOM `form?: string` attribute must
+// not win over the kit's prop when a consumer resolves react-aria's types.
 export function TupleNamesOnEveryInput() {
   const form = Form.useController();
   return (
@@ -151,12 +153,6 @@ export function TupleNameTypes() {
   const number = <TextInput name={42} />;
   // @ts-expect-error tuple path segments are strings or numbers
   const segment = <TextInput name={['rows', false]} />;
-  const legacy = (
-    // @ts-expect-error Form.Item is a legacy-only wrapper with string names
-    <Form.Item name={readonlyPath}>
-      <TextInput />
-    </Form.Item>
-  );
   return (
     <>
       {valid}
@@ -164,7 +160,6 @@ export function TupleNameTypes() {
       {native}
       {number}
       {segment}
-      {legacy}
     </>
   );
 }

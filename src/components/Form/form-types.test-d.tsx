@@ -3,22 +3,20 @@ import { createRef } from 'react';
 import { DialogForm } from '../Dialog/DialogForm';
 import { TextInput } from '../TextInput/TextInput';
 
-import { FormController } from './backend';
-import { CubeFormProps } from './Form';
-import { CubeFormInstance } from './use-form';
+import { CubeFormProps, ModernFormProps } from './Form';
 
 import { Form } from './index';
 
+import type { FormController } from './index';
+
 /**
- * Type fixtures for the dual-backend shell (plan Phase 3, item 11). Compiled
- * by `pnpm test:types` (`tsconfig.typecheck.json`, a CI step; not part of
- * `pnpm test` or the pre-push hook); nothing here runs. Covered: direct
- * `<Form>` usage, a pass-through wrapper, `DialogForm`, an explicit external
- * instance, and the rejection of a modern controller everywhere a legacy
- * instance is expected.
+ * Type fixtures for the `<Form>` props. Compiled by `pnpm test:types`
+ * (`tsconfig.typecheck.json`, a CI step; not part of `pnpm test` or the
+ * pre-push hook); nothing here runs. Covered: direct `<Form>` usage, a
+ * pass-through wrapper, `DialogForm`, an explicit external controller, and
+ * the controller every root requires.
  *
- * Source fixtures check the field's Form instance contract. The fixtures in
- * `typecheck/consumer/`, compiled against `dist/` by
+ * The fixtures in `typecheck/consumer/`, compiled against `dist/` by
  * `pnpm test:types:consumer`, also verify the emitted public declarations.
  */
 
@@ -28,21 +26,20 @@ interface Values {
 }
 
 export function DirectUsage() {
-  const [form] = Form.useForm<Values>();
+  const form = Form.useController<Values>({ defaultValues: { name: 'x' } });
   const ref = createRef<HTMLFormElement>();
 
-  expectTypeOf(form).toEqualTypeOf<CubeFormInstance<Values>>();
+  expectTypeOf(form).toEqualTypeOf<FormController<Values>>();
 
   return (
     <Form<Values>
       ref={ref}
       form={form}
-      defaultValues={{ name: 'x' }}
       onSubmit={(values) => {
-        expectTypeOf(values).toEqualTypeOf<Values>();
+        expectTypeOf(values.name).toEqualTypeOf<string | undefined>();
       }}
       onValuesChange={(values) => {
-        expectTypeOf(values.port).toEqualTypeOf<number>();
+        expectTypeOf(values.port).toEqualTypeOf<number | undefined>();
       }}
     >
       <TextInput name="name" label="Name" />
@@ -55,7 +52,7 @@ export function PassThroughWrapper(props: CubeFormProps<Values>) {
 }
 
 export function DialogUsage() {
-  const [form] = Form.useForm<Values>();
+  const form = Form.useController<Values>();
 
   return (
     <DialogForm<Values> form={form} title="Settings" onSubmit={() => {}}>
@@ -64,30 +61,34 @@ export function DialogUsage() {
   );
 }
 
-export function ExternalInstance({ form }: { form: CubeFormInstance<Values> }) {
+export function ExternalController({ form }: { form: FormController<Values> }) {
   return <TextInput name="name" label="Name" form={form} />;
 }
 
-declare const modern: FormController;
+export function RootsRequireAController() {
+  const form = Form.useController<Values>();
 
-export function ModernUsesSeparateAPIs() {
-  const root = <Form form={modern} />;
+  // @ts-expect-error a root needs the controller from Form.useController()
+  const bare = <Form />;
 
-  const dialog = (
-    <DialogForm form={modern} title="Settings" onSubmit={() => {}}>
-      <TextInput name="name" label="Name" />
-    </DialogForm>
-  );
+  // @ts-expect-error defaults belong on Form.useController({ defaultValues })
+  const defaults = <Form form={form} defaultValues={{ name: 'x' }} />;
 
-  // @ts-expect-error the legacy creator cannot adopt a modern controller
-  Form.useForm(modern);
-
-  return [root, dialog];
+  return [bare, defaults];
 }
 
-test('the modern brand is rejected where a legacy instance is expected', () => {
-  expectTypeOf<FormController>().not.toMatchTypeOf<CubeFormInstance<Values>>();
-  expectTypeOf(Form.useForm<Values>)
-    .returns.items(0)
-    .toEqualTypeOf<CubeFormInstance<Values>>();
+test('CubeFormProps requires the controller of its model', () => {
+  // `Pick` keeps the modifier, so this fails if `form` turns optional.
+  expectTypeOf<Pick<CubeFormProps<Values>, 'form'>>().toEqualTypeOf<{
+    form: FormController<Values>;
+  }>();
+  expectTypeOf<Omit<CubeFormProps<Values>, 'form'>>().not.toMatchTypeOf<
+    CubeFormProps<Values>
+  >();
+});
+
+test('ModernFormProps is a deprecated alias of CubeFormProps', () => {
+  expectTypeOf<ModernFormProps<Values>>().toEqualTypeOf<
+    CubeFormProps<Values>
+  >();
 });

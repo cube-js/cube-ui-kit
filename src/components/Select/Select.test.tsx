@@ -12,7 +12,6 @@ import {
   within,
 } from '../../test/index';
 import { startScreenReader } from '../../test/screen-reader';
-import { Field } from '../Form/Field';
 
 import { Select } from './Select';
 
@@ -72,27 +71,6 @@ describe('<Select />', () => {
     expect(select).toHaveTextContent('Red');
   });
 
-  it('should interop with legacy <Field />', async () => {
-    const { getByRole, getAllByRole, formInstance } = renderWithForm(
-      <Field name="test">
-        <Select label="test">
-          <Select.Item key="1">Blue</Select.Item>
-          <Select.Item key="2">Red</Select.Item>
-          <Select.Item key="3">Green</Select.Item>
-        </Select>
-      </Field>,
-    );
-
-    const select = getByRole('button');
-    await userEvent.click(select);
-
-    const options = getAllByRole('option');
-    await userEvent.click(options[1]);
-
-    expect(select).toHaveTextContent('Red');
-    expect(formInstance.getFieldValue('test')).toBe('2');
-  });
-
   it('should interop with <Form />', async () => {
     const { getByRole, getAllByRole, formInstance } = renderWithForm(
       <Select label="test" name="test">
@@ -109,7 +87,7 @@ describe('<Select />', () => {
     await userEvent.click(options[1]);
 
     expect(select).toHaveTextContent('Red');
-    expect(formInstance.getFieldValue('test')).toBe('2');
+    expect(formInstance.getValue('test')).toBe('2');
   });
 
   it('should close popover when clicking trigger the second time', async () => {

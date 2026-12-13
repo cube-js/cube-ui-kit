@@ -114,24 +114,24 @@ While a modal, fullscreen or tray `Dialog` is open, the page behind it is `aria-
 ### Form Integration
 
 ```tsx
-// Legacy name binding (renderWithForm uses Form.useForm)
+// renderWithForm wraps the input in a <Form> with Form.useController();
+// formInstance is that controller.
 it('should integrate with Form', async () => {
   const { getByRole, formInstance } = renderWithForm(
     <TextInput name="test" label="test" />
   );
 
   await userEvent.type(getByRole('textbox'), 'Hello');
-  expect(formInstance.getFieldValue('test')).toBe('Hello');
+  expect(formInstance.getValue('test')).toBe('Hello');
 });
 
-// Legacy Field wrapper
-it('should interop with legacy <Field />', async () => {
-  const { getByRole, formInstance } = renderWithForm(
-    <Field name="test"><Switch aria-label="test" /></Field>
-  );
+// Seed values through the controller's defaults.
+it('should show the default value', () => {
+  const { getByRole } = renderWithForm(<TextInput name="test" label="test" />, {
+    formProps: { defaultValues: { test: 'Hi' } },
+  });
 
-  await userEvent.click(getByRole('switch'));
-  expect(formInstance.getFieldValue('test')).toBe(true);
+  expect(getByRole('textbox')).toHaveValue('Hi');
 });
 ```
 

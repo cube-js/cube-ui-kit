@@ -74,6 +74,25 @@ describe('modern root submission and validation', () => {
     expect(defaultChange).toHaveBeenCalledTimes(2);
   });
 
+  it('submits a form with no inputs, as a confirmation dialog has', async () => {
+    const onSubmit = vi.fn();
+    const form = createFormController({ onSubmit });
+
+    await expect(form.submit()).resolves.toMatchObject({
+      status: 'submitted',
+    });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+
+    const { getByRole } = renderWithRoot(
+      <Form form={form}>
+        <Form.Submit>Delete</Form.Submit>
+      </Form>,
+    );
+    await userEvent.click(getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2));
+  });
+
   it('renders ReactNode rule errors, then revalidates an invalid field on change', async () => {
     const form = createFormController({ defaultValues: { value: '' } });
     const view = render(

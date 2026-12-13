@@ -1316,9 +1316,3 @@ FilterPicker.Item = ListBox.Item;
 FilterPicker.Section = BaseSection;
 
 FilterPicker.Action = ItemAction;
-
-Object.defineProperty(FilterPicker, 'cubeInputType', {
-  value: 'FilterPicker',
-  enumerable: false,
-  configurable: false,
-});
