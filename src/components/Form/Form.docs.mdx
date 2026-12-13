@@ -7,7 +7,7 @@ import * as FormStories from './Form.stories';
 
 Form provides field binding, validation, submission, and shared layout. Create a controller with `Form.useController<Model>()` and pass it as `form`: every `<Form>` needs one. The controller gives typed models, narrow subscriptions, cancellable validation and submission, and is verified with React Compiler.
 
-Upgrading from `Form.useForm()`, which is removed? Follow the [upgrade guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/modern-form-migration.md); changing the creation hook alone is not sufficient. To label content that is not an input inside a form, use [Field](/docs/forms-field--docs).
+Upgrading from `Form.useForm()`, which is removed? Follow the [upgrade guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/form-migration.md); changing the creation hook alone is not sufficient. To label content that is not an input inside a form, use [Field](/docs/forms-field--docs).
 
 ## Component
 
@@ -35,7 +35,7 @@ function EmailForm({ initialEmail, save }) {
 
 Use `name` for ordinary bindings, including `name={['user', 'email']}` for nested data. Use an optional `field={form.field(path, options)}` descriptor for model-checked paths and inferred validator types. String names are literal keys; dotted strings do not select nested data.
 
-The [Form guide](/docs/forms-modernform--docs) is the implementation reference. It covers [API choices](/docs/forms-modernform--docs#pick-one-binding-and-one-owner-for-each-concern), [reactive reads](/docs/forms-modernform--docs#read-a-value-show-status-or-reveal-a-section), [server defaults](/docs/forms-modernform--docs#load-server-data-refresh-defaults-or-discard-edits), [validation](/docs/forms-modernform--docs#validate-simple-rules-sibling-fields-or-an-api-response), [conditional fields](/docs/forms-modernform--docs#hide-fields-use-nested-data-or-build-a-wizard), [submission](/docs/forms-modernform--docs#submit-display-server-errors-and-reset), and [custom controls](/docs/forms-modernform--docs#implement-a-reusable-custom-control).
+The [Form guide](/docs/forms-form-guide--docs) is the implementation reference. It covers [API choices](/docs/forms-form-guide--docs#pick-one-binding-and-one-owner-for-each-concern), [reactive reads](/docs/forms-form-guide--docs#read-a-value-show-status-or-reveal-a-section), [server defaults](/docs/forms-form-guide--docs#load-server-data-refresh-defaults-or-discard-edits), [validation](/docs/forms-form-guide--docs#validate-simple-rules-sibling-fields-or-an-api-response), [conditional fields](/docs/forms-form-guide--docs#hide-fields-use-nested-data-or-build-a-wizard), [submission](/docs/forms-form-guide--docs#submit-display-server-errors-and-reset), and [custom controls](/docs/forms-form-guide--docs#implement-a-reusable-custom-control).
 
 ## Properties
 
@@ -44,8 +44,8 @@ The [Form guide](/docs/forms-modernform--docs) is the implementation reference. 
 - **`form`** `FormController<T>` — _(required)_ Controller created by `Form.useController()`
 - **`defaultValues`** — Not accepted: pass them to `Form.useController({ defaultValues })`
 - **`name`** `string` — Form name and prefix for generated field ids
-- **`onSubmit`** `(values: FormValues<T>, context: ModernSubmitContext) => void | Promise<void>` — Save callback after successful validation; context includes an `AbortSignal`
-- **`onSubmitFailed`** `(failure: ModernSubmitFailure) => void | Promise<void>` — Failure callback; inspect `status` for `'invalid'` or `'failed'`
+- **`onSubmit`** `(values: FormValues<T>, context: FormSubmitContext) => void | Promise<void>` — Save callback after successful validation; context includes an `AbortSignal`
+- **`onSubmitFailed`** `(failure: FormSubmitFailure) => void | Promise<void>` — Failure callback; inspect `status` for `'invalid'` or `'failed'`
 - **`onValuesChange`** `(values: FormValues<T>, change: FormChange) => void | Promise<void>` — Change callback with source, kind, and affected names
 - **`submitValues`** `'active' | 'all'` (default: `'active'`) — Native submission payload. Both modes validate active fields only.
 - **`onReset`** `(event: FormEvent<HTMLFormElement>) => void` — Native reset interception; `preventDefault()` cancels the reset

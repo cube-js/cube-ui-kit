@@ -4,12 +4,12 @@ import { forwardRef } from 'react';
 import { useProviderProps } from '../../providers/Provider';
 import { Button, CubeButtonProps } from '../Button/Button';
 
-import { isModernFormController } from './backend';
+import { isFormController } from './backend';
+import { ControllerSubmitButton } from './engine/ControllerActions';
 import { useFormProps } from './FormContext';
-import { ModernSubmitButton } from './modern/ModernActions';
 import { FieldTypes } from './types';
 
-import type { FormController } from './modern/controller';
+import type { FormController } from './engine/controller';
 
 export interface CubeSubmitButtonProps<
   T extends object = FieldTypes,
@@ -29,9 +29,9 @@ function SubmitButton(
     {} as CubeButtonProps,
   );
 
-  if (isModernFormController(resolved.form)) {
+  if (isFormController(resolved.form)) {
     return (
-      <ModernSubmitButton
+      <ControllerSubmitButton
         {...resolved}
         form={resolved.form as FormController}
         buttonRef={ref}

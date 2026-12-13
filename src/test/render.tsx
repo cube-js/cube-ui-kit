@@ -5,7 +5,7 @@ import { CubeFormProps } from '../components/Form/Form';
 import { Form } from '../components/Form/index';
 import { Root } from '../components/Root/Root';
 
-import type { FormController } from '../components/Form/modern/controller';
+import type { FormController } from '../components/Form/engine/controller';
 
 export function renderWithRoot(
   ui: React.ReactElement,

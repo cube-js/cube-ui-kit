@@ -41,7 +41,7 @@ export function TextItemConsumer({
   );
 }
 
-export function ModernConsumer({ onSubmit }: { onSubmit: Submit }) {
+export function FormConsumer({ onSubmit }: { onSubmit: Submit }) {
   const form = Form.useController<Values>({
     defaultValues: { profile: { name: null }, enabled: false },
   });

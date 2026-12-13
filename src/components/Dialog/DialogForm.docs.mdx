@@ -9,7 +9,7 @@ DialogForm combines a dialog, a form, and submit/cancel actions. It closes after
 
 ## The controller
 
-Pass a controller from `Form.useController<Model>()` as `form`: `DialogForm` needs one, as `Form` does. See the [Form guide](/docs/forms-modernform--docs) for defaults, nullable API values, subscriptions, validation, and submission recipes. Upgrading from `Form.useForm()`, which is removed? See the [upgrade guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/modern-form-migration.md).
+Pass a controller from `Form.useController<Model>()` as `form`: `DialogForm` needs one, as `Form` does. See the [Form guide](/docs/forms-form-guide--docs) for defaults, nullable API values, subscriptions, validation, and submission recipes. Upgrading from `Form.useForm()`, which is removed? See the [upgrade guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/form-migration.md).
 
 ## When to Use
 
@@ -34,8 +34,8 @@ Pass a controller from `Form.useController<Model>()` as `form`: `DialogForm` nee
 - **`noActions`** `boolean` — Hide the default submit/cancel buttons
 - **`children`** `ReactNode | ((dismiss: () => void) => ReactNode)` — Fields, or a render function for custom actions
 - **`onDismiss`** `() => void` — Called by the built-in Cancel/close button or the render function's `dismiss`. Handle Escape, outside clicks, and externally controlled closing on `DialogTrigger` or `DialogContainer`. With unsaved edits, the close button calls it only after the user discards them.
-- **`onSubmit`** `(values: FormValues<T>, context: ModernSubmitContext) => void | Promise<void>` — Submit callback. Resolve to close; throw/reject to keep the dialog open. The context supplies an `AbortSignal`.
-- **`onSubmitFailed`** `(failure: ModernSubmitFailure) => void | Promise<void>` — Distinguishes invalid fields from a failed save
+- **`onSubmit`** `(values: FormValues<T>, context: FormSubmitContext) => void | Promise<void>` — Submit callback. Resolve to close; throw/reject to keep the dialog open. The context supplies an `AbortSignal`.
+- **`onSubmitFailed`** `(failure: FormSubmitFailure) => void | Promise<void>` — Distinguishes invalid fields from a failed save
 - **`onValuesChange`** `(values: FormValues<T>, change: FormChange) => void | Promise<void>` — Value-change callback
 - **`submitValues`** `'active' | 'all'` (default: `'active'`) — Native submission payload, including Enter. `'all'` includes retained values; validation still checks active fields.
 - **`onReset`** `(event: FormEvent<HTMLFormElement>) => void` — Native reset interception; `preventDefault()` cancels it
@@ -99,7 +99,7 @@ function EditProfile({ initialProfile, save }) {
 }
 ```
 
-`defaultValues` is read once. For later API data, choose `adoptDefaultValues` to preserve edits or `reset({ values })` to start a new editing session. See [loading server data](/docs/forms-modernform--docs#load-server-data-refresh-defaults-or-discard-edits).
+`defaultValues` is read once. For later API data, choose `adoptDefaultValues` to preserve edits or `reset({ values })` to start a new editing session. See [loading server data](/docs/forms-form-guide--docs#load-server-data-refresh-defaults-or-discard-edits).
 
 ### Programmatic opening
 
@@ -174,7 +174,7 @@ Provide a descriptive title and visible input labels. Tab and Shift+Tab navigate
 ## Related Components
 
 - [Form](/docs/forms-form--docs) — Shared form root
-- [Form guide](/docs/forms-modernform--docs) — Implementation recipes
+- [Form guide](/docs/forms-form-guide--docs) — Implementation recipes
 - [DialogTrigger](/docs/overlays-dialogtrigger--docs) — Open from a persistent trigger
 - [useDialogContainer](/docs/overlays-usedialogcontainer--docs) — Programmatic dialog control
 - [AlertDialog](/docs/overlays-alertdialog--docs) — Confirmations without form fields

@@ -7,7 +7,7 @@ import { renderToString } from 'react-dom/server';
 import {
   ControlledConsumer,
   DialogConsumer,
-  ModernConsumer,
+  FormConsumer,
   PanelTrayConsumer,
   TextItemConsumer,
 } from './consumer';
@@ -64,12 +64,12 @@ it('hydrates TextItem and opens its published tooltip from keyboard focus', asyn
   }
 });
 
-it('updates modern tuple fields and selectors, submits once, and resets nullable defaults', async () => {
+it('updates tuple fields and selectors, submits once, and resets nullable defaults', async () => {
   const firstSubmit = vi.fn();
   const latestSubmit = vi.fn();
   const { rerender } = render(
     <StrictMode>
-      <ModernConsumer onSubmit={firstSubmit} />
+      <FormConsumer onSubmit={firstSubmit} />
     </StrictMode>,
   );
   const name = screen.getByRole('textbox', { name: 'Name' });
@@ -79,7 +79,7 @@ it('updates modern tuple fields and selectors, submits once, and resets nullable
   expect(screen.getByRole('status')).toHaveTextContent('Alice');
   rerender(
     <StrictMode>
-      <ModernConsumer onSubmit={latestSubmit} />
+      <FormConsumer onSubmit={latestSubmit} />
     </StrictMode>,
   );
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -125,10 +125,10 @@ it('updates controlled selection and changed parent props', async () => {
   expect(screen.getByRole('status')).toHaveTextContent('After: b');
 });
 
-it('hydrates server-rendered modern forms from the published output', async () => {
+it('hydrates server-rendered forms from the published output', async () => {
   const submit = vi.fn();
   const recover = vi.fn();
-  const ui = <ModernConsumer onSubmit={submit} />;
+  const ui = <FormConsumer onSubmit={submit} />;
   const container = document.createElement('div');
   container.innerHTML = renderToString(ui);
   document.body.appendChild(container);

@@ -7,14 +7,10 @@ import {
 } from '../../../types/form';
 import { FieldTypes } from '../types';
 
-import type { FormController } from '../modern/controller';
-
 export interface UseFieldProps<T extends FieldTypes>
   extends FieldCoreProps, ValidationProps {
   /** The initial value of the input. */
   defaultValue?: any;
-  /** The form controller, when the field is not inside its `<Form>` */
-  form?: FormController<any>;
   /**
    * The validation state of the field
    * @deprecated Use `isInvalid` / `isValid` instead.

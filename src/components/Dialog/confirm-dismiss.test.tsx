@@ -2,8 +2,8 @@ import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import { Button } from '../Button/Button';
 import { Content } from '../Content/Content';
 import { Footer } from '../Footer/Footer';
+import { createFormController } from '../Form/engine/controller';
 import { Form } from '../Form/index';
-import { createFormController } from '../Form/modern/controller';
 import { Header } from '../Header/Header';
 import { NumberInput } from '../NumberInput/NumberInput';
 import { TextInput } from '../TextInput/TextInput';
@@ -390,7 +390,7 @@ describe('confirmDismiss', () => {
     await waitFor(() => expect(question()).not.toBeInTheDocument());
   });
 
-  describe('a modern Form in a hand-built dialog', () => {
+  describe('a Form in a hand-built dialog', () => {
     // The controller lives in the dialog's content, below the dialog's owner,
     // as in a dialog the owner opens from another file.
     function ProfileForm({

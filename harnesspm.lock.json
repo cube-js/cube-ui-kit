@@ -113,7 +113,7 @@
     },
     "uikit:rules/usage": {
       "kind": "rules",
-      "hash": "116914e6d185a658"
+      "hash": "c99ce81fec873446"
     },
     "uikit:scripts/colors": {
       "kind": "scripts",
@@ -145,7 +145,7 @@
     },
     "uikit:rules/usage": {
       "harnesspm/patches/uikit-usage.patch.md": {
-        "Components": "47fcce9a140163d7",
+        "Components": "965c0c96dd83cbaf",
         "Styling": "2a5369d5a1285454",
         "Typography": "9b445cd3d6416f81"
       }

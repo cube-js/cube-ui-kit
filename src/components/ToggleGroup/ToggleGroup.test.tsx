@@ -7,7 +7,7 @@ import {
 } from '../../test';
 import { startScreenReader } from '../../test/screen-reader';
 import { Form } from '../Form';
-import { createFormController } from '../Form/modern/controller';
+import { createFormController } from '../Form/engine/controller';
 
 import { ToggleGroup } from './ToggleGroup';
 

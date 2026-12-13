@@ -31,7 +31,6 @@ const FIELD_PARTS = [
 ];
 const FORM_FILES = [
   'src/components/Dialog/DialogForm.tsx',
-  'src/components/Dialog/ModernDialogForm.tsx',
   'src/hooks/use-validation-props.ts',
   'src/providers/ColorPopoverContext.ts',
   'src/types/form.ts',

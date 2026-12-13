@@ -9,7 +9,7 @@
  *
  *   src/stories/{Name}.docs.mdx                    -> docs/{Name}.md
  *   src/components/{Dir}/{Name}.docs.mdx           -> docs/components/{Name}.md
- *   src/components/Form/modern-form-migration.md   -> docs/components/modern-form-migration.md
+ *   src/components/Form/form-migration.md          -> docs/components/form-migration.md
  *
  * `docs/llms.txt` lists the pages in sections named after the first part of
  * their Storybook title (`Actions/Button` → Actions), Getting Started first; a
@@ -47,7 +47,7 @@ const MANIFEST = '.docs-generated';
 const STORYBOOK = 'https://cube-ui-kit.vercel.app/';
 const GITHUB = 'https://github.com/cube-js/cube-ui-kit/';
 /** Guides that ship as pages of their own, next to their component's page. */
-const GUIDES = ['src/components/Form/modern-form-migration.md'];
+const GUIDES = ['src/components/Form/form-migration.md'];
 const STORIES = /\.stories\.[jt]sx?$/;
 
 const posix = path.posix;

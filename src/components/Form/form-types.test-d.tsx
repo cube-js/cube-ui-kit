@@ -3,7 +3,7 @@ import { createRef } from 'react';
 import { DialogForm } from '../Dialog/DialogForm';
 import { TextInput } from '../TextInput/TextInput';
 
-import { CubeFormProps, ModernFormProps } from './Form';
+import { CubeFormProps } from './Form';
 
 import { Form } from './index';
 
@@ -65,6 +65,23 @@ export function ExternalController({ form }: { form: FormController<Values> }) {
   return <TextInput name="name" label="Name" form={form} />;
 }
 
+export function InputsTakeOnlyAController({
+  other,
+}: {
+  other: FormController<{ id: number }>;
+}) {
+  // The controller of any model binds; `field` is the model-checked option.
+  const anyModel = <TextInput name="id" label="Id" form={other} />;
+
+  // @ts-expect-error `form` takes a controller, not a native form id
+  const native = <TextInput name="name" label="Name" form="settings" />;
+
+  // @ts-expect-error a plain object is not a controller
+  const plain = <TextInput name="name" label="Name" form={{ name: 'x' }} />;
+
+  return [anyModel, native, plain];
+}
+
 export function RootsRequireAController() {
   const form = Form.useController<Values>();
 
@@ -83,12 +100,6 @@ test('CubeFormProps requires the controller of its model', () => {
     form: FormController<Values>;
   }>();
   expectTypeOf<Omit<CubeFormProps<Values>, 'form'>>().not.toMatchTypeOf<
-    CubeFormProps<Values>
-  >();
-});
-
-test('ModernFormProps is a deprecated alias of CubeFormProps', () => {
-  expectTypeOf<ModernFormProps<Values>>().toEqualTypeOf<
     CubeFormProps<Values>
   >();
 });

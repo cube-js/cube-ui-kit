@@ -19,11 +19,11 @@ interface Values {
   rows: string[];
 }
 
-interface ModernControlProps extends FieldBaseProps<string[]> {
+interface ControlProps extends FieldBaseProps<string[]> {
   form: FormController<Values>;
 }
 
-export function ModernControl(input: ModernControlProps) {
+export function Control(input: ControlProps) {
   const props = useFieldProps(input);
 
   assertType<Equal<typeof props.form, undefined>>();
@@ -39,7 +39,7 @@ export function ModernControl(input: ModernControlProps) {
 }
 
 // The props type of a reusable wrapper is often a type parameter.
-export function GenericModernControl<Props extends OptionalModernControlProps>(
+export function GenericControl<Props extends OptionalControlProps>(
   input: Props,
 ) {
   const props = useFieldProps(input);
@@ -50,11 +50,11 @@ export function GenericModernControl<Props extends OptionalModernControlProps>(
   return props;
 }
 
-interface OptionalModernControlProps extends FieldBaseProps<string[]> {
+interface OptionalControlProps extends FieldBaseProps<string[]> {
   form?: FormController<Values>;
 }
 
-export function OptionalModernControl(input: OptionalModernControlProps) {
+export function OptionalControl(input: OptionalControlProps) {
   const resolved = useFieldProps(input);
 
   assertType<Equal<typeof resolved.form, undefined>>();
@@ -79,6 +79,8 @@ export function StrippedBindingInputs(
   props.dependsOn;
   assertType<Equal<typeof props.name, string | undefined>>();
   assertType<Equal<typeof props.value, string | undefined>>();
+  // `FieldBaseProps` types `form` as a controller, so it is stripped too.
+  assertType<Equal<typeof props.form, undefined>>();
 
   return props;
 }

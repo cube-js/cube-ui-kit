@@ -4,12 +4,12 @@ import { forwardRef } from 'react';
 import { useProviderProps } from '../../providers/Provider';
 import { Button, CubeButtonProps } from '../Button/Button';
 
-import { isModernFormController } from './backend';
+import { isFormController } from './backend';
+import { ControllerResetButton } from './engine/ControllerActions';
 import { useFormProps } from './FormContext';
-import { ModernResetButton } from './modern/ModernActions';
 import { FieldTypes } from './types';
 
-import type { FormController } from './modern/controller';
+import type { FormController } from './engine/controller';
 
 export interface CubeResetButtonProps<
   T extends object = FieldTypes,
@@ -27,9 +27,9 @@ function ResetButton(
     {} as CubeButtonProps,
   );
 
-  if (isModernFormController(resolved.form)) {
+  if (isFormController(resolved.form)) {
     return (
-      <ModernResetButton
+      <ControllerResetButton
         {...resolved}
         form={resolved.form as FormController}
         buttonRef={ref}

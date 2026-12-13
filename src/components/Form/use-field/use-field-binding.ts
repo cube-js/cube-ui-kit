@@ -3,18 +3,18 @@ import { useSyncExternalStoreWithSelector } from 'use-sync-external-store/with-s
 
 import { useEvent } from '../../../hooks/use-event';
 import { useLayoutEffect } from '../../../hooks/use-layout-effect';
-import { isModernFormController } from '../backend';
+import { isFormController } from '../backend';
 import {
-  createModernFieldBackend,
+  createControllerFieldBackend,
   fieldRegistrationOptions,
   sameFieldView,
-} from '../modern/field-binding';
+} from '../engine/field-binding';
 import {
   getFieldKey,
   getFieldPath,
   normalizePath,
   writePath,
-} from '../modern/values';
+} from '../engine/values';
 
 import type { ReactNode } from 'react';
 import type {
@@ -22,9 +22,9 @@ import type {
   ValidateTrigger,
   ValidationProps,
 } from '../../../types/form';
-import type { FormController } from '../modern/controller';
-import type { FieldBackendHandle, FieldView } from '../modern/field-binding';
-import type { RegistrationToken } from '../modern/types';
+import type { FormController } from '../engine/controller';
+import type { FieldBackendHandle, FieldView } from '../engine/field-binding';
+import type { RegistrationToken } from '../engine/types';
 import type { FieldTypes } from '../types';
 import type { UseFieldProps } from './types';
 
@@ -100,20 +100,20 @@ export function useFieldBinding<
   P extends UseFieldProps<T>,
 >(props: P, params: UseFieldParams, generatedId: string): FieldBinding {
   const controller =
-    !params.unbound && isModernFormController(props.form)
+    !params.unbound && isFormController(props.form)
       ? (props.form as FormController<any>)
       : undefined;
   const path = props.field?.path ?? props.name ?? '';
   const name = typeof path === 'string' ? path : getFieldKey(path);
   const pathKey = controller ? getFieldKey(path) : '';
-  const modernHandle = useMemo(
+  const controllerHandle = useMemo(
     () =>
       controller
-        ? createModernFieldBackend(controller, getFieldPath(pathKey))
+        ? createControllerFieldBackend(controller, getFieldPath(pathKey))
         : undefined,
     [controller, pathKey],
   );
-  const handle = modernHandle ?? UNBOUND_HANDLE;
+  const handle = controllerHandle ?? UNBOUND_HANDLE;
   const field = useSyncExternalStoreWithSelector(
     handle.subscribe,
     handle.getSnapshot,
