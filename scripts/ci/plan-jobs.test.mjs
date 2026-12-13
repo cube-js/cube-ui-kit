@@ -29,30 +29,30 @@ describe('kindOf', () => {
     ['harnesspm.json', 'repo-notes'],
     ['harnesspm.lock.json', 'repo-notes'],
     ['harnesspm/patches/glaze-colors.patch.md', 'repo-notes'],
-    ['src/components/Form/modern-form-guide.md', 'docs-guide'],
+    ['src/components/Form/form-guide.md', 'docs-guide'],
     ['README.md', 'package-readme'],
     ['AGENTS.md', 'notes'],
     ['CLAUDE.md', 'notes'],
     ['src/components/TableBase/CLAUDE.md', 'notes'],
     ['harness/plugin.json', 'harness'],
     ['harness/dev.harnesspm/patches/glaze-colors.patch.md', 'harness'],
-    ['src/components/Form/modern/README.md', 'notes'],
+    ['src/components/Form/engine/README.md', 'notes'],
     ['src/components/Form/form-types.test-d.tsx', 'type-fixture'],
     ['src/components/Dialog/Dialog.browser.test.tsx', 'browser-spec'],
     ['src/components/Dialog/DialogTrigger.test.tsx', 'spec'],
-    ['src/components/Form/modern/dialog.test.tsx', 'form-spec'],
+    ['src/components/Form/engine/dialog.test.tsx', 'form-spec'],
     [
-      'src/components/Form/modern/__snapshots__/root.test.tsx.snap',
+      'src/components/Form/engine/__snapshots__/root.test.tsx.snap',
       'form-spec',
     ],
-    ['src/components/Form/modern/store.test.ts', 'spec'],
-    ['src/components/Form/modern/dialog.browser.test.tsx', 'browser-spec'],
-    ['src/components/Form/modern/react.test-d.tsx', 'type-fixture'],
+    ['src/components/Form/engine/store.test.ts', 'spec'],
+    ['src/components/Form/engine/dialog.browser.test.tsx', 'browser-spec'],
+    ['src/components/Form/engine/react.test-d.tsx', 'type-fixture'],
     ['src/tokens/tasty-config.test.ts', 'spec'],
     ['src/components/Foo/__snapshots__/Foo.test.tsx.snap', 'spec'],
     ['src/__snapshots__/public-api.md', 'spec'],
     ['src/test/setup.ts', 'full'],
-    ['src/components/Form/modern/field.fixture.tsx', 'fixture'],
+    ['src/components/Form/engine/field.fixture.tsx', 'fixture'],
     ['src/components/Button/Button.docs.mdx', 'docs-page'],
     ['src/stories/Usage.docs.mdx', 'docs-page'],
     ['src/components/Button/Button.stories.tsx', 'story'],
@@ -105,8 +105,8 @@ describe('plan by the PR’s files', () => {
     ]);
   });
 
-  it('adds the Form & package checks for a modern Form spec', () => {
-    expect(runs(['src/components/Form/modern/dialog.test.tsx'])).toEqual([
+  it('adds the Form & package checks for a Form engine spec', () => {
+    expect(runs(['src/components/Form/engine/dialog.test.tsx'])).toEqual([
       'tests',
       'compiled-tests',
       'form-react',
@@ -209,7 +209,7 @@ describe('plan by the PR’s files', () => {
   it('runs the union of what mixed files need', () => {
     expect(
       runs([
-        'src/components/Form/modern/field.fixture.tsx',
+        'src/components/Form/engine/field.fixture.tsx',
         'src/components/Button/Button.stories.tsx',
       ]),
     ).toEqual([

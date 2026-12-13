@@ -41,7 +41,7 @@ import { fileURLToPath } from 'node:url';
 /**
  * Every job group a file can be read by. `tests` is the jsdom suites, which
  * select the specs a change reaches. `package` is `React Compiler / Form &
- * package`: the modern Form specs, then the build, pack, consumer and package
+ * package`: the Form engine specs, then the build, pack, consumer and package
  * checks. The docs pages and readmes the package ships don't read `package`:
  * `Lint, types & diagnostics` checks them with `check:harness`, and the canary
  * packs them.
@@ -73,13 +73,13 @@ export const KINDS = [
     reads: [],
     test: /^((\.changeset|\.husky|\.claude|\.cursor|\.agents|docs\/rules|harnesspm)\/|harnesspm(\.lock)?\.json$)/,
   },
-  // `ModernForm.docs.mdx` renders the guide, and the migration guide is built
+  // `FormGuide.docs.mdx` renders the guide, and the migration guide is built
   // into the package's `docs/` like the pages. Before the catch-all `notes`,
   // which takes every other `.md`.
   {
     kind: 'docs-guide',
     reads: ['chromatic', 'canary'],
-    test: /^src\/components\/Form\/modern-form-(guide|migration)\.md$/,
+    test: /^src\/components\/Form\/form-(guide|migration)\.md$/,
   },
   // A `package.json` whose only change is its `version`, as in a Version
   // Packages merge: `changedFiles` lists it under this name. The specs, the
@@ -114,7 +114,7 @@ export const KINDS = [
   {
     kind: 'form-spec',
     reads: ['tests', 'package'],
-    test: /^src\/components\/Form\/modern\/(.*\.test\.tsx|(?:.*\/)?__snapshots__\/.+)$/,
+    test: /^src\/components\/Form\/engine\/(.*\.test\.tsx|(?:.*\/)?__snapshots__\/.+)$/,
   },
   {
     kind: 'spec',

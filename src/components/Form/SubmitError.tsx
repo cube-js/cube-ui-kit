@@ -10,10 +10,10 @@ import { useI18n } from '../../i18n/use-i18n';
 import { Alert } from '../Alert/Alert';
 import { CubeAlertProps } from '../Alert/types';
 
-import { ModernControllerContext } from './modern/ModernControllerContext';
-import { useFormSelector } from './modern/react';
+import { FormControllerContext } from './engine/FormControllerContext';
+import { useFormSelector } from './engine/react';
 
-import type { FormController } from './modern/controller';
+import type { FormController } from './engine/controller';
 
 type SubmitErrorContextProps = {
   submitError?: unknown;
@@ -61,7 +61,7 @@ function ErrorAlert(
 
 const ForwardedErrorAlert = forwardRef(ErrorAlert);
 
-function ModernSubmitError({
+function ControllerSubmitError({
   form,
   alertRef,
   ...props
@@ -79,10 +79,10 @@ function SubmitError(
   { form, ...props }: CubeSubmitErrorProps,
   ref: ForwardedRef<HTMLDivElement>,
 ) {
-  const context = useContext(ModernControllerContext);
+  const context = useContext(FormControllerContext);
   const controller = form ?? context;
   return controller ? (
-    <ModernSubmitError {...props} form={controller} alertRef={ref} />
+    <ControllerSubmitError {...props} form={controller} alertRef={ref} />
   ) : null;
 }
 

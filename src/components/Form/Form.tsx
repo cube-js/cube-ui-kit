@@ -10,12 +10,12 @@ import {
 
 import { FormBaseProps } from '../../types/form';
 
-import { ModernFormRoot } from './ModernFormRoot';
+import { FormRoot } from './FormRoot';
 import { FieldTypes } from './types';
 
 import type { ComponentBaseProps } from '../../utils/component-base-props';
-import type { FormController } from './modern/controller';
-import type { FormCallbacks } from './modern/types';
+import type { FormController } from './engine/controller';
+import type { FormCallbacks } from './engine/types';
 
 export interface FormRootComponent {
   <T extends object = FieldTypes>(
@@ -53,15 +53,11 @@ export interface CubeFormProps<T extends object = FieldTypes>
   orientation?: 'vertical' | 'horizontal';
 }
 
-/** @deprecated Use `CubeFormProps`: a form has one engine now. */
-export type ModernFormProps<T extends object = Record<string, unknown>> =
-  CubeFormProps<T>;
-
 function Form<T extends object>(
   props: CubeFormProps<T>,
   ref: Ref<HTMLFormElement>,
 ) {
-  return <ModernFormRoot {...props} ref={ref} />;
+  return <FormRoot {...props} ref={ref} />;
 }
 
 /**

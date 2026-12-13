@@ -3,7 +3,7 @@ import { createRef } from 'react';
 import { DialogForm } from '../Dialog/DialogForm';
 import { TextInput } from '../TextInput/TextInput';
 
-import { CubeFormProps, ModernFormProps } from './Form';
+import { CubeFormProps } from './Form';
 
 import { Form } from './index';
 
@@ -83,12 +83,6 @@ test('CubeFormProps requires the controller of its model', () => {
     form: FormController<Values>;
   }>();
   expectTypeOf<Omit<CubeFormProps<Values>, 'form'>>().not.toMatchTypeOf<
-    CubeFormProps<Values>
-  >();
-});
-
-test('ModernFormProps is a deprecated alias of CubeFormProps', () => {
-  expectTypeOf<ModernFormProps<Values>>().toEqualTypeOf<
     CubeFormProps<Values>
   >();
 });

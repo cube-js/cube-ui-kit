@@ -9,15 +9,17 @@ export const FORM_BACKEND: unique symbol = Symbol.for(
   '@cube-dev/ui-kit/form-backend',
 );
 
-export interface ModernFormBrand {
+/**
+ * The brand's value is `'modern'`, a name from when the kit had two engines.
+ * It stays: another copy of the kit recognizes a controller by this value.
+ */
+export interface FormControllerBrand {
   readonly [FORM_BACKEND]: 'modern';
 }
 
-export type { FormController } from './modern/controller';
+export type { FormController } from './engine/controller';
 
-export function isModernFormController(
-  value: unknown,
-): value is ModernFormBrand {
+export function isFormController(value: unknown): value is FormControllerBrand {
   return (
     !!value &&
     typeof value === 'object' &&

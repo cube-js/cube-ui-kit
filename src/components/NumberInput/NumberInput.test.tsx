@@ -14,8 +14,8 @@ import { Button } from '../Button/Button';
 import { Content } from '../Content/Content';
 import { Dialog } from '../Dialog/Dialog';
 import { DialogTrigger } from '../Dialog/DialogTrigger';
+import { createFormController } from '../Form/engine/controller';
 import { Form } from '../Form/index';
-import { createFormController } from '../Form/modern/controller';
 import { Root } from '../Root/Root';
 
 import { NumberInput } from './NumberInput';
@@ -825,7 +825,7 @@ describe('<NumberInput />', () => {
       (binding) => {
         const renderInForm = (rules?: FieldValidationRule[]) => {
           const onSubmit = vi.fn();
-          const modern = createFormController<{ amount?: number }>();
+          const controller = createFormController<{ amount?: number }>();
           const input = (
             <>
               <NumberInput
@@ -834,7 +834,7 @@ describe('<NumberInput />', () => {
                 minValue={0}
                 {...(binding === 'descriptor'
                   ? {
-                      field: modern.field('amount', {
+                      field: controller.field('amount', {
                         rules,
                         validate: (value) =>
                           value === 13 ? 'Unlucky' : undefined,
@@ -847,7 +847,7 @@ describe('<NumberInput />', () => {
           );
 
           renderWithRoot(
-            <Form form={modern} onSubmit={onSubmit}>
+            <Form form={controller} onSubmit={onSubmit}>
               {input}
             </Form>,
           );

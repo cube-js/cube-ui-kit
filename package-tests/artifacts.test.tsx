@@ -109,8 +109,8 @@ it('ships the docs as plain Markdown in docs/, which llms.txt indexes for the ha
     expect.arrayContaining([
       'Usage.md',
       'components/Button.md',
-      'components/ModernForm.md',
-      'components/modern-form-migration.md',
+      'components/FormGuide.md',
+      'components/form-migration.md',
     ]),
   );
   // harnesspm uses llms.txt as the index: it lists every page, once.

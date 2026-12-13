@@ -2,7 +2,7 @@ import { createContext, ReactNode, useContext } from 'react';
 
 import { FormBaseProps } from '../../types/form';
 
-import { ModernControllerContext } from './modern/ModernControllerContext';
+import { FormControllerContext } from './engine/FormControllerContext';
 
 /**
  * Presentation and configuration that a `<Form>` root hands to the fields
@@ -50,13 +50,13 @@ export function FormScopeMask({
   children?: ReactNode;
 }) {
   return (
-    <ModernControllerContext.Provider value={null}>
+    <FormControllerContext.Provider value={null}>
       <FormPresentationContext.Provider value={EMPTY_PRESENTATION}>
         <FormScopeContext.Provider value={value}>
           {children}
         </FormScopeContext.Provider>
       </FormPresentationContext.Provider>
-    </ModernControllerContext.Provider>
+    </FormControllerContext.Provider>
   );
 }
 
@@ -67,11 +67,11 @@ export function FormScopeMask({
 export function useFormProps(props) {
   const presentation = useContext(FormPresentationContext);
   const scope = useContext(FormScopeContext);
-  const modern = useContext(ModernControllerContext);
+  const controller = useContext(FormControllerContext);
 
   return {
     ...presentation,
-    ...(modern ? { form: modern } : {}),
+    ...(controller ? { form: controller } : {}),
     ...scope,
     ...props,
   };

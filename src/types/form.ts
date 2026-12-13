@@ -2,12 +2,12 @@ import { Styles } from '@tenphi/tasty';
 import { ReactNode, Ref } from 'react';
 
 import type { KeyboardEvent as AriaKeyboardEvent } from '@react-types/shared';
-import type { FormField } from '../components/Form/modern/field';
+import type { FormField } from '../components/Form/engine/field';
 import type {
-  ModernValidationContext,
-  ModernValidationRule,
-} from '../components/Form/modern/validation';
-import type { FormPath } from '../components/Form/modern/values';
+  FormValidationContext,
+  StoreValidationRule,
+} from '../components/Form/engine/validation';
+import type { FormPath } from '../components/Form/engine/values';
 import type { Props } from './props';
 
 /** ValidationResult type for error message functions */
@@ -50,14 +50,14 @@ export type ValidateTrigger = 'onBlur' | 'onChange' | 'onSubmit';
  * and `''` pass, anything else is the error.
  */
 export interface FieldValidationRule extends Omit<
-  ModernValidationRule<any>,
+  StoreValidationRule<any>,
   'validator'
 > {
   [key: string]: any;
   validator?: (
     rule: any,
     value: any,
-    context: ModernValidationContext<any>,
+    context: FormValidationContext<any>,
   ) => any;
 }
 

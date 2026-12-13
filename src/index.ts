@@ -219,7 +219,6 @@ export type {
   CubeDialogProps,
   CubeDialogFormRef,
   CubeDialogFormProps,
-  ModernDialogFormProps,
 } from './components/Dialog';
 export { Tooltip } from './components/Tooltip/Tooltip';
 export type { CubeTooltipProps } from './components/Tooltip/Tooltip';

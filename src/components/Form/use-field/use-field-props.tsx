@@ -10,9 +10,9 @@ import {
 import { mergeProps } from '../../../utils/merge-props';
 import { warn } from '../../../utils/warnings';
 import { useFieldDescribedBy } from '../../FieldWrapper/field-description';
-import { isModernFormController } from '../backend';
+import { isFormController } from '../backend';
+import { getFieldKey } from '../engine/values';
 import { useFormProps } from '../FormContext';
-import { getFieldKey } from '../modern/values';
 
 import { useFieldBinding } from './use-field-binding';
 
@@ -20,7 +20,7 @@ import type {
   FieldValidationRule,
   ValidateTrigger,
 } from '../../../types/index';
-import type { ModernFormBrand } from '../backend';
+import type { FormControllerBrand } from '../backend';
 import type { FieldTypes } from '../types';
 import type { UseFieldProps } from './types';
 
@@ -63,7 +63,9 @@ type StrippedFieldKey = 'field' | 'dependsOn' | 'deps';
  * one becomes `undefined`, and `any` stays `any`. Distributive, so it still
  * applies when `Props` is a type parameter.
  */
-type ResolvedFieldForm<Form> = Form extends ModernFormBrand ? undefined : Form;
+type ResolvedFieldForm<Form> = Form extends FormControllerBrand
+  ? undefined
+  : Form;
 
 /**
  * The input's declared prop shape minus what the hook always strips: a DOM-safe
@@ -232,7 +234,7 @@ export function useFieldProps<
       : resolveResult();
   // React Aria forwards `form` to native inputs. A controller is a binding
   // source, never an HTML form id, including in standalone/group mode.
-  const result = isModernFormController(resolved.form)
+  const result = isFormController(resolved.form)
     ? { ...resolved, form: undefined }
     : resolved;
 

@@ -134,7 +134,7 @@ jobs:
       - name: Build the docs and validate the agent harness
         run: pnpm check:harness
 
-      - name: Verify the modern Form store without React or DOM setup
+      - name: Verify the Form store without React or DOM setup
         run: pnpm test:form-store
 
       - name: Type check the Form type fixtures (and their import graph)
@@ -165,7 +165,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Verify selectors, root scopes, Strict Mode, and hydration
         run: pnpm test:form-react
-      - name: Verify the same modern Form contract with React Compiler
+      - name: Verify the same Form contract with React Compiler
         run: pnpm test:form-compiled
       - name: Build the package
         run: pnpm build

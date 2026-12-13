@@ -10,6 +10,6 @@
 - `Form.Submit` and `Form.Reset` outside a form render a plain submit or reset button; `Form.SubmitError` renders nothing there.
 - Removed: `Form.useForm` and `useForm`, `Form.Item` (put `name`, `rules` and the rest on the input; `Field` only wraps non-input content), `useField` (use `useFieldProps`), `FormContext` (use `Form.useControllerContext` for the controller, `useFormProps` for the form's layout props, and `useProviderProps` for its `isDisabled`, `isReadOnly`, `isInvalid` and `isValid`), the `CubeFormInstance`, `Fields`, `UseFieldParams` and `FieldReturnValue` types, and the `cubeInputType` statics on inputs.
 - Types: `CubeFieldProps` is no longer generic and holds only the presentational props, `Field` takes no function as its child, and `FormScopeMask`'s `value` is a `FormScopeValue` (`isRequired`, `isInvalid`, `isValid`, `isDisabled`).
-- `CubeFormProps` and `CubeDialogFormProps` are the prop types of `Form` and `DialogForm`. `ModernFormProps` and `ModernDialogFormProps` remain as deprecated aliases.
+- `CubeFormProps` and `CubeDialogFormProps` are the prop types of `Form` and `DialogForm`.
 
-The [upgrade guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/modern-form-migration.md) maps each removed method to the controller and lists the behavior that changes, such as a cleared `NumberInput` holding `null` instead of `NaN`.
+The [upgrade guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/form-migration.md) maps each removed method to the controller and lists the behavior that changes, such as a cleared `NumberInput` holding `null` instead of `NaN`.

@@ -36,7 +36,7 @@ export function LegacyUpgrade() {
   );
 }
 
-export function ModernCallbacks() {
+export function ControllerCallbacks() {
   const form = Form.useController<{ email: string }>();
   return (
     <Form
@@ -44,7 +44,7 @@ export function ModernCallbacks() {
       onSubmit={(values, context) => {
         const email: string | undefined = values.email;
         const signal: AbortSignal = context.signal;
-        // @ts-expect-error modern callback values remain typed
+        // @ts-expect-error callback values remain typed
         const wrong: number = values.email;
         console.log(email, signal, wrong);
       }}

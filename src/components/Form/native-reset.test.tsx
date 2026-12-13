@@ -13,7 +13,7 @@ import {
 } from '../../index';
 import { act, renderWithRoot, userEvent, within } from '../../test/index';
 
-import { createFormController } from './modern/controller';
+import { createFormController } from './engine/controller';
 
 import { Form, ResetButton } from './index';
 

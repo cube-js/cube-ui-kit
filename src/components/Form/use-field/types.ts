@@ -7,7 +7,7 @@ import {
 } from '../../../types/form';
 import { FieldTypes } from '../types';
 
-import type { FormController } from '../modern/controller';
+import type { FormController } from '../engine/controller';
 
 export interface UseFieldProps<T extends FieldTypes>
   extends FieldCoreProps, ValidationProps {
