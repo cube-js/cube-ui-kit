@@ -2,6 +2,7 @@ import { Styles } from '@tenphi/tasty';
 import { ReactNode, Ref } from 'react';
 
 import type { KeyboardEvent as AriaKeyboardEvent } from '@react-types/shared';
+import type { FormController } from '../components/Form/engine/controller';
 import type { FormField } from '../components/Form/engine/field';
 import type {
   FormValidationContext,
@@ -73,7 +74,7 @@ export interface FieldCoreProps<Value = unknown> {
   /** Literal name, or a nested tuple path. */
   name?: FormPath;
   /** The form controller, for an input outside its `<Form>` */
-  form?: any;
+  form?: FormController<any>;
   /** Function that checks whether to perform update of the form state. */
   shouldUpdate?: boolean | ((prevValues, nextValues) => boolean);
   /** Validation rules */

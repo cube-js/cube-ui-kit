@@ -1,4 +1,4 @@
-import { Form } from '@cube-dev/ui-kit';
+import { Form, TextInput } from '@cube-dev/ui-kit';
 
 import type { FormController, FormState } from '@cube-dev/ui-kit';
 
@@ -25,10 +25,15 @@ export function Consumer() {
   );
   // @ts-expect-error defaults must be seeded on the controller
   const defaults = <Form form={form} defaultValues={{ amount: 2 }} />;
+  const bound = <TextInput name="name" label="Name" form={form} />;
+  // @ts-expect-error an input's `form` is a controller, not a native form id
+  const native = <TextInput name="name" label="Name" form="settings" />;
   return (
     <>
       {subscribed}
       {defaults}
+      {bound}
+      {native}
       {amount}
       {String(state.isDirty)}
     </>

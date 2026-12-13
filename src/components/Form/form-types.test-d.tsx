@@ -65,6 +65,23 @@ export function ExternalController({ form }: { form: FormController<Values> }) {
   return <TextInput name="name" label="Name" form={form} />;
 }
 
+export function InputsTakeOnlyAController({
+  other,
+}: {
+  other: FormController<{ id: number }>;
+}) {
+  // The controller of any model binds; `field` is the model-checked option.
+  const anyModel = <TextInput name="id" label="Id" form={other} />;
+
+  // @ts-expect-error `form` takes a controller, not a native form id
+  const native = <TextInput name="name" label="Name" form="settings" />;
+
+  // @ts-expect-error a plain object is not a controller
+  const plain = <TextInput name="name" label="Name" form={{ name: 'x' }} />;
+
+  return [anyModel, native, plain];
+}
+
 export function RootsRequireAController() {
   const form = Form.useController<Values>();
 
