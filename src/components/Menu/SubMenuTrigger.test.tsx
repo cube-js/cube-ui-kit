@@ -245,6 +245,26 @@ describe('<SubMenuTrigger />', () => {
         screen.queryByRole('menuitem', { name: 'Copy link' }),
       ).not.toBeInTheDocument();
     });
+
+    // A menu can scroll its own list as the submenu takes focus, a few pixels
+    // right after a click. React Aria's submenus ignore it, as this one must.
+    it('keeps a submenu open when the parent menu list scrolls', async () => {
+      renderWithRoot(basicSubmenu);
+
+      const trigger = screen.getByRole('menuitem', { name: 'Share' });
+
+      await userEvent.click(trigger);
+      await screen.findByRole('menuitem', { name: 'Copy link' });
+
+      fireEvent.scroll(trigger.closest('ul') as HTMLElement);
+      // Long enough for a submenu that closed to finish fading out.
+      await act(() => wait(300));
+
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(
+        screen.getByRole('menuitem', { name: 'Copy link' }),
+      ).toBeInTheDocument();
+    });
   });
 
   describe('Keyboard navigation', () => {
