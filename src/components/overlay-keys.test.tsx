@@ -35,11 +35,12 @@ import type { KeyboardEvent } from '@react-types/shared';
 vi.mock('../hooks/use-warn');
 
 /**
- * One rule for every field a user types into: `Escape` and `Tab` go on to the
- * overlay around the field — a Dialog closes on `Escape`, its focus scope
- * moves focus on `Tab` — unless the field acts on the key or the caller's
- * `onKeyDown` prevents it. A prevented one stops at the input. Each field is
- * idle here: empty, with no list open, so it has nothing to act on.
+ * One rule for every field that takes a caller's `onKeyDown`: `Escape` and
+ * `Tab` go on to the overlay around the field — a Dialog closes on `Escape`,
+ * its focus scope moves focus on `Tab` — unless the field acts on the key or
+ * the caller's `onKeyDown` prevents it. A prevented one stops at the field.
+ * Each field is idle here: empty, with no list open, so it has nothing to act
+ * on.
  */
 const FIELDS: [string, ReactElement<any>][] = [
   ['TextInput', <TextInput label="Field" />],
@@ -66,8 +67,6 @@ const FIELDS: [string, ReactElement<any>][] = [
   ['DatePicker', <DatePicker label="Field" />],
   ['DateRangePicker', <DateRangePicker label="Field" />],
   ['DateRangeSeparatedPicker', <DateRangeSeparatedPicker label="Field" />],
-  // Picked, not typed, but its trigger takes a caller's `onKeyDown` the same
-  // way, through React Aria's date picker.
   ['MonthPicker', <MonthPicker label="Field" />],
 ];
 
@@ -117,14 +116,14 @@ describe.each(['Escape', 'Tab'])('%s from an idle field', (key) => {
       expect(onKeyDown).toHaveBeenCalledTimes(1);
     });
 
-    it('stops at the input when the handler prevents it', () => {
+    it('stops at the field when the handler prevents it', () => {
       const onKeyDown = vi.fn((e) => e.preventDefault());
 
       expect(pressInField(cloneElement(field, { onKeyDown }), key)).toBe(false);
       expect(onKeyDown).toHaveBeenCalledTimes(1);
     });
 
-    it('stops at the input when the handler prevents and continues it', () => {
+    it('stops at the field when the handler prevents and continues it', () => {
       // TagInput and CommandTextArea hand over a plain React event.
       const onKeyDown = vi.fn((e) => {
         e.continuePropagation?.();
