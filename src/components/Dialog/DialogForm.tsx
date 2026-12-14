@@ -71,6 +71,8 @@ interface DialogSession<T extends object> {
   wasOpen: boolean;
   /** Ended without `preserve`: reset once the dialog no longer shows it. */
   resetPending: boolean;
+  /** The reset waits for a hidden field's blur (`settleAfterBlur`). */
+  awaitingBlur?: boolean;
 }
 
 /** Ends the editing session: pending work is cancelled at once. */
@@ -89,6 +91,35 @@ function settleSession<T extends object>(session?: DialogSession<T>) {
   if (!session?.resetPending) return;
   session.resetPending = false;
   session.form.reset();
+}
+
+/**
+ * Settles a session whose form left the screen. A retained root stays
+ * mounted, so a field in it can still hold focus; its blur comes later, when
+ * focus returns to the trigger, and would touch and validate the field after
+ * the reset, so the next session opened with an error. The reset waits for
+ * that blur instead. It runs on the document after the field's own handler,
+ * and a reopening settles the session first anyway.
+ */
+function settleAfterBlur<T extends object>(
+  session: DialogSession<T> | undefined,
+  root: Element | null | undefined,
+) {
+  const focused = root?.ownerDocument.activeElement;
+  if (!session?.resetPending || !root || !focused || !root.contains(focused)) {
+    settleSession(session);
+    return;
+  }
+  if (session.awaitingBlur) return;
+  session.awaitingBlur = true;
+  const doc = root.ownerDocument;
+  const settle = (event: FocusEvent) => {
+    if (!root.contains(event.target as Node)) return;
+    doc.removeEventListener('focusout', settle);
+    session.awaitingBlur = false;
+    settleSession(session);
+  };
+  doc.addEventListener('focusout', settle);
 }
 
 /**
@@ -187,7 +218,8 @@ export function DialogForm<T extends object = FieldTypes>(
     const reopened = !isClosing && !current.wasOpen;
     current.preserve = preserve;
     if (isClosing && current.wasOpen) endSession(current);
-    if (isOffScreen || reopened) settleSession(current);
+    if (reopened) settleSession(current);
+    else if (isOffScreen) settleAfterBlur(current, internals.getRootElement());
     if (reopened) current.ended = false;
     current.wasOpen = !isClosing;
   });
