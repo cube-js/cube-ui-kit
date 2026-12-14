@@ -10,6 +10,8 @@ Cloud consumes the published package, so a UI Kit fix reaches users only when a 
 
 File new issues with the [`create-ticket`](../../.claude/skills/create-ticket/SKILL.md) skill. `implement` runs it for a task that has no issue.
 
+**Reaching Linear.** Use the Linear MCP, or the [`linear` CLI](https://github.com/schpet/linear-cli) in a session without it, never the browser. With the CLI, run the command for the MCP tool a rule or skill names (`linear skill show`), `linear api` for the rest, and mention a person by their profile URL: `@name` stays plain text.
+
 **Reading an issue.** When you read an issue to work on it, read its description, comments, images, attachments and documents. `get_issue` lists documents by title only: read each with `get_document`, with its comments (`list_comments` with `documentId`), and the parent issue's documents whose titles bear on the task. The design and findings behind a task live there.
 
 **Tracking a task.** Update the issue and the PR body when the work moves, not on every event, and edit them in place rather than append:
