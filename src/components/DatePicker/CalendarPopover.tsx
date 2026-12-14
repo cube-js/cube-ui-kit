@@ -18,6 +18,7 @@ import { DismissButton, FocusScope, Placement } from 'react-aria';
 
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
 import { usePopoverSync } from '../../hooks/use-popover-sync';
+import { CONTEXT_MENU_TARGET_ATTRIBUTE } from '../Menu/context-menu-target';
 import { Popover } from '../Modal/Popover';
 
 // Keys that change a segment's value: typing goes through any one-character
@@ -230,8 +231,19 @@ export function CalendarPopover(props: CalendarPopoverProps) {
     // The field opens the calendar, so a press there keeps it open.
     if (fieldRef.current?.contains(el)) return false;
     if (el.closest('[data-popover-keep]')) return false;
-    // Another popover's trigger opens its popover, which closes this one.
-    if (el.closest('[data-popover-trigger]')) return false;
+    let triggerEl = el.closest('[data-popover-trigger]');
+
+    if (triggerEl) {
+      // A `useContextMenu` target, such as a table with a menu per row, is
+      // marked as a trigger but opens nothing on an ordinary press: its press
+      // runs first, then the calendar closes, as `MenuTrigger` does.
+      if (triggerEl.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE)) {
+        setTimeout(close, 0);
+      }
+
+      // Another popover's trigger opens its popover, which closes this one.
+      return false;
+    }
 
     // A button's own press runs first, then the calendar closes.
     if (el.closest('[data-popover-dismiss]')) {

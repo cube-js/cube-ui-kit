@@ -19,6 +19,7 @@ import { mergeProps } from '../../utils/merge-props';
 import { FIELD_POPOVER_WIDTH } from '../../utils/popover-width';
 import { DisplayTransition } from '../DisplayTransition/DisplayTransition';
 import { ListBox } from '../ListBox/ListBox';
+import { CONTEXT_MENU_TARGET_ATTRIBUTE } from '../Menu/context-menu-target';
 import { useModalLayerRef } from '../Modal/ModalContainmentProvider';
 import { Portal } from '../Portal/Portal';
 
@@ -291,7 +292,20 @@ export const ListBoxPopover = function ListBoxPopover(
   const getOutsidePressBehavior = (el: Element) => {
     const menuTriggerEl = el.closest('[data-popover-trigger]');
     if (menuTriggerEl) {
-      return menuTriggerEl === triggerRef.current ? 'consume' : 'ignore';
+      if (menuTriggerEl === triggerRef.current) return 'consume';
+      // A `useContextMenu` target, such as a table with a menu per row, is
+      // marked as a trigger but opens nothing on an ordinary press, so the
+      // press passes and the list closes after it, as `MenuTrigger` does. A
+      // trigger with no mark of its own, such as a combo box inside a table,
+      // keeps its presses, and so does `data-popover-keep` inside it.
+      if (
+        menuTriggerEl.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE) &&
+        !triggerRef.current?.contains(el) &&
+        !el.closest('[data-popover-keep]')
+      ) {
+        return 'pass';
+      }
+      return 'ignore';
     }
     if (
       (!shouldCloseOnTriggerInteraction && triggerRef.current?.contains(el)) ||

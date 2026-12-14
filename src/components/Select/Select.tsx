@@ -72,6 +72,7 @@ import { CubeItemProps, Item } from '../Item/Item';
 import { ItemAction } from '../ItemAction/ItemAction';
 import { ItemActionsWrapper } from '../ItemActionsWrapper/ItemActionsWrapper';
 import { useDisabledFocusReset } from '../ListBox/use-disabled-focus-reset';
+import { CONTEXT_MENU_TARGET_ATTRIBUTE } from '../Menu/context-menu-target';
 import {
   StyledDivider as ListDivider,
   StyledSectionHeading as ListSectionHeading,
@@ -816,6 +817,17 @@ export function ListBoxPopup({
     }
     // If the same trigger that opened this select was clicked, allow closing
     if (menuTriggerEl === triggerRef?.current) return true;
+    // A `useContextMenu` target, such as a table with a menu per row, is
+    // marked as a trigger but opens nothing on an ordinary press. Close
+    // after the press, as `MenuTrigger` does, so the target still gets it.
+    // `data-popover-keep` inside it still keeps the list open.
+    if (
+      menuTriggerEl.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE) &&
+      !el.closest('[data-popover-keep]')
+    ) {
+      setTimeout(() => state.close(), 0);
+      return false;
+    }
     // Otherwise, don't close (let event mechanism handle it)
     return false;
   };

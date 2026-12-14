@@ -1,7 +1,9 @@
+import { CalendarDate } from '@internationalized/date';
 import { Key } from '@react-types/shared';
 import {
   createRef,
   KeyboardEvent as ReactKeyboardEvent,
+  ReactNode,
   useState,
 } from 'react';
 
@@ -16,10 +18,16 @@ import {
   userEvent,
   wait,
   waitFor,
+  within,
 } from '../../test';
 import { Button } from '../Button/Button';
+import { ComboBox } from '../ComboBox/ComboBox';
 import { CommandMenu } from '../CommandMenu/CommandMenu';
+import { DateRangePicker } from '../DatePicker/DateRangePicker';
+import { Dialog } from '../Dialog/Dialog';
+import { DialogTrigger } from '../Dialog/DialogTrigger';
 import { ItemButton } from '../ItemButton/ItemButton';
+import { Select } from '../Select/Select';
 
 import { CubeMenuProps, Menu } from './Menu';
 import { MenuTrigger } from './MenuTrigger';
@@ -1327,6 +1335,359 @@ describe('useContextMenu with several targets', () => {
 
     await expectNoMenu();
     expect(onPress).toHaveBeenCalledWith('2');
+  });
+});
+
+describe('useContextMenu target and other popovers', () => {
+  function RowMenu() {
+    return (
+      <Menu aria-label="Row actions">
+        <Menu.Item key="edit">Edit</Menu.Item>
+        <Menu.SubMenuTrigger>
+          <Menu.Item key="more">More</Menu.Item>
+          <Menu aria-label="More actions">
+            <Menu.Item key="copy">Copy</Menu.Item>
+          </Menu>
+        </Menu.SubMenuTrigger>
+      </Menu>
+    );
+  }
+
+  // A table that is one context-menu target, as a grid with a menu per row.
+  // An ordinary press on it opens no popover.
+  function Table({
+    children,
+    onRowPress,
+  }: {
+    children?: ReactNode;
+    onRowPress?: () => void;
+  }) {
+    const { targetRef, rendered } = useContextMenu<HTMLDivElement>(RowMenu);
+
+    return (
+      <div ref={targetRef}>
+        {rendered}
+        <span data-qa="Cell">Cell</span>
+        <ItemButton qa="Row" onPress={onRowPress}>
+          Row
+        </ItemButton>
+        {children}
+      </div>
+    );
+  }
+
+  const filter = (
+    <DialogTrigger type="popover">
+      <Button qa="Filter">Filter</Button>
+      <Dialog aria-label="Filter">Options</Dialog>
+    </DialogTrigger>
+  );
+
+  async function openFrom(trigger: HTMLElement) {
+    await userEvent.click(trigger);
+    await waitFor(() => {
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    });
+  }
+
+  async function expectClosed(trigger: HTMLElement) {
+    await waitFor(() => {
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+  }
+
+  // A closed popover stays mounted for its exit, so read its trigger once a
+  // close has had time to land.
+  async function expectStillOpen(trigger: HTMLElement) {
+    await act(() => wait(50));
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  }
+
+  it('closes a popover dialog on a press inside a target', async () => {
+    renderWithRoot(
+      <>
+        {filter}
+        <Table />
+      </>,
+    );
+    const trigger = screen.getByTestId('Filter');
+    await openFrom(trigger);
+
+    await userEvent.click(screen.getByTestId('Cell'));
+
+    await expectClosed(trigger);
+  });
+
+  it('closes a popover dialog on a press on a control inside a target, and presses it', async () => {
+    const onRowPress = vi.fn();
+
+    renderWithRoot(
+      <>
+        {filter}
+        <Table onRowPress={onRowPress} />
+      </>,
+    );
+    const trigger = screen.getByTestId('Filter');
+    await openFrom(trigger);
+
+    await userEvent.click(screen.getByTestId('Row'));
+
+    await expectClosed(trigger);
+    expect(onRowPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a press on a popover trigger inside a target to that trigger', async () => {
+    renderWithRoot(
+      <>
+        {filter}
+        <Table>
+          <MenuTrigger>
+            <Button qa="More" aria-label="More" />
+            <RowMenu />
+          </MenuTrigger>
+        </Table>
+      </>,
+    );
+    const trigger = screen.getByTestId('Filter');
+    await openFrom(trigger);
+
+    await userEvent.click(screen.getByTestId('More'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+    await expectClosed(trigger);
+  });
+
+  it('closes a popover dialog whose trigger is inside the target on a press elsewhere in it', async () => {
+    renderWithRoot(<Table>{filter}</Table>);
+    const trigger = screen.getByTestId('Filter');
+    await openFrom(trigger);
+
+    await userEvent.click(screen.getByTestId('Cell'));
+
+    await expectClosed(trigger);
+  });
+
+  it('closes a select’s list on a press inside a target', async () => {
+    renderWithRoot(
+      <>
+        <Select label="Role" qa="Role">
+          <Select.Item key="admin">Admin</Select.Item>
+        </Select>
+        <Table />
+      </>,
+    );
+    const trigger = screen.getByTestId('Role');
+    await openFrom(trigger);
+
+    await userEvent.click(screen.getByTestId('Cell'));
+
+    await expectClosed(trigger);
+  });
+
+  // A press that moves focus closes the list on the field's blur alone, so
+  // this one keeps focus in the field, as a grid that manages its own focus
+  // does.
+  it('closes a combo box’s list on a press inside a target that leaves focus in the field', async () => {
+    renderWithRoot(
+      <>
+        <ComboBox label="Role">
+          <ComboBox.Item key="admin">Admin</ComboBox.Item>
+        </ComboBox>
+        <Table>
+          <span
+            data-qa="GridCell"
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            Grid cell
+          </span>
+        </Table>
+      </>,
+    );
+    const combobox = screen.getByRole('combobox');
+    await userEvent.type(combobox, 'a');
+    await waitFor(() => {
+      expect(combobox).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    await userEvent.click(screen.getByTestId('GridCell'));
+
+    await expectClosed(combobox);
+  });
+
+  it('keeps a combo box’s list open on a press in its own input inside a target', async () => {
+    renderWithRoot(
+      <Table>
+        <ComboBox label="Role">
+          <ComboBox.Item key="admin">Admin</ComboBox.Item>
+        </ComboBox>
+      </Table>,
+    );
+    const combobox = screen.getByRole('combobox');
+    await userEvent.type(combobox, 'a');
+    await waitFor(() => {
+      expect(combobox).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    await userEvent.click(combobox);
+
+    await expectStillOpen(combobox);
+  });
+
+  it('closes a date range picker’s calendar on a press inside a target', async () => {
+    renderWithRoot(
+      <>
+        <DateRangePicker
+          hideTrigger
+          aria-label="Range"
+          qa="Range"
+          defaultValue={{
+            start: new CalendarDate(2025, 6, 10),
+            end: new CalendarDate(2025, 6, 20),
+          }}
+        />
+        <Table />
+      </>,
+    );
+    const calendar = () => screen.queryByTestId('CalendarPopover');
+    await userEvent.click(
+      within(screen.getByTestId('Range')).getAllByRole('spinbutton')[1],
+    );
+    await waitFor(() => expect(calendar()).toBeTruthy());
+
+    await userEvent.click(screen.getByTestId('Cell'));
+
+    await waitFor(() => expect(calendar()).toBeNull());
+  });
+
+  // The root menu decides for its submenus: its close collapses them.
+  it('closes a menu and its open submenu on a press inside a target', async () => {
+    renderWithRoot(
+      <>
+        <MenuTrigger>
+          <Button qa="Actions">Actions</Button>
+          <RowMenu />
+        </MenuTrigger>
+        <Table />
+      </>,
+    );
+    await openFrom(screen.getByTestId('Actions'));
+    await userEvent.click(screen.getByText('More'));
+    await waitFor(() => {
+      expect(screen.getByText('Copy')).toBeInTheDocument();
+    });
+
+    await userEvent.click(screen.getByTestId('Cell'));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+  });
+
+  // Its own target keeps a context menu open, submenu included: a submenu
+  // that closed the chain itself would break that rule.
+  it('keeps a context menu and its open submenu on a press in its own target', async () => {
+    renderWithRoot(<Table />);
+    fireEvent.contextMenu(screen.getByTestId('Cell'), {
+      clientX: 10,
+      clientY: 10,
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+    await userEvent.click(screen.getByText('More'));
+
+    // A closed menu stays mounted for its exit, so read whether each one is
+    // still entered, and query them again after the press.
+    const expectBothEntered = () => {
+      const menus = screen.getAllByRole('menu');
+
+      expect(menus).toHaveLength(2);
+
+      for (const menu of menus) {
+        expect(menu.closest('[data-entered]')).not.toBeNull();
+      }
+    };
+
+    await waitFor(expectBothEntered);
+
+    await userEvent.click(screen.getByTestId('Cell'));
+
+    await act(() => wait(100));
+    expectBothEntered();
+  });
+
+  // A `data-popover-keep` wrapper says a press in it is not outside, inside a
+  // target as anywhere else.
+  describe('with data-popover-keep content inside the target', () => {
+    const keepContent = (
+      <div data-popover-keep>
+        <span data-qa="Keep">Keep</span>
+      </div>
+    );
+
+    it('keeps a popover dialog open', async () => {
+      renderWithRoot(
+        <>
+          {filter}
+          <Table>{keepContent}</Table>
+        </>,
+      );
+      const trigger = screen.getByTestId('Filter');
+      await openFrom(trigger);
+
+      await userEvent.click(screen.getByTestId('Keep'));
+
+      await expectStillOpen(trigger);
+    });
+
+    it('keeps a select’s list open', async () => {
+      renderWithRoot(
+        <>
+          <Select label="Role" qa="Role">
+            <Select.Item key="admin">Admin</Select.Item>
+          </Select>
+          <Table>{keepContent}</Table>
+        </>,
+      );
+      const trigger = screen.getByTestId('Role');
+      await openFrom(trigger);
+
+      await userEvent.click(screen.getByTestId('Keep'));
+
+      await expectStillOpen(trigger);
+    });
+
+    // A press that moves focus closes the list on the field's blur alone.
+    it('keeps a combo box’s list open on a press that leaves focus in the field', async () => {
+      renderWithRoot(
+        <>
+          <ComboBox label="Role">
+            <ComboBox.Item key="admin">Admin</ComboBox.Item>
+          </ComboBox>
+          <Table>
+            <div data-popover-keep>
+              <span
+                data-qa="Keep"
+                onMouseDown={(event) => event.preventDefault()}
+              >
+                Keep
+              </span>
+            </div>
+          </Table>
+        </>,
+      );
+      const combobox = screen.getByRole('combobox');
+      await userEvent.type(combobox, 'a');
+      await waitFor(() => {
+        expect(combobox).toHaveAttribute('aria-expanded', 'true');
+      });
+
+      await userEvent.click(screen.getByTestId('Keep'));
+
+      await expectStillOpen(combobox);
+    });
   });
 });
 
