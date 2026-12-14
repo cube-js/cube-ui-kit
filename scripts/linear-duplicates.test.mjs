@@ -509,4 +509,93 @@ describe('linear-duplicates', () => {
       (await run(['Tooltip', '--limit', '0'], linear)).stdout,
     ).not.toContain('more:');
   });
+
+  it('retries once on a dropped connection or a 5xx before a search counts as failed', async () => {
+    const answers = [
+      () => Promise.reject(new Error('socket hang up')),
+      () =>
+        json({
+          data: {
+            searchIssues: {
+              pageInfo: { hasNextPage: false },
+              nodes: [issue('CUB-1')],
+            },
+          },
+        }),
+      () => json({}, { status: 502 }),
+      () => json({}, { status: 503 }),
+    ];
+    const linear = { fetch: () => answers.shift()() };
+    const { code, stdout } = await run(['flaky', 'down'], linear);
+
+    expect(answers).toHaveLength(0);
+    expect(code).toBe(3);
+    expect(stdout).toContain("'flaky': 1 hit");
+    expect(stdout).toContain(
+      "'down': FAILED after 0 hits: Linear returned an error: HTTP 503",
+    );
+  });
+
+  it('prints a hint where a closed match lacks its closing reason, PR or canonical issue', async () => {
+    const linear = fakeLinear({
+      search: {
+        Menu: [
+          [
+            issue('CUB-1', { type: 'completed', name: 'Done' }),
+            issue('CUB-2', { type: 'canceled', name: 'Canceled' }),
+            issue('CUB-3', { type: 'duplicate', name: 'Duplicate' }),
+          ],
+        ],
+      },
+    });
+    const blocks = (await run(['Menu'], linear)).stdout.split('\n\n');
+    const block = (id) => blocks.find((text) => text.startsWith(id));
+
+    expect(block('CUB-1')).toContain(
+      '    no GitHub PR attached\n    no comments',
+    );
+    expect(block('CUB-2')).toContain(
+      '    no comments: no closing reason recorded',
+    );
+    expect(block('CUB-2')).not.toContain('no GitHub PR attached');
+    expect(block('CUB-3')).toContain('    no canonical issue recorded');
+  });
+
+  it('makes the run incomplete when a canonical issue cannot be read', async () => {
+    const base = fakeLinear({
+      search: {
+        Select: [
+          [
+            issue('CUB-8', {
+              type: 'duplicate',
+              name: 'Duplicate',
+              duplicateOf: { identifier: 'CUB-100' },
+            }),
+          ],
+        ],
+      },
+    });
+    const linear = {
+      fetch: (url, init) =>
+        init.body.includes('query Canonical')
+          ? Promise.resolve(
+              json(
+                { errors: [{ message: 'Query too complex' }] },
+                { status: 400 },
+              ),
+            )
+          : base.fetch(url, init),
+    };
+    const { code, data } = await runJson(['Select'], linear);
+
+    expect(code).toBe(3);
+    expect(data.complete).toBe(false);
+    expect(data.detailErrors).toEqual([
+      { ids: ['CUB-8'], error: 'Linear returned an error: Query too complex' },
+    ]);
+    expect(data.matches[0]).toMatchObject({ id: 'CUB-8', detailsFailed: true });
+    expect((await run(['Select'], linear)).stdout).toContain(
+      '  details of CUB-8: FAILED: Linear returned an error: Query too complex; their closing reason, PRs or canonical issue are missing',
+    );
+  });
 });

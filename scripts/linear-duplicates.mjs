@@ -112,19 +112,29 @@ function firstLine(text) {
   return String(text).split('\n')[0].slice(0, 300);
 }
 
+/** One POST, retried once on a dropped connection or a 5xx before it counts as failed. */
+async function send(fetch, key, query, variables) {
+  const init = {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: key },
+    body: JSON.stringify({ query, variables }),
+  };
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await fetch(ENDPOINT, init);
+      if (response.status < 500 || attempt === 2) return response;
+    } catch (error) {
+      if (attempt === 2) {
+        throw new Error(`cannot reach Linear: ${firstLine(error.message)}`);
+      }
+    }
+  }
+}
+
 /** A GraphQL client that never puts the key in an error, a log or the output. */
 function linearClient({ fetch, key, now }) {
   return async function request(query, variables) {
-    let response;
-    try {
-      response = await fetch(ENDPOINT, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: key },
-        body: JSON.stringify({ query, variables }),
-      });
-    } catch (error) {
-      throw new Error(`cannot reach Linear: ${firstLine(error.message)}`);
-    }
+    const response = await send(fetch, key, query, variables);
     const body = await response.json().catch(() => null);
     const errors = body?.errors ?? [];
     const codes = errors.map((error) => error.extensions?.code);
@@ -416,20 +426,29 @@ export async function findDuplicates({ terms, teams, project }, request) {
       match.bestPosition = Math.min(match.bestPosition ?? Infinity, index + 1);
     }
   }
-  let canonicalError = null;
+  const detailErrors = [];
   try {
     await addCanonicals(request, matches);
   } catch (error) {
     if (error instanceof RateLimited || error instanceof KeyError) throw error;
-    canonicalError = error.message;
+    // The duplicates whose canonical issue could not be listed.
+    const missing = [...matches.values()].filter(
+      (match) => match?.duplicateOf && !matches.get(match.duplicateOf.id),
+    );
+    for (const match of missing) match.detailsFailed = true;
+    detailErrors.push({
+      ids: missing.map((match) => match.id),
+      error: error.message,
+    });
   }
   const result = {
-    complete: searches.every((entry) => entry.status === 'ok'),
+    complete:
+      !detailErrors.length && searches.every((entry) => entry.status === 'ok'),
     scope: { teams, project: project ?? null },
     searches,
     matches: rank(link(matches)),
   };
-  if (canonicalError) result.canonicalError = canonicalError;
+  if (detailErrors.length) result.detailErrors = detailErrors;
   return result;
 }
 
@@ -475,13 +494,23 @@ function renderMatch(match, termCount) {
       `    duplicate of ${match.duplicateOf.id} (${match.duplicateOf.state.name})`,
     );
   } else if (match.state.type === 'duplicate') {
-    lines.push('    duplicate of: no canonical issue recorded');
+    lines.push('    no canonical issue recorded');
   }
+  const type = match.state.type;
   lines.push(...match.pullRequests.map(renderPullRequest));
+  if (type === 'completed' && !match.pullRequests.length) {
+    lines.push('    no GitHub PR attached');
+  }
   if (match.lastComment) {
     const { author, createdAt, body } = match.lastComment;
     lines.push(
       `    last comment, ${author ?? 'unknown'} ${createdAt.slice(0, 10)}: ${shorten(body, TEXT_COMMENT_WIDTH)}`,
+    );
+  } else if (CLOSED.has(type)) {
+    lines.push(
+      type === 'completed'
+        ? '    no comments'
+        : '    no comments: no closing reason recorded',
     );
   }
   return lines;
@@ -513,10 +542,12 @@ export function render(result, limit) {
       `… ${matches.length - shown.length} more: --limit 0 prints all`,
     );
   }
-  if (result.canonicalError) {
-    lines.push('', `Canonical issues not read: ${result.canonicalError}`);
-  }
   lines.push('', 'Searches:', ...searches.map(renderSearch));
+  for (const { ids, error } of result.detailErrors ?? []) {
+    lines.push(
+      `  details of ${ids.join(', ')}: FAILED: ${error}; their closing reason, PRs or canonical issue are missing`,
+    );
+  }
   return lines.join('\n');
 }
 
