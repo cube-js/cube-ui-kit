@@ -242,7 +242,7 @@ Bind nested leaves directly with `name={['rows', index, 'email']}`. The optional
 
 ## Submit, display server errors, and reset
 
-Use `<Form.Submit>` for normal submission, including Enter in the form. It handles loading and stays enabled after validation errors so users can request feedback again. `disableOnInvalid` opts into disabling it on invalid state. Use `form.submit()` for a workflow controlled from an event handler; inspect its result (`submitted`, `invalid`, `failed`, `ignored`, or `stale`) before continuing. Choose the payload independently for each call: imperative `submit()` defaults to active values even if the root has `submitValues="all"`.
+Use `<Form.Submit>` for normal submission, including Enter in the form. It handles loading, keeping focus while it submits so Escape still reaches an enclosing dialog, and stays enabled after validation errors so users can request feedback again. `disableOnInvalid` opts into disabling it on invalid state. Use `form.submit()` for a workflow controlled from an event handler; inspect its result (`submitted`, `invalid`, `failed`, `ignored`, or `stale`) before continuing. Choose the payload independently for each call: imperative `submit()` defaults to active values even if the root has `submitValues="all"`.
 
 Every submit validates: the form ignores `formNoValidate` on a submit button. For a "Save draft" button that saves without validation, use a `Button` that doesn't submit, and save the values in its `onPress`:
 

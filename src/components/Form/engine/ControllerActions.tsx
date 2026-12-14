@@ -41,14 +41,14 @@ export function ControllerSubmitButton({
       ref={buttonRef}
       type="primary"
       htmlType="submit"
-      isLoading={submitting}
       {...props}
       onClick={click}
+      // While submitting, the loading state alone blocks presses: `disabled` would drop focus
+      // out of an enclosing dialog, where Escape still cancels the submission. So a caller's own
+      // `isLoading` adds to the submission's and can't turn it off.
+      isLoading={submitting || props.isLoading}
       isDisabled={
-        contextDisabled ||
-        props.isDisabled ||
-        submitting ||
-        (disableOnInvalid && invalid)
+        contextDisabled || props.isDisabled || (disableOnInvalid && invalid)
       }
     />
   );

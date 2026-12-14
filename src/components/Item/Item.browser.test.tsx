@@ -312,8 +312,8 @@ describe('Item auto tooltip', () => {
 
     /**
      * React Aria keeps a pressed trigger's tooltip closed until the pointer
-     * comes back. A disabled button also drops its focus, as `SubmitButton`
-     * does while it submits, so focus can't tell that a press happened.
+     * comes back. A disabled button also drops its focus, so focus can't tell
+     * that a press happened.
      */
     it.each([
       ['keeps its focus', false],
