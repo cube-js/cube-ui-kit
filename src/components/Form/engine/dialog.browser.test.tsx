@@ -129,6 +129,27 @@ describe('DialogForm in Chromium', () => {
     await waitFor(() => expect(open).toHaveFocus());
   });
 
+  it('reopens a retained dialog clean after a submit from a focused field', async () => {
+    const save = vi.fn();
+    const form = createFormController<DialogValues>({
+      defaultValues: { profile: { name: '' } },
+    });
+    renderWithRoot(<DialogFixture required form={form} onSubmit={save} />);
+    const input = await screen.findByRole('textbox', { name: 'Name' });
+    await userEvent.type(input, 'x');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    // The focus restore that blurs the hidden field runs after the exit.
+    await new Promise((done) => setTimeout(done, 100));
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    const reopened = await screen.findByRole('textbox', { name: 'Name' });
+    expect(reopened).toHaveValue('');
+    expect(reopened).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
   it('Escape cancels pending work even when hidden dialogs preserve drafts', async () => {
     let resolve!: () => void;
     let signal!: AbortSignal;
