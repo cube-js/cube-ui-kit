@@ -47,6 +47,8 @@ A date picker combines a text input with a calendar interface, allowing users to
 - **`onChange`** `(value: DateValue | null) => void` — Callback fired when the date value changes
 - **`onBlur`** `(e: FocusEvent) => void` — Callback fired when the date picker loses focus
 - **`onFocus`** `(e: FocusEvent) => void` — Callback fired when the date picker receives focus
+- **`onKeyDown`** `(e: KeyboardEvent) => void` — Callback fired when a key is pressed in the date picker. The event is React Aria's keyboard event, and React Aria stops the key after your handler unless you call `e.continuePropagation()`. `Escape` and `Tab` are the exception, as in every field: they go on to a surrounding `Dialog` or popover unless you call `e.preventDefault()`
+- **`onKeyUp`** `(e: KeyboardEvent) => void` — Callback fired when a key is released in the date picker. React Aria stops the key after your handler unless you call `e.continuePropagation()`
 - **`onOpenChange`** `(isOpen: boolean) => void` — Callback fired when the calendar opens or closes
 
 ### Base Properties

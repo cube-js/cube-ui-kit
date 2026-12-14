@@ -14,6 +14,12 @@ import { ColorInput } from './ColorInput/ColorInput';
 import { ComboBox } from './ComboBox/ComboBox';
 import { CommandTextArea } from './CommandTextArea/CommandTextArea';
 import { Content } from './Content/Content';
+import { DateInput } from './DatePicker/DateInput';
+import { DatePicker } from './DatePicker/DatePicker';
+import { DateRangePicker } from './DatePicker/DateRangePicker';
+import { DateRangeSeparatedPicker } from './DatePicker/DateRangeSeparatedPicker';
+import { MonthPicker } from './DatePicker/MonthPicker';
+import { TimeInput } from './DatePicker/TimeInput';
 import { Dialog } from './Dialog/Dialog';
 import { DialogTrigger } from './Dialog/DialogTrigger';
 import { NumberInput } from './NumberInput/NumberInput';
@@ -55,12 +61,28 @@ const FIELDS: [string, ReactElement<any>][] = [
   ['TagInput', <TagInput label="Field" />],
   ['CommandTextArea', <CommandTextArea label="Field" />],
   ['SearchInput', <SearchInput label="Field" />],
+  ['DateInput', <DateInput label="Field" />],
+  ['TimeInput', <TimeInput label="Field" />],
+  ['DatePicker', <DatePicker label="Field" />],
+  ['DateRangePicker', <DateRangePicker label="Field" />],
+  ['DateRangeSeparatedPicker', <DateRangeSeparatedPicker label="Field" />],
+  // Picked, not typed, but its trigger takes a caller's `onKeyDown` the same
+  // way, through React Aria's date picker.
+  ['MonthPicker', <MonthPicker label="Field" />],
 ];
 
 // No `onKeyDown` of its own to hand the key to.
 const FIELDS_WITHOUT_KEY_HANDLER: [string, ReactElement<any>][] = [
   ['ColorInput', <ColorInput label="Field" />],
 ];
+
+// Where a key starts: the input, a date field's first segment, or the
+// trigger inside a picker's group, which a Dialog's close button is not.
+function fieldControl(root: Element) {
+  return (root.querySelector<HTMLElement>(
+    'input, textarea, [role="spinbutton"]',
+  ) ?? root.querySelector<HTMLElement>('[role="group"] button'))!;
+}
 
 // `fireEvent`, not `userEvent`: user-event moves focus itself on an
 // unprevented `Tab`, which would hide whether the key ever left the field.
@@ -74,7 +96,7 @@ function pressInField(
     <div onKeyDown={(e) => onParentKeyDown(e.key)}>{field}</div>,
   );
 
-  fireEvent.keyDown(container.querySelector('input, textarea')!, {
+  fireEvent.keyDown(fieldControl(container), {
     key,
     ...init,
   });
@@ -160,9 +182,7 @@ describe.each(FIELDS)('%s in a modal dialog', (name, field) => {
       cloneElement(field, { onKeyDown }),
     );
 
-    const input = screen
-      .getByRole('dialog')
-      .querySelector<HTMLElement>('input, textarea')!;
+    const input = fieldControl(screen.getByRole('dialog'));
     act(() => input.focus());
 
     return { input, onOpenChange };
