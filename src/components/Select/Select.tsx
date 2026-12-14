@@ -5,7 +5,6 @@ import React, {
   ForwardedRef,
   forwardRef,
   ForwardRefRenderFunction,
-  KeyboardEvent,
   ReactElement,
   ReactNode,
   RefObject,
@@ -1150,21 +1149,6 @@ function Option({ item, state, styles, shouldUseVirtualFocus, size }) {
     filterCollectionItemProps(item.props),
   );
 
-  const keyboardProps = {
-    onKeyDown(event: KeyboardEvent<HTMLLIElement>) {
-      // Committing an option refocuses the trigger during keydown. Cancel
-      // Enter's native activation there, preserving Control+Enter context
-      // menus and activation of links or controls inside the option.
-      if (
-        event.key === 'Enter' &&
-        !event.ctrlKey &&
-        event.target === event.currentTarget
-      ) {
-        event.preventDefault();
-      }
-    },
-  };
-
   return (
     <OptionItem
       {...mergeProps(
@@ -1175,7 +1159,6 @@ function Option({ item, state, styles, shouldUseVirtualFocus, size }) {
         },
         focusProps,
         filteredItemProps,
-        keyboardProps,
         // React Aria no longer marks a disabled option, which the list keeps
         // focusable. Only the attribute: controls inside the option, such as a
         // form or an action, keep working as they did.
