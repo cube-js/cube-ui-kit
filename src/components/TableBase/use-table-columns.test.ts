@@ -100,6 +100,37 @@ describe('useTableColumns', () => {
     });
   });
 
+  describe('freezing for a resize', () => {
+    it('keeps the total the columns had, in whole pixels', () => {
+      // 898 / 3 is 299.33 each: rounded one by one, the three came to 897 and
+      // the table ended a pixel short of the frame it had filled.
+      const layout = resolve({
+        columns: [{ key: 'a' }, { key: 'b' }, { key: 'c' }],
+        containerWidth: 898,
+      });
+      const frozen = freezeColumnWidths(layout, {});
+
+      expect(Object.values(frozen).every(Number.isInteger)).toBe(true);
+      expect(frozen.a + frozen.b + frozen.c).toBe(898);
+    });
+
+    it('keeps a width the user already set', () => {
+      // 299.5 each beside it: rounded one by one, both came to 300 and the
+      // table scrolled a pixel sideways.
+      const layout = resolve({
+        columns: [{ key: 'a' }, { key: 'b' }, { key: 'c' }],
+        containerWidth: 899,
+        columnWidths: { b: 300 },
+      });
+
+      expect(freezeColumnWidths(layout, { b: 300 })).toEqual({
+        a: 300,
+        b: 300,
+        c: 299,
+      });
+    });
+  });
+
   describe('the floors', () => {
     it('come from the declaration, not from a resized width', () => {
       const layout = resolve({

@@ -341,7 +341,10 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   sectionLayout?: TableBodySections;
   /**
    * The scroller's measured content width. Bounds the sticky label of a
-   * section caption or a full-width row to the visible part of the row.
+   * section caption or a full-width row to the visible part of the row, and
+   * tells whether the columns end short of the frame (`trailing-space`), which
+   * the last column's rule and the frame corner follow. Without it, the table
+   * reads as filling its frame.
    */
   viewportWidth?: number | null;
   /**
@@ -1377,6 +1380,14 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     };
   }
 
+  /** The pinned edge a row was rendered at, as the documented section name. */
+  function sectionOf(pinnedEdge?: 'top' | 'bottom'): CubeTableRowSection {
+    if (pinnedEdge === 'top') return 'pinnedTop';
+    if (pinnedEdge === 'bottom') return 'pinnedBottom';
+
+    return 'body';
+  }
+
   /**
    * Marks the trailing column.
    *
@@ -1388,14 +1399,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * whose columns end short of the frame (`trailing-space`) draws it, since
    * there the rule is what closes the grid.
    */
-  /** The pinned edge a row was rendered at, as the documented section name. */
-  function sectionOf(pinnedEdge?: 'top' | 'bottom'): CubeTableRowSection {
-    if (pinnedEdge === 'top') return 'pinnedTop';
-    if (pinnedEdge === 'bottom') return 'pinnedBottom';
-
-    return 'body';
-  }
-
   function lastColumnFlag(column: CubeResolvedColumn<T>) {
     return column.index === columns.length - 1 ? '' : undefined;
   }
@@ -2346,7 +2349,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         key="full-width"
         data-element="Cell"
         data-full-width=""
-        // It ends at the table's edge, so it draws the last column's rule.
+        // It ends at the table's edge, so it takes the last column's rule: none,
+        // unless a card table ends short of its frame.
         data-last-column=""
         data-last-row={isLastRow ? '' : undefined}
         data-odd={cellBandFlag(rowIndex)}
