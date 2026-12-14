@@ -1000,10 +1000,12 @@ describe('DataTable column resize', () => {
     // without an explicit width is `flex: 1`, so making only the dragged one
     // fixed re-split the leftover across all the others. Measured before the
     // fix: +8 on `channel` took 3px off each of the other three.
-    //
-    // Within a pixel, not equal: the freeze turns 197.5px columns into whole
-    // ones and keeps their edges in place, so one of them comes out 197.
-    for (const key of ['region', 'orders', 'revenue']) {
+    expect(after.region).toBe(before.region);
+
+    // Within a pixel for the columns after it, not equal: the freeze turns
+    // 197.5px columns into whole ones and keeps their edges in place, so one of
+    // them comes out 197.
+    for (const key of ['orders', 'revenue']) {
       expect(Math.abs(after[key] - before[key])).toBeLessThanOrEqual(1);
     }
   });

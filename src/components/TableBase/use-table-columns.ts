@@ -63,7 +63,11 @@ export function freezeColumnWidths<T>(
 
     exactEdge += column.width;
 
-    const edge = Math.round(exactEdge);
+    // A whole width is taken as it is: rounding an edge the float sum left a
+    // hair under a half pixel could turn a 300 the user set into 301.
+    const edge = Number.isInteger(column.width)
+      ? roundedEdge + column.width
+      : Math.round(exactEdge);
 
     widths[column.key] = edge - roundedEdge;
     roundedEdge = edge;

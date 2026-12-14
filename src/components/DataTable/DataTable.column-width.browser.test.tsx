@@ -528,6 +528,51 @@ describe('DataTable trailing column rule', () => {
     expect(lastColumnCells().at(-1)).not.toHaveAttribute('data-corner');
   });
 
+  it('fills its frame again after a resize that comes back', async () => {
+    renderWithRoot(
+      <DataTable
+        isResizable
+        shape="card"
+        data={rows(3)}
+        width="901px"
+        paginationMode="off"
+        columns={[
+          { key: 'name', title: 'Name' },
+          { key: 'note', title: 'Note' },
+          { key: 'count', title: 'Count' },
+        ]}
+      />,
+    );
+
+    await vi.waitFor(() => expect(columnWidth('note')).toBeGreaterThan(250));
+
+    const frame = scroller().clientWidth;
+    const start = columnWidth('note');
+
+    // Three flex columns share the frame (889px, inside the borders and the
+    // scrollbar gutter) in fractions, so the freeze has to round them.
+    expect(frame % 3).not.toBe(0);
+
+    resizer('note').focus();
+    await realInput.keyboard('{ArrowRight}');
+    await vi.waitFor(() =>
+      expect(columnWidth('note')).toBeGreaterThan(start + 4),
+    );
+
+    const widened = columnWidth('note');
+
+    await realInput.keyboard('{ArrowLeft}');
+    await vi.waitFor(() => expect(columnWidth('note')).toBe(widened - 8));
+
+    // Started from its exact 296.33px, the dragged column came back a pixel
+    // narrower than its frozen 297, and the table ended a pixel short.
+    expect(grid().getBoundingClientRect().width).toBe(frame);
+    expect(ruleWidth(headerCell('count'))).toBe(0);
+    expect(
+      grid().querySelector('tbody [data-key="count"][data-corner="end"]'),
+    ).not.toBeNull();
+  });
+
   it('leaves a plain table open after its last column', async () => {
     renderTable('plain');
 

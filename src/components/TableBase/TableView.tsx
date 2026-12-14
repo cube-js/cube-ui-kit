@@ -85,7 +85,11 @@ import { useContentWidths } from './use-content-widths';
 import { useHeadHeightToken } from './use-head-height';
 import { useRowMoveAnimation } from './use-row-move-animation';
 import { useScrollability } from './use-scrollability';
-import { getColumnText, getColumnValue } from './use-table-columns';
+import {
+  freezeColumnWidths,
+  getColumnText,
+  getColumnValue,
+} from './use-table-columns';
 import {
   ROW_NUMBER_COLUMN_KEY,
   SELECTION_COLUMN_KEY,
@@ -1023,6 +1027,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     viewportWidth,
     layout.totalWidth,
   );
+  // Where a resize starts: each column's width as the first move freezes it,
+  // the same `freezeColumnWidths` the adapters run. Started from the exact
+  // width instead, the dragged column alone was rounded on its own, and a drag
+  // that came back to where it started left the table a pixel off its frame.
+  const resizeStartWidths = freezeColumnWidths(layout, {});
   useGlobalStyles(
     NATIVE_CELL_CONTROL_SELECTOR,
     rowLink ? NATIVE_CELL_CONTROL_STYLES : undefined,
@@ -1888,6 +1897,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             id={tablePartId(tableId, 'resizer', column.key)}
             label={t('itemTable.resizeColumn', 'Resize column')}
             labelledBy={titleId}
+            startWidth={resizeStartWidths[column.key]}
             onResize={onColumnResize!}
             onResizeEnd={onColumnResizeEnd!}
             // Under cell navigation, Tab reaches the handle from its own active
