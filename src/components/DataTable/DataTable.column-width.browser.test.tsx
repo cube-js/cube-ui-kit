@@ -472,6 +472,72 @@ describe('DataTable resize handle fit', () => {
   });
 });
 
+describe('DataTable trailing column rule', () => {
+  const ruleWidth = (element: HTMLElement) =>
+    parseFloat(getComputedStyle(element).borderRightWidth);
+  const lastColumnCells = () =>
+    Array.from(
+      grid().querySelectorAll<HTMLElement>(
+        'tbody [data-element="Cell"][data-key="note"]',
+      ),
+    );
+
+  function renderTable(shape: 'card' | 'plain') {
+    renderWithRoot(
+      <DataTable
+        isResizable
+        shape={shape}
+        data={rows(3)}
+        width="900px"
+        paginationMode="off"
+        columns={[
+          { key: 'name', title: 'Name' },
+          { key: 'note', title: 'Note' },
+        ]}
+      />,
+    );
+  }
+
+  /** One arrow step off the last column, so the columns end short of the frame. */
+  async function narrowLastColumn() {
+    await vi.waitFor(() => expect(columnWidth('note')).toBeGreaterThan(400));
+
+    const filled = columnWidth('note');
+
+    resizer('note').focus();
+    await realInput.keyboard('{ArrowLeft}');
+    await vi.waitFor(() => expect(columnWidth('note')).toBe(filled - 8));
+  }
+
+  it('closes a card table whose columns end short of its frame', async () => {
+    renderTable('card');
+
+    // Filling the frame, the last column leaves the edge and the corner to it.
+    await vi.waitFor(() => expect(columnWidth('note')).toBeGreaterThan(400));
+    expect(ruleWidth(headerCell('name'))).toBeGreaterThan(0);
+    expect(ruleWidth(headerCell('note'))).toBe(0);
+    expect(lastColumnCells().at(-1)).toHaveAttribute('data-corner', 'end');
+
+    await narrowLastColumn();
+
+    expect(ruleWidth(headerCell('note'))).toBeGreaterThan(0);
+    for (const cell of lastColumnCells()) {
+      expect(ruleWidth(cell)).toBeGreaterThan(0);
+    }
+    // The frame's rounded corner is no longer where this cell ends.
+    expect(lastColumnCells().at(-1)).not.toHaveAttribute('data-corner');
+  });
+
+  it('leaves a plain table open after its last column', async () => {
+    renderTable('plain');
+
+    await narrowLastColumn();
+
+    expect(ruleWidth(headerCell('note'))).toBe(0);
+    for (const cell of lastColumnCells()) expect(ruleWidth(cell)).toBe(0);
+  });
+});
+
 describe("DataTable width: 'content' across pages", () => {
   const COLUMNS: CubeDataTableColumn<Row>[] = [
     { key: 'name', title: 'Name', width: 'content', isSortable: true },

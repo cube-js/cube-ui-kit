@@ -716,6 +716,23 @@ function sectionCaptionTokens(
   };
 }
 
+/**
+ * Whether the columns end at least a pixel short of the scroller, so the last
+ * one does not meet the frame: after a resize narrows a column, or when fixed
+ * or capped widths add up to less than the frame. The trailing column's rule
+ * and the frame corner both assume it does meet the frame.
+ */
+function endsShortOfViewport(
+  viewportWidth: number | null | undefined,
+  tableWidth: number | null,
+) {
+  return (
+    viewportWidth != null &&
+    tableWidth != null &&
+    viewportWidth - tableWidth >= 1
+  );
+}
+
 /** Browsers clamp a native `colspan` to this many columns. */
 const MAX_NATIVE_COLSPAN = 1000;
 
@@ -999,6 +1016,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   } = props;
 
   const { columns } = layout;
+  const hasTrailingSpace = endsShortOfViewport(
+    viewportWidth,
+    layout.totalWidth,
+  );
   useGlobalStyles(
     NATIVE_CELL_CONTROL_SELECTOR,
     rowLink ? NATIVE_CELL_CONTROL_STYLES : undefined,
@@ -1363,7 +1384,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * straddling a boundary that is not there — left hanging it puts half its
    * width past the table, and the scroller gains a few pixels of horizontal
    * scroll onto blank space. And it draws no vertical rule: that rule would
-   * land flush against the frame and read as a doubled edge.
+   * land flush against the frame and read as a doubled edge. A card table
+   * whose columns end short of the frame (`trailing-space`) draws it, since
+   * there the rule is what closes the grid.
    */
   /** The pinned edge a row was rendered at, as the documented section name. */
   function sectionOf(pinnedEdge?: 'top' | 'bottom'): CubeTableRowSection {
@@ -1407,7 +1430,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
     if (!isVisualLastRow) return undefined;
     if (column.index === 0) return 'start';
-    if (column.index === columns.length - 1) return 'end';
+    // Columns that end short of the frame leave this cell inside it.
+    if (column.index === columns.length - 1 && !hasTrailingSpace) return 'end';
 
     return undefined;
   }
@@ -2322,7 +2346,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         key="full-width"
         data-element="Cell"
         data-full-width=""
-        // It ends at the table's edge, so it draws no column rule.
+        // It ends at the table's edge, so it draws the last column's rule.
         data-last-column=""
         data-last-row={isLastRow ? '' : undefined}
         data-odd={cellBandFlag(rowIndex)}
@@ -3786,6 +3810,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         // The footer's top border is the closing edge, so the last row must not
         // draw one as well.
         'has-footer': footer != null,
+        'trailing-space': hasTrailingSpace,
         'scroll-x': scrollability.x,
         'scroll-y': scrollability.y,
         stale: isStale,
