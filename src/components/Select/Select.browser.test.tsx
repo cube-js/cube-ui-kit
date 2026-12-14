@@ -40,7 +40,10 @@ function ContextSelect({
   );
 }
 
-// Native activation of a refocused button is absent in jsdom/user-event.
+// Committing an option moves focus during keydown, so the same Enter's native
+// activation would press whatever is focused next. React Aria's `usePress`
+// cancels it on macOS since 3.54, except for Control+Enter (the context menu
+// shortcut). That activation is absent in jsdom/user-event.
 describe('Select native keyboard selection on macOS', () => {
   let platformDescriptor: PropertyDescriptor | undefined;
   beforeEach(() => {
@@ -126,6 +129,39 @@ describe('Select native keyboard selection on macOS', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     },
   );
+
+  // The same Enter must not activate whatever button the selection moves focus
+  // to: here a consumer's, outside the popup, which Select leaves focused.
+  it('does not activate a button that the selection focuses', async () => {
+    const onPress = vi.fn();
+    const onOpenChange = vi.fn();
+    renderWithRoot(
+      <>
+        <Select
+          label="Colour"
+          defaultSelectedKey="blue"
+          onOpenChange={onOpenChange}
+          onSelectionChange={() =>
+            screen.getByRole('button', { name: 'Save' }).focus()
+          }
+        >
+          <Select.Item key="blue">Blue</Select.Item>
+          <Select.Item key="red">Red</Select.Item>
+        </Select>
+        <Button onPress={onPress}>Save</Button>
+      </>,
+    );
+    const trigger = screen.getByRole('button', { name: /Colour/ });
+    await act(() => userEvent.click(trigger));
+    const option = screen.getByRole('option', { name: 'Red' });
+    await act(() => option.focus());
+    await act(() => userEvent.keyboard('{Enter}'));
+    expect(trigger).toHaveTextContent('Red');
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+    expect(onPress).not.toHaveBeenCalled();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
 
   it('preserves native Control+Enter contextmenu and trusted key events on the trigger', async () => {
     const onContextMenu = vi.fn();

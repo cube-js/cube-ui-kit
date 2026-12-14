@@ -49,6 +49,8 @@ In the month and quarter panels the year in the header is a button that opens a 
 - **`isOpen`** `boolean` — Whether the popover is open (controlled)
 - **`defaultOpen`** `boolean` — Whether the popover is open by default (uncontrolled)
 - **`onChange`** `(value: DateValue | null) => void` — Fired when the selected period changes
+- **`onKeyDown`** `(e: KeyboardEvent) => void` — Fired when a key is pressed in the field. The event is React Aria's keyboard event, and React Aria stops the key after your handler unless you call `e.continuePropagation()`. `Escape` and `Tab` are the exception, as in every field: they go on to a surrounding `Dialog` or popover unless you call `e.preventDefault()`
+- **`onKeyUp`** `(e: KeyboardEvent) => void` — Fired when a key is released in the field. React Aria stops the key after your handler unless you call `e.continuePropagation()`
 - **`onOpenChange`** `(isOpen: boolean) => void` — Fired when the popover opens or closes
 
 `WeekPicker`, `MonthPicker`, `QuarterPicker` and `YearPicker` are thin wrappers that pin `picker`; everything else is identical.

@@ -14,6 +14,12 @@ import { ColorInput } from './ColorInput/ColorInput';
 import { ComboBox } from './ComboBox/ComboBox';
 import { CommandTextArea } from './CommandTextArea/CommandTextArea';
 import { Content } from './Content/Content';
+import { DateInput } from './DatePicker/DateInput';
+import { DatePicker } from './DatePicker/DatePicker';
+import { DateRangePicker } from './DatePicker/DateRangePicker';
+import { DateRangeSeparatedPicker } from './DatePicker/DateRangeSeparatedPicker';
+import { MonthPicker } from './DatePicker/MonthPicker';
+import { TimeInput } from './DatePicker/TimeInput';
 import { Dialog } from './Dialog/Dialog';
 import { DialogTrigger } from './Dialog/DialogTrigger';
 import { NumberInput } from './NumberInput/NumberInput';
@@ -29,11 +35,12 @@ import type { KeyboardEvent } from '@react-types/shared';
 vi.mock('../hooks/use-warn');
 
 /**
- * One rule for every field a user types into: `Escape` and `Tab` go on to the
- * overlay around the field — a Dialog closes on `Escape`, its focus scope
- * moves focus on `Tab` — unless the field acts on the key or the caller's
- * `onKeyDown` prevents it. A prevented one stops at the input. Each field is
- * idle here: empty, with no list open, so it has nothing to act on.
+ * One rule for every field that takes a caller's `onKeyDown`: `Escape` and
+ * `Tab` go on to the overlay around the field — a Dialog closes on `Escape`,
+ * its focus scope moves focus on `Tab` — unless the field acts on the key or
+ * the caller's `onKeyDown` prevents it. A prevented one stops at the field.
+ * Each field is idle here: empty, with no list open, so it has nothing to act
+ * on.
  */
 const FIELDS: [string, ReactElement<any>][] = [
   ['TextInput', <TextInput label="Field" />],
@@ -55,12 +62,26 @@ const FIELDS: [string, ReactElement<any>][] = [
   ['TagInput', <TagInput label="Field" />],
   ['CommandTextArea', <CommandTextArea label="Field" />],
   ['SearchInput', <SearchInput label="Field" />],
+  ['DateInput', <DateInput label="Field" />],
+  ['TimeInput', <TimeInput label="Field" />],
+  ['DatePicker', <DatePicker label="Field" />],
+  ['DateRangePicker', <DateRangePicker label="Field" />],
+  ['DateRangeSeparatedPicker', <DateRangeSeparatedPicker label="Field" />],
+  ['MonthPicker', <MonthPicker label="Field" />],
 ];
 
 // No `onKeyDown` of its own to hand the key to.
 const FIELDS_WITHOUT_KEY_HANDLER: [string, ReactElement<any>][] = [
   ['ColorInput', <ColorInput label="Field" />],
 ];
+
+// Where a key starts: the input, a date field's first segment, or the
+// trigger inside a picker's group, which a Dialog's close button is not.
+function fieldControl(root: Element) {
+  return (root.querySelector<HTMLElement>(
+    'input, textarea, [role="spinbutton"]',
+  ) ?? root.querySelector<HTMLElement>('[role="group"] button'))!;
+}
 
 // `fireEvent`, not `userEvent`: user-event moves focus itself on an
 // unprevented `Tab`, which would hide whether the key ever left the field.
@@ -74,7 +95,7 @@ function pressInField(
     <div onKeyDown={(e) => onParentKeyDown(e.key)}>{field}</div>,
   );
 
-  fireEvent.keyDown(container.querySelector('input, textarea')!, {
+  fireEvent.keyDown(fieldControl(container), {
     key,
     ...init,
   });
@@ -95,14 +116,14 @@ describe.each(['Escape', 'Tab'])('%s from an idle field', (key) => {
       expect(onKeyDown).toHaveBeenCalledTimes(1);
     });
 
-    it('stops at the input when the handler prevents it', () => {
+    it('stops at the field when the handler prevents it', () => {
       const onKeyDown = vi.fn((e) => e.preventDefault());
 
       expect(pressInField(cloneElement(field, { onKeyDown }), key)).toBe(false);
       expect(onKeyDown).toHaveBeenCalledTimes(1);
     });
 
-    it('stops at the input when the handler prevents and continues it', () => {
+    it('stops at the field when the handler prevents and continues it', () => {
       // TagInput and CommandTextArea hand over a plain React event.
       const onKeyDown = vi.fn((e) => {
         e.continuePropagation?.();
@@ -160,9 +181,7 @@ describe.each(FIELDS)('%s in a modal dialog', (name, field) => {
       cloneElement(field, { onKeyDown }),
     );
 
-    const input = screen
-      .getByRole('dialog')
-      .querySelector<HTMLElement>('input, textarea')!;
+    const input = fieldControl(screen.getByRole('dialog'));
     act(() => input.focus());
 
     return { input, onOpenChange };
