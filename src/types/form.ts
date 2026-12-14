@@ -2,12 +2,13 @@ import { Styles } from '@tenphi/tasty';
 import { ReactNode, Ref } from 'react';
 
 import type { KeyboardEvent as AriaKeyboardEvent } from '@react-types/shared';
-import type { FormField } from '../components/Form/modern/field';
+import type { FormController } from '../components/Form/engine/controller';
+import type { FormField } from '../components/Form/engine/field';
 import type {
-  ModernValidationContext,
-  ModernValidationRule,
-} from '../components/Form/modern/validation';
-import type { FormPath } from '../components/Form/modern/values';
+  FormValidationContext,
+  StoreValidationRule,
+} from '../components/Form/engine/validation';
+import type { FormPath } from '../components/Form/engine/values';
 import type { Props } from './props';
 
 /** ValidationResult type for error message functions */
@@ -45,49 +46,52 @@ export interface ValidationProps {
 /** On which event perform the validation for the field */
 export type ValidateTrigger = 'onBlur' | 'onChange' | 'onSubmit';
 
-/** Shared inputs also accept legacy validators with arbitrary success values. */
+/**
+ * A rule on an input. Its `validator` may return any value: `undefined`, `null`
+ * and `''` pass, anything else is the error.
+ */
 export interface FieldValidationRule extends Omit<
-  ModernValidationRule<any>,
+  StoreValidationRule<any>,
   'validator'
 > {
   [key: string]: any;
   validator?: (
     rule: any,
     value: any,
-    context: ModernValidationContext<any>,
+    context: FormValidationContext<any>,
   ) => any;
 }
 
 /** Core field identity and validation props */
 export interface FieldCoreProps<Value = unknown> {
-  /** Typed modern descriptor. Its form, path, and supplied options override matching input props. */
+  /** Typed field descriptor. Its form, path, and supplied options override matching input props. */
   field?: FormField<Value>;
 
   /** The unique ID of the field */
   id?: string;
   /** The id prefix for the field to avoid collisions between forms */
   idPrefix?: string;
-  /** Literal name, or a nested tuple path with a modern form controller. */
+  /** Literal name, or a nested tuple path. */
   name?: FormPath;
-  /** The form instance */
-  form?: any;
+  /** The form controller, for an input outside its `<Form>` */
+  form?: FormController<any>;
   /** Function that checks whether to perform update of the form state. */
   shouldUpdate?: boolean | ((prevValues, nextValues) => boolean);
   /** Validation rules */
   rules?: (FieldValidationRule | any[])[];
-  /** Manual modern function revision, skipping source comparison. Declarative constraints are always compared. */
+  /** Manual function revision, skipping source comparison. Declarative constraints are always compared. */
   rulesKey?: string;
-  /** Modern field paths that trigger revalidation. Declare conditional validator reads too. */
+  /** Field paths that trigger revalidation. Declare conditional validator reads too. */
   dependsOn?: readonly FormPath[];
-  /** External modern validator inputs, compared by Object.is (e.g. organizationId). */
+  /** External validator inputs, compared by Object.is (e.g. organizationId). */
   deps?: readonly unknown[];
-  /** Modern rule error ordering policy; defaults to the controller policy. */
+  /** Rule error ordering policy; defaults to the controller policy. */
   errorPolicy?: 'first' | 'all';
   /** Debounce in milliseconds for validation */
   validationDelay?: number;
-  /** Modern fields retain their value on unmount by default. */
+  /** Fields retain their value on unmount by default. */
   preserve?: boolean;
-  /** Modern field dirty comparison override. Values must be immutable. */
+  /** Field dirty comparison override. Values must be immutable. */
   isEqual?: (previous: unknown, next: unknown) => boolean;
   /**
    * @deprecated Use `errorMessage` for error messages and `description` for field descriptions instead.

@@ -213,7 +213,9 @@ describe('Stable visible native menu targets', () => {
       }
       await act(() => userEvent.keyboard('{Enter}'));
       expect(itemAction).toHaveBeenCalledExactlyOnceWith();
-      expect(menuAction).toHaveBeenCalledExactlyOnceWith('target');
+      expect(menuAction).toHaveBeenCalledExactlyOnceWith('target', {
+        opensElsewhere: false,
+      });
       expect(navigate).toHaveBeenCalledExactlyOnceWith(
         '/workbooks/saved',
         undefined,

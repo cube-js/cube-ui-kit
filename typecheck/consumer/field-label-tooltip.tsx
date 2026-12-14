@@ -1,8 +1,8 @@
 import {
   Checkbox,
   ColorPicker,
+  Field,
   FilterPicker,
-  Form,
   Picker,
   Radio,
   Select,
@@ -61,9 +61,13 @@ export function FieldLabelTooltips() {
         </Radio>
       </Radio.Group>
 
-      <Form.Item name="email" label="Email" labelTooltip="Where we write">
-        <TextInput />
-      </Form.Item>
+      <Field label="Plan" labelTooltip="Billed monthly">
+        <output>Pro</output>
+      </Field>
+      {/* @ts-expect-error the label badge is `labelTooltip` */}
+      <Field label="Plan" tooltip="Billed monthly">
+        <output>Pro</output>
+      </Field>
 
       <Checkbox
         label="Terms"

@@ -266,7 +266,7 @@ describe('<ItemButton /> menu', () => {
       await screen.findByRole('menuitem', { name: 'Rename' }),
     );
 
-    expect(onAction).toHaveBeenCalledWith('rename');
+    expect(onAction).toHaveBeenCalledWith('rename', { opensElsewhere: false });
     // The ⋮ alone: a right-click keeps the browser's menu.
     expect(rightClick(screen.getByTestId('Row'))).toBe(true);
   });

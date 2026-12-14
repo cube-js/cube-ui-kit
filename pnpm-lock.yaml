@@ -163,8 +163,8 @@ importers:
         specifier: 3.13.12
         version: 3.13.12
       '@tenphi/eslint-plugin-tasty':
-        specifier: ^1.21.6
-        version: 1.21.6(@tenphi/tasty@3.19.5(@babel/core@7.28.5)(@babel/helper-plugin-utils@7.25.7)(@babel/types@7.29.8)(jiti@2.6.1)(react@19.3.0))(eslint@10.8.0(jiti@2.6.1))(typescript@5.6.3)
+        specifier: ^1.22.0
+        version: 1.22.0(@tenphi/tasty@3.19.5(@babel/core@7.28.5)(@babel/helper-plugin-utils@7.25.7)(@babel/types@7.29.8)(jiti@2.6.1)(react@19.3.0))(eslint@10.8.0(jiti@2.6.1))(typescript@5.6.3)
       '@testing-library/dom':
         specifier: ^10.4.1
         version: 10.4.1
@@ -1748,8 +1748,8 @@ packages:
   '@tanstack/virtual-core@3.13.12':
     resolution: {integrity: sha512-1YBOJfRHV4sXUmWsFSf5rQor4Ss82G8dQWLRbnk3GA4jeP8hQt1hxXh0tmflpC0dz3VgEv/1+qwPyLeWkQuPFA==}
 
-  '@tenphi/eslint-plugin-tasty@1.21.6':
-    resolution: {integrity: sha512-g13QBFwKOYAW7gYyyeAiRumk7tuYfHCiYdNvFyxWh5inay6gpI/YYRITQnVxidWFRNFQUi8in0o7k43O4XlJQQ==}
+  '@tenphi/eslint-plugin-tasty@1.22.0':
+    resolution: {integrity: sha512-H+gZ/ftR2mcw0I4SwxnIp/d9PxWYGqN3Xkm+tQXnMnNdj699AbvUhI5r2QOhzOJTm6MdR99slQUceXnrG91+yQ==}
     engines: {node: '>=20'}
     peerDependencies:
       '@tenphi/tasty': '>=3.8.0'
@@ -7226,7 +7226,7 @@ snapshots:
 
   '@tanstack/virtual-core@3.13.12': {}
 
-  '@tenphi/eslint-plugin-tasty@1.21.6(@tenphi/tasty@3.19.5(@babel/core@7.28.5)(@babel/helper-plugin-utils@7.25.7)(@babel/types@7.29.8)(jiti@2.6.1)(react@19.3.0))(eslint@10.8.0(jiti@2.6.1))(typescript@5.6.3)':
+  '@tenphi/eslint-plugin-tasty@1.22.0(@tenphi/tasty@3.19.5(@babel/core@7.28.5)(@babel/helper-plugin-utils@7.25.7)(@babel/types@7.29.8)(jiti@2.6.1)(react@19.3.0))(eslint@10.8.0(jiti@2.6.1))(typescript@5.6.3)':
     dependencies:
       eslint: 10.8.0(jiti@2.6.1)
       jiti: 2.6.1

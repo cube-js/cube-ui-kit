@@ -1,5 +1,4 @@
 import { render, renderWithForm, userEvent } from '../../test';
-import { Field } from '../Form/Field';
 
 import { TextArea } from './TextArea';
 
@@ -25,22 +24,7 @@ describe('<TextArea />', () => {
     await userEvent.type(input, 'Hello, World!');
 
     expect(input).toHaveValue('Hello, World!');
-    expect(formInstance.getFieldValue('test')).toEqual('Hello, World!');
-  });
-
-  it('should interop with legacy field', async () => {
-    const { getByRole, formInstance } = renderWithForm(
-      <Field name="test">
-        <TextArea label="test" />
-      </Field>,
-    );
-
-    const input = getByRole('textbox');
-
-    await userEvent.type(input, 'Hello, World!');
-
-    expect(input).toHaveValue('Hello, World!');
-    expect(formInstance.getFieldValue('test')).toEqual('Hello, World!');
+    expect(formInstance.getValue('test')).toEqual('Hello, World!');
   });
 
   it('calls onKeyDown and onKeyUp with the key', async () => {

@@ -19,6 +19,7 @@ import { Section as BaseSection, useTreeState } from 'react-stately';
 import { mergeProps } from '../../utils/merge-props';
 import { extractStyles } from '../../utils/styles';
 
+import { MenuActionDetails, takeMenuActivation } from './menu-action';
 import { getMenuItemReactKey, MenuCollectionItem } from './MenuCollectionItem';
 import { useMenuContext } from './MenuContext';
 import { MenuItem } from './MenuItem';
@@ -46,7 +47,12 @@ export interface CubeMenuProps<T>
       | 'onSelectionChange'
     > {
   children?: ReactNode | CollectionChildren<T>;
-  onAction?: (key: Key) => void;
+  /**
+   * Called when an item is activated. `details.opensElsewhere` is true when
+   * the browser opened a link item in another tab or window, or downloaded
+   * it, so the user stays on this page.
+   */
+  onAction?: (key: Key, details: MenuActionDetails) => void;
   /**
    * The menu's title, or other content above its items, such as a card about
    * what the menu acts on. It sits outside the list, so it neither names nor
@@ -140,7 +146,9 @@ function Menu<T extends object>(
     : undefined;
 
   const completeProps = mergeProps(contextProps, rest, {
-    onAction: onAction ? (key: Key) => onAction(key) : undefined,
+    onAction: onAction
+      ? (key: Key) => onAction(key, takeMenuActivation(state))
+      : undefined,
     selectedKeys: ariaSelectedKeys,
     defaultSelectedKeys: ariaDefaultSelectedKeys,
     onSelectionChange: handleSelectionChange,

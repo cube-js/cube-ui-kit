@@ -26,8 +26,8 @@ describe('prepare-docs', () => {
     expect(outputOf('src/components/Menu/use-context-menu.docs.mdx')).toBe(
       'docs/components/use-context-menu.md',
     );
-    expect(outputOf('src/components/Form/modern-form-migration.md')).toBe(
-      'docs/components/modern-form-migration.md',
+    expect(outputOf('src/components/Form/form-migration.md')).toBe(
+      'docs/components/form-migration.md',
     );
   });
 
@@ -101,8 +101,8 @@ import { Button } from '@cube-dev/ui-kit';
     const site = {
       outputs: new Map([
         [
-          'src/components/Form/modern-form-migration.md',
-          'docs/components/modern-form-migration.md',
+          'src/components/Form/form-migration.md',
+          'docs/components/form-migration.md',
         ],
       ]),
       pageById: new Map([
@@ -143,9 +143,9 @@ import { Button } from '@cube-dev/ui-kit';
     it('lead a shipped file to its page, and any other file to GitHub', () => {
       expect(
         rewrite(
-          '[guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/modern-form-migration.md#steps)',
+          '[guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/form-migration.md#steps)',
         ).result,
-      ).toBe('[guide](./modern-form-migration.md#steps)');
+      ).toBe('[guide](./form-migration.md#steps)');
       expect(rewrite('[form](./Form.tsx)').result).toBe(
         '[form](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/Form.tsx)',
       );

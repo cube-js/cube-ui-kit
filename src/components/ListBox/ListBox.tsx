@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-virtual';
 import { mergeStyles, Styles, tasty } from '@tenphi/tasty';
 import {
+  ComponentProps,
   DOMAttributes,
   ForwardedRef,
   forwardRef,
@@ -19,11 +20,13 @@ import {
   MouseEvent as ReactMouseEvent,
   ReactNode,
   RefObject,
+  useContext,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import {
   AriaListBoxProps,
@@ -87,6 +90,14 @@ import {
 import { createMockDragState } from '../DraggableCollection/DraggableCollection';
 import { useFieldProps } from '../Form/use-field/use-field-props';
 import { Item } from '../Item/Item';
+import {
+  hasLinkModifier,
+  ITEM_LINK,
+  ItemLinkData,
+  useItemLink,
+  useModifiedLinkPress,
+} from '../Item/item-link';
+import { ItemWithNativeLinks } from '../Item/ItemWithNativeLinks';
 // Import Menu styled components for header and footer
 import {
   StyledDivider,
@@ -97,6 +108,7 @@ import {
 
 import { DraggableListBox } from './DraggableListBox';
 import { EMPTY_ROW_STYLES } from './empty-row';
+import { ListBoxLinksContext } from './ListBoxLinksContext';
 import { useDefaultFocusKey } from './use-default-focus-key';
 import { useDisabledFocusReset } from './use-disabled-focus-reset';
 
@@ -229,51 +241,64 @@ const ListBoxScrollElement = tasty({
   },
 });
 
-// Create an extended Item for ListBox options with 'all' modifier support
+// The options' own styles, with 'all' modifier support. They extend `Item`'s,
+// so a map without a default keeps Item's default.
+const LIST_BOX_ITEM_STYLES: Styles = {
+  display: 'grid',
+  margin: {
+    '': '$list-gap bottom',
+    // Mid-drag the last option is followed by a drop indicator, which takes
+    // the gap back (`ListBoxDropIndicatorElement`). Not `:has(~ …)`: see
+    // AGENTS.md → Styling.
+    ':last-child': '0',
+    all: '.5x',
+  },
+  // Inside the option: options sit a hairline apart, so a ring outside one
+  // would cover its neighbour, and the scroll box would clip it at the edges.
+  outlineOffset: '(-1 * $outline-offset)',
+  // Virtualized, the option shares the list's one grid cell and sits at the
+  // offset the virtualizer gives it.
+  position: 'relative',
+  gridArea: {
+    '': false,
+    virtual: '1 / 1',
+  },
+  alignSelf: {
+    '': false,
+    virtual: 'start',
+  },
+  transform: {
+    '': false,
+    virtual: 'translateY($option-virtual-offset)',
+  },
+  Icon: {
+    // oxlint-disable-next-line tasty/require-default-state -- extends Item's own map (see above)
+    cursor: {
+      draggable: 'grab',
+    },
+    // oxlint-disable-next-line tasty/require-default-state -- extends Item's own map (see above)
+    opacity: {
+      gripIcon: '.4',
+      'gripIcon & hovered': '1',
+    },
+    // oxlint-disable-next-line tasty/require-default-state -- extends Item's own map (see above)
+    transition: {
+      draggable: 'opacity',
+    },
+  },
+};
+
 const ListBoxItem = tasty(Item, {
   as: 'li',
   disableActionsFocus: true,
-  styles: {
-    display: 'grid',
-    margin: {
-      '': '$list-gap bottom',
-      // Mid-drag the last option is followed by a drop indicator, which takes
-      // the gap back (`ListBoxDropIndicatorElement`). Not `:has(~ …)`: see
-      // AGENTS.md → Styling.
-      ':last-child': '0',
-      all: '.5x',
-    },
-    // Inside the option: options sit a hairline apart, so a ring outside one
-    // would cover its neighbour, and the scroll box would clip it at the edges.
-    outlineOffset: '(-1 * $outline-offset)',
-    // Virtualized, the option shares the list's one grid cell and sits at the
-    // offset the virtualizer gives it.
-    position: 'relative',
-    gridArea: {
-      '': false,
-      virtual: '1 / 1',
-    },
-    alignSelf: {
-      '': false,
-      virtual: 'start',
-    },
-    transform: {
-      '': false,
-      virtual: 'translateY($option-virtual-offset)',
-    },
-    Icon: {
-      cursor: {
-        draggable: 'grab',
-      },
-      opacity: {
-        gripIcon: '.4',
-        'gripIcon & hovered': '1',
-      },
-      transition: {
-        draggable: 'opacity',
-      },
-    },
-  },
+  styles: LIST_BOX_ITEM_STYLES,
+});
+
+// An option with a destination (`SearchComboBox.Item` with `to` or `href`).
+const ListBoxLinkItem = tasty(ItemWithNativeLinks, {
+  as: 'li',
+  disableActionsFocus: true,
+  styles: LIST_BOX_ITEM_STYLES,
 });
 
 // Horizontal drop indicator for DnD reordering
@@ -1385,6 +1410,22 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     shouldVirtualize,
   );
 
+  // Rows measure in each commit (`measureRow`). A measure that finds a new
+  // height re-renders the list in the same task, and that commit only moves
+  // rows, so it measures only the rows it mounts. Otherwise a row whose height
+  // reads differently each time would re-render the list until React gives up
+  // ("Maximum update depth exceeded"). The virtualizer's ResizeObserver still
+  // sees a later change, and a row whose height changes in that same render,
+  // from another update batched into it, waits for it a frame. `resizes`
+  // counts those re-renders, and a commit whose count differs from the last
+  // committed one is one of them.
+  const [resizes, setResizes] = useState(0);
+  const rowMeasure = useRef({
+    isMeasuring: false,
+    committedResizes: 0,
+    measured: new WeakSet<Element>(),
+  });
+
   const rowVirtualizer = useVirtualizer({
     // The loading row is one more row after the options, placed and measured
     // like them.
@@ -1437,7 +1478,40 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
         options,
         instance,
       ),
+    // Called in the same task as the re-render it schedules, so the count
+    // goes up in that render.
+    onChange: () => {
+      if (rowMeasure.current.isMeasuring) {
+        setResizes((count) => count + 1);
+      }
+    },
   });
+
+  // After the rows' layout effects: they compare against the last commit.
+  useLayoutEffect(() => {
+    rowMeasure.current.committedResizes = resizes;
+  });
+
+  // Measures a row in the commit, before paint (see `rowMeasure`). Null lets
+  // the virtualizer drop rows that left the DOM.
+  const measureRow = (element: HTMLElement | null) => {
+    const measure = rowMeasure.current;
+
+    if (element) {
+      if (
+        resizes !== measure.committedResizes &&
+        measure.measured.has(element)
+      ) {
+        return;
+      }
+
+      measure.measured.add(element);
+    }
+
+    measure.isMeasuring = true;
+    rowVirtualizer.measureElement(element);
+    measure.isMeasuring = false;
+  };
 
   // The virtualizer caches positions without the gap, so re-measure when it
   // changes. Not when the items do: their positions follow `getItemKey`, and
@@ -1859,7 +1933,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                         rowRef={loadingRowRef}
                         size={size}
                         label={loadingMoreLabel}
-                        virtualRef={rowVirtualizer.measureElement as any}
+                        virtualRef={measureRow}
                         virtualOffset={virtualItem.start}
                         virtualIndex={virtualItem.index}
                       />
@@ -1881,7 +1955,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                       isListFocused={isListFocused}
                       isCheckable={isCheckable}
                       // Measures the option's real height; the virtualizer adds the gap.
-                      virtualRef={rowVirtualizer.measureElement as any}
+                      virtualRef={measureRow}
                       virtualOffset={virtualItem.start}
                       virtualIndex={virtualItem.index}
                       lastFocusSourceRef={lastFocusSourceRef}
@@ -2022,7 +2096,7 @@ function Option({
   onClick?: (key: Key) => void;
   /** The option's offset from the list's top, in pixels, when virtualized */
   virtualOffset?: number;
-  /** react-virtual's `measureElement`, called with the option after every commit */
+  /** The list's row measure, called with the option after every commit */
   virtualRef?: (element: HTMLElement | null) => void;
   /** Virtual index from react-virtual for data-index attribute */
   virtualIndex?: number;
@@ -2034,9 +2108,15 @@ function Option({
   dropState?: DroppableCollectionState;
 }) {
   const localRef = useRef<HTMLLIElement>(null);
+  // Only SearchComboBox's list follows a `SearchComboBox.Item`'s destination:
+  // in a list that holds a value, it stays an ordinary option.
+  const itemLink: ItemLinkData | undefined = useContext(ListBoxLinksContext)
+    ? item.props?.[ITEM_LINK]
+    : undefined;
 
   // Measure during the commit. After it, the browser can paint the option at
-  // its estimated height first, overlapping the next one for a frame.
+  // its estimated height first, overlapping the next one for a frame. The list
+  // skips the measure in a commit that its own measure caused.
   useLayoutEffect(() => {
     virtualRef?.(localRef.current);
   });
@@ -2201,63 +2281,65 @@ function Option({
     { includeValid: true },
   );
 
-  const listBoxItem = (
-    <ListBoxItem
-      ref={localRef}
-      data-key={String(item.key)}
-      {...mergeProps(
-        filteredOptionProps,
-        hoverProps,
-        filteredItemProps,
-        {
-          onClick: handleOptionExtras,
-          onKeyDown,
-          onKeyUp,
-          onPointerDown: originPress.onPointerDown,
-          onPointerUp: originPress.wrapPointerUp(onPointerUp),
-          tabIndex,
-          'aria-selected': ariaSelected,
-          'aria-disabled': isDisabled || ariaDisabled,
-          role,
-        },
-        effectiveDragProps,
-      )}
-      theme={theme}
-      tokens={{
-        ...itemTokens,
-        '$option-virtual-offset':
-          virtualOffset == null ? undefined : `${virtualOffset}px`,
-      }}
-      // An item's own `size` wins over the list's, for that row only.
-      data-size={filteredItemProps.size ?? size}
-      data-index={virtualIndex}
-      size={filteredItemProps.size ?? size}
-      display={isDraggable ? 'grid' : undefined}
-      isSelected={isSelected}
-      isDisabled={isDisabled}
-      icon={effectiveIcon}
-      highlight={highlight}
-      labelProps={labelProps}
-      descriptionProps={descriptionProps}
-      styles={mergeStyles(styles, filteredItemProps.styles)}
-      defaultTooltipPlacement="right"
-      mods={{
-        listboxitem: true,
-        focused: isFocused,
-        pressed: isPressed,
-        dragging: isDragging,
-        draggable: isDraggable,
-        gripIcon: isDraggable && (!filteredItemProps.icon || isHovered),
-        valid: isSelected && !!isValid && !isInvalid,
-        invalid: isSelected && !!isInvalid,
-        checkable: isCheckable,
-        hovered: isHovered,
-        all: false, // This will be set to true for SelectAllOption
-        virtual: virtualOffset != null,
-      }}
-    >
-      {item.rendered}
-    </ListBoxItem>
+  const optionElementProps = {
+    ref: localRef,
+    'data-key': String(item.key),
+    ...mergeProps(
+      filteredOptionProps,
+      hoverProps,
+      filteredItemProps,
+      {
+        onClick: handleOptionExtras,
+        onKeyDown,
+        onKeyUp,
+        onPointerDown: originPress.onPointerDown,
+        onPointerUp: originPress.wrapPointerUp(onPointerUp),
+        tabIndex,
+        'aria-selected': ariaSelected,
+        'aria-disabled': isDisabled || ariaDisabled,
+        role,
+      },
+      effectiveDragProps,
+    ),
+    theme,
+    tokens: {
+      ...itemTokens,
+      '$option-virtual-offset':
+        virtualOffset == null ? undefined : `${virtualOffset}px`,
+    },
+    // An item's own `size` wins over the list's, for that row only.
+    'data-size': filteredItemProps.size ?? size,
+    'data-index': virtualIndex,
+    size: filteredItemProps.size ?? size,
+    display: isDraggable ? ('grid' as const) : undefined,
+    isSelected,
+    isDisabled,
+    icon: effectiveIcon,
+    highlight,
+    labelProps,
+    descriptionProps,
+    styles: mergeStyles(styles, filteredItemProps.styles),
+    defaultTooltipPlacement: 'right' as const,
+    mods: {
+      listboxitem: true,
+      focused: isFocused,
+      pressed: isPressed,
+      dragging: isDragging,
+      draggable: isDraggable,
+      gripIcon: isDraggable && (!filteredItemProps.icon || isHovered),
+      valid: isSelected && !!isValid && !isInvalid,
+      invalid: isSelected && !!isInvalid,
+      checkable: isCheckable,
+      hovered: isHovered,
+      all: false, // This will be set to true for SelectAllOption
+      virtual: virtualOffset != null,
+    },
+    children: item.rendered,
+  };
+  const listBoxItem = itemLink ? (
+    <ListBoxLinkOption {...optionElementProps} link={itemLink} />
+  ) : (
+    <ListBoxItem {...optionElementProps} />
   );
 
   if (!isDraggable || !dropState) {
@@ -2280,6 +2362,75 @@ function Option({
 }
 
 /**
+ * A `SearchComboBox` suggestion with a destination. Its row is an anchor, so
+ * the browser's own link gestures open it: a modified or middle click, the
+ * context menu. The option's semantics move onto that anchor. A plain press
+ * still picks the option, and the field's commit follows the link.
+ */
+function ListBoxLinkOption({
+  link,
+  ...props
+}: ComponentProps<typeof ListBoxItem> & { link: ItemLinkData }) {
+  const { href } = useItemLink(link, link.navigationOptions);
+  const optionProps: Record<string, any> = {};
+  const rowProps: Record<string, any> = {};
+
+  for (const [key, value] of Object.entries(props)) {
+    if (
+      (key.startsWith('aria-') && key !== 'aria-hidden') ||
+      key === 'id' ||
+      key === 'role'
+    )
+      optionProps[key] = value;
+    else rowProps[key] = value;
+  }
+
+  const { onPointerDown, onPointerUp } = useModifiedLinkPress<HTMLElement>(
+    true,
+    rowProps.onPointerDown,
+    rowProps.onPointerUp,
+  );
+
+  return (
+    <ListBoxLinkItem
+      {...rowProps}
+      {...{
+        onPointerDown,
+        onPointerUp,
+        onClick: (event: ReactMouseEvent<HTMLElement>) => {
+          // The press picked the option and its commit followed the link: the
+          // anchor's own default would open it a second time.
+          if (event.button === 0 && !hasLinkModifier(event))
+            event.preventDefault();
+          rowProps.onClick?.(event);
+        },
+      }}
+      role="none"
+      nativeLinkProps={{
+        href: props.isDisabled ? undefined : href,
+        target: link.target,
+        rel: link.rel,
+        download: link.download,
+        ping: link.ping,
+        referrerPolicy: link.referrerPolicy,
+        hrefLang: link.hrefLang,
+        tabIndex: -1,
+        'aria-hidden': true,
+        role: 'none',
+        // The search field keeps focus.
+        onMouseDown: (event) => event.preventDefault(),
+      }}
+      nativeMenuItemProps={{
+        ...optionProps,
+        // The search field keeps focus and points at the option.
+        tabIndex: -1,
+        'data-menu-native-primary': '',
+      }}
+    />
+  );
+}
+
+/**
  * The row after the last option while more options load. Not an option, so a
  * viewer can neither focus nor select it, and hidden from assistive tech: the
  * list's status region announces the loading instead.
@@ -2295,7 +2446,7 @@ function LoadingMoreRow({
   size: 'small' | 'medium' | 'large';
   label: string;
   rowRef: RefObject<HTMLLIElement | null>;
-  /** react-virtual's `measureElement`, as for an option */
+  /** The list's row measure, as for an option */
   virtualRef?: (element: HTMLElement | null) => void;
   /** The row's offset from the list's top, in pixels, when virtualized */
   virtualOffset?: number;
@@ -2474,9 +2625,3 @@ const ListBoxSectionComponent = Object.assign(BaseSection, {
 ListBox.Item = CollectionItem;
 
 ListBox.Section = ListBoxSectionComponent;
-
-Object.defineProperty(ListBox, 'cubeInputType', {
-  value: 'ListBox',
-  enumerable: false,
-  configurable: false,
-});

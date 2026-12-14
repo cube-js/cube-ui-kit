@@ -513,7 +513,9 @@ While an input method (IME) is composing text in the input, these keys go to it:
 The field value is an array of strings. With a `name`, the form stores the array and validates on change by default, and array rules like `{ type: 'array', max: 5 }` apply to it. The input itself holds only the text being typed, so it carries no `name` and a native form submission does not include it.
 
 ```jsx
-<Form defaultValues={{ recipients: ['ana@acme.com'] }} onSubmit={save}>
+const form = Form.useController({ defaultValues: { recipients: ['ana@acme.com'] } });
+
+<Form form={form} onSubmit={save}>
   <TagInput
     name="recipients"
     label="Recipients"

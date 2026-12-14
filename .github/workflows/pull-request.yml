@@ -134,7 +134,7 @@ jobs:
       - name: Build the docs and validate the agent harness
         run: pnpm check:harness
 
-      - name: Verify the modern Form store without React or DOM setup
+      - name: Verify the Form store without React or DOM setup
         run: pnpm test:form-store
 
       - name: Type check the Form type fixtures (and their import graph)
@@ -165,7 +165,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Verify selectors, root scopes, Strict Mode, and hydration
         run: pnpm test:form-react
-      - name: Verify the same modern Form contract with React Compiler
+      - name: Verify the same Form contract with React Compiler
         run: pnpm test:form-compiled
       - name: Build the package
         run: pnpm build
@@ -216,7 +216,8 @@ jobs:
 
   # Through the release compiler transform only, as the package ships: the
   # jsdom suites above cover uncompiled source. Split in two: a whole run of
-  # the suite takes ~4 minutes.
+  # the suite takes ~4 minutes. The first shard also runs the few specs named
+  # `*.webkit.browser.test.tsx` in WebKit.
   browser-tests:
     name: 'Browser tests (${{ matrix.shard }}/2)'
     needs: plan
@@ -244,9 +245,15 @@ jobs:
 
       - name: Install Chromium
         uses: ./.github/actions/install-chromium
+        with:
+          webkit: ${{ matrix.shard == 1 }}
 
       - name: Run the browser tests
-        run: pnpm test:browser --shard=${{ matrix.shard }}/2
+        run: pnpm test:browser --project=chromium --shard=${{ matrix.shard }}/2
+
+      - name: Run the browser tests in WebKit
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        run: pnpm test:browser --project=webkit
 
   # Every story rendered in real Chromium and checked with axe-core against the
   # per-story baseline in `scripts/a11y-baseline.json`. A job of its own rather

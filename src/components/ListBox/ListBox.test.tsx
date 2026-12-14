@@ -2,7 +2,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { getCSSTextForNode } from '@tenphi/tasty';
 import { createRef } from 'react';
 
-import { Field, ListBox } from '../../index';
+import { ListBox } from '../../index';
 import {
   act,
   hoverWithPointer,
@@ -111,28 +111,6 @@ describe('<ListBox />', () => {
     expect(appleOption.closest('li')).toHaveAttribute('aria-selected', 'false');
   });
 
-  it('should work with legacy <Field /> wrapper', async () => {
-    const { getByRole, getByText, formInstance, findByText } = renderWithForm(
-      <Field name="fruit">
-        <ListBox label="Select a fruit">{basicItems}</ListBox>
-      </Field>,
-    );
-
-    const listbox = getByRole('listbox');
-    expect(listbox).toBeInTheDocument();
-
-    // Select an option
-    const appleOption = getByText('Apple');
-    await userEvent.click(appleOption);
-
-    await waitFor(() => {
-      expect(appleOption.closest('li')).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
-    });
-  });
-
   it('should work with <Form /> integration', async () => {
     const { getByRole, getByText, formInstance } = renderWithForm(
       <ListBox name="fruit" label="Select a fruit">
@@ -147,7 +125,7 @@ describe('<ListBox />', () => {
     const bananaOption = getByText('Banana');
     await userEvent.click(bananaOption);
 
-    expect(formInstance.getFieldValue('fruit')).toEqual('banana');
+    expect(formInstance.getValue('fruit')).toEqual('banana');
   });
 
   it('should support multiple selection', async () => {
@@ -400,7 +378,7 @@ describe('<ListBox />', () => {
     expect(onSelectionChangeMock).toHaveBeenCalledWith('apple');
 
     // Form should also be updated
-    expect(formInstance.getFieldValue('fruit')).toEqual('apple');
+    expect(formInstance.getValue('fruit')).toEqual('apple');
 
     // Select another option
     const bananaOption = getByText('Banana');
@@ -410,7 +388,7 @@ describe('<ListBox />', () => {
     expect(onSelectionChangeMock).toHaveBeenCalledWith('banana');
 
     // Form should be updated
-    expect(formInstance.getFieldValue('fruit')).toEqual('banana');
+    expect(formInstance.getValue('fruit')).toEqual('banana');
   });
 
   it('should pre-select option based on defaultSelectedKey', () => {

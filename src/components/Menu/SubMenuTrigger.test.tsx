@@ -8,6 +8,7 @@ import {
   renderWithRoot,
   screen,
   userEvent,
+  wait,
   waitFor,
 } from '../../test';
 import { Button } from '../Button/Button';
@@ -221,6 +222,29 @@ describe('<SubMenuTrigger />', () => {
       expect(getByText('Email')).toBeInTheDocument();
       expect(getByText('SMS')).toBeInTheDocument();
     });
+
+    // The pointer enters the item on its way to the click, which starts the
+    // hover's delay. A click that opens the submenu sooner ends that delay:
+    // left to run, it reopened a submenu closed before it was up.
+    it('keeps a submenu closed on Escape right after a click opened it', async () => {
+      renderWithRoot(basicSubmenu);
+
+      await userEvent.click(screen.getByText('Share'));
+      await screen.findByRole('menuitem', { name: 'Copy link' });
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('menuitem', { name: 'Copy link' }),
+        ).not.toBeInTheDocument(),
+      );
+
+      // Past the hover's 200ms delay, started as the pointer entered.
+      await act(() => wait(250));
+
+      expect(
+        screen.queryByRole('menuitem', { name: 'Copy link' }),
+      ).not.toBeInTheDocument();
+    });
   });
 
   describe('Keyboard navigation', () => {
@@ -369,7 +393,9 @@ describe('<SubMenuTrigger />', () => {
       await userEvent.keyboard('{Enter}');
 
       expect(onSubAction).toHaveBeenCalledTimes(1);
-      expect(onSubAction).toHaveBeenCalledWith('share-link');
+      expect(onSubAction).toHaveBeenCalledWith('share-link', {
+        opensElsewhere: false,
+      });
     });
 
     // Enter used to set a flag for the click it would synthesise. Without that
@@ -745,7 +771,7 @@ describe('<SubMenuTrigger />', () => {
       // Click submenu item
       await userEvent.click(getByText('Copy link'));
 
-      expect(onAction).toHaveBeenCalledWith('link');
+      expect(onAction).toHaveBeenCalledWith('link', { opensElsewhere: false });
     });
 
     it('should close menu hierarchy after selection', async () => {

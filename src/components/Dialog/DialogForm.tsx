@@ -1,37 +1,43 @@
-import { useEffect } from 'react';
+import { useRef } from 'react';
 
+import { useEvent } from '../../hooks/use-event';
+import { useLayoutEffect } from '../../hooks/use-layout-effect';
 import { useI18n } from '../../i18n/use-i18n';
 import { Button } from '../Button/Button';
 import { ButtonGroup } from '../ButtonGroup/ButtonGroup';
 import { Content } from '../Content/Content';
 import { Footer } from '../Footer/Footer';
-import { isModernFormController } from '../Form/backend';
-import { Form } from '../Form/Form';
+import { getControllerInternals } from '../Form/engine/controller';
+import { FormRoot } from '../Form/FormRoot';
 import { SubmitButton } from '../Form/SubmitButton';
-import { useForm } from '../Form/use-form';
 import { Header } from '../Header/Header';
+import { useOpenTransitionContext } from '../Modal/OpenTransitionContext';
 import { Title } from '../Title/Title';
 
 import { withDefaultButtonText } from './default-button-text';
-import { CubeDialogProps, Dialog } from './Dialog';
+import { Dialog } from './Dialog';
 import { useDialogContext } from './DialogContext';
-import { ModernDialogForm } from './ModernDialogForm';
 
 import type { ReactElement } from 'react';
 import type { CubeButtonProps } from '../Button/Button';
+import type { FormController } from '../Form/engine/controller';
 import type { CubeFormProps } from '../Form/Form';
-import type { ModernFormProps } from '../Form/ModernFormRoot';
 import type { CubeSubmitButtonProps } from '../Form/SubmitButton';
 import type { FieldTypes } from '../Form/types';
+import type { CubeDialogProps } from './Dialog';
 
-export interface CubeDialogFormProps<T extends FieldTypes = FieldTypes>
+/**
+ * DialogForms are a specific type of Dialog. They contain forms to fill.
+ */
+export interface CubeDialogFormProps<T extends object = FieldTypes>
   extends
     Omit<CubeDialogProps, 'children'>,
     Omit<CubeFormProps<T>, 'role' | 'children' | 'width'> {
+  width?: CubeDialogProps['width'];
   /** Whether the submit button has a `danger` theme */
   danger?: boolean;
   /** Properties for submit button. Use `children` to change text. */
-  submitProps?: Omit<CubeButtonProps, 'form'>;
+  submitProps?: Omit<CubeSubmitButtonProps<T>, 'form'>;
   /** Properties for cancel button. Use `children` to change text. */
   cancelProps?: CubeButtonProps;
   /** Preserve form values after submission or dismissal. */
@@ -49,8 +55,8 @@ export interface CubeDialogFormProps<T extends FieldTypes = FieldTypes>
   title?: string;
   /** Children nodes or render function  */
   children?:
-    | CubeFormProps['children']
-    | ((onLocalDismiss: () => void) => CubeFormProps['children']);
+    | CubeFormProps<T>['children']
+    | ((onLocalDismiss: () => void) => CubeFormProps<T>['children']);
 }
 
 export interface CubeDialogFormRef {
@@ -58,108 +64,189 @@ export interface CubeDialogFormRef {
   close: () => void;
 }
 
+interface DialogSession<T extends object> {
+  form: FormController<T>;
+  preserve?: boolean;
+  ended: boolean;
+  wasOpen: boolean;
+  /** Ended without `preserve`: reset once the dialog no longer shows it. */
+  resetPending: boolean;
+  /** The reset waits for a hidden field's blur (`settleAfterBlur`). */
+  awaitingBlur?: boolean;
+}
+
+/** Ends the editing session: pending work is cancelled at once. */
+function endSession<T extends object>(session?: DialogSession<T>) {
+  if (!session || session.ended) return;
+  session.ended = true;
+  getControllerInternals(session.form, '<DialogForm>').store.cancelSubmission();
+  session.resetPending = !session.preserve;
+}
+
 /**
- * DialogForms are a specific type of Dialog. They contain forms to fill.
+ * Resets an ended session's form. Only once nothing shows it any more: a reset
+ * during the exit animation made the closing dialog flash its defaults.
  */
-export interface ModernDialogFormProps<T extends FieldTypes = FieldTypes>
-  extends
-    Omit<CubeDialogFormProps<T>, keyof CubeFormProps<T> | 'submitProps'>,
-    Omit<ModernFormProps<T>, 'role' | 'children' | 'width'> {
-  width?: CubeDialogProps['width'];
-  children?: CubeDialogFormProps<T>['children'];
-  submitProps?: Omit<CubeSubmitButtonProps<T>, 'form'>;
+function settleSession<T extends object>(session?: DialogSession<T>) {
+  if (!session?.resetPending) return;
+  session.resetPending = false;
+  session.form.reset();
 }
 
-export function DialogForm<T extends FieldTypes = FieldTypes>(
+/**
+ * Settles a session whose form left the screen. A retained root stays
+ * mounted, so a field in it can still hold focus; its blur comes later, when
+ * focus returns to the trigger, and would touch and validate the field after
+ * the reset, so the next session opened with an error. The reset waits for
+ * that blur instead. It runs on the document after the field's own handler,
+ * and a reopening settles the session first anyway.
+ */
+function settleAfterBlur<T extends object>(
+  session: DialogSession<T> | undefined,
+  root: Element | null | undefined,
+) {
+  const focused = root?.ownerDocument.activeElement;
+  if (!session?.resetPending || !root || !focused || !root.contains(focused)) {
+    settleSession(session);
+    return;
+  }
+  if (session.awaitingBlur) return;
+  session.awaitingBlur = true;
+  const doc = root.ownerDocument;
+  const settle = (event: FocusEvent) => {
+    if (!root.contains(event.target as Node)) return;
+    doc.removeEventListener('focusout', settle);
+    session.awaitingBlur = false;
+    settleSession(session);
+  };
+  doc.addEventListener('focusout', settle);
+}
+
+/**
+ * A form inside a dialog. The dialog owns the editing session, including
+ * retained and hidden roots.
+ */
+export function DialogForm<T extends object = FieldTypes>(
   props: CubeDialogFormProps<T>,
-): ReactElement;
-export function DialogForm<T extends FieldTypes = FieldTypes>(
-  props: ModernDialogFormProps<T>,
-): ReactElement;
-export function DialogForm<T extends FieldTypes = FieldTypes>(
-  props: CubeDialogFormProps<T> | ModernDialogFormProps<T>,
 ): ReactElement {
-  return isModernFormController(props.form) ? (
-    <ModernDialogForm {...(props as ModernDialogFormProps<T>)} />
-  ) : (
-    <LegacyDialogForm {...(props as CubeDialogFormProps<T>)} />
-  );
-}
-
-function LegacyDialogForm<T extends FieldTypes>(props: CubeDialogFormProps<T>) {
-  'use no memo';
-  // Legacy form state is mutable; preserve its render-time reads until migration.
-
-  let {
-    qa,
-    name,
+  const {
     form,
-    defaultValues,
+    qa,
+    title,
+    danger,
+    submitProps,
+    cancelProps,
+    noActions,
+    preserve,
+    confirmDismiss,
+    children,
     onDismiss,
+    name,
+    defaultValues,
     onSubmit,
     onSubmitFailed,
     onValuesChange,
+    onReset,
+    onResetCapture,
+    submitValues,
     labelStyles,
     labelPosition,
+    labelWidth,
+    orientation,
     requiredMark,
     necessityIndicator,
+    isDisabled,
     isReadOnly,
     isInvalid,
     isValid,
+    validationState,
     validateTrigger,
-    children,
-    danger,
-    noActions,
-    submitProps,
-    cancelProps,
-    preserve,
-    confirmDismiss,
-    title,
-    size,
-    closeIcon,
+    showValid,
+    action,
+    method,
+    target,
+    encType,
+    autoComplete,
     ...dialogProps
   } = props;
-
-  [form] = useForm(form);
-
   const { t } = useI18n();
-  const { onClose, registerUnsavedChanges } = useDialogContext();
-
-  // Escape, an outside click and the close button ask before they discard
-  // what the user typed: fields they edited away from their defaults. A form
-  // filled from code is not an edit. `preserve` keeps the values anyway.
-  useEffect(
-    () =>
-      registerUnsavedChanges?.(
-        () =>
-          confirmDismiss ??
-          (!preserve &&
-            form
-              .getDirtyFieldNames()
-              .some((name) => form.isFieldTouched(name))),
-      ),
-    [registerUnsavedChanges, form, preserve, confirmDismiss],
-  );
-
-  function onLocalDismiss() {
+  const { onClose, isOpen } = useDialogContext();
+  const internals = getControllerInternals(form, '<DialogForm>');
+  const transition = useOpenTransitionContext();
+  const isClosing =
+    isOpen === undefined
+      ? transition?.transitionState === 'exit' ||
+        transition?.transitionState === 'unmounted'
+      : !isOpen;
+  // The form stays on screen while the overlay plays its exit. A retained root
+  // reaches `unmounted`; any other root unmounts (the cleanup below). With no
+  // overlay there is no exit to wait for.
+  const isOffScreen = transition
+    ? transition.transitionState === 'unmounted'
+    : isClosing;
+  const session = useRef<DialogSession<T> | undefined>(undefined);
+  const end = () => {
+    endSession(session.current);
+    if (!transition) settleSession(session.current);
+  };
+  const dismiss = useEvent(() => {
+    end();
     onClose?.();
     onDismiss?.();
+  });
+  const submitted = useEvent(() => {
+    end();
+    onClose?.();
+  });
 
-    if (!preserve) {
-      // let animations finish before resetting the form
-      setTimeout(() => {
-        form?.resetFields();
-      }, 250);
+  // Escape, outside clicks, and controlled closing belong to the container.
+  // Only an open -> closed transition ends a session; hidden initial mounts
+  // must not discard a controller that the caller has already populated. The
+  // reset waits for the exit to finish, or for a reopening during it: that
+  // starts the new session clean, so nothing can erase its edits later.
+  useLayoutEffect(() => {
+    if (session.current?.form !== form) {
+      session.current = {
+        form,
+        preserve,
+        ended: false,
+        wasOpen: !isClosing,
+        resetPending: false,
+      };
     }
-  }
+    const current = session.current;
+    const reopened = !isClosing && !current.wasOpen;
+    current.preserve = preserve;
+    if (isClosing && current.wasOpen) endSession(current);
+    if (reopened) settleSession(current);
+    else if (isOffScreen) settleAfterBlur(current, internals.getRootElement());
+    if (reopened) current.ended = false;
+    current.wasOpen = !isClosing;
+  });
+
+  // Portals may relocate (remounting this component) and Strict Mode reconnects
+  // effects. A replacement root owns the same session; only a detached
+  // controller should reset after real removal. Capture that controller's
+  // session, so replacing it cannot apply the new controller's preserve policy.
+  useLayoutEffect(() => {
+    const own = session.current;
+    return () => {
+      // An ended session is over once its root goes, so its pending reset is
+      // due now. Not left to the check below: a root that remounts during the
+      // exit (portal relocation) still has a root element, and the new
+      // instance starts a session record of its own, so the reset would be
+      // lost and the next opening would show the discarded edits.
+      settleSession(own);
+      queueMicrotask(() => {
+        if (internals.getRootElement()) return;
+        endSession(own);
+        settleSession(own);
+      });
+    };
+  }, [form, internals]);
 
   return (
-    <Dialog
-      qa={`${qa || ''}Dialog`}
-      size={size}
-      closeIcon={closeIcon}
-      {...dialogProps}
-    >
+    <Dialog {...dialogProps} qa={`${qa || ''}Dialog`} onDismiss={dismiss}>
       <Header>
         <Title ellipsis>{title}</Title>
       </Header>
@@ -169,40 +256,54 @@ function LegacyDialogForm<T extends FieldTypes>(props: CubeDialogFormProps<T>) {
         have to be inside the `<form>` for submit to work, which is why the form
         is the outer one of the two (CUB-4920). A form placed directly in a
         `Dialog` lays itself out as the dialog's column (see `FormElement`).
+
+        A press on any of its buttons, custom actions included, must not
+        dismiss a popover the dialog lives in: a save has to survive
+        validation and a slow request. Only presses, though. The broader
+        `data-popover-keep` also tells a field's open listbox that a click
+        anywhere in the form is not outside it, so the listbox stayed open
+        (CUB-5251).
       */}
-      <Form<T>
-        qa={qa || 'DialogForm'}
+      <FormRoot
+        data-popover-keep-on-press
         form={form}
+        qa={qa || 'DialogForm'}
         name={name}
         defaultValues={defaultValues}
+        onSubmit={onSubmit}
+        onSubmitted={submitted}
+        // The root reports the user's edits to the dialog. `preserve` keeps
+        // them anyway, so it never asks.
+        confirmDismiss={confirmDismiss ?? (preserve ? false : undefined)}
+        onSubmitFailed={onSubmitFailed}
+        onValuesChange={onValuesChange}
+        onReset={onReset}
+        onResetCapture={onResetCapture}
+        submitValues={submitValues}
         labelStyles={labelStyles}
         labelPosition={labelPosition}
+        labelWidth={labelWidth}
+        orientation={orientation}
         requiredMark={requiredMark}
         necessityIndicator={necessityIndicator}
+        isDisabled={isDisabled}
         isReadOnly={isReadOnly}
         isInvalid={isInvalid}
         isValid={isValid}
+        validationState={validationState}
         validateTrigger={validateTrigger}
-        onSubmit={async (data) => {
-          await onSubmit?.(data);
-
-          onClose?.();
-
-          if (!preserve) {
-            // let animations finish before resetting the form
-            setTimeout(() => {
-              form.resetFields();
-            }, 250);
-          }
-        }}
-        onSubmitFailed={onSubmitFailed}
-        onValuesChange={onValuesChange}
+        showValid={showValid}
+        action={action}
+        method={method}
+        target={target}
+        encType={encType}
+        autoComplete={autoComplete}
       >
         <Content>
-          {typeof children === 'function' ? children(onLocalDismiss) : children}
+          {typeof children === 'function' ? children(dismiss) : children}
         </Content>
 
-        {!noActions ? (
+        {!noActions && (
           <Footer>
             <ButtonGroup>
               <SubmitButton
@@ -215,7 +316,7 @@ function LegacyDialogForm<T extends FieldTypes>(props: CubeDialogFormProps<T>) {
               />
               <Button
                 qa={`${qa || ''}CancelButton`}
-                onPress={onLocalDismiss}
+                onPress={dismiss}
                 {...withDefaultButtonText(
                   cancelProps,
                   t('dialogForm.cancel', 'Cancel'),
@@ -223,8 +324,8 @@ function LegacyDialogForm<T extends FieldTypes>(props: CubeDialogFormProps<T>) {
               />
             </ButtonGroup>
           </Footer>
-        ) : undefined}
-      </Form>
+        )}
+      </FormRoot>
     </Dialog>
   );
 }

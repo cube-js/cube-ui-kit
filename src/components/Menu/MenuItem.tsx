@@ -1,9 +1,4 @@
 import { ClearPressResponder } from '@react-aria/interactions';
-import {
-  openLink,
-  shouldClientNavigate,
-  useGlobalListeners,
-} from '@react-aria/utils';
 import { FocusableElement, Key, Node } from '@react-types/shared';
 import { Styles } from '@tenphi/tasty';
 import {
@@ -17,13 +12,7 @@ import {
 import { FocusRing, useMenuItem } from 'react-aria';
 import { TreeState } from 'react-stately';
 
-import { parseTo } from '../../hooks/use-action';
 import { RightIcon } from '../../icons/RightIcon';
-import {
-  isExternalUrl,
-  normalizeNavigationUrl,
-} from '../../providers/navigation-url';
-import { useNavigation } from '../../providers/use-navigation';
 import { isItemDisabled } from '../../utils/disabled-behavior';
 import { getDisabledElementProps } from '../../utils/disabled-props';
 import { mergeProps } from '../../utils/merge-props';
@@ -31,8 +20,17 @@ import {
   COLLECTION_ITEM_CLICK,
   filterCollectionItemProps,
 } from '../CollectionItem/CollectionItem';
+import {
+  followItemLink,
+  hasLinkModifier,
+  opensElsewhere,
+  resolveItemLink,
+  useItemLink,
+  useModifiedLinkPress,
+} from '../Item/item-link';
 import { ItemWithNativeLinks } from '../Item/ItemWithNativeLinks';
 
+import { recordMenuActivation } from './menu-action';
 import { CURRENT_DOCUMENT_LINK } from './MenuCollectionItem';
 import { useMenuContext } from './MenuContext';
 import { SubmenuTriggerContext } from './SubmenuTriggerContext';
@@ -117,27 +115,12 @@ function MenuLinkItem<T>(props: MenuItemProps<T>) {
   const activatedLink = useRef<HTMLAnchorElement>(null);
   const linkRef = useRef<HTMLAnchorElement>(null);
   const { to, href, navigationOptions } = props.item.props;
-  const { cleanTo: parsedTo, nativeRoute } = parseTo(to);
-  const isCurrentDocument = props.item.props[CURRENT_DOCUMENT_LINK];
-  const cleanTo =
-    to != null
-      ? parsedTo
-      : isCurrentDocument
-        ? ''
-        : typeof href === 'string'
-          ? normalizeNavigationUrl(href)
-          : href;
-  const isExternal = typeof cleanTo === 'string' && isExternalUrl(cleanTo);
-  const { navigate, resolvedHref, isDefault } = useNavigation(
-    isExternal ? '.' : cleanTo || '.',
-    { relative: navigationOptions?.relative },
+  const link = resolveItemLink(
+    to,
+    href,
+    props.item.props[CURRENT_DOCUMENT_LINK],
   );
-  const linkHref =
-    isCurrentDocument || (nativeRoute && cleanTo === '')
-      ? ''
-      : isExternal
-        ? String(cleanTo)
-        : resolvedHref;
+  const { href: linkHref, navigation } = useItemLink(link, navigationOptions);
   const itemProps = props.item.props;
   const onNativeLinkElement = (element: HTMLAnchorElement | null) => {
     linkRef.current = element;
@@ -148,11 +131,6 @@ function MenuLinkItem<T>(props: MenuItemProps<T>) {
       target.closest?.<HTMLAnchorElement>('a[data-menu-native-link]') ??
       linkRef.current;
     itemProps[COLLECTION_ITEM_CLICK]?.(event);
-  };
-  const openNative = (event: MouseEvent<FocusableElement>) => {
-    const anchor = activatedLink.current;
-    if (!anchor) return;
-    openLink(anchor.cloneNode(false) as HTMLAnchorElement, event, false);
   };
   return (
     <MenuItemContent
@@ -168,21 +146,7 @@ function MenuLinkItem<T>(props: MenuItemProps<T>) {
           event.button !== 0
         )
           return;
-        if (
-          shouldClientNavigate(anchor, event) &&
-          !isDefault &&
-          !isCurrentDocument &&
-          !nativeRoute &&
-          !isExternal
-        ) {
-          event.preventDefault();
-          if (cleanTo !== undefined) navigate(cleanTo, navigationOptions);
-        } else if (
-          !(event.target instanceof Element) ||
-          !anchor.contains(event.target)
-        ) {
-          openNative(event);
-        }
+        followItemLink(anchor, event, link, navigation, navigationOptions);
       }}
     />
   );
@@ -247,6 +211,8 @@ function MenuItemContent<T>(
     }
   };
 
+  const isLink = itemProps.href != null && !submenuContext;
+
   const {
     menuItemProps: ariaMenuItemProps,
     labelProps,
@@ -277,6 +243,10 @@ function MenuItemContent<T>(
       onAction,
       onClick: (event) => {
         (props.onClick ?? itemProps[COLLECTION_ITEM_CLICK])?.(event);
+        // React Aria runs the menu's `onAction` right after this handler.
+        recordMenuActivation(state, {
+          opensElsewhere: isLink && opensElsewhere(itemProps, event),
+        });
         if (submenuContext?.onAction) {
           // A tap has no hover to move the highlight first, so the item that
           // opens the submenu takes it here.
@@ -319,7 +289,6 @@ function MenuItemContent<T>(
     ...itemOwnProps
   } = menuItemProps as typeof menuItemProps &
     AnchorHTMLAttributes<HTMLAnchorElement>;
-  const isLink = itemProps.href != null && !submenuContext;
   const primaryInCell =
     isLink ||
     (!!filteredItemProps.actions && filteredItemProps.actions !== true);
@@ -329,46 +298,11 @@ function MenuItemContent<T>(
   );
   const { rowProps: rowConsumerProps, semanticProps: consumerSemanticProps } =
     splitMenuItemProps(filteredItemProps);
-  const skippedPointerUp = useRef<globalThis.PointerEvent | null>(null);
-  const { addGlobalListener, removeAllGlobalListeners } = useGlobalListeners();
-  const onPointerDown = (event: PointerEvent<FocusableElement>) => {
-    skippedPointerUp.current = null;
-    removeAllGlobalListeners();
-    // A modified native gesture must not start Aria's delayed-click fallback.
-    if (
-      isLink &&
-      (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
-    ) {
-      const pointerId = event.pointerId;
-      const ownerDocument = event.currentTarget.ownerDocument;
-      const recordSkippedUp = (up: globalThis.PointerEvent) => {
-        if (up.pointerId !== pointerId) return;
-        skippedPointerUp.current = up;
-        removeAllGlobalListeners();
-      };
-      const clearSkippedUp = (cancel: globalThis.PointerEvent) => {
-        if (cancel.pointerId !== pointerId) return;
-        skippedPointerUp.current = null;
-        removeAllGlobalListeners();
-      };
-      addGlobalListener(ownerDocument, 'pointerup', recordSkippedUp, true);
-      addGlobalListener(ownerDocument, 'pointercancel', clearSkippedUp, true);
-      return;
-    }
-    itemOnPointerDown?.(event);
-  };
-  const onPointerUp = (event: PointerEvent<FocusableElement>) => {
-    if (skippedPointerUp.current === event.nativeEvent) {
-      skippedPointerUp.current = null;
-      return;
-    }
-    if (
-      isLink &&
-      (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
-    )
-      return;
-    itemOnPointerUp?.(event);
-  };
+  const { onPointerDown, onPointerUp } = useModifiedLinkPress<FocusableElement>(
+    isLink,
+    itemOnPointerDown,
+    itemOnPointerUp,
+  );
   const onKeyDown = (e: KeyboardEvent<FocusableElement>) => {
     // Inline controls own activation; the menu handles their row navigation.
     if ((e.target as HTMLElement).closest('[data-element="Actions"]')) return;
@@ -378,7 +312,7 @@ function MenuItemContent<T>(
         e.stopPropagation();
         return;
       }
-      if (isLink && (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)) {
+      if (isLink && hasLinkModifier(e)) {
         itemOnKeyDown?.(e);
         e.preventDefault();
         e.stopPropagation();

@@ -4,7 +4,7 @@ import { userEvent as browserEvent } from 'vitest/browser';
 import { renderWithRoot, screen, waitFor, within } from '../../test';
 import { Button } from '../Button/Button';
 import { Content } from '../Content/Content';
-import { createFormController } from '../Form/modern/controller';
+import { createFormController } from '../Form/engine/controller';
 import { Header } from '../Header/Header';
 import { TextInput } from '../TextInput/TextInput';
 import { Title } from '../Title/Title';

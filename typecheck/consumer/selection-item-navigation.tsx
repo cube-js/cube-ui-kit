@@ -19,10 +19,6 @@ export const comboBoxTo = (
   // @ts-expect-error The metadata index cannot allow `to` on selection options.
   <ComboBox.Item to="/workbooks">Workbooks</ComboBox.Item>
 );
-export const searchComboBoxHref = (
-  // @ts-expect-error Selection options cannot become links.
-  <SearchComboBox.Item href="/workbooks">Workbooks</SearchComboBox.Item>
-);
 export const selectHref = (
   // @ts-expect-error Selection options cannot become links.
   <Select.Item href="/workbooks">Workbooks</Select.Item>
@@ -53,6 +49,15 @@ export const menuTo = (
   <Menu.Item to="/workbooks" navigationOptions={{ replace: true }}>
     Workbooks
   </Menu.Item>
+);
+// SearchComboBox holds no value, so a suggestion may lead somewhere.
+export const searchComboBoxHref = (
+  <SearchComboBox.Item href="/workbooks">Workbooks</SearchComboBox.Item>
+);
+export const searchComboBoxTo = (
+  <SearchComboBox.Item to="/workbooks" navigationOptions={{ replace: true }}>
+    Workbooks
+  </SearchComboBox.Item>
 );
 export const commandMenuHref = (
   <CommandMenu.Item href="/workbooks" target="_blank" rel="noopener">

@@ -1,46 +1,28 @@
 /**
- * Nominal branding for the two Form backends (modernization plan §5.1).
+ * Nominal brand of a form controller.
  *
- * The legacy engine (`CubeFormInstance`) and the modern controller are not
- * structurally interchangeable: each carries this symbol with its backend
- * kind, the `<Form>` facade dispatches on it before any backend hook runs, and
- * the legacy field adapter refuses a controller it cannot bind.
- *
- * Modern controllers support creation, selectors, fields, validation, and submission.
- * Legacy-only APIs reject them explicitly.
+ * A controller carries this symbol, so the form APIs can tell it apart from
+ * any other object passed as `form`. The symbol is registered globally, so a
+ * controller from another copy of the kit is recognized too.
  */
 export const FORM_BACKEND: unique symbol = Symbol.for(
   '@cube-dev/ui-kit/form-backend',
 );
 
-export interface LegacyFormBrand {
-  readonly [FORM_BACKEND]: 'legacy';
-}
-
-export interface ModernFormBrand {
+/**
+ * The brand's value is `'modern'`, a name from when the kit had two engines.
+ * It stays: another copy of the kit recognizes a controller by this value.
+ */
+export interface FormControllerBrand {
   readonly [FORM_BACKEND]: 'modern';
 }
 
-export type { FormController } from './modern/controller';
+export type { FormController } from './engine/controller';
 
-/**
- * Only a modern brand is ever checked. Anything else — a branded legacy
- * instance, but also an unbranded object — counts as legacy on purpose: Cloud
- * narrows form props to structural types and its tests pass plain mocks, and
- * the legacy engine has always accepted them.
- */
-export function isModernFormController(
-  value: unknown,
-): value is ModernFormBrand {
+export function isFormController(value: unknown): value is FormControllerBrand {
   return (
     !!value &&
     typeof value === 'object' &&
     (value as Record<PropertyKey, unknown>)[FORM_BACKEND] === 'modern'
-  );
-}
-
-export function modernBackendUnavailableError(receiver: string): Error {
-  return new Error(
-    `${receiver} received a modern form controller, but this legacy API does not support modern controllers. Use named inputs or useFieldProps with a modern controller; Form.Item and Form.useForm() remain legacy-only.`,
   );
 }

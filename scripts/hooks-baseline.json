@@ -4,7 +4,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "@typescript-eslint/parser": "8.69.0"
   },
-  "filesLinted": 690,
+  "filesLinted": 673,
   "files": {
     "src/components/Calendar/PeriodGrid.tsx": { "react-hooks/refs": 1 },
     "src/components/Checkbox/Checkbox.tsx": {
@@ -44,15 +44,6 @@
     "src/components/FilterListBox/FilterListBox.tsx": {
       "react-hooks/exhaustive-deps": 1,
       "react-hooks/rules-of-hooks": 1
-    },
-    "src/components/Form/Field.tsx": { "react-hooks/immutability": 1 },
-    "src/components/Form/Form.tsx": { "react-hooks/refs": 6 },
-    "src/components/Form/use-field/use-field.ts": {
-      "react-hooks/exhaustive-deps": 2
-    },
-    "src/components/Form/use-form.tsx": {
-      "react-hooks/immutability": 1,
-      "react-hooks/refs": 6
     },
     "src/components/GridProvider/GridProvider.tsx": {
       "react-hooks/exhaustive-deps": 3
@@ -180,11 +171,11 @@
     "src/providers/Provider.tsx": { "react-hooks/refs": 1 }
   },
   "totals": {
-    "react-hooks/exhaustive-deps": 55,
-    "react-hooks/immutability": 26,
+    "react-hooks/exhaustive-deps": 53,
+    "react-hooks/immutability": 24,
     "react-hooks/incompatible-library": 3,
     "react-hooks/preserve-manual-memoization": 9,
-    "react-hooks/refs": 94,
+    "react-hooks/refs": 82,
     "react-hooks/rules-of-hooks": 3,
     "react-hooks/set-state-in-effect": 10,
     "react-hooks/use-memo": 2

@@ -157,7 +157,9 @@ describe('Native menu row hit area', () => {
       // A role-based click passes Playwright's hit-target check.
       await userEvent.click(primary, { timeout: 2000 });
       expect(itemAction).toHaveBeenCalledTimes(1);
-      expect(menuAction).toHaveBeenCalledExactlyOnceWith('target');
+      expect(menuAction).toHaveBeenCalledExactlyOnceWith('target', {
+        opensElsewhere: false,
+      });
       if ('link' in row) {
         expect(navigate).toHaveBeenCalledExactlyOnceWith(
           destination,
@@ -459,7 +461,9 @@ describe('Native menu row hit area', () => {
         );
         if (gesture === 'modified') {
           expect(events[0].metaKey).toBe(true);
-          expect(onAction).toHaveBeenCalledWith('browse');
+          expect(onAction).toHaveBeenCalledWith('browse', {
+            opensElsewhere: true,
+          });
         }
         await waitFor(async () => {
           const requests: { url: string }[] = await (
@@ -560,7 +564,9 @@ describe('Native menu row hit area', () => {
       expect(navigate).not.toHaveBeenCalled();
       expect(onAction).not.toHaveBeenCalled();
       await pressAt(x, y);
-      expect(onAction).toHaveBeenCalledExactlyOnceWith('browse');
+      expect(onAction).toHaveBeenCalledExactlyOnceWith('browse', {
+        opensElsewhere: false,
+      });
       expect(navigate).toHaveBeenCalledExactlyOnceWith(
         '/__menu-link-test/custom-whitespace',
         undefined,

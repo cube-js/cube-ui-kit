@@ -20,7 +20,7 @@ Wraps a `Menu.Item` and a nested `Menu` to create hierarchical menus. Opens on h
 - **`shouldFlip`** `boolean` (default: `true`) — Flip when overflowing viewport
 - **`containerPadding`** `number` (default: `12`) — Minimum padding from viewport edges in pixels. A sub-menu that does not fit beside its item with this gap to the edge opens over the parent menu (see `placement`)
 - **`isDisabled`** `boolean` — Disable the trigger
-- **`onAction`** `(key: Key) => void` — Callback when a sub-menu item is selected
+- **`onAction`** `(key: Key, details: MenuActionDetails) => void` — Callback when a sub-menu item is selected. `details.opensElsewhere` is `true` when the browser opened a link item in another tab or window, or downloaded it, because a modifier key asked for it or the item's `target`, `!` prefix on `to` or `download` did
 - **`children`** `[ReactNode, ReactElement]` — Exactly two children: first is the trigger element (usually `Menu.Item`), second is the nested `Menu`
 - **`autoFocus`** `boolean | 'first' | 'last'` (default: `'first'`) — Focus behavior when the sub-menu opens from a key or a click. A hover opens it without moving focus; the arrow key toward the sub-menu (ArrowRight, or ArrowLeft in right-to-left text), Enter or Space on the trigger then moves focus in
 

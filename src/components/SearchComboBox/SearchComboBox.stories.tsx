@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { Provider } from '../../providers/Provider';
+import { NO_SNAPSHOT } from '../../stories/chromatic';
 import { VALIDATION_ARGS } from '../../stories/form-field-args';
 import { baseProps } from '../../stories/lists/base-props';
 import { Flow } from '../Flow/Flow';
@@ -10,6 +12,10 @@ import { Text } from '../Text/Text';
 import { CubeSearchComboBoxProps, SearchComboBox } from './SearchComboBox';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type {
+  NavigateLike,
+  NavigationAdapter,
+} from '../../providers/navigation.types';
 
 const meta = {
   title: 'Forms/SearchComboBox',
@@ -255,6 +261,64 @@ export const WithSubmit = () => {
     </Flow>
   );
 };
+
+const workbooks = [
+  { key: 'sales', name: 'Sales overview' },
+  { key: 'marketing', name: 'Marketing funnel' },
+  { key: 'finance', name: 'Finance forecast' },
+];
+
+export const NavigationItems = () => {
+  const [log, setLog] = useState<string[]>([]);
+  const navigate = ((to: unknown) =>
+    setLog((prev) => [...prev, `navigate ${String(to)}`])) as NavigateLike;
+  // Stands in for the app's router, so picking a workbook keeps the frame on
+  // this story.
+  const navigation: NavigationAdapter = {
+    useHref: (to) => (typeof to === 'string' ? to : (to.pathname ?? '')),
+    useNavigate: () => navigate,
+  };
+
+  return (
+    <Provider navigation={navigation}>
+      <Flow gap="2x">
+        <SearchComboBox
+          fieldStyles={{ width: '0 260px 100%' }}
+          label="Quick find"
+          placeholder="Search workbooks..."
+          onSelect={(key) => setLog((prev) => [...prev, `onSelect ${key}`])}
+        >
+          {workbooks.map((workbook) => (
+            <SearchComboBox.Item
+              key={workbook.key}
+              to={`/workbooks/${workbook.key}`}
+            >
+              {workbook.name}
+            </SearchComboBox.Item>
+          ))}
+          <SearchComboBox.Item key="docs" to="!https://cube.dev/docs">
+            Documentation
+          </SearchComboBox.Item>
+        </SearchComboBox>
+        <Text>
+          Log:{' '}
+          <Text.Strong>
+            {log.length ? log.join(', ') : 'nothing yet'}
+          </Text.Strong>
+        </Text>
+        <Paragraph preset="t4" color="#dark-03">
+          A click or Enter routes through the app's navigation, then fires
+          onSelect. Cmd/Ctrl-click, a middle click or Cmd/Ctrl+Enter opens the
+          link in a new tab instead, and the search stays.
+        </Paragraph>
+      </Flow>
+    </Provider>
+  );
+};
+
+// At rest it paints the field `Default` paints, and a suggestion that leads
+// somewhere looks like any other: the story is about what picking one does.
+NavigationItems.parameters = NO_SNAPSHOT;
 
 export const CustomEmptyLabel: Story = {
   render: () => (

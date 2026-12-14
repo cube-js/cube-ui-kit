@@ -112,6 +112,7 @@
     "tasty/no-runtime-styles-mutation": "error",
     "tasty/prefer-auto-calc": "error",
     "tasty/prefer-state-negation": "error",
+    "tasty/prefer-local-state-alias": "error",
     "tasty/prefer-custom-property-syntax": "error",
     "tasty/prefer-hide": "error",
     "tasty/prefer-fill-mix": "error",
@@ -1436,7 +1437,7 @@
     },
     {
       // A story shows a component's public API, so it may import a compound
-      // (`Button.Group`, `Form.Item`) from that component's own entry.
+      // (`Button.Group`, `Form.Submit`) from that component's own entry.
       "files": ["**/*.stories.tsx", "**/*.stories.jsx"],
       "rules": {
         "repo/no-barrel-import": ["error", { "allowComponentEntries": true }]

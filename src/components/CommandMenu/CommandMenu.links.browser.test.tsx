@@ -55,7 +55,9 @@ describe('CommandMenu native navigation', () => {
         replace: true,
       });
       expect(itemAction).toHaveBeenCalledExactlyOnceWith();
-      expect(menuAction).toHaveBeenCalledExactlyOnceWith('saved');
+      expect(menuAction).toHaveBeenCalledExactlyOnceWith('saved', {
+        opensElsewhere: false,
+      });
       expect(close).toHaveBeenCalledTimes(1);
       expect(search).toHaveFocus();
       expect(link.closest('li')).not.toHaveAttribute('data-pressed');
@@ -91,7 +93,9 @@ describe('CommandMenu native navigation', () => {
         expect(matched[0].referrer).toBeUndefined();
       });
       expect(navigate).not.toHaveBeenCalled();
-      expect(onAction).toHaveBeenCalledExactlyOnceWith('link');
+      expect(onAction).toHaveBeenCalledExactlyOnceWith('link', {
+        opensElsewhere: true,
+      });
     },
   );
 
@@ -112,7 +116,9 @@ describe('CommandMenu native navigation', () => {
     await userEvent.keyboard('{ArrowDown}{Meta>}{Enter}{/Meta}');
     await waitFor(async () => expect(await requests(path)).toHaveLength(1));
     expect(navigate).not.toHaveBeenCalled();
-    expect(onAction).toHaveBeenCalledExactlyOnceWith('link');
+    expect(onAction).toHaveBeenCalledExactlyOnceWith('link', {
+      opensElsewhere: true,
+    });
   });
 
   it.each(['middle', 'right'] as const)(

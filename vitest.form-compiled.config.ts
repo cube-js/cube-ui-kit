@@ -5,12 +5,12 @@ import { mergeConfig } from 'vitest/config';
 import { moduleSpecifiers } from './scripts/compiler/check-package.mjs';
 import config from './vitest.form-react.config';
 
-// Compile modern consumer fixtures as well as adapters. The release build
+// Compile the engine's consumer fixtures as well as its adapters. The release build
 // separately compiles library source through scripts/compiler/transform.mjs.
 export default mergeConfig(config, {
   plugins: [
     {
-      name: 'compile-modern-form-contract',
+      name: 'compile-form-contract',
       enforce: 'pre',
       transform(source, id) {
         if (
@@ -20,9 +20,9 @@ export default mergeConfig(config, {
         )
           return;
         if (
-          !id.includes('/Form/modern/') &&
-          !id.endsWith('/Dialog/ModernDialogForm.tsx') &&
-          !/\/Form\/(ModernFormRoot\.tsx|use-field\/use-field-(binding\.ts|props\.tsx))$/.test(
+          !id.includes('/Form/engine/') &&
+          !id.endsWith('/Dialog/DialogForm.tsx') &&
+          !/\/Form\/(FormRoot\.tsx|use-field\/use-field-(binding\.ts|props\.tsx))$/.test(
             id,
           )
         )

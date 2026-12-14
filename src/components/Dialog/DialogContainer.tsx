@@ -34,7 +34,7 @@ export interface CubeDialogContainerProps extends WithCloseBehavior {
   /**
    * Whether Escape, an outside click and the close button ask "Discard
    * changes?" before they close the dialog. Unset, they ask while a form
-   * inside (a `DialogForm`, or a modern `Form`) has unsaved edits. Explicit
+   * inside (a `DialogForm` or a `Form`) has unsaved edits. Explicit
    * actions (submit, Cancel, closing it from code) never ask.
    */
   confirmDismiss?: boolean;

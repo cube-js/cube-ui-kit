@@ -25,6 +25,7 @@ import {
 } from '../../utils/search-text-services';
 import { extractStyles, mergeStyleLayers } from '../../utils/styles';
 import { CubeMenuProps } from '../Menu/Menu';
+import { takeMenuActivation } from '../Menu/menu-action';
 import {
   getMenuItemReactKey,
   MenuCollectionItem as Item,
@@ -199,7 +200,9 @@ function CommandMenu<T extends object>(
     : undefined;
 
   const completeProps = mergeProps(contextProps, restMenuProps, {
-    onAction: onAction ? (key: Key) => onAction(key) : undefined,
+    onAction: onAction
+      ? (key: Key) => onAction(key, takeMenuActivation(treeState))
+      : undefined,
     selectedKeys: ariaSelectedKeys,
     defaultSelectedKeys: ariaDefaultSelectedKeys,
     onSelectionChange: handleSelectionChange,

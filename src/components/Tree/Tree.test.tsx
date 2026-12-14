@@ -1052,7 +1052,9 @@ describe('<Tree />', () => {
 
       expect(treeOnAction).toHaveBeenCalledWith('rename', 'fruits');
       // Consumer's onAction must also fire with the same normalized key.
-      expect(menuOnAction).toHaveBeenCalledWith('rename');
+      expect(menuOnAction).toHaveBeenCalledWith('rename', {
+        opensElsewhere: false,
+      });
     });
 
     /**
@@ -1132,7 +1134,9 @@ describe('<Tree />', () => {
       await userEvent.click(getByText('Delete'));
 
       expect(treeOnAction).toHaveBeenCalledWith('delete', 'fruits');
-      expect(menuOnAction).toHaveBeenCalledWith('delete');
+      expect(menuOnAction).toHaveBeenCalledWith('delete', {
+        opensElsewhere: false,
+      });
     });
 
     // A disabled row is inert, as an ItemTable row is: it has no menu. A

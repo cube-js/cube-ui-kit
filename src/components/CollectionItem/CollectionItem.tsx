@@ -20,7 +20,10 @@ export interface CubeCollectionItemBaseProps<T>
   wrapper?: (item: ReactElement) => ReactElement;
 }
 
-/** Value-selection options cannot navigate. Menu owns navigation items. */
+/**
+ * Options of a control that holds a value cannot navigate. Menu, CommandMenu
+ * and SearchComboBox, which hold none, own navigation items.
+ */
 export interface CubeCollectionItemProps<
   T,
 > extends CubeCollectionItemBaseProps<T> {

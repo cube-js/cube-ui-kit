@@ -433,5 +433,3 @@ export const ColorInput = forwardRef(function ColorInput(
     />
   );
 });
-
-(ColorInput as any).cubeInputType = 'Text';

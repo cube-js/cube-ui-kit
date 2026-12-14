@@ -163,7 +163,6 @@ function CheckboxGroup(
  */
 const _CheckboxGroup = forwardRef(CheckboxGroup);
 
-(_CheckboxGroup as any).cubeInputType = 'CheckboxGroup';
 _CheckboxGroup.displayName = 'CheckboxGroup';
 
 export { _CheckboxGroup as CheckboxGroup };

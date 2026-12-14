@@ -1,7 +1,6 @@
 import React from 'react';
 
 import { renderWithForm, renderWithRoot, userEvent, waitFor } from '../../test';
-import { Field } from '../Form/Field';
 
 import { PasswordInput } from './PasswordInput';
 
@@ -28,7 +27,7 @@ describe('<PasswordInput />', () => {
     await userEvent.type(passwordInput, 'test');
 
     expect(passwordInput).toHaveValue('test');
-    expect(formInstance.getFieldValue('test')).toBe('test');
+    expect(formInstance.getValue('test')).toBe('test');
   });
 
   // CUB-5075: the form instance reached the input as `form="[object Object]"`,
@@ -49,21 +48,6 @@ describe('<PasswordInput />', () => {
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0]).toEqual({ password: 'secret' });
-  });
-
-  it('should interop with legacy field', async () => {
-    const { getByTestId, formInstance } = renderWithForm(
-      <Field name="test">
-        <PasswordInput label="test" />
-      </Field>,
-    );
-
-    const passwordInput = getByTestId('Input');
-
-    await userEvent.type(passwordInput, 'test');
-
-    expect(passwordInput).toHaveValue('test');
-    expect(formInstance.getFieldValue('test')).toBe('test');
   });
 
   it('calls onKeyDown and onKeyUp with the key', async () => {

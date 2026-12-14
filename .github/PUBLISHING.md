@@ -45,9 +45,10 @@ When changes are pushed to `main` (typically via merged PRs):
    - Uses the version specified in `package.json` (updated by the Release PR)
    - Published with the `latest` tag
 
-2. **Storybook Deployment** — Every push to `main` deploys Storybook to Chromatic production (`chromatic.yml`), a release included
+2. **Storybook Deployment** — Every push to `main` that changes what Storybook shows deploys Storybook to Chromatic production (`chromatic.yml`)
    - Auto-accepts visual changes since this is the main branch
    - A later push never cancels it: a PR's `UI Review` compares with the build of its merge base
+   - A push that changes nothing Storybook reads (specs, notes, a release's version bump) builds nothing: a PR's `UI Review` walks back to the last build, whose stories are the same
 
 ### Release Workflow Summary
 
@@ -150,7 +151,7 @@ Once everything is working:
 | File | Purpose |
 | --- | --- |
 | `publish.yml` | Handles all npm publishing (canary on PRs, releases on main) |
-| `chromatic.yml` | Deploys Storybook to Chromatic production on every push to main |
+| `chromatic.yml` | Deploys Storybook to Chromatic production on every push to main that changes what Storybook shows |
 | `pull-request.yml` | PR workflow for tests and Chromatic staging |
 | `size-limit.yml` | Bundle size report, dependency and tree-shaking checks |
 | `codeql-analysis.yml` | Security analysis |

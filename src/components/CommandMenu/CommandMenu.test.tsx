@@ -60,7 +60,9 @@ describe('CommandMenu', () => {
       expect(document.getElementById(loading.id)).toBe(loading);
       await user.keyboard('{Enter}');
       if (isDisabled === false) {
-        expect(onAction).toHaveBeenCalledExactlyOnceWith('loading');
+        expect(onAction).toHaveBeenCalledExactlyOnceWith('loading', {
+          opensElsewhere: false,
+        });
       } else {
         expect(loading).toHaveAttribute('aria-disabled', 'true');
         expect(onAction).not.toHaveBeenCalled();
@@ -69,7 +71,9 @@ describe('CommandMenu', () => {
       await user.keyboard('{ArrowDown}');
       expect(search).toHaveAttribute('aria-activedescendant', ready.id);
       await user.keyboard('{Enter}');
-      expect(onAction).toHaveBeenCalledExactlyOnceWith('ready');
+      expect(onAction).toHaveBeenCalledExactlyOnceWith('ready', {
+        opensElsewhere: false,
+      });
       expect(search).toHaveFocus();
     },
   );
@@ -267,7 +271,7 @@ describe('CommandMenu', () => {
     await user.keyboard('{ArrowDown}');
     await user.keyboard('{Enter}');
 
-    expect(onAction).toHaveBeenCalledWith('1');
+    expect(onAction).toHaveBeenCalledWith('1', { opensElsewhere: false });
   });
 
   it.each(['{Enter}', ' '])(
@@ -321,7 +325,9 @@ describe('CommandMenu', () => {
 
       expect(stringAction).toHaveBeenCalledExactlyOnceWith();
       expect(numberAction).not.toHaveBeenCalled();
-      expect(onAction).toHaveBeenCalledExactlyOnceWith('1');
+      expect(onAction).toHaveBeenCalledExactlyOnceWith('1', {
+        opensElsewhere: false,
+      });
       expect(navigate).toHaveBeenCalledExactlyOnceWith('/string', undefined);
       expect(search).toHaveFocus();
     },
@@ -396,7 +402,9 @@ describe('CommandMenu', () => {
         activations++;
         expect(onAction).toHaveBeenCalledTimes(activations);
         expect(navigate).toHaveBeenCalledTimes(activations);
-        expect(onAction).toHaveBeenLastCalledWith(key);
+        expect(onAction).toHaveBeenLastCalledWith(key, {
+          opensElsewhere: false,
+        });
         expect(navigate).toHaveBeenLastCalledWith(
           key === 1 ? '/number' : '/string',
           undefined,
@@ -556,7 +564,7 @@ describe('CommandMenu', () => {
     await user.click(searchInput);
 
     await user.keyboard('{ArrowDown} ');
-    expect(onAction).toHaveBeenCalledWith('1');
+    expect(onAction).toHaveBeenCalledWith('1', { opensElsewhere: false });
 
     onAction.mockClear();
     await user.type(searchInput, 'Create');
@@ -1115,7 +1123,7 @@ describe('CommandMenu', () => {
     await user.click(copyItem!);
 
     // Check that onAction was called with the correct key
-    expect(onAction).toHaveBeenCalledWith('copy');
+    expect(onAction).toHaveBeenCalledWith('copy', { opensElsewhere: false });
   });
 
   it('hotkeys trigger actions through direct mechanism', async () => {

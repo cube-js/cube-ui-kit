@@ -114,24 +114,24 @@ While a modal, fullscreen or tray `Dialog` is open, the page behind it is `aria-
 ### Form Integration
 
 ```tsx
-// Legacy name binding (renderWithForm uses Form.useForm)
+// renderWithForm wraps the input in a <Form> with Form.useController();
+// formInstance is that controller.
 it('should integrate with Form', async () => {
   const { getByRole, formInstance } = renderWithForm(
     <TextInput name="test" label="test" />
   );
 
   await userEvent.type(getByRole('textbox'), 'Hello');
-  expect(formInstance.getFieldValue('test')).toBe('Hello');
+  expect(formInstance.getValue('test')).toBe('Hello');
 });
 
-// Legacy Field wrapper
-it('should interop with legacy <Field />', async () => {
-  const { getByRole, formInstance } = renderWithForm(
-    <Field name="test"><Switch aria-label="test" /></Field>
-  );
+// Seed values through the controller's defaults.
+it('should show the default value', () => {
+  const { getByRole } = renderWithForm(<TextInput name="test" label="test" />, {
+    formProps: { defaultValues: { test: 'Hi' } },
+  });
 
-  await userEvent.click(getByRole('switch'));
-  expect(formInstance.getFieldValue('test')).toBe(true);
+  expect(getByRole('textbox')).toHaveValue('Hi');
 });
 ```
 
@@ -268,3 +268,7 @@ Use `query*` when checking non-existence, `getAll*` for multiple elements.
 Follow the [React Compiler rules](react-compiler.md). Run affected behavior in source and release-compiled modes: `pnpm test` runs source, `pnpm test:compiled` compiled. `pnpm test:browser` runs compiled only, as CI does; `UIKIT_REACT_COMPILER=off pnpm test:browser` runs it uncompiled, to compare when a browser failure looks compiler-specific. Preserve Strict Mode, hydration, observer/ref cleanup, accessibility, and frozen Form contracts. Callback migrations check current committed data, resource configuration and cleanup, and retained identity only where that is a real contract. Built/packed consumer fixtures cover public declarations and native runtime imports. Whole-library Hooks diagnostics and Compiler coverage must not regress; a baseline update is not a fix for a failing gate.
 
 For trusted CDP pointer input in browser specs, translate iframe coordinates using its bounding rectangle and `offsetWidth`/`offsetHeight` scale, including scaled border offsets. Vitest can scale its test iframe; adding only its left/top offsets can send whitespace clicks outside the rendered row. For touch, import the helpers in `src/test/touch.ts` (`useTouchEmulation`, `tapAt`, `centerOf`, `touchHold`) by path, not through `src/test/index.ts`, which jsdom specs load; they do that translation. Turn touch emulation on only through `useTouchEmulation()`: Chromium keeps `hover: none` on the page after it is turned off, so `vitest.browser.config.ts` runs every spec that calls it after the others, and a spec that turns it on another way leaks a touch screen into the specs after it.
+
+Name a browser spec `*.webkit.browser.test.tsx` only for behavior that differs in WebKit, such as which events a link reads its modifier keys from: `vitest.browser.config.ts` runs it in WebKit as well as Chromium, and CI runs it in WebKit on the first shard. To check where a link opened, point it at a `/__menu-link-test/` path and read `/__menu-link-test/requests`: each load is listed with its `dest`, `document` for a new tab and `iframe` for a load in the test's own frame.
+
+jsdom's user agent counts as WebKit, so a jsdom spec that activates a link item with a modifier key reaches `window.open`, which jsdom doesn't implement: stub it.

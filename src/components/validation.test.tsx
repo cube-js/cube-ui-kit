@@ -132,9 +132,14 @@ describe('validation props on inputs', () => {
       />,
     );
 
+    let result!: Awaited<ReturnType<typeof formInstance.validate>>;
+
     await act(async () => {
-      await formInstance.validateFields().catch(() => {});
+      result = await formInstance.validate();
     });
+
+    // The form does find the field invalid; the input still shows it valid.
+    expect(result.isValid).toBe(false);
 
     const input = getByRole('textbox');
 

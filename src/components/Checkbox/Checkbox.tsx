@@ -371,8 +371,7 @@ function Checkbox(
     // `tooltip` is the checkbox's own here, not a legacy label badge.
     // `renderWithTooltip` is typed for any node; here it returns an element.
     // The field label names the input through `for`, which `useFieldProps`
-    // leaves unset for a caller's own `id` and inside the legacy `<Field>`, as
-    // `Switch` does.
+    // leaves unset for a caller's own `id`, as `Switch` does.
     return wrapWithField(checkboxField as ReactElement, {
       ...props,
       ...field,
@@ -417,7 +416,6 @@ function Checkbox(
  */
 let _Checkbox = forwardRef(Checkbox);
 
-(_Checkbox as any).cubeInputType = 'Checkbox';
 let __Checkbox = Object.assign(
   _Checkbox as typeof _Checkbox & { Group: typeof CheckboxGroup },
   { Group: CheckboxGroup },

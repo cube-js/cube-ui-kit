@@ -81,12 +81,6 @@ describe('<ColorPicker />', () => {
     expect(getByText('#26fcb2')).not.toHaveAttribute('data-qa', 'Text');
   });
 
-  it('declares itself a picker to the legacy Field wiring', () => {
-    // `Text` would validate on blur and coerce a null value into '', neither of
-    // which suits a trigger that commits on change.
-    expect((ColorPicker as any).cubeInputType).toBe('Picker');
-  });
-
   it('leaves the swatch alone when children are null', () => {
     const { getByRole, getByTestId } = renderWithRoot(
       <ColorPicker aria-label="Brand" defaultValue="#26fcb2" children={null} />,
@@ -308,6 +302,6 @@ describe('<ColorPicker />', () => {
       fireEvent.change(hue, { target: { value: '120' } });
     });
 
-    expect(formInstance.getFieldValue('accent')).toMatch(/^#[0-9a-f]{6}$/);
+    expect(formInstance.getValue('accent')).toMatch(/^#[0-9a-f]{6}$/);
   }, 10000);
 });

@@ -2,7 +2,7 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { StrictMode, useState } from 'react';
 import { I18nProvider } from 'react-aria';
 
-import { Button, Dialog, DialogTrigger, Field } from '../../index';
+import { Button, Dialog, DialogTrigger } from '../../index';
 import {
   getActiveDescendant,
   render,
@@ -3251,7 +3251,7 @@ describe('<TagInput />', () => {
 
       await userEvent.type(getByRole('textbox'), 'one{Enter}two{Enter}');
 
-      expect(formInstance.getFieldValue('tags')).toEqual(['one', 'two']);
+      expect(formInstance.getValue('tags')).toEqual(['one', 'two']);
     });
 
     it('starts from the form value and validates on change', async () => {
@@ -3269,19 +3269,19 @@ describe('<TagInput />', () => {
       await userEvent.click(getByRole('button', { name: 'Remove one' }));
 
       await waitFor(() => expect(getByText('Add a tag')).toBeInTheDocument());
-      expect(formInstance.getFieldValue('tags')).toEqual([]);
+      expect(formInstance.getValue('tags')).toEqual([]);
     });
 
-    it('interops with the legacy <Field />', async () => {
+    it('seeds the form from its own defaultValue', async () => {
       const { getByRole, formInstance } = renderWithForm(
-        <Field name="tags" defaultValue={['one']}>
-          <TagInput label="Tags" />
-        </Field>,
+        <TagInput name="tags" label="Tags" defaultValue={['one']} />,
       );
+
+      expect(formInstance.getValue('tags')).toEqual(['one']);
 
       await userEvent.type(getByRole('textbox'), 'two{Enter}');
 
-      expect(formInstance.getFieldValue('tags')).toEqual(['one', 'two']);
+      expect(formInstance.getValue('tags')).toEqual(['one', 'two']);
     });
 
     it('does not submit the typed text under the field name', () => {

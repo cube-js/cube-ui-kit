@@ -2241,12 +2241,4 @@ Object.assign(_TagInput, {
   displayName: 'TagInput',
 });
 
-// The legacy `<Field>` picks its value mapper from this. The `CheckboxGroup`
-// mapper is the one for an array value: `[]` when empty, validated on change.
-Object.defineProperty(_TagInput, 'cubeInputType', {
-  value: 'CheckboxGroup',
-  enumerable: false,
-  configurable: false,
-});
-
 export { _TagInput as TagInput };

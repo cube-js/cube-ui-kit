@@ -120,7 +120,6 @@ function HueSlider(
 const _HueSlider = forwardRef(HueSlider);
 
 const __HueSlider = Object.assign(_HueSlider as typeof _HueSlider, {
-  cubeInputType: 'Number',
   displayName: 'HueSlider',
 });
 

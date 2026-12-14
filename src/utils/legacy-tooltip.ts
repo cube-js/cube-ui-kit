@@ -11,7 +11,7 @@ let hasWarnedAboutLegacyTooltip = false;
  * without a word, so say it once.
  *
  * Called by `wrapWithField` once it knows a label renders (without one the old
- * prop did nothing either), and by the legacy `Field` and `FieldWrapper`,
+ * prop did nothing either), and by `Field` and `FieldWrapper`,
  * which a caller can reach without going through `wrapWithField`.
  *
  * A migration aid; remove once consumers are off `tooltip`.

@@ -14,8 +14,8 @@ import { Button } from '../Button/Button';
 import { Content } from '../Content/Content';
 import { Dialog } from '../Dialog/Dialog';
 import { DialogTrigger } from '../Dialog/DialogTrigger';
+import { createFormController } from '../Form/engine/controller';
 import { Form } from '../Form/index';
-import { createFormController } from '../Form/modern/controller';
 import { Root } from '../Root/Root';
 
 import { NumberInput } from './NumberInput';
@@ -820,12 +820,12 @@ describe('<NumberInput />', () => {
 
     // A descriptor's own options replace the input's `rules`, so the
     // control's rule has to reach the binding past them.
-    describe.each(['legacy', 'name', 'descriptor'] as const)(
+    describe.each(['name', 'descriptor'] as const)(
       'in a form bound by %s',
       (binding) => {
         const renderInForm = (rules?: FieldValidationRule[]) => {
           const onSubmit = vi.fn();
-          const modern = createFormController<{ amount?: number }>();
+          const controller = createFormController<{ amount?: number }>();
           const input = (
             <>
               <NumberInput
@@ -834,7 +834,7 @@ describe('<NumberInput />', () => {
                 minValue={0}
                 {...(binding === 'descriptor'
                   ? {
-                      field: modern.field('amount', {
+                      field: controller.field('amount', {
                         rules,
                         validate: (value) =>
                           value === 13 ? 'Unlucky' : undefined,
@@ -846,24 +846,10 @@ describe('<NumberInput />', () => {
             </>
           );
 
-          function Legacy() {
-            const [form] = Form.useForm();
-
-            return (
-              <Form form={form} onSubmit={onSubmit}>
-                {input}
-              </Form>
-            );
-          }
-
           renderWithRoot(
-            binding === 'legacy' ? (
-              <Legacy />
-            ) : (
-              <Form form={modern} onSubmit={onSubmit}>
-                {input}
-              </Form>
-            ),
+            <Form form={controller} onSubmit={onSubmit}>
+              {input}
+            </Form>,
           );
 
           return { onSubmit, input: screen.getByRole('textbox') };

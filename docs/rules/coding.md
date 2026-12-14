@@ -6,7 +6,7 @@
 - Follow the [Entropy rule](entropy.md) during implementation: justify added complexity and prefer safe, task-relevant simplification. Record scoped developer exceptions rather than silently waiving the rule.
 - If you need to move or rename a file: use command line tools for that.
 - If you need to move a part of code from one file to another: First, write the code at the new place, then delete the code in the original place.
-- Don't add new backward-compatibility layers unless asked. Preserve existing documented public contracts, including the frozen legacy Form behavior.
+- Don't add new backward-compatibility layers unless asked. Preserve existing documented public contracts.
 
 # Coding rules
 
@@ -62,7 +62,7 @@ Lint enforces it. `repo/no-barrel-import` (`scripts/oxlint-repo-rules.mjs`) reso
 
 An `index.ts` only re-exports. A component's entry may also assemble the compound it exports, such as `Object.assign(Button, { Group, Split })` in `Button/index.ts`, when the parts import the base, so assembling it in the base's own file would be a cycle. Anything else (a component, a hook, a helper, a type) goes in a named file, where runtime code can import it.
 
-**No import cycles.** `import/no-cycle` reports one in `src/` and `.storybook/`. Break it by moving what both sides use into a file of its own: `Form/FormContext.tsx` and `Form/FormElement.tsx` hold what `Form.tsx` and `ModernFormRoot.tsx` both render. A cycle made only of types goes away with `import type`. Two components that render each other, and touch each other only inside render, may keep their cycle with a `-- reason`, as `ColorPicker` and `ColorSwatchGroup` do.
+**No import cycles.** `import/no-cycle` reports one in `src/` and `.storybook/`. Break it by moving what both sides use into a file of its own: `Form/FormContext.tsx` holds the contexts that the form root and the inputs both read. A cycle made only of types goes away with `import type`. Two components that render each other, and touch each other only inside render, may keep their cycle with a `-- reason`, as `ColorPicker` and `ColorSwatchGroup` do.
 
 When you do need to widen something inside `Root`'s tree, `node scripts/chromatic-report.mjs --trace <file>` shows what it costs before you commit to it.
 

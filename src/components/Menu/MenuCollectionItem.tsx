@@ -1,14 +1,13 @@
 import { ReactElement } from 'react';
 import { Item } from 'react-stately';
 
-import { parseTo } from '../../hooks/use-action';
-import { normalizeNavigationUrl } from '../../providers/navigation-url';
 import { NavigateOptions, To } from '../../providers/navigation.types';
 import {
   COLLECTION_ITEM_CLICK,
   CollectionItem,
   CubeCollectionItemBaseProps,
 } from '../CollectionItem/CollectionItem';
+import { normalizeItemLink } from '../Item/item-link';
 
 import type { Key, LinkDOMProps } from '@react-types/shared';
 
@@ -45,18 +44,8 @@ const _MenuCollectionItem: typeof MenuCollectionItem &
     Action: CollectionItem.Action,
     Badge: CollectionItem.Badge,
     getCollectionNode<T>(props: CubeMenuItemProps<T>, context: unknown) {
-      const { newTab } = parseTo(props.to);
-      // A blank destination counts as an empty one, as the URL parser reads it.
-      const to =
-        typeof props.to === 'string'
-          ? normalizeNavigationUrl(props.to)
-          : props.to;
-      const href =
-        typeof props.href === 'string'
-          ? normalizeNavigationUrl(props.href)
-          : props.href;
-      const isCurrentDocument = to == null && href === '';
-      const isLink = to !== '' && (to != null || href != null);
+      const { to, href, isCurrentDocument, isLink, target, rel } =
+        normalizeItemLink(props);
 
       // A private href marks links for Aria; the row resolves the actual `to`.
       return (Item as any).getCollectionNode(
@@ -66,17 +55,15 @@ const _MenuCollectionItem: typeof MenuCollectionItem &
           href:
             to === ''
               ? undefined
-              : to != null
+              : to != null || isCurrentDocument
                 ? '.'
-                : isCurrentDocument
-                  ? '.'
-                  : href,
+                : href,
           [CURRENT_DOCUMENT_LINK]: isCurrentDocument,
           // Selectable items also consume collection onClick; let Menu own it once.
           onClick: isLink ? undefined : props.onClick,
           [COLLECTION_ITEM_CLICK]: isLink ? props.onClick : undefined,
-          target: newTab ? '_blank' : props.target,
-          rel: newTab ? (props.rel ?? 'noopener noreferrer') : props.rel,
+          target,
+          rel,
         },
         context,
       );

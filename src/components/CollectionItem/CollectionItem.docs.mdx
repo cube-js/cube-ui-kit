@@ -8,11 +8,11 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 ## Used By
 
-ListBox, FilterListBox, Select, ComboBox, FilterPicker, Picker, Menu, CommandMenu
+ListBox, FilterListBox, Select, ComboBox, FilterPicker, Picker, SearchComboBox, Menu, CommandMenu
 
 The parent component determines an item's semantics. `Menu.Item` and `CommandMenu.Item` can mix commands (`onAction`) with navigation links (`to` or `href`). See [Menu](/docs/actions-menu--docs) for keyboard behavior and inline actions, and [CommandMenu](/docs/actions-commandmenu--docs) for searchable menus.
 
-ListBox, ComboBox, SearchComboBox, Select, Picker and their filtering variants render selection options. Their `.Item` APIs reject navigation props, and the controls ignore destinations even when given an item from another factory. Use a menu or command menu when activating a suggestion should navigate.
+A control that holds a value can't navigate: picking an option sets its value. So ListBox, ComboBox, Select, Picker and their filtering variants reject navigation props on their `.Item`, and drop destinations even from another factory's items. SearchComboBox holds no value, so `SearchComboBox.Item` takes `to` or `href` too: picking that suggestion navigates, then fires `onSelect` (see [SearchComboBox](/docs/forms-searchcombobox--docs)).
 
 ## Usage Patterns
 

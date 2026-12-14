@@ -1,6 +1,5 @@
 import { Checkbox } from '../components/Checkbox/Checkbox';
 import { Flex } from '../components/Flex/Flex';
-import { Form } from '../components/Form/Form';
 import { ListBox } from '../components/ListBox/ListBox';
 import { Picker } from '../components/Picker/Picker';
 import { Radio } from '../components/RadioGroup/Radio';
@@ -8,7 +7,7 @@ import { RadioGroup } from '../components/RadioGroup/RadioGroup';
 import { Switch } from '../components/Switch/Switch';
 import { TextArea } from '../components/TextArea/TextArea';
 import { TextInput } from '../components/TextInput/TextInput';
-import { renderWithRoot, screen } from '../test';
+import { renderWithForm, renderWithRoot, screen } from '../test';
 
 /** `1x` is `--gap`, 8px off the block. */
 const X = 8;
@@ -76,7 +75,7 @@ describe('field layout geometry', () => {
   ])('counts a side label in the width %s', (_, inForm) => {
     const input = <TextInput label="Name" labelPosition="side" width="40x" />;
 
-    renderWithRoot(inForm ? <Form>{input}</Form> : input);
+    (inForm ? renderWithForm : renderWithRoot)(input);
 
     const box = inputBoxOf('Name');
     const field = fieldOf(box);
@@ -115,7 +114,7 @@ describe('field layout geometry', () => {
         </>
       );
 
-      renderWithRoot(inForm ? <Form>{inputs}</Form> : inputs);
+      (inForm ? renderWithForm : renderWithRoot)(inputs);
 
       for (const name of ['Limit', 'Vergleichen mit']) {
         const box = inputBoxOf(name);

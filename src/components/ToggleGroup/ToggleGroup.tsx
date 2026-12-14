@@ -265,11 +265,4 @@ const _ToggleGroup: ToggleGroupComponent = Object.assign(ToggleGroup, {
   displayName: 'ToggleGroup',
 });
 
-// What the legacy `<Field>` reads to pick its default validation trigger.
-Object.defineProperty(_ToggleGroup, 'cubeInputType', {
-  value: 'ToggleGroup',
-  enumerable: false,
-  configurable: false,
-});
-
 export { _ToggleGroup as ToggleGroup };

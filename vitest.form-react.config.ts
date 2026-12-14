@@ -7,7 +7,7 @@ import config from './vitest.config';
 // CI job that runs them: change it with `include`.
 export default mergeConfig(config, {
   test: {
-    include: ['src/components/Form/modern/**/*.test.tsx'],
+    include: ['src/components/Form/engine/**/*.test.tsx'],
     maxWorkers: 2,
   },
 });

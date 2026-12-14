@@ -1,19 +1,19 @@
-import { cloneElement, ReactElement } from 'react';
+import { cloneElement } from 'react';
 
 import { Checkbox, ColorPicker, Select, TextInput } from '../../index';
 import { FORM_ATTACHABLE_INPUTS } from '../../test/form-attachable-inputs';
 import { act, renderWithRoot, userEvent, waitFor } from '../../test/index';
 
-import { Form, useForm } from './index';
+import { Form } from './index';
 
-import type { CubeFormInstance } from './use-form';
+import type { FormController } from './index';
 
 /**
  * Inputs can be linked to a form via the `form` prop instead of relying on the `<Form />` context. These
  * tests guard that path, since the form context is now injected inside `useFieldProps`.
  */
 describe('explicit form prop', () => {
-  function Standalone({ form }: { form: CubeFormInstance<any> }) {
+  function Standalone({ form }: { form: FormController<any> }) {
     return (
       <>
         <TextInput form={form} name="text" label="Text" />
@@ -27,10 +27,10 @@ describe('explicit form prop', () => {
   }
 
   it('should link an input to a form outside of any <Form />', async () => {
-    let formInstance!: CubeFormInstance<any>;
+    let formInstance!: FormController<any>;
 
     function Wrapper() {
-      [formInstance] = useForm();
+      formInstance = Form.useController();
 
       return <Standalone form={formInstance} />;
     }
@@ -39,18 +39,18 @@ describe('explicit form prop', () => {
 
     await userEvent.type(getByRole('textbox'), 'Hello');
 
-    expect(formInstance.getFieldValue('text')).toBe('Hello');
+    expect(formInstance.getValue('text')).toBe('Hello');
 
     await userEvent.click(getByRole('checkbox'));
 
-    expect(formInstance.getFieldValue('checkbox')).toBe(true);
+    expect(formInstance.getValue('checkbox')).toBe(true);
   });
 
   it('should propagate the form value back into the input', async () => {
-    let formInstance!: CubeFormInstance<any>;
+    let formInstance!: FormController<any>;
 
     function Wrapper() {
-      [formInstance] = useForm();
+      formInstance = Form.useController();
 
       return <Standalone form={formInstance} />;
     }
@@ -58,17 +58,17 @@ describe('explicit form prop', () => {
     const { getByRole } = renderWithRoot(<Wrapper />);
 
     await act(async () => {
-      formInstance.setFieldValue('text', 'From the form');
+      formInstance.setValue('text', 'From the form');
     });
 
     expect(getByRole('textbox')).toHaveValue('From the form');
   });
 
   it('should validate rules of an explicitly linked field', async () => {
-    let formInstance!: CubeFormInstance<any>;
+    let formInstance!: FormController<any>;
 
     function Wrapper() {
-      [formInstance] = useForm();
+      formInstance = Form.useController();
 
       return (
         <TextInput
@@ -83,7 +83,7 @@ describe('explicit form prop', () => {
     const { getByRole, getByText } = renderWithRoot(<Wrapper />);
 
     await act(async () => {
-      await formInstance.validateField('text').catch(() => {});
+      await formInstance.validate(['text']);
     });
 
     expect(getByText('Required!')).toBeInTheDocument();
@@ -91,12 +91,12 @@ describe('explicit form prop', () => {
   });
 
   it('should prefer the explicit form prop over the surrounding form context', async () => {
-    let outerForm!: CubeFormInstance<any>;
-    let explicitForm!: CubeFormInstance<any>;
+    let outerForm!: FormController<any>;
+    let explicitForm!: FormController<any>;
 
     function Wrapper() {
-      [outerForm] = useForm();
-      [explicitForm] = useForm();
+      outerForm = Form.useController();
+      explicitForm = Form.useController();
 
       return (
         <Form form={outerForm}>
@@ -109,23 +109,23 @@ describe('explicit form prop', () => {
 
     await userEvent.type(getByRole('textbox'), 'Hi');
 
-    expect(explicitForm.getFieldValue('text')).toBe('Hi');
-    expect(outerForm.getFieldValue('text')).toBeUndefined();
+    expect(explicitForm.getValue('text')).toBe('Hi');
+    expect(outerForm.getValue('text')).toBeUndefined();
   });
 
   describe.each(FORM_ATTACHABLE_INPUTS)('%s', (name, element) => {
     it('should register in a form passed via the form prop', () => {
-      let formInstance!: CubeFormInstance<any>;
+      let formInstance!: FormController<any>;
 
       function Wrapper() {
-        [formInstance] = useForm();
+        formInstance = Form.useController();
 
         return cloneElement(element, { form: formInstance, name: 'field' });
       }
 
       renderWithRoot(<Wrapper />);
 
-      expect(formInstance.getFieldInstance('field')).toBeDefined();
+      expect(formInstance.getFieldSnapshot('field')?.active).toBe(true);
     });
   });
 });
@@ -139,25 +139,7 @@ describe('form instance in the DOM', () => {
   }
 
   describe.each(FORM_ATTACHABLE_INPUTS)('%s', (name, element) => {
-    it('should not leak a legacy instance', () => {
-      function Wrapper() {
-        const [form] = useForm();
-
-        return (
-          <>
-            {cloneElement(element, { form, name: 'explicit' })}
-            <Form form={form}>{cloneElement(element, { name: 'nested' })}</Form>
-            {cloneElement(element, { form })}
-          </>
-        );
-      }
-
-      const { container } = renderWithRoot(<Wrapper />);
-
-      expect(formAttributes(container)).toEqual([]);
-    });
-
-    it('should not leak a modern controller', () => {
+    it('should not leak a controller', () => {
       function Wrapper() {
         const form = Form.useController();
 
@@ -177,9 +159,9 @@ describe('form instance in the DOM', () => {
   });
 
   // The swatches only mount with the popover, under the picker's form context.
-  it('should not leak a legacy instance from an open ColorPicker', async () => {
+  it('should not leak a controller from an open ColorPicker', async () => {
     function Wrapper() {
-      const [form] = useForm();
+      const form = Form.useController();
 
       return (
         <Form form={form}>
