@@ -1,5 +1,17 @@
 # @cube-dev/ui-kit
 
+## 0.236.1
+
+### Patch Changes
+
+- [#1842](https://github.com/cube-js/cube-ui-kit/pull/1842) [`4ac9731d9`](https://github.com/cube-js/cube-ui-kit/commit/4ac9731d9052a7a1baec8cb1ae3260a51d870bec) Thanks [@tenphi](https://github.com/tenphi)! - An open popover now closes on a press inside a `useContextMenu` target, such as a table with a menu per row, as an open menu already did: a popover `Dialog` and the pickers built on it (`Picker`, `FilterPicker`, the date, period and color pickers), the list of a `Select`, `ComboBox`, `TagInput`, `SearchComboBox` or `CommandTextArea`, and a `DateRangePicker`'s calendar. The press still reaches the target. A popover trigger inside the target still opens its own popover in place of the open one, and a `data-popover-keep` element inside it still keeps the popover open.
+
+- [#1840](https://github.com/cube-js/cube-ui-kit/pull/1840) [`c7f669c4d`](https://github.com/cube-js/cube-ui-kit/commit/c7f669c4d6693b0cb4632602e0766f0d970f8946) Thanks [@tenphi](https://github.com/tenphi)! - Upgrade `react-aria` to 3.54.0, `react-stately` to 3.52.0 and `@react-types/shared` to 3.37.1. On macOS, React Aria now stops Enter's native activation itself, so Enter on a `Select` option still selects it once and closes the list without reopening it or pressing a button that focus moves to, while Control+Enter still opens a context menu. `Select` drops its own handling for this.
+
+  Other changes that come with the upgrade: typing the same letter again in a list (`Select`, `ListBox`, `Menu` and the pickers) moves to the next item that starts with it, as native selects do. An `onKeyDown` or `onKeyUp` on `DateInput`, `TimeInput`, `DatePicker`, `DateRangePicker`, `DateRangeSeparatedPicker` or the period pickers now stops the key from bubbling unless it calls `e.continuePropagation()`, as on text fields. `Escape` and `Tab` still reach a surrounding dialog or popover unless the `onKeyDown` prevents them; a prevented `Tab` now stays at the field instead of moving focus. `Select` no longer accepts `excludeFromTabOrder`, which React Aria removed from its select props: it never took the trigger out of the tab order.
+
+- [#1843](https://github.com/cube-js/cube-ui-kit/pull/1843) [`be0623aae`](https://github.com/cube-js/cube-ui-kit/commit/be0623aaee75854880e4e58a92b678b71f791f0d) Thanks [@tenphi](https://github.com/tenphi)! - An open submenu no longer closes when its parent menu's list, or another element around its trigger, scrolls, as React Aria's submenus don't. A menu can scroll its own list a few pixels as the submenu takes focus, so a click on a submenu trigger soon after its menu opened could open the submenu and close it at once.
+
 ## 0.236.0
 
 ### Minor Changes
