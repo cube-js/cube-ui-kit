@@ -6,7 +6,8 @@ import { BaseSequencer } from 'vitest/node';
 
 import { reactCompilerPlugin } from './scripts/compiler/transform.mjs';
 
-import type { TestSpecification } from 'vitest/node';
+import type { BrowserContext } from 'playwright';
+import type { BrowserCommand, TestSpecification } from 'vitest/node';
 
 const TOUCH_EMULATION = /\buseTouchEmulation\(/;
 
@@ -37,6 +38,23 @@ const tastyPkg = JSON.parse(
 );
 const menuLinkRequests: { url: string; method?: string; referrer?: string }[] =
   [];
+const openedTabCounts = new WeakMap<BrowserContext, number>();
+
+/**
+ * How many tabs the page's links have opened since a spec first asked: a spec
+ * reads it before and after a gesture. Each read closes the tabs opened so far.
+ */
+const openedTabs: BrowserCommand<[]> = async ({ context, page }) => {
+  if (!openedTabCounts.has(context)) {
+    openedTabCounts.set(context, 0);
+    context.on('page', () => {
+      openedTabCounts.set(context, (openedTabCounts.get(context) ?? 0) + 1);
+    });
+  }
+  for (const tab of context.pages()) if (tab !== page) await tab.close();
+
+  return openedTabCounts.get(context);
+};
 
 /**
  * The browser project, run separately from the jsdom suite.
@@ -47,7 +65,9 @@ const menuLinkRequests: { url: string; method?: string; referrer?: string }[] =
  * real layout, real pointer and keyboard input, and real observers.
  *
  * Files opt in by name (`*.browser.test.tsx`), so the two suites cannot pick up
- * each other's specs.
+ * each other's specs. Every spec runs in Chromium; one named
+ * `*.webkit.browser.test.tsx` runs in WebKit too, for behavior that differs
+ * there, such as which events a link reads its modifier keys from.
  */
 export default defineConfig({
   resolve: { dedupe: ['react', 'react-dom'] },
@@ -75,6 +95,16 @@ export default defineConfig({
             method: request.method,
             referrer: request.headers.referer,
           });
+          // A tab opened at `new-tab/` gets a page: Chromium drops a tab
+          // whose load answers 204, so `openedTabs` would never see it.
+          if (
+            request.url.startsWith('/__menu-link-test/new-tab/') &&
+            request.headers['sec-fetch-dest'] === 'document'
+          ) {
+            response.setHeader('content-type', 'text/html');
+            response.end();
+            return;
+          }
           // Native navigation to 204 preserves the test iframe and its client.
           response.writeHead(204).end();
         });
@@ -100,7 +130,11 @@ export default defineConfig({
       // Headless so it behaves identically in CI and locally; pass
       // `--browser.headless=false` to watch a failure happen.
       headless: true,
-      instances: [{ browser: 'chromium' }],
+      instances: [
+        { browser: 'chromium' },
+        { browser: 'webkit', include: ['src/**/*.webkit.browser.test.tsx'] },
+      ],
+      commands: { openedTabs },
     },
   },
 });

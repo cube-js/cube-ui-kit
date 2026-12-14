@@ -1,5 +1,10 @@
 name: Install Chromium
-description: Playwright's Chromium and the system packages it needs, both cached, for the jobs that render in a real browser.
+description: Playwright's Chromium (and WebKit when asked) and the system packages they need, all cached, for the jobs that render in a real browser.
+
+inputs:
+  webkit:
+    description: Also install WebKit, for the browser project's `*.webkit.browser.test.tsx` specs.
+    default: 'false'
 
 runs:
   using: composite
@@ -14,7 +19,7 @@ runs:
     - uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
-        key: ${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}
+        key: ${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}${{ inputs.webkit == 'true' && '-webkit' || '' }}
 
     # `--with-deps` installs about 26 MB of system packages (mostly fonts)
     # through apt on every run: the runner image does not have them, and the
@@ -32,7 +37,7 @@ runs:
     - uses: actions/cache@v6
       with:
         path: ~/.cache/playwright-apt/*.deb
-        key: ${{ runner.os }}-ubuntu-${{ steps.os.outputs.release }}-playwright-apt-${{ steps.playwright.outputs.version }}
+        key: ${{ runner.os }}-ubuntu-${{ steps.os.outputs.release }}-playwright-apt-${{ steps.playwright.outputs.version }}${{ inputs.webkit == 'true' && '-webkit' || '' }}
 
     # `partial/` is apt's download area and has to exist. apt downloads as
     # root, so its sandbox user `_apt` never needs to reach a directory in the
@@ -60,4 +65,4 @@ runs:
           echo "::warning::$mirror does not resolve, so apt uses mirrors.kernel.org"
           sudo sed -i -E 's#https?://([a-z0-9-]+\.)*ubuntu\.com/ubuntu/?#http://mirrors.kernel.org/ubuntu/#g' "${files[@]}"
         fi
-        pnpm exec playwright install --with-deps chromium
+        pnpm exec playwright install --with-deps chromium ${{ inputs.webkit == 'true' && 'webkit' || '' }}
