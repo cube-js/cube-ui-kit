@@ -24,9 +24,14 @@ permissions:
   contents: read
 
 jobs:
+  # Both kinds of cache the PR jobs restore: Chromium alone, and Chromium with
+  # WebKit for the first browser-tests shard.
   warm:
-    name: Warm Chromium cache
+    name: Warm Chromium cache (${{ matrix.webkit && 'with WebKit' || 'Chromium only' }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        webkit: [false, true]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -40,3 +45,5 @@ jobs:
 
       - name: Install Chromium
         uses: ./.github/actions/install-chromium
+        with:
+          webkit: ${{ matrix.webkit }}

@@ -1,6 +1,6 @@
 import {
   isMac,
-  openLink,
+  isWebKit,
   shouldClientNavigate,
   useGlobalListeners,
 } from '@react-aria/utils';
@@ -180,11 +180,21 @@ export function useItemLink(
  * else (a new tab, another site, a download, an `@` route, no adapter) opens
  * natively. A click the anchor itself received keeps the browser's own default
  * for that, so it opens once.
+ *
+ * WebKit reads link modifiers only from an event the user made, so it would
+ * load a script's modified activation (a key forwarded from a search field, or
+ * Enter turned into a click) in this tab, or not at all. There it opens in a
+ * new tab, the one place `window.open` can put it: in front, as WebKit gives a
+ * script no background tab, and for Shift and Alt too. `window.open` honors
+ * `noreferrer` and the `no-referrer` policy, not `ping` or another policy. A
+ * download the browser honors (same origin, or `data:`) keeps the click, which
+ * still downloads.
  */
 export function followItemLink(
   anchor: HTMLAnchorElement,
   event: LinkModifiers & {
     target?: EventTarget | null;
+    isTrusted?: boolean;
     preventDefault?: () => void;
   },
   link: ResolvedItemLink,
@@ -203,14 +213,42 @@ export function followItemLink(
     event.preventDefault?.();
     if (link.cleanTo !== undefined)
       navigation.navigate(link.cleanTo, navigationOptions);
-  } else if (
-    !(event.target instanceof Element) ||
-    !anchor.contains(event.target)
+    return;
+  }
+
+  const ownClick =
+    event.target instanceof Element && anchor.contains(event.target);
+  const downloads =
+    anchor.hasAttribute('download') &&
+    (anchor.origin === window.location.origin || anchor.protocol === 'data:');
+
+  if (
+    isWebKit() &&
+    hasLinkModifier(modifiers) &&
+    !downloads &&
+    !(ownClick && event.isTrusted)
   ) {
-    // A clone, so the opening click reaches neither the row's handlers nor
-    // React Aria's. `openLink` gives WebKit and Firefox the modifiers they
-    // read from a script's click.
-    openLink(anchor.cloneNode(false) as HTMLAnchorElement, modifiers, false);
+    event.preventDefault?.();
+    const noReferrer =
+      anchor.relList.contains('noreferrer') ||
+      anchor.getAttribute('referrerpolicy')?.toLowerCase() === 'no-referrer';
+    window.open(
+      anchor.href,
+      '_blank',
+      noReferrer ? 'noopener,noreferrer' : 'noopener',
+    );
+  } else if (!ownClick) {
+    // A detached clone, so the opening click reaches neither the row's
+    // handlers nor React Aria's. Not React Aria's `openLink`: in Safari it
+    // focuses the link and presses Enter on it, which a clone can't take.
+    anchor.cloneNode(false).dispatchEvent(
+      new window.MouseEvent('click', {
+        ...modifiers,
+        bubbles: true,
+        cancelable: true,
+        detail: 1,
+      }),
+    );
   }
 }
 

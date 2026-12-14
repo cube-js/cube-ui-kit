@@ -35,8 +35,17 @@ const pkg = JSON.parse(readFileSync('./package.json', 'utf-8'));
 const tastyPkg = JSON.parse(
   readFileSync('./node_modules/@tenphi/tasty/package.json', 'utf-8'),
 );
-const menuLinkRequests: { url: string; method?: string; referrer?: string }[] =
-  [];
+/**
+ * The loads of `/__menu-link-test/` links, which `/__menu-link-test/requests`
+ * lists. `dest` is the request's `Sec-Fetch-Dest`: `document` for a new tab,
+ * `iframe` for a load in the test's own frame.
+ */
+const menuLinkRequests: {
+  url: string;
+  method?: string;
+  referrer?: string;
+  dest?: string;
+}[] = [];
 
 /**
  * The browser project, run separately from the jsdom suite.
@@ -47,7 +56,9 @@ const menuLinkRequests: { url: string; method?: string; referrer?: string }[] =
  * real layout, real pointer and keyboard input, and real observers.
  *
  * Files opt in by name (`*.browser.test.tsx`), so the two suites cannot pick up
- * each other's specs.
+ * each other's specs. Every spec runs in Chromium; one named
+ * `*.webkit.browser.test.tsx` runs in WebKit too, for behavior that differs
+ * there, such as which events a link reads its modifier keys from.
  */
 export default defineConfig({
   resolve: { dedupe: ['react', 'react-dom'] },
@@ -74,6 +85,7 @@ export default defineConfig({
             url: request.url,
             method: request.method,
             referrer: request.headers.referer,
+            dest: request.headers['sec-fetch-dest'],
           });
           // Native navigation to 204 preserves the test iframe and its client.
           response.writeHead(204).end();
@@ -100,7 +112,10 @@ export default defineConfig({
       // Headless so it behaves identically in CI and locally; pass
       // `--browser.headless=false` to watch a failure happen.
       headless: true,
-      instances: [{ browser: 'chromium' }],
+      instances: [
+        { browser: 'chromium' },
+        { browser: 'webkit', include: ['src/**/*.webkit.browser.test.tsx'] },
+      ],
     },
   },
 });
