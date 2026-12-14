@@ -173,7 +173,8 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
       aria-label={label}
       aria-labelledby={labelledBy ? `${id} ${labelledBy}` : undefined}
       aria-orientation="vertical"
-      aria-valuenow={column.width ?? undefined}
+      // The width a gesture starts from, so the first arrow step moves it by 8.
+      aria-valuenow={startWidth ?? column.width ?? undefined}
       aria-valuemin={column.resizeMinWidth}
       // A drag has no cap without `maxWidth`, so the maximum keeps above it.
       aria-valuemax={

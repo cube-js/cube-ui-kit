@@ -129,6 +129,25 @@ describe('useTableColumns', () => {
         c: 299,
       });
     });
+
+    it('keeps a whole width where the float sum lands on a half pixel', () => {
+      // The edge before `d` sums to 788.4999999999999 and rounds down, the one
+      // after it to 1118.5 and rounds up: rounded as an edge, `d` became 331.
+      const layout = resolve({
+        columns: [
+          { key: 'a', flex: 2 },
+          { key: 'b', width: 161 },
+          { key: 'c' },
+          { key: 'd', width: 330 },
+          { key: 'e', flex: 3 },
+        ],
+        containerWidth: 1746,
+      });
+      const frozen = freezeColumnWidths(layout, {});
+
+      expect(frozen.d).toBe(330);
+      expect(Object.values(frozen).reduce((sum, w) => sum + w, 0)).toBe(1746);
+    });
   });
 
   describe('the floors', () => {
