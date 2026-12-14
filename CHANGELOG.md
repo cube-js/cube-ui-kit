@@ -1,5 +1,34 @@
 # @cube-dev/ui-kit
 
+## 0.236.0
+
+### Minor Changes
+
+- [#1835](https://github.com/cube-js/cube-ui-kit/pull/1835) [`0f27179dc`](https://github.com/cube-js/cube-ui-kit/commit/0f27179dc8bfe0ffd5e59b7cbd62b05049a71918) Thanks [@tenphi](https://github.com/tenphi)! - **Breaking:** the form types drop the `Modern` prefix, now that there is one form engine, and an input's `form` prop takes only a controller.
+
+  - Removed: `ModernFormProps` and `ModernDialogFormProps`. Use `CubeFormProps` and `CubeDialogFormProps`.
+  - Renamed: `ModernValidationRule` → `FormValidationRule`, `ModernValidationContext` → `FormValidationContext`, `ModernValidationResult` → `FormValidationResult`, `ModernFieldValidationResult` → `FormFieldValidationResult`, `ModernFieldState` → `FormFieldState`, `ModernFormState` → `FormState`, `ModernSubmitContext` → `FormSubmitContext`, `ModernSubmitFailure` → `FormSubmitFailure` and `ModernSubmitResult` → `FormSubmitResult`.
+  - The `form` prop of inputs is typed `FormController` instead of `any`. Passing anything else, such as a native form id or `null`, is now a type error. To detach an input from its form, pass `form={undefined}`. At runtime an input still ignores a value that is not a controller.
+  - The Form guide in Storybook moved from "Forms/ModernForm" to "Forms/Form Guide".
+
+- [#1832](https://github.com/cube-js/cube-ui-kit/pull/1832) [`a10b444ab`](https://github.com/cube-js/cube-ui-kit/commit/a10b444abc60e6c88e67f548e67aa052a778a052) Thanks [@tenphi](https://github.com/tenphi)! - **Breaking:** the original form engine, created with `Form.useForm()`, is removed. Every form now runs on the controller from `Form.useController()`.
+
+  - `<Form>` and `DialogForm` require a `form` controller, and throw without one. Seed values with `Form.useController({ defaultValues })`: `<Form>` no longer takes `defaultValues`.
+  - `Field` is now presentational: a label, a description and messages around content that is not an input, such as a read-only value or a code snippet. It no longer takes `name`, `rules`, `defaultValue` or `form`, and binds nothing. Around a built-in input, put those props on the input itself: `<Select name="kind" label="Kind" />` instead of `<Field name="kind" label="Kind"><Select /></Field>`. A custom control binds with `useFieldProps` and `wrapWithField`.
+  - A form with no inputs, such as a confirmation `DialogForm`, now submits. The controller used to refuse it as invalid without calling `onSubmit`.
+  - `Form.Submit` and `Form.Reset` outside a form render a plain submit or reset button; `Form.SubmitError` renders nothing there.
+  - Removed: `Form.useForm` and `useForm`, `Form.Item` (put `name`, `rules` and the rest on the input; `Field` only wraps non-input content), `useField` (use `useFieldProps`), `FormContext` (use `Form.useControllerContext` for the controller, `useFormProps` for the form's layout props, and `useProviderProps` for its `isDisabled`, `isReadOnly`, `isInvalid` and `isValid`), the `CubeFormInstance`, `Fields`, `UseFieldParams` and `FieldReturnValue` types, and the `cubeInputType` statics on inputs.
+  - Types: `CubeFieldProps` is no longer generic and holds only the presentational props, `Field` takes no function as its child, and `FormScopeMask`'s `value` is a `FormScopeValue` (`isRequired`, `isInvalid`, `isValid`, `isDisabled`).
+  - `CubeFormProps` and `CubeDialogFormProps` are the prop types of `Form` and `DialogForm`.
+
+  The [upgrade guide](https://github.com/cube-js/cube-ui-kit/blob/main/src/components/Form/form-migration.md) maps each removed method to the controller and lists the behavior that changes, such as a cleared `NumberInput` holding `null` instead of `NaN`.
+
+### Patch Changes
+
+- [#1836](https://github.com/cube-js/cube-ui-kit/pull/1836) [`62c7cc19a`](https://github.com/cube-js/cube-ui-kit/commit/62c7cc19a5e960cb0b3429915922324506272dc1) Thanks [@tenphi](https://github.com/tenphi)! - `DialogForm` in a retained dialog (`hideOnClose`) now reopens clean after a submit or dismissal from a focused field: the field's late blur no longer marks it touched and shows a validation error in the next session.
+
+- [#1837](https://github.com/cube-js/cube-ui-kit/pull/1837) [`d326c7bc6`](https://github.com/cube-js/cube-ui-kit/commit/d326c7bc6492fb3dbf00da7072df0fd63f1b237b) Thanks [@tenphi](https://github.com/tenphi)! - In Safari and other WebKit browsers, ⌘+Enter or Ctrl+Enter on a link item in `CommandMenu`, `Menu` or `SearchComboBox` now opens the link in a new tab, as do Shift+Enter and Option+Enter. Before, Safari opened nothing and other WebKit browsers loaded the link in the same tab. In Safari on Mac, choosing a `SearchComboBox` suggestion that opens natively (another site, a new tab or a download, an `@` route, or any link when `Root` has no navigation adapter) with Enter or a click now opens it.
+
 ## 0.235.0
 
 ### Minor Changes
