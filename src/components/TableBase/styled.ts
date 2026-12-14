@@ -154,8 +154,14 @@ const CELL_STYLES: Styles = {
   //
   // The trailing column is exempt: its rule lands flush against the frame in
   // `card` shape and reads as a doubled edge, and in `plain` shape it is a line
-  // hanging off the end of the table with nothing after it.
-  '$column-divider': { '': '$column-rule', '@own(last-column)': '0px' },
+  // hanging off the end of the table with nothing after it. A card table whose
+  // columns end short of its frame (`trailing-space`, from `TableView`) keeps
+  // it: the frame closes the grid's other three sides, and the rule this one.
+  '$column-divider': {
+    '': '$column-rule',
+    '@own(last-column)': '0px',
+    '@own(last-column) & shape=card & trailing-space': '$column-rule',
+  },
   transition: 'fill',
 };
 

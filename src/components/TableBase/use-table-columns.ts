@@ -41,25 +41,39 @@ function isContentWidthColumn<T>(column: CubeTableColumn<T>): boolean {
  * Structural columns are skipped — they are sized by the table, not the user —
  * and so are content columns, which would otherwise stop following their
  * content the moment a neighbour was dragged.
+ *
+ * Whole pixels, rounded as running edges rather than one width at a time, so
+ * the frozen columns keep the total they had. Rounded one by one, each drifted
+ * by up to half a pixel: a table that filled its frame ended a pixel or two
+ * short of it, or scrolled a pixel sideways. A width already whole keeps its
+ * value.
  */
 export function freezeColumnWidths<T>(
   layout: CubeTableColumnLayout<T> | null,
   base: Record<string, number>,
 ): Record<string, number> {
-  return (layout?.columns ?? []).reduce<Record<string, number>>(
-    (widths, column) => {
-      if (
-        !column.isStructural &&
-        !column.isContentWidth &&
-        column.width != null
-      ) {
-        widths[column.key] = Math.round(column.width);
-      }
+  const widths = { ...base };
+  let exactEdge = 0;
+  let roundedEdge = 0;
 
-      return widths;
-    },
-    { ...base },
-  );
+  for (const column of layout?.columns ?? []) {
+    if (column.isStructural || column.isContentWidth || column.width == null) {
+      continue;
+    }
+
+    exactEdge += column.width;
+
+    // A whole width is taken as it is: rounding an edge the float sum left a
+    // hair under a half pixel could turn a 300 the user set into 301.
+    const edge = Number.isInteger(column.width)
+      ? roundedEdge + column.width
+      : Math.round(exactEdge);
+
+    widths[column.key] = edge - roundedEdge;
+    roundedEdge = edge;
+  }
+
+  return widths;
 }
 
 /**

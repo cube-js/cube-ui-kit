@@ -85,7 +85,11 @@ import { useContentWidths } from './use-content-widths';
 import { useHeadHeightToken } from './use-head-height';
 import { useRowMoveAnimation } from './use-row-move-animation';
 import { useScrollability } from './use-scrollability';
-import { getColumnText, getColumnValue } from './use-table-columns';
+import {
+  freezeColumnWidths,
+  getColumnText,
+  getColumnValue,
+} from './use-table-columns';
 import {
   ROW_NUMBER_COLUMN_KEY,
   SELECTION_COLUMN_KEY,
@@ -341,7 +345,10 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   sectionLayout?: TableBodySections;
   /**
    * The scroller's measured content width. Bounds the sticky label of a
-   * section caption or a full-width row to the visible part of the row.
+   * section caption or a full-width row to the visible part of the row, and
+   * tells whether the columns end short of the frame (`trailing-space`), which
+   * the last column's rule and the frame corner follow. Without it, the table
+   * reads as filling its frame.
    */
   viewportWidth?: number | null;
   /**
@@ -716,6 +723,23 @@ function sectionCaptionTokens(
   };
 }
 
+/**
+ * Whether the columns end at least a pixel short of the scroller, so the last
+ * one does not meet the frame: after a resize narrows a column, or when fixed
+ * or capped widths add up to less than the frame. The trailing column's rule
+ * and the frame corner both assume it does meet the frame.
+ */
+function endsShortOfViewport(
+  viewportWidth: number | null | undefined,
+  tableWidth: number | null,
+) {
+  return (
+    viewportWidth != null &&
+    tableWidth != null &&
+    viewportWidth - tableWidth >= 1
+  );
+}
+
 /** Browsers clamp a native `colspan` to this many columns. */
 const MAX_NATIVE_COLSPAN = 1000;
 
@@ -999,6 +1023,15 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   } = props;
 
   const { columns } = layout;
+  const hasTrailingSpace = endsShortOfViewport(
+    viewportWidth,
+    layout.totalWidth,
+  );
+  // Where a resize starts: each column's width as the first move freezes it,
+  // the same `freezeColumnWidths` the adapters run. Started from the exact
+  // width instead, the dragged column alone was rounded on its own, and a drag
+  // that came back to where it started left the table a pixel off its frame.
+  const resizeStartWidths = freezeColumnWidths(layout, {});
   useGlobalStyles(
     NATIVE_CELL_CONTROL_SELECTOR,
     rowLink ? NATIVE_CELL_CONTROL_STYLES : undefined,
@@ -1356,15 +1389,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     };
   }
 
-  /**
-   * Marks the trailing column.
-   *
-   * Two things hang off it. Its resize handle tucks fully inside rather than
-   * straddling a boundary that is not there — left hanging it puts half its
-   * width past the table, and the scroller gains a few pixels of horizontal
-   * scroll onto blank space. And it draws no vertical rule: that rule would
-   * land flush against the frame and read as a doubled edge.
-   */
   /** The pinned edge a row was rendered at, as the documented section name. */
   function sectionOf(pinnedEdge?: 'top' | 'bottom'): CubeTableRowSection {
     if (pinnedEdge === 'top') return 'pinnedTop';
@@ -1373,6 +1397,17 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     return 'body';
   }
 
+  /**
+   * Marks the trailing column.
+   *
+   * Two things hang off it. Its resize handle tucks fully inside rather than
+   * straddling a boundary that is not there — left hanging it puts half its
+   * width past the table, and the scroller gains a few pixels of horizontal
+   * scroll onto blank space. And it draws no vertical rule: that rule would
+   * land flush against the frame and read as a doubled edge. A card table
+   * whose columns end short of the frame (`trailing-space`) draws it, since
+   * there the rule is what closes the grid.
+   */
   function lastColumnFlag(column: CubeResolvedColumn<T>) {
     return column.index === columns.length - 1 ? '' : undefined;
   }
@@ -1407,7 +1442,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
     if (!isVisualLastRow) return undefined;
     if (column.index === 0) return 'start';
-    if (column.index === columns.length - 1) return 'end';
+    // Columns that end short of the frame leave this cell inside it.
+    if (column.index === columns.length - 1 && !hasTrailingSpace) return 'end';
 
     return undefined;
   }
@@ -1861,6 +1897,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             id={tablePartId(tableId, 'resizer', column.key)}
             label={t('itemTable.resizeColumn', 'Resize column')}
             labelledBy={titleId}
+            startWidth={resizeStartWidths[column.key]}
             onResize={onColumnResize!}
             onResizeEnd={onColumnResizeEnd!}
             // Under cell navigation, Tab reaches the handle from its own active
@@ -2322,7 +2359,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         key="full-width"
         data-element="Cell"
         data-full-width=""
-        // It ends at the table's edge, so it draws no column rule.
+        // It ends at the table's edge, so it takes the last column's rule: none,
+        // unless a card table ends short of its frame.
         data-last-column=""
         data-last-row={isLastRow ? '' : undefined}
         data-odd={cellBandFlag(rowIndex)}
@@ -3786,6 +3824,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         // The footer's top border is the closing edge, so the last row must not
         // draw one as well.
         'has-footer': footer != null,
+        'trailing-space': hasTrailingSpace,
         'scroll-x': scrollability.x,
         'scroll-y': scrollability.y,
         stale: isStale,

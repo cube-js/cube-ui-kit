@@ -25,6 +25,13 @@ export interface ColumnResizerProps<T> {
    * header, so the handles in a row are told apart.
    */
   labelledBy?: string;
+  /**
+   * The width a gesture starts from. `TableView` passes the whole-pixel width
+   * the first move freezes the column to (`freezeColumnWidths`), so a drag
+   * that comes back to where it started gives the table back its width.
+   * Without it, the column's resolved width, which can be a fraction.
+   */
+  startWidth?: number;
   /** Live during the drag, so the column follows the pointer. */
   onResize: (columnKey: string, width: number) => void;
   /** Once, when the drag or key press finishes. For persistence and callbacks. */
@@ -52,13 +59,14 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
     id,
     label,
     labelledBy,
+    startWidth,
     onResize,
     onResizeEnd,
     tabIndex = 0,
   } = props;
   // The width so far in the gesture.
   const widthRef = useRef(0);
-  const currentWidth = column.width ?? column.minWidth;
+  const currentWidth = startWidth ?? column.width ?? column.minWidth;
 
   /**
    * Within the column's bounds: `resizeMinWidth`, the same for every gesture
@@ -165,7 +173,8 @@ export function ColumnResizer<T>(props: ColumnResizerProps<T>) {
       aria-label={label}
       aria-labelledby={labelledBy ? `${id} ${labelledBy}` : undefined}
       aria-orientation="vertical"
-      aria-valuenow={column.width ?? undefined}
+      // The width a gesture starts from, so the first arrow step moves it by 8.
+      aria-valuenow={startWidth ?? column.width ?? undefined}
       aria-valuemin={column.resizeMinWidth}
       // A drag has no cap without `maxWidth`, so the maximum keeps above it.
       aria-valuemax={
