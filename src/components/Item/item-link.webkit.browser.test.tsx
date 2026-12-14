@@ -1,4 +1,4 @@
-import { commands, server, userEvent } from 'vitest/browser';
+import { server, userEvent } from 'vitest/browser';
 
 import { render, screen, waitFor } from '../../test';
 import { CommandMenu } from '../CommandMenu/CommandMenu';
@@ -13,22 +13,27 @@ const NEW_TAB_KEY = navigator.platform.startsWith('Mac') ? 'Meta' : 'Control';
 
 describe('Native link rows: the new-tab key from the keyboard', () => {
   async function requests(path: string) {
-    const all: { url: string }[] = await (
+    const all: { url: string; dest?: string }[] = await (
       await fetch('/__menu-link-test/requests')
     ).json();
     return all.filter((request) => request.url === path);
   }
 
-  /** Presses the new-tab key with Enter and waits for exactly one new tab. */
+  /**
+   * Presses the new-tab key with Enter and checks the link loaded once, in a
+   * new tab: a load in this tab is an `iframe` one, the test's own frame.
+   */
   async function openInNewTab(path: string) {
-    const tabs = await commands.openedTabs();
     await userEvent.keyboard(`{${NEW_TAB_KEY}>}{Enter}{/${NEW_TAB_KEY}}`);
-    await expect.poll(async () => (await requests(path)).length).toBe(1);
-    await expect.poll(() => commands.openedTabs()).toBe(tabs + 1);
+    await expect.poll(async () => (await requests(path)).length).not.toBe(0);
+    // Read again, so a second load that came later still shows.
+    expect(await requests(path)).toEqual([
+      expect.objectContaining({ dest: 'document' }),
+    ]);
   }
 
   function destination(component: string) {
-    return `/__menu-link-test/new-tab/${component}-${server.browser}`;
+    return `/__menu-link-test/${component}-${server.browser}`;
   }
 
   it('opens a highlighted CommandMenu link in a new tab and keeps the search focused', async () => {

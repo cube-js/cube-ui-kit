@@ -6,8 +6,7 @@ import { BaseSequencer } from 'vitest/node';
 
 import { reactCompilerPlugin } from './scripts/compiler/transform.mjs';
 
-import type { BrowserContext } from 'playwright';
-import type { BrowserCommand, TestSpecification } from 'vitest/node';
+import type { TestSpecification } from 'vitest/node';
 
 const TOUCH_EMULATION = /\buseTouchEmulation\(/;
 
@@ -36,25 +35,17 @@ const pkg = JSON.parse(readFileSync('./package.json', 'utf-8'));
 const tastyPkg = JSON.parse(
   readFileSync('./node_modules/@tenphi/tasty/package.json', 'utf-8'),
 );
-const menuLinkRequests: { url: string; method?: string; referrer?: string }[] =
-  [];
-const openedTabCounts = new WeakMap<BrowserContext, number>();
-
 /**
- * How many tabs the page's links have opened since a spec first asked: a spec
- * reads it before and after a gesture. Each read closes the tabs opened so far.
+ * The loads of `/__menu-link-test/` links, which `/__menu-link-test/requests`
+ * lists. `dest` is the request's `Sec-Fetch-Dest`: `document` for a new tab,
+ * `iframe` for a load in the test's own frame.
  */
-const openedTabs: BrowserCommand<[]> = async ({ context, page }) => {
-  if (!openedTabCounts.has(context)) {
-    openedTabCounts.set(context, 0);
-    context.on('page', () => {
-      openedTabCounts.set(context, (openedTabCounts.get(context) ?? 0) + 1);
-    });
-  }
-  for (const tab of context.pages()) if (tab !== page) await tab.close();
-
-  return openedTabCounts.get(context);
-};
+const menuLinkRequests: {
+  url: string;
+  method?: string;
+  referrer?: string;
+  dest?: string;
+}[] = [];
 
 /**
  * The browser project, run separately from the jsdom suite.
@@ -94,17 +85,8 @@ export default defineConfig({
             url: request.url,
             method: request.method,
             referrer: request.headers.referer,
+            dest: request.headers['sec-fetch-dest'],
           });
-          // A tab opened at `new-tab/` gets a page: Chromium drops a tab
-          // whose load answers 204, so `openedTabs` would never see it.
-          if (
-            request.url.startsWith('/__menu-link-test/new-tab/') &&
-            request.headers['sec-fetch-dest'] === 'document'
-          ) {
-            response.setHeader('content-type', 'text/html');
-            response.end();
-            return;
-          }
           // Native navigation to 204 preserves the test iframe and its client.
           response.writeHead(204).end();
         });
@@ -134,7 +116,6 @@ export default defineConfig({
         { browser: 'chromium' },
         { browser: 'webkit', include: ['src/**/*.webkit.browser.test.tsx'] },
       ],
-      commands: { openedTabs },
     },
   },
 });

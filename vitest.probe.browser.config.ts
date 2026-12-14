@@ -16,11 +16,19 @@ import browserConfig from './vitest.browser.config.ts';
  * `mergeConfig` CONCATENATES arrays, so the base project's own `include` cannot
  * be overridden by merging: it would survive alongside ours and every browser
  * spec in the repo would run on each probe. It has to be dropped from the base
- * first, on a copy so the imported config object is left intact.
+ * first, on a copy so the imported config object is left intact. The same goes
+ * for the WebKit instance, which brings its own `include`: the probe runs in
+ * Chromium alone.
  */
 const base = { ...browserConfig, test: { ...browserConfig.test } };
 
 delete base.test.include;
+base.test.browser = {
+  ...base.test.browser,
+  instances: base.test.browser?.instances?.filter(
+    ({ browser }) => browser === 'chromium',
+  ),
+};
 
 // The suite's setup files without its console guard: a probe shows what a
 // snippet warns about, and failing the run on it would hide the answer.

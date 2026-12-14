@@ -252,7 +252,7 @@ jobs:
         run: pnpm test:browser --project=chromium --shard=${{ matrix.shard }}/2
 
       - name: Run the browser tests in WebKit
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && matrix.shard == 1 }}
         run: pnpm test:browser --project=webkit
 
   # Every story rendered in real Chromium and checked with axe-core against the

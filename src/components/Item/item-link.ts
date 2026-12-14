@@ -185,7 +185,9 @@ export function useItemLink(
  * load a script's modified activation (a key forwarded from a search field, or
  * Enter turned into a click) in this tab, or not at all. There it opens in a
  * new tab, the one place `window.open` can put it: in front, as WebKit gives a
- * script no background tab, and for Shift and Alt too.
+ * script no background tab, and for Shift and Alt too. `window.open` honors
+ * `noreferrer` and the `no-referrer` policy, not `ping` or another policy. A
+ * download keeps the click, which still downloads.
  */
 export function followItemLink(
   anchor: HTMLAnchorElement,
@@ -219,6 +221,7 @@ export function followItemLink(
   if (
     isWebKit() &&
     hasLinkModifier(modifiers) &&
+    !anchor.hasAttribute('download') &&
     !(ownClick && event.isTrusted)
   ) {
     event.preventDefault?.();

@@ -215,6 +215,18 @@ describe('followItemLink', () => {
     },
   );
 
+  it('keeps a modified download a click on a copy in WebKit, so it still downloads', () => {
+    const { open, reached, anchor, row } = setup(SAFARI, 'MacIntel');
+    anchor.setAttribute('download', '');
+
+    follow(anchor, { ...NO_KEYS, metaKey: true, target: row });
+
+    expect(open).not.toHaveBeenCalled();
+    expect(reached).toHaveLength(1);
+    expect(reached[0].anchor).not.toBe(anchor);
+    expect(reached[0].event).toMatchObject({ type: 'click', metaKey: true });
+  });
+
   // React Aria's `openLink` opens a link in a Safari production build by
   // focusing it and pressing Enter, which a detached copy can't take.
   it('opens a plain native link with a click on a copy in a Safari production build', () => {
