@@ -506,8 +506,11 @@ function PopoverTrigger(allProps) {
       // A `useContextMenu` target, such as a table with a menu per row, is
       // marked as a trigger but opens nothing on an ordinary press. Close
       // after the press, as `data-popover-dismiss` and `MenuTrigger` do, so
-      // the target still gets it.
-      if (popoverTriggerEl.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE)) {
+      // the target still gets it. `data-popover-keep` inside it still keeps.
+      if (
+        popoverTriggerEl.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE) &&
+        !el.closest('[data-popover-keep]')
+      ) {
         setTimeout(() => state.close(), 0);
         return false;
       }

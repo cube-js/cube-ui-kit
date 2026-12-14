@@ -297,10 +297,11 @@ export const ListBoxPopover = function ListBoxPopover(
       // marked as a trigger but opens nothing on an ordinary press, so the
       // press passes and the list closes after it, as `MenuTrigger` does. A
       // trigger with no mark of its own, such as a combo box inside a table,
-      // keeps its presses.
+      // keeps its presses, and so does `data-popover-keep` inside it.
       if (
         menuTriggerEl.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE) &&
-        !triggerRef.current?.contains(el)
+        !triggerRef.current?.contains(el) &&
+        !el.closest('[data-popover-keep]')
       ) {
         return 'pass';
       }

@@ -820,7 +820,11 @@ export function ListBoxPopup({
     // A `useContextMenu` target, such as a table with a menu per row, is
     // marked as a trigger but opens nothing on an ordinary press. Close
     // after the press, as `MenuTrigger` does, so the target still gets it.
-    if (menuTriggerEl.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE)) {
+    // `data-popover-keep` inside it still keeps the list open.
+    if (
+      menuTriggerEl.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE) &&
+      !el.closest('[data-popover-keep]')
+    ) {
       setTimeout(() => state.close(), 0);
       return false;
     }
