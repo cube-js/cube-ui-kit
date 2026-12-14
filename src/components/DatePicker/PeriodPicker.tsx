@@ -18,6 +18,7 @@ import {
   splitFieldLayout,
 } from '../../utils/field-layout';
 import { mergeProps } from '../../utils/merge-props';
+import { withOverlayKeys } from '../../utils/overlay-key-propagation';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { mergeStyleLayers } from '../../utils/styles';
 import { wrapWithField } from '../../utils/wrap-with-field';
@@ -100,6 +101,12 @@ function PeriodPickerImpl<T extends DateValue>(
   let props = useFieldProps(rawProps, {
     defaultValidationTrigger: 'onBlur',
   });
+  props = {
+    ...props,
+    // React Aria holds every key after this handler: let `Escape` and `Tab`
+    // reach an overlay around the field, as from a text field.
+    onKeyDown: withOverlayKeys(props.onKeyDown),
+  };
 
   // `wrapperStyles` styles the same box as `styles` and wins over it.
   const { styles, field } = splitFieldLayout(props, {

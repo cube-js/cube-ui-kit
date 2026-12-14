@@ -16,6 +16,7 @@ import {
   splitFieldLayout,
 } from '../../utils/field-layout';
 import { mergeProps } from '../../utils/merge-props';
+import { withOverlayKeys } from '../../utils/overlay-key-propagation';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { wrapWithField } from '../../utils/wrap-with-field';
 import { useFieldProps } from '../Form/use-field/use-field-props';
@@ -53,7 +54,11 @@ function DateInput<T extends DateValue>(
       onChange,
     }),
   });
-  props = Object.assign({}, DEFAULT_DATE_PROPS, props);
+  props = Object.assign({}, DEFAULT_DATE_PROPS, props, {
+    // React Aria holds every key after this handler: let `Escape` and `Tab`
+    // reach an overlay around the field, as from a text field.
+    onKeyDown: withOverlayKeys(props.onKeyDown),
+  });
 
   let {
     qa,
