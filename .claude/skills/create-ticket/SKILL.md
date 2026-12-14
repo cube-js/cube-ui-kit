@@ -2,7 +2,7 @@
 name: create-ticket
 description: "File a Linear issue for a UI Kit or Tasty problem, gap or task: verify it, search every status for duplicates, run the Entropy task assessment and file only on pass, with the Entropy labels. Use when asked to file a ticket, create an issue or open a Linear ticket about UI Kit, and from implement when a task has no issue."
 metadata:
-  version: "1.4.1"
+  version: "1.5.0"
 ---
 
 # Create a UI Kit ticket
@@ -30,14 +30,20 @@ File one Linear issue for the requested UI Kit or Tasty problem, gap or task.
 
 ## 3. Search for duplicates
 
-Search Linear in **every status**: Triage, Backlog, To Do, In Progress, Done, Canceled and Duplicate alike. Search by component, prop, file, symptom and error text, not one phrase. A closed ticket is the most important hit, not one to skip. For each plausible match, read the description, its documents **and the comments**: the reason a ticket was closed is usually only in a comment.
+Run the search with [`pnpm linear:duplicates`](../../../scripts/linear-duplicates.mjs), one term each for the component, prop, file, symptom and error text, not one phrase:
+
+```bash
+pnpm linear:duplicates ComboBox "selection mode" useComboBoxState "listbox closes on blur"
+```
+
+It searches titles, descriptions and comments in **every status** (Triage, Backlog, To Do, In Progress, Done, Canceled and Duplicate alike, archived included) across every team; `--team CUB` or `--project "UI Kit"` narrows it. It lists one entry per issue, ranked by how many terms found it, with each closed match's last comment, a Duplicate's canonical issue and its status, and a Done match's PRs. It prints no descriptions, and Linear's search also matches by meaning, so most lower hits are loose: judge each match by its title and comment. A closed ticket is the most important hit, not one to skip. For each plausible match, read the description, its documents **and the comments** (`get_issue`, `list_comments`): the reason a ticket was closed is usually only in a comment.
 
 - **Open:** don't file. Add the new evidence to that issue, a short fact as a comment and anything longer as your own document with a change comment ([Tracking a task](../../../docs/rules/linear.md)), and use that issue. If it covers only part, file a new one that links it and says what differs.
 - **Canceled:** if its reason still applies (by design, misuse, a supported alternative), don't file: follow that answer and tell the user. If the reason doesn't cover this case, file a new one that links it and says why. With no reason recorded, ask the user.
 - **Done:** if its fix is in a release Cloud doesn't resolve yet, it needs a Cloud bump, not a ticket, and the issue went Done too early: move it back to In Progress with a comment ([Linear issues](../../../docs/rules/linear.md)). If it shipped and the problem remains, file a new ticket that links it, with the version and a reproduction.
 - **Duplicate:** follow it to the canonical ticket and apply these rules there.
 
-A search that failed or came back truncated is not "no duplicates": stop and say so.
+A search that failed or came back truncated is not "no duplicates": stop and say so. The script exits 3 then and names each term and why: narrow a truncated term or the scope, and run a failed one again. It exits 75 when Linear rate-limits it (wait until its `resumeAfterEpoch`), 1 when `LINEAR_API_KEY` is missing or rejected (in a cloud session the proxy fills it in; otherwise tell the user), and 0 only when every search completed, an empty list included.
 
 ## 4. Run the Entropy task assessment
 
