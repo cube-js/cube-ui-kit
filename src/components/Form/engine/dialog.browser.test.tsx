@@ -155,6 +155,30 @@ describe('DialogForm in Chromium', () => {
     },
   );
 
+  // A natively disabled Submit drops focus to the page here, so Escape never reaches the dialog.
+  it('a clicked Submit keeps focus while it saves, so Escape still cancels the save', async () => {
+    let signal!: AbortSignal;
+    const save = vi.fn((_values, context) => {
+      signal = context.signal;
+      return new Promise<void>(() => {});
+    });
+    const form = createFormController<DialogValues>({
+      defaultValues: { profile: { name: 'Initial' } },
+      onSubmit: save,
+    });
+    renderWithRoot(<DialogFixture form={form} />);
+    const submit = await screen.findByTestId('SubmitButton');
+    await userEvent.click(submit);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(submit).toHaveAttribute('aria-busy', 'true');
+    expect(submit).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(signal.aborted).toBe(true));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
   it('Escape cancels pending work even when hidden dialogs preserve drafts', async () => {
     let resolve!: () => void;
     let signal!: AbortSignal;

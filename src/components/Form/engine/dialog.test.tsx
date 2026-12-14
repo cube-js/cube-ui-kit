@@ -233,6 +233,27 @@ describe('DialogForm session', () => {
     },
   );
 
+  // A natively disabled Submit drops focus out of the dialog, and Escape no longer reaches it.
+  it('keeps focus on Submit while it saves, so Escape still cancels the save', async () => {
+    let signal!: AbortSignal;
+    const save = vi.fn((_values, context) => {
+      signal = context.signal;
+      return new Promise<void>(() => {});
+    });
+    renderWithRoot(<DialogFixture form={controller(save)} />);
+    const submit = screen.getByTestId('SubmitButton');
+    await userEvent.click(submit);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(submit).toHaveAttribute('aria-busy', 'true');
+    expect(submit).not.toBeDisabled();
+    expect(submit).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(signal.aborted).toBe(true);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
   it('controlled closing cancels immediately, before exit animation or reopening', async () => {
     let resolve!: () => void;
     let signal!: AbortSignal;

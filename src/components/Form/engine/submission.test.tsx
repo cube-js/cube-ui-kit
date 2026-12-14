@@ -119,6 +119,25 @@ describe('root submission and validation', () => {
     ).toBeNull();
   });
 
+  it('stays busy while it submits even when the caller passes its own isLoading', async () => {
+    const pending = deferred();
+    const onSubmit = vi.fn(() => pending.promise);
+    const form = createFormController({ defaultValues: {}, onSubmit });
+    const view = render(
+      <Form form={form}>
+        <Form.Submit isLoading={false}>Save</Form.Submit>
+      </Form>,
+    );
+    const save = view.getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    expect(save).toHaveAttribute('aria-busy', 'true');
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(save);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    await act(async () => pending.resolve());
+    await waitFor(() => expect(save).not.toHaveAttribute('aria-busy', 'true'));
+  });
+
   it('guards pending submits, shows failures, and resets through the helper', async () => {
     const pending = deferred();
     const onSubmit = vi.fn(async () => {
@@ -131,8 +150,15 @@ describe('root submission and validation', () => {
     });
     const view = render(<SubmissionFixture form={form} />);
     await userEvent.type(view.getByRole('textbox'), '!');
-    await userEvent.click(view.getByRole('button', { name: 'Save' }));
-    expect(view.getByRole('button', { name: 'Save' })).toBeDisabled();
+    const save = view.getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    // Busy, not natively disabled: it keeps focus, and a second press submits nothing.
+    expect(save).toHaveAttribute('aria-busy', 'true');
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    expect(save).not.toBeDisabled();
+    expect(save).toHaveFocus();
+    await userEvent.click(save);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(await form.submit()).toEqual({
       status: 'ignored',
       reason: 'submitting',
