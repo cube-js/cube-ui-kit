@@ -26,6 +26,7 @@ import { useOverlayPosition } from '../../hooks/use-overlay-position';
 import { usePopoverSync } from '../../hooks/use-popover-sync';
 import { isOwnActionsPress } from '../../utils/actions-run';
 import { generateRandomId } from '../../utils/random';
+import { CONTEXT_MENU_TARGET_ATTRIBUTE } from '../Menu/context-menu-target';
 import { Modal } from '../Modal/Modal';
 import { Popover } from '../Modal/Popover';
 import { Tray } from '../Modal/Tray';
@@ -502,6 +503,14 @@ function PopoverTrigger(allProps) {
       // Clicking our own trigger again should dismiss us.
       if (popoverTriggerEl === ownTrigger || ownTrigger?.contains(el))
         return true;
+      // A `useContextMenu` target, such as a table with a menu per row, is
+      // marked as a trigger but opens nothing on an ordinary press. Close
+      // after the press, as `data-popover-dismiss` and `MenuTrigger` do, so
+      // the target still gets it.
+      if (popoverTriggerEl.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE)) {
+        setTimeout(() => state.close(), 0);
+        return false;
+      }
       // Another popover's trigger: let the click through so it can open.
       return false;
     },
