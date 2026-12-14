@@ -204,7 +204,11 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       shouldFlip,
       containerPadding,
       isOpen: state.isOpen,
-      onClose: state.close,
+      // Never closes on a scroll around the trigger, as React Aria's submenus
+      // do not: a menu can scroll its own list a few pixels as the submenu
+      // takes focus, which closed a submenu right after the click opened it.
+      // `null`, not `undefined`, which falls back to another close handler.
+      onClose: null,
     });
 
   // Measured on every size change while open: the submenu mounts hidden for
