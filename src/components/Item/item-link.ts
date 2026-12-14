@@ -187,7 +187,8 @@ export function useItemLink(
  * new tab, the one place `window.open` can put it: in front, as WebKit gives a
  * script no background tab, and for Shift and Alt too. `window.open` honors
  * `noreferrer` and the `no-referrer` policy, not `ping` or another policy. A
- * download keeps the click, which still downloads.
+ * download the browser honors (same origin, or `data:`) keeps the click, which
+ * still downloads.
  */
 export function followItemLink(
   anchor: HTMLAnchorElement,
@@ -217,11 +218,14 @@ export function followItemLink(
 
   const ownClick =
     event.target instanceof Element && anchor.contains(event.target);
+  const downloads =
+    anchor.hasAttribute('download') &&
+    (anchor.origin === window.location.origin || anchor.protocol === 'data:');
 
   if (
     isWebKit() &&
     hasLinkModifier(modifiers) &&
-    !anchor.hasAttribute('download') &&
+    !downloads &&
     !(ownClick && event.isTrusted)
   ) {
     event.preventDefault?.();

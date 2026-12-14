@@ -227,6 +227,21 @@ describe('followItemLink', () => {
     expect(reached[0].event).toMatchObject({ type: 'click', metaKey: true });
   });
 
+  it('opens a modified cross-origin download in a new tab in WebKit, as the browser ignores `download` there', () => {
+    const { open, reached, anchor, row } = setup(SAFARI, 'MacIntel');
+    anchor.href = 'https://files.example.com/report.csv';
+    anchor.setAttribute('download', '');
+
+    follow(anchor, { ...NO_KEYS, metaKey: true, target: row });
+
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      anchor.href,
+      '_blank',
+      'noopener',
+    );
+    expect(reached).toHaveLength(0);
+  });
+
   // React Aria's `openLink` opens a link in a Safari production build by
   // focusing it and pressing Enter, which a detached copy can't take.
   it('opens a plain native link with a click on a copy in a Safari production build', () => {
