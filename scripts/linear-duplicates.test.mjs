@@ -131,6 +131,8 @@ describe('linear-duplicates', () => {
     expect(call.headers.authorization).toBe(KEY);
     expect(call.query).toContain('includeArchived: true');
     expect(call.query).toContain('includeComments: true');
+    // Linear lists comments newest first: the first one is the last comment.
+    expect(call.query).toContain('comments(first: 1, orderBy: createdAt)');
     expect(call.variables.filter).toBeNull();
     expect(stdout).toContain(
       'CUB-1  started (started)  1/1 terms  Issue CUB-1',
@@ -169,7 +171,7 @@ describe('linear-duplicates', () => {
 
     expect(code).toBe(0);
     expect(linear.calls).toHaveLength(2);
-    const order = data.matches.map((match) => match.identifier);
+    const order = data.matches.map((match) => match.id);
     const at = (id) => order.indexOf(id);
     // CUB-1: both terms. Then a term's first 20 hits: open by recency, then
     // Canceled. Then the hits past position 20, open ones included.
@@ -181,7 +183,7 @@ describe('linear-duplicates', () => {
     expect(data.matches[0]).toMatchObject({
       terms: ['Select', 'selection mode'],
       bestPosition: 2,
-      status: { name: 'Done', type: 'completed' },
+      state: { name: 'Done', type: 'completed' },
       team: 'CUB',
       project: 'UI Kit',
       assignee: 'andrew',
@@ -201,17 +203,21 @@ describe('linear-duplicates', () => {
               attachments: [
                 {
                   url: 'https://github.com/cube-js/cube-ui-kit/pull/12',
-                  title: 'fix(Tooltip): delay',
                   sourceType: 'github',
+                  metadata: {
+                    number: 12,
+                    status: 'merged',
+                    mergedAt: '2026-11-20T10:00:00Z',
+                    targetBranch: 'main',
+                    reviews: [],
+                  },
                 },
                 {
                   url: 'https://github.com/cube-js/cube-ui-kit/commit/abc',
-                  title: 'commit',
                   sourceType: 'github',
                 },
                 {
                   url: 'https://cube.slack.com/archives/C1/p1',
-                  title: 'thread',
                   sourceType: 'slack',
                 },
               ],
@@ -228,7 +234,7 @@ describe('linear-duplicates', () => {
     });
     const { data } = await runJson(['Tooltip'], linear);
     const [done, canceled, open] = ['CUB-1', 'CUB-2', 'CUB-3'].map((id) =>
-      data.matches.find((match) => match.identifier === id),
+      data.matches.find((match) => match.id === id),
     );
 
     expect(done.lastComment.author).toBe('tenphi');
@@ -238,17 +244,20 @@ describe('linear-duplicates', () => {
     expect(done.lastComment.body).toHaveLength(300);
     expect(done.pullRequests).toEqual([
       {
-        title: 'fix(Tooltip): delay',
+        number: 12,
         url: 'https://github.com/cube-js/cube-ui-kit/pull/12',
+        status: 'merged',
+        mergedAt: '2026-11-20T10:00:00Z',
+        targetBranch: 'main',
       },
     ]);
     expect(canceled.lastComment.body).toBe('By design: use `delay`.');
-    expect(canceled).not.toHaveProperty('pullRequests');
-    expect(open).not.toHaveProperty('lastComment');
+    expect(canceled.pullRequests).toEqual([]);
+    expect(open.lastComment).toBeNull();
 
     const text = (await run(['Tooltip'], linear)).stdout;
     expect(text).toContain(
-      'PRs: https://github.com/cube-js/cube-ui-kit/pull/12',
+      'PR #12 merged into main 2026-11-20  https://github.com/cube-js/cube-ui-kit/pull/12',
     );
     expect(text).toContain(
       'last comment, tenphi 2026-11-30: By design: use `delay`.',
@@ -286,17 +295,15 @@ describe('linear-duplicates', () => {
     );
 
     expect(code).toBe(0);
-    const duplicate = data.matches.find(
-      (match) => match.identifier === 'CUB-8',
-    );
+    const duplicate = data.matches.find((match) => match.id === 'CUB-8');
     expect(duplicate.duplicateOf).toEqual({
-      identifier: 'CUB-100',
+      id: 'CUB-100',
       title: 'Issue CUB-100',
       url: 'https://linear.app/cube-d3/issue/CUB-100',
-      status: { name: 'Done', type: 'completed' },
+      state: { name: 'Done', type: 'completed' },
     });
     expect(duplicate.lastComment.body).toBe('Duplicate of CUB-100');
-    const listed = data.matches.find((match) => match.identifier === 'CUB-100');
+    const listed = data.matches.find((match) => match.id === 'CUB-100');
     expect(listed).toMatchObject({
       terms: [],
       duplicates: ['CUB-8'],
@@ -304,12 +311,12 @@ describe('linear-duplicates', () => {
       lastComment: { body: 'Shipped in 0.230.0.' },
     });
     // It ranks with the terms that found its duplicate.
-    expect(data.matches.map((match) => match.identifier)).toEqual([
+    expect(data.matches.map((match) => match.id)).toEqual([
       'CUB-7',
       'CUB-100',
       'CUB-8',
     ]);
-    expect(stdout).toContain('duplicate of CUB-100 (Done): Issue CUB-100');
+    expect(stdout).toContain('duplicate of CUB-100 (Done)');
     expect(stdout).toContain('canonical issue of: CUB-8');
     expect(JSON.stringify(data)).not.toContain('canonicalId');
   });
@@ -331,8 +338,8 @@ describe('linear-duplicates', () => {
     const { code, data } = await runJson(['short', 'broad'], linear);
 
     expect(data.searches).toEqual([
-      { term: 'short', status: 'ok', returned: 130 },
-      { term: 'broad', status: 'truncated', returned: CAP },
+      { term: 'short', status: 'ok', hits: 130 },
+      { term: 'broad', status: 'truncated', hits: CAP },
     ]);
     expect(
       linear.calls.map((call) => [

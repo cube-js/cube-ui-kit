@@ -39,6 +39,7 @@ export const ENDPOINT = 'https://api.linear.app/graphql';
 export const CAP = 250;
 const PAGE = 100;
 const COMMENT_WIDTH = 300;
+const TEXT_COMMENT_WIDTH = 240;
 /** Hits up to this position in a term's results rank above the rest. */
 export const RELEVANT = 20;
 const CANONICAL_DEPTH = 3;
@@ -62,8 +63,8 @@ const ISSUE_FIELDS = `
   team { key }
   project { name }
   assignee { displayName }
-  comments(last: 1) { nodes { createdAt body user { displayName } botActor { name } } }
-  attachments(first: 20) { nodes { url title sourceType } }
+  comments(first: 1, orderBy: createdAt) { nodes { createdAt body user { displayName } botActor { name } } }
+  attachments(first: 20) { nodes { url sourceType metadata } }
   relations(first: 20) { nodes { type relatedIssue { id identifier title url state { name type } } } }
 `;
 
@@ -231,17 +232,17 @@ async function search(request, term, filter) {
       const { pageInfo, nodes: page } = data.searchIssues;
       nodes.push(...page);
       if (!pageInfo.hasNextPage || !page.length) {
-        return [{ term, status: 'ok', returned: nodes.length }, nodes];
+        return [{ term, status: 'ok', hits: nodes.length }, nodes];
       }
       if (nodes.length >= CAP) {
-        return [{ term, status: 'truncated', returned: nodes.length }, nodes];
+        return [{ term, status: 'truncated', hits: nodes.length }, nodes];
       }
       after = pageInfo.endCursor;
     }
   } catch (error) {
     if (error instanceof RateLimited || error instanceof KeyError) throw error;
     return [
-      { term, status: 'failed', returned: nodes.length, error: error.message },
+      { term, status: 'failed', hits: nodes.length, error: error.message },
       nodes,
     ];
   }
@@ -255,17 +256,44 @@ function shorten(text, width = COMMENT_WIDTH) {
   return flat.length <= width ? flat : `${flat.slice(0, width - 1)}…`;
 }
 
-function status(state) {
-  return { name: state.name, type: state.type };
+function state(value) {
+  return { name: value.name, type: value.type };
+}
+
+function lastComment(node) {
+  const comment = node.comments?.nodes?.[0];
+  if (!comment) return null;
+  return {
+    author: comment.user?.displayName ?? comment.botActor?.name ?? null,
+    createdAt: comment.createdAt,
+    body: shorten(comment.body),
+  };
+}
+
+function pullRequest({ url, metadata = {} }) {
+  return {
+    number: metadata.number ?? Number(url.match(/\/pull\/(\d+)/)?.[1]),
+    url,
+    status: metadata.status ?? null,
+    mergedAt: metadata.mergedAt ?? null,
+    targetBranch: metadata.targetBranch ?? null,
+  };
 }
 
 /** The compact entry for one issue: no description, by design. */
 function describe(node) {
-  const match = {
-    identifier: node.identifier,
+  const type = node.state.type;
+  const canonical =
+    type === 'duplicate'
+      ? (node.relations?.nodes ?? []).find(
+          (relation) => relation.type === 'duplicate',
+        )?.relatedIssue
+      : null;
+  return {
+    id: node.identifier,
     title: node.title,
     url: node.url,
-    status: status(node.state),
+    state: state(node.state),
     team: node.team?.key ?? null,
     project: node.project?.name ?? null,
     assignee: node.assignee?.displayName ?? null,
@@ -273,42 +301,28 @@ function describe(node) {
     archived: Boolean(node.archivedAt),
     terms: [],
     bestPosition: null,
-  };
-  const type = node.state.type;
-  if (CLOSED.has(type)) {
-    const comment = node.comments?.nodes?.at(-1);
-    match.lastComment = comment
+    lastComment: CLOSED.has(type) ? lastComment(node) : null,
+    duplicateOf: canonical
       ? {
-          author: comment.user?.displayName ?? comment.botActor?.name ?? null,
-          createdAt: comment.createdAt,
-          body: shorten(comment.body),
-        }
-      : null;
-  }
-  if (type === 'duplicate') {
-    const canonical = (node.relations?.nodes ?? []).find(
-      (relation) => relation.type === 'duplicate',
-    )?.relatedIssue;
-    match.duplicateOf = canonical
-      ? {
-          identifier: canonical.identifier,
+          id: canonical.identifier,
           title: canonical.title,
           url: canonical.url,
-          status: status(canonical.state),
+          state: state(canonical.state),
         }
-      : null;
-    if (canonical) match.canonicalId = canonical.id;
-  }
-  if (type === 'completed') {
-    match.pullRequests = (node.attachments?.nodes ?? [])
-      .filter(
-        (attachment) =>
-          attachment.sourceType === 'github' &&
-          attachment.url.includes('/pull/'),
-      )
-      .map((attachment) => ({ title: attachment.title, url: attachment.url }));
-  }
-  return match;
+      : null,
+    duplicates: [],
+    pullRequests:
+      type === 'completed'
+        ? (node.attachments?.nodes ?? [])
+            .filter(
+              (attachment) =>
+                attachment.sourceType === 'github' &&
+                attachment.url.includes('/pull/'),
+            )
+            .map(pullRequest)
+        : [],
+    canonicalId: canonical?.id,
+  };
 }
 
 /** Lists each Duplicate's canonical issue as a match of its own, following a chain a few steps. */
@@ -316,8 +330,8 @@ async function addCanonicals(request, matches) {
   for (let depth = 0; depth < CANONICAL_DEPTH; depth++) {
     const byId = new Map();
     for (const match of matches.values()) {
-      if (match.canonicalId && !matches.has(match.duplicateOf.identifier)) {
-        byId.set(match.canonicalId, match.duplicateOf.identifier);
+      if (match.canonicalId && !matches.has(match.duplicateOf.id)) {
+        byId.set(match.canonicalId, match.duplicateOf.id);
       }
     }
     if (!byId.size) return;
@@ -335,9 +349,9 @@ function link(matches) {
   const list = [...matches.values()].filter(Boolean);
   for (const match of list) {
     if (!match.duplicateOf) continue;
-    const canonical = matches.get(match.duplicateOf.identifier);
+    const canonical = matches.get(match.duplicateOf.id);
     if (!canonical) continue;
-    canonical.duplicates = [...(canonical.duplicates ?? []), match.identifier];
+    canonical.duplicates.push(match.id);
   }
   for (const match of list) delete match.canonicalId;
   return list;
@@ -345,10 +359,10 @@ function link(matches) {
 
 /** Terms that found the issue, or found a duplicate of it. */
 function reach(match, byIdentifier, seen = new Set()) {
-  if (seen.has(match.identifier)) return new Set();
-  seen.add(match.identifier);
+  if (seen.has(match.id)) return new Set();
+  seen.add(match.id);
   const terms = new Set(match.terms);
-  for (const id of match.duplicates ?? []) {
+  for (const id of match.duplicates) {
     for (const term of reach(byIdentifier.get(id), byIdentifier, seen))
       terms.add(term);
   }
@@ -359,7 +373,7 @@ function reach(match, byIdentifier, seen = new Set()) {
 function relevance(match, byIdentifier) {
   const positions = [
     match,
-    ...(match.duplicates ?? []).map((id) => byIdentifier.get(id)),
+    ...match.duplicates.map((id) => byIdentifier.get(id)),
   ]
     .map((entry) => entry.bestPosition)
     .filter((position) => position !== null);
@@ -367,12 +381,12 @@ function relevance(match, byIdentifier) {
 }
 
 export function rank(list) {
-  const byIdentifier = new Map(list.map((match) => [match.identifier, match]));
+  const byIdentifier = new Map(list.map((match) => [match.id, match]));
   const keyed = list.map((match) => ({
     match,
     terms: reach(match, byIdentifier).size,
     tier: relevance(match, byIdentifier) <= RELEVANT ? 0 : 1,
-    order: ORDER[match.status.type] ?? 0,
+    order: ORDER[match.state.type] ?? 0,
     updated: Date.parse(match.updatedAt) || 0,
   }));
   keyed.sort(
@@ -429,59 +443,58 @@ function scopeLabel({ teams, project }) {
   return parts.join(', ');
 }
 
+function renderPullRequest(pr) {
+  const into = pr.targetBranch ? ` into ${pr.targetBranch}` : '';
+  const when = pr.mergedAt ? ` ${pr.mergedAt.slice(0, 10)}` : '';
+  return `    PR #${pr.number} ${pr.status ?? 'linked'}${into}${when}  ${pr.url}`;
+}
+
 function renderMatch(match, termCount) {
-  const { status: state } = match;
   const lines = [
     '',
-    `${match.identifier}  ${state.name} (${state.type})  ${match.terms.length}/${termCount} terms  ${match.title}`,
+    `${match.id}  ${match.state.name} (${match.state.type})  ${match.terms.length}/${termCount} terms  ${match.title}`,
     `    ${[
-      match.team,
+      match.url,
+      match.team && `team ${match.team}`,
       match.project && `project ${match.project}`,
       match.assignee ? `assignee ${match.assignee}` : 'unassigned',
-      `updated ${match.updatedAt.slice(0, 10)}`,
       match.archived && 'archived',
     ]
       .filter(Boolean)
       .join(' · ')}`,
-    `    ${match.url}`,
   ];
   if (match.terms.length) {
-    lines.push(
-      `    via: ${match.terms.map((term) => `'${term}'`).join(', ')} (best hit #${match.bestPosition})`,
-    );
+    const terms = match.terms.map((term) => `'${term}'`).join(', ');
+    lines.push(`    via: ${terms} (best hit #${match.bestPosition})`);
   }
-  if (match.duplicates)
+  if (match.duplicates.length) {
     lines.push(`    canonical issue of: ${match.duplicates.join(', ')}`);
+  }
   if (match.duplicateOf) {
-    const canonical = match.duplicateOf;
     lines.push(
-      `    duplicate of ${canonical.identifier} (${canonical.status.name}): ${canonical.title}`,
+      `    duplicate of ${match.duplicateOf.id} (${match.duplicateOf.state.name})`,
     );
-  } else if (match.status.type === 'duplicate') {
+  } else if (match.state.type === 'duplicate') {
     lines.push('    duplicate of: no canonical issue recorded');
   }
-  if (match.pullRequests?.length) {
-    lines.push(`    PRs: ${match.pullRequests.map((pr) => pr.url).join(' ')}`);
-  }
+  lines.push(...match.pullRequests.map(renderPullRequest));
   if (match.lastComment) {
     const { author, createdAt, body } = match.lastComment;
     lines.push(
-      `    last comment, ${author ?? 'unknown'} ${createdAt.slice(0, 10)}: ${body}`,
+      `    last comment, ${author ?? 'unknown'} ${createdAt.slice(0, 10)}: ${shorten(body, TEXT_COMMENT_WIDTH)}`,
     );
-  } else if (match.lastComment === null) {
-    lines.push('    no comments');
   }
   return lines;
 }
 
 function renderSearch(entry) {
   if (entry.status === 'failed') {
-    return `  '${entry.term}': FAILED after ${entry.returned} hits: ${entry.error}`;
+    return `  '${entry.term}': FAILED after ${entry.hits} hits: ${entry.error}`;
   }
   if (entry.status === 'truncated') {
-    return `  '${entry.term}': TRUNCATED: more than ${entry.returned} hits; narrow the term or the scope`;
+    return `  '${entry.term}': TRUNCATED: more than ${entry.hits} hits; narrow the term or the scope`;
   }
-  return `  '${entry.term}': ${count(entry.returned, 'hit')}`;
+  return `  '${entry.term}': ${count(entry.hits, 'hit')}`;
 }
 
 export function render(result, limit) {
