@@ -583,6 +583,131 @@ describe('DataTable trailing column rule', () => {
   });
 });
 
+describe('DataTable last row edge', () => {
+  const lastRowCells = () =>
+    Array.from(
+      grid().querySelectorAll<HTMLElement>(
+        'tbody [data-element="Cell"][data-last-row]',
+      ),
+    );
+  // A dropped edge stays as a clear 1bw border, so the row keeps its box.
+  const drawsEdge = (element: HTMLElement) => {
+    const style = getComputedStyle(element);
+
+    return (
+      parseFloat(style.borderBottomWidth) > 0 &&
+      style.borderBottomColor !== 'rgba(0, 0, 0, 0)'
+    );
+  };
+
+  const columns: CubeDataTableColumn<Row>[] = [
+    { key: 'name', title: 'Name' },
+    { key: 'note', title: 'Note' },
+  ];
+
+  it('keeps the last row’s edge while the rows end above a card frame', async () => {
+    renderWithRoot(
+      <DataTable
+        shape="card"
+        data={rows(3)}
+        width="600px"
+        height="320px"
+        paginationMode="off"
+        columns={columns}
+      />,
+    );
+
+    await vi.waitFor(() => expect(drawsEdge(lastRowCells()[0])).toBe(true));
+    for (const cell of lastRowCells()) {
+      expect(drawsEdge(cell)).toBe(true);
+      // The frame's rounded corners are below, not on these cells.
+      expect(cell).not.toHaveAttribute('data-corner');
+    }
+  });
+
+  it('keeps the last row’s edge on a short page above the footer', async () => {
+    renderWithRoot(
+      <DataTable
+        shape="card"
+        data={rows(13)}
+        width="600px"
+        height="520px"
+        pageSize={10}
+        defaultPage={2}
+        columns={columns}
+      />,
+    );
+
+    await vi.waitFor(() => expect(lastRowCells()).toHaveLength(2));
+    await vi.waitFor(() => expect(drawsEdge(lastRowCells()[0])).toBe(true));
+  });
+
+  // A content-sized row that grew by the edge it gains would close the gap
+  // that gave it the edge, and the flag would flip every frame.
+  it('keeps a wrapping last row’s height whether or not it draws the edge', async () => {
+    const wrapping: CubeDataTableColumn<Row>[] = [
+      { key: 'name', title: 'Name' },
+      { key: 'note', title: 'Note', width: 120, autoHeight: true },
+    ];
+    const data = rows(3).map((row, index) =>
+      index === 2 ? { ...row, note: 'word '.repeat(20) } : row,
+    );
+    const lastRowHeight = () =>
+      Math.round(lastRowCells()[0].getBoundingClientRect().height);
+
+    const { unmount } = renderWithRoot(
+      <DataTable
+        isAutoHeight
+        shape="card"
+        data={data}
+        width="600px"
+        paginationMode="off"
+        columns={wrapping}
+      />,
+    );
+
+    await vi.waitFor(() => expect(lastRowHeight()).toBeGreaterThan(60));
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    expect(drawsEdge(lastRowCells()[0])).toBe(false);
+
+    const filled = lastRowHeight();
+
+    unmount();
+    renderWithRoot(
+      <DataTable
+        shape="card"
+        data={data}
+        width="600px"
+        height="600px"
+        paginationMode="off"
+        columns={wrapping}
+      />,
+    );
+
+    await vi.waitFor(() => expect(drawsEdge(lastRowCells()[0])).toBe(true));
+    expect(lastRowHeight()).toBe(filled);
+  });
+
+  it('leaves the closing edge to the frame while the rows reach it', async () => {
+    renderWithRoot(
+      <DataTable
+        isAutoHeight
+        shape="card"
+        data={rows(3)}
+        width="600px"
+        paginationMode="off"
+        columns={columns}
+      />,
+    );
+
+    await vi.waitFor(() => expect(lastRowCells()).toHaveLength(2));
+    // Give the scrollability observer a frame to report.
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    for (const cell of lastRowCells()) expect(drawsEdge(cell)).toBe(false);
+    expect(lastRowCells()[0]).toHaveAttribute('data-corner', 'start');
+  });
+});
+
 describe("DataTable width: 'content' across pages", () => {
   const COLUMNS: CubeDataTableColumn<Row>[] = [
     { key: 'name', title: 'Name', width: 'content', isSortable: true },
