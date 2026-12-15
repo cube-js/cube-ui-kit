@@ -100,6 +100,9 @@ describe('ItemTable virtualization', () => {
     }
   });
 
+  // The role query computes accessibility for every element of a 200-row
+  // table: 1.3 s alone. On a loaded CI shard it ran past the 5 s default once
+  // (cut off at 5.7 s); the release job runs the suite on one runner.
   it('hides spacer rows from assistive tech', () => {
     renderWithRoot(
       <ItemTable data={makeRows(200)} columns={COLUMNS} paginationMode="off" />,
@@ -114,7 +117,7 @@ describe('ItemTable virtualization', () => {
     const announced = within(screen.getByRole('grid')).getAllByRole('row');
 
     expect(announced.length).toBe(bodyRows().length + 1);
-  });
+  }, 15_000);
 
   it('can be forced off', () => {
     renderWithRoot(
