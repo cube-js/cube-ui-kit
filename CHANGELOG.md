@@ -1,5 +1,29 @@
 # @cube-dev/ui-kit
 
+## 0.237.0
+
+### Minor Changes
+
+- [#1848](https://github.com/cube-js/cube-ui-kit/pull/1848) [`dc5904ab6`](https://github.com/cube-js/cube-ui-kit/commit/dc5904ab67f44718680b7df7e3d2b5f8d70ceb5b) Thanks [@tenphi](https://github.com/tenphi)! - `Tabs` with many tabs are easier to navigate. The tab picker's button shows a list icon instead of `⋮`, which read as "more actions", and is named "All tabs" in a tooltip and for screen readers. Its accessible name was "Select tab": update tests that find the button by that name, and replace a `tabs.selectTab` translation override with `tabs.allTabs`. The scroll arrows show their names in tooltips, and their labels are now translated, as is the tab list's default name, "Tabs". A vertical mouse wheel over a horizontal strip that overflows scrolls the tabs sideways; the wheel goes on to the page when the strip can't move further that way.
+
+### Patch Changes
+
+- [#1844](https://github.com/cube-js/cube-ui-kit/pull/1844) [`602248d1c`](https://github.com/cube-js/cube-ui-kit/commit/602248d1c01239f037741b0c92b8e3d937f6b553) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable`: a card table whose columns end short of its frame, after a resize narrows a column or when fixed or `maxWidth`-capped widths add up to less than the frame, now draws the column rule after its last column, so the grid's right edge stays closed. Its last cell no longer takes the frame's rounded bottom-right corner there, in `ItemTable` too.
+
+  `DataTable` and `ItemTable`: resizing a table that fills its frame no longer leaves it a pixel or two short of the frame or scrolling a pixel sideways, and a resize that comes back to where it started gives the table back its width. The flexible columns the first resize fixes in place now keep their total width.
+
+- [#1849](https://github.com/cube-js/cube-ui-kit/pull/1849) [`f8817d096`](https://github.com/cube-js/cube-ui-kit/commit/f8817d096693aa113f74e3f1e187c5d06479629c) Thanks [@tenphi](https://github.com/tenphi)! - `ColorPicker` no longer shows its trigger's tooltip while its color popover is open, where it covered the editor. It shows again once the popover closes.
+
+- [#1847](https://github.com/cube-js/cube-ui-kit/pull/1847) [`e2aa3d8a0`](https://github.com/cube-js/cube-ui-kit/commit/e2aa3d8a0adc817594078eca06676049c2feab25) Thanks [@tenphi](https://github.com/tenphi)! - An open submenu of an inline `Menu` (one with no `MenuTrigger`) now closes on a press on a `Button` or `ItemButton` outside it, after the button's own press runs, and on a press inside a `useContextMenu` target, as a press on plain content already closed it. A submenu under a `MenuTrigger` or a context menu keeps its behavior.
+
+- [#1848](https://github.com/cube-js/cube-ui-kit/pull/1848) [`dc5904ab6`](https://github.com/cube-js/cube-ui-kit/commit/dc5904ab67f44718680b7df7e3d2b5f8d70ceb5b) Thanks [@tenphi](https://github.com/tenphi)! - The `no-redundant-default-prop` lint rule no longer reports a translated default written out in English as redundant: `CommandMenu` `searchPlaceholder` and `emptyLabel`, `CopySnippet` `title`, `FilterPicker` `selectAllLabel` and `TextInputMapper` `actionLabel`. The autofix removed them, which changed the text in every other locale.
+
+- [#1848](https://github.com/cube-js/cube-ui-kit/pull/1848) [`dc5904ab6`](https://github.com/cube-js/cube-ui-kit/commit/dc5904ab67f44718680b7df7e3d2b5f8d70ceb5b) Thanks [@tenphi](https://github.com/tenphi)! - `Select`, `Picker` and `FilterPicker` no longer show their trigger's tooltip while their list is open, where it covered the options. It shows again once the list closes.
+
+- [#1846](https://github.com/cube-js/cube-ui-kit/pull/1846) [`e98c8b784`](https://github.com/cube-js/cube-ui-kit/commit/e98c8b784b7cd9a84c6fd50092faf8fd86edcf31) Thanks [@tenphi](https://github.com/tenphi)! - `Form.Submit`, `DialogForm`'s submit button included, keeps focus while it submits. It still shows its loading state and ignores presses, but no longer goes natively disabled, which dropped focus out of the dialog: Escape reaches a `DialogForm` again mid-submit, and dismissing it cancels the submission, while a screen reader's focus stays in the dialog. A caller's own `isLoading` now adds to the submission's loading state instead of replacing it. A test that expects a submitting `Form.Submit` to be `disabled` should check `aria-busy="true"` or `aria-disabled="true"` instead.
+
+- [#1847](https://github.com/cube-js/cube-ui-kit/pull/1847) [`e2aa3d8a0`](https://github.com/cube-js/cube-ui-kit/commit/e2aa3d8a0adc817594078eca06676049c2feab25) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable` and `ItemTable`: a card table, or one with a footer, whose rows end above the bottom of its frame (a short last page, a short result in a fixed-height table) now draws the separator under its last row, so the grid's bottom edge stays closed, and its last row's outer cells no longer take the frame's rounded corners. A table whose rows reach the frame or scroll keeps leaving that edge to the frame or the footer.
+
 ## 0.236.1
 
 ### Patch Changes
