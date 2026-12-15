@@ -1,4 +1,6 @@
 import { DialogContext } from '../components/Dialog/DialogContext';
+import { I18nProvider } from '../i18n/I18nProvider';
+import { createUIKitI18n } from '../i18n/instance';
 import {
   Alert,
   AlertDialog,
@@ -118,6 +120,19 @@ const insideHorizontalForm = {
 };
 
 /**
+ * A translated default (`label = t('…', 'Tabs')`) equals its English literal
+ * only in English: elsewhere, passing the literal keeps the English text. A
+ * fixture that renders the text only in some state spreads this into a
+ * condition with the props that reach it.
+ */
+const inAnotherLocale = {
+  label: 'in the fr-FR locale',
+  wrap: (ui: React.ReactElement) => (
+    <I18nProvider i18n={createUIKitI18n('fr-FR')}>{ui}</I18nProvider>
+  ),
+};
+
+/**
  * A dialog's `isQueryContainer` defaults to `type !== 'popover'`, the type
  * coming from its trigger. The `AlertDialog` and `DialogForm` fixtures open
  * their own modal trigger, so no condition can put them in a popover.
@@ -230,6 +245,7 @@ export const FIXTURES: Fixture[] = [
       </Tabs>
     ),
     ignoreProps: ['children', 'defaultActiveKey'],
+    conditions: [inAnotherLocale],
     curatedSkips: {
       // The real default is `medium` (TabButton: `tabData.size ?? size ??
       // 'medium'`) and it does not vary by `type`. But Tabs renders
@@ -381,6 +397,7 @@ export const FIXTURES: Fixture[] = [
   {
     name: 'CopySnippet',
     render: (props) => <CopySnippet code="npm install" {...props} />,
+    conditions: [inAnotherLocale],
     ignoreProps: ['code'],
   },
   {
@@ -518,6 +535,12 @@ export const FIXTURES: Fixture[] = [
           defaultSelectedKey: 'blue',
         },
       },
+      // `selectAllLabel` shows in the trigger once every option is picked.
+      {
+        ...inAnotherLocale,
+        label: 'every option picked, in the fr-FR locale',
+        props: { selectionMode: 'multiple', defaultSelectedKeys: 'all' },
+      },
     ],
     ignoreProps: ['label', 'children'],
   },
@@ -561,6 +584,15 @@ export const FIXTURES: Fixture[] = [
         </CommandMenu.Item>
       </CommandMenu>
     ),
+    conditions: [
+      // `emptyLabel` shows only for a search that matches nothing; the
+      // search input's placeholder is there either way.
+      {
+        ...inAnotherLocale,
+        label: 'a search with no match, in the fr-FR locale',
+        props: { searchValue: 'zzz' },
+      },
+    ],
     ignoreProps: ['children'],
   },
   {
@@ -590,6 +622,7 @@ export const FIXTURES: Fixture[] = [
   {
     name: 'TextInputMapper',
     render: (props) => <TextInputMapper name="field" {...props} />,
+    conditions: [inAnotherLocale],
     ignoreProps: ['name'],
   },
   {

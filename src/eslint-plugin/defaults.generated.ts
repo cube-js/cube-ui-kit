@@ -145,9 +145,17 @@ export const DEFAULTS: DefaultsRegistry = {
     CommandMenu: {
       props: {
         autoFocus: { kind: 'default', value: true },
-        emptyLabel: { kind: 'default', value: 'No commands found' },
+        emptyLabel: {
+          kind: 'skip',
+          reason: 'context',
+          note: 'Redundant in a bare tree but load-bearing under "a search with no match, in the fr-FR locale", so removing it would change behaviour there.',
+        },
         isLoading: { kind: 'default', value: false },
-        searchPlaceholder: { kind: 'default', value: 'Search commands...' },
+        searchPlaceholder: {
+          kind: 'skip',
+          reason: 'context',
+          note: 'Redundant in a bare tree but load-bearing under "a search with no match, in the fr-FR locale", so removing it would change behaviour there.',
+        },
         selectionMode: { kind: 'default', value: 'none' },
         shouldFilter: { kind: 'default', value: true },
         size: { kind: 'default', value: 'medium' },
@@ -180,7 +188,11 @@ export const DEFAULTS: DefaultsRegistry = {
         prefix: { kind: 'default', value: '' },
         radius: { kind: 'default', value: '1r' },
         showTooltip: { kind: 'default', value: false },
-        title: { kind: 'default', value: 'Code example' },
+        title: {
+          kind: 'skip',
+          reason: 'context',
+          note: 'Redundant in a bare tree but load-bearing under "in the fr-FR locale", so removing it would change behaviour there.',
+        },
       },
     },
     DataTable: {
@@ -308,7 +320,11 @@ export const DEFAULTS: DefaultsRegistry = {
         isLoadingItems: { kind: 'default', value: false },
         isLoadingMore: { kind: 'default', value: false },
         isReorderable: { kind: 'default', value: false },
-        selectAllLabel: { kind: 'default', value: 'All' },
+        selectAllLabel: {
+          kind: 'skip',
+          reason: 'context',
+          note: 'Redundant in a bare tree but load-bearing under "every option picked, in the fr-FR locale", so removing it would change behaviour there.',
+        },
         selectionMode: {
           kind: 'skip',
           reason: 'conditional',
@@ -774,7 +790,11 @@ export const DEFAULTS: DefaultsRegistry = {
         isEditable: { kind: 'default', value: false },
         isReorderable: { kind: 'default', value: false },
         keepMounted: { kind: 'default', value: false },
-        label: { kind: 'default', value: 'Tabs' },
+        label: {
+          kind: 'skip',
+          reason: 'context',
+          note: 'Redundant in a bare tree but load-bearing under "in the fr-FR locale", so removing it would change behaviour there.',
+        },
         placement: { kind: 'default', value: 'top' },
         prerender: { kind: 'default', value: false },
         scrollArrowsPosition: { kind: 'default', value: 'suffix' },
@@ -866,7 +886,11 @@ export const DEFAULTS: DefaultsRegistry = {
     },
     TextInputMapper: {
       props: {
-        actionLabel: { kind: 'default', value: 'Mapping' },
+        actionLabel: {
+          kind: 'skip',
+          reason: 'context',
+          note: 'Redundant in a bare tree but load-bearing under "in the fr-FR locale", so removing it would change behaviour there.',
+        },
         size: { kind: 'default', value: 'medium' },
       },
     },

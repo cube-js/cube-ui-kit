@@ -162,7 +162,7 @@ There is no consumer-side override, by design. A product hitting a one-off uses 
 - `ItemBadge` read `type` and `theme` the same way and had no conditions at all.
 - `Dialog` resolves `isDismissable = contextProps.isDismissable` with no literal fallback, and `DialogContainer`/`DialogTrigger` default that context value to `true`, so a nested `<Dialog isDismissable={false}>` is an override.
 
-Only the props with a matching condition were classified correctly at first. When you add a fixture, check what the component reads from context and add a condition supplying a _different_ value for each such prop — the prover can only see what a condition lets it see. Grep for `= context` and `?? context` in the component to find them.
+Only the props with a matching condition were classified correctly at first. When you add a fixture, check what the component reads from context and add a condition supplying a _different_ value for each such prop — the prover can only see what a condition lets it see. Grep for `= context` and `?? context` in the component to find them. A translated default reads the locale from context too, so grep for `t('` as well and check which prop each call falls back from (`= t(`, `?? t(`, `prop ? prop : t(`). Give each one the `inAnotherLocale` condition from `fixtures.tsx`, spread into a condition with the props that make the text render when the bare fixture doesn't show it.
 
 **A fixture that renders nothing is worse than a missing one.** Every prop would look like a no-op and be recorded as a verified default, and the rule would then delete real props. `fixtures.test.tsx` compares each fixture against an empty tree to catch that.
 
