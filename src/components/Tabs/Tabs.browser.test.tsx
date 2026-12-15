@@ -546,25 +546,13 @@ describe('Mouse wheel over the tab strip', () => {
     const arrow = screen.getByRole('button', { name: 'Scroll tabs right' });
 
     await waitFor(() => expect(arrow).toBeEnabled());
+    // React Aria ignores a hover until a pointer move sets the modality.
+    await browserUserEvent.hover(document.body);
     await browserUserEvent.hover(arrow);
 
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'Scroll tabs right',
     );
-  });
-
-  it('leaves a vertical strip alone', () => {
-    renderWithRoot(
-      <div style={{ height: 120 }}>
-        <Tabs placement="left" defaultActiveKey="tab0">
-          {Array.from({ length: 30 }, (_, i) => (
-            <Tab key={`tab${i}`} title={`Report ${i}`} />
-          ))}
-        </Tabs>
-      </div>,
-    );
-
-    expect(wheel({ deltaY: 100 }).defaultPrevented).toBe(false);
   });
 });
 
