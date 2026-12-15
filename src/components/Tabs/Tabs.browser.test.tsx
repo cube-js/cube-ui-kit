@@ -531,8 +531,10 @@ describe('Mouse wheel over the tab strip', () => {
     expect(wheel(init).defaultPrevented).toBe(false);
     expect(strip().scrollLeft).toBe(0);
   });
+});
 
-  it('names a scroll arrow that can scroll in a tooltip', async () => {
+describe('Scroll arrows of an overflowing strip', () => {
+  it('names an arrow that can scroll in a tooltip', async () => {
     renderWithRoot(
       <div style={{ width: 300 }}>
         <Tabs hideTabListScroll showScrollArrows defaultActiveKey="tab0">
