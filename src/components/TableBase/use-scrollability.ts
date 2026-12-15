@@ -3,9 +3,14 @@ import { useLayoutEffect, useState } from 'react';
 export interface CubeScrollability {
   x: boolean;
   y: boolean;
+  /**
+   * The content ends short of the scroller's bottom: the rows stop above the
+   * frame or the footer, which then no longer closes the grid.
+   */
+  endsShortY: boolean;
 }
 
-const NONE: CubeScrollability = { x: false, y: false };
+const NONE: CubeScrollability = { x: false, y: false, endsShortY: false };
 
 /**
  * Whether the scroller can actually scroll, per axis.
@@ -36,16 +41,26 @@ export function useScrollability(
     }
 
     const measure = () => {
+      // Read on every pass: a tree toggle swaps the table inside the same
+      // scroller, and a detached one measures 0px high.
+      const content = element.firstElementChild;
       // A 1px tolerance: sub-pixel layout regularly leaves `scrollHeight` a
       // fraction above `clientHeight` on a table that visibly does not scroll,
       // and trapping the wheel over that fraction is the exact bug this avoids.
       const next = {
         x: element.scrollWidth - element.clientWidth > 1,
         y: element.scrollHeight - element.clientHeight > 1,
+        endsShortY:
+          content instanceof HTMLElement &&
+          element.clientHeight - content.offsetHeight > 1,
       };
 
       setState((current) =>
-        current.x === next.x && current.y === next.y ? current : next,
+        current.x === next.x &&
+        current.y === next.y &&
+        current.endsShortY === next.endsShortY
+          ? current
+          : next,
       );
     };
 

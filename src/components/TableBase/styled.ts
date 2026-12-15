@@ -1036,9 +1036,13 @@ export const TableElement = tasty({
       border: {
         '': '1bw #border bottom, $column-divider #border right',
         // The frame or the footer already draws the closing edge; a second one
-        // on top of it reads as a single 2px line.
-        '(shape=card | has-footer) & @own(last-row)':
-          '$column-divider #border right',
+        // on top of it reads as a single 2px line. Not while the rows end above
+        // it (`bottom-space`, from `TableView`): the row's edge closes the grid.
+        // Clear rather than dropped, so a content-sized row keeps its height
+        // whichever way the flag goes, and the flag cannot feed back into the
+        // measurement it comes from.
+        '(shape=card | has-footer) & @own(last-row) & !bottom-space':
+          '1bw #clear bottom, $column-divider #border right',
         // A pinned bottom row opens the pinned group, so the divider goes above
         // it — the last scrolling row has already dropped its own bottom edge,
         // and a total sitting at the frame's edge needs nothing below.
@@ -1091,7 +1095,8 @@ export const TableElement = tasty({
       opacity: '$dim',
       border: {
         '': '1bw #border bottom',
-        '(shape=card | has-footer) & @own(last-row)': 0,
+        '(shape=card | has-footer) & @own(last-row) & !bottom-space':
+          '1bw #clear bottom',
         '@own(pinned=bottom)': '1bw #border top',
       },
     },

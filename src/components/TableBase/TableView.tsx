@@ -724,6 +724,15 @@ function sectionCaptionTokens(
 }
 
 /**
+ * Whether the rows end above the frame or the footer, so neither closes the
+ * grid under the last row: it keeps its separator and leaves the frame's
+ * corners to the frame. A table with a bottom-pinned row is left as it is.
+ */
+function rowsEndAboveFrame(endsShortY: boolean, pinnedBottomCount: number) {
+  return endsShortY && pinnedBottomCount === 0;
+}
+
+/**
  * Whether the columns end at least a pixel short of the scroller, so the last
  * one does not meet the frame: after a resize narrows a column, or when fixed
  * or capped widths add up to less than the frame. The trailing column's rule
@@ -1123,6 +1132,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * ─────────────────────────────────────────────────────────────────────── */
   const pinnedTopCount = pinnedTopRows?.length ?? 0;
   const pinnedBottomCount = pinnedBottomRows?.length ?? 0;
+  const scrollability = useScrollability(scrollerEl);
+  const hasBottomSpace = rowsEndAboveFrame(
+    scrollability.endsShortY,
+    pinnedBottomCount,
+  );
   // The whole result, not this page. `rows.length` is the honest fallback when
   // the adapter does not know a total.
   const bodyRowCount =
@@ -1432,7 +1446,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isLastRow: boolean,
     pinnedEdge?: 'top' | 'bottom',
   ) {
-    if (shape !== 'card' || footer != null) return undefined;
+    if (shape !== 'card' || footer != null || hasBottomSpace) return undefined;
 
     const pinnedBottomCount = pinnedBottomRows?.length ?? 0;
     const isVisualLastRow =
@@ -2759,8 +2773,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isHeaderSticky,
   ]);
 
-  const scrollability = useScrollability(scrollerEl);
-
   /**
    * Roving tabindex over the rows, so a reorderable table can be operated from
    * the keyboard at all.
@@ -3825,6 +3837,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         // draw one as well.
         'has-footer': footer != null,
         'trailing-space': hasTrailingSpace,
+        'bottom-space': hasBottomSpace,
         'scroll-x': scrollability.x,
         'scroll-y': scrollability.y,
         stale: isStale,
