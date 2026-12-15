@@ -163,7 +163,7 @@ TabList.displayName = 'CubeTabList';
 function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
   const { t } = useI18n();
   const {
-    label = 'Tabs',
+    label = t('tabs.label', 'Tabs'),
     defaultActiveKey,
     activeKey,
     size,

@@ -1,5 +1,6 @@
-import { fireEvent, within } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 
+import { createUIKitI18n } from '../../i18n/instance';
 import {
   act,
   hoverWithPointer,
@@ -9,6 +10,7 @@ import {
 } from '../../test';
 import { startScreenReader } from '../../test/screen-reader';
 import { Menu } from '../Menu';
+import { Root } from '../Root/Root';
 
 import { Tab, Tabs } from './Tabs';
 
@@ -914,6 +916,24 @@ describe('<Tabs />', () => {
         'aria-label',
         'Navigation Tabs',
       );
+    });
+
+    it('translates the default tab list name, and keeps a given one', () => {
+      const { getAllByRole } = render(
+        <Root i18n={createUIKitI18n('fr-FR')}>
+          <Tabs defaultActiveKey="tab1">
+            <Tab key="tab1" title="Tab 1" />
+          </Tabs>
+          <Tabs label="Rapports" defaultActiveKey="tab1">
+            <Tab key="tab1" title="Tab 1" />
+          </Tabs>
+        </Root>,
+      );
+
+      const [byDefault, named] = getAllByRole('tablist');
+
+      expect(byDefault).toHaveAttribute('aria-label', 'Onglets');
+      expect(named).toHaveAttribute('aria-label', 'Rapports');
     });
 
     it('should link tabs to panels with aria-controls', () => {
