@@ -16,6 +16,7 @@ import { Button } from '../Button/Button';
 import { Menu } from './Menu';
 import { MenuTrigger } from './MenuTrigger';
 import { SubMenuTrigger } from './SubMenuTrigger';
+import { useContextMenu } from './use-context-menu';
 
 describe('<SubMenuTrigger />', () => {
   const basicSubmenu = (
@@ -1326,6 +1327,88 @@ describe('<SubMenuTrigger />', () => {
         },
         { timeout: 2000 },
       );
+    });
+  });
+
+  describe('Inline menu outside presses', () => {
+    function ContextTarget() {
+      const { targetRef, rendered } = useContextMenu<HTMLDivElement>(() => (
+        <Menu aria-label="Row actions">
+          <Menu.Item key="edit">Edit</Menu.Item>
+        </Menu>
+      ));
+
+      return (
+        <div ref={targetRef}>
+          {rendered}
+          <span data-qa="Cell">Cell</span>
+          <span data-qa="Keep" data-popover-keep="">
+            Keep
+          </span>
+        </div>
+      );
+    }
+
+    async function openInlineSubmenu() {
+      await userEvent.click(screen.getByText('Share'));
+      await waitFor(() => {
+        expect(screen.getByText('Copy link')).toBeInTheDocument();
+      });
+    }
+
+    async function expectSubmenuClosed() {
+      await waitFor(() => {
+        expect(screen.queryByText('Copy link')).not.toBeInTheDocument();
+      });
+    }
+
+    it('closes the submenu on a press on a Button outside, after the press', async () => {
+      const onPress = vi.fn();
+
+      renderWithRoot(
+        <>
+          {basicSubmenu}
+          <Button qa="Outside" onPress={onPress}>
+            Outside
+          </Button>
+        </>,
+      );
+      await openInlineSubmenu();
+
+      await userEvent.click(screen.getByTestId('Outside'));
+
+      await expectSubmenuClosed();
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Share')).toBeInTheDocument();
+    });
+
+    it('closes the submenu on a press inside a context-menu target', async () => {
+      renderWithRoot(
+        <>
+          {basicSubmenu}
+          <ContextTarget />
+        </>,
+      );
+      await openInlineSubmenu();
+
+      await userEvent.click(screen.getByTestId('Cell'));
+
+      await expectSubmenuClosed();
+    });
+
+    it('keeps the submenu open on a press on a data-popover-keep element inside a context-menu target', async () => {
+      renderWithRoot(
+        <>
+          {basicSubmenu}
+          <ContextTarget />
+        </>,
+      );
+      await openInlineSubmenu();
+
+      await userEvent.click(screen.getByTestId('Keep'));
+      await act(() => wait(50));
+
+      expect(screen.getByText('Copy link')).toBeInTheDocument();
     });
   });
 });

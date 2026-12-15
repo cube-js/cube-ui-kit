@@ -25,6 +25,7 @@ import { usePopoverSync } from '../../hooks/use-popover-sync';
 import { generateRandomId } from '../../utils/random';
 import { Popover } from '../Modal/Popover';
 
+import { CONTEXT_MENU_TARGET_ATTRIBUTE } from './context-menu-target';
 import { MenuContext, MenuContextValue, useMenuContext } from './MenuContext';
 import { SubmenuTriggerContext } from './SubmenuTriggerContext';
 
@@ -497,12 +498,21 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
   const shouldCloseOnInteractOutside = useEvent((el: Element) => {
     if (!state.isOpen) return false;
 
+    // Collapse the chain after the press, so the pressed control gets it
+    // first. An inline root menu (no `MenuTrigger`) has no close of its own,
+    // so the top submenu closes itself.
+    const closeAfterPress = () => {
+      setTimeout(() => {
+        if (parentContext.onClose) parentContext.onClose();
+        else state.close();
+      }, 0);
+    };
+
     const menuTriggerEl = el.closest('[data-popover-trigger]');
     if (!menuTriggerEl) {
       if (el.closest('[data-popover-keep]')) return false;
       if (el.closest('[data-popover-dismiss]')) {
-        // Let the button's onPress fire first, then collapse the chain.
-        setTimeout(() => parentContext.onClose?.(), 0);
+        closeAfterPress();
         return false;
       }
       // True outside click: schedule parent close so the entire hierarchy
@@ -510,6 +520,17 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       // topmost-overlay rule.
       setTimeout(() => parentContext.onClose?.(), 0);
       return true;
+    }
+    // An ordinary press inside a `useContextMenu` target opens no popover,
+    // so nothing would close an inline menu's submenu. Under a `MenuTrigger`
+    // or a context menu, the root menu's own predicate decides.
+    if (
+      !parentContext.onClose &&
+      menuTriggerEl.hasAttribute(CONTEXT_MENU_TARGET_ATTRIBUTE) &&
+      !el.closest('[data-popover-keep]')
+    ) {
+      closeAfterPress();
+      return false;
     }
     // Click landed on a popover trigger (parent menu item, sibling submenu
     // trigger, or a different menu's button). Don't close ourselves here —
