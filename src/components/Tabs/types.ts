@@ -148,7 +148,7 @@ export interface CubeTabsProps
    * @default 'medium'
    */
   size?: TabSize;
-  /** Accessible label for the tab list. */
+  /** Accessible label for the tab list. Defaults to "Tabs", translated. */
   label?: string;
   /** Content rendered before the tab list. */
   prefix?: ReactNode;

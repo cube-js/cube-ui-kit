@@ -1,5 +1,6 @@
-import { fireEvent, within } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 
+import { createUIKitI18n } from '../../i18n/instance';
 import {
   act,
   hoverWithPointer,
@@ -9,6 +10,7 @@ import {
 } from '../../test';
 import { startScreenReader } from '../../test/screen-reader';
 import { Menu } from '../Menu';
+import { Root } from '../Root/Root';
 
 import { Tab, Tabs } from './Tabs';
 
@@ -447,7 +449,7 @@ describe('<Tabs />', () => {
         </Tabs>,
       );
 
-      await userEvent.click(getByRole('button', { name: 'Select tab' }));
+      await userEvent.click(getByRole('button', { name: 'All tabs' }));
       const option = await findByRole('option', { name: 'Tab 2' });
       expect(option).toHaveAttribute('aria-disabled', 'true');
 
@@ -916,6 +918,24 @@ describe('<Tabs />', () => {
       );
     });
 
+    it('translates the default tab list name, and keeps a given one', () => {
+      const { getAllByRole } = render(
+        <Root i18n={createUIKitI18n('fr-FR')}>
+          <Tabs defaultActiveKey="tab1">
+            <Tab key="tab1" title="Tab 1" />
+          </Tabs>
+          <Tabs label="Rapports" defaultActiveKey="tab1">
+            <Tab key="tab1" title="Tab 1" />
+          </Tabs>
+        </Root>,
+      );
+
+      const [byDefault, named] = getAllByRole('tablist');
+
+      expect(byDefault).toHaveAttribute('aria-label', 'Onglets');
+      expect(named).toHaveAttribute('aria-label', 'Rapports');
+    });
+
     it('should link tabs to panels with aria-controls', () => {
       const { getByRole } = renderWithRoot(
         <Tabs defaultActiveKey="tab1">
@@ -1314,10 +1334,35 @@ describe('<Tabs />', () => {
         </Tabs>,
       );
 
-      await userEvent.click(getByRole('button', { name: 'Select tab' }));
+      await userEvent.click(getByRole('button', { name: 'All tabs' }));
       await hoverWithPointer(await findByRole('option', { name: 'Tab 1' }));
 
       expect(await findByRole('tooltip')).toHaveTextContent('The first tab');
+    });
+
+    it('names the tab picker button in a tooltip', async () => {
+      const { getByRole, findByRole } = renderWithRoot(
+        <Tabs showTabPicker defaultActiveKey="tab1">
+          <Tab key="tab1" title="Tab 1" />
+          <Tab key="tab2" title="Tab 2" />
+        </Tabs>,
+      );
+
+      await hoverWithPointer(getByRole('button', { name: 'All tabs' }));
+
+      expect(await findByRole('tooltip')).toHaveTextContent('All tabs');
+    });
+
+    // A tooltip would keep a disabled arrow focusable, as `aria-disabled`.
+    it('keeps scroll arrows natively disabled when there is nowhere to scroll', () => {
+      const { getByRole } = renderWithRoot(
+        <Tabs showScrollArrows defaultActiveKey="tab1">
+          <Tab key="tab1" title="Tab 1" />
+        </Tabs>,
+      );
+
+      expect(getByRole('button', { name: 'Scroll tabs left' })).toBeDisabled();
+      expect(getByRole('button', { name: 'Scroll tabs right' })).toBeDisabled();
     });
   });
 

@@ -189,9 +189,14 @@
     "hideBanner": "Dölj banner"
   },
   "tabs": {
+    "allTabs": "Alla flikar",
     "close": "Stäng",
     "editTabTitle": "Redigera fliktitel",
-    "selectTab": "Välj flik"
+    "label": "Flikar",
+    "scrollDown": "Rulla flikar nedåt",
+    "scrollLeft": "Rulla flikar åt vänster",
+    "scrollRight": "Rulla flikar åt höger",
+    "scrollUp": "Rulla flikar uppåt"
   },
   "contextMenu": {
     "openContextMenu": "Öppna snabbmeny",

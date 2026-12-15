@@ -1,6 +1,8 @@
+import { IconList } from '@tabler/icons-react';
+
 import { useI18n } from '../../i18n/use-i18n';
 import { CloseIcon } from '../../icons/CloseIcon';
-import { MoreIcon } from '../../icons/MoreIcon';
+import { wrapIcon } from '../../icons/wrap-icon';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { ItemAction } from '../ItemAction/ItemAction';
 
@@ -8,6 +10,9 @@ import { POPOVER_PLACEMENT_BY_TABS_PLACEMENT } from './popover-placement';
 
 import type { Styles } from '@tenphi/tasty';
 import type { ParsedTab, TabPlacement, TabSize, TabType } from './types';
+
+// A list, not `⋮`: each tab's own menu already uses `⋮` for "more actions".
+const ListIcon = wrapIcon('ListIcon', <IconList />);
 
 const NO_DIVIDER_STYLES: Styles = { border: 0 };
 const DIVIDER_STYLES: Styles = { border: { '': 0, '!:first-child': 'left' } };
@@ -47,7 +52,7 @@ export interface TabPickerProps {
 /**
  * Tab picker component that displays a dropdown menu of all tabs.
  *
- * Used in the Tabs suffix area when tabs overflow to provide quick navigation
+ * Used in the Tabs prefix or suffix area to provide quick navigation
  * to any tab without scrolling.
  */
 export function TabPicker({
@@ -63,6 +68,7 @@ export function TabPicker({
 }: TabPickerProps) {
   const { t } = useI18n();
   const isDeletable = !!onDelete;
+  const allTabsLabel = t('tabs.allTabs', 'All tabs');
 
   // Map TabSize to FilterPicker size (xsmall -> small)
   const pickerSize = size === 'xsmall' ? 'small' : size;
@@ -76,7 +82,7 @@ export function TabPicker({
       isBare
       selectedKey={selectedKey}
       renderSummary={false}
-      icon={<MoreIcon />}
+      icon={<ListIcon />}
       rightIcon={null}
       shape="sharp"
       type="clear"
@@ -93,7 +99,8 @@ export function TabPicker({
             : DIVIDER_STYLES
       }
       triggerStyles={{ border: 0 }}
-      aria-label={t('tabs.selectTab', 'Select tab')}
+      aria-label={allTabsLabel}
+      tooltip={allTabsLabel}
       // A disabled tab is a disabled option: choosing it must not activate it.
       disabledKeys={tabs.filter((tab) => tab.isDisabled).map((tab) => tab.key)}
       isReorderable={isReorderable}
