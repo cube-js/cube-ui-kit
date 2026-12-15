@@ -728,7 +728,10 @@ function Select<T extends object>(
             description={triggerDescription}
             descriptionPlacement={descriptionPlacement}
             hotkeys={hotkeys}
-            tooltip={tooltip}
+            // Over its own open list, the tooltip would cover the options.
+            // `false`, not `undefined`: Item reads `undefined` as its automatic
+            // tooltip for a cut-off value.
+            tooltip={state.isOpen ? false : tooltip}
             labelProps={valueProps}
           >
             {state.selectedItem ? (

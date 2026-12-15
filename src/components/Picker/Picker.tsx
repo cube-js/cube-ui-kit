@@ -745,7 +745,10 @@ export const Picker = forwardRef(function Picker<T extends object>(
       prefix={prefix}
       suffix={suffix}
       hotkeys={hotkeys}
-      tooltip={tooltip ?? triggerTooltip}
+      // Over its own open list, the tooltip would cover the options.
+      // `false`, not `undefined`: Item reads `undefined` as its automatic
+      // tooltip for a cut-off value.
+      tooltip={isPopoverOpen ? false : (tooltip ?? triggerTooltip)}
       description={triggerDescription}
       descriptionPlacement={descriptionPlacement}
       styles={triggerStyles}
