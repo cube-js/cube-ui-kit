@@ -265,6 +265,8 @@ export const ColorPicker = forwardRef(function ColorPicker(
       <Text.Placeholder>{placeholder}</Text.Placeholder>
     );
 
+  const isPopoverOpen = controlledOpen ?? isOpen;
+
   const pickerField = (
     <ColorPickerWrapper ref={ref} styles={styles}>
       <DialogTrigger
@@ -272,7 +274,7 @@ export const ColorPicker = forwardRef(function ColorPicker(
         type="popover"
         placement={placement}
         targetRef={targetRef}
-        isOpen={controlledOpen ?? isOpen}
+        isOpen={isPopoverOpen}
         shouldFlip={shouldFlip}
         onOpenChange={handleOpenChange}
       >
@@ -291,7 +293,10 @@ export const ColorPicker = forwardRef(function ColorPicker(
             <ColorSwatch size="small" color={color} styles={swatchStyles} />
           }
           rightIcon={getValidationIcon({ isInvalid, isValid })}
-          tooltip={tooltip ?? triggerTooltip}
+          // Over its own open dialog, the tooltip would cover the editor.
+          // `false`, not `undefined`: Item reads `undefined` as its automatic
+          // tooltip for a cut-off label.
+          tooltip={isPopoverOpen ? false : (tooltip ?? triggerTooltip)}
           isDisabled={isEditingDisabled || isReadOnly}
           autoFocus={autoFocus}
           aria-label={ariaLabel}
