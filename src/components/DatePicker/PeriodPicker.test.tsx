@@ -92,11 +92,17 @@ describe('<MonthPicker />', () => {
 
     const dialog = await openPanel(baseElement);
 
-    expect(within(dialog).getByRole('button', { name: 'Jan' })).toBeDisabled();
-    expect(within(dialog).getByRole('button', { name: 'Aug' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Jan' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(within(dialog).getByRole('button', { name: 'Aug' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(
       within(dialog).getByRole('button', { name: 'Apr' }),
-    ).not.toBeDisabled();
+    ).not.toHaveAttribute('aria-disabled');
   });
 });
 

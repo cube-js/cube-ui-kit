@@ -154,8 +154,8 @@ Day grid (provided by React Aria):
 
 Month and year lists:
 
-- `Arrow keys` — Move between periods, rolling over into the neighbouring year or decade
-- `PageUp` / `PageDown` — Previous / next year (month list) or decade (year list)
+- `Arrow keys` — Move between periods, rolling over into the neighbouring year or decade and stopping at the first or last allowed period
+- `PageUp` / `PageDown` — Previous / next year (month list) or decade (year list), stopping at the first or last allowed period
 - `Home` / `End` — First / last selectable period on the page
 - `Enter` / `Space` — Choose the period
 - `Escape` — Step back to the previous panel without closing a surrounding popover
@@ -164,7 +164,8 @@ Month and year lists:
 
 - Each panel is a `grid`, labelled `Months` / `Quarters` / `Years`
 - The visible month and year are the calendar's `heading`, and their buttons are the controls that open the lists
-- Cells expose `aria-selected`; out-of-range periods are `disabled`
+- Cells expose `aria-selected`. A period that can't be picked (out of range or unavailable) is `aria-disabled` and stays focusable, as an unavailable day is
+- A year or decade arrow that turns disabled while it holds focus hands focus to the period list
 - A pickable day of the previous or next month is an enabled button with its full date as its name, and `aria-selected` when it is in the selection
 
 ## Best Practices

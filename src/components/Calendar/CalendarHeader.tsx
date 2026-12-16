@@ -1,8 +1,15 @@
 import { tasty } from '@tenphi/tasty';
-import { ReactNode } from 'react';
+import {
+  ReactNode,
+  RefObject,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from 'react';
 
 import { LeftIcon } from '../../icons/LeftIcon';
 import { RightIcon } from '../../icons/RightIcon';
+import { mergeProps } from '../../utils/merge-props';
 import { Button } from '../Button/Button';
 import { Space } from '../Space/Space';
 import { Title } from '../Title/Title';
@@ -52,10 +59,49 @@ export interface CubeCalendarHeaderProps {
   title?: ReactNode;
   prevButtonProps?: Props;
   nextButtonProps?: Props;
+  /**
+   * Takes focus from an arrow that turns disabled while it holds it, as after
+   * paging into the first or last allowed period: the browser would drop it to
+   * the page. React Aria's `useCalendar` already does this for the day grid.
+   */
+  focusTarget?: RefObject<{ focus(): void } | null>;
 }
 
+type Arrow = 'prev' | 'next';
+
 export function CalendarHeader(props: CubeCalendarHeaderProps) {
-  let { segments, title, prevButtonProps, nextButtonProps } = props;
+  let { segments, title, prevButtonProps, nextButtonProps, focusTarget } =
+    props;
+
+  // React Aria's rule for calendar arrows, checked during render as
+  // `useCalendar` does: a disabled arrow no longer reports its blur.
+  let [focusedArrow, setFocusedArrow] = useState<Arrow | null>(null);
+  let [handoffs, setHandoffs] = useState(0);
+
+  if (
+    (focusedArrow === 'prev' && prevButtonProps?.isDisabled) ||
+    (focusedArrow === 'next' && nextButtonProps?.isDisabled)
+  ) {
+    setFocusedArrow(null);
+    setHandoffs((count) => count + 1);
+  }
+
+  // After the whole commit, as the target (a sibling) attaches its refs only
+  // once this header's layout effects have run. Only a new handoff moves
+  // focus, not a change of target.
+  let handOff = useEffectEvent(() => focusTarget?.current?.focus());
+
+  useEffect(() => {
+    if (handoffs) handOff();
+  }, [handoffs]);
+
+  let trackFocus = (arrow: Arrow) =>
+    focusTarget
+      ? {
+          onFocusChange: (isFocused: boolean) =>
+            setFocusedArrow(isFocused ? arrow : null),
+        }
+      : undefined;
 
   return (
     <CalendarHeaderElement>
@@ -77,13 +123,13 @@ export function CalendarHeader(props: CubeCalendarHeaderProps) {
         <Button
           data-popover-keep
           size="xsmall"
-          {...prevButtonProps}
+          {...mergeProps(prevButtonProps, trackFocus('prev'))}
           icon={<LeftIcon />}
         />
         <Button
           data-popover-keep
           size="xsmall"
-          {...nextButtonProps}
+          {...mergeProps(nextButtonProps, trackFocus('next'))}
           icon={<RightIcon />}
         />
       </Space>

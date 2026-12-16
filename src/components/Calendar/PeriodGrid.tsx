@@ -1,5 +1,12 @@
 import { mergeStyles, Styles, tasty } from '@tenphi/tasty';
-import { KeyboardEvent, Ref, useLayoutEffect, useRef } from 'react';
+import {
+  KeyboardEvent,
+  MouseEvent,
+  Ref,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import { mergeProps, useFocusRing } from 'react-aria';
 
 import { CALENDAR_CELL_STYLES } from './styled';
@@ -51,7 +58,13 @@ export interface CubePeriodGridCell {
   isOutside?: boolean;
 }
 
+export interface CubePeriodGridRef {
+  /** Moves focus to the cell that holds the roving tab stop. */
+  focus(): void;
+}
+
 export interface CubePeriodGridProps {
+  ref?: Ref<CubePeriodGridRef>;
   cells: CubePeriodGridCell[];
   columns: number;
   /** Index of the cell that holds the roving tab stop. */
@@ -79,18 +92,24 @@ interface PeriodGridButtonProps {
   onPress: () => void;
 }
 
+// A pointer press leaves focus where it is, as on a natively disabled button.
+const keepFocus = (e: MouseEvent) => e.preventDefault();
+
 function PeriodGridButton(props: PeriodGridButtonProps) {
   let { ref, cell, isTabStop, onFocus, onPress } = props;
   // `focused` means keyboard focus, so a pointer press draws no ring.
   let { isFocusVisible, focusProps } = useFocusRing();
 
+  // A period that can't be picked stays focusable, as an unavailable day does
+  // in React Aria's calendar: a natively disabled button would drop focus to
+  // the page as soon as the period it holds becomes disabled.
   return (
     <PeriodGridButtonElement
       {...mergeProps(focusProps, { onFocus })}
       ref={ref}
       type="button"
       tabIndex={isTabStop ? 0 : -1}
-      disabled={cell.isDisabled}
+      aria-disabled={cell.isDisabled || undefined}
       aria-label={cell.ariaLabel}
       mods={{
         selected: cell.isSelected,
@@ -99,7 +118,8 @@ function PeriodGridButton(props: PeriodGridButtonProps) {
         disabled: cell.isDisabled,
         focused: isFocusVisible,
       }}
-      onClick={onPress}
+      onMouseDown={cell.isDisabled ? keepFocus : undefined}
+      onClick={cell.isDisabled ? undefined : onPress}
     >
       {cell.label}
     </PeriodGridButtonElement>
@@ -115,6 +135,7 @@ function PeriodGridButton(props: PeriodGridButtonProps) {
  */
 export function PeriodGrid(props: CubePeriodGridProps) {
   let {
+    ref,
     cells,
     columns,
     focusedIndex,
@@ -127,6 +148,13 @@ export function PeriodGrid(props: CubePeriodGridProps) {
   } = props;
 
   let cellRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useImperativeHandle(ref, () => ({
+    focus() {
+      cellRefs.current.find((cell) => cell?.tabIndex === 0)?.focus();
+    },
+  }));
+
   // Set by the grid's own keyboard handling and by `autoFocus`, so paging with
   // the header buttons never steals focus into the grid.
   let shouldFocusRef = useRef(!!autoFocus);
@@ -147,14 +175,13 @@ export function PeriodGrid(props: CubePeriodGridProps) {
 
     let next = safeIndex + delta;
 
-    // Disabled cells can't hold DOM focus, so step over them instead of
-    // stranding the caret on an unreachable period.
+    // Step over periods that can't be picked, also when that leaves the page.
     while (next >= 0 && next < cells.length && cells[next].isDisabled) {
       next += delta;
     }
 
     if (next < 0 || next >= cells.length) {
-      onMoveFocus(delta);
+      onMoveFocus(next - safeIndex);
     } else {
       onCellFocus(next);
     }
@@ -239,7 +266,11 @@ export function PeriodGrid(props: CubePeriodGridProps) {
                     }}
                     cell={cell}
                     isTabStop={index === safeIndex}
-                    onFocus={() => onCellFocus(index)}
+                    // Focus coming back to the tab stop moves nothing, so a
+                    // range change that left it out of range keeps its page.
+                    onFocus={() => {
+                      if (index !== safeIndex) onCellFocus(index);
+                    }}
                     onPress={() => onCellPress(index)}
                   />
                 </PeriodGridCellElement>
