@@ -266,7 +266,11 @@ export function PeriodGrid(props: CubePeriodGridProps) {
                     }}
                     cell={cell}
                     isTabStop={index === safeIndex}
-                    onFocus={() => onCellFocus(index)}
+                    // Focus coming back to the tab stop moves nothing, so a
+                    // range change that left it out of range keeps its page.
+                    onFocus={() => {
+                      if (index !== safeIndex) onCellFocus(index);
+                    }}
                     onPress={() => onCellPress(index)}
                   />
                 </PeriodGridCellElement>

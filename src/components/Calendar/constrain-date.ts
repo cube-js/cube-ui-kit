@@ -7,9 +7,9 @@ import { DateValue } from 'react-aria';
 
 /**
  * `date`, moved into `minValue`–`maxValue` in its own calendar system. A
- * period panel's focused date stays in that range, as React Aria's calendar
- * keeps its own, so paging or an arrow key past the first or last allowed
- * period lands on it instead of on a period that can't be picked.
+ * period panel moves its focused date into that range whenever it sets it, so
+ * paging or an arrow key past the first or last allowed period lands on it
+ * instead of on a period that can't be picked.
  */
 export function constrainDate(
   date: CalendarDate,

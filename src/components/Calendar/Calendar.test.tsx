@@ -1022,6 +1022,34 @@ describe('<PeriodCalendar />', () => {
       },
     );
 
+    it('when focus comes back to a period the range left behind', async () => {
+      const props = {
+        picker: 'year' as const,
+        value: new CalendarDate(2025, 1, 1),
+      };
+      const { getByRole, rerender } = renderWithRoot(
+        <PeriodCalendar {...props} />,
+      );
+
+      const next = getByRole('button', { name: 'Next years' });
+
+      act(() => next.focus());
+      rerender(
+        <PeriodCalendar {...props} maxValue={new CalendarDate(2012, 6, 1)} />,
+      );
+
+      expect(next).toBeDisabled();
+      await waitFor(() => expect(period('2025')).toHaveFocus());
+
+      act(() => period('2025').blur());
+      act(() => period('2025').focus());
+
+      expect(period('2025')).toHaveFocus();
+      expect(getByRole('heading', { level: 6 })).toHaveTextContent(
+        '2020 – 2029',
+      );
+    });
+
     it('when the focused period becomes unavailable, which then ignores a press', async () => {
       const onChange = vi.fn();
       const props = {
