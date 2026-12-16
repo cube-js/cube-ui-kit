@@ -368,8 +368,8 @@ describe('ItemTable layout', () => {
       // Past the width transition.
       await new Promise((resolve) => setTimeout(resolve, 300));
 
-      // The `⋮` sat at the cell's start (the AG Grid mirror), and before that
-      // it would have covered the end of the title.
+      // At the cell's end, with the title moved out of their way rather than
+      // under them.
       expect(
         Math.round(cellBox('queries').right - triggerBox('queries').right),
       ).toBe(16);
@@ -377,6 +377,111 @@ describe('ItemTable layout', () => {
         triggerBox('queries').left,
       );
       expect(title('queries').right).toBeLessThan(atRest);
+    });
+
+    it('fit a content-sized end-aligned column when shown', async () => {
+      renderWithRoot(
+        <>
+          <div id="away" style={{ height: 40 }}>
+            away
+          </div>
+          <ItemTable
+            data={ROWS}
+            columns={[
+              ACTION_COLUMNS[0],
+              {
+                ...ACTION_COLUMNS[2],
+                title: 'Total queries',
+                width: 'content',
+                minWidth: 40,
+              },
+            ]}
+            width="900px"
+          />
+        </>,
+      );
+
+      await realInput.hover(document.getElementById('away')!);
+      await nextFrame();
+
+      const label = headerCell('queries').querySelector<HTMLElement>(
+        '[data-element="Label"]',
+      )!;
+
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+
+      await realInput.hover(headerCell('queries'));
+      await vi.waitFor(() =>
+        expect(
+          getComputedStyle(
+            headerCell('queries').querySelector('[data-element="Actions"]')!,
+          ).opacity,
+        ).toBe('1'),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      // Measured with the actions collapsed, the column fit the title alone,
+      // and the actions cut it as they showed.
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    });
+
+    it('open the menu under its trigger when it opens collapsed', async () => {
+      renderWithRoot(
+        <>
+          <div id="away" style={{ height: 40 }}>
+            away
+          </div>
+          {/* Within the viewport: a popover closes when the table scrolls. */}
+          <ItemTable
+            data={ROWS}
+            columns={[ACTION_COLUMNS[0], ACTION_COLUMNS[2]].map((column) => ({
+              ...column,
+              minWidth: 120,
+            }))}
+            width="380px"
+          />
+        </>,
+      );
+
+      // Focused by a press, which shows no focus ring, then left: the actions
+      // are collapsed when Shift+F10 opens the menu. A synthetic key, as the
+      // interaction specs use, reaches the table's handler alone: Chromium's
+      // own Shift+F10 also fires a `contextmenu`, which opens the context menu
+      // at the cell instead of the trigger's popover.
+      await realInput.click(headerCell('queries'));
+      await realInput.hover(document.getElementById('away')!);
+      await vi.waitFor(() =>
+        expect(
+          getComputedStyle(
+            headerCell('queries').querySelector('[data-element="Actions"]')!,
+          ).opacity,
+        ).toBe('0'),
+      );
+      expect(Math.round(actionsBox('queries').width)).toBe(16);
+      await act(() => {
+        headerCell('queries').dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'F10',
+            shiftKey: true,
+            bubbles: true,
+          }),
+        );
+      });
+
+      const menu = await screen.findByRole('menu');
+
+      expect(headerCell('queries')).toHaveAttribute('data-menu-open');
+
+      // Past where a width transition would end: nothing re-places an open
+      // menu as its trigger moves, so it kept the place the trigger had while
+      // the actions were still growing.
+      await new Promise((resolve) => setTimeout(resolve, 400));
+
+      expect(
+        Math.abs(
+          menu.getBoundingClientRect().right - triggerBox('queries').right,
+        ),
+      ).toBeLessThanOrEqual(2);
     });
 
     it('show at rest with autoHideActions off, and hide by default', async () => {

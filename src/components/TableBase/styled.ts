@@ -1230,10 +1230,11 @@ export const TableHeaderContent = tasty({
      * them. Read off the cell itself (`@parent(…, >)`, this element's parent),
      * not from inside `Actions`, whose own parent is this element. Never on a
      * device without hover, which could not reveal them: there they show at
-     * rest, as row actions do.
+     * rest, as row actions do. Nor while `use-content-widths` measures the cell
+     * (`measuring`), so a content-sized column fits them shown.
      */
     '@actions-hidden':
-      'auto-hide & !@parent(:hover | :focus-visible | menu-open, >) & !:focus-within & !@media(hover: none)',
+      'auto-hide & !@parent(:hover | :focus-visible | menu-open | measuring, >) & !:focus-within & !@media(hover: none)',
     display: 'grid',
     placeItems: 'center stretch',
     gridTemplate: {
@@ -1274,13 +1275,18 @@ export const TableHeaderContent = tasty({
         '': 'max calc-size(max-content, size)',
         '@actions-hidden & align=end': 'max 0px',
       },
-      // A collapsed action is invisible but would still spill over the title
-      // and catch a press there. `clip` removes that hit area and keeps the
-      // action focusable, so `:focus-within` still reveals it.
-      overflow: { '': undefined, '@actions-hidden & align=end': 'clip' },
+      // A collapsed action is invisible, yet it overflows into the cell's end
+      // padding and would take a press there. It stays focusable, so
+      // `:focus-within` still reveals it.
+      pointerEvents: { '': undefined, '@actions-hidden & align=end': 'none' },
       opacity: { '': 1, '@actions-hidden': 0 },
-      transition:
-        'width $transition ease-out, opacity $transition ease-out, padding-inline $transition ease-out',
+      transition: {
+        '': 'width $transition ease-out, opacity $transition ease-out, padding-inline $transition ease-out',
+        // A menu opened while they are collapsed would measure a trigger that
+        // is still growing in and open off it: with the menu open, they take
+        // their room at once. Closing it still animates.
+        '@parent(menu-open, >)': 'opacity $transition ease-out',
+      },
       interpolateSize: 'allow-keywords',
     },
   },

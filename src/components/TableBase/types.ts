@@ -175,8 +175,8 @@ export interface CubeTableColumnGroupHeader {
  * Rich header content. The title slots map 1:1 onto the `Item` rendered
  * inside the header `<th>`, so a header gets icon / description / tooltip /
  * suffix for free, and `styles` style that `Item`. `actions`, then `menu`
- * behind a `⋮` trigger, sit beside it, on the side of the cell away from the
- * column's `align`: at its end, or its start in an end-aligned column.
+ * behind a `⋮` trigger, sit beside it at the cell's end, whatever the
+ * column's `align`.
  */
 export interface CubeTableColumnHeader {
   icon?: CubeItemProps['icon'];
