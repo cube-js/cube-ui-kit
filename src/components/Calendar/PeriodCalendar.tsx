@@ -25,6 +25,13 @@ const PERIOD_GRID_STYLES = { width: '28x' } as const;
 
 export type CubePeriodCalendarPicker = 'month' | 'quarter' | 'year';
 
+/** picker → months in one period */
+const PERIOD_MONTHS: Record<CubePeriodCalendarPicker, number> = {
+  month: 1,
+  quarter: 3,
+  year: 12,
+};
+
 /** picker → grid columns */
 const COLUMNS: Record<CubePeriodCalendarPicker, number> = {
   month: 3,
@@ -88,12 +95,35 @@ export function PeriodCalendar(props: CubePeriodCalendarProps) {
 
   let yearStart = (year: number) => new CalendarDate(year, 1, 1);
 
-  let isPeriodDisabled = (start: CalendarDate, end: CalendarDate) => {
-    if (isDisabled) return true;
-    if (minValue && end.compare(minValue) < 0) return true;
-    if (maxValue && start.compare(maxValue) > 0) return true;
+  let isOutOfRange = (start: CalendarDate, end: CalendarDate) =>
+    !!isDisabled ||
+    (!!minValue && end.compare(minValue) < 0) ||
+    (!!maxValue && start.compare(maxValue) > 0);
 
-    return isDateUnavailable?.(start) ?? false;
+  let isPeriodDisabled = (start: CalendarDate, end: CalendarDate) =>
+    isOutOfRange(start, end) || (isDateUnavailable?.(start) ?? false);
+
+  // A span of whole years (a year arrow, a year cell, a decade arrow) is out of
+  // reach only when every period of this picker inside it is. Its first day
+  // alone would also be January's, or Q1's.
+  let isYearSpanDisabled = (firstYear: number, lastYear: number) => {
+    let end = endOfYear(yearStart(lastYear));
+
+    if (isOutOfRange(yearStart(firstYear), end)) return true;
+    if (!isDateUnavailable) return false;
+
+    let step = PERIOD_MONTHS[picker];
+
+    for (
+      let start = yearStart(firstYear);
+      start.compare(end) <= 0;
+      start = start.add({ months: step })
+    ) {
+      if (!isPeriodDisabled(start, endOfMonth(start.add({ months: step - 1 }))))
+        return false;
+    }
+
+    return true;
   };
 
   /** Header for the month and quarter panels — the year drills up to a list. */
@@ -113,18 +143,12 @@ export function PeriodCalendar(props: CubePeriodCalendarProps) {
         ]}
         prevButtonProps={{
           'aria-label': t('calendar.previousYear', 'Previous year'),
-          isDisabled: isPeriodDisabled(
-            yearStart(prevYear),
-            endOfYear(yearStart(prevYear)),
-          ),
+          isDisabled: isYearSpanDisabled(prevYear, prevYear),
           onPress: () => setAnchor(anchor.subtract({ years: 1 })),
         }}
         nextButtonProps={{
           'aria-label': t('calendar.nextYear', 'Next year'),
-          isDisabled: isPeriodDisabled(
-            yearStart(nextYear),
-            endOfYear(yearStart(nextYear)),
-          ),
+          isDisabled: isYearSpanDisabled(nextYear, nextYear),
           onPress: () => setAnchor(anchor.add({ years: 1 })),
         }}
       />
@@ -156,7 +180,6 @@ export function PeriodCalendar(props: CubePeriodCalendarProps) {
 
     cells = Array.from({ length: YEAR_CELLS }, (_, index) => {
       let year = firstYear + index;
-      let date = yearStart(year);
 
       return {
         key: `year-${year}`,
@@ -164,7 +187,7 @@ export function PeriodCalendar(props: CubePeriodCalendarProps) {
         isSelected: selected?.year === year,
         isCurrent: todayDate.year === year,
         isOutside: year < decadeStart || year > decadeStart + 9,
-        isDisabled: isPeriodDisabled(date, endOfYear(date)),
+        isDisabled: isYearSpanDisabled(year, year),
       };
     });
 
@@ -176,18 +199,12 @@ export function PeriodCalendar(props: CubePeriodCalendarProps) {
         title={`${decadeStart} – ${decadeStart + 9}`}
         prevButtonProps={{
           'aria-label': t('calendar.previousYears', 'Previous years'),
-          isDisabled: isPeriodDisabled(
-            yearStart(decadeStart - 10),
-            endOfYear(yearStart(decadeStart - 1)),
-          ),
+          isDisabled: isYearSpanDisabled(decadeStart - 10, decadeStart - 1),
           onPress: () => setAnchor(anchor.subtract({ years: 10 })),
         }}
         nextButtonProps={{
           'aria-label': t('calendar.nextYears', 'Next years'),
-          isDisabled: isPeriodDisabled(
-            yearStart(decadeStart + 10),
-            endOfYear(yearStart(decadeStart + 19)),
-          ),
+          isDisabled: isYearSpanDisabled(decadeStart + 10, decadeStart + 19),
           onPress: () => setAnchor(anchor.add({ years: 10 })),
         }}
       />

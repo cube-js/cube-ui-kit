@@ -747,4 +747,73 @@ describe('<PeriodCalendar />', () => {
     expect(value.month).toBe(3);
     expect(value.day).toBe(1);
   });
+
+  it('reaches a year whose first month is unavailable but later months are not', async () => {
+    const { getByRole } = renderWithRoot(
+      <PeriodCalendar
+        picker="month"
+        value={new CalendarDate(2017, 5, 1)}
+        isDateUnavailable={(date) => date.year === 2016 && date.month === 1}
+      />,
+    );
+
+    const prev = getByRole('button', { name: 'Previous year' });
+
+    expect(prev).not.toBeDisabled();
+
+    await user.click(prev);
+
+    const months = await waitFor(() => getByRole('grid', { name: 'Months' }));
+
+    expect(within(months).getByRole('button', { name: 'Jan' })).toBeDisabled();
+    expect(
+      within(months).getByRole('button', { name: 'Feb' }),
+    ).not.toBeDisabled();
+
+    // The year list judges 2016 by all of its months too.
+    await user.click(getByRole('button', { name: '2016' }));
+
+    const years = await waitFor(() => getByRole('grid', { name: 'Years' }));
+
+    expect(
+      within(years).getByRole('button', { name: '2016' }),
+    ).not.toBeDisabled();
+  });
+
+  it('reaches a year whose first quarter is unavailable but later quarters are not', () => {
+    const { getByRole } = renderWithRoot(
+      <PeriodCalendar
+        picker="quarter"
+        value={new CalendarDate(2019, 4, 1)}
+        isDateUnavailable={(date) => date.year === 2018 && date.month === 1}
+      />,
+    );
+
+    expect(getByRole('button', { name: 'Previous year' })).not.toBeDisabled();
+  });
+
+  it('disables a year arrow when every month of that year is unavailable', () => {
+    const { getByRole } = renderWithRoot(
+      <PeriodCalendar
+        picker="month"
+        value={new CalendarDate(2017, 5, 1)}
+        isDateUnavailable={(date) => date.year === 2016}
+      />,
+    );
+
+    expect(getByRole('button', { name: 'Previous year' })).toBeDisabled();
+    expect(getByRole('button', { name: 'Next year' })).not.toBeDisabled();
+  });
+
+  it('judges the decade arrows by every year in the decade', () => {
+    const { getByRole } = renderWithRoot(
+      <PeriodCalendar
+        picker="year"
+        value={new CalendarDate(2025, 1, 1)}
+        isDateUnavailable={(date) => date.year === 2030}
+      />,
+    );
+
+    expect(getByRole('button', { name: 'Next years' })).not.toBeDisabled();
+  });
 });
