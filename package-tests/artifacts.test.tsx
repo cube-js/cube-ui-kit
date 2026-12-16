@@ -167,11 +167,16 @@ it("ships the setup the Tasty patch names: tasty:styles loads UI Kit's config fr
   expect(result.warnings).toEqual([]);
 });
 
-it("tasty:config lists UI Kit's states and recipes with the setup the Tasty patch names", () => {
+it("tasty:config lists UI Kit's states and recipes, and none of its tokens or presets, as the Tasty patch says", () => {
   const result = tastyCommand('config', '--setup', patchSetup());
 
   expect(result.states).toEqual(
     expect.arrayContaining(['@dark', '@hc', '@reduced-motion']),
   );
   expect(result.recipes).toEqual(expect.arrayContaining(['reset', 'button']));
+  // `<Root>` sets them, not `configure()`. When this fails, the patch's
+  // "lists only its states and recipes" is stale: change the two together.
+  expect(result.colorTokens).toEqual([]);
+  expect(result.valueTokens).toEqual([]);
+  expect(result.presets).toEqual([]);
 });
