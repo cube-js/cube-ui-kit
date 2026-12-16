@@ -126,11 +126,40 @@ describe('<Calendar />', () => {
 
     const months = await waitFor(() => getByRole('grid', { name: 'Months' }));
 
-    expect(within(months).getByRole('button', { name: 'Jan' })).toBeDisabled();
+    expect(within(months).getByRole('button', { name: 'Jan' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(
       within(months).getByRole('button', { name: 'May' }),
-    ).not.toBeDisabled();
-    expect(within(months).getByRole('button', { name: 'Oct' })).toBeDisabled();
+    ).not.toHaveAttribute('aria-disabled');
+    expect(within(months).getByRole('button', { name: 'Oct' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('hands focus to the month list when the year arrow pressed disables itself', async () => {
+    const { getByRole } = renderWithRoot(
+      <Calendar
+        aria-label="Date"
+        defaultValue={new CalendarDate(2017, 5, 10)}
+        minValue={new CalendarDate(2016, 2, 1)}
+      />,
+    );
+
+    await user.click(getByRole('button', { name: 'May' }));
+
+    const months = await waitFor(() => getByRole('grid', { name: 'Months' }));
+    const prev = getByRole('button', { name: 'Previous year' });
+
+    act(() => prev.focus());
+    await user.keyboard('{Enter}');
+
+    expect(prev).toBeDisabled();
+    await waitFor(() =>
+      expect(within(months).getByRole('button', { name: 'May' })).toHaveFocus(),
+    );
   });
 
   it('omits the month/year navigation when disabled', () => {
@@ -793,10 +822,13 @@ describe('<PeriodCalendar />', () => {
 
     const months = await waitFor(() => getByRole('grid', { name: 'Months' }));
 
-    expect(within(months).getByRole('button', { name: 'Jan' })).toBeDisabled();
+    expect(within(months).getByRole('button', { name: 'Jan' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(
       within(months).getByRole('button', { name: 'Feb' }),
-    ).not.toBeDisabled();
+    ).not.toHaveAttribute('aria-disabled');
 
     // The year list judges 2016 by all of its months too.
     await user.click(getByRole('button', { name: '2016' }));
@@ -805,7 +837,7 @@ describe('<PeriodCalendar />', () => {
 
     expect(
       within(years).getByRole('button', { name: '2016' }),
-    ).not.toBeDisabled();
+    ).not.toHaveAttribute('aria-disabled');
   });
 
   it('reaches a year whose first quarter is unavailable but later quarters are not', () => {
@@ -869,5 +901,132 @@ describe('<PeriodCalendar />', () => {
     );
 
     expect(getByRole('button', { name: 'Next years' })).not.toBeDisabled();
+  });
+
+  describe('keeps keyboard focus in the panel', () => {
+    const grid = () => document.querySelector('[role="grid"]') as HTMLElement;
+    const month = (name: string) =>
+      within(grid()).getByRole('button', { name });
+
+    it.each([
+      ['month', 'Previous year', 'May'],
+      ['year', 'Previous years', '2007'],
+    ] as const)(
+      'when the %s panel arrow pressed disables itself',
+      async (picker, arrow, cell) => {
+        const { getByRole } = renderWithRoot(
+          <PeriodCalendar
+            picker={picker}
+            value={new CalendarDate(2017, 5, 1)}
+            minValue={new CalendarDate(2005, 2, 1)}
+            isDateUnavailable={(date) =>
+              picker === 'month' ? date.year < 2016 : false
+            }
+          />,
+        );
+
+        const prev = getByRole('button', { name: arrow });
+
+        act(() => prev.focus());
+        await user.keyboard('{Enter}');
+
+        expect(prev).toBeDisabled();
+        await waitFor(() => expect(month(cell)).toHaveFocus());
+      },
+    );
+
+    it('when the focused period becomes unavailable, which then ignores a press', async () => {
+      const onChange = vi.fn();
+      const props = {
+        picker: 'month' as const,
+        value: new CalendarDate(2015, 5, 1),
+        onChange,
+      };
+      const { rerender } = renderWithRoot(<PeriodCalendar {...props} />);
+
+      act(() => month('Jun').focus());
+      rerender(
+        <PeriodCalendar
+          {...props}
+          isDateUnavailable={(date) => date.month < 7}
+        />,
+      );
+
+      expect(month('Jun')).toHaveFocus();
+      expect(month('Jun')).not.toBeDisabled();
+      expect(month('Jun')).toHaveAttribute('aria-disabled', 'true');
+
+      await user.keyboard('{Enter}');
+      await user.click(month('Jun'));
+
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('when paging lands before the first allowed period', async () => {
+      renderWithRoot(
+        <PeriodCalendar
+          picker="month"
+          value={new CalendarDate(2017, 1, 1)}
+          minValue={new CalendarDate(2016, 2, 1)}
+        />,
+      );
+
+      act(() => month('Jan').focus());
+      await user.keyboard('{PageUp}');
+
+      await waitFor(() => expect(month('Feb')).toHaveFocus());
+      expect(month('Feb')).toHaveAttribute('tabindex', '0');
+    });
+
+    it.each([
+      ['month', new CalendarDate(2016, 1, 1), 'Jan', '2016'],
+      ['year', new CalendarDate(2020, 1, 1), '2020', '2020 – 2029'],
+    ] as const)(
+      'when an arrow key in the %s panel passes the first allowed period',
+      async (picker, minValue, cell, title) => {
+        const { getByRole } = renderWithRoot(
+          <PeriodCalendar
+            picker={picker}
+            value={minValue}
+            minValue={minValue}
+          />,
+        );
+
+        act(() => month(cell).focus());
+        await user.keyboard('{ArrowLeft}');
+
+        expect(month(cell)).toHaveFocus();
+        expect(getByRole('heading', { level: 6 })).toHaveTextContent(title);
+      },
+    );
+
+    it('when it opens on a period after the last allowed one', async () => {
+      const { getByRole } = renderWithRoot(
+        <PeriodCalendar
+          autoFocus
+          picker="month"
+          maxValue={new CalendarDate(2020, 6, 1)}
+        />,
+      );
+
+      await waitFor(() => expect(month('Jun')).toHaveFocus());
+      expect(getByRole('button', { name: '2020' })).toBeInTheDocument();
+    });
+
+    it('stepping over unavailable periods onto the next page', async () => {
+      const { getByRole } = renderWithRoot(
+        <PeriodCalendar
+          picker="month"
+          value={new CalendarDate(2016, 2, 1)}
+          isDateUnavailable={(date) => date.year === 2016 && date.month === 1}
+        />,
+      );
+
+      act(() => month('Feb').focus());
+      await user.keyboard('{ArrowLeft}');
+
+      await waitFor(() => expect(month('Dec')).toHaveFocus());
+      expect(getByRole('button', { name: '2015' })).toBeInTheDocument();
+    });
   });
 });

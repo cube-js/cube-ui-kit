@@ -8,7 +8,7 @@ import {
   toCalendar,
   today,
 } from '@internationalized/date';
-import { KeyboardEvent, ReactElement, Ref, useState } from 'react';
+import { KeyboardEvent, ReactElement, Ref, useRef, useState } from 'react';
 import { DateValue, useDateFormatter } from 'react-aria';
 import { CalendarState, RangeCalendarState } from 'react-stately';
 
@@ -17,7 +17,12 @@ import { mergeProps } from '../../utils/merge-props';
 
 import { CalendarGrid } from './CalendarGrid';
 import { CalendarHeader } from './CalendarHeader';
-import { CubePeriodGridCell, PeriodGrid } from './PeriodGrid';
+import { constrainDate } from './constrain-date';
+import {
+  CubePeriodGridCell,
+  CubePeriodGridRef,
+  PeriodGrid,
+} from './PeriodGrid';
 import { CalendarElement } from './styled';
 
 import type { Props } from '../../types/props';
@@ -79,9 +84,13 @@ export function CalendarPanel(props: CubeCalendarPanelProps) {
   } = props;
 
   let [view, setView] = useState<CubeCalendarView>('day');
-  // The period the month / year panels navigate around. Seeded from the
-  // focused date every time the user leaves the day panel.
-  let [anchor, setAnchor] = useState<CalendarDate>(state.focusedDate);
+  // The period the month / year panels navigate around, kept within the
+  // allowed range as `state.focusedDate` is. Seeded from the focused date
+  // every time the user leaves the day panel.
+  let [anchor, setAnchorState] = useState<CalendarDate>(state.focusedDate);
+  let setAnchor = (date: CalendarDate) =>
+    setAnchorState(constrainDate(date, state.minValue, state.maxValue));
+  let gridRef = useRef<CubePeriodGridRef>(null);
 
   let visibleStart = state.visibleRange.start;
   let calendar = visibleStart.calendar;
@@ -171,6 +180,7 @@ export function CalendarPanel(props: CubeCalendarPanelProps) {
             onPress: () => setView('year'),
           },
         ]}
+        focusTarget={gridRef}
         prevButtonProps={{
           'aria-label': t('calendar.previousYear', 'Previous year'),
           isDisabled: isPeriodDisabled(
@@ -194,6 +204,7 @@ export function CalendarPanel(props: CubeCalendarPanelProps) {
       <PeriodGrid
         // Remount per view so focus follows the user into the new grid.
         key="month"
+        ref={gridRef}
         autoFocus
         aria-label={t('calendar.months', 'Months')}
         cells={cells}
@@ -237,6 +248,7 @@ export function CalendarPanel(props: CubeCalendarPanelProps) {
           yearFormatter,
           yearDate(decadeStart + 9),
         )}`}
+        focusTarget={gridRef}
         prevButtonProps={{
           'aria-label': t('calendar.previousYears', 'Previous years'),
           isDisabled: isPeriodDisabled(
@@ -259,6 +271,7 @@ export function CalendarPanel(props: CubeCalendarPanelProps) {
     body = (
       <PeriodGrid
         key="year"
+        ref={gridRef}
         autoFocus
         aria-label={t('calendar.years', 'Years')}
         cells={cells}

@@ -6,7 +6,7 @@ import {
   toCalendarDate,
   today,
 } from '@internationalized/date';
-import { KeyboardEvent, ReactElement, useState } from 'react';
+import { KeyboardEvent, ReactElement, useRef, useState } from 'react';
 import { DateValue, useDateFormatter } from 'react-aria';
 
 import { useI18n } from '../../i18n/use-i18n';
@@ -14,7 +14,12 @@ import { useProviderProps } from '../../providers/Provider';
 import { getQuarter } from '../DatePicker/period';
 
 import { CalendarHeader } from './CalendarHeader';
-import { CubePeriodGridCell, PeriodGrid } from './PeriodGrid';
+import { constrainDate } from './constrain-date';
+import {
+  CubePeriodGridCell,
+  CubePeriodGridRef,
+  PeriodGrid,
+} from './PeriodGrid';
 import { CalendarElement } from './styled';
 
 /** The year grid shows a decade plus one adjacent year on either side. */
@@ -77,9 +82,15 @@ export function PeriodCalendar(props: CubePeriodCalendarProps) {
   let selected = value ? toCalendarDate(value) : null;
   let todayDate = today(getLocalTimeZone());
 
-  // A date inside the period the keyboard currently focuses. Drives both the
-  // roving tab stop and which year / decade the panel shows.
-  let [anchor, setAnchor] = useState<CalendarDate>(() => selected ?? todayDate);
+  // A date inside the period the keyboard currently focuses, kept within
+  // `minValue`–`maxValue`. Drives both the roving tab stop and which year /
+  // decade the panel shows.
+  let [anchor, setAnchorState] = useState<CalendarDate>(() =>
+    constrainDate(selected ?? todayDate, minValue, maxValue),
+  );
+  let setAnchor = (date: CalendarDate) =>
+    setAnchorState(constrainDate(date, minValue, maxValue));
+  let gridRef = useRef<CubePeriodGridRef>(null);
   let [isYearView, setIsYearView] = useState(false);
   // Switching panels always moves focus into the new grid — the button the
   // user just pressed is gone by then.
@@ -141,6 +152,7 @@ export function PeriodCalendar(props: CubePeriodCalendarProps) {
             onPress: () => showYearView(true),
           },
         ]}
+        focusTarget={gridRef}
         prevButtonProps={{
           'aria-label': t('calendar.previousYear', 'Previous year'),
           isDisabled: isYearSpanDisabled(prevYear, prevYear),
@@ -197,6 +209,7 @@ export function PeriodCalendar(props: CubePeriodCalendarProps) {
     header = (
       <CalendarHeader
         title={`${decadeStart} – ${decadeStart + 9}`}
+        focusTarget={gridRef}
         prevButtonProps={{
           'aria-label': t('calendar.previousYears', 'Previous years'),
           isDisabled: isYearSpanDisabled(decadeStart - 10, decadeStart - 1),
@@ -288,6 +301,7 @@ export function PeriodCalendar(props: CubePeriodCalendarProps) {
       <PeriodGrid
         // Remount per view so focus follows the user into the new grid.
         key={view}
+        ref={gridRef}
         autoFocus={autoFocusGrid}
         aria-label={gridLabel}
         cells={cells}
