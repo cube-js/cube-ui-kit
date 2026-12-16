@@ -1,4 +1,4 @@
-import { IconStar, IconStarFilled } from '@tabler/icons-react';
+import { IconFilter, IconStar, IconStarFilled } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
@@ -13,6 +13,7 @@ import { Button } from '../Button/Button';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Flex } from '../Flex/Flex';
 import { Flow } from '../Flow/Flow';
+import { ItemAction } from '../ItemAction/ItemAction';
 import { Menu } from '../Menu/Menu';
 import { SearchInput } from '../SearchInput/SearchInput';
 import { Space } from '../Space/Space';
@@ -521,6 +522,44 @@ export const Sorting: Story = {
         />
       </Flow>
     );
+  },
+};
+
+/**
+ * `header.actions` and the column menu's `⋮` keep the cell's far side, away
+ * from the column's `align`: at its end, or at its start in an end-aligned
+ * column. A centred title stays centred and an end-aligned one stays flush with
+ * its values. `autoHideActions: false` shows them at rest, so this story shows
+ * where they sit; by default they appear on hover or keyboard focus, keeping
+ * their place.
+ */
+export const HeaderActions: Story = {
+  args: {
+    shape: 'card',
+    defaultSort: { columnKey: 'queries', direction: 'desc' },
+    columns: SORTABLE_COLUMNS.filter((column) =>
+      ['name', 'region', 'queries'].includes(String(column.key)),
+    ).map((column) => ({
+      ...column,
+      width: column.key === 'name' ? undefined : 240,
+      align: column.key === 'region' ? 'center' : column.align,
+      header: {
+        ...column.header,
+        actions: (
+          <ItemAction
+            icon={<IconFilter />}
+            aria-label={`Filter by ${column.title}`}
+          />
+        ),
+        menu: (
+          <>
+            <Menu.Item key="pin">Pin column</Menu.Item>
+            <Menu.Item key="hide">Hide column</Menu.Item>
+          </>
+        ),
+        autoHideActions: false,
+      },
+    })),
   },
 };
 

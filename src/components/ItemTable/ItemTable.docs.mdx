@@ -400,6 +400,25 @@ Client-side sorting compares raw `getValue` results — numerically for numbers,
 
 <Canvas of={ItemTableStories.Sorting} />
 
+### Header actions
+
+`header.actions` puts controls in the header cell, and `header.menu` adds a column menu behind a `⋮` trigger after them. They keep the cell's far side, away from the column's `align`: its end, or its start in an end-aligned column, so the title stays where the values are. They are hidden until the header is hovered or keyboard-focused, keeping their place; `autoHideActions: false` shows them at rest, as below. Pressing one never sorts the column.
+
+```jsx
+{
+  key: 'queries',
+  title: 'Queries',
+  align: 'end',
+  isSortable: true,
+  header: {
+    actions: <ItemAction icon={<IconFilter />} aria-label="Filter by Queries" />,
+    menu: <Menu.Item key="hide">Hide column</Menu.Item>,
+  },
+}
+```
+
+<Canvas of={ItemTableStories.HeaderActions} />
+
 ### Search
 
 `isSearchable` puts the input in the toolbar and the table filters itself:
