@@ -1,5 +1,11 @@
 import { tasty } from '@tenphi/tasty';
-import { ReactNode, RefObject, useEffect, useState } from 'react';
+import {
+  ReactNode,
+  RefObject,
+  useEffect,
+  useEffectEvent,
+  useState,
+} from 'react';
 
 import { LeftIcon } from '../../icons/LeftIcon';
 import { RightIcon } from '../../icons/RightIcon';
@@ -81,10 +87,13 @@ export function CalendarHeader(props: CubeCalendarHeaderProps) {
   }
 
   // After the whole commit, as the target (a sibling) attaches its refs only
-  // once this header's layout effects have run.
+  // once this header's layout effects have run. Only a new handoff moves
+  // focus, not a change of target.
+  let handOff = useEffectEvent(() => focusTarget?.current?.focus());
+
   useEffect(() => {
-    if (handoffs) focusTarget?.current?.focus();
-  }, [focusTarget, handoffs]);
+    if (handoffs) handOff();
+  }, [handoffs]);
 
   let trackFocus = (arrow: Arrow) =>
     focusTarget

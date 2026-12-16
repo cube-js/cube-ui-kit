@@ -85,11 +85,10 @@ export function CalendarPanel(props: CubeCalendarPanelProps) {
 
   let [view, setView] = useState<CubeCalendarView>('day');
   // The period the month / year panels navigate around, kept within the
-  // allowed range as `state.focusedDate` is. Seeded from the focused date
-  // every time the user leaves the day panel.
-  let [anchor, setAnchorState] = useState<CalendarDate>(state.focusedDate);
-  let setAnchor = (date: CalendarDate) =>
-    setAnchorState(constrainDate(date, state.minValue, state.maxValue));
+  // allowed range at render, as `state.focusedDate` is. Seeded from the focused
+  // date every time the user leaves the day panel.
+  let [anchorState, setAnchor] = useState<CalendarDate>(state.focusedDate);
+  let anchor = constrainDate(anchorState, state.minValue, state.maxValue);
   let gridRef = useRef<CubePeriodGridRef>(null);
 
   let visibleStart = state.visibleRange.start;

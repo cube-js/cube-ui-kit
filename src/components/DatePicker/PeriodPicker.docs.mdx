@@ -107,14 +107,15 @@ Periods that fall entirely outside `minValue` / `maxValue` are disabled, and the
 
 - `Tab` — Moves focus to the calendar trigger
 - `Enter` / `Space` — Opens the panel; focus lands on the selected period
-- `Arrow keys` — Move between periods, rolling over into the neighbouring year or decade
-- `PageUp` / `PageDown` — Previous / next year (or decade in the year list)
+- `Arrow keys` — Move between periods, rolling over into the neighbouring year or decade and stopping at the first or last allowed period
+- `PageUp` / `PageDown` — Previous / next year (or decade in the year list), stopping at the first or last allowed period
 - `Home` / `End` — First / last selectable period on the page
 - `Escape` — Steps back from the year list to the period list
 
 ### Screen Reader Support
 
 - The panel is a `grid` labelled `Months`, `Quarters` or `Years`
+- A period that can't be picked is `aria-disabled` and stays focusable, so it is announced as dimmed
 - The trigger is described by the field's current value, so the selection is announced along with the button
 
 ## Related Components

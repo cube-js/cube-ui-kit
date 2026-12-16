@@ -83,13 +83,12 @@ export function PeriodCalendar(props: CubePeriodCalendarProps) {
   let todayDate = today(getLocalTimeZone());
 
   // A date inside the period the keyboard currently focuses, kept within
-  // `minValue`–`maxValue`. Drives both the roving tab stop and which year /
-  // decade the panel shows.
-  let [anchor, setAnchorState] = useState<CalendarDate>(() =>
-    constrainDate(selected ?? todayDate, minValue, maxValue),
+  // `minValue`–`maxValue` at render, so a change of the range moves it too.
+  // Drives both the roving tab stop and which year / decade the panel shows.
+  let [anchorState, setAnchor] = useState<CalendarDate>(
+    () => selected ?? todayDate,
   );
-  let setAnchor = (date: CalendarDate) =>
-    setAnchorState(constrainDate(date, minValue, maxValue));
+  let anchor = constrainDate(anchorState, minValue, maxValue);
   let gridRef = useRef<CubePeriodGridRef>(null);
   let [isYearView, setIsYearView] = useState(false);
   // Switching panels always moves focus into the new grid — the button the
