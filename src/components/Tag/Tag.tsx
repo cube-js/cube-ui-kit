@@ -1,6 +1,7 @@
 import { Styles, tasty } from '@tenphi/tasty';
 import { forwardRef } from 'react';
 
+import { getFixedTooltip } from '../../hooks/use-auto-tooltip';
 import { useI18n } from '../../i18n/use-i18n';
 import { CloseIcon } from '../../icons/CloseIcon';
 import { ItemVariant } from '../../themes/item-themes';
@@ -75,27 +76,6 @@ export interface CubeTagProps extends CubeItemProps {
   closeButtonStyles?: Styles;
 }
 
-type TagTooltipConfig = Exclude<
-  CubeTagProps['tooltip'],
-  string | boolean | undefined
->;
-
-/**
- * The tooltip a Tag shows of its own: a string, or a config with a `title`
- * that doesn't wait for the label to be cut off. `null` for the automatic
- * tooltip, which only repeats a cut-off label.
- */
-function getOwnTooltip(
-  tooltip: CubeTagProps['tooltip'],
-): TagTooltipConfig | null {
-  if (typeof tooltip === 'string') return tooltip ? { title: tooltip } : null;
-  if (typeof tooltip !== 'object' || !tooltip.title || tooltip.auto === true) {
-    return null;
-  }
-
-  return tooltip;
-}
-
 function Tag(allProps: CubeTagProps, ref) {
   const { t } = useI18n();
 
@@ -115,7 +95,7 @@ function Tag(allProps: CubeTagProps, ref) {
   // taps. So a tap toggles a tooltip of its own, as on a plain `InfoBadge`.
   // The automatic tooltip of a cut-off label stays on hover: a tap on a
   // truncated Tag still belongs to the row around it.
-  const ownTooltip = getOwnTooltip(tooltip);
+  const ownTooltip = getFixedTooltip(tooltip);
   const {
     guardRef,
     guardProps,

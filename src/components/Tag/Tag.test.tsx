@@ -87,10 +87,15 @@ describe('<Tag /> tooltip on touch', () => {
   // tooltip of a Tag in it.
   it('keeps the tap from the row around it', async () => {
     const onRowPointerDown = vi.fn();
+    const onRowMouseDown = vi.fn();
     const onRowClick = vi.fn();
 
     renderWithRoot(
-      <div onPointerDown={onRowPointerDown} onClick={onRowClick}>
+      <div
+        onPointerDown={onRowPointerDown}
+        onMouseDown={onRowMouseDown}
+        onClick={onRowClick}
+      >
         <Tag tooltip="Finance, Board pack">3 labels</Tag>
       </div>,
     );
@@ -99,7 +104,25 @@ describe('<Tag /> tooltip on touch', () => {
     await screen.findByRole('tooltip');
 
     expect(onRowPointerDown).not.toHaveBeenCalled();
+    // The mouse events a browser fires after a tap.
+    expect(onRowMouseDown).not.toHaveBeenCalled();
     expect(onRowClick).not.toHaveBeenCalled();
+  });
+
+  // `stopPropagation` alone doesn't stop a label from passing a click on to
+  // its control.
+  it('keeps the tap from the control of a label around it', async () => {
+    renderWithRoot(
+      <label>
+        <input type="checkbox" aria-label="Pick" />
+        <Tag tooltip="Finance, Board pack">3 labels</Tag>
+      </label>,
+    );
+
+    await tap(screen.getByTestId('Tag'));
+
+    expect(await screen.findByRole('tooltip')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Pick' })).not.toBeChecked();
   });
 
   it('keeps a tap on the tooltip from the row around it', async () => {

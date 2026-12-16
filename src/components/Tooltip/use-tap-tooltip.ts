@@ -37,9 +37,12 @@ export const TapTooltipGuard = tasty({
  * Put `guardProps` and `guardRef` on a `TapTooltipGuard` around the trigger,
  * and `tooltipProps` over the trigger's tooltip config. The hook holds the
  * tooltip's open state; a consumer's `isOpen`, `defaultOpen` and
- * `onOpenChange` still apply. A tap and its `click` stop at the guard, so the
- * row or label around the trigger never takes them as its own press. A mouse
- * press passes, as before: hover opens the tooltip there.
+ * `onOpenChange` still apply. A tap and its `click` stop at the guard, so a
+ * React handler or a `<label>` around the trigger never takes them as its own
+ * press. That is React's `stopPropagation`: a listener added natively on an
+ * ancestor, such as a data grid's row click, still sees them, so that row needs
+ * its own way to skip the trigger. A mouse press passes, as before: hover opens
+ * the tooltip there.
  */
 export function useTapTooltip({
   isOpen: isOpenProp,

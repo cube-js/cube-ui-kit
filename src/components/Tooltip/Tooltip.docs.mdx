@@ -270,10 +270,11 @@ Show tooltip only on focus, not on hover:
 
 ### Touch Screens
 
-A touch screen has no hover, and a tap is a press, which hides the tooltip:
+A touch screen has no hover, and a tap is a press, which hides the tooltip. So a tap opens no tooltip, except on the two components the last item names:
 
-- **On an interactive trigger** (`Button`, `Link`, `ItemButton`, an `InfoBadge` with `to` or `onPress`), a tap runs the action and opens no tooltip. The tooltip there is a hint: the action has to make sense without it, so an icon-only button keeps its `aria-label`, and anything a user must know is shown elsewhere.
-- **On a trigger that is not interactive**, a tap has no action to run, so it toggles the tooltip: a plain `InfoBadge`, and a `Tag` with a tooltip of its own (not the automatic one of a cut-off label). A second tap, a tap on the tooltip or anywhere else, or `Escape` closes it, and the tap doesn't reach the row or label around the trigger.
+- **An interactive trigger** (`Button`, `Link`, `ItemButton`, an `InfoBadge` with `to` or `onPress`): a tap runs the action. The tooltip there is a hint: the action has to make sense without it, so an icon-only button keeps its `aria-label`, and anything a user must know is shown elsewhere.
+- **Any other trigger**, such as a `TooltipProvider` around a plain element or an `ItemBadge`, opens on hover or focus only. Show what a touch user needs somewhere a tap reaches.
+- **The exceptions:** a plain `InfoBadge` (no `to` or `onPress`) and a `Tag` with a tooltip of its own (not the automatic one of a cut-off label) have no action, so a tap toggles their tooltip. A second tap, a tap on the tooltip or anywhere else, or `Escape` closes it. A React press handler or a `<label>` around them doesn't take that tap; a listener added natively on an ancestor, such as a data grid's row click, still gets it.
 
 ### Screen Reader Support
 

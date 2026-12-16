@@ -276,6 +276,22 @@ function getMeasureKey(part: ReactNode, ownTitle: ReactNode) {
   return typeof ownTitle === 'string' ? ownTitle : undefined;
 }
 
+/**
+ * The tooltip the caller set to show whether or not the text is cut off: a
+ * string, or a config with a `title` and no `auto: true`. `null` for the
+ * automatic tooltip and for none.
+ */
+export function getFixedTooltip(
+  tooltip: AutoTooltipValue | undefined,
+): Exclude<AutoTooltipValue, string | boolean> | null {
+  if (typeof tooltip === 'string') return tooltip ? { title: tooltip } : null;
+  if (typeof tooltip !== 'object' || !tooltip?.title || tooltip.auto === true) {
+    return null;
+  }
+
+  return tooltip;
+}
+
 /** Which measured parts are cut off. */
 type Truncation = 'none' | 'label' | 'description' | 'both';
 
@@ -327,9 +343,13 @@ function resolveTooltip({
 }): Omit<CubeTooltipProviderProps, 'children'> | null {
   if (!tooltip) return null;
 
-  // String tooltip - simple case
-  if (typeof tooltip === 'string') {
-    return { title: tooltip };
+  // A string, or a title that doesn't wait for overflow: always shown.
+  const fixedTooltip = getFixedTooltip(tooltip);
+
+  if (fixedTooltip) {
+    const { auto: _fixedAuto, ...fixedProps } = fixedTooltip;
+
+    return fixedProps;
   }
 
   const isOverflowed = truncation !== 'none';
@@ -341,15 +361,11 @@ function resolveTooltip({
     return hasAutoContent ? { title: autoTitle } : null;
   }
 
-  // Object tooltip - advanced configuration
-  const { auto, ...tooltipProps } = tooltip;
+  // Object tooltip that waits for overflow: a title with auto=true, or no title
+  if (typeof tooltip !== 'object') return null;
 
-  // If title is provided and auto is not explicitly true, always show the tooltip
-  if (tooltipProps.title && auto !== true) {
-    return tooltipProps;
-  }
+  const { auto: _auto, ...tooltipProps } = tooltip;
 
-  // If title is provided with auto=true, OR no title but auto behavior enabled
   if (!hasAutoContent) return null;
 
   // A nullish `title` falls back to the auto title, so it goes after the spread.
