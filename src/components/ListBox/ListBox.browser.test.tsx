@@ -1068,7 +1068,21 @@ describe('ListBox navigation key on the option that has focus', () => {
 
   const scroller = () => screen.getByRole('listbox').parentElement!;
 
+  /**
+   * Scrolls the list as a user would. A key's `scrollToIndex` checks a frame
+   * later where it landed and scrolls back when the list is elsewhere, so the
+   * list first has to hold still for two frames.
+   */
   async function scrollTo(top: number) {
+    for (let still = 0, last = scroller().scrollTop; still < 2;) {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+
+      const current = scroller().scrollTop;
+
+      still = current === last ? still + 1 : 0;
+      last = current;
+    }
+
     act(() => {
       scroller().scrollTop = top;
       scroller().dispatchEvent(new Event('scroll'));
