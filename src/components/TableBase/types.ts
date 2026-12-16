@@ -172,10 +172,11 @@ export interface CubeTableColumnGroupHeader {
 /* ── column ──────────────────────────────────────────────────────────────── */
 
 /**
- * Rich header content. Every slot except `menu` maps 1:1 onto the `Item`
- * rendered inside the header `<th>`, so a header gets icon / description /
- * tooltip / suffix / actions for free; `menu` is mounted into that `Item`'s
- * `actions` slot behind a `⋮` trigger.
+ * Rich header content. The title slots map 1:1 onto the `Item` rendered
+ * inside the header `<th>`, so a header gets icon / description / tooltip /
+ * suffix for free, and `styles` style that `Item`. `actions`, then `menu`
+ * behind a `⋮` trigger, sit beside it, on the side of the cell away from the
+ * column's `align`: at its end, or its start in an end-aligned column.
  */
 export interface CubeTableColumnHeader {
   icon?: CubeItemProps['icon'];
@@ -186,11 +187,15 @@ export interface CubeTableColumnHeader {
   descriptionPlacement?: CubeItemProps['descriptionPlacement'];
   /** `true` = auto tooltip when the label is truncated. */
   tooltip?: CubeItemProps['tooltip'];
+  /** Controls beside the title, before the `menu` trigger. */
   actions?: ReactNode;
-  /** Hide `actions` until hover/focus. @default true */
+  /**
+   * Hide `actions` and the `menu` trigger until the header cell is hovered or
+   * keyboard-focused, keeping their place. @default true
+   */
   autoHideActions?: boolean;
   /**
-   * A column menu, opened from a `⋮` trigger in the header's actions slot and —
+   * A column menu, opened from a `⋮` trigger after the header's `actions` and —
    * unless the table says otherwise — by right-click, Shift+F10 or the Menu key.
    *
    * `Menu.Item` children. Opaque: the table mounts the node and reports the

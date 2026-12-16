@@ -201,9 +201,11 @@ export function useColumnMenu<T>(options: UseColumnMenuOptions) {
     return (
       <MenuTrigger
         isOpen={openMenuColumnKey === column.key}
-        // `bottom end`: the trigger sits at the column's trailing edge, so a
-        // start-aligned popover hangs off the table on the last column.
-        placement="bottom end"
+        // Lined up with the trigger's outer side, so the popover hangs under
+        // its own column: the trigger sits at the column's trailing edge, or
+        // its leading edge in an end-aligned column (see `TableHeaderContent`).
+        // From the other side, it would hang off the table on the last column.
+        placement={column.align === 'end' ? 'bottom start' : 'bottom end'}
         onOpenChange={(open) => setOpenMenuColumnKey(open ? column.key : null)}
       >
         <ItemAction

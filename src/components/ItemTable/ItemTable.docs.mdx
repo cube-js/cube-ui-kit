@@ -193,7 +193,7 @@ Every slot maps 1:1 onto the `Item` rendered inside the header cell, so a header
 
 `header.render(ctx)` takes over the cell's content entirely.
 
-The header follows `column.align`: its title lines up with the values below it, at the start, centred or at the end. On a sortable column the sort arrow sits beside the title, on the side away from that edge: after the title, or before it in an end-aligned column (`↑ Orders`), so the title stays flush with the numbers. It goes after your `header.suffix` (before your `header.prefix` at the end), and `header.rightIcon` keeps its slot at the cell's edge. The arrow's place stays reserved while unsorted, so toggling a sort never shifts the title, and the title truncates before the arrow does.
+The header follows `column.align`: its title lines up with the values below it, at the start, centred or at the end. On a sortable column the sort arrow sits beside the title, on the side away from that edge: after the title, or before it in an end-aligned column (`↑ Orders`), so the title stays flush with the numbers. A centred title is itself centred, with the arrow beside it. The arrow goes after your `header.suffix` (before your `header.prefix` at the end) and stays on the title's line above a `header.description`; `header.rightIcon` follows the title and its arrow. The header's `actions` and its `menu`'s `⋮` take the cell's far side: its end, or its start in an end-aligned column. The arrow and the hidden actions keep their place, so toggling a sort or hovering never shifts the title, and the title truncates before either gives way.
 
 ### Base Properties
 

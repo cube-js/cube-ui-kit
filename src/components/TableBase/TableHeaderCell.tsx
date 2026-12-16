@@ -14,7 +14,7 @@ import type {
  * column drag.
  *
  * Drag-source resolution walks the DOM tree, not the React event path, so
- * `Item`'s `Actions` slot calling `stopPropagation` does nothing here — the
+ * the `Actions` zone calling `stopPropagation` does nothing here — the
  * `<th>` is still the drag source as far as the browser is concerned. Only
  * `preventDefault` on `dragstart` stops it, which is what the capture handler
  * below does.
