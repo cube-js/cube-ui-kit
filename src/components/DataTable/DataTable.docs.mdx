@@ -518,7 +518,7 @@ const columns = [
 />;
 ```
 
-Pressing the trigger never sorts the column: the header's `Item` swallows the click, which is why it sits _inside_ the `<th>` rather than being it.
+Pressing the trigger never sorts the column: the header's actions zone stops the press before it reaches the `<th>`.
 
 <Canvas of={DataTableStories.ColumnMenu} />
 
