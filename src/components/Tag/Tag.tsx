@@ -1,11 +1,13 @@
 import { Styles, tasty } from '@tenphi/tasty';
 import { forwardRef } from 'react';
 
+import { getFixedTooltip } from '../../hooks/use-auto-tooltip';
 import { useI18n } from '../../i18n/use-i18n';
 import { CloseIcon } from '../../icons/CloseIcon';
 import { ItemVariant } from '../../themes/item-themes';
 import { mergeStyleLayers } from '../../utils/styles';
 import { CubeItemProps, Item } from '../Item/Item';
+import { TapTooltipGuard, useTapTooltip } from '../Tooltip/use-tap-tooltip';
 
 const TagElement = tasty(Item, {
   qa: 'Tag',
@@ -85,8 +87,20 @@ function Tag(allProps: CubeTagProps, ref) {
     children,
     size = 'inline',
     mods,
+    tooltip,
     ...props
   } = allProps;
+
+  // A Tag has no action of its own, only its close button, which keeps its
+  // taps. So a tap toggles a tooltip of its own, as on a plain `InfoBadge`.
+  // The automatic tooltip of a cut-off label stays on hover: a tap on a
+  // truncated Tag still belongs to the row around it.
+  const ownTooltip = getFixedTooltip(tooltip);
+  const {
+    guardRef,
+    guardProps,
+    tooltipProps: tapTooltipProps,
+  } = useTapTooltip(ownTooltip ?? {});
 
   let type = 'card';
 
@@ -100,7 +114,7 @@ function Tag(allProps: CubeTagProps, ref) {
     type = 'primary';
   }
 
-  return (
+  const tag = (
     <TagElement
       ref={ref}
       size={size}
@@ -122,10 +136,19 @@ function Tag(allProps: CubeTagProps, ref) {
           />
         ) : undefined
       }
+      tooltip={ownTooltip ? { ...ownTooltip, ...tapTooltipProps } : tooltip}
       {...props}
     >
       {children}
     </TagElement>
+  );
+
+  if (!ownTooltip) return tag;
+
+  return (
+    <TapTooltipGuard ref={guardRef} {...guardProps}>
+      {tag}
+    </TapTooltipGuard>
   );
 }
 
