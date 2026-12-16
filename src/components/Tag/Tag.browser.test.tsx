@@ -1,6 +1,7 @@
 import { IconCoin } from '@tabler/icons-react';
 
-import { renderWithRoot, screen } from '../../test';
+import { renderWithRoot, screen, waitFor } from '../../test';
+import { centerOf, tapAt, useTouchEmulation } from '../../test/touch';
 
 import { Tag } from './Tag';
 
@@ -123,5 +124,55 @@ describe('Tag squeezed below its label', () => {
     // At its minimum the close button sits past the Tag's edge, so a clip would hide it.
     expect(close.left).toBeGreaterThanOrEqual(tagRect.right - 0.5);
     expect(getComputedStyle(tag).overflowX).toBe('visible');
+  });
+});
+
+/**
+ * A Tag has no action of its own, so a tap toggles a tooltip of its own, and
+ * neither that tap nor the one that dismisses the tooltip opens the row the
+ * Tag sits in (CUB-11649). Real touch, since jsdom only simulates its events.
+ */
+describe('<Tag /> on a touch screen', () => {
+  useTouchEmulation();
+
+  it('opens its tooltip on a tap and closes it on a tap on the tooltip, without clicking the row', async () => {
+    const onRowClick = vi.fn();
+
+    renderWithRoot(
+      <div style={{ padding: 80, width: 320 }} onClick={onRowClick}>
+        <Tag tooltip="Finance, Board pack">3 labels</Tag>
+      </div>,
+    );
+
+    await tapAt(centerOf(screen.getByTestId('Tag')));
+
+    const tooltip = await screen.findByRole('tooltip');
+
+    await waitFor(() =>
+      expect(tooltip).toHaveAttribute('data-phase', 'entered'),
+    );
+
+    await tapAt(centerOf(tooltip));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
+    );
+    expect(onRowClick).not.toHaveBeenCalled();
+  });
+
+  // The automatic tooltip only repeats a cut-off label.
+  it('leaves a tap on a truncated Tag to the row', async () => {
+    const onRowClick = vi.fn();
+
+    renderWithRoot(
+      <div style={{ display: 'flex', width: 90 }} onClick={onRowClick}>
+        <Tag qa="Cut">{LONG_LABEL}</Tag>
+      </div>,
+    );
+
+    await tapAt(centerOf(screen.getByTestId('Cut')));
+
+    await waitFor(() => expect(onRowClick).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 });

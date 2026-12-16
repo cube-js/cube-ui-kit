@@ -41,7 +41,7 @@ Tags are compact, inline elements used to label, categorize, or organize items. 
 - **`suffix`** `ReactNode` — Content rendered after the label
 - **`suffixPlacement`** `'end' | 'after-label'` (default: `end`) — Where the suffix sits: at the end of the row, or right after the label with the free space after it. See `Item`
 - **`description`** `ReactNode` — Secondary text below the main content
-- **`tooltip`** `string | boolean | object` (default: `true`) — Tooltip configuration: string for text, `true` for auto overflow tooltips, or object for advanced config
+- **`tooltip`** `string | boolean | object` (default: `true`) — Tooltip configuration: string for text, `true` for auto overflow tooltips, or object for advanced config. A tooltip of the Tag's own (a string, or an object with a `title`) also opens on a tap on a touch screen; see [Accessibility](#accessibility)
 - **`hotkeys`** `string` — Keyboard shortcut displayed and triggered
 - **`isSelected`** `boolean` (default: `false`) — Whether the tag shows as selected with a checkmark
 - **`isLoading`** `boolean` (default: `false`) — Show loading state, replacing an icon slot with a spinner
@@ -177,6 +177,7 @@ Apply custom styling using the `styles` prop:
 
 - Tags have `role="status"` for screen readers
 - Close buttons include `aria-label="Close"`
+- A Tag has no action of its own, so on a touch screen a tap toggles a tooltip of its own (a string, or an object with a `title`); a second tap, a tap on the tooltip or anywhere else, or `Escape` closes it. The tap stays with the Tag: a row or label around it doesn't take it as a press. A tap on the close button closes the Tag and opens no tooltip. The automatic tooltip of a cut-off label opens on hover only, so a tap on a truncated Tag still reaches the row, and a mouse click works as before
 - All themes maintain sufficient color contrast
 - Keyboard navigation is fully supported via Item
 

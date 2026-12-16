@@ -6,6 +6,7 @@ import { CloseIcon } from '../../icons/CloseIcon';
 import { ItemVariant } from '../../themes/item-themes';
 import { mergeStyleLayers } from '../../utils/styles';
 import { CubeItemProps, Item } from '../Item/Item';
+import { TapTooltipGuard, useTapTooltip } from '../Tooltip/use-tap-tooltip';
 
 const TagElement = tasty(Item, {
   qa: 'Tag',
@@ -74,6 +75,27 @@ export interface CubeTagProps extends CubeItemProps {
   closeButtonStyles?: Styles;
 }
 
+type TagTooltipConfig = Exclude<
+  CubeTagProps['tooltip'],
+  string | boolean | undefined
+>;
+
+/**
+ * The tooltip a Tag shows of its own: a string, or a config with a `title`
+ * that doesn't wait for the label to be cut off. `null` for the automatic
+ * tooltip, which only repeats a cut-off label.
+ */
+function getOwnTooltip(
+  tooltip: CubeTagProps['tooltip'],
+): TagTooltipConfig | null {
+  if (typeof tooltip === 'string') return tooltip ? { title: tooltip } : null;
+  if (typeof tooltip !== 'object' || !tooltip.title || tooltip.auto === true) {
+    return null;
+  }
+
+  return tooltip;
+}
+
 function Tag(allProps: CubeTagProps, ref) {
   const { t } = useI18n();
 
@@ -85,8 +107,20 @@ function Tag(allProps: CubeTagProps, ref) {
     children,
     size = 'inline',
     mods,
+    tooltip,
     ...props
   } = allProps;
+
+  // A Tag has no action of its own, only its close button, which keeps its
+  // taps. So a tap toggles a tooltip of its own, as on a plain `InfoBadge`.
+  // The automatic tooltip of a cut-off label stays on hover: a tap on a
+  // truncated Tag still belongs to the row around it.
+  const ownTooltip = getOwnTooltip(tooltip);
+  const {
+    guardRef,
+    guardProps,
+    tooltipProps: tapTooltipProps,
+  } = useTapTooltip(ownTooltip ?? {});
 
   let type = 'card';
 
@@ -100,7 +134,7 @@ function Tag(allProps: CubeTagProps, ref) {
     type = 'primary';
   }
 
-  return (
+  const tag = (
     <TagElement
       ref={ref}
       size={size}
@@ -122,10 +156,19 @@ function Tag(allProps: CubeTagProps, ref) {
           />
         ) : undefined
       }
+      tooltip={ownTooltip ? { ...ownTooltip, ...tapTooltipProps } : tooltip}
       {...props}
     >
       {children}
     </TagElement>
+  );
+
+  if (!ownTooltip) return tag;
+
+  return (
+    <TapTooltipGuard ref={guardRef} {...guardProps}>
+      {tag}
+    </TapTooltipGuard>
   );
 }
 
