@@ -983,23 +983,44 @@ describe('<PeriodCalendar />', () => {
       await waitFor(() => expect(period('May')).toHaveFocus());
     });
 
-    it('when the range moves away from the focused period', () => {
-      const props = {
-        picker: 'month' as const,
-        value: new CalendarDate(2020, 5, 1),
-      };
-      const { getByRole, rerender } = renderWithRoot(
-        <PeriodCalendar {...props} />,
-      );
+    it.each([
+      [
+        'month',
+        new CalendarDate(2020, 6, 1),
+        'Jun',
+        new CalendarDate(2018, 3, 1),
+        'Mar',
+        '2018',
+      ],
+      [
+        'year',
+        new CalendarDate(2025, 1, 1),
+        '2025',
+        new CalendarDate(2012, 6, 1),
+        '2012',
+        '2010 – 2019',
+      ],
+    ] as const)(
+      'when the range moves away from the focused %s, until a key moves it back in range',
+      async (picker, value, cell, maxValue, next, title) => {
+        const { getByRole, rerender } = renderWithRoot(
+          <PeriodCalendar picker={picker} value={value} />,
+        );
 
-      rerender(
-        <PeriodCalendar {...props} maxValue={new CalendarDate(2018, 6, 1)} />,
-      );
+        act(() => period(cell).focus());
+        rerender(
+          <PeriodCalendar picker={picker} value={value} maxValue={maxValue} />,
+        );
 
-      expect(getByRole('heading', { level: 6 })).toHaveTextContent('2018');
-      expect(period('Jun')).toHaveAttribute('tabindex', '0');
-      expect(period('Jun')).not.toHaveAttribute('aria-disabled');
-    });
+        expect(period(cell)).toHaveFocus();
+        expect(period(cell)).toHaveAttribute('aria-disabled', 'true');
+
+        await user.keyboard('{ArrowLeft}');
+
+        await waitFor(() => expect(period(next)).toHaveFocus());
+        expect(getByRole('heading', { level: 6 })).toHaveTextContent(title);
+      },
+    );
 
     it('when the focused period becomes unavailable, which then ignores a press', async () => {
       const onChange = vi.fn();
