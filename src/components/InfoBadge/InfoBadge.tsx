@@ -1,6 +1,5 @@
-import { useControlledState } from '@react-stately/utils';
 import { FocusableRefValue } from '@react-types/shared';
-import { BaseProps, mergeStyles, Styles, tasty } from '@tenphi/tasty';
+import { BaseProps, mergeStyles, Styles } from '@tenphi/tasty';
 import {
   ForwardedRef,
   forwardRef,
@@ -11,13 +10,9 @@ import {
   ReactNode,
   useCallback,
   useMemo,
-  useRef,
-  useState,
 } from 'react';
-import { useInteractOutside } from 'react-aria';
 
 import { CubeUseActionProps } from '../../hooks/use-action';
-import { useFrameFocusDismiss } from '../../hooks/use-frame-focus-dismiss';
 import { useWarn } from '../../hooks/use-warn';
 import { useI18n } from '../../i18n/use-i18n';
 import { InfoCircleIcon } from '../../icons/InfoCircleIcon';
@@ -25,6 +20,7 @@ import { mergeProps } from '../../utils/merge-props';
 import { CubeItemActionProps, ItemAction } from '../ItemAction/ItemAction';
 import { ItemBadge } from '../ItemBadge/ItemBadge';
 import { CubeTooltipProviderProps } from '../Tooltip/TooltipProvider';
+import { TapTooltipGuard, useTapTooltip } from '../Tooltip/use-tap-tooltip';
 
 export type CubeInfoBadgeTooltipConfig = Omit<
   CubeTooltipProviderProps,
@@ -112,16 +108,6 @@ const GUARD_HANDLERS = {
     }
   },
 };
-
-/**
- * `display: contents` keeps the guard out of the layout entirely while staying
- * in the event path, so the badge remains a direct flex/grid/inline child of
- * whatever contains it.
- */
-const GuardElement = tasty({
-  as: 'span',
-  styles: { display: 'contents' },
-});
 
 /**
  * Sizing the badge so it aligns with the text beside it.
@@ -236,63 +222,12 @@ export const InfoBadge = forwardRef(function InfoBadge(
     return { title: tooltip, tooltipProps: {} };
   }, [tooltip]);
 
-  // React Aria opens a tooltip on mouse hover or on visible focus. A plain
-  // badge takes no focus, a touch has no hover, and a press closes the
-  // tooltip, so a tap on a phone opened nothing. The badge holds its tooltip's
-  // open state to toggle it on a tap; a consumer's `isOpen`, `defaultOpen` and
-  // `onOpenChange` still apply.
-  const [isOpen, setOpen] = useControlledState(
-    tooltipProps.isOpen,
-    tooltipProps.defaultOpen ?? false,
-    tooltipProps.onOpenChange,
-  );
-
-  // Whether a tap opened the tooltip, rather than hover or the consumer. Only
-  // such a tooltip stays open until it is dismissed. Any close ends it, the
-  // consumer's own included.
-  const [isTapped, setTapped] = useState(false);
-
-  if (!isOpen && isTapped) setTapped(false);
-
-  // What a tap does to the tooltip, decided on `pointerdown` from the state
-  // this render shows: React Aria's own `pointerdown` on the badge has already
-  // asked to close it, but that close lands on the next render. Applied on
-  // `click`, which a scroll that starts on the badge never fires. `null` for a
-  // mouse, whose hover opens the tooltip, and for a disabled tooltip, which
-  // would open unseen and take the next `Escape`.
-  const tapRef = useRef<boolean | null>(null);
-  const guardRef = useRef<HTMLSpanElement>(null);
-
-  const tapHandlers = {
-    onPointerDown: (event: PointerEvent) => {
-      tapRef.current =
-        event.pointerType === 'mouse' || tooltipProps.isDisabled
-          ? null
-          : !isOpen;
-    },
-    onClick: () => {
-      if (tapRef.current !== null) {
-        setOpen(tapRef.current);
-        setTapped(tapRef.current);
-      }
-
-      tapRef.current = null;
-    },
-  };
-
-  // A tooltip a tap opened has no hover or focus to end, so a tap anywhere
-  // else closes it.
-  useInteractOutside({
-    ref: guardRef,
-    isDisabled: !isTapped,
-    onInteractOutside: () => setOpen(false),
-  });
-
-  // ...and so does a tap inside an `<iframe>`, which React Aria never sees.
-  useFrameFocusDismiss(
-    { isOpen: isTapped, isDismissable: true, onClose: () => setOpen(false) },
+  // A plain badge has no action, so a tap toggles its tooltip.
+  const {
     guardRef,
-  );
+    guardProps: tapHandlers,
+    tooltipProps: tapTooltipProps,
+  } = useTapTooltip(tooltipProps);
 
   const suffix =
     tooltipSuffix === undefined
@@ -363,7 +298,7 @@ export const InfoBadge = forwardRef(function InfoBadge(
   };
 
   return (
-    <GuardElement
+    <TapTooltipGuard
       ref={guardRef}
       {...(isInteractive
         ? GUARD_HANDLERS
@@ -382,18 +317,10 @@ export const InfoBadge = forwardRef(function InfoBadge(
         <ItemBadge
           ref={ref as ForwardedRef<HTMLDivElement>}
           {...sharedProps}
-          tooltip={{
-            ...finalTooltip,
-            isOpen,
-            onOpenChange: setOpen,
-            // The tap that dismisses the tooltip lands on the tooltip. A
-            // material tooltip takes it, so it doesn't reach what it covers,
-            // and the portal carries it to the guard, whose tap closes it.
-            isMaterial: finalTooltip.isMaterial ?? isTapped,
-          }}
+          tooltip={{ ...finalTooltip, ...tapTooltipProps }}
         />
       )}
-    </GuardElement>
+    </TapTooltipGuard>
   );
 });
 
