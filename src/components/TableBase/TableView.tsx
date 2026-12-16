@@ -1872,7 +1872,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           'data-key': column.key,
           'data-pin': column.pin,
           'data-pin-edge': column.isPinEdge ? '' : undefined,
-          'data-align': header?.align ?? column.align,
+          'data-align': column.align,
           'data-sortable': isSortable ? '' : undefined,
           'data-resizable': canResize ? '' : undefined,
           'data-last-column': lastColumnFlag(column),

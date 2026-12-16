@@ -776,14 +776,15 @@ export const TableElement = tasty({
     },
 
     /**
-     * The sort arrow. Lives in the header `Item`'s `suffix`, so it participates
-     * in the header's grid rather than overlapping the label. Reserved space
-     * even when unsorted — otherwise the label shifts on every sort.
+     * The sort arrow. Lives in the header `Item`'s `suffix`, or its `prefix` in
+     * an end-aligned column, so it participates in the header's grid rather
+     * than overlapping the label. Reserved space even when unsorted —
+     * otherwise the label shifts on every sort.
      */
     SortIndicator: {
       // Descendant, not direct child: the indicator is handed to the header
-      // `Item` as a slot, so it renders inside Item's own `RightIcon` (or
-      // `Suffix`) wrapper rather than directly under the `<th>`.
+      // `Item` as a slot, so it renders inside Item's own `Suffix` (or
+      // `Prefix`) wrapper rather than directly under the `<th>`.
       $: '> Scroller > Table > Head > HeadRow > HeaderCell',
       display: 'grid',
       placeItems: 'center',
@@ -1243,9 +1244,9 @@ export const TableHeaderItem = tasty(Item, {
      *
      * Text lines up with the body text below it at the full cell padding. An
      * icon does not: at this size it is a small, light shape, and the same 16px
-     * reads as a gap — 8px sits right. A trailing icon (the sort arrow) wants
-     * none at all, so it hangs at the column edge rather than floating short of
-     * it.
+     * reads as a gap — 8px sits right. A trailing icon (`header.rightIcon`)
+     * wants none at all, so it hangs at the column edge rather than floating
+     * short of it.
      *
      * The `padding` shorthand rather than `paddingInline`: `Item` writes its own
      * `padding`, and a shorthand landing after a longhand wipes it — the
@@ -1259,6 +1260,34 @@ export const TableHeaderItem = tasty(Item, {
       'has-right-icon': '$cell-padding-x left',
       'has-icon & has-right-icon': '1x left',
     },
+    /**
+     * The content follows the column's `align` (the `align` mod), so the title
+     * lines up with the values below it.
+     *
+     * At the start the label's track takes the free space, or an `after-label`
+     * suffix's does: the sort arrow's, which then follows the title. Centred
+     * and at the end, every track hugs its content and the run is centred or
+     * packed against the end, the actions with it. The label still gives way
+     * first when the room runs short.
+     */
+    placeContent: {
+      '': 'stretch',
+      'align=center': 'stretch center',
+      'align=end': 'stretch end',
+    },
+    '$label-column': {
+      '': '1sf',
+      'suffix-placement=after-label | align=center | align=end':
+        'minmax(0, max-content)',
+    },
+    // The gap between the sort arrow and the title, on either side of it. Half
+    // the `1x` `Item` gives an `after-label` suffix: the arrow's 16px box
+    // already leaves air around its thin stroke, and a wider gap parts the two.
+    '$prefix-gap': { '': 0, 'align=end & has-prefix': '.5x' },
+    '$suffix-gap': {
+      '': 0,
+      'suffix-placement=after-label | (align=center & has-suffix)': '.5x',
+    },
     // The `<th>` owns the interaction paint — neutralise Item's own ramp so the
     // two do not stack.
     fill: {
@@ -1269,9 +1298,19 @@ export const TableHeaderItem = tasty(Item, {
     },
     // The header cell decides whether a label wraps (`isHeaderWrapped`); a
     // label that is still cut keeps the ellipsis and the automatic tooltip.
-    Label: { whiteSpace: 'inherit' },
+    // The title and the description share a track as wide as the wider one,
+    // and line up within it as the column does: the `<th>` sets `text-align`
+    // from it, which `Item`'s description would otherwise override.
+    Label: {
+      whiteSpace: 'inherit',
+      placeSelf: {
+        '': 'center start',
+        'align=center': 'center',
+        'align=end': 'center end',
+      },
+    },
     // The default `c2` header preset uppercases its text. That is right for the
     // column name and wrong for the sentence explaining it.
-    Description: { textTransform: 'none' },
+    Description: { textTransform: 'none', textAlign: 'inherit' },
   },
 });

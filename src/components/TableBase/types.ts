@@ -216,8 +216,6 @@ export interface CubeTableColumnHeader {
    * takeover that wants a menu owns the trigger too.
    */
   render?: (ctx: CubeTableHeaderContext) => ReactNode;
-  /** Overrides `column.align` for the header only. */
-  align?: CubeTableAlign;
   styles?: Styles;
 }
 
@@ -366,6 +364,10 @@ export interface CubeTableColumn<T = any> {
   colorScope?: readonly CubeTableColumnColorScope[];
 
   /* behaviour */
+  /**
+   * Aligns the column's values and its header together: the title lines up
+   * with the values below it. @default 'start'
+   */
   align?: CubeTableAlign;
   /**
    * Opt IN, per column — a table is not sortable until at least one column says

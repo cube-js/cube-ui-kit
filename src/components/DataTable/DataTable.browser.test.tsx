@@ -578,17 +578,24 @@ describe('DataTable column menu visibility', () => {
 
     await realInput.hover(away);
     await vi.waitFor(() =>
-      expect(label.getBoundingClientRect().width).toBe(53),
+      expect(
+        opacity(cell.querySelector<HTMLElement>('[data-element="Actions"]')!),
+      ).toBe(0),
     );
+
+    const atRest = label.getBoundingClientRect().width;
+
+    // Cut at rest already, with the slot's 30px taken out of its room.
+    expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
 
     await realInput.hover(cell);
     await new Promise((resolve) => setTimeout(resolve, 300));
 
     // `preserveActionsSpace` reserves the slot up front, so only the opacity
     // moves. Without it the slot's width animates 8px → 30px and this label
-    // re-truncates from 75px to 53px — the header text shifting under the
-    // cursor as it arrives.
-    expect(label.getBoundingClientRect().width).toBe(53);
+    // re-truncates by 22px — the header text shifting under the cursor as it
+    // arrives.
+    expect(label.getBoundingClientRect().width).toBe(atRest);
   });
 
   it('keeps the cell lit and the trigger visible while its menu is open', async () => {

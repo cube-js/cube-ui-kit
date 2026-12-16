@@ -158,7 +158,7 @@ interface CubeItemTableColumn<T> {
   cellStyles?: Styles | ((ctx) => Styles | undefined); // tasty styles for this column's body cells
   cellProps?: (ctx) => Record<string, any> | undefined;
 
-  align?: 'start' | 'center' | 'end';
+  align?: 'start' | 'center' | 'end'; // the values and the header title together
   isSortable?: boolean;     // opt in per column (default false)
   isSearchable?: boolean;   // include in the built-in search (default true)
   isCopyable?: boolean;     // include in TSV copy (default true)
@@ -193,7 +193,7 @@ Every slot maps 1:1 onto the `Item` rendered inside the header cell, so a header
 
 `header.render(ctx)` takes over the cell's content entirely.
 
-On a sortable column the sort arrow occupies the `rightIcon` slot — it is an icon, and that slot is sized and aligned for one. The slot stays reserved while unsorted, so toggling a sort never shifts the label. If you set `header.rightIcon` yourself it keeps the slot and the arrow falls back to `suffix`.
+The header follows `column.align`: its title lines up with the values below it, at the start, centred or at the end. On a sortable column the sort arrow sits beside the title, on the side away from that edge: after the title, or before it in an end-aligned column (`↑ Orders`), so the title stays flush with the numbers. It goes after your `header.suffix` (before your `header.prefix` at the end), and `header.rightIcon` keeps its slot at the cell's edge. The arrow's place stays reserved while unsorted, so toggling a sort never shifts the title, and the title truncates before the arrow does.
 
 ### Base Properties
 
@@ -212,7 +212,7 @@ Customizes the root frame. Every internal part of the table is a **sub-element**
 - `Head`, `HeadRow`, `HeaderCell` — the column header
 - `Body`, `Row`, `Cell` — the data rows
 - `TreeContent`, `TreeToggle`, `TreeValue` — indentation, disclosure/leaf placeholder, and the consumer-rendered value in the tree column
-- `SortIndicator` — the sort arrow, inside the header `Item`'s suffix
+- `SortIndicator` — the sort arrow, inside the header `Item`'s suffix, or its prefix in an end-aligned column
 - `SectionRow`, `SectionCell`, `SectionContent`, `SectionLabel` — full-width list section captions, separate from record hover/selection styles; labels stay visible while scrolling horizontally
 - `StateContent` — the empty / no-results / error content
 

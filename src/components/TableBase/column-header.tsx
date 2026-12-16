@@ -179,21 +179,32 @@ function DefaultColumnHeaderContent<T>({
     rank,
   );
 
-  // The arrow belongs in the `rightIcon` slot: that slot is sized and aligned
-  // for an icon, while `suffix` is a text slot and puts the glyph on the
-  // label's baseline.
-  //
-  // A `header.rightIcon` the consumer asked for keeps the slot, and the arrow
-  // falls back to `suffix` — rare, and better than dropping either one.
-  const hasCustomRightIcon = header?.rightIcon != null;
-  const rightIcon = hasCustomRightIcon ? header!.rightIcon : sortIndicator;
+  const { align } = column;
 
-  const suffixContent = hasCustomRightIcon ? sortIndicator : null;
+  // The arrow sits beside the title, on the side away from the column's
+  // alignment edge, so the title lines up with the values below it: after the
+  // title, or before it in an end-aligned column (`↑ Orders`). It goes outside
+  // the consumer's own prefix or suffix, which belong to the title.
+  //
+  // At the start, an `after-label` suffix keeps the arrow by the title and
+  // puts the free space after it, before the actions. `TableHeaderItem` places
+  // centred and end-aligned content (see `align` there).
+  const isArrowBefore = align === 'end';
+  const arrowBefore = isArrowBefore ? sortIndicator : null;
+  const arrowAfter = isArrowBefore ? null : sortIndicator;
+
+  const prefix =
+    header?.prefix != null || arrowBefore ? (
+      <>
+        {arrowBefore}
+        {header?.prefix}
+      </>
+    ) : undefined;
   const suffix =
-    header?.suffix != null || suffixContent ? (
+    header?.suffix != null || arrowAfter ? (
       <>
         {header?.suffix}
-        {suffixContent}
+        {arrowAfter}
       </>
     ) : undefined;
 
@@ -209,9 +220,13 @@ function DefaultColumnHeaderContent<T>({
   return (
     <TableHeaderItem
       icon={header?.icon}
-      rightIcon={rightIcon}
-      prefix={header?.prefix}
+      rightIcon={header?.rightIcon}
+      prefix={prefix}
       suffix={suffix}
+      suffixPlacement={
+        arrowAfter && align === 'start' ? 'after-label' : undefined
+      }
+      mods={{ align }}
       description={header?.description}
       descriptionPlacement={header?.descriptionPlacement}
       tooltip={header?.tooltip ?? true}

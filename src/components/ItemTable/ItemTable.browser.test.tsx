@@ -41,13 +41,18 @@ const headerCell = (key: string) =>
 const bodyCell = (key: string) =>
   grid().querySelector<HTMLElement>(`tbody [data-key="${key}"]`)!;
 
-/** The left edge of the actual glyphs, not of the element that holds them. */
-function glyphLeft(element: Element) {
+/** The box of the actual glyphs, not of the element that holds them. */
+function glyphBox(element: Element) {
   const range = document.createRange();
 
   range.selectNodeContents(element);
 
-  return range.getBoundingClientRect().left;
+  return range.getBoundingClientRect();
+}
+
+/** The left edge of the actual glyphs. */
+function glyphLeft(element: Element) {
+  return glyphBox(element).left;
 }
 
 /** One frame, so layout and any observer have settled. */
@@ -128,6 +133,90 @@ describe('ItemTable layout', () => {
         ),
       ).toBe(Math.round(glyphLeft(cell) - cell.getBoundingClientRect().left));
     }
+
+    // An end-aligned title ends where its values do. It sat at the cell's
+    // start, as a start-aligned one does, over values at the end.
+    const label = headerCell('queries').querySelector(
+      '[data-element="Label"]',
+    )!;
+
+    expect(Math.round(glyphBox(label).right)).toBe(
+      Math.round(glyphBox(bodyCell('queries')).right),
+    );
+  });
+
+  it('centres a centred title over its values', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={[
+          COLUMNS[0],
+          { key: 'region', title: 'Region', minWidth: 200, align: 'center' },
+        ]}
+        width="600px"
+      />,
+    );
+
+    await nextFrame();
+
+    const center = (box: DOMRect) => (box.left + box.right) / 2;
+    const label = headerCell('region').querySelector('[data-element="Label"]')!;
+
+    expect(
+      Math.abs(
+        center(glyphBox(label)) -
+          center(headerCell('region').getBoundingClientRect()),
+      ),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  describe('sort arrow', () => {
+    const SORTABLE_COLUMNS: CubeItemTableColumn<Row>[] = COLUMNS.map(
+      (column) => ({ ...column, isSortable: true }),
+    );
+
+    const arrowBox = (key: string) =>
+      headerCell(key)
+        .querySelector('[data-element="SortIndicator"] svg')!
+        .getBoundingClientRect();
+    const titleBox = (key: string) =>
+      glyphBox(headerCell(key).querySelector('[data-element="Label"]')!);
+
+    it('follows the title in a wide column', async () => {
+      renderWithRoot(
+        <ItemTable data={ROWS} columns={SORTABLE_COLUMNS} width="900px" />,
+      );
+
+      await nextFrame();
+
+      // It sat at the cell's far end: 200px and more from a short title.
+      const gap = arrowBox('region').left - titleBox('region').right;
+
+      expect(gap).toBeGreaterThanOrEqual(4);
+      expect(gap).toBeLessThanOrEqual(12);
+      // Centred on the title's line.
+      const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+
+      expect(
+        Math.abs(middle(arrowBox('region')) - middle(titleBox('region'))),
+      ).toBeLessThanOrEqual(1);
+    });
+
+    it('goes before an end-aligned title, which stays flush with its values', async () => {
+      renderWithRoot(
+        <ItemTable data={ROWS} columns={SORTABLE_COLUMNS} width="900px" />,
+      );
+
+      await nextFrame();
+
+      const gap = titleBox('queries').left - arrowBox('queries').right;
+
+      expect(gap).toBeGreaterThanOrEqual(4);
+      expect(gap).toBeLessThanOrEqual(12);
+      expect(Math.round(titleBox('queries').right)).toBe(
+        Math.round(glyphBox(bodyCell('queries')).right),
+      );
+    });
   });
 
   describe('header indent', () => {
@@ -179,7 +268,7 @@ describe('ItemTable layout', () => {
       ).toBe(16);
     });
 
-    it('indents a column that has both icons from both sides', async () => {
+    it('indents the icon of a sortable column, and the arrow follows the title', async () => {
       renderWithRoot(
         <ItemTable data={ROWS} columns={ICON_COLUMNS} width="900px" />,
       );
@@ -188,28 +277,40 @@ describe('ItemTable layout', () => {
 
       const cell = headerCell('owner');
       const icon = cell.querySelector('[data-element="Icon"]')!;
-      const indicator = cell.querySelector('[data-element="SortIndicator"]')!;
-      const slot = indicator.closest('[data-element="RightIcon"]')!;
+      const label = cell.querySelector('[data-element="Label"]')!;
+      const arrow = cell.querySelector('[data-element="SortIndicator"] svg')!;
       const box = cell.getBoundingClientRect();
 
       expect(Math.round(icon.getBoundingClientRect().left - box.left)).toBe(8);
-      expect(Math.round(box.right - slot.getBoundingClientRect().right)).toBe(
-        0,
-      );
+      expect(
+        arrow.getBoundingClientRect().left - glyphBox(label).right,
+      ).toBeLessThanOrEqual(12);
     });
 
     it('hangs a trailing icon at the column edge', async () => {
       renderWithRoot(
-        <ItemTable data={ROWS} columns={ICON_COLUMNS} width="700px" />,
+        <ItemTable
+          data={ROWS}
+          columns={[
+            COLUMNS[0],
+            {
+              key: 'region',
+              title: 'Region',
+              minWidth: 160,
+              isSortable: true,
+              header: { rightIcon: <DatabaseIcon /> },
+            },
+          ]}
+          width="700px"
+        />,
       );
 
       await nextFrame();
 
       const cell = headerCell('region');
-      const indicator = cell.querySelector('[data-element="SortIndicator"]')!;
-      const slot = indicator.closest('[data-element="RightIcon"]')!;
+      const slot = cell.querySelector('[data-element="RightIcon"]')!;
 
-      // Flush: the sort arrow sits at the column edge rather than floating
+      // Flush: `header.rightIcon` sits at the column edge rather than floating
       // short of it.
       expect(
         Math.round(
