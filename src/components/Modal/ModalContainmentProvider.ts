@@ -74,7 +74,7 @@ function createModalContainment(): OwnModalContainment {
       // observer, dropping what it had not yet hidden, and the release reveals
       // any layer or modal the old call had already hidden.
       //
-      // A list opened in a modal above registers only with that modal, and a
+      // A layer opened in a modal above registers only with that modal, and a
       // node this call hides stays hidden whatever the calls above it keep.
       const kept = [open, ...above].flatMap((each) => [
         ...(each.modal ? [each.modal] : []),
