@@ -381,6 +381,82 @@ describe('a modal Dialog, read by a screen reader', () => {
     expect(reading).not.toContain('Pick a new name');
   });
 
+  // A list registers only with the dialog it opens in, but every dialog
+  // under that one hides the page as well.
+  it.each<[string, () => Promise<void>]>([
+    [
+      'opened from inside the first',
+      async () => {
+        renderDialog(
+          <DialogTrigger>
+            <Button>Delete</Button>
+            <Dialog aria-label="Delete file">
+              <Content>
+                <Picker label="Fruit">
+                  <Picker.Item key="apple">Apple</Picker.Item>
+                </Picker>
+              </Content>
+            </Dialog>
+          </DialogTrigger>,
+        );
+
+        await open('Rename');
+        await open('Delete');
+      },
+    ],
+    [
+      'opened elsewhere over the first',
+      async () => {
+        function Page() {
+          const [step, setStep] = useState(0);
+
+          return (
+            <>
+              <p>{BEHIND}</p>
+              <DialogContainer isOpen={step >= 1} onDismiss={() => setStep(0)}>
+                <Dialog aria-label="Details">
+                  <Content>
+                    <p>Pick a new name</p>
+                    <Button onPress={() => setStep(2)}>Next</Button>
+                  </Content>
+                </Dialog>
+              </DialogContainer>
+              <DialogContainer isOpen={step === 2} onDismiss={() => setStep(1)}>
+                <Dialog aria-label="Fruit">
+                  <Content>
+                    <Picker label="Fruit">
+                      <Picker.Item key="apple">Apple</Picker.Item>
+                    </Picker>
+                  </Content>
+                </Dialog>
+              </DialogContainer>
+              <Button onPress={() => setStep(1)}>Start</Button>
+            </>
+          );
+        }
+
+        renderWithRoot(<Page />);
+
+        await open('Start');
+        await open('Next');
+      },
+    ],
+  ])('keeps a list readable in a second dialog %s', async (_, openDialogs) => {
+    await openDialogs();
+    await open(/Fruit/);
+
+    await waitFor(async () =>
+      expect(await readWithScreenReader()).toContainEqual(
+        expect.stringMatching(/^option, Apple/),
+      ),
+    );
+
+    const reading = await readWithScreenReader();
+
+    expect(reading).not.toContain('Pick a new name');
+    expect(reading).not.toContain(BEHIND);
+  });
+
   it('keeps a tooltip opened inside it readable', async () => {
     renderDialog(<Button tooltip="Explains the rename">Help</Button>);
 
