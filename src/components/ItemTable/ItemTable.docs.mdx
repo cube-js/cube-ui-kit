@@ -175,7 +175,7 @@ interface CubeItemTableColumn<T> {
 
 #### `CubeTableColumnHeader`
 
-Every slot maps 1:1 onto the `Item` rendered inside the header cell, so a header gets an icon, a description, a tooltip and actions for free:
+The title slots map onto the `Item` rendered inside the header cell, so a header gets an icon, a description and a tooltip for free, and `styles` style that `Item`. `actions` and `menu` sit outside it, on the cell's far side:
 
 ```jsx
 {

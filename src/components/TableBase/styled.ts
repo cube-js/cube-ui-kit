@@ -1306,16 +1306,21 @@ export const TableHeaderItem = tasty(Item, {
      * tracks share the free space equally, so the title itself is centred,
      * with the arrow beside it. Above an inline description, the arrow's slot
      * stays on the title's line (`after-label` does that for the suffix), and
-     * the description runs under the whole run, its extra width going to
-     * the side away from the column's alignment edge.
+     * the description runs under the whole run. Inline or block, a description
+     * wider than the title gives its extra width to the side away from the
+     * column's alignment edge, so the title still lines up with the values.
      */
     gridTemplate: {
       'align=center & description=none':
         '"icon prefix label suffix rightIcon actions pinned" auto "icon prefix label suffix rightIcon actions pinned" auto / max-content 1fr minmax(0, max-content) 1fr max-content max-content max-content',
       'align=center & description=inline & has-label':
         '"icon prefix label suffix rightIcon actions pinned" auto "icon description description description rightIcon actions pinned" auto / max-content 1fr minmax(0, max-content) 1fr max-content max-content max-content',
+      'align=center & description=block':
+        '"icon prefix label suffix rightIcon actions pinned" auto "description description description description description description description" auto / max-content 1fr minmax(0, max-content) 1fr max-content max-content max-content',
       'align=end & description=inline & has-label':
         '"icon prefix label suffix rightIcon actions pinned" auto "icon description description description rightIcon actions pinned" auto / max-content 1fr minmax(0, max-content) max-content max-content max-content max-content',
+      'align=end & description=block':
+        '"icon prefix label suffix rightIcon actions pinned" auto "description description description description description description description" auto / max-content 1fr minmax(0, max-content) max-content max-content max-content max-content',
     },
     // The arrow spaces itself from the title (see `SortIndicator`), so the
     // consumer's own suffix keeps `Item`'s default flush placement.
@@ -1333,14 +1338,14 @@ export const TableHeaderItem = tasty(Item, {
     Label: { whiteSpace: 'inherit' },
     // Mirrors an `after-label` suffix where the prefix track takes free space:
     // the prefix keeps the title's side of it and its own width as the floor,
-    // and above a description it sits on the title's line.
+    // and above an inline description it sits on the title's line.
     Prefix: {
       placeSelf: {
-        'align=center | (align=end & description=inline & has-label)':
+        'align=center | (align=end & ((description=inline & has-label) | description=block))':
           'stretch end',
       },
       width: {
-        'align=center | (align=end & description=inline & has-label)':
+        'align=center | (align=end & ((description=inline & has-label) | description=block))':
           'min max-content',
       },
       placeItems: {

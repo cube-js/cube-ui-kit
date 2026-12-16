@@ -187,7 +187,10 @@ export interface CubeTableColumnHeader {
   descriptionPlacement?: CubeItemProps['descriptionPlacement'];
   /** `true` = auto tooltip when the label is truncated. */
   tooltip?: CubeItemProps['tooltip'];
-  /** Controls beside the title, before the `menu` trigger. */
+  /**
+   * Controls on the cell's far side, away from the column's `align`, before
+   * the `menu` trigger.
+   */
   actions?: ReactNode;
   /**
    * Hide `actions` and the `menu` trigger until the header cell is hovered or
@@ -221,6 +224,10 @@ export interface CubeTableColumnHeader {
    * takeover that wants a menu owns the trigger too.
    */
   render?: (ctx: CubeTableHeaderContext) => ReactNode;
+  /**
+   * Styles for the title's `Item`. They don't reach `actions` or the `menu`
+   * trigger, which sit outside it.
+   */
   styles?: Styles;
 }
 

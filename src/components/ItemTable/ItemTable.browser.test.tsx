@@ -228,49 +228,56 @@ describe('ItemTable layout', () => {
       );
     });
 
-    it("stays on the title's line above a description, in every alignment", async () => {
-      renderWithRoot(
-        <ItemTable
-          data={ROWS}
-          columns={SORTABLE_COLUMNS.map((column) => ({
-            ...column,
-            minWidth: 220,
-            align: column.key === 'region' ? 'center' : column.align,
-            header: { description: 'Where it runs, per region' },
-          }))}
-          width="900px"
-        />,
-      );
+    it.each(['inline', 'block'] as const)(
+      "stays on the title's line above a %s description, in every alignment",
+      async (descriptionPlacement) => {
+        renderWithRoot(
+          <ItemTable
+            data={ROWS}
+            columns={SORTABLE_COLUMNS.map((column) => ({
+              ...column,
+              minWidth: 220,
+              align: column.key === 'region' ? 'center' : column.align,
+              header: {
+                description: 'Where it runs, per region',
+                descriptionPlacement,
+              },
+            }))}
+            width="900px"
+          />,
+        );
 
-      await nextFrame();
+        await nextFrame();
 
-      const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+        const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
 
-      // In a centred or end-aligned column, the arrow sat between the title
-      // and the description, its slot spanning both lines.
-      for (const key of ['name', 'region', 'queries']) {
+        // In a centred or end-aligned column, the arrow sat between the title
+        // and the description, its slot spanning both lines.
+        for (const key of ['name', 'region', 'queries']) {
+          expect(
+            Math.abs(middle(arrowBox(key)) - middle(titleBox(key))),
+          ).toBeLessThanOrEqual(1);
+        }
+
+        // A description wider than the title leaves the title where the column
+        // puts it, and the arrow beside it. Under a block description, the
+        // title sat at the run's start, 49px off centre here.
+        const center = (box: DOMRect) => (box.left + box.right) / 2;
+
         expect(
-          Math.abs(middle(arrowBox(key)) - middle(titleBox(key))),
+          Math.abs(
+            center(titleBox('region')) -
+              center(headerCell('region').getBoundingClientRect()),
+          ),
         ).toBeLessThanOrEqual(1);
-      }
-
-      // A description wider than the title leaves the title where the column
-      // puts it, and the arrow beside it.
-      const center = (box: DOMRect) => (box.left + box.right) / 2;
-
-      expect(
-        Math.abs(
-          center(titleBox('region')) -
-            center(headerCell('region').getBoundingClientRect()),
-        ),
-      ).toBeLessThanOrEqual(1);
-      expect(Math.round(titleBox('queries').right)).toBe(
-        Math.round(glyphBox(bodyCell('queries')).right),
-      );
-      expect(
-        titleBox('queries').left - arrowBox('queries').right,
-      ).toBeLessThanOrEqual(12);
-    });
+        expect(Math.round(titleBox('queries').right)).toBe(
+          Math.round(glyphBox(bodyCell('queries')).right),
+        );
+        expect(
+          titleBox('queries').left - arrowBox('queries').right,
+        ).toBeLessThanOrEqual(12);
+      },
+    );
   });
 
   describe('header actions', () => {
