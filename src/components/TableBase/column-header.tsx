@@ -5,11 +5,7 @@ import { ArrowNarrowUpIcon } from '../../icons/ArrowNarrowUpIcon';
 import { ItemActionProvider } from '../../providers/ItemActionContext';
 import { ACTIONS_EVENT_HANDLERS } from '../Item/Item';
 
-import {
-  TableHeaderActions,
-  TableHeaderContent,
-  TableHeaderItem,
-} from './styled';
+import { TableHeaderContent, TableHeaderItem } from './styled';
 
 import type { ReactNode } from 'react';
 import type {
@@ -107,8 +103,8 @@ const HeaderRenderLabel = tasty({ styles: { display: 'contents' } });
  * What a data column's header cell shows.
  *
  * `header.render` takes the whole cell over. Otherwise a `TableHeaderItem`
- * carries the title, the `header` slots and the sort arrow, and a
- * `TableHeaderActions` zone beside it the actions: the consumer's own, then
+ * carries the title, the `header` slots and the sort arrow, and an `Actions`
+ * zone at the cell's end the actions: the consumer's own, then
  * `menuTrigger`.
  *
  * `titleId` goes on the title, or on a wrapper around `header.render`'s
@@ -223,9 +219,14 @@ function DefaultColumnHeaderContent<T>({
     ) : undefined;
 
   // The title run hugs its content, and `TableHeaderContent` places it by the
-  // column's alignment, with the actions at the far side: see there.
+  // column's alignment, with the actions at the cell's end: see there.
   return (
-    <TableHeaderContent mods={{ align }}>
+    <TableHeaderContent
+      mods={{
+        align,
+        'auto-hide': actions != null && (header?.autoHideActions ?? true),
+      }}
+    >
       <TableHeaderItem
         icon={header?.icon}
         rightIcon={header?.rightIcon}
@@ -246,16 +247,15 @@ function DefaultColumnHeaderContent<T>({
         {column.title}
       </TableHeaderItem>
       {actions != null ? (
-        <TableHeaderActions
+        <div
           data-element="Actions"
-          mods={{ align, 'auto-hide': header?.autoHideActions ?? true }}
           // A press on an action must not also sort the column.
           {...ACTIONS_EVENT_HANDLERS}
         >
           <ItemActionProvider type="item" theme={header?.theme}>
             {actions}
           </ItemActionProvider>
-        </TableHeaderActions>
+        </div>
       ) : null}
     </TableHeaderContent>
   );

@@ -187,14 +187,13 @@ export interface CubeTableColumnHeader {
   descriptionPlacement?: CubeItemProps['descriptionPlacement'];
   /** `true` = auto tooltip when the label is truncated. */
   tooltip?: CubeItemProps['tooltip'];
-  /**
-   * Controls on the cell's far side, away from the column's `align`, before
-   * the `menu` trigger.
-   */
+  /** Controls at the cell's end, whatever its `align`, before the `menu` trigger. */
   actions?: ReactNode;
   /**
    * Hide `actions` and the `menu` trigger until the header cell is hovered or
-   * keyboard-focused, keeping their place. @default true
+   * keyboard-focused. They keep their place, except in an end-aligned column,
+   * where the title gives way to them as they show, so it lines up with the
+   * values at rest. Shown at rest on a device without hover. @default true
    */
   autoHideActions?: boolean;
   /**

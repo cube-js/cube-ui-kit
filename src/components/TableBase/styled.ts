@@ -466,13 +466,6 @@ export const TableElement = tasty({
         '': 0,
         '@own(sortable) & (@own(:hover) | @own(:focus-visible))': 0.4,
       },
-      // Whether auto-hidden header actions show — read by `TableHeaderActions`,
-      // for the same reason: they cannot ask about the cell they sit in. Its
-      // menu stays marked while open, after the pointer has left the cell.
-      '$header-actions-shown': {
-        '': 0,
-        '@own(:hover) | @own(:focus-visible) | @own(menu-open)': 1,
-      },
       // How far the handle hangs past this cell's trailing edge — read by
       // `Resizer`. Published as an inherited custom property rather than asked
       // for from the handle with `@parent(...)`: a sub-element's state keys
@@ -1217,24 +1210,78 @@ export const TableTreeTogglePlaceholder = tasty({
 
 /**
  * The header cell's content: the title run, placed by the column's `align`,
- * and the actions zone on the far side of it, at the cell's end (its start in
- * an end-aligned column, as AG Grid mirrors a right-aligned header). The
- * title then lines up with the values below it, the actions never sit in the
- * middle of a centred column, and the free space is between the two.
+ * and the actions zone at the cell's end, as in `Item`. The title then lines
+ * up with the values below it, the actions never sit in the middle of a
+ * centred column, and the free space is between the two.
  *
  * The run's track hugs it and gives way first when the room runs short; the
  * actions zone never shrinks. Centred, the run sits between two equal tracks,
  * so it is centred on the whole cell while there is room, and moves off
  * centre rather than under the actions when there is not.
+ *
+ * It is the `<th>`'s direct child, which is how `Actions` follows the cell's
+ * hover: see `@actions-hidden`.
  */
 export const TableHeaderContent = tasty({
   styles: {
+    /**
+     * Auto-hidden actions while they are hidden: until the header cell is
+     * hovered or keyboard-focused, while its menu is open, or with focus inside
+     * them. Read off the cell itself (`@parent(…, >)`, this element's parent),
+     * not from inside `Actions`, whose own parent is this element. Never on a
+     * device without hover, which could not reveal them: there they show at
+     * rest, as row actions do.
+     */
+    '@actions-hidden':
+      'auto-hide & !@parent(:hover | :focus-visible | menu-open, >) & !:focus-within & !@media(hover: none)',
     display: 'grid',
     placeItems: 'center stretch',
     gridTemplate: {
       '': '"run . actions" / minmax(0, max-content) 1fr max-content',
       'align=center': '". run actions" / 1fr minmax(0, max-content) 1fr',
-      'align=end': '"actions . run" / max-content 1fr minmax(0, max-content)',
+      'align=end': '". run actions" / 1fr minmax(0, max-content) max-content',
+    },
+
+    /**
+     * The header's actions: `header.actions`, then the column menu's `⋮`.
+     *
+     * Outside `TableHeaderItem`, so the title run hugs its content and the
+     * actions keep the cell's end whatever the column's `align`. Auto-hidden
+     * ones fade in, and keep their width while hidden, so the title never
+     * re-truncates under the cursor. Except in an end-aligned column: there
+     * the reserved width would hold the title off the values below it, so
+     * hidden actions take no room, and shown they grow in and the title gives
+     * way, as `Item`'s default `hiddenActionsSpace="collapse"` does.
+     *
+     * Only this element's own children: a consumer's action may carry an
+     * `Actions` element of its own.
+     */
+    Actions: {
+      $: '>',
+      gridArea: 'actions',
+      display: 'flex',
+      gap: '$item-gap',
+      placeItems: 'center',
+      placeSelf: 'center end',
+      // The end keeps the cell padding, as the title does on its own side; the
+      // start the least gap from a title that runs out of room. Collapsed, only
+      // the end is left, so the title sits at the cell padding as the values do.
+      paddingInline: {
+        '': '.5x $cell-padding-x',
+        '@actions-hidden & align=end': '0 $cell-padding-x',
+      },
+      width: {
+        '': 'max calc-size(max-content, size)',
+        '@actions-hidden & align=end': 'max 0px',
+      },
+      // A collapsed action is invisible but would still spill over the title
+      // and catch a press there. `clip` removes that hit area and keeps the
+      // action focusable, so `:focus-within` still reveals it.
+      overflow: { '': undefined, '@actions-hidden & align=end': 'clip' },
+      opacity: { '': 1, '@actions-hidden': 0 },
+      transition:
+        'width $transition ease-out, opacity $transition ease-out, padding-inline $transition ease-out',
+      interpolateSize: 'allow-keywords',
     },
   },
 });
@@ -1246,8 +1293,8 @@ export const TableHeaderContent = tasty({
  * `columnheader` would claim the column is selected rather than sorted.
  *
  * Keeping it inside also means the `<th>` owns the interaction fill while
- * `Item` contributes only layout. The actions are not in it:
- * `TableHeaderActions` sits beside it.
+ * `Item` contributes only layout. The actions are not in it: they sit
+ * beside it, in `TableHeaderContent`'s `Actions`.
  */
 export const TableHeaderItem = tasty(Item, {
   as: 'div',
@@ -1291,12 +1338,11 @@ export const TableHeaderItem = tasty(Item, {
     '$run-padding-left': {
       '': '$cell-padding-x',
       'has-icon': '1x',
-      'with-actions & align=end': 0,
     },
     '$run-padding-right': {
       '': '$cell-padding-x',
       'has-right-icon': 0,
-      'with-actions & !align=center & !align=end': 0,
+      'with-actions & !align=center': 0,
     },
     padding: '0 $run-padding-right 0 $run-padding-left',
 
@@ -1361,37 +1407,5 @@ export const TableHeaderItem = tasty(Item, {
     // column does: the `<th>` sets `text-align`, which `Item`'s description
     // would otherwise override.
     Description: { textTransform: 'none', textAlign: 'inherit' },
-  },
-});
-
-/**
- * The header's actions: `header.actions`, then the column menu's `⋮`.
- *
- * Outside `TableHeaderItem`, so they keep the cell's far side whatever the
- * title's alignment (see `TableHeaderContent`). Auto-hidden ones fade in on
- * the header cell's hover or keyboard focus, or while its menu is open
- * (`$header-actions-shown`, published by `HeaderCell`), or with focus inside
- * them. They keep their width while hidden: only the opacity moves, so the
- * title never re-truncates under the cursor.
- */
-export const TableHeaderActions = tasty({
-  styles: {
-    gridArea: 'actions',
-    display: 'flex',
-    gap: '$item-gap',
-    placeItems: 'center',
-    placeSelf: 'center end',
-    // The far side keeps the cell padding, as the title does on its own side;
-    // the near side the least gap from a title that runs out of room.
-    paddingInline: {
-      '': '.5x $cell-padding-x',
-      'align=end': '$cell-padding-x .5x',
-    },
-    opacity: {
-      '': 1,
-      'auto-hide': '$header-actions-shown',
-      'auto-hide & :focus-within': 1,
-    },
-    transition: 'opacity',
   },
 });

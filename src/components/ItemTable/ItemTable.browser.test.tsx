@@ -301,16 +301,24 @@ describe('ItemTable layout', () => {
         .querySelector('[data-element="Actions"] button')!
         .getBoundingClientRect();
 
-    it("keep the cell's far side, and the title its place", async () => {
+    const cellBox = (key: string) => headerCell(key).getBoundingClientRect();
+    const title = (key: string) =>
+      glyphBox(headerCell(key).querySelector('[data-element="Label"]')!);
+
+    it("keep the cell's end, and the title its place at rest", async () => {
       renderWithRoot(
-        <ItemTable data={ROWS} columns={ACTION_COLUMNS} width="900px" />,
+        <>
+          {/* Somewhere to park the pointer that is not the table. */}
+          <div id="away" style={{ height: 40 }}>
+            away
+          </div>
+          <ItemTable data={ROWS} columns={ACTION_COLUMNS} width="900px" />
+        </>,
       );
 
+      await realInput.hover(document.getElementById('away')!);
       await nextFrame();
 
-      const cellBox = (key: string) => headerCell(key).getBoundingClientRect();
-      const title = (key: string) =>
-        glyphBox(headerCell(key).querySelector('[data-element="Label"]')!);
       const center = (box: DOMRect) => (box.left + box.right) / 2;
 
       // At the end, the cell padding short of the edge, as the title is on
@@ -326,14 +334,49 @@ describe('ItemTable layout', () => {
       expect(
         Math.abs(center(title('region')) - center(cellBox('region'))),
       ).toBeLessThanOrEqual(1);
-      // End-aligned: they go to the start, so the title stays flush with the
-      // values. It sat their width short of them.
-      expect(
-        Math.round(triggerBox('queries').left - cellBox('queries').left),
-      ).toBe(16);
+      // End-aligned and hidden, they take no room, so the title stays flush
+      // with the values: only the cell padding is left of them.
+      expect(Math.round(actionsBox('queries').width)).toBe(16);
       expect(Math.round(title('queries').right)).toBe(
         Math.round(glyphBox(bodyCell('queries')).right),
       );
+    });
+
+    it('make room at the end of an end-aligned column when shown', async () => {
+      renderWithRoot(
+        <>
+          <div id="away" style={{ height: 40 }}>
+            away
+          </div>
+          <ItemTable data={ROWS} columns={ACTION_COLUMNS} width="900px" />
+        </>,
+      );
+
+      await realInput.hover(document.getElementById('away')!);
+      await nextFrame();
+
+      const atRest = title('queries').right;
+
+      await realInput.hover(headerCell('queries'));
+      await vi.waitFor(() =>
+        expect(
+          getComputedStyle(
+            headerCell('queries').querySelector('[data-element="Actions"]')!,
+          ).opacity,
+        ).toBe('1'),
+      );
+      // Past the width transition.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      // The `⋮` sat at the cell's start (the AG Grid mirror), and before that
+      // it would have covered the end of the title.
+      expect(
+        Math.round(cellBox('queries').right - triggerBox('queries').right),
+      ).toBe(16);
+      expect(title('queries').right).toBeLessThanOrEqual(
+        triggerBox('queries').left,
+      );
+      expect(title('queries').right).toBeLessThan(atRest);
     });
 
     it('show at rest with autoHideActions off, and hide by default', async () => {
@@ -358,6 +401,14 @@ describe('ItemTable layout', () => {
 
       expect(opacity('name')).toBe('0');
       expect(opacity('queries')).toBe('1');
+      // Shown at rest, at the end of an end-aligned column too, with the title
+      // before them.
+      expect(
+        Math.round(cellBox('queries').right - triggerBox('queries').right),
+      ).toBe(16);
+      expect(title('queries').right).toBeLessThanOrEqual(
+        triggerBox('queries').left,
+      );
     });
 
     it('truncate the title before them in a narrow column', async () => {
@@ -388,11 +439,15 @@ describe('ItemTable layout', () => {
         expect(arrow.right).toBeLessThanOrEqual(actionsBox(key).left);
       }
 
-      const arrow = headerCell('queries')
-        .querySelector('[data-element="SortIndicator"]')!
-        .getBoundingClientRect();
+      // End-aligned, the arrow leads the title, and the title gives way.
+      const label = headerCell('queries').querySelector<HTMLElement>(
+        '[data-element="Label"]',
+      )!;
 
-      expect(arrow.left).toBeGreaterThanOrEqual(actionsBox('queries').right);
+      expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+      expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(
+        actionsBox('queries').left,
+      );
     });
   });
 

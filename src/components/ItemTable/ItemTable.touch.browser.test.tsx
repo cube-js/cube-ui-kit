@@ -111,6 +111,46 @@ describe('ItemTable on a touch screen', () => {
     }
   });
 
+  it('shows auto-hidden header actions at rest, with their room, as nothing can hover', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={[
+          COLUMNS[0],
+          {
+            key: 'id',
+            title: 'Id',
+            align: 'end',
+            width: 160,
+            header: { menu: <Menu.Item key="pin">Pin</Menu.Item> },
+          },
+        ]}
+        paginationMode="off"
+      />,
+    );
+
+    expect(matchMedia('(hover: none)').matches).toBe(true);
+
+    for (const key of ['name', 'id']) {
+      const header = screen
+        .getByRole('grid')
+        .querySelector(`thead th[data-key="${key}"]`)!;
+      const actions = header.querySelector<HTMLElement>(
+        '[data-element="Actions"]',
+      )!;
+      const trigger = actions.querySelector('button')!.getBoundingClientRect();
+      const title = header
+        .querySelector('[data-element="Label"]')!
+        .getBoundingClientRect();
+
+      // They were invisible yet still took a tap.
+      expect(getComputedStyle(actions).opacity).toBe('1');
+      // An end-aligned column's are not collapsed either: its title sits
+      // before them, not under them.
+      expect(title.right).toBeLessThanOrEqual(trigger.left);
+    }
+  });
+
   it('opens a column’s menu above the finger on a long press on its header, without sorting', async () => {
     renderWithRoot(
       <div style={ROOM_ABOVE}>

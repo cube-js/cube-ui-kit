@@ -565,7 +565,7 @@ describe('DataTable column menu visibility', () => {
     await realInput.hover(away);
     await vi.waitFor(() => expect(opacity(slot)).toBe(0));
 
-    // `TableHeaderActions` reads the header cell's `$header-actions-shown`.
+    // The actions read the header cell's hover through `@parent(…, >)`.
     // Pinned here because the whole menu is undiscoverable if it ever stops
     // resolving — and because a synthetic hover cannot see it, so nothing in
     // the jsdom suite can.
@@ -591,9 +591,10 @@ describe('DataTable column menu visibility', () => {
     await realInput.hover(cell);
     await new Promise((resolve) => setTimeout(resolve, 300));
 
-    // The actions keep their width while hidden, so only the opacity moves.
-    // A zone that grew on hover would re-truncate this label — the header text
-    // shifting under the cursor as it arrives.
+    // In a start-aligned column the actions keep their width while hidden,
+    // so only the opacity moves. A zone that grew on hover would re-truncate
+    // this label — the header text shifting under the cursor as it arrives.
+    // (An end-aligned column's do grow: see ItemTable's browser spec.)
     expect(label.getBoundingClientRect().width).toBe(atRest);
   });
 

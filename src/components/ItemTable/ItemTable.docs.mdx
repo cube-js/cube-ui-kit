@@ -175,7 +175,7 @@ interface CubeItemTableColumn<T> {
 
 #### `CubeTableColumnHeader`
 
-The title slots map onto the `Item` rendered inside the header cell, so a header gets an icon, a description and a tooltip for free, and `styles` style that `Item`. `actions` and `menu` sit outside it, on the cell's far side:
+The title slots map onto the `Item` rendered inside the header cell, so a header gets an icon, a description and a tooltip for free, and `styles` style that `Item`. `actions` and `menu` sit outside it, at the cell's end:
 
 ```jsx
 {
@@ -193,7 +193,7 @@ The title slots map onto the `Item` rendered inside the header cell, so a header
 
 `header.render(ctx)` takes over the cell's content entirely.
 
-The header follows `column.align`: its title lines up with the values below it, at the start, centred or at the end. On a sortable column the sort arrow sits beside the title, on the side away from that edge: after the title, or before it in an end-aligned column (`↑ Orders`), so the title stays flush with the numbers. A centred title is itself centred, with the arrow beside it, unless a `header.description` needs the room beside the actions. The arrow goes after your `header.suffix` (before your `header.prefix` at the end) and stays on the title's line above a `header.description`; `header.rightIcon` follows the title and its arrow. The header's `actions` and its `menu`'s `⋮` take the cell's far side: its end, or its start in an end-aligned column. The arrow and the hidden actions keep their place, so toggling a sort or hovering never shifts the title, and the title truncates before either gives way.
+The header follows `column.align`: its title lines up with the values below it, at the start, centred or at the end. On a sortable column the sort arrow sits beside the title, on the side away from that edge: after the title, or before it in an end-aligned column (`↑ Orders`), so the title stays flush with the numbers. A centred title is itself centred, with the arrow beside it, unless a `header.description` needs the room beside the actions. The arrow goes after your `header.suffix` (before your `header.prefix` at the end) and stays on the title's line above a `header.description`; `header.rightIcon` follows the title and its arrow. The header's `actions` and its `menu`'s `⋮` take the cell's end, whatever its alignment. The arrow keeps its place, so toggling a sort never shifts the title, and the title truncates before the arrow or the actions give way. Hidden actions keep their place too, except in an end-aligned column, where they would hold the title off the numbers: there the title gives way as they show.
 
 ### Base Properties
 
@@ -402,7 +402,7 @@ Client-side sorting compares raw `getValue` results — numerically for numbers,
 
 ### Header actions
 
-`header.actions` puts controls in the header cell, and `header.menu` adds a column menu behind a `⋮` trigger after them. They keep the cell's far side, away from the column's `align`: its end, or its start in an end-aligned column, so the title stays where the values are. They are hidden until the header is hovered or keyboard-focused, keeping their place; `autoHideActions: false` shows them at rest, as below. Pressing one never sorts the column.
+`header.actions` puts controls in the header cell, and `header.menu` adds a column menu behind a `⋮` trigger after them. They sit at the cell's end, whatever the column's `align`, as in `Item`. They are hidden until the header is hovered or keyboard-focused, and always shown on a device without hover; `autoHideActions: false` shows them at rest, as below. Hidden, they keep their place, so the title does not move as they show. In an end-aligned column they take no room until they show, so the title lines up with the numbers at rest and gives way to them on hover. Pressing one never sorts the column.
 
 ```jsx
 {

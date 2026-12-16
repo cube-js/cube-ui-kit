@@ -526,12 +526,12 @@ export const Sorting: Story = {
 };
 
 /**
- * `header.actions` and the column menu's `⋮` keep the cell's far side, away
- * from the column's `align`: at its end, or at its start in an end-aligned
- * column. A centred title stays centred and an end-aligned one stays flush with
- * its values. `autoHideActions: false` shows them at rest, so this story shows
- * where they sit; by default they appear on hover or keyboard focus, keeping
- * their place.
+ * `header.actions` and the column menu's `⋮` sit at the cell's end, whatever
+ * the column's `align`, as in `Item`. A centred title stays centred, and an
+ * end-aligned one sits before them. `autoHideActions: false` shows them at
+ * rest, so this story shows where they sit; by default they appear on hover or
+ * keyboard focus, and an end-aligned title, flush with its values at rest,
+ * gives way to them.
  */
 export const HeaderActions: Story = {
   args: {

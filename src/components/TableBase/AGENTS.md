@@ -63,7 +63,7 @@ Keyboard cell navigation moves through the display order, so the active cell lan
 
 `Item` emits `aria-selected` whenever `isSelected` is set (in `renderItemElement`, unless the row sets `aria-pressed`), which on a `columnheader` claims the column is _selected_ rather than _sorted_. It is also `inline-grid` with its own intrinsic size, and it paints its own hover/pressed ramp.
 
-So `TableHeaderItem` sits inside the header cell: the `<th>` owns the interaction fill and the ARIA, `Item` lays out the title run. The actions are not in it: `TableHeaderActions` sits beside it, so they keep the cell's far side whatever the column's `align`, and it stops click/pointer/Enter/Space propagation with `Item`'s own `ACTIONS_EVENT_HANDLERS`, so pressing a column menu can never trigger the sort.
+So `TableHeaderItem` sits inside the header cell: the `<th>` owns the interaction fill and the ARIA, `Item` lays out the title run. The actions are not in it: `TableHeaderContent`'s `Actions` sits beside it, at the cell's end whatever the column's `align`, and stops click/pointer/Enter/Space propagation with `Item`'s own `ACTIONS_EVENT_HANDLERS`, so pressing a column menu can never trigger the sort. `TableHeaderContent` must stay the `<th>`'s direct child: auto-hidden actions read the cell's hover, focus and open menu through `@parent(…, >)`, which sees one level up.
 
 **At most one `Item` per body row.** `Item` runs `useHotkeys` on every instance even with no `hotkeys` prop, and its `@interacted` alias uses `:has()`. One per cell would churn hundreds of subscriptions per scroll tick. Every other cell uses `TextItem`.
 
