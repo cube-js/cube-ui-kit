@@ -131,7 +131,18 @@ it('passes harnesspm check as packed: every docs link leads to a shipped file', 
   expect(output).toContain('harness is valid');
 });
 
-it("ships the setup the Tasty patch names: tasty:styles loads UI Kit's config from the tarball", () => {
+/** Runs the `tasty` command that Tasty's harness tools run, and returns its JSON. */
+const tastyCommand = (...args: string[]) =>
+  JSON.parse(
+    execFileSync(
+      process.execPath,
+      [resolve('node_modules/@tenphi/tasty/bin/tasty.mjs'), ...args, '--json'],
+      { encoding: 'utf8' },
+    ),
+  );
+
+/** The tarball's file that the Tasty patch names in `--setup`. */
+function patchSetup() {
   const patch = readFileSync(
     join(packageRoot, 'harness/dev.harnesspm/patches/tasty-usage.patch.md'),
     'utf8',
@@ -140,23 +151,27 @@ it("ships the setup the Tasty patch names: tasty:styles loads UI Kit's config fr
 
   expect(setup).toBeDefined();
 
-  const result = JSON.parse(
-    execFileSync(
-      process.execPath,
-      [
-        resolve(
-          'node_modules/@tenphi/tasty/harness/dev.harnesspm/scripts/styles.mjs',
-        ),
-        '{"padding":"2x","fill":"#surface"}',
-        '--setup',
-        join(packageRoot, setup!),
-        '--json',
-      ],
-      { encoding: 'utf8' },
-    ),
+  return join(packageRoot, setup!);
+}
+
+it("ships the setup the Tasty patch names: tasty:styles loads UI Kit's config from the tarball", () => {
+  const result = tastyCommand(
+    'styles',
+    '{"padding":"2x","fill":"#surface"}',
+    '--setup',
+    patchSetup(),
   );
 
   expect(result.config.units.x).toBe('var(--gap)');
   expect(result.css).toContain('padding: calc(2 * var(--gap))');
   expect(result.warnings).toEqual([]);
+});
+
+it("tasty:config lists UI Kit's states and recipes with the setup the Tasty patch names", () => {
+  const result = tastyCommand('config', '--setup', patchSetup());
+
+  expect(result.states).toEqual(
+    expect.arrayContaining(['@dark', '@hc', '@reduced-motion']),
+  );
+  expect(result.recipes).toEqual(expect.arrayContaining(['reset', 'button']));
 });

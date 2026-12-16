@@ -6,30 +6,30 @@
       "project": true
     },
     "@harnesspm/cli": {
-      "version": "0.22.0",
+      "version": "0.24.0",
       "plugin": "harnesspm",
-      "integrity": "sha512-NiTGhk/ag/eCQIEwr71P0fI1PiwHd0PyPy6LgJwndXURITQy6tiOouNTStBAHV/ksztv+z5l2RliZ/vdMN3K/w=="
+      "integrity": "sha512-9ZbOKkTsXekCzg+ADBU2SbcYh394PU881sJ0QTVlKZ9MW915mQVhrp/NJL1M71wX54nrVJcCBRf8IejvCADzEg=="
     },
     "@tenphi/eslint-plugin-tasty": {
-      "version": "1.22.0",
+      "version": "1.25.0",
       "plugin": "tasty-lint",
-      "integrity": "sha512-H+gZ/ftR2mcw0I4SwxnIp/d9PxWYGqN3Xkm+tQXnMnNdj699AbvUhI5r2QOhzOJTm6MdR99slQUceXnrG91+yQ=="
+      "integrity": "sha512-9b30L/HGK/FSqXWKEQwsIm4XCOBzxbHJSImLV/B94UZcTc7fB+FfACTpRhyjDtq/K91rX1mqKXSDCoVV0Vrm8A=="
     },
     "@tenphi/glaze": {
-      "version": "3.4.1",
+      "version": "3.5.1",
       "plugin": "glaze",
-      "integrity": "sha512-fub4V4hbX89HJGyN8MphWn+1Xi3ScQFSLZ8uILTudX5gdAPq8hU5+nvx/ZcEzWsJrqtv5XIST2m9dH+JFnrZgw=="
+      "integrity": "sha512-vE2kLQXGNZlVRU0MHWmzO40xJiVU4FcQipN1n1L4jMgyhxeYCIOsrvwiKTWZ6AFZUXrpjW6RePd9oySlgqrxMw=="
     },
     "@tenphi/tasty": {
-      "version": "3.19.5",
+      "version": "3.25.0",
       "plugin": "tasty",
-      "integrity": "sha512-BODxNjkCIx7bt3dvnBVMxbiPpPXGa43f2dINB2yM9BIt3Mbj1GxGEIZQH0pMa/8n9Lnb2Fc24XYnfwcBFwlyzg=="
+      "integrity": "sha512-+NzX/zFYi5q1Vthohh17bvFWfACe0iFQtAgUlI/zXVQ4WMEVd4n8vs3ZB6N2A/4zFNmu4E9x1/sbSc3vmqmq2Q=="
     }
   },
   "units": {
     "glaze:docs": {
       "kind": "docs",
-      "hash": "7c71bab5e9c0dc38"
+      "hash": "a4be17e936eb7d89"
     },
     "glaze:rules/colors": {
       "kind": "rules",
@@ -37,19 +37,19 @@
     },
     "glaze:scripts/audit": {
       "kind": "scripts",
-      "hash": "76c8bd4f3a932cbe"
+      "hash": "7a3ad46a88a68123"
     },
     "glaze:scripts/color": {
       "kind": "scripts",
-      "hash": "387afa2d7cd05bcc"
+      "hash": "033bf412d8f8c398"
     },
     "glaze:scripts/contrast": {
       "kind": "scripts",
-      "hash": "2cf9df61e86babf6"
+      "hash": "43aa712fcb08c2e5"
     },
     "glaze:scripts/inspect": {
       "kind": "scripts",
-      "hash": "3f9e1fa0c1539152"
+      "hash": "a1eb43deddbc1871"
     },
     "glaze:skills/glaze-theme": {
       "kind": "skills",
@@ -57,7 +57,7 @@
     },
     "harnesspm:docs": {
       "kind": "docs",
-      "hash": "dc8804242e887b90"
+      "hash": "a959dd7a19528c0c"
     },
     "harnesspm:rules/generated-files": {
       "kind": "rules",
@@ -69,11 +69,11 @@
     },
     "harnesspm:skills/harnesspm-export": {
       "kind": "skills",
-      "hash": "406fe93423c78307"
+      "hash": "1ae8e35300e45e8d"
     },
     "harnesspm:skills/harnesspm-import": {
       "kind": "skills",
-      "hash": "b48ac7ea0f4cd678"
+      "hash": "0a003143d732658a"
     },
     "harnesspm:skills/harnesspm-improve": {
       "kind": "skills",
@@ -81,7 +81,7 @@
     },
     "tasty-lint:docs": {
       "kind": "docs",
-      "hash": "8318cb3339fdfcc8"
+      "hash": "71bb461846bc37f3"
     },
     "tasty-lint:hooks/check-edit": {
       "kind": "hooks",
@@ -89,7 +89,7 @@
     },
     "tasty-lint:rules/usage": {
       "kind": "rules",
-      "hash": "96bcd61ec50d3d70"
+      "hash": "9882eb5fde4f6115"
     },
     "tasty-lint:scripts/check": {
       "kind": "scripts",
@@ -101,15 +101,23 @@
     },
     "tasty:docs": {
       "kind": "docs",
-      "hash": "3f6a3375656924a3"
+      "hash": "81792d3ed823b8a7"
     },
     "tasty:rules/usage": {
       "kind": "rules",
-      "hash": "cdf65c084ef957e7"
+      "hash": "738cfebccda97094"
+    },
+    "tasty:scripts/config": {
+      "kind": "scripts",
+      "hash": "e5fdabe15dcdc2f1"
+    },
+    "tasty:scripts/config-sync": {
+      "kind": "scripts",
+      "hash": "ab29e0a2f0f24435"
     },
     "tasty:scripts/styles": {
       "kind": "scripts",
-      "hash": "18461d8bcdc568a1"
+      "hash": "e3fb60fab13dfab9"
     },
     "uikit:rules/usage": {
       "kind": "rules",
@@ -132,15 +140,15 @@
     },
     "tasty-lint:rules/usage": {
       "harnesspm/patches/tasty-lint-usage.patch.md": {
-        "Exceptions": "14f40fdd7def7f18"
+        "Exceptions": "4f740ed6e03905bc"
       }
     },
     "tasty:rules/usage": {
       "harness/dev.harnesspm/patches/tasty-usage.patch.md": {
-        "Checking styles": "6fc039e8c6929820"
+        "Checking styles": "6a0aea6a533c6cda"
       },
       "harnesspm/patches/tasty-usage.patch.md": {
-        "Checking styles": "4b230e97b8d34dbc"
+        "Checking styles": "7e998993bc776e01"
       }
     },
     "uikit:rules/usage": {

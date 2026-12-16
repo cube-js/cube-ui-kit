@@ -5,7 +5,11 @@ import { ItemAction } from '../components/ItemAction/ItemAction';
 import { ItemActionProvider } from '../providers/ItemActionContext';
 import { renderWithRoot } from '../test';
 
-import { canonicalizeClassNames } from './probe';
+import {
+  canonicalizeClassNames,
+  probesMatch,
+  probe as proveRender,
+} from './probe';
 
 /**
  * Tests for the probe primitive itself: is a differential render byte-stable
@@ -27,6 +31,21 @@ function probe(ui: React.ReactElement) {
 
   return { markup, css };
 }
+
+describe('the registry probe', () => {
+  // Tasty puts `data-theme` earlier when `theme` is passed than when Button
+  // falls back to its default: the same attributes in another order.
+  it('ignores the order of attributes, not their values', () => {
+    const bare = proveRender(<Button>Hi</Button>);
+
+    expect(
+      probesMatch(proveRender(<Button theme="default">Hi</Button>), bare),
+    ).toBe(true);
+    expect(
+      probesMatch(proveRender(<Button theme="danger">Hi</Button>), bare),
+    ).toBe(false);
+  });
+});
 
 describe('spike: differential render probe', () => {
   // Button's real `type` default is established only at the JSX site

@@ -16,10 +16,11 @@ import { DefaultValue, PropEntry, SkipReason } from './types';
  * style — we *prove* a default by rendering twice and comparing output. If
  * passing the prop changes nothing observable, it is redundant.
  *
- * Validated in `probe.test.tsx`. The comparison is byte-for-byte apart from two
- * normalisations, both of which drop an arbitrary generated value while keeping
- * structure comparable: React/react-aria element IDs, and tasty class-name hashes
- * (which key on the input style object, so identical CSS can still hash apart).
+ * Validated in `probe.test.tsx`. The comparison is byte-for-byte apart from three
+ * normalisations, each of which drops something arbitrary while keeping
+ * structure comparable: React/react-aria element IDs, tasty class-name hashes
+ * (which key on the input style object, so identical CSS can still hash apart),
+ * and the order of each element's attributes.
  */
 
 export interface Probe {
@@ -39,6 +40,30 @@ export {
   canonicalizeIds,
 } from '../probe/canonicalize';
 
+/**
+ * The element's inner markup with each descendant's attributes in name order.
+ * The order means nothing, but it depends on how a prop arrives: Tasty puts
+ * `data-theme` earlier when `theme` is passed than when the component falls
+ * back to its default, so `<Button theme="default">` would read as a change.
+ */
+function markupWithSortedAttributes(root: HTMLElement): string {
+  const copy = root.cloneNode(true) as HTMLElement;
+
+  for (const element of Array.from(copy.querySelectorAll('*'))) {
+    const attributes = Array.from(element.attributes, ({ name, value }) => ({
+      name,
+      value,
+    })).sort((a, b) => (a.name < b.name ? -1 : 1));
+
+    for (const { name } of attributes) element.removeAttribute(name);
+    for (const { name, value } of attributes) {
+      element.setAttribute(name, value);
+    }
+  }
+
+  return copy.innerHTML;
+}
+
 export function probe(ui: ReactElement): Probe {
   // `baseElement` (document.body), not `container`: overlay components render
   // through a portal, so their markup never appears inside the container.
@@ -46,7 +71,7 @@ export function probe(ui: ReactElement): Probe {
 
   try {
     return {
-      markup: canonicalize(baseElement.innerHTML),
+      markup: canonicalize(markupWithSortedAttributes(baseElement)),
       css: canonicalize(getCSSTextForNode(baseElement)),
     };
   } finally {

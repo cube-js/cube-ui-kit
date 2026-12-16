@@ -24,7 +24,6 @@ const PreElement = tasty({
   as: 'pre',
   qa: 'CodeBlock',
   styleProps: CONTAINER_STYLES.concat([]),
-  className: 'cube-prism-code',
   styles: {
     margin: 0,
     padding: 0,
