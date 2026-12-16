@@ -805,6 +805,32 @@ describe('<PeriodCalendar />', () => {
     expect(getByRole('button', { name: 'Next year' })).not.toBeDisabled();
   });
 
+  it('shows the focus ring on a period focused from the keyboard, not on one pressed', async () => {
+    const { getByRole } = renderWithRoot(
+      <PeriodCalendar picker="month" value={new CalendarDate(2017, 5, 1)} />,
+    );
+
+    const months = getByRole('grid', { name: 'Months' });
+    const month = (name: string) =>
+      within(months).getByRole('button', { name });
+
+    await user.click(month('Mar'));
+
+    expect(month('Mar')).toHaveFocus();
+    expect(month('Mar')).not.toHaveAttribute('data-focused');
+
+    await user.keyboard('{ArrowRight}');
+
+    await waitFor(() => expect(month('Apr')).toHaveFocus());
+    expect(month('Apr')).toHaveAttribute('data-focused');
+    expect(month('Mar')).not.toHaveAttribute('data-focused');
+
+    await user.click(month('Jul'));
+
+    expect(month('Jul')).toHaveFocus();
+    expect(months.querySelector('[data-focused]')).toBeNull();
+  });
+
   it('judges the decade arrows by every year in the decade', () => {
     const { getByRole } = renderWithRoot(
       <PeriodCalendar
