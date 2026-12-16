@@ -1,7 +1,12 @@
 import { CalendarDate, isSameDay } from '@internationalized/date';
 import { mergeStyles, tasty } from '@tenphi/tasty';
 import { useRef } from 'react';
-import { DateValue, useCalendarCell } from 'react-aria';
+import {
+  DateValue,
+  mergeProps,
+  useCalendarCell,
+  useFocusRing,
+} from 'react-aria';
 import { CalendarState, RangeCalendarState } from 'react-stately';
 
 import { CALENDAR_CELL_STYLES } from './styled';
@@ -50,6 +55,8 @@ export function CalendarCell(props: CubeCalendarCellProps) {
     isUnavailable,
     formattedDate,
   } = useCalendarCell({ date }, state, ref);
+  // `isFocused` is also set by a press: `focused` means keyboard focus.
+  let { isFocusVisible, focusProps } = useFocusRing();
 
   const isFinalSelected = selectedRange
     ? date.compare(selectedRange.start) >= 0 &&
@@ -59,7 +66,7 @@ export function CalendarCell(props: CubeCalendarCellProps) {
   return (
     <CalendarCellElement {...cellProps}>
       <CalendarButtonElement
-        {...buttonProps}
+        {...mergeProps(buttonProps, focusProps)}
         ref={ref}
         mods={{
           selected: isFinalSelected,
@@ -67,7 +74,7 @@ export function CalendarCell(props: CubeCalendarCellProps) {
           outside: isOutsideVisibleRange,
           rangeHover: rangeHover && !isFinalSelected,
           pressed: isPressed,
-          focused: isFocused,
+          focused: isFocused && isFocusVisible,
           invalid: isInvalid,
           disabled: isDisabled,
           unavailable: isUnavailable,
