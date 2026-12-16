@@ -32,7 +32,9 @@ interface OwnModalContainment extends ModalContainment {
 
 interface OpenModal {
   modal: Element | null;
-  /** Hides everything but the modal, its layers and the modals `above` it. */
+  /** The overlays opened from the modal, kept readable with it. */
+  layers: Map<Element, number>;
+  /** Hides everything but the modal, the modals `above` it and their layers. */
   hide(above: OpenModal[]): void;
 }
 
@@ -44,7 +46,8 @@ export const ModalContainmentProvider = ModalContainmentContext.Provider;
  * The open modals, in the order they opened. A modal opened while another is
  * open, or in the same commit, need not be one of its layers — a dialog opened
  * through `useDialogContainer` or the alert dialog API is not — so each one
- * keeps the modals above it readable, and they hide it in turn.
+ * keeps the modals above it readable, with the layers opened from them, and
+ * they hide it in turn.
  */
 const openModals: OpenModal[] = [];
 
@@ -64,17 +67,20 @@ function createModalContainment(): OwnModalContainment {
 
   const open: OpenModal = {
     modal: null,
+    layers,
     hide(above) {
       // Hide anew before releasing the previous call, so nothing behind the
       // modal is shown in between. The new call also takes over the old one's
       // observer, dropping what it had not yet hidden, and the release reveals
       // any layer or modal the old call had already hidden.
-      const modals = [open, ...above].flatMap(({ modal }) =>
-        modal ? [modal] : [],
-      );
-      const next = open.modal
-        ? ariaHideOutside([...modals, ...layers.keys()])
-        : undefined;
+      //
+      // A list opened in a modal above registers only with that modal, and a
+      // node this call hides stays hidden whatever the calls above it keep.
+      const kept = [open, ...above].flatMap((each) => [
+        ...(each.modal ? [each.modal] : []),
+        ...each.layers.keys(),
+      ]);
+      const next = open.modal ? ariaHideOutside(kept) : undefined;
 
       release?.();
       release = next;
