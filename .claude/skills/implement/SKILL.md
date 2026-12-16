@@ -3,7 +3,7 @@ name: implement
 description: "Take a UI Kit task from its issue to a merged PR, stage by stage: understand, Entropy gate, ask, build, review rounds, PR, merge, finish. Use when asked to implement, fix or build a UI Kit task end to end from a Linear issue, a Slack thread, a GitHub issue or a description."
 argument-hint: "[Linear issue, Slack thread, GitHub issue or description]"
 metadata:
-  version: "1.5.1"
+  version: "1.6.0"
 ---
 
 # Implement a UI Kit task
@@ -49,7 +49,7 @@ Ask only what changes what you build: a later comment or document that contradic
 
 - **Follow the rules as you write, not in review:** [AGENTS.md](../../../AGENTS.md) and the rules it links under _Rules_.
 - **Tests** per [tests.md](../../../docs/rules/tests.md). A regression test must fail on the pre-fix code: run it there once.
-- **Stories and docs** for a new component or prop ([storybook.md](../../../docs/rules/storybook.md), [documentation.md](../../../docs/rules/documentation.md)), within [the snapshot budget](../../../docs/rules/storybook.md#the-snapshot-budget).
+- **Stories and docs:** every new feature shows in a story, a new one or an existing one extended to show it ([Every Feature Shows in a Story](../../../docs/rules/storybook.md#every-feature-shows-in-a-story)), within [the snapshot budget](../../../docs/rules/storybook.md#the-snapshot-budget); a new component or prop also gets docs ([documentation.md](../../../docs/rules/documentation.md)).
 - **A changeset** when consumers see the change ([Changesets](../../../AGENTS.md#changesets)), with no issue ID in it.
 - **Checks**, in the background: `pnpm lint`, `pnpm test:types` and `pnpm test:once`; after a runtime edit, the two diagnostics [React Compiler](../../../AGENTS.md#react-compiler-skip-manual-memoization) names; `pnpm test:browser` when you change a browser spec or the code one covers; for a public type or package change, `pnpm build`, then `pnpm check:react-package`, `pnpm test:types:consumer`, `pnpm pack:test`, `pnpm check:consumer-declarations` and `pnpm test:package`, in CI's order; and what [Commands](../../../AGENTS.md#commands) says to run after a component API change or a new component, a default prop change, or a token, state alias, preset or recipe change. Leave `pnpm size` to CI ([Bundle Size](../../../docs/rules/ci.md#bundle-size-gate-dependencies-not-growth)). A failure that looks unrelated: run the check on `main` before believing you broke it.
 - **Commit** in logical steps ([commit-changes.md](../../../docs/rules/commit-changes.md); commitlint checks the message), and never skip a hook.

@@ -66,6 +66,17 @@ propName: {
 
 ## Stories
 
+### Every Feature Shows in a Story
+
+Every new feature reaches Storybook in the change that adds it: in a new story, or in an existing story extended to show it. A feature is anything a consumer or a user can see or use that they could not before: a component, a prop or prop value, a slot, a variant, a layout, a behaviour.
+
+- **Extend an existing story** when the feature belongs to what it already shows, such as a new value in its variant matrix. It costs no new snapshot.
+- **Add a story** when no existing one can show the feature without becoming harder to read. It earns its snapshot: no other story shows it ([The Snapshot Budget](#the-snapshot-budget)).
+- **Show it, not just mount it.** A feature hidden at rest (auto-hidden actions, a hover state, an open overlay) needs a prop that shows it or a `play` function that reaches it ([below](#interaction-only-states-need-a-play-function)). One that paints nothing, such as a callback, still gets a story, with `NO_SNAPSHOT` and its reason.
+- **Embed it in the docs page,** next to the feature's prose ([documentation.md](documentation.md)).
+
+Why: a feature with no story has no Chromatic snapshot to catch a regression, and nothing for a reviewer or a consumer to look at. Specs check its geometry and behaviour, but nobody sees it.
+
 ### Named Exports (Preferred)
 
 ```tsx

@@ -15,7 +15,7 @@ Before taking this PR from the draft, please, make sure you have done the follow
 - [ ] Pipeline is passed
 - [ ] Tests are added (including unit tests and stories in the storybook)
 - [ ] Tests are passed successfully
-- [ ] If you're adding a new component/new props, add stories that describe how this component/prop works
+- [ ] Every new feature (a component, prop, variant or behaviour) is shown in a story: a new one, or an existing story extended to show it
 - [ ] Changeset(s) is(are) added
 - [ ] If the size check flagged a third-party package, the baseline entries from its comment are committed and the PR says why
 - [ ] Commit message follows [commit guidelines](https://github.com/cube-js/cube-ui-kit/blob/main/CONTRIBUTING.md)
