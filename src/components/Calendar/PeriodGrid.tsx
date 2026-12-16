@@ -1,5 +1,6 @@
 import { mergeStyles, Styles, tasty } from '@tenphi/tasty';
-import { KeyboardEvent, useLayoutEffect, useRef } from 'react';
+import { KeyboardEvent, Ref, useLayoutEffect, useRef } from 'react';
+import { mergeProps, useFocusRing } from 'react-aria';
 
 import { CALENDAR_CELL_STYLES } from './styled';
 
@@ -68,6 +69,41 @@ export interface CubePeriodGridProps {
   onMoveFocus: (delta: number) => void;
   /** `PageUp` / `PageDown` — one page back or forward. */
   onMovePage: (delta: -1 | 1) => void;
+}
+
+interface PeriodGridButtonProps {
+  ref: Ref<HTMLButtonElement>;
+  cell: CubePeriodGridCell;
+  isTabStop: boolean;
+  onFocus: () => void;
+  onPress: () => void;
+}
+
+function PeriodGridButton(props: PeriodGridButtonProps) {
+  let { ref, cell, isTabStop, onFocus, onPress } = props;
+  // `focused` means keyboard focus, so a pointer press draws no ring.
+  let { isFocusVisible, focusProps } = useFocusRing();
+
+  return (
+    <PeriodGridButtonElement
+      {...mergeProps(focusProps, { onFocus })}
+      ref={ref}
+      type="button"
+      tabIndex={isTabStop ? 0 : -1}
+      disabled={cell.isDisabled}
+      aria-label={cell.ariaLabel}
+      mods={{
+        selected: cell.isSelected,
+        current: cell.isCurrent,
+        outside: cell.isOutside,
+        disabled: cell.isDisabled,
+        focused: isFocusVisible,
+      }}
+      onClick={onPress}
+    >
+      {cell.label}
+    </PeriodGridButtonElement>
+  );
 }
 
 /**
@@ -197,25 +233,15 @@ export function PeriodGrid(props: CubePeriodGridProps) {
                   key={cell.key}
                   aria-selected={!!cell.isSelected}
                 >
-                  <PeriodGridButtonElement
+                  <PeriodGridButton
                     ref={(element: HTMLButtonElement | null) => {
                       cellRefs.current[index] = element;
                     }}
-                    type="button"
-                    tabIndex={index === safeIndex ? 0 : -1}
-                    disabled={cell.isDisabled}
-                    aria-label={cell.ariaLabel}
-                    mods={{
-                      selected: cell.isSelected,
-                      current: cell.isCurrent,
-                      outside: cell.isOutside,
-                      disabled: cell.isDisabled,
-                    }}
+                    cell={cell}
+                    isTabStop={index === safeIndex}
                     onFocus={() => onCellFocus(index)}
-                    onClick={() => onCellPress(index)}
-                  >
-                    {cell.label}
-                  </PeriodGridButtonElement>
+                    onPress={() => onCellPress(index)}
+                  />
                 </PeriodGridCellElement>
               );
             })}
