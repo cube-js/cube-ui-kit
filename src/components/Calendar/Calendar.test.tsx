@@ -232,6 +232,34 @@ describe('<Calendar />', () => {
     expect(getByRole('grid', { name: 'Months' })).toBeTruthy();
     expect(getByRole('button', { name: '2027' })).toBeTruthy();
   });
+
+  it('shows the focus ring on a day focused from the keyboard, not on one pressed', async () => {
+    const { getByRole, container } = renderWithRoot(
+      <Calendar
+        aria-label="Date"
+        defaultValue={new CalendarDate(2026, 8, 12)}
+      />,
+    );
+
+    const day = (date: number) =>
+      getByRole('button', { name: new RegExp(`August ${date}, 2026`) });
+
+    await user.click(day(15));
+
+    expect(day(15)).toHaveFocus();
+    expect(day(15)).not.toHaveAttribute('data-focused');
+
+    await user.keyboard('{ArrowRight}');
+
+    await waitFor(() => expect(day(16)).toHaveFocus());
+    expect(day(16)).toHaveAttribute('data-focused');
+    expect(day(15)).not.toHaveAttribute('data-focused');
+
+    await user.click(day(20));
+
+    expect(day(20)).toHaveFocus();
+    expect(container.querySelector('[data-focused]')).toBeNull();
+  });
 });
 
 describe('<RangeCalendar />', () => {
