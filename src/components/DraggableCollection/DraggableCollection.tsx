@@ -93,6 +93,13 @@ export interface DraggableCollectionProps {
    * a full-width table row is a page-wide slab.
    */
   renderPreview?: (keys: Key[]) => ReactNode;
+  /**
+   * More drag types for a dragged item, keyed by MIME type, beside its
+   * `text/plain` text (which an entry here replaces). A drop target outside
+   * the collection reads them to learn which items it got, where the text
+   * alone can repeat.
+   */
+  getItemData?: (key: Key) => Record<string, string> | undefined;
   /** Render function receiving drag/drop states and merged collection+keyboard props */
   children: (
     dragState: DraggableCollectionState,
@@ -121,6 +128,7 @@ export function DraggableCollection({
   onItemDrop,
   shouldAcceptItemDrop,
   renderPreview,
+  getItemData,
   children,
 }: DraggableCollectionProps) {
   const handleReorder = useEvent((e: DroppableCollectionReorderEvent) => {
@@ -169,10 +177,11 @@ export function DraggableCollection({
         const item = state.collection.getItem(key);
         return {
           'text/plain': item?.textValue || String(key),
+          ...getItemData?.(key),
         };
       });
     },
-    [state.collection],
+    [state.collection, getItemData],
   );
 
   // Proxy selectionManager to hide selection from react-aria's drag logic.

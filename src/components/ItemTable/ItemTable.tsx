@@ -137,6 +137,7 @@ function ItemTable<T = any>(
     onReorder,
     dropOnRow,
     getItemDragInfo,
+    getRowDragData,
     isResizable = false,
     columnWidths: columnWidthsProp,
     defaultColumnWidths,
@@ -281,7 +282,11 @@ function ItemTable<T = any>(
 
   const hasSectionProps = sections != null || getSectionKey != null;
   const canSection =
-    !treeModel && !isReorderable && !dropOnRow && paginationMode !== 'server';
+    !treeModel &&
+    !isReorderable &&
+    !dropOnRow &&
+    !getRowDragData &&
+    paginationMode !== 'server';
   // These keys and positions feed the virtualizer's retained getItemKey
   // callback. Keep that wiring stable in uncompiled consumers too.
   const sectionModel = useMemo(
@@ -574,6 +579,7 @@ function ItemTable<T = any>(
     onReorder,
     dropOnRow,
     getItemDragInfo,
+    getRowDragData,
   });
 
   /**
@@ -717,6 +723,7 @@ function ItemTable<T = any>(
       onItemDrop={drag.onItemDrop}
       shouldAcceptItemDrop={drag.shouldAcceptItemDrop}
       renderPreview={drag.renderPreview}
+      getItemData={drag.getItemData}
     >
       {(dragState, dropState, collectionProps) =>
         renderTable(dragState, dropState, collectionProps)

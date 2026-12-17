@@ -1,3 +1,5 @@
+import { useRef } from 'react';
+import { isTextDropItem, useDrop } from 'react-aria';
 import { userEvent as realInput } from 'vitest/browser';
 
 import { act, renderWithRoot, screen } from '../../test';
@@ -207,5 +209,103 @@ describe('ItemTable drop target context', () => {
 
     await key('{Escape}');
     await vi.waitFor(() => expect(targets()).toEqual([]));
+  });
+});
+
+describe('ItemTable rows dragged out of the table', () => {
+  const ROW_TYPE = 'application/x-item-id';
+
+  /** What one drop handed the target: each item's id, and whether it kept
+   * its text. */
+  type Drop = { ids: string[]; hasText: boolean[] };
+
+  /** A drop target outside the table that takes only this table's rows. */
+  function PathFolder({ onDrop }: { onDrop: (drop: Drop) => void }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const { dropProps, isDropTarget } = useDrop({
+      ref,
+      getDropOperation: (types) => (types.has(ROW_TYPE) ? 'move' : 'cancel'),
+      async onDrop(event) {
+        const items = event.items.filter(isTextDropItem);
+
+        onDrop({
+          ids: await Promise.all(items.map((item) => item.getText(ROW_TYPE))),
+          hasText: items.map((item) => item.types.has('text/plain')),
+        });
+      },
+    });
+
+    return (
+      <div
+        {...dropProps}
+        ref={ref}
+        role="button"
+        tabIndex={0}
+        data-qa="path"
+        data-target={isDropTarget || undefined}
+      >
+        Home
+      </div>
+    );
+  }
+
+  function renderDraggable() {
+    const drops: Drop[] = [];
+
+    renderWithRoot(
+      <>
+        <PathFolder onDrop={(drop) => drops.push(drop)} />
+        <ItemTable<Item>
+          data={ITEMS}
+          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+          // The id names the row where its text could repeat.
+          getRowDragData={(item) => ({ [ROW_TYPE]: item.id })}
+        />
+      </>,
+    );
+
+    return drops;
+  }
+
+  it('hands a pointer drop target the row it got, and keeps its text', async () => {
+    const drops = renderDraggable();
+    const path = screen.getByTestId('path');
+
+    // `getRowDragData` alone makes the rows draggable.
+    expect(row('r0')).toHaveAttribute('draggable', 'true');
+
+    const data = await startDrag('r0');
+
+    await act(async () => {
+      fire(path, 'dragenter', data, middleOf(path));
+      fire(path, 'dragover', data, middleOf(path));
+    });
+    await vi.waitFor(() => expect(path).toHaveAttribute('data-target'));
+
+    await act(async () => fire(path, 'drop', data, middleOf(path)));
+    await act(async () =>
+      fire(row('r0'), 'dragend', data, middleOf(row('r0'))),
+    );
+
+    await vi.waitFor(() =>
+      expect(drops).toEqual([{ ids: ['r0'], hasText: [true] }]),
+    );
+  });
+
+  it('hands a keyboard drop target the row it got', async () => {
+    const drops = renderDraggable();
+
+    await act(() => row('r1').focus());
+    // Enter picks the row up; the table takes no drop, so the first target
+    // is the one outside it.
+    await key('{Enter}');
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('path')).toHaveAttribute('data-target'),
+    );
+
+    await key('{Enter}');
+    await vi.waitFor(() =>
+      expect(drops).toEqual([{ ids: ['r1'], hasText: [true] }]),
+    );
   });
 });

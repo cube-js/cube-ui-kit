@@ -11,7 +11,7 @@ import type { CubeItemTableProps } from './types';
 
 export interface UseItemTableDragDropOptions<T> extends Pick<
   CubeItemTableProps<T>,
-  'onReorder' | 'dropOnRow' | 'getItemDragInfo'
+  'onReorder' | 'dropOnRow' | 'getItemDragInfo' | 'getRowDragData'
 > {
   /** The rows on screen, in order. */
   rows: readonly T[];
@@ -40,10 +40,10 @@ function getTopmostKeys(
 }
 
 /**
- * Row drag and drop: reordering flat rows, dropping rows onto a row, and the
- * preview under the cursor. Returns the props `DraggableCollection` takes for
- * them, each handler `undefined` while its feature is off, and whether any
- * feature is on.
+ * Row drag and drop: reordering flat rows, dropping rows onto a row, the
+ * preview under the cursor and what a row carries out of the table. Returns
+ * the props `DraggableCollection` takes for them, each handler `undefined`
+ * while its feature is off, and whether any feature is on.
  */
 export function useItemTableDragDrop<T>({
   rows,
@@ -54,6 +54,7 @@ export function useItemTableDragDrop<T>({
   onReorder,
   dropOnRow,
   getItemDragInfo,
+  getRowDragData,
 }: UseItemTableDragDropOptions<T>) {
   const orderedKeys = useMemo(
     () =>
@@ -144,15 +145,23 @@ export function useItemTableDragDrop<T>({
       resolveItemDrop(targetKey, draggedKeys) != null,
   );
 
+  const getItemData = (key: Key) => {
+    const row = rowByKeyForDrop.get(String(key));
+
+    return row === undefined ? undefined : getRowDragData?.(row);
+  };
+
   const canReorder = !treeModel && isReorderable;
 
   return {
-    // Dropping onto a row and reordering both need the drag machinery.
-    isEnabled: canReorder || dropOnRow != null,
+    // Reordering, dropping onto a row and dragging rows out of the table all
+    // need the drag machinery.
+    isEnabled: canReorder || dropOnRow != null || getRowDragData != null,
     orderedKeys,
     onReorder: canReorder ? handleReorder : undefined,
     onItemDrop: dropOnRow ? handleItemDrop : undefined,
     shouldAcceptItemDrop: dropOnRow ? shouldAcceptItemDrop : undefined,
     renderPreview: getItemDragInfo ? renderDragPreview : undefined,
+    getItemData: getRowDragData ? getItemData : undefined,
   };
 }

@@ -369,6 +369,15 @@ export interface CubeItemTableProps<T = any>
    */
   getItemDragInfo?: (row: T) => { label: ReactNode; icon?: ReactNode };
 
+  /**
+   * What a dragged row carries for a drop target OUTSIDE the table: drag
+   * types, keyed by MIME type, added beside the row's `text/plain` text. A
+   * React Aria `useDrop` or `DropZone` reads them from its drop items to learn
+   * which rows it got, where two rows can share a name. Turns dragging on by
+   * itself, for rows that are only ever dragged out.
+   */
+  getRowDragData?: (row: T) => Record<string, string>;
+
   /* ── column resize ────────────────────────────────────────────────── */
   /** Default for every column; a column overrides with `isResizable`. */
   isResizable?: boolean;
