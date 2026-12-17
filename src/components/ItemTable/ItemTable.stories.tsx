@@ -9,6 +9,7 @@ import { PlusIcon } from '../../icons/PlusIcon';
 import { ReloadIcon } from '../../icons/ReloadIcon';
 import { UserIcon } from '../../icons/UserIcon';
 import { waitForTransitions } from '../../stories/interactions';
+import { Block } from '../Block/Block';
 import { Button } from '../Button/Button';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Flex } from '../Flex/Flex';
@@ -358,12 +359,24 @@ export const TreeRows: Story = {
 };
 
 /**
- * `shape="card"` frames the table, `isStriped` bands the rows, and `size` drives
- * both row and header height.
+ * The default `shape="plain"` has no frame, so its toolbar and footer sit on the
+ * page, here a `#surface-2` one. `shape="card"` frames the table, `isStriped`
+ * bands the rows, and `size` drives both row and header height.
  */
 export const Appearance: Story = {
   render: (args) => (
     <Flow gap="4x">
+      <Block fill="#surface-2" padding="2x">
+        <ItemTable
+          {...args}
+          isSearchable
+          actions={
+            <Button type="outline-2" size="small" icon={<PlusIcon />}>
+              Create
+            </Button>
+          }
+        />
+      </Block>
       <ItemTable {...args} shape="card" />
       <ItemTable {...args} shape="card" isStriped />
       <ItemTable {...args} shape="card" size="small" />

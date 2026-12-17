@@ -70,7 +70,10 @@ const ToolbarElement = tasty({
     gap: '1x',
     placeItems: 'center',
     padding: '1x',
-    border: '1bw #border bottom',
+    // Only inside a card, where the toolbar shares the frame's surface with the
+    // rows below it. A `plain` table paints no frame, so its toolbar sits on
+    // the page like the page's own controls, with no line above the header.
+    border: { '': false, '@parent(shape=card, >)': '1bw #border bottom' },
 
     // Left group: search, then filters.
     Start: {

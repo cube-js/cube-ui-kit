@@ -241,7 +241,12 @@ export const TableElement = tasty({
     // under the toolbar and the footer rather than under the frame's fill.
     isolation: 'isolate',
     boxSizing: 'border-box',
-    fill: '#surface',
+    // A `plain` table has no frame, so the frame paints nothing: the toolbar,
+    // the footer, the scrollbar's gutter and the room beside or below columns
+    // and rows that end short show whatever the table sits on. Painting the
+    // scroller instead left a white notch in a classic scrollbar's gutter beside
+    // the header. A `card` is the frame, and all of them sit inside it.
+    fill: { '': '#clear', 'shape=card': '#surface' },
     color: '#surface-text',
     radius: { '': 0, 'shape=card': '1cr' },
     border: { '': false, 'shape=card': true },
@@ -318,6 +323,12 @@ export const TableElement = tasty({
 
     Table: {
       $: '> Scroller >',
+      // The body's surface under the cells, as wide and tall as the columns and
+      // rows. A dimmed or dragged row is translucent, and so is a virtual
+      // window's spacer, so without it a `plain` table's page would show
+      // through them. The gutter and the room below the last row stay the
+      // page's: the frame's comment says why.
+      fill: '#surface',
       // The whole table fades while a refresh is in flight — header included.
       // Dimming only the rows left the header at full strength, which read as
       // though the columns were current and only the data was not.
