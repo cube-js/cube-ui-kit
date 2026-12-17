@@ -210,8 +210,17 @@ export function bodyRowContext<T>(
   rowIndex: number,
   isSelected: boolean,
   tree?: CubeTableTreeRowState,
+  isDropTarget = false,
 ): CubeTableRowContext<T> {
-  return { row, rowKey, rowIndex, section: 'body', isSelected, tree };
+  return {
+    row,
+    rowKey,
+    rowIndex,
+    section: 'body',
+    isSelected,
+    isDropTarget,
+    tree,
+  };
 }
 
 export function tableTreeDescendantKeys<T>(node: TableTreeNode<T>): Key[] {

@@ -108,7 +108,7 @@ import type {
   PointerEvent as ReactPointerEvent,
   RefObject,
 } from 'react';
-import type { TreeState } from 'react-stately';
+import type { DroppableCollectionState, TreeState } from 'react-stately';
 import type { NavigateArg } from '../../providers/navigation.types';
 import type { ColorThemeConfig } from '../../tokens/color-theme';
 import type { CubeMenuTriggerProps } from '../Menu/MenuTrigger';
@@ -207,6 +207,30 @@ function isGridMultiselectable(
   return rowSelectionMode === 'multiple' || cellSelectionMode === 'range'
     ? true
     : undefined;
+}
+
+/**
+ * Whether a drop would land *on* this body row now. React Aria offers that
+ * position only for a row that accepts it, and keeps the target as state in
+ * `DraggableCollection`, so the table renders again whenever it moves, for a
+ * pointer drag and a keyboard one alike. A pinned row is outside the drag
+ * collection, so never a target.
+ */
+function isRowDropTarget(
+  isDraggable: boolean,
+  dropState: DroppableCollectionState | undefined,
+  rowKey: Key,
+  pinnedEdge?: 'top' | 'bottom',
+) {
+  const target = dropState?.target;
+
+  return (
+    isDraggable &&
+    pinnedEdge == null &&
+    target?.type === 'item' &&
+    target.dropPosition === 'on' &&
+    target.key === rowKey
+  );
 }
 
 /** The body row `key` names, while it is mounted. */
@@ -1156,6 +1180,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
     return node ? treeRowState(node, tree.state.expandedKeys) : undefined;
   };
+  const isDropTargetRow = (rowKey: Key, pinnedEdge?: 'top' | 'bottom') =>
+    isRowDropTarget(isReorderable, dropState, rowKey, pinnedEdge);
   /** 1-based `aria-rowindex` for the i-th pinned row at `edge`. */
   const pinnedRowIndex = (index: number, edge: 'top' | 'bottom') =>
     edge === 'top'
@@ -1694,6 +1720,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         rowIndex,
         !!selection?.isSelected(rowKey),
         pinnedEdge == null ? rowTreeState(rowIndex) : undefined,
+        isDropTargetRow(rowKey, pinnedEdge),
       ),
     );
     const hasPrimaryAction = primaryAction != null && primaryAction !== false;
@@ -2072,6 +2099,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       // Cell-range membership is a different question and has its own answer in
       // `data-cell-selected`.
       isSelected: selection?.isSelected(rowKey) ?? false,
+      isDropTarget: isDropTargetRow(rowKey, pinnedEdge),
       tree: pinnedEdge == null ? rowTreeState(rowIndex) : undefined,
     };
 
@@ -2364,6 +2392,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           columnIndex: column.index,
           section: 'body',
           isSelected: selection?.isSelected(rowKey) ?? false,
+          isDropTarget: isDropTargetRow(rowKey),
           tree: rowTreeState(rowIndex),
         },
       );
@@ -2426,7 +2455,14 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const isSelected = selection?.isSelected(rowKey) ?? false;
     const isDisabled = selection?.isRowDisabled(rowKey) ?? false;
     const extra = getRowProps?.(
-      bodyRowContext(row, rowKey, rowIndex, isSelected, rowTreeState(rowIndex)),
+      bodyRowContext(
+        row,
+        rowKey,
+        rowIndex,
+        isSelected,
+        rowTreeState(rowIndex),
+        isDropTargetRow(rowKey),
+      ),
     );
 
     return {
@@ -3228,7 +3264,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       section: 'body',
       isSelected: selection?.isSelected(rowKey) ?? false,
       isFocused: false,
-      isDropTarget: false,
+      isDropTarget: isDropTargetRow(rowKey),
     });
   }
 

@@ -117,13 +117,17 @@ export interface CubeTableCellContext<T = any> {
    * Not yet wired — always absent.
    *
    * Optional rather than `boolean`, because there is nowhere honest to compute
-   * them from where this context is built. Focus lives in the DOM, and drop
-   * state comes out of `useDropIndicator`, a hook that can only run inside the
-   * row component — so populating either means moving the `render` / `cellStyles`
-   * call sites into `TableRow`. Declaring them required and passing `false`
-   * would just be a documented lie.
+   * it from where this context is built: focus lives in the DOM, so populating
+   * it means moving the `render` / `cellStyles` call sites into `TableRow`.
+   * Declaring it required and passing `false` would just be a documented lie.
    */
   isRowFocused?: boolean;
+  /**
+   * Whether a dragged row would drop onto this ROW now: the row under the
+   * pointer, or the keyboard drag's target, that `dropOnRow.isTarget` accepts.
+   * `false` while nothing is dragged. Optional only so a context built by hand
+   * still type-checks; the table always sets it.
+   */
   isDropTarget?: boolean;
   /** Present only when `getRowChildren` enables tree mode. */
   tree?: CubeTableTreeRowState;
@@ -149,6 +153,7 @@ export interface CubeTableRowContext<T = any> {
   isSelected: boolean;
   /** Not yet wired — always absent. See `CubeTableCellContext` for why. */
   isFocused?: boolean;
+  /** Whether a dragged row would drop onto this row now. See `CubeTableCellContext`. */
   isDropTarget?: boolean;
   /** Present only when `getRowChildren` enables tree mode. */
   tree?: CubeTableTreeRowState;

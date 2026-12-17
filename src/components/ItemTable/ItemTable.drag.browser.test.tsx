@@ -1,0 +1,211 @@
+import { userEvent as realInput } from 'vitest/browser';
+
+import { act, renderWithRoot, screen } from '../../test';
+import { Menu } from '../Menu/Menu';
+
+import { ItemTable } from './ItemTable';
+
+import type { CubeTableCellContext } from '../TableBase/types';
+import type { CubeItemTableColumn } from './types';
+
+/**
+ * React Aria's drag and drop, which jsdom cannot run. A pointer drag is a
+ * series of synthetic drag events; a keyboard drag is real key presses.
+ */
+
+interface Item {
+  id: string;
+  name: string;
+  isFolder?: boolean;
+}
+
+const ITEMS: Item[] = [
+  { id: 'f0', name: 'Reports', isFolder: true },
+  { id: 'r0', name: 'Revenue' },
+  { id: 'r1', name: 'Churn' },
+  { id: 'f1', name: 'Archive', isFolder: true },
+];
+
+const grid = () => screen.getByRole('grid');
+const body = () => grid().querySelector<HTMLElement>('tbody')!;
+const row = (key: string) =>
+  grid().querySelector<HTMLTableRowElement>(
+    `tbody tr[data-element="Row"][data-key="${key}"]`,
+  )!;
+
+/** A DataTransfer that keeps the effects React Aria sets outside a real drag. */
+function dataTransfer() {
+  const data = new DataTransfer();
+  const effects = { effectAllowed: 'all', dropEffect: 'none' };
+
+  for (const name of Object.keys(effects) as (keyof typeof effects)[]) {
+    Object.defineProperty(data, name, {
+      get: () => effects[name],
+      set: (value) => {
+        effects[name] = value;
+      },
+    });
+  }
+
+  return data;
+}
+
+function fire(element: Element, type: string, data: DataTransfer, y: number) {
+  element.dispatchEvent(
+    new DragEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      dataTransfer: data,
+      clientX: element.getBoundingClientRect().left + 20,
+      clientY: y,
+    }),
+  );
+}
+
+async function key(input: string) {
+  await act(() => realInput.keyboard(input));
+}
+
+const middleOf = (element: Element) => {
+  const rect = element.getBoundingClientRect();
+
+  return (rect.top + rect.bottom) / 2;
+};
+
+/** Picks `key`'s row up with the pointer. */
+async function startDrag(key: string) {
+  const data = dataTransfer();
+
+  await act(async () => fire(row(key), 'dragstart', data, middleOf(row(key))));
+
+  return data;
+}
+
+/**
+ * Moves a pointer drag over the middle of `key`'s row. The drag enters the
+ * body once: a browser fires `dragenter` only when the pointer crosses into an
+ * element, and React Aria reads a repeated one on the same element as a fresh
+ * entry, which skips the exit from a target it can't drop on.
+ */
+async function dragOverRow(data: DataTransfer, key: string) {
+  const y = middleOf(row(key));
+
+  await act(async () => {
+    if (!entered.has(data)) {
+      entered.add(data);
+      fire(body(), 'dragenter', data, y);
+    }
+
+    fire(body(), 'dragover', data, y);
+  });
+}
+
+const entered = new WeakSet<DataTransfer>();
+
+describe('ItemTable drop target context', () => {
+  /** What each row's cell, cell styles, row props and row menu last saw. */
+  function renderFolders() {
+    const seen = {
+      cellStyles: new Map<string, boolean | undefined>(),
+      rowMenu: new Map<string, boolean | undefined>(),
+    };
+    const columns: CubeItemTableColumn<Item>[] = [
+      {
+        key: 'name',
+        title: 'Name',
+        isRowHeader: true,
+        width: 240,
+        render: (value, item, _index, ctx) => (
+          <span data-qa={`cell-${item.id}`}>
+            {`${String(value)}: ${String(ctx.isDropTarget)}`}
+          </span>
+        ),
+        cellStyles: (ctx: CubeTableCellContext<Item>) => {
+          seen.cellStyles.set(String(ctx.rowKey), ctx.isDropTarget);
+          return undefined;
+        },
+      },
+    ];
+
+    renderWithRoot(
+      <ItemTable<Item>
+        data={ITEMS}
+        columns={columns}
+        rowContextMenu="context-only"
+        rowMenu={(item, ctx) => {
+          seen.rowMenu.set(item.id, ctx.isDropTarget);
+          return <Menu.Item key="open">Open</Menu.Item>;
+        }}
+        getRowProps={(ctx) => ({ mods: { 'drop-hover': !!ctx.isDropTarget } })}
+        dropOnRow={{ isTarget: (item) => !!item.isFolder, onDrop: () => {} }}
+      />,
+    );
+
+    return seen;
+  }
+
+  const cellText = (key: string) =>
+    screen.getByTestId(`cell-${key}`).textContent;
+  /** The rows whose cell `render` reads `isDropTarget: true`. */
+  const targets = () =>
+    ITEMS.filter((item) => cellText(item.id)?.endsWith('true')).map(
+      (item) => item.id,
+    );
+
+  it('marks the row a pointer drag would drop onto, and follows the pointer', async () => {
+    const seen = renderFolders();
+
+    // At rest no row is a target, and the field says so rather than being absent.
+    expect(cellText('f0')).toBe('Reports: false');
+
+    const data = await startDrag('r0');
+
+    await dragOverRow(data, 'f0');
+    await vi.waitFor(() => expect(cellText('f0')).toBe('Reports: true'));
+
+    expect(cellText('r1')).toBe('Churn: false');
+    expect(cellText('f1')).toBe('Archive: false');
+    expect(row('f0')).toHaveAttribute('data-drop-hover');
+    expect(row('f1')).not.toHaveAttribute('data-drop-hover');
+    expect(seen.cellStyles.get('f0')).toBe(true);
+    expect(seen.cellStyles.get('f1')).toBe(false);
+    expect(seen.rowMenu.get('f0')).toBe(true);
+
+    // To the other folder: the first one lets go.
+    await dragOverRow(data, 'f1');
+    await vi.waitFor(() => expect(cellText('f1')).toBe('Archive: true'));
+    expect(cellText('f0')).toBe('Reports: false');
+
+    // A row `isTarget` refuses is no target, so nothing is.
+    await dragOverRow(data, 'r1');
+    await vi.waitFor(() => expect(targets()).toEqual([]));
+
+    await act(async () =>
+      fire(row('r0'), 'dragend', data, middleOf(row('r0'))),
+    );
+  });
+
+  it('marks the row a keyboard drag would drop onto, and follows the keys', async () => {
+    renderFolders();
+
+    const highlighted = () =>
+      ITEMS.filter((item) => row(item.id).hasAttribute('data-drop-target')).map(
+        (item) => item.id,
+      );
+
+    await act(() => row('r0').focus());
+    // Enter picks the row up on the first target below it, past the row
+    // `isTarget` refuses.
+    await key('{Enter}');
+    await vi.waitFor(() => expect(targets()).toEqual(['f1']));
+    expect(highlighted()).toEqual(['f1']);
+
+    // On past the last target, back to the first.
+    await key('{ArrowDown}');
+    await vi.waitFor(() => expect(targets()).toEqual(['f0']));
+    expect(highlighted()).toEqual(['f0']);
+
+    await key('{Escape}');
+    await vi.waitFor(() => expect(targets()).toEqual([]));
+  });
+});
