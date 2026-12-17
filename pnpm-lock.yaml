@@ -48,8 +48,8 @@ importers:
         specifier: ^3.13.12
         version: 3.13.12(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@tenphi/glaze':
-        specifier: 3.5.1
-        version: 3.5.1
+        specifier: 3.5.2
+        version: 3.5.2
       '@tenphi/tasty':
         specifier: 3.25.0
         version: 3.25.0(@babel/core@7.28.5)(@babel/helper-plugin-utils@7.25.7)(@babel/types@7.29.8)(jiti@2.6.1)(react@19.3.0)
@@ -1762,8 +1762,8 @@ packages:
       typescript:
         optional: true
 
-  '@tenphi/glaze@3.5.1':
-    resolution: {integrity: sha512-vE2kLQXGNZlVRU0MHWmzO40xJiVU4FcQipN1n1L4jMgyhxeYCIOsrvwiKTWZ6AFZUXrpjW6RePd9oySlgqrxMw==}
+  '@tenphi/glaze@3.5.2':
+    resolution: {integrity: sha512-O+EvUJp9qE7jIAQ7LLXeBUqaer4mKvbKTtFe0fmByEGpZD3YEA4j3GvhK8V77bzYaCz5PnzRLO+wm1CumoDiiA==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -7260,7 +7260,7 @@ snapshots:
       oxc-parser: 0.159.0
       typescript: 5.6.3
 
-  '@tenphi/glaze@3.5.1': {}
+  '@tenphi/glaze@3.5.2': {}
 
   '@tenphi/tasty@3.25.0(@babel/core@7.28.5)(@babel/helper-plugin-utils@7.25.7)(@babel/types@7.29.8)(jiti@2.6.1)(react@19.3.0)':
     dependencies:

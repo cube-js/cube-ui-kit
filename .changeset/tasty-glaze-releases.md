@@ -2,7 +2,7 @@
 "@cube-dev/ui-kit": patch
 ---
 
-Takes Tasty 3.25.0 and Glaze 3.5.1. What can change in your own Tasty code:
+Takes Tasty 3.25.0 and Glaze 3.5.2. What can change in your own Tasty code:
 
 - `gap: '1x 2x'` on a block no longer renders an invalid `margin-bottom`, and `rowGap` and `columnGap` render with `gap` in one declaration.
 - A state map with several width or height ranges renders one merged range per rule.
