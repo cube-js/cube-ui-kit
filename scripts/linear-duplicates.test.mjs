@@ -1,3 +1,5 @@
+import packageJson from '../package.json';
+
 import { CAP, ENDPOINT, main, RELEVANT } from './linear-duplicates.mjs';
 
 const KEY = 'lin_api_secret_value';
@@ -120,6 +122,12 @@ async function runJson(argv, linear) {
 }
 
 describe('linear-duplicates', () => {
+  it('runs with Node told to use the environment proxy, which adds the key in a cloud session', () => {
+    expect(packageJson.scripts['linear:duplicates']).toMatch(
+      /^NODE_USE_ENV_PROXY=1 node /,
+    );
+  });
+
   it('searches every status, archived issues and comments, and sends the key only as the header', async () => {
     const linear = fakeLinear({ search: { Tooltip: [[issue('CUB-1')]] } });
     const { code, stdout, stderr } = await run(['Tooltip'], linear);

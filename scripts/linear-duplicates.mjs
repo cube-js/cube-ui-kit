@@ -14,7 +14,9 @@
  *
  * It calls Linear's GraphQL API with `LINEAR_API_KEY`, the key the `linear`
  * CLI and Linear's SDK read (in a cloud session the proxy fills it in), and
- * never prints it.
+ * never prints it. Node's `fetch` ignores `HTTPS_PROXY` unless
+ * `NODE_USE_ENV_PROXY=1` is set, so the package script sets it: without it the
+ * request skips the session's proxy and Linear sees the placeholder key.
  *
  * Exit codes:
  *   0   every search completed (the list may be empty)
