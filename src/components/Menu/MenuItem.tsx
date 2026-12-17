@@ -184,6 +184,9 @@ function MenuItemContent<T>(
     // item takes none. Its type rejects them too; this covers JavaScript
     // callers.
     pinnedActions: _pinnedActions,
+    // The menu's selection state decides it, and `Item` would render it as
+    // an `aria-selected` a menu item does not take.
+    isSelected: _isSelected,
     ...filteredItemProps
   } = filterCollectionItemProps(itemProps);
 

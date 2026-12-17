@@ -771,6 +771,27 @@ describe('<Menu />', () => {
     },
   );
 
+  it.each([
+    ['none', 'menuitem'],
+    ['multiple', 'menuitemcheckbox'],
+  ] as const)(
+    "ignores an item's own isSelected in a menu with %s selection",
+    (selectionMode, role) => {
+      render(
+        <Menu aria-label="Labels" selectionMode={selectionMode}>
+          <Menu.Item key="finance" isSelected>
+            Finance
+          </Menu.Item>
+        </Menu>,
+      );
+
+      const finance = screen.getByRole(role, { name: 'Finance' });
+
+      expect(finance).not.toHaveAttribute('aria-selected');
+      expect(finance).not.toHaveAttribute('data-selected');
+    },
+  );
+
   // Disabled keys tests
   it('should handle disabled keys', async () => {
     const onAction = vi.fn();
