@@ -115,8 +115,9 @@ export interface TableRowProps<T = any> {
   index?: number;
   dragState?: DraggableCollectionState;
   /**
-   * Whether Enter opens the row (its action, or its link outside a tree). A
-   * draggable row then keeps Enter, and Alt+Enter picks it up.
+   * Whether Enter opens the row: a flat row's action or link (a tree's rows
+   * take Enter themselves). A draggable row then keeps Enter, and Alt+Enter
+   * picks it up.
    */
   hasAction?: boolean;
   tree?: TableRowTreeProps<T>;

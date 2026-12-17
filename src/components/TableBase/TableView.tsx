@@ -234,19 +234,6 @@ function isRowDropTarget(
   );
 }
 
-/**
- * Whether Enter opens a body row, as the scroller's Enter handler does: through
- * its `onRowAction`, or its link outside a tree (the handler leaves a tree
- * row's link to the pointer).
- */
-function opensOnEnter(
-  hasRowAction: boolean,
-  hasLink: boolean,
-  isTree: boolean,
-) {
-  return hasRowAction || (hasLink && !isTree);
-}
-
 /** The body row `key` names, while it is mounted. */
 function findMountedRow(body: HTMLElement | null, key: Key) {
   return Array.from(
@@ -2469,7 +2456,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const isSelected = selection?.isSelected(rowKey) ?? false;
     const isDisabled = selection?.isRowDisabled(rowKey) ?? false;
     const isDropTarget = isDropTargetRow(rowKey);
-    const hasLink = hasRowLinkColumn && rowLink?.(row, rowIndex) !== undefined;
+    const isClickable =
+      !isDisabled &&
+      (onRowAction != null ||
+        (hasRowLinkColumn && rowLink?.(row, rowIndex) !== undefined));
     const extra = getRowProps?.(
       bodyRowContext(
         row,
@@ -2513,11 +2503,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       'aria-rowindex': bodyRowIndex(rowIndex),
       title: extra?.tooltip,
       height: extra?.height,
-      // Not an attribute: `renderRow` hands it to the row's drag hook.
-      opensOnEnter:
-        !isDisabled && opensOnEnter(onRowAction != null, hasLink, tree != null),
-      'data-clickable':
-        !isDisabled && (onRowAction != null || hasLink) ? '' : undefined,
+      // Whether Enter opens the row, as the scroller's Enter handler does: a
+      // tree's rows take Enter themselves (React Aria's tree item), so only a
+      // flat row opens. Not an attribute: `renderRow` hands it to the row's
+      // drag hook.
+      opensOnEnter: isClickable && tree == null,
+      'data-clickable': isClickable ? '' : undefined,
       onClick:
         onRowAction != null
           ? (event: ReactMouseEvent) => {

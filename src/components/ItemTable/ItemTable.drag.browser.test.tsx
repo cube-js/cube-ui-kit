@@ -311,9 +311,17 @@ describe('ItemTable rows dragged out of the table', () => {
     expect(opened).toEqual(['r1']);
   });
 
-  /** A draggable table whose rows link, with a router that records them. */
-  function renderLinked(data: TreeItem[], isTree = false) {
+  /**
+   * A draggable table whose rows link or act, with a router and an action
+   * that record what Enter opened.
+   */
+  function renderOpenable(
+    kind: 'link' | 'action',
+    data: TreeItem[],
+    isTree = false,
+  ) {
     const navigate = vi.fn();
+    const onRowAction = vi.fn();
 
     render(
       <Root navigation={{ useHref: String, useNavigate: () => navigate }}>
@@ -322,17 +330,18 @@ describe('ItemTable rows dragged out of the table', () => {
           data={data}
           columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
           getRowDragData={(item) => ({ [ROW_TYPE]: item.id })}
-          rowLink={(item) => `/items/${item.id}`}
+          rowLink={kind === 'link' ? (item) => `/items/${item.id}` : undefined}
+          onRowAction={kind === 'action' ? onRowAction : undefined}
           getRowChildren={isTree ? (item) => item.children : undefined}
         />
       </Root>,
     );
 
-    return navigate;
+    return { navigate, onRowAction };
   }
 
   it('opens a link row on Enter without picking it up, and names Alt+Enter', async () => {
-    const navigate = renderLinked(ITEMS);
+    const { navigate } = renderOpenable('link', ITEMS);
     const path = screen.getByTestId('path');
 
     await act(() => row('r1').focus());
@@ -358,25 +367,30 @@ describe('ItemTable rows dragged out of the table', () => {
     await vi.waitFor(() => expect(path).not.toHaveAttribute('data-target'));
   });
 
-  it('picks a tree row with a link up on Enter: a tree opens no link on Enter', async () => {
-    const navigate = renderLinked(
-      [
-        {
-          id: 'f0',
-          name: 'Reports',
-          children: [{ id: 'r0', name: 'Revenue' }],
-        },
-      ],
-      true,
-    );
-    const path = screen.getByTestId('path');
+  it.each(['link', 'action'] as const)(
+    'picks a tree row up on Enter whatever its %s: a tree row opens nothing on Enter',
+    async (kind) => {
+      const { navigate, onRowAction } = renderOpenable(
+        kind,
+        [
+          {
+            id: 'f0',
+            name: 'Reports',
+            children: [{ id: 'r0', name: 'Revenue' }],
+          },
+        ],
+        true,
+      );
+      const path = screen.getByTestId('path');
 
-    await act(() => row('f0').focus());
-    await key('{Enter}');
-    await vi.waitFor(() => expect(path).toHaveAttribute('data-target'));
-    expect(navigate).not.toHaveBeenCalled();
+      await act(() => row('f0').focus());
+      await key('{Enter}');
+      await vi.waitFor(() => expect(path).toHaveAttribute('data-target'));
+      expect(navigate).not.toHaveBeenCalled();
+      expect(onRowAction).not.toHaveBeenCalled();
 
-    await key('{Escape}');
-    await vi.waitFor(() => expect(path).not.toHaveAttribute('data-target'));
-  });
+      await key('{Escape}');
+      await vi.waitFor(() => expect(path).not.toHaveAttribute('data-target'));
+    },
+  );
 });
