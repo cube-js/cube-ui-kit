@@ -1876,6 +1876,91 @@ SubMenuCustomization.play = async ({ canvasElement }) => {
   await waitFor(() => expect(canvas.getByRole('menu')).toBeVisible());
 };
 
+export const SubMenuMultipleSelection = () => {
+  const [labels, setLabels] = useState(['finance']);
+
+  return (
+    <Space placeContent="start start" placeItems="start" height="38x">
+      <MenuTrigger>
+        <Button size="small" icon={<MoreIcon />}>
+          Dashboard actions
+        </Button>
+        <Menu width="25x">
+          <Menu.Item key="rename" icon={<EditIcon />}>
+            Rename
+          </Menu.Item>
+          <Menu.SubMenuTrigger closeOnSelect={false}>
+            <Menu.Item key="labels">Labels</Menu.Item>
+            <Menu
+              selectionMode="multiple"
+              selectedKeys={labels}
+              onSelectionChange={setLabels}
+            >
+              <Menu.Item key="finance" icon="checkmark">
+                Finance
+              </Menu.Item>
+              <Menu.Item key="sales" icon="checkmark">
+                Sales
+              </Menu.Item>
+              <Menu.Item key="marketing" icon="checkmark">
+                Marketing
+              </Menu.Item>
+              <Menu.Item key="operations" icon="checkmark">
+                Operations
+              </Menu.Item>
+            </Menu>
+          </Menu.SubMenuTrigger>
+          <Menu.Item key="delete" icon={<TrashIcon />}>
+            Delete
+          </Menu.Item>
+        </Menu>
+      </MenuTrigger>
+    </Space>
+  );
+};
+
+SubMenuMultipleSelection.parameters = {
+  docs: {
+    description: {
+      story:
+        'With `closeOnSelect={false}`, a multiple-selection submenu stays open while the user ticks several items. Escape still closes it, and a press outside or Tab closes the menu as it does without the prop.',
+    },
+  },
+};
+
+// Ticks two more labels: the snapshot shows the submenu still open after them.
+SubMenuMultipleSelection.play = async ({ canvasElement, viewMode }) => {
+  if (viewMode === 'docs') return;
+
+  const canvas = within(canvasElement);
+  const page = within(document.body);
+
+  await userEvent.click(
+    canvas.getByRole('button', { name: 'Dashboard actions' }),
+  );
+  // The submenu is placed against its trigger as it opens, so the menu must
+  // have stopped scaling in first.
+  await waitForOverlay('menu');
+  await waitForTransitions();
+  await userEvent.click(page.getByRole('menuitem', { name: 'Labels' }));
+
+  const submenu = await page.findByRole('menu', { name: 'Labels' });
+
+  await userEvent.click(
+    within(submenu).getByRole('menuitemcheckbox', { name: 'Sales' }),
+  );
+  await userEvent.click(
+    within(submenu).getByRole('menuitemcheckbox', { name: 'Operations' }),
+  );
+
+  await waitFor(() =>
+    expect(
+      within(submenu).getByRole('menuitemcheckbox', { name: 'Operations' }),
+    ).toHaveAttribute('aria-checked', 'true'),
+  );
+  await waitForTransitions();
+};
+
 export const WithHeaderAndFooter = (props) => {
   return (
     <Block padding="2.5x" width="340px">

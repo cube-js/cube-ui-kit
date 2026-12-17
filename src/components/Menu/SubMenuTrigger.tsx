@@ -77,6 +77,17 @@ export interface CubeSubMenuTriggerProps extends AriaMenuTriggerProps {
   isDisabled?: boolean;
 
   /**
+   * Whether pressing an item in the sub-menu closes it and the menus above
+   * it. Pass `false` to keep them open while the user ticks several items of
+   * a `selectionMode="multiple"` sub-menu: Escape still closes the sub-menu,
+   * and a press outside or Tab closes the menu as it does without the prop.
+   * Unlike on `MenuTrigger`, the default closes them on every press, in
+   * multiple selection too.
+   * @default true
+   */
+  closeOnSelect?: boolean;
+
+  /**
    * Callback fired when an action is selected from the sub-menu.
    * Bubbles the `onAction` event from the sub-menu to parent components.
    */
@@ -113,6 +124,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     shouldFlip = true,
     containerPadding = DEFAULT_CONTAINER_PADDING,
     isDisabled,
+    closeOnSelect = true,
     autoFocus = 'first',
     onAction,
     targetKey,
@@ -290,7 +302,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
           parentContext.onClose();
         }
       },
-      closeOnSelect: true,
+      closeOnSelect,
       autoFocus: submenuAutoFocus,
       mods: {
         popover: true,
@@ -305,6 +317,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     menuProps,
     hasOwnName,
     triggerId,
+    closeOnSelect,
     submenuAutoFocus,
     state,
     parentContext.onClose,

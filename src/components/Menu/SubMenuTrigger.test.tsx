@@ -12,6 +12,7 @@ import {
   waitFor,
 } from '../../test';
 import { Button } from '../Button/Button';
+import { CommandMenu } from '../CommandMenu/CommandMenu';
 
 import { Menu } from './Menu';
 import { MenuTrigger } from './MenuTrigger';
@@ -843,6 +844,182 @@ describe('<SubMenuTrigger />', () => {
         expect(queryByText('Share')).not.toBeInTheDocument();
         expect(queryByText('Copy link')).not.toBeInTheDocument();
       });
+    });
+  });
+
+  // A multiple-selection submenu that stays open while the user ticks items,
+  // as a "Labels" submenu does (CUB-11648).
+  describe('closeOnSelect', () => {
+    function labelsMenu(closeOnSelect?: boolean) {
+      return (
+        <>
+          <MenuTrigger>
+            <Button>Open</Button>
+            <Menu>
+              <Menu.Item key="rename">Rename</Menu.Item>
+              <Menu.SubMenuTrigger closeOnSelect={closeOnSelect}>
+                <Menu.Item key="labels">Labels</Menu.Item>
+                <Menu aria-label="Label list" selectionMode="multiple">
+                  <Menu.Item key="finance">Finance</Menu.Item>
+                  <Menu.Item key="sales">Sales</Menu.Item>
+                </Menu>
+              </Menu.SubMenuTrigger>
+            </Menu>
+          </MenuTrigger>
+          <Button>After</Button>
+        </>
+      );
+    }
+
+    async function openLabels() {
+      await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: 'Labels' }),
+      );
+
+      return screen.findByRole('menu', { name: 'Label list' });
+    }
+
+    // The triggers, not the menus: a closing menu stays in the DOM for its
+    // exit. A close lands within the wait.
+    async function expectBothOpen() {
+      await act(() => wait(50));
+      expect(screen.getByRole('button', { name: 'Open' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      expect(screen.getByRole('menuitem', { name: 'Labels' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+    }
+
+    function expectBothClosed() {
+      return waitFor(() => {
+        expect(screen.queryByRole('menu', { name: 'Open' })).toBeNull();
+        expect(screen.queryByRole('menu', { name: 'Label list' })).toBeNull();
+      });
+    }
+
+    function labelItem(name: string) {
+      return screen.getByRole('menuitemcheckbox', { name });
+    }
+
+    it('keeps the submenu and its parent open while items are ticked', async () => {
+      renderWithRoot(labelsMenu(false));
+      await openLabels();
+
+      await userEvent.click(labelItem('Finance'));
+      await expectBothOpen();
+      expect(labelItem('Finance')).toHaveAttribute('aria-checked', 'true');
+
+      await userEvent.click(labelItem('Sales'));
+      await expectBothOpen();
+      expect(labelItem('Finance')).toHaveAttribute('aria-checked', 'true');
+      expect(labelItem('Sales')).toHaveAttribute('aria-checked', 'true');
+
+      // A second press clears the tick, and the menus still stay open.
+      await userEvent.click(labelItem('Finance'));
+      await expectBothOpen();
+      expect(labelItem('Finance')).toHaveAttribute('aria-checked', 'false');
+    });
+
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', ' '],
+    ])('keeps them open while %s ticks an item', async (_, key) => {
+      renderWithRoot(labelsMenu(false));
+      await openLabels();
+
+      await waitFor(() => expect(labelItem('Finance')).toHaveFocus());
+      await userEvent.keyboard(key);
+
+      await expectBothOpen();
+      expect(labelItem('Finance')).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('still closes the submenu on Escape, with focus on its trigger', async () => {
+      renderWithRoot(labelsMenu(false));
+      await openLabels();
+      await userEvent.click(labelItem('Finance'));
+
+      await userEvent.keyboard('{Escape}');
+
+      await waitFor(() =>
+        expect(screen.queryByRole('menu', { name: 'Label list' })).toBeNull(),
+      );
+      expect(screen.getByRole('menuitem', { name: 'Labels' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Open' })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+    });
+
+    it('still closes both on a press outside', async () => {
+      renderWithRoot(labelsMenu(false));
+      await openLabels();
+      await userEvent.click(labelItem('Finance'));
+
+      await userEvent.click(document.body);
+
+      await expectBothClosed();
+    });
+
+    it('still closes both on Tab', async () => {
+      renderWithRoot(labelsMenu(false));
+      await openLabels();
+      await userEvent.click(labelItem('Finance'));
+
+      await userEvent.tab();
+
+      await expectBothClosed();
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+    });
+
+    it('closes both on a tick by default', async () => {
+      renderWithRoot(labelsMenu());
+      await openLabels();
+
+      await userEvent.click(labelItem('Finance'));
+
+      await expectBothClosed();
+    });
+
+    it('keeps a searchable CommandMenu submenu open while items are ticked', async () => {
+      renderWithRoot(
+        <MenuTrigger>
+          <Button>Open</Button>
+          <Menu>
+            <Menu.SubMenuTrigger closeOnSelect={false}>
+              <Menu.Item key="labels">Labels</Menu.Item>
+              <CommandMenu aria-label="Search labels" selectionMode="multiple">
+                <CommandMenu.Item key="finance">Finance</CommandMenu.Item>
+                <CommandMenu.Item key="sales">Sales</CommandMenu.Item>
+              </CommandMenu>
+            </Menu.SubMenuTrigger>
+          </Menu>
+        </MenuTrigger>,
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: 'Labels' }),
+      );
+
+      const search = await screen.findByRole('searchbox', {
+        name: 'Search labels',
+      });
+
+      await waitFor(() => expect(search).toHaveFocus());
+      await userEvent.keyboard('Fin{Enter}');
+      await expectBothOpen();
+      expect(labelItem('Finance')).toHaveAttribute('aria-checked', 'true');
+
+      await userEvent.clear(search);
+      await userEvent.click(labelItem('Sales'));
+      await expectBothOpen();
+      expect(labelItem('Finance')).toHaveAttribute('aria-checked', 'true');
+      expect(labelItem('Sales')).toHaveAttribute('aria-checked', 'true');
     });
   });
 

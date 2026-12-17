@@ -736,6 +736,62 @@ describe('<Menu />', () => {
     expect(icons.length).toBeGreaterThan(0);
   });
 
+  // `aria-selected` is not allowed on a menu item: axe reports it.
+  it.each([
+    ['single', 'menuitemradio'],
+    ['multiple', 'menuitemcheckbox'],
+  ] as const)(
+    'reports %s selection as aria-checked, not aria-selected',
+    (selectionMode, role) => {
+      render(
+        <Menu
+          aria-label="Labels"
+          selectionMode={selectionMode}
+          selectedKeys={['finance']}
+        >
+          <Menu.Item key="finance" icon="checkmark">
+            Finance
+          </Menu.Item>
+          <Menu.Item key="sales" icon="checkmark">
+            Sales
+          </Menu.Item>
+        </Menu>,
+      );
+
+      const finance = screen.getByRole(role, { name: 'Finance' });
+      const sales = screen.getByRole(role, { name: 'Sales' });
+
+      expect(finance).toHaveAttribute('aria-checked', 'true');
+      expect(sales).toHaveAttribute('aria-checked', 'false');
+      expect(finance).not.toHaveAttribute('aria-selected');
+      expect(sales).not.toHaveAttribute('aria-selected');
+      // The selected look still comes from the mod.
+      expect(finance).toHaveAttribute('data-selected');
+      expect(sales).not.toHaveAttribute('data-selected');
+    },
+  );
+
+  it.each([
+    ['none', 'menuitem'],
+    ['multiple', 'menuitemcheckbox'],
+  ] as const)(
+    "ignores an item's own isSelected in a menu with %s selection",
+    (selectionMode, role) => {
+      render(
+        <Menu aria-label="Labels" selectionMode={selectionMode}>
+          <Menu.Item key="finance" isSelected>
+            Finance
+          </Menu.Item>
+        </Menu>,
+      );
+
+      const finance = screen.getByRole(role, { name: 'Finance' });
+
+      expect(finance).not.toHaveAttribute('aria-selected');
+      expect(finance).not.toHaveAttribute('data-selected');
+    },
+  );
+
   // Disabled keys tests
   it('should handle disabled keys', async () => {
     const onAction = vi.fn();
