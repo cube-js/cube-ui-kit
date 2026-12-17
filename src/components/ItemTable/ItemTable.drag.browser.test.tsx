@@ -2,9 +2,10 @@ import { useRef } from 'react';
 import { isTextDropItem, useDrop } from 'react-aria';
 import { userEvent as realInput } from 'vitest/browser';
 
-import { act, renderWithRoot, screen } from '../../test';
+import { act, render, renderWithRoot, screen } from '../../test';
 import { dragDataTransfer, fireDragEvent } from '../../test/drag';
 import { Menu } from '../Menu/Menu';
+import { Root } from '../Root/Root';
 
 import { ItemTable } from './ItemTable';
 
@@ -22,6 +23,10 @@ interface Item {
   isFolder?: boolean;
 }
 
+interface TreeItem extends Item {
+  children?: TreeItem[];
+}
+
 const ITEMS: Item[] = [
   { id: 'f0', name: 'Reports', isFolder: true },
   { id: 'r0', name: 'Revenue' },
@@ -29,7 +34,7 @@ const ITEMS: Item[] = [
   { id: 'f1', name: 'Archive', isFolder: true },
 ];
 
-const grid = () => screen.getByRole('grid');
+const grid = () => screen.queryByRole('grid') ?? screen.getByRole('treegrid');
 const body = () => grid().querySelector<HTMLElement>('tbody')!;
 const row = (key: string) =>
   grid().querySelector<HTMLTableRowElement>(
@@ -304,5 +309,74 @@ describe('ItemTable rows dragged out of the table', () => {
       expect(drops).toEqual([{ ids: ['r1'], hasText: [true] }]),
     );
     expect(opened).toEqual(['r1']);
+  });
+
+  /** A draggable table whose rows link, with a router that records them. */
+  function renderLinked(data: TreeItem[], isTree = false) {
+    const navigate = vi.fn();
+
+    render(
+      <Root navigation={{ useHref: String, useNavigate: () => navigate }}>
+        <PathFolder onDrop={() => {}} />
+        <ItemTable<TreeItem>
+          data={data}
+          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+          getRowDragData={(item) => ({ [ROW_TYPE]: item.id })}
+          rowLink={(item) => `/items/${item.id}`}
+          getRowChildren={isTree ? (item) => item.children : undefined}
+        />
+      </Root>,
+    );
+
+    return navigate;
+  }
+
+  it('opens a link row on Enter without picking it up, and names Alt+Enter', async () => {
+    const navigate = renderLinked(ITEMS);
+    const path = screen.getByTestId('path');
+
+    await act(() => row('r1').focus());
+    // The table opens the link with a click, which no longer reads as a
+    // screen reader's click that starts a drag.
+    await key('{Enter}');
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+    expect(navigate.mock.calls[0][0]).toBe('/items/r1');
+    expect(path).not.toHaveAttribute('data-target');
+    expect(row('r1')).not.toHaveAttribute('data-dragging');
+    // React Aria's own description, as in a table that selects.
+    await vi.waitFor(() =>
+      expect(row('r1')).toHaveAccessibleDescription(
+        'Press Alt + Enter to start dragging.',
+      ),
+    );
+
+    await key('{Alt>}{Enter}{/Alt}');
+    await vi.waitFor(() => expect(path).toHaveAttribute('data-target'));
+    expect(navigate).toHaveBeenCalledOnce();
+
+    await key('{Escape}');
+    await vi.waitFor(() => expect(path).not.toHaveAttribute('data-target'));
+  });
+
+  it('picks a tree row with a link up on Enter: a tree opens no link on Enter', async () => {
+    const navigate = renderLinked(
+      [
+        {
+          id: 'f0',
+          name: 'Reports',
+          children: [{ id: 'r0', name: 'Revenue' }],
+        },
+      ],
+      true,
+    );
+    const path = screen.getByTestId('path');
+
+    await act(() => row('f0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(path).toHaveAttribute('data-target'));
+    expect(navigate).not.toHaveBeenCalled();
+
+    await key('{Escape}');
+    await vi.waitFor(() => expect(path).not.toHaveAttribute('data-target'));
   });
 });

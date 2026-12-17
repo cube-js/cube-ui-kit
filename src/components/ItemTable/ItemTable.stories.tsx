@@ -1609,8 +1609,15 @@ export const DropOntoRow: Story = {
       </Flow>
     );
   },
+  // React Aria's keyboard drag belongs to the page, not the table, and keeps
+  // everything outside the drag inert until Escape. Leaving the story ends it,
+  // so the next story doesn't open inert.
+  beforeEach: () => () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  },
   // Starts a keyboard drag, so the snapshot shows what exists only mid-drag:
-  // the folder the drag would drop into, highlighted and open.
+  // the folder the drag would drop into, highlighted and open. The story
+  // opens mid-drag: Escape ends it.
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const table = await canvas.findByRole('grid');

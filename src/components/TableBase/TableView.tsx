@@ -235,13 +235,16 @@ function isRowDropTarget(
 }
 
 /**
- * Whether Enter on this row belongs to React Aria's drag. A draggable row with
- * a link or an action (`data-clickable`) keeps Enter for itself and is picked
- * up with Alt+Enter, as `useDraggableItem`'s `hasAction` sets it up in
- * `TableRow`; any other draggable row is picked up with Enter.
+ * Whether Enter opens a body row, as the scroller's Enter handler does: through
+ * its `onRowAction`, or its link outside a tree (the handler leaves a tree
+ * row's link to the pointer).
  */
-function isDragKey(isDraggable: boolean, row: Element, altKey: boolean) {
-  return isDraggable && (altKey || !row.hasAttribute('data-clickable'));
+function opensOnEnter(
+  hasRowAction: boolean,
+  hasLink: boolean,
+  isTree: boolean,
+) {
+  return hasRowAction || (hasLink && !isTree);
 }
 
 /** The body row `key` names, while it is mounted. */
@@ -2466,6 +2469,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const isSelected = selection?.isSelected(rowKey) ?? false;
     const isDisabled = selection?.isRowDisabled(rowKey) ?? false;
     const isDropTarget = isDropTargetRow(rowKey);
+    const hasLink = hasRowLinkColumn && rowLink?.(row, rowIndex) !== undefined;
     const extra = getRowProps?.(
       bodyRowContext(
         row,
@@ -2509,12 +2513,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       'aria-rowindex': bodyRowIndex(rowIndex),
       title: extra?.tooltip,
       height: extra?.height,
+      // Not an attribute: `renderRow` hands it to the row's drag hook.
+      opensOnEnter:
+        !isDisabled && opensOnEnter(onRowAction != null, hasLink, tree != null),
       'data-clickable':
-        !isDisabled &&
-        (onRowAction != null ||
-          (hasRowLinkColumn && rowLink?.(row, rowIndex) !== undefined))
-          ? ''
-          : undefined,
+        !isDisabled && (onRowAction != null || hasLink) ? '' : undefined,
       onClick:
         onRowAction != null
           ? (event: ReactMouseEvent) => {
@@ -2554,7 +2557,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isVirtual = false,
     virtualIndex = rowIndex,
   ) {
-    const { height, ...rowProps } = getRowElementProps(row, rowIndex);
+    const {
+      height,
+      opensOnEnter: hasAction,
+      ...rowProps
+    } = getRowElementProps(row, rowIndex);
     const rowKey = bodyRowKey(row, rowIndex);
     const treeNode = tree?.nodes[rowIndex];
     const treeEntry = tree?.entries[rowIndex];
@@ -2570,6 +2577,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         index={isVirtual ? virtualIndex : undefined}
         measureRef={isVirtual ? virtualizer.measureElement : undefined}
         dragState={isReorderable ? dragState : undefined}
+        hasAction={hasAction}
         tree={
           treeNode && treeEntry
             ? {
@@ -3992,7 +4000,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         onKeyDown={(event) => {
           const found = rowFromEvent(event.target);
           const target = event.target as HTMLElement;
-          const isRowTarget = found && target === found.element;
           if (
             pendingRowFocus.current != null &&
             found &&
@@ -4025,12 +4032,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
               !selection?.isRowDisabled(found.key) &&
               !isCellControl(target, found.element)
             ) {
-              if (
-                isRowTarget &&
-                isDragKey(isReorderable, found.element, event.altKey)
-              ) {
-                return;
-              }
+              // A draggable row's own drag keys never get here: React Aria
+              // stops them (`hasAction` leaves it Alt+Enter on a row this
+              // opens).
               const link = found.element.querySelector<HTMLElement>(
                 '[data-element="RowLink"]',
               );

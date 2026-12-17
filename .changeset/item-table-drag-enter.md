@@ -2,4 +2,4 @@
 "@cube-dev/ui-kit": patch
 ---
 
-`ItemTable`: a draggable row (`isReorderable`, `dropOnRow` or `getRowDragData`) with a link or `onRowAction` opens on Enter again, and Alt+Enter picks it up, as in React Aria. Enter used to start a drag on every draggable row, so a row with a link or action could not be opened from the keyboard. A row without one is still picked up with Enter.
+`ItemTable`: a draggable row (`isReorderable`, `dropOnRow` or `getRowDragData`) with `onRowAction`, or with a link outside a tree, now opens on Enter, and Alt+Enter picks it up, as in React Aria; a screen reader hears Alt+Enter in its description. Enter used to start a drag on every draggable row, so such a row could not be opened from the keyboard. Any other draggable row is still picked up with Enter.

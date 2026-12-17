@@ -114,6 +114,11 @@ export interface TableRowProps<T = any> {
   rowRef?: Ref<HTMLTableRowElement>;
   index?: number;
   dragState?: DraggableCollectionState;
+  /**
+   * Whether Enter opens the row (its action, or its link outside a tree). A
+   * draggable row then keeps Enter, and Alt+Enter picks it up.
+   */
+  hasAction?: boolean;
   tree?: TableRowTreeProps<T>;
   children:
     | ReactNode
@@ -144,22 +149,45 @@ function Row(
 }
 
 /**
+ * The drag state of a row that Enter opens, in a table that may not select.
+ *
+ * React Aria finishes `hasAction` only in a collection that selects: there it
+ * names Alt+Enter in the row's description and drops `useDrag`'s `onClick`,
+ * which turns a screen reader's click, and the click the table sends a row
+ * link on Enter, into a drag. So the selection mode reads `'single'` here, as
+ * in `DataTable`'s column drag. Nothing is selected through it.
+ */
+function selectingDragState(
+  state: DraggableCollectionState,
+): DraggableCollectionState {
+  if (state.selectionManager.selectionMode !== 'none') return state;
+
+  const selectionManager = new Proxy(state.selectionManager, {
+    get: (target, prop) =>
+      prop === 'selectionMode' ? 'single' : Reflect.get(target, prop),
+  });
+
+  // A proxy, not a copy: `draggingKeys` and `draggedKey` are live getters.
+  return new Proxy(state, {
+    get: (target, prop) =>
+      prop === 'selectionManager'
+        ? selectionManager
+        : Reflect.get(target, prop),
+  });
+}
+
+/**
  * A row inside a collection that accepts drags.
  *
  * Split from the plain row so the drag hooks can be called unconditionally —
  * they are hooks, and whether a table is draggable is a prop.
  */
 function DraggableRow(props: TableRowProps) {
-  const { rowKey, dragState } = props;
+  const { rowKey, dragState, hasAction = false } = props;
 
-  const dragResult = useDraggableItem(
-    {
-      key: rowKey,
-      // A row with a link or an action keeps Enter, and Alt+Enter picks it
-      // up. `TableView` marks such a row `data-clickable`.
-      hasAction: props.rowProps['data-clickable'] != null,
-    },
-    dragState as DraggableCollectionState,
+  const { dragProps } = useDraggableItem(
+    { key: rowKey, hasAction },
+    hasAction ? selectingDragState(dragState!) : dragState!,
   );
 
   // Whether a drop lands *on* this row comes in `rowProps` as
@@ -169,7 +197,7 @@ function DraggableRow(props: TableRowProps) {
     <Row
       {...props}
       extra={{
-        ...mergeProps(props.rowProps, dragResult.dragProps),
+        ...mergeProps(props.rowProps, dragProps),
         'data-draggable': '',
         'data-dragging': dragState!.isDragging(rowKey) ? '' : undefined,
       }}
