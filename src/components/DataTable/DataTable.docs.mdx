@@ -158,7 +158,7 @@ Wide bounded tables window default text body cells horizontally while retaining 
 
 #### `dataType`
 
-Presentational, not a Cube type. `number` right-aligns the column and switches it to tabular figures, so digits line up down the column and a total lines up with the rows above it.
+Presentational, not a Cube type. `number` right-aligns the column, its header title included, and switches it to tabular figures, so digits line up down the column and a total lines up with the rows above it.
 
 The figures sit under the column's own `cellStyles`, so those still apply in either form. A function is still called per cell, and its result is merged over the figures.
 
@@ -487,7 +487,7 @@ The arrow keeps its slot throughout, so none of this shifts the label. A non-sor
 
 ### Column Menu
 
-A column exposes a menu through `header.menu`, opened from a `⋮` trigger in the header, by right-click or a touch long press, or with `Shift`+`F10`. The contents are opaque — the grid mounts the node and reports the pressed key back through `onColumnMenuAction`, which is what keeps Cube vocabulary out of the kit.
+A column exposes a menu through `header.menu`, opened from a `⋮` trigger at the header cell's end, by right-click or a touch long press, or with `Shift`+`F10`. The contents are opaque — the grid mounts the node and reports the pressed key back through `onColumnMenuAction`, which is what keeps Cube vocabulary out of the kit.
 
 Sorting is the exception, because it is the one thing the table itself can do. `columnSortMenu()` returns `sort-asc` / `sort-desc` / `clear-sort` items that the table labels from the current locale, disables when they would do nothing, and applies before telling the consumer. Everything else is yours:
 
@@ -518,7 +518,7 @@ const columns = [
 />;
 ```
 
-Pressing the trigger never sorts the column: the header's `Item` swallows the click, which is why it sits _inside_ the `<th>` rather than being it.
+Pressing the trigger never sorts the column: the header's actions zone stops the press before it reaches the `<th>`.
 
 <Canvas of={DataTableStories.ColumnMenu} />
 

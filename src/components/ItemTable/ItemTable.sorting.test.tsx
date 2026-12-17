@@ -231,23 +231,57 @@ describe('ItemTable sorting', () => {
 });
 
 describe('ItemTable sort indicator placement', () => {
-  it('renders the arrow in the Item rightIcon slot, not the text suffix', () => {
+  const indicatorIn = (key: string) =>
+    document.querySelector(
+      `thead [data-key="${key}"] [data-element="SortIndicator"]`,
+    )!;
+
+  it('puts the arrow after the title, before it in an end-aligned column', () => {
     renderWithRoot(
       <ItemTable
         data={ROWS}
-        columns={[{ key: 'name', title: 'Name', isSortable: true }]}
+        columns={[
+          { key: 'name', title: 'Name', isSortable: true },
+          { key: 'id', title: 'Id', isSortable: true, align: 'end' },
+        ]}
       />,
     );
 
-    const indicator = document.querySelector('[data-element="SortIndicator"]')!;
-
-    // `rightIcon` is sized and centred for an icon; `suffix` is a text slot and
-    // would drop the glyph onto the label's baseline.
-    expect(indicator.closest('[data-element="RightIcon"]')).not.toBeNull();
-    expect(indicator.closest('[data-element="Suffix"]')).toBeNull();
+    // On the title's side away from the alignment edge, so the title lines up
+    // with the values below it. Layout: `ItemTable.browser.test.tsx`.
+    expect(
+      indicatorIn('name').closest('[data-element="Suffix"]'),
+    ).not.toBeNull();
+    expect(
+      indicatorIn('name').closest('[data-element="RightIcon"]'),
+    ).toBeNull();
+    expect(indicatorIn('id').closest('[data-element="Prefix"]')).not.toBeNull();
   });
 
-  it('yields the slot to a custom header rightIcon', () => {
+  it('keeps the arrow after a custom header suffix', () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={[
+          {
+            key: 'name',
+            title: 'Name',
+            isSortable: true,
+            header: { suffix: <span data-qa="custom" /> },
+          },
+        ]}
+      />,
+    );
+
+    const suffix = indicatorIn('name').closest('[data-element="Suffix"]')!;
+
+    // The consumer's suffix belongs to the title, so it stays next to it.
+    expect(suffix.firstElementChild).toBe(
+      document.querySelector('[data-qa="custom"]'),
+    );
+  });
+
+  it('leaves a custom header rightIcon its slot', () => {
     renderWithRoot(
       <ItemTable
         data={ROWS}
@@ -264,9 +298,11 @@ describe('ItemTable sort indicator placement', () => {
 
     const indicator = document.querySelector('[data-element="SortIndicator"]')!;
 
-    // The consumer asked for that slot explicitly, so the arrow falls back to
-    // the suffix rather than either one being dropped.
-    expect(document.querySelector('[data-qa="custom"]')).not.toBeNull();
+    expect(
+      document
+        .querySelector('[data-qa="custom"]')
+        ?.closest('[data-element="RightIcon"]'),
+    ).not.toBeNull();
     expect(indicator.closest('[data-element="Suffix"]')).not.toBeNull();
   });
 });

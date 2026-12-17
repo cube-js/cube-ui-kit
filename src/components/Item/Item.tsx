@@ -392,7 +392,11 @@ const ACTIONS_ZONE_STYLES: Styles = {
   '$side-padding': '(($size - $action-size - 2bw) / 2)',
 };
 
-const ACTIONS_EVENT_HANDLERS = {
+/**
+ * Keeps a press on an action from also pressing the element that hosts it.
+ * Also used by the table header's actions, which sit outside its `Item`.
+ */
+export const ACTIONS_EVENT_HANDLERS = {
   onClick: (e: MouseEvent) => e.stopPropagation(),
   onPointerDown: (e: PointerEvent) => e.stopPropagation(),
   // A menu item runs on a mouse release it was not pressed on, so a press can

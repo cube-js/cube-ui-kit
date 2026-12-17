@@ -2,8 +2,10 @@ import { tasty } from '@tenphi/tasty';
 
 import { ArrowNarrowDownIcon } from '../../icons/ArrowNarrowDownIcon';
 import { ArrowNarrowUpIcon } from '../../icons/ArrowNarrowUpIcon';
+import { ItemActionProvider } from '../../providers/ItemActionContext';
+import { ACTIONS_EVENT_HANDLERS } from '../Item/Item';
 
-import { TableHeaderItem } from './styled';
+import { TableHeaderContent, TableHeaderItem } from './styled';
 
 import type { ReactNode } from 'react';
 import type {
@@ -73,6 +75,7 @@ function renderSortIndicator(
   isSorted: boolean,
   direction: CubeTableSort['direction'] | undefined,
   rank: number | null,
+  isBeforeTitle: boolean,
 ) {
   if (!isSortable) return null;
 
@@ -82,6 +85,7 @@ function renderSortIndicator(
       data-rank={rank ?? undefined}
       data-sorted={isSorted ? '' : undefined}
       data-dir={direction}
+      data-before={isBeforeTitle ? '' : undefined}
       aria-hidden="true"
     >
       {direction === 'desc' ? <ArrowNarrowDownIcon /> : <ArrowNarrowUpIcon />}
@@ -99,8 +103,9 @@ const HeaderRenderLabel = tasty({ styles: { display: 'contents' } });
  * What a data column's header cell shows.
  *
  * `header.render` takes the whole cell over. Otherwise a `TableHeaderItem`
- * carries the title and the `header` slots, with the sort arrow and the
- * actions — the consumer's own, then `menuTrigger` — placed into them.
+ * carries the title, the `header` slots and the sort arrow, and an `Actions`
+ * zone at the cell's end the actions: the consumer's own, then
+ * `menuTrigger`.
  *
  * `titleId` goes on the title, or on a wrapper around `header.render`'s
  * output, and `descriptionId` on `header.description`: the header cell is
@@ -172,28 +177,35 @@ function DefaultColumnHeaderContent<T>({
   descriptionId?: string;
 }) {
   const header = column.header;
+  const { align } = column;
+
+  // The arrow sits beside the title, on the side away from the column's
+  // alignment edge, so the title lines up with the values below it: after the
+  // title, or before it in an end-aligned column (`↑ Orders`). It goes outside
+  // the consumer's own prefix or suffix, which belong to the title.
+  const isArrowBefore = align === 'end';
   const sortIndicator = renderSortIndicator(
     isSortable,
     isSorted,
     direction,
     rank,
+    isArrowBefore,
   );
+  const arrowBefore = isArrowBefore ? sortIndicator : null;
+  const arrowAfter = isArrowBefore ? null : sortIndicator;
 
-  // The arrow belongs in the `rightIcon` slot: that slot is sized and aligned
-  // for an icon, while `suffix` is a text slot and puts the glyph on the
-  // label's baseline.
-  //
-  // A `header.rightIcon` the consumer asked for keeps the slot, and the arrow
-  // falls back to `suffix` — rare, and better than dropping either one.
-  const hasCustomRightIcon = header?.rightIcon != null;
-  const rightIcon = hasCustomRightIcon ? header!.rightIcon : sortIndicator;
-
-  const suffixContent = hasCustomRightIcon ? sortIndicator : null;
+  const prefix =
+    header?.prefix != null || arrowBefore ? (
+      <>
+        {arrowBefore}
+        {header?.prefix}
+      </>
+    ) : undefined;
   const suffix =
-    header?.suffix != null || suffixContent ? (
+    header?.suffix != null || arrowAfter ? (
       <>
         {header?.suffix}
-        {suffixContent}
+        {arrowAfter}
       </>
     ) : undefined;
 
@@ -206,28 +218,45 @@ function DefaultColumnHeaderContent<T>({
       </>
     ) : undefined;
 
+  // The title run hugs its content, and `TableHeaderContent` places it by the
+  // column's alignment, with the actions at the cell's end: see there.
   return (
-    <TableHeaderItem
-      icon={header?.icon}
-      rightIcon={rightIcon}
-      prefix={header?.prefix}
-      suffix={suffix}
-      description={header?.description}
-      descriptionPlacement={header?.descriptionPlacement}
-      tooltip={header?.tooltip ?? true}
-      theme={header?.theme}
-      actions={actions}
-      autoHideActions={header?.autoHideActions ?? true}
-      // Without it the actions slot animates its width from 0 on hover, which
-      // re-truncates the label — so the header text shifts under the cursor.
-      // Only the opacity should move; `TabElement` reserves the space for the
-      // same reason.
-      hiddenActionsSpace={actions != null ? 'preserve' : undefined}
-      labelProps={titleId ? { id: titleId } : undefined}
-      descriptionProps={descriptionId ? { id: descriptionId } : undefined}
-      styles={header?.styles}
+    <TableHeaderContent
+      mods={{
+        align,
+        'auto-hide': actions != null && (header?.autoHideActions ?? true),
+      }}
     >
-      {column.title}
-    </TableHeaderItem>
+      <TableHeaderItem
+        icon={header?.icon}
+        rightIcon={header?.rightIcon}
+        prefix={prefix}
+        suffix={suffix}
+        // Keeps the suffix, and the arrow in it, on the title's line above an
+        // inline description, which runs under both.
+        suffixPlacement="after-label"
+        mods={{ align, 'with-actions': actions != null }}
+        description={header?.description}
+        descriptionPlacement={header?.descriptionPlacement}
+        tooltip={header?.tooltip ?? true}
+        theme={header?.theme}
+        labelProps={titleId ? { id: titleId } : undefined}
+        descriptionProps={descriptionId ? { id: descriptionId } : undefined}
+        styles={header?.styles}
+      >
+        {column.title}
+      </TableHeaderItem>
+      {actions != null ? (
+        <div
+          data-element="Actions"
+          // A press on an action must not also sort the column.
+          {...ACTIONS_EVENT_HANDLERS}
+        >
+          <ItemActionProvider type="item" theme={header?.theme}>
+            {actions}
+          </ItemActionProvider>
+        </div>
+      ) : null}
+    </TableHeaderContent>
   );
 }

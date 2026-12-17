@@ -565,10 +565,10 @@ describe('DataTable column menu visibility', () => {
     await realInput.hover(away);
     await vi.waitFor(() => expect(opacity(slot)).toBe(0));
 
-    // Handled entirely by `Item`'s own `auto-hide-actions` rule, via its
-    // `@interacted` alias. Pinned here because the whole menu is undiscoverable
-    // if it ever stops resolving — and because a synthetic hover cannot see it,
-    // so nothing in the jsdom suite can.
+    // The actions read the header cell's hover through `@parent(…, >)`.
+    // Pinned here because the whole menu is undiscoverable if it ever stops
+    // resolving — and because a synthetic hover cannot see it, so nothing in
+    // the jsdom suite can.
     await realInput.hover(cell);
     await vi.waitFor(() => expect(opacity(slot)).toBe(1));
   });
@@ -578,17 +578,24 @@ describe('DataTable column menu visibility', () => {
 
     await realInput.hover(away);
     await vi.waitFor(() =>
-      expect(label.getBoundingClientRect().width).toBe(53),
+      expect(
+        opacity(cell.querySelector<HTMLElement>('[data-element="Actions"]')!),
+      ).toBe(0),
     );
+
+    const atRest = label.getBoundingClientRect().width;
+
+    // Cut at rest already, with the actions' width taken out of its room.
+    expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
 
     await realInput.hover(cell);
     await new Promise((resolve) => setTimeout(resolve, 300));
 
-    // `preserveActionsSpace` reserves the slot up front, so only the opacity
-    // moves. Without it the slot's width animates 8px → 30px and this label
-    // re-truncates from 75px to 53px — the header text shifting under the
-    // cursor as it arrives.
-    expect(label.getBoundingClientRect().width).toBe(53);
+    // In a start-aligned column the actions keep their width while hidden,
+    // so only the opacity moves. A zone that grew on hover would re-truncate
+    // this label — the header text shifting under the cursor as it arrives.
+    // (An end-aligned column's do grow: see ItemTable's browser spec.)
+    expect(label.getBoundingClientRect().width).toBe(atRest);
   });
 
   it('keeps the cell lit and the trigger visible while its menu is open', async () => {

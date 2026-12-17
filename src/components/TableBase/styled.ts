@@ -776,19 +776,27 @@ export const TableElement = tasty({
     },
 
     /**
-     * The sort arrow. Lives in the header `Item`'s `suffix`, so it participates
-     * in the header's grid rather than overlapping the label. Reserved space
-     * even when unsorted — otherwise the label shifts on every sort.
+     * The sort arrow. Lives in the header `Item`'s `suffix`, or its `prefix` in
+     * an end-aligned column, so it participates in the header's grid rather
+     * than overlapping the label. Reserved space even when unsorted —
+     * otherwise the label shifts on every sort.
      */
     SortIndicator: {
       // Descendant, not direct child: the indicator is handed to the header
-      // `Item` as a slot, so it renders inside Item's own `RightIcon` (or
-      // `Suffix`) wrapper rather than directly under the `<th>`.
+      // `Item` as a slot, so it renders inside Item's own `Suffix` (or
+      // `Prefix`, before the title) wrapper rather than directly under the
+      // `<th>`.
       $: '> Scroller > Table > Head > HeadRow > HeaderCell',
       display: 'grid',
       placeItems: 'center',
       width: '2x',
       height: '2x',
+      // Its own gap from the title, or from the consumer's suffix or prefix
+      // between them. Half the `1x` an `after-label` suffix gets in `Item`: the
+      // 16px box already leaves air around the thin stroke, and a wider gap
+      // parts the two.
+      marginInlineStart: { '': '.5x', '@own(before)': 0 },
+      marginInlineEnd: { '': 0, '@own(before)': '.5x' },
       color: '#surface-text',
       // Hovering a sortable header previews the arrow it would get; sorting for
       // real makes it solid. `$sort-hint` is the header cell's answer — see
@@ -1201,15 +1209,98 @@ export const TableTreeTogglePlaceholder = tasty({
 });
 
 /**
- * The header cell's content. `Item` lives INSIDE the `<th>`, never as the `<th>`
- * itself — it emits `aria-selected` whenever `isSelected` is set (in
+ * The header cell's content: the title run, placed by the column's `align`,
+ * and the actions zone at the cell's end, as in `Item`. The title then lines
+ * up with the values below it, the actions never sit in the middle of a
+ * centred column, and the free space is between the two.
+ *
+ * The run's track hugs it and gives way first when the room runs short; the
+ * actions zone never shrinks. Centred, the run sits between two equal tracks,
+ * so it is centred on the whole cell while there is room, and moves off
+ * centre rather than under the actions when there is not.
+ *
+ * It is the `<th>`'s direct child, which is how `Actions` follows the cell's
+ * hover: see `@actions-hidden`.
+ */
+export const TableHeaderContent = tasty({
+  styles: {
+    /**
+     * Auto-hidden actions while they are hidden: until the header cell is
+     * hovered or keyboard-focused, while its menu is open, or with focus inside
+     * them. Read off the cell itself (`@parent(…, >)`, this element's parent),
+     * not from inside `Actions`, whose own parent is this element. Never on a
+     * device without hover, which could not reveal them: there they show at
+     * rest, as row actions do. Nor while `use-content-widths` measures the cell
+     * (`measuring`), so a content-sized column fits them shown.
+     */
+    '@actions-hidden':
+      'auto-hide & !@parent(:hover | :focus-visible | menu-open | measuring, >) & !:focus-within & !@media(hover: none)',
+    display: 'grid',
+    placeItems: 'center stretch',
+    gridTemplate: {
+      '': '"run . actions" / minmax(0, max-content) 1fr max-content',
+      'align=center': '". run actions" / 1fr minmax(0, max-content) 1fr',
+      'align=end': '". run actions" / 1fr minmax(0, max-content) max-content',
+    },
+
+    /**
+     * The header's actions: `header.actions`, then the column menu's `⋮`.
+     *
+     * Outside `TableHeaderItem`, so the title run hugs its content and the
+     * actions keep the cell's end whatever the column's `align`. Auto-hidden
+     * ones fade in, and keep their width while hidden, so the title never
+     * re-truncates under the cursor. Except in an end-aligned column: there
+     * the reserved width would hold the title off the values below it, so
+     * hidden actions take no room, and shown they grow in and the title gives
+     * way, as `Item`'s default `hiddenActionsSpace="collapse"` does.
+     *
+     * Only this element's own children: a consumer's action may carry an
+     * `Actions` element of its own.
+     */
+    Actions: {
+      $: '>',
+      gridArea: 'actions',
+      display: 'flex',
+      gap: '$item-gap',
+      placeItems: 'center',
+      placeSelf: 'center end',
+      // The end keeps the cell padding, as the title does on its own side; the
+      // start the least gap from a title that runs out of room. Collapsed, only
+      // the end is left, so the title sits at the cell padding as the values do.
+      paddingInline: {
+        '': '.5x $cell-padding-x',
+        '@actions-hidden & align=end': '0 $cell-padding-x',
+      },
+      width: {
+        '': 'max calc-size(max-content, size)',
+        '@actions-hidden & align=end': 'max 0px',
+      },
+      // A collapsed action is invisible, yet it overflows into the cell's end
+      // padding and would take a press there. It stays focusable, so
+      // `:focus-within` still reveals it.
+      pointerEvents: { '': undefined, '@actions-hidden & align=end': 'none' },
+      opacity: { '': 1, '@actions-hidden': 0 },
+      transition: {
+        '': 'width $transition ease-out, opacity $transition ease-out, padding-inline $transition ease-out',
+        // A menu opened while they are collapsed would measure a trigger that
+        // is still growing in and open off it: with the menu open, they take
+        // their room at once. Closing it still animates.
+        '@parent(menu-open, >)': 'opacity $transition ease-out',
+      },
+      interpolateSize: 'allow-keywords',
+    },
+  },
+});
+
+/**
+ * The title run. `Item` lives INSIDE the `<th>`, never as the `<th>` itself —
+ * it emits `aria-selected` whenever `isSelected` is set (in
  * `renderItemElement`, unless the row sets `aria-pressed`), which on a
  * `columnheader` would claim the column is selected rather than sorted.
  *
  * Keeping it inside also means the `<th>` owns the interaction fill while
- * `Item` contributes only layout, and — the real prize — `Item`'s `Actions`
- * slot already stops click/pointer/Enter/Space propagation, so pressing a
- * column menu can never trigger the sort.
+ * `Item` contributes only layout. The actions are not in it: they sit
+ * beside it, in `TableHeaderContent`'s `Actions`.
  */
 export const TableHeaderItem = tasty(Item, {
   as: 'div',
@@ -1218,12 +1309,10 @@ export const TableHeaderItem = tasty(Item, {
   // label as an `<h3>`, which would put every column name into the document
   // outline.
   styles: {
-    // `Item` is `inline-grid`; the header cell needs it to fill the `<th>`
-    // horizontally. Same fix as `TreeRowItem` in Tree/styled.ts. Its height is
-    // left alone so it keeps its natural `medium` size rather than stretching
-    // to whatever the row height happens to be.
+    gridArea: 'run',
+    // `Item` is `inline-grid`. Its height is left alone so it keeps its natural
+    // `medium` size rather than stretching to whatever the row height is.
     display: 'grid',
-    width: '100%',
     radius: 0,
     // `Item` reserves a 1px transparent border for its focus/hover treatments.
     // The `<th>` owns those here, and the border would inset the label by 1px
@@ -1243,22 +1332,54 @@ export const TableHeaderItem = tasty(Item, {
      *
      * Text lines up with the body text below it at the full cell padding. An
      * icon does not: at this size it is a small, light shape, and the same 16px
-     * reads as a gap — 8px sits right. A trailing icon (the sort arrow) wants
-     * none at all, so it hangs at the column edge rather than floating short of
-     * it.
+     * reads as a gap — 8px sits right. A trailing icon (`header.rightIcon`)
+     * wants none at all. Next to the actions there is none either: their zone
+     * keeps the gap, so a narrow column loses no room for the title. A centred
+     * run keeps both sides, so the title stays centred on the cell.
      *
      * The `padding` shorthand rather than `paddingInline`: `Item` writes its own
      * `padding`, and a shorthand landing after a longhand wipes it — the
      * longhand form compiled away silently and every column kept the default.
-     *
-     * One map keeps the four icon combinations explicit.
      */
-    padding: {
-      '': '0 $cell-padding-x',
-      'has-icon': '1x left, $cell-padding-x right',
-      'has-right-icon': '$cell-padding-x left',
-      'has-icon & has-right-icon': '1x left',
+    '$run-padding-left': {
+      '': '$cell-padding-x',
+      'has-icon': '1x',
     },
+    '$run-padding-right': {
+      '': '$cell-padding-x',
+      'has-right-icon': 0,
+      'with-actions & !align=center': 0,
+    },
+    padding: '0 $run-padding-right 0 $run-padding-left',
+
+    /**
+     * Extends `Item`'s grid (no `''` key): the run hugs its content, so the
+     * label and suffix tracks already fit it. Centred, the prefix and suffix
+     * tracks share the free space equally, so the title itself is centred,
+     * with the arrow beside it. Above an inline description, the arrow's slot
+     * stays on the title's line (`after-label` does that for the suffix), and
+     * the description runs under the whole run. Inline or block, a description
+     * wider than the title gives its extra width to the side away from the
+     * column's alignment edge, so the title still lines up with the values.
+     * A centred one that needs the room beside the actions moves the title
+     * off centre: centring it then would mean reserving the actions' width on
+     * the other side too.
+     */
+    gridTemplate: {
+      'align=center & description=none':
+        '"icon prefix label suffix rightIcon actions pinned" auto "icon prefix label suffix rightIcon actions pinned" auto / max-content 1fr minmax(0, max-content) 1fr max-content max-content max-content',
+      'align=center & description=inline & has-label':
+        '"icon prefix label suffix rightIcon actions pinned" auto "icon description description description rightIcon actions pinned" auto / max-content 1fr minmax(0, max-content) 1fr max-content max-content max-content',
+      'align=center & description=block':
+        '"icon prefix label suffix rightIcon actions pinned" auto "description description description description description description description" auto / max-content 1fr minmax(0, max-content) 1fr max-content max-content max-content',
+      'align=end & description=inline & has-label':
+        '"icon prefix label suffix rightIcon actions pinned" auto "icon description description description rightIcon actions pinned" auto / max-content 1fr minmax(0, max-content) max-content max-content max-content max-content',
+      'align=end & description=block':
+        '"icon prefix label suffix rightIcon actions pinned" auto "description description description description description description description" auto / max-content 1fr minmax(0, max-content) max-content max-content max-content max-content',
+    },
+    // The arrow spaces itself from the title (see `SortIndicator`), so the
+    // consumer's own suffix keeps `Item`'s default flush placement.
+    '$suffix-gap': 0,
     // The `<th>` owns the interaction paint — neutralise Item's own ramp so the
     // two do not stack.
     fill: {
@@ -1270,8 +1391,27 @@ export const TableHeaderItem = tasty(Item, {
     // The header cell decides whether a label wraps (`isHeaderWrapped`); a
     // label that is still cut keeps the ellipsis and the automatic tooltip.
     Label: { whiteSpace: 'inherit' },
+    // Mirrors an `after-label` suffix where the prefix track takes free space:
+    // the prefix keeps the title's side of it and its own width as the floor,
+    // and above an inline description it sits on the title's line.
+    Prefix: {
+      placeSelf: {
+        'align=center | (align=end & ((description=inline & has-label) | description=block))':
+          'stretch end',
+      },
+      width: {
+        'align=center | (align=end & ((description=inline & has-label) | description=block))':
+          'min max-content',
+      },
+      placeItems: {
+        '(align=center | align=end) & description=inline & has-label':
+          'end center',
+      },
+    },
     // The default `c2` header preset uppercases its text. That is right for the
-    // column name and wrong for the sentence explaining it.
-    Description: { textTransform: 'none' },
+    // column name and wrong for the sentence explaining it. It lines up as the
+    // column does: the `<th>` sets `text-align`, which `Item`'s description
+    // would otherwise override.
+    Description: { textTransform: 'none', textAlign: 'inherit' },
   },
 });

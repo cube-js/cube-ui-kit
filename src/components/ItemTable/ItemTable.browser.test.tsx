@@ -3,6 +3,7 @@ import { userEvent as realInput } from 'vitest/browser';
 import { DatabaseIcon } from '../../icons/DatabaseIcon';
 import { act, renderWithRoot, screen } from '../../test';
 import { Button } from '../Button';
+import { Menu } from '../Menu/Menu';
 
 import { ItemTable } from './ItemTable';
 
@@ -41,13 +42,18 @@ const headerCell = (key: string) =>
 const bodyCell = (key: string) =>
   grid().querySelector<HTMLElement>(`tbody [data-key="${key}"]`)!;
 
-/** The left edge of the actual glyphs, not of the element that holds them. */
-function glyphLeft(element: Element) {
+/** The box of the actual glyphs, not of the element that holds them. */
+function glyphBox(element: Element) {
   const range = document.createRange();
 
   range.selectNodeContents(element);
 
-  return range.getBoundingClientRect().left;
+  return range.getBoundingClientRect();
+}
+
+/** The left edge of the actual glyphs. */
+function glyphLeft(element: Element) {
+  return glyphBox(element).left;
 }
 
 /** One frame, so layout and any observer have settled. */
@@ -128,6 +134,426 @@ describe('ItemTable layout', () => {
         ),
       ).toBe(Math.round(glyphLeft(cell) - cell.getBoundingClientRect().left));
     }
+
+    // An end-aligned title ends where its values do. It sat at the cell's
+    // start, as a start-aligned one does, over values at the end.
+    const label = headerCell('queries').querySelector(
+      '[data-element="Label"]',
+    )!;
+
+    expect(Math.round(glyphBox(label).right)).toBe(
+      Math.round(glyphBox(bodyCell('queries')).right),
+    );
+  });
+
+  it('centres a centred title over its values', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={[
+          COLUMNS[0],
+          {
+            key: 'region',
+            title: 'Region',
+            minWidth: 200,
+            align: 'center',
+            isSortable: true,
+          },
+        ]}
+        width="600px"
+      />,
+    );
+
+    await nextFrame();
+
+    const center = (box: DOMRect) => (box.left + box.right) / 2;
+    const label = headerCell('region').querySelector('[data-element="Label"]')!;
+
+    // The title itself, with the sort arrow beside it: centred together with
+    // the arrow, it sat 10px short of the middle.
+
+    expect(
+      Math.abs(
+        center(glyphBox(label)) -
+          center(headerCell('region').getBoundingClientRect()),
+      ),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  describe('sort arrow', () => {
+    const SORTABLE_COLUMNS: CubeItemTableColumn<Row>[] = COLUMNS.map(
+      (column) => ({ ...column, isSortable: true }),
+    );
+
+    const arrowBox = (key: string) =>
+      headerCell(key)
+        .querySelector('[data-element="SortIndicator"] svg')!
+        .getBoundingClientRect();
+    const titleBox = (key: string) =>
+      glyphBox(headerCell(key).querySelector('[data-element="Label"]')!);
+
+    it('follows the title in a wide column', async () => {
+      renderWithRoot(
+        <ItemTable data={ROWS} columns={SORTABLE_COLUMNS} width="900px" />,
+      );
+
+      await nextFrame();
+
+      // It sat at the cell's far end: 200px and more from a short title.
+      const gap = arrowBox('region').left - titleBox('region').right;
+
+      expect(gap).toBeGreaterThanOrEqual(4);
+      expect(gap).toBeLessThanOrEqual(12);
+      // Centred on the title's line.
+      const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+
+      expect(
+        Math.abs(middle(arrowBox('region')) - middle(titleBox('region'))),
+      ).toBeLessThanOrEqual(1);
+    });
+
+    it('goes before an end-aligned title, which stays flush with its values', async () => {
+      renderWithRoot(
+        <ItemTable data={ROWS} columns={SORTABLE_COLUMNS} width="900px" />,
+      );
+
+      await nextFrame();
+
+      const gap = titleBox('queries').left - arrowBox('queries').right;
+
+      expect(gap).toBeGreaterThanOrEqual(4);
+      expect(gap).toBeLessThanOrEqual(12);
+      expect(Math.round(titleBox('queries').right)).toBe(
+        Math.round(glyphBox(bodyCell('queries')).right),
+      );
+    });
+
+    it.each(['inline', 'block'] as const)(
+      "stays on the title's line above a %s description, in every alignment",
+      async (descriptionPlacement) => {
+        renderWithRoot(
+          <ItemTable
+            data={ROWS}
+            columns={SORTABLE_COLUMNS.map((column) => ({
+              ...column,
+              minWidth: 220,
+              align: column.key === 'region' ? 'center' : column.align,
+              header: {
+                description: 'Where it runs, per region',
+                descriptionPlacement,
+              },
+            }))}
+            width="900px"
+          />,
+        );
+
+        await nextFrame();
+
+        const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+
+        // In a centred or end-aligned column, the arrow sat between the title
+        // and the description, its slot spanning both lines.
+        for (const key of ['name', 'region', 'queries']) {
+          expect(
+            Math.abs(middle(arrowBox(key)) - middle(titleBox(key))),
+          ).toBeLessThanOrEqual(1);
+        }
+
+        // A description wider than the title leaves the title where the column
+        // puts it, and the arrow beside it. Under a block description, the
+        // title sat at the run's start, 49px off centre here.
+        const center = (box: DOMRect) => (box.left + box.right) / 2;
+
+        expect(
+          Math.abs(
+            center(titleBox('region')) -
+              center(headerCell('region').getBoundingClientRect()),
+          ),
+        ).toBeLessThanOrEqual(1);
+        expect(Math.round(titleBox('queries').right)).toBe(
+          Math.round(glyphBox(bodyCell('queries')).right),
+        );
+        expect(
+          titleBox('queries').left - arrowBox('queries').right,
+        ).toBeLessThanOrEqual(12);
+      },
+    );
+  });
+
+  describe('header actions', () => {
+    const menu = <Menu.Item key="hide">Hide column</Menu.Item>;
+    const ACTION_COLUMNS: CubeItemTableColumn<Row>[] = COLUMNS.map(
+      (column) => ({
+        ...column,
+        minWidth: 220,
+        isSortable: true,
+        align: column.key === 'region' ? 'center' : column.align,
+        header: { menu },
+      }),
+    );
+
+    const actionsBox = (key: string) =>
+      headerCell(key)
+        .querySelector('[data-element="Actions"]')!
+        .getBoundingClientRect();
+    const triggerBox = (key: string) =>
+      headerCell(key)
+        .querySelector('[data-element="Actions"] button')!
+        .getBoundingClientRect();
+
+    const cellBox = (key: string) => headerCell(key).getBoundingClientRect();
+    const title = (key: string) =>
+      glyphBox(headerCell(key).querySelector('[data-element="Label"]')!);
+
+    it("keep the cell's end, and the title its place at rest", async () => {
+      renderWithRoot(
+        <>
+          {/* Somewhere to park the pointer that is not the table. */}
+          <div id="away" style={{ height: 40 }}>
+            away
+          </div>
+          <ItemTable data={ROWS} columns={ACTION_COLUMNS} width="900px" />
+        </>,
+      );
+
+      await realInput.hover(document.getElementById('away')!);
+      await nextFrame();
+
+      const center = (box: DOMRect) => (box.left + box.right) / 2;
+
+      // At the end, the cell padding short of the edge, as the title is on
+      // its own side.
+      expect(Math.round(cellBox('name').right - triggerBox('name').right)).toBe(
+        16,
+      );
+      // Centred: the actions sat in the middle of the cell, next to the title,
+      // and pulled it off centre.
+      expect(
+        Math.round(cellBox('region').right - triggerBox('region').right),
+      ).toBe(16);
+      expect(
+        Math.abs(center(title('region')) - center(cellBox('region'))),
+      ).toBeLessThanOrEqual(1);
+      // End-aligned and hidden, they take no room, so the title stays flush
+      // with the values: only the cell padding is left of them.
+      expect(Math.round(actionsBox('queries').width)).toBe(16);
+      expect(Math.round(title('queries').right)).toBe(
+        Math.round(glyphBox(bodyCell('queries')).right),
+      );
+    });
+
+    it('make room at the end of an end-aligned column when shown', async () => {
+      renderWithRoot(
+        <>
+          <div id="away" style={{ height: 40 }}>
+            away
+          </div>
+          <ItemTable data={ROWS} columns={ACTION_COLUMNS} width="900px" />
+        </>,
+      );
+
+      await realInput.hover(document.getElementById('away')!);
+      await nextFrame();
+
+      const atRest = title('queries').right;
+
+      await realInput.hover(headerCell('queries'));
+      await vi.waitFor(() =>
+        expect(
+          getComputedStyle(
+            headerCell('queries').querySelector('[data-element="Actions"]')!,
+          ).opacity,
+        ).toBe('1'),
+      );
+      // Past the width transition.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      // At the cell's end, with the title moved out of their way rather than
+      // under them.
+      expect(
+        Math.round(cellBox('queries').right - triggerBox('queries').right),
+      ).toBe(16);
+      expect(title('queries').right).toBeLessThanOrEqual(
+        triggerBox('queries').left,
+      );
+      expect(title('queries').right).toBeLessThan(atRest);
+    });
+
+    it('fit a content-sized end-aligned column when shown', async () => {
+      renderWithRoot(
+        <>
+          <div id="away" style={{ height: 40 }}>
+            away
+          </div>
+          <ItemTable
+            data={ROWS}
+            columns={[
+              ACTION_COLUMNS[0],
+              {
+                ...ACTION_COLUMNS[2],
+                title: 'Total queries',
+                width: 'content',
+                minWidth: 40,
+              },
+            ]}
+            width="900px"
+          />
+        </>,
+      );
+
+      await realInput.hover(document.getElementById('away')!);
+      await nextFrame();
+
+      const label = headerCell('queries').querySelector<HTMLElement>(
+        '[data-element="Label"]',
+      )!;
+
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+
+      await realInput.hover(headerCell('queries'));
+      await vi.waitFor(() =>
+        expect(
+          getComputedStyle(
+            headerCell('queries').querySelector('[data-element="Actions"]')!,
+          ).opacity,
+        ).toBe('1'),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+
+      // Measured with the actions collapsed, the column fit the title alone,
+      // and the actions cut it as they showed.
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    });
+
+    it('open the menu under its trigger when it opens collapsed', async () => {
+      renderWithRoot(
+        <>
+          <div id="away" style={{ height: 40 }}>
+            away
+          </div>
+          {/* Within the viewport: a popover closes when the table scrolls. */}
+          <ItemTable
+            data={ROWS}
+            columns={[ACTION_COLUMNS[0], ACTION_COLUMNS[2]].map((column) => ({
+              ...column,
+              minWidth: 120,
+            }))}
+            width="380px"
+          />
+        </>,
+      );
+
+      // Focused by a press, which shows no focus ring, then left: the actions
+      // are collapsed when Shift+F10 opens the menu. A synthetic key, as the
+      // interaction specs use, reaches the table's handler alone: Chromium's
+      // own Shift+F10 also fires a `contextmenu`, which opens the context menu
+      // at the cell instead of the trigger's popover.
+      await realInput.click(headerCell('queries'));
+      await realInput.hover(document.getElementById('away')!);
+      await vi.waitFor(() =>
+        expect(
+          getComputedStyle(
+            headerCell('queries').querySelector('[data-element="Actions"]')!,
+          ).opacity,
+        ).toBe('0'),
+      );
+      expect(Math.round(actionsBox('queries').width)).toBe(16);
+      await act(() => {
+        headerCell('queries').dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'F10',
+            shiftKey: true,
+            bubbles: true,
+          }),
+        );
+      });
+
+      const menu = await screen.findByRole('menu');
+
+      expect(headerCell('queries')).toHaveAttribute('data-menu-open');
+
+      // Past where a width transition would end: nothing re-places an open
+      // menu as its trigger moves, so it kept the place the trigger had while
+      // the actions were still growing.
+      await new Promise((resolve) => setTimeout(resolve, 400));
+
+      expect(
+        Math.abs(
+          menu.getBoundingClientRect().right - triggerBox('queries').right,
+        ),
+      ).toBeLessThanOrEqual(2);
+    });
+
+    it('show at rest with autoHideActions off, and hide by default', async () => {
+      renderWithRoot(
+        <ItemTable
+          data={ROWS}
+          columns={ACTION_COLUMNS.map((column) =>
+            column.key === 'queries'
+              ? { ...column, header: { menu, autoHideActions: false } }
+              : column,
+          )}
+          width="900px"
+        />,
+      );
+
+      await nextFrame();
+
+      const opacity = (key: string) =>
+        getComputedStyle(
+          headerCell(key).querySelector('[data-element="Actions"]')!,
+        ).opacity;
+
+      expect(opacity('name')).toBe('0');
+      expect(opacity('queries')).toBe('1');
+      // Shown at rest, at the end of an end-aligned column too, with the title
+      // before them.
+      expect(
+        Math.round(cellBox('queries').right - triggerBox('queries').right),
+      ).toBe(16);
+      expect(title('queries').right).toBeLessThanOrEqual(
+        triggerBox('queries').left,
+      );
+    });
+
+    it('truncate the title before them in a narrow column', async () => {
+      renderWithRoot(
+        <ItemTable
+          data={ROWS}
+          columns={ACTION_COLUMNS.map((column) => ({
+            ...column,
+            title: `${String(column.title)} with a long name`,
+            width: 120,
+            minWidth: undefined,
+          }))}
+          width="900px"
+        />,
+      );
+
+      await nextFrame();
+
+      for (const key of ['name', 'region']) {
+        const label = headerCell(key).querySelector<HTMLElement>(
+          '[data-element="Label"]',
+        )!;
+        const arrow = headerCell(key)
+          .querySelector('[data-element="SortIndicator"]')!
+          .getBoundingClientRect();
+
+        expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+        expect(arrow.right).toBeLessThanOrEqual(actionsBox(key).left);
+      }
+
+      // End-aligned, the arrow leads the title, and the title gives way.
+      const label = headerCell('queries').querySelector<HTMLElement>(
+        '[data-element="Label"]',
+      )!;
+
+      expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+      expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(
+        actionsBox('queries').left,
+      );
+    });
   });
 
   describe('header indent', () => {
@@ -179,7 +605,7 @@ describe('ItemTable layout', () => {
       ).toBe(16);
     });
 
-    it('indents a column that has both icons from both sides', async () => {
+    it('indents the icon of a sortable column, and the arrow follows the title', async () => {
       renderWithRoot(
         <ItemTable data={ROWS} columns={ICON_COLUMNS} width="900px" />,
       );
@@ -188,38 +614,55 @@ describe('ItemTable layout', () => {
 
       const cell = headerCell('owner');
       const icon = cell.querySelector('[data-element="Icon"]')!;
-      const indicator = cell.querySelector('[data-element="SortIndicator"]')!;
-      const slot = indicator.closest('[data-element="RightIcon"]')!;
+      const label = cell.querySelector('[data-element="Label"]')!;
+      const arrow = cell.querySelector('[data-element="SortIndicator"] svg')!;
       const box = cell.getBoundingClientRect();
 
+      const gap = arrow.getBoundingClientRect().left - glyphBox(label).right;
+
       expect(Math.round(icon.getBoundingClientRect().left - box.left)).toBe(8);
-      expect(Math.round(box.right - slot.getBoundingClientRect().right)).toBe(
-        0,
-      );
+      expect(gap).toBeGreaterThanOrEqual(4);
+      expect(gap).toBeLessThanOrEqual(12);
     });
 
-    it('hangs a trailing icon at the column edge', async () => {
+    it('puts a trailing icon after the title and its arrow', async () => {
       renderWithRoot(
-        <ItemTable data={ROWS} columns={ICON_COLUMNS} width="700px" />,
+        <ItemTable
+          data={ROWS}
+          columns={[
+            COLUMNS[0],
+            {
+              key: 'region',
+              title: 'Region',
+              minWidth: 160,
+              isSortable: true,
+              header: { rightIcon: <DatabaseIcon /> },
+            },
+          ]}
+          width="700px"
+        />,
       );
 
       await nextFrame();
 
       const cell = headerCell('region');
-      const indicator = cell.querySelector('[data-element="SortIndicator"]')!;
-      const slot = indicator.closest('[data-element="RightIcon"]')!;
+      const slot = cell.querySelector('[data-element="RightIcon"]')!;
+      const arrow = cell.querySelector('[data-element="SortIndicator"]')!;
 
-      // Flush: the sort arrow sits at the column edge rather than floating
-      // short of it.
+      // Part of the title run: the free space goes after it, not between the
+      // title and its icon.
       expect(
         Math.round(
-          cell.getBoundingClientRect().right -
-            slot.getBoundingClientRect().right,
+          slot.getBoundingClientRect().left -
+            arrow.getBoundingClientRect().right,
         ),
       ).toBe(0);
+      expect(
+        cell.getBoundingClientRect().right - slot.getBoundingClientRect().right,
+      ).toBeGreaterThan(40);
     });
 
-    it("stretches the Item across the cell, so the indent is the Item's", async () => {
+    it("spans the header content across the cell, so the indent is the title run's", async () => {
       renderWithRoot(
         <ItemTable data={ROWS} columns={ICON_COLUMNS} width="700px" />,
       );

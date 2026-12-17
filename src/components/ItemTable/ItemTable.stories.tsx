@@ -1,4 +1,4 @@
-import { IconStar, IconStarFilled } from '@tabler/icons-react';
+import { IconFilter, IconStar, IconStarFilled } from '@tabler/icons-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
@@ -13,6 +13,7 @@ import { Button } from '../Button/Button';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Flex } from '../Flex/Flex';
 import { Flow } from '../Flow/Flow';
+import { ItemAction } from '../ItemAction/ItemAction';
 import { Menu } from '../Menu/Menu';
 import { SearchInput } from '../SearchInput/SearchInput';
 import { Space } from '../Space/Space';
@@ -521,6 +522,95 @@ export const Sorting: Story = {
         />
       </Flow>
     );
+  },
+};
+
+const headerActionColumns = (autoHideActions: boolean) =>
+  SORTABLE_COLUMNS.filter((column) =>
+    ['name', 'region', 'queries'].includes(String(column.key)),
+  ).map((column): CubeItemTableColumn<Deployment> => ({
+    ...column,
+    width: column.key === 'name' ? undefined : 240,
+    align: column.key === 'region' ? 'center' : column.align,
+    header: {
+      ...column.header,
+      actions: (
+        <ItemAction
+          icon={<IconFilter />}
+          aria-label={`Filter by ${column.title}`}
+        />
+      ),
+      menu: (
+        <>
+          <Menu.Item key="pin">Pin column</Menu.Item>
+          <Menu.Item key="hide">Hide column</Menu.Item>
+        </>
+      ),
+      autoHideActions,
+    },
+  }));
+
+/**
+ * `header.actions` and the column menu's `⋮` sit at the cell's end, whatever
+ * the column's `align`, as in `Item`. A centred title stays centred, and an
+ * end-aligned one sits before them.
+ *
+ * The first table shows them at rest (`autoHideActions: false`), so it shows
+ * where they sit. The second hides them, as by default: hover a header or
+ * focus it from the keyboard to show its actions. Hidden, they keep their room
+ * in the start and centred columns; in the end-aligned one they take none, so
+ * its title is flush with its values at rest and gives way as they show.
+ *
+ * The snapshot focuses the second table's Queries header, with no pointer
+ * interaction before it, so the focus is visible (`:focus-visible`) as from
+ * the keyboard, and it shows that title moved aside. It doesn't hover it: a
+ * play function's synthetic pointer events never set CSS `:hover`.
+ */
+export const HeaderActions: Story = {
+  args: {
+    shape: 'card',
+    defaultSort: { columnKey: 'queries', direction: 'desc' },
+  },
+  render: (args) => (
+    <Flow gap="4x">
+      <Flow gap="1x">
+        <Text preset="t3">Shown at rest</Text>
+        <ItemTable
+          {...args}
+          ariaLabel="Deployments, actions shown"
+          columns={headerActionColumns(false)}
+        />
+      </Flow>
+      <Flow gap="1x">
+        <Text preset="t3">Shown on hover or keyboard focus</Text>
+        <ItemTable
+          {...args}
+          ariaLabel="Deployments, actions on hover"
+          columns={headerActionColumns(true)}
+        />
+      </Flow>
+    </Flow>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = await canvas.findByRole('grid', {
+      name: 'Deployments, actions on hover',
+    });
+    const header = within(table).getByRole('columnheader', { name: 'Queries' });
+    const opacity = (name: string) =>
+      getComputedStyle(
+        within(table)
+          .getByRole('button', { name })
+          .closest('[data-element="Actions"]')!,
+      ).opacity;
+
+    header.focus();
+    await waitFor(() => expect(header).toHaveFocus());
+    await waitForTransitions(table);
+    await waitFor(() => {
+      expect(opacity('Filter by Queries')).toBe('1');
+      expect(opacity('Filter by Region')).toBe('0');
+    });
   },
 };
 

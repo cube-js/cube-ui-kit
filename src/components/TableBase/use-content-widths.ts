@@ -117,6 +117,26 @@ function measureColumnContents(
     element.style.setProperty(property, value);
   };
 
+  // A header's auto-hidden actions are measured shown (`measuring`, read by
+  // `TableHeaderContent`): an end-aligned column's take no room while hidden,
+  // and the column must fit them whether or not the pointer was over it. With
+  // no transition, so they measure at full width and settle back at once.
+  const measuring: { cell: HTMLElement; actions: HTMLElement }[] = [];
+
+  for (const { cell } of measures) {
+    const actions =
+      cell.dataset.element === 'HeaderCell'
+        ? cell.querySelector<HTMLElement>(
+            ':scope > * > [data-element="Actions"]',
+          )
+        : null;
+
+    if (!actions) continue;
+    write(actions, 'transition', 'none');
+    cell.setAttribute('data-measuring', '');
+    measuring.push({ cell, actions });
+  }
+
   for (const { cell, parts } of measures) {
     write(cell, 'white-space', 'nowrap');
 
@@ -153,6 +173,12 @@ function measureColumnContents(
 
     widths[columnKey] = Math.max(widths[columnKey] ?? 0, width);
   }
+
+  // Back to hidden while the transition is still off: restored together, the
+  // actions would animate from their measured width back to none.
+  for (const { cell } of measuring) cell.removeAttribute('data-measuring');
+  // A style read, not a layout: the first recalculates, the rest are cached.
+  for (const { actions } of measuring) void getComputedStyle(actions).maxWidth;
 
   for (const [element, style] of saved) {
     if (style == null) element.removeAttribute('style');

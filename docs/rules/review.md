@@ -149,6 +149,10 @@ Flag added or changed source keys without real translations and matching interpo
 
 Flag server request code that changes the process-wide default i18n language. Use `createUIKitI18n` and pass the request-local instance to Root. Browser language switching is valid; see [i18n](../../src/i18n/README.md).
 
+### Show every new feature in a story
+
+Flag a new feature (a component, prop or prop value, slot, variant, layout or visible behaviour) that no story shows, new or extended. Check that a story shows it at rest or reaches it through `play`; a story that mounts it hidden does not count. See [storybook rules](storybook.md#every-feature-shows-in-a-story).
+
 ### Capture the state a story claims to show
 
 Flag stories for hover, focus or open overlays that never reach that state before the snapshot. Use `play` ending on an awaited state assertion. Follow the tooltip timing and modality recipe in [storybook rules](storybook.md#interaction-only-states-need-a-play-function).
