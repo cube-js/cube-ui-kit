@@ -66,7 +66,7 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 
 #### Shape
 
-- **`shape`** `'plain' | 'card'` (default: `'plain'`) — `plain` has no frame: only the header and rows paint, so the footer sits on whatever the table sits on. `card` adds a border, a card radius and its own surface.
+- **`shape`** `'plain' | 'card'` (default: `'plain'`) — `plain` has no frame: the footer and the room beside or below the columns and rows show whatever the table sits on. `card` adds a border, a card radius and its own surface.
 - **`size`** `SizeName` (default: `'small'`) — An analytical grid packs more rows than a list.
 - **`rowSize`** `'small' | 'medium' | 'large'` — Row height as a named step: 28px / 32px / 40px. Rows only; the header keeps answering to `size`. Unset, the height comes from `size`.
 - **`rowHeight`** `number` — An exact height, when none of the named steps is the answer. Wins over both `rowSize` and `size`.

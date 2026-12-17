@@ -925,6 +925,11 @@ describe('frame by shape', () => {
     // between it and the header that the page's own controls never have.
     expect(frame.backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(toolbar.borderBottomWidth).toBe('0px');
+    // The table itself keeps the surface, so a dimmed or dragged row, which
+    // is translucent, does not let the page through.
+    expect(getComputedStyle(grid()).backgroundColor).not.toBe(
+      'rgba(0, 0, 0, 0)',
+    );
   });
 
   it('keeps a card surface with a line under its toolbar', async () => {

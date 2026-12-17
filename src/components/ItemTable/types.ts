@@ -76,9 +76,10 @@ export interface CubeItemTableProps<T = any>
 
   /* ── shape / sizing ───────────────────────────────────────────────── */
   /**
-   * `plain` has no frame: only the header and rows paint, so the toolbar and
-   * the footer sit on whatever the table sits on. `card` frames the table with
-   * a border, a card radius and its own surface.
+   * `plain` has no frame: the toolbar, the footer and the room beside or below
+   * the columns and rows show whatever the table sits on, and no line runs
+   * under the toolbar. `card` frames the table with a border, a card radius
+   * and its own surface.
    *
    * @default 'plain'
    */

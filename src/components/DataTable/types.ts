@@ -103,9 +103,9 @@ export interface CubeDataTableProps<T = any>
 
   /* ── shape ────────────────────────────────────────────────────────── */
   /**
-   * `plain` has no frame: only the header and rows paint, so the footer sits
-   * on whatever the table sits on. `card` frames the table with a border, a
-   * card radius and its own surface.
+   * `plain` has no frame: the footer and the room beside or below the columns
+   * and rows show whatever the table sits on. `card` frames the table with a
+   * border, a card radius and its own surface.
    *
    * @default 'plain'
    */
