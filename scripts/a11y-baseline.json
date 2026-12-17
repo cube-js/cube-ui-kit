@@ -1,7 +1,7 @@
 {
   "tooling": { "axe-core": "4.14.0" },
   "totals": {
-    "aria-allowed-attr": 202,
+    "aria-allowed-attr": 166,
     "aria-allowed-role": 10,
     "aria-dialog-name": 10,
     "aria-input-field-name": 7,
@@ -24,9 +24,7 @@
     "actions-button--default-states": { "color-contrast": 2 },
     "actions-button--only-icon": { "button-name": 5 },
     "actions-commandmenu--items-with-actions": { "aria-required-children": 1 },
-    "actions-commandmenu--multiple-selection": { "aria-allowed-attr": 6 },
     "actions-commandmenu--navigation-links": { "color-contrast": 1 },
-    "actions-commandmenu--single-selection": { "aria-allowed-attr": 6 },
     "actions-commandmenu--with-dialog": { "aria-dialog-name": 1 },
     "actions-commandmenu--with-dialog-container": { "aria-dialog-name": 1 },
     "actions-commandmenu--with-sections": { "color-contrast": 4 },
@@ -37,21 +35,11 @@
       "color-contrast": 1
     },
     "actions-menu--dynamic-collection-with-sections": { "color-contrast": 2 },
-    "actions-menu--inside-modal": {
-      "aria-allowed-attr": 3,
-      "aria-dialog-name": 1
-    },
-    "actions-menu--item-with-tooltip": { "aria-allowed-attr": 3 },
+    "actions-menu--inside-modal": { "aria-dialog-name": 1 },
     "actions-menu--items-with-actions": { "aria-required-children": 1 },
-    "actions-menu--menu-selectable-checkboxes": { "aria-allowed-attr": 4 },
-    "actions-menu--menu-selectable-multiple": { "aria-allowed-attr": 4 },
-    "actions-menu--menu-selectable-single": { "aria-allowed-attr": 4 },
     "actions-menu--navigation-links": { "color-contrast": 1 },
     "actions-menu--sections": { "color-contrast": 2 },
-    "actions-menu--sections-with-tooltips": {
-      "aria-allowed-attr": 6,
-      "color-contrast": 3
-    },
+    "actions-menu--sections-with-tooltips": { "color-contrast": 3 },
     "actions-menu--styled-sections-and-items": { "color-contrast": 5 },
     "content-copysnippet--complex": {
       "button-name": 1,

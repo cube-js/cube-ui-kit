@@ -190,7 +190,6 @@ function MenuItemContent<T>(
   // Extract specific props that need special handling
   const { hotkeys, mods: itemMods, qa: itemQa } = filteredItemProps;
 
-  const isSelectable = state.selectionManager.selectionMode !== 'none';
   const isDisabledKey =
     isItemDisabled(state, key) ||
     submenuContext?.isDisabled ||
@@ -354,6 +353,9 @@ function MenuItemContent<T>(
     ...itemMods,
     focused: isFocused || isVirtualFocused,
     pressed: isPressed,
+    // As a mod rather than `Item`'s `isSelected`, which would add an
+    // `aria-selected` a menu item does not take: React Aria reports the
+    // selection as `aria-checked`.
     selected: isSelected,
     disabled: isDisabled,
     submenu: !!submenuContext,
@@ -473,7 +475,6 @@ function MenuItemContent<T>(
         disableActionsFocus={true}
         rightIcon={submenuContext ? <RightIcon /> : filteredItemProps.rightIcon}
         defaultTooltipPlacement="right"
-        isSelected={isSelectable ? isSelected : undefined}
         isDisabled={isDisabled}
         size={size === 'small' ? 'small' : 'medium'}
       >
