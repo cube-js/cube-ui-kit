@@ -924,19 +924,19 @@ describe('<SubMenuTrigger />', () => {
       expect(labelItem('Finance')).toHaveAttribute('aria-checked', 'false');
     });
 
-    it.each(['{Enter}', ' '])(
-      'keeps them open while %s ticks an item',
-      async (key) => {
-        renderWithRoot(labelsMenu(false));
-        await openLabels();
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', ' '],
+    ])('keeps them open while %s ticks an item', async (_, key) => {
+      renderWithRoot(labelsMenu(false));
+      await openLabels();
 
-        await waitFor(() => expect(labelItem('Finance')).toHaveFocus());
-        await userEvent.keyboard(key);
+      await waitFor(() => expect(labelItem('Finance')).toHaveFocus());
+      await userEvent.keyboard(key);
 
-        await expectBothOpen();
-        expect(labelItem('Finance')).toHaveAttribute('aria-checked', 'true');
-      },
-    );
+      await expectBothOpen();
+      expect(labelItem('Finance')).toHaveAttribute('aria-checked', 'true');
+    });
 
     it('still closes the submenu on Escape, with focus on its trigger', async () => {
       renderWithRoot(labelsMenu(false));

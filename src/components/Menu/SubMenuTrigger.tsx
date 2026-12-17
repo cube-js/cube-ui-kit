@@ -79,8 +79,9 @@ export interface CubeSubMenuTriggerProps extends AriaMenuTriggerProps {
   /**
    * Whether pressing an item in the sub-menu closes it and the menus above
    * it. Pass `false` to keep them open while the user ticks several items of
-   * a `selectionMode="multiple"` sub-menu. Escape, a press outside and Tab
-   * still close them.
+   * a `selectionMode="multiple"` sub-menu: Escape still closes the sub-menu,
+   * and a press outside or Tab closes them all. Unlike on `MenuTrigger`, the
+   * default closes them on every press, in multiple selection too.
    * @default true
    */
   closeOnSelect?: boolean;

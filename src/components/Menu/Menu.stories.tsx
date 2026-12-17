@@ -1938,7 +1938,11 @@ SubMenuMultipleSelection.play = async ({ canvasElement, viewMode }) => {
   await userEvent.click(
     canvas.getByRole('button', { name: 'Dashboard actions' }),
   );
-  await userEvent.click(await page.findByRole('menuitem', { name: 'Labels' }));
+  // The submenu is placed against its trigger as it opens, so the menu must
+  // have stopped scaling in first.
+  await waitForOverlay('menu');
+  await waitForTransitions();
+  await userEvent.click(page.getByRole('menuitem', { name: 'Labels' }));
 
   const submenu = await page.findByRole('menu', { name: 'Labels' });
 
