@@ -226,6 +226,47 @@ describe('ItemTable search', () => {
     expect(onRefresh).toHaveBeenCalled();
   });
 
+  it('sizes the search and refresh with toolbarSize, small by default', () => {
+    const sizes = () => [
+      screen.getByTestId('ItemTableSearchInput').getAttribute('data-size'),
+      screen.getByTestId('ItemTableRefreshButton').getAttribute('data-size'),
+    ];
+    const { rerender } = renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        isSearchable
+        onRefresh={() => {}}
+      />,
+    );
+
+    expect(sizes()).toEqual(['small', 'small']);
+
+    rerender(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        isSearchable
+        toolbarSize="medium"
+        onRefresh={() => {}}
+      />,
+    );
+
+    expect(sizes()).toEqual(['medium', 'medium']);
+
+    // A custom toolbar built from the parts follows the table's size too.
+    rerender(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        toolbarSize="medium"
+        toolbar={<ItemTable.Toolbar isSearchable onRefresh={() => {}} />}
+      />,
+    );
+
+    expect(sizes()).toEqual(['medium', 'medium']);
+  });
+
   it('leaves out a group whose slot renders nothing', () => {
     // `cond && <Filters />` hands the toolbar `false` when the condition fails.
     renderWithRoot(

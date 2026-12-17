@@ -71,6 +71,9 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
   const { t } = useI18n();
   const chrome = useItemTableChrome('ItemTable.BulkBar');
   const { selectedRows, selectedCount, clearSelection, isNarrow } = chrome;
+  // In the toolbar the bar takes the actions' place, so its buttons match the
+  // toolbar's controls; floating, it stays compact over the rows.
+  const size = placement === 'toolbar' ? chrome.toolbarSize : 'small';
 
   // Per-action, so one slow request cannot disable the other buttons. Folded
   // into a menu on a narrow table, they share one trigger, and its spinner.
@@ -127,7 +130,7 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
           {({ isOpen }) => (
             <Button
               qa="ItemTableBulkActionsMenu"
-              size="small"
+              size={size}
               rightIcon={<DirectionIcon to={isOpen ? 'top' : 'bottom'} />}
               // The menu closes on press, so the trigger is the only place a
               // running action can show. It blocks the other actions until
@@ -176,7 +179,7 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
           return (
             <Button
               key={action.key}
-              size="small"
+              size={size}
               type={action.type ?? 'outline'}
               theme={action.theme}
               icon={action.icon}
@@ -199,7 +202,7 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
       )}
 
       <Button
-        size="small"
+        size={size}
         type="clear"
         icon={<CloseIcon />}
         aria-label={t('itemTable.clearSelection', 'Clear selection')}

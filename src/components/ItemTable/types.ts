@@ -158,6 +158,15 @@ export interface CubeItemTableProps<T = any>
   /** Right group. Arbitrary JSX — Buttons, ButtonGroups, anything. */
   actions?: ReactNode;
   onRefresh?: () => void;
+  /**
+   * The size of the toolbar's own controls: the search, the refresh button
+   * and, with `bulkBarPlacement="toolbar"`, the bulk bar's buttons. Match it to
+   * the `filters` and `actions` beside them. `ItemTable.Search`,
+   * `ItemTable.Toolbar` and `ItemTable.BulkBar` in a custom `toolbar` follow
+   * it too.
+   * @default 'small'
+   */
+  toolbarSize?: 'small' | 'medium';
 
   /* ── pagination / footer ──────────────────────────────────────────── */
   /**

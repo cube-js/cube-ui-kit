@@ -123,6 +123,7 @@ function ItemTable<T = any>(
     filters,
     actions,
     onRefresh,
+    toolbarSize = 'small',
     paginationMode = 'client',
     pageSize: pageSizeProp,
     defaultPageSize = 50,
@@ -748,6 +749,7 @@ function ItemTable<T = any>(
         selectedCount: selection.selectedCount,
         clearSelection: selection.clearSelection,
         isNarrow,
+        toolbarSize,
       }}
     >
       {table}
