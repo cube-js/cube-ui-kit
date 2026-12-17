@@ -216,6 +216,8 @@ Customizes the root frame. Every internal part of the table is a **sub-element**
 - `SectionRow`, `SectionCell`, `SectionContent`, `SectionLabel` — full-width list section captions, separate from record hover/selection styles; labels stay visible while scrolling horizontally
 - `StateContent` — the empty / no-results / error content
 
+The props aimed at one part (`headerStyles`, `headerCellStyles`, `bodyStyles`, `rowStyles`, `cellStyles`) and a column's `color` merge over these key by key: where both set a property, they win, and every other property you set here stays.
+
 ```jsx
 const Compact = tasty(ItemTable, {
   styles: {

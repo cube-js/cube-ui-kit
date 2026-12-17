@@ -1179,55 +1179,69 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     [columns, paletteVersion],
   );
 
+  /**
+   * Layers, later ones winning, merged as tasty merges an element's `styles`:
+   * a sub-element merges key by key, so the consumer's `styles.HeaderCell`
+   * survives the adapter's `headerPreset` instead of being replaced by it. The
+   * adapters' default presets sit under `styles`; the dedicated props and the
+   * column tints sit over it.
+   */
   const mergedStyles = useMemo(
-    () => ({
-      // A table normally fills its flex pane. `min-height: 0` lets the scroller
-      // become smaller than its contents instead of forcing that pane taller.
-      height: 'min 0',
-      flexGrow: 1,
-      flexShrink: 1,
-      ...styles,
-      // Auto-height is a layout mode rather than a styling suggestion: its
-      // rows determine the frame even when a wrapper supplied fixed sizing.
-      ...(isAutoHeight
-        ? { height: 'min 0', flexGrow: 0, flexShrink: 0 }
-        : null),
-      ...(contentPreset ? { Table: { preset: contentPreset } } : null),
-      ...(headerStyles ? { HeadRow: headerStyles } : null),
-      ...(headerPreset || headerCellStyles || tints.headerCellStyles
-        ? {
-            HeaderCell: {
-              ...(headerPreset ? { preset: headerPreset } : null),
-              ...tints.headerCellStyles,
-              // The consumer's own overrides land last, so a `headerCellStyles`
-              // that sets `#cell-base` outright still wins over a tint.
-              ...headerCellStyles,
-            },
-          }
-        : null),
-      ...(headerPreset || headerCellStyles
-        ? {
-            HeaderGroupCell: {
-              ...(headerPreset ? { preset: headerPreset } : null),
-              ...headerCellStyles,
-            },
-          }
-        : null),
-      ...(bodyStyles ? { Body: bodyStyles } : null),
-      ...(rowStyles ? { Row: rowStyles } : null),
-      ...(cellStyles || tints.cellStyles
-        ? { Cell: { ...tints.cellStyles, ...cellStyles } }
-        : null),
-      // `rowHeight` first — an exact px answer beats a named step.
-      ...(rowHeight != null
-        ? { '$row-height': `${rowHeight}px` }
-        : rowSizeKey
-          ? { '$row-height': `$size-${rowSizeKey.toLowerCase()}` }
-          : null),
-      ...(headerHeight != null
-        ? { '$header-height': `${headerHeight}px` }
-        : null),
-    }),
+    () =>
+      mergeStyleLayers(
+        // A table normally fills its flex pane. `min-height: 0` lets the
+        // scroller become smaller than its contents instead of forcing that
+        // pane taller.
+        { height: 'min 0', flexGrow: 1, flexShrink: 1 },
+        // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the adapter's default `contentPreset` to `Table`, under `styles`
+        contentPreset ? { Table: { preset: contentPreset } } : null,
+        headerPreset
+          ? {
+              // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the adapter's default `headerPreset`, under `styles`
+              HeaderCell: { preset: headerPreset },
+              // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- as above, for the group headers
+              HeaderGroupCell: { preset: headerPreset },
+            }
+          : null,
+        styles,
+        // Auto-height is a layout mode rather than a styling suggestion: its
+        // rows determine the frame even when a wrapper supplied fixed sizing.
+        isAutoHeight ? { height: 'min 0', flexGrow: 0, flexShrink: 0 } : null,
+        // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the consumer's `headerStyles` to `HeadRow`
+        headerStyles ? { HeadRow: headerStyles } : null,
+        // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- the column tints' state maps, derived from `columns`
+        tints.headerCellStyles ? { HeaderCell: tints.headerCellStyles } : null,
+        // Over the tint, so a `headerCellStyles` that sets `#cell-base`
+        // outright still wins over it.
+        headerCellStyles
+          ? {
+              // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the consumer's `headerCellStyles` to `HeaderCell`
+              HeaderCell: headerCellStyles,
+              // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- and to `HeaderGroupCell`
+              HeaderGroupCell: headerCellStyles,
+            }
+          : null,
+        // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the consumer's `bodyStyles` to `Body`
+        bodyStyles ? { Body: bodyStyles } : null,
+        // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the consumer's `rowStyles` to `Row`
+        rowStyles ? { Row: rowStyles } : null,
+        // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- the column tints' state maps, derived from `columns`
+        tints.cellStyles ? { Cell: tints.cellStyles } : null,
+        // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the consumer's `cellStyles` to `Cell`, over the tint
+        cellStyles ? { Cell: cellStyles } : null,
+        // `rowHeight` first — an exact px answer beats a named step.
+        rowHeight != null
+          ? // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the consumer's `rowHeight`
+            { '$row-height': `${rowHeight}px` }
+          : rowSizeKey
+            ? // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the consumer's `size`
+              { '$row-height': `$size-${rowSizeKey.toLowerCase()}` }
+            : null,
+        headerHeight != null
+          ? // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the consumer's `headerHeight`
+            { '$header-height': `${headerHeight}px` }
+          : null,
+      ),
     [
       styles,
       isAutoHeight,
