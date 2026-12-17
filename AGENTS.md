@@ -222,6 +222,8 @@ Full rules in [`src/i18n/README.md`](src/i18n/README.md). The short version:
 - Always-on rule: Tasty styles — Writing styles, Checking styles. Read it with `help @tenphi/tasty` (tasty:rules/usage)
 - Docs: .harnesspm/docs/tasty/llms.txt (tasty:docs)
 - Tool: `tasty:styles` — Print the CSS a Tasty styles object produces and report rendering warnings, including unknown token references when the --setup config defines tokens (tasty:scripts/styles)
+- Tool: `tasty:config` — List the names the app's Tasty config defines (tokens, presets, recipes, state aliases, units, functions), or the values of one kind, with the app's setup loaded (tasty:scripts/config)
+- Tool: `tasty:config-sync` — Check that tasty.config lists the names the app's configure() defines, for the ESLint plugin and the editor; exits with 1 when they drift (tasty:scripts/config-sync)
 
 ## @cube-dev/ui-kit (this project)
 
