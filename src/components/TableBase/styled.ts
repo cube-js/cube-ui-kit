@@ -241,7 +241,11 @@ export const TableElement = tasty({
     // under the toolbar and the footer rather than under the frame's fill.
     isolation: 'isolate',
     boxSizing: 'border-box',
-    fill: '#surface',
+    // A `plain` table has no frame, so only its header and rows paint: the
+    // toolbar, the footer, the scrollbar's gutter and any room below the last
+    // row show whatever the table sits on. A `card` is the frame, and all of
+    // them sit inside it.
+    fill: { '': '#clear', 'shape=card': '#surface' },
     color: '#surface-text',
     radius: { '': 0, 'shape=card': '1cr' },
     border: { '': false, 'shape=card': true },

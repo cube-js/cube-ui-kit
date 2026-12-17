@@ -43,7 +43,7 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`noResultsLabel`** `ReactNode` — Shown instead of `emptyLabel` when `isFiltered` is set. Defaults to a localized "No results found".
 - **`isFiltered`** `boolean` — Marks the emptiness as the result of a filter, so `noResultsLabel` is shown instead of `emptyLabel`. The built-in search sets it on its own; pass it explicitly when you filter `data` yourself.
 - **`error`** `ReactNode` — Takes precedence over both labels.
-- **`shape`** `'plain' | 'card'` (default: `'plain'`) — `card` adds a border and a card radius.
+- **`shape`** `'plain' | 'card'` (default: `'plain'`) — `plain` has no frame: only the header and rows paint, so the toolbar and the footer sit on whatever the table sits on, with no line between the toolbar and the header. `card` adds a border, a card radius and its own surface, with the toolbar's line under it.
 - **`size`** `'xsmall' | 'small' | 'medium' | 'large' | 'xlarge'` (default: `'medium'`) — Drives both heights. At `medium` a row is 40px and the header 32px, each plus its 1px separator.
 - **`rowHeight`** `number` — Row height in px, overriding the one `size` implies. Excludes the 1px separator.
 - **`headerHeight`** `number` — Header height in px, excluding its 1px border.
@@ -340,7 +340,7 @@ Tree mode ignores `isReorderable`, because a flat reordered array cannot encode 
 
 ### Appearance
 
-`shape="card"` frames the table, `isStriped` bands the rows, `size` drives both row and header height, and `isHeaderHidden` drops the header row.
+The default `shape="plain"` has no frame: its toolbar and footer sit on the page, here a `#surface-2` one, where the toolbar's buttons take `outline-2`. `shape="card"` frames the table, `isStriped` bands the rows, `size` drives both row and header height, and `isHeaderHidden` drops the header row.
 
 <Canvas of={ItemTableStories.Appearance} />
 

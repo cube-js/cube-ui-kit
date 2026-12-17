@@ -897,6 +897,45 @@ describe('token namespacing', () => {
   });
 });
 
+describe('frame by shape', () => {
+  async function renderShape(shape: 'plain' | 'card') {
+    renderWithRoot(
+      <ItemTable
+        isSearchable
+        shape={shape}
+        data={ROWS.slice(0, 2)}
+        columns={COLUMNS}
+        height="300px"
+      />,
+    );
+
+    await vi.waitFor(() => expect(grid()).toBeInTheDocument());
+
+    return {
+      frame: getComputedStyle(grid().closest('[data-shape]')!),
+      toolbar: getComputedStyle(screen.getByRole('toolbar')),
+    };
+  }
+
+  it('paints nothing behind a plain table, so its toolbar sits on the page', async () => {
+    const { frame, toolbar } = await renderShape('plain');
+
+    // The header and the rows paint themselves. A frame fill showed as a band
+    // of `#surface` behind the toolbar on a `#surface-2` page, with a line
+    // between it and the header that the page's own controls never have.
+    expect(frame.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(toolbar.borderBottomWidth).toBe('0px');
+  });
+
+  it('keeps a card surface with a line under its toolbar', async () => {
+    const { frame, toolbar } = await renderShape('card');
+
+    expect(frame.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+    expect(toolbar.borderBottomStyle).toBe('solid');
+    expect(parseFloat(toolbar.borderBottomWidth)).toBeGreaterThan(0);
+  });
+});
+
 describe('refresh sweep', () => {
   it('fades the whole table, header included, and sweeps a mask across it', async () => {
     renderWithRoot(

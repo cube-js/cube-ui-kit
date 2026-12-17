@@ -102,6 +102,13 @@ export interface CubeDataTableProps<T = any>
   isFiltered?: boolean;
 
   /* ── shape ────────────────────────────────────────────────────────── */
+  /**
+   * `plain` has no frame: only the header and rows paint, so the footer sits
+   * on whatever the table sits on. `card` frames the table with a border, a
+   * card radius and its own surface.
+   *
+   * @default 'plain'
+   */
   shape?: 'plain' | 'card';
   /** @default 'small' — an analytical grid packs more rows than a list. */
   size?: SizeName;
