@@ -1923,7 +1923,7 @@ SubMenuMultipleSelection.parameters = {
   docs: {
     description: {
       story:
-        'With `closeOnSelect={false}`, a multiple-selection submenu stays open while the user ticks several items. Escape, a press outside and Tab still close it.',
+        'With `closeOnSelect={false}`, a multiple-selection submenu stays open while the user ticks several items. Escape still closes it, and a press outside or Tab closes the menu as it does without the prop.',
     },
   },
 };
