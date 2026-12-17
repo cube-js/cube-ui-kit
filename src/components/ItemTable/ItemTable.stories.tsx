@@ -1609,6 +1609,26 @@ export const DropOntoRow: Story = {
       </Flow>
     );
   },
+  // Starts a keyboard drag, so the snapshot shows what exists only mid-drag:
+  // the folder the drag would drop into, highlighted and open.
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = await canvas.findByRole('grid');
+    const deployment = table.querySelector<HTMLTableRowElement>(
+      'tbody tr[data-element="Row"][data-row-index="2"]',
+    )!;
+
+    deployment.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(
+        table
+          .querySelector('tbody tr[data-drop-target]')
+          ?.getAttribute('data-key'),
+      ).toMatch(/^folder-/),
+    );
+    await waitForTransitions(table);
+  },
 };
 
 /**

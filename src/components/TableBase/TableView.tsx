@@ -210,11 +210,12 @@ function isGridMultiselectable(
 }
 
 /**
- * Whether a drop would land *on* this body row now. React Aria offers that
- * position only for a row that accepts it, and keeps the target as state in
- * `DraggableCollection`, so the table renders again whenever it moves, for a
- * pointer drag and a keyboard one alike. A pinned row is outside the drag
- * collection, so never a target.
+ * Whether a drop would land *on* this body row now: the row's
+ * `data-drop-target` highlight and the render context's `isDropTarget` both
+ * read it. React Aria offers that position only for a row that accepts it, and
+ * keeps the target as state in `DraggableCollection`, so the table renders
+ * again whenever it moves, for a pointer drag and a keyboard one alike. A
+ * pinned row is outside the drag collection, so never a target.
  */
 function isRowDropTarget(
   isDraggable: boolean,
@@ -231,6 +232,16 @@ function isRowDropTarget(
     target.dropPosition === 'on' &&
     target.key === rowKey
   );
+}
+
+/**
+ * Whether Enter on this row belongs to React Aria's drag. A draggable row with
+ * a link or an action (`data-clickable`) keeps Enter for itself and is picked
+ * up with Alt+Enter, as `useDraggableItem`'s `hasAction` sets it up in
+ * `TableRow`; any other draggable row is picked up with Enter.
+ */
+function isDragKey(isDraggable: boolean, row: Element, altKey: boolean) {
+  return isDraggable && (altKey || !row.hasAttribute('data-clickable'));
 }
 
 /** The body row `key` names, while it is mounted. */
@@ -2454,6 +2465,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const rowKey = bodyRowKey(row, rowIndex);
     const isSelected = selection?.isSelected(rowKey) ?? false;
     const isDisabled = selection?.isRowDisabled(rowKey) ?? false;
+    const isDropTarget = isDropTargetRow(rowKey);
     const extra = getRowProps?.(
       bodyRowContext(
         row,
@@ -2461,7 +2473,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         rowIndex,
         isSelected,
         rowTreeState(rowIndex),
-        isDropTargetRow(rowKey),
+        isDropTarget,
       ),
     );
 
@@ -2477,6 +2489,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       'data-dimmed': extra?.isDimmed ? '' : undefined,
       'data-selected': isSelected ? '' : undefined,
       'data-disabled': isDisabled ? '' : undefined,
+      'data-drop-target': isDropTarget ? '' : undefined,
       role: 'row',
       // Only the resting row takes a tab stop; the rest are reached with the
       // arrow keys, a disabled one included. Off entirely when nothing on the
@@ -2557,7 +2570,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         index={isVirtual ? virtualIndex : undefined}
         measureRef={isVirtual ? virtualizer.measureElement : undefined}
         dragState={isReorderable ? dragState : undefined}
-        dropState={isReorderable ? dropState : undefined}
         tree={
           treeNode && treeEntry
             ? {
@@ -4013,8 +4025,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
               !selection?.isRowDisabled(found.key) &&
               !isCellControl(target, found.element)
             ) {
-              // React Aria owns Enter-to-drag on a draggable row.
-              if (isReorderable && isRowTarget) return;
+              if (
+                isRowTarget &&
+                isDragKey(isReorderable, found.element, event.altKey)
+              ) {
+                return;
+              }
               const link = found.element.querySelector<HTMLElement>(
                 '[data-element="RowLink"]',
               );

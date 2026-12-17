@@ -114,7 +114,6 @@ export interface TableRowProps<T = any> {
   rowRef?: Ref<HTMLTableRowElement>;
   index?: number;
   dragState?: DraggableCollectionState;
-  dropState?: DroppableCollectionState;
   tree?: TableRowTreeProps<T>;
   children:
     | ReactNode
@@ -151,28 +150,21 @@ function Row(
  * they are hooks, and whether a table is draggable is a prop.
  */
 function DraggableRow(props: TableRowProps) {
-  const { rowKey, dragState, dropState } = props;
+  const { rowKey, dragState } = props;
 
   const dragResult = useDraggableItem(
-    { key: rowKey },
+    {
+      key: rowKey,
+      // A row with a link or an action keeps Enter, and Alt+Enter picks it
+      // up. `TableView` marks such a row `data-clickable`.
+      hasAction: props.rowProps['data-clickable'] != null,
+    },
     dragState as DraggableCollectionState,
   );
 
-  /**
-   * Whether a drop would land *on* this row.
-   *
-   * `useDropIndicator` rather than asking `dropState.isDropTarget` directly:
-   * the state object's identity never changes as the pointer moves, so a plain
-   * read is computed once and never updates. The hook subscribes, which is what
-   * makes the highlight follow the cursor.
-   */
-  const onRef = useRef<HTMLDivElement>(null);
-  const { isDropTarget: isOnTarget } = useDropIndicator(
-    { target: { type: 'item', key: rowKey, dropPosition: 'on' } },
-    dropState as DroppableCollectionState,
-    onRef,
-  );
-
+  // Whether a drop lands *on* this row comes in `rowProps` as
+  // `data-drop-target`: the table works it out once, for this attribute and
+  // for the render context's `isDropTarget` alike.
   return (
     <Row
       {...props}
@@ -180,7 +172,6 @@ function DraggableRow(props: TableRowProps) {
         ...mergeProps(props.rowProps, dragResult.dragProps),
         'data-draggable': '',
         'data-dragging': dragState!.isDragging(rowKey) ? '' : undefined,
-        'data-drop-target': isOnTarget ? '' : undefined,
       }}
     />
   );
@@ -227,21 +218,13 @@ function TreeRow<T>(props: TableRowProps<T>) {
       : props.children;
   const next = { ...props, rowProps, rowRef, children };
 
-  return props.dragState && props.dropState ? (
-    <DraggableRow {...next} />
-  ) : (
-    <Row {...next} />
-  );
+  return props.dragState ? <DraggableRow {...next} /> : <Row {...next} />;
 }
 
 export function TableRow<T>(props: TableRowProps<T>) {
   if (props.tree) return <TreeRow {...props} />;
 
-  return props.dragState && props.dropState ? (
-    <DraggableRow {...props} />
-  ) : (
-    <Row {...props} />
-  );
+  return props.dragState ? <DraggableRow {...props} /> : <Row {...props} />;
 }
 
 export interface TableRowDropIndicatorProps {

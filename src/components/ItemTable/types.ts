@@ -162,8 +162,8 @@ export interface CubeItemTableProps<T = any>
    * The size of the toolbar's own controls: the search, the refresh button
    * and, with `bulkBarPlacement="toolbar"`, the bulk bar's buttons. Match it to
    * the `filters` and `actions` beside them. `ItemTable.Search`,
-   * `ItemTable.Toolbar` and `ItemTable.BulkBar` in a custom `toolbar` follow
-   * it too.
+   * `ItemTable.Toolbar` and `ItemTable.BulkBar placement="toolbar"` in a
+   * custom `toolbar` follow it too.
    * @default 'small'
    */
   toolbarSize?: 'small' | 'medium';
@@ -380,10 +380,11 @@ export interface CubeItemTableProps<T = any>
 
   /**
    * What a dragged row carries for a drop target OUTSIDE the table: drag
-   * types, keyed by MIME type, added beside the row's `text/plain` text. A
-   * React Aria `useDrop` or `DropZone` reads them from its drop items to learn
-   * which rows it got, where two rows can share a name. Turns dragging on by
-   * itself, for rows that are only ever dragged out.
+   * types, keyed by MIME type, added beside the row's `text/plain` text (a
+   * `text/plain` entry replaces it). A React Aria `useDrop` or `DropZone` reads
+   * them from its drop items to learn which rows it got, where two rows can
+   * share a name. Turns dragging on by itself, for rows that are only ever
+   * dragged out.
    */
   getRowDragData?: (row: T) => Record<string, string>;
 

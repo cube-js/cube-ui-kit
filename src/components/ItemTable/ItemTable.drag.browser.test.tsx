@@ -3,6 +3,7 @@ import { isTextDropItem, useDrop } from 'react-aria';
 import { userEvent as realInput } from 'vitest/browser';
 
 import { act, renderWithRoot, screen } from '../../test';
+import { dragDataTransfer, fireDragEvent } from '../../test/drag';
 import { Menu } from '../Menu/Menu';
 
 import { ItemTable } from './ItemTable';
@@ -35,35 +36,6 @@ const row = (key: string) =>
     `tbody tr[data-element="Row"][data-key="${key}"]`,
   )!;
 
-/** A DataTransfer that keeps the effects React Aria sets outside a real drag. */
-function dataTransfer() {
-  const data = new DataTransfer();
-  const effects = { effectAllowed: 'all', dropEffect: 'none' };
-
-  for (const name of Object.keys(effects) as (keyof typeof effects)[]) {
-    Object.defineProperty(data, name, {
-      get: () => effects[name],
-      set: (value) => {
-        effects[name] = value;
-      },
-    });
-  }
-
-  return data;
-}
-
-function fire(element: Element, type: string, data: DataTransfer, y: number) {
-  element.dispatchEvent(
-    new DragEvent(type, {
-      bubbles: true,
-      cancelable: true,
-      dataTransfer: data,
-      clientX: element.getBoundingClientRect().left + 20,
-      clientY: y,
-    }),
-  );
-}
-
 async function key(input: string) {
   await act(() => realInput.keyboard(input));
 }
@@ -76,9 +48,11 @@ const middleOf = (element: Element) => {
 
 /** Picks `key`'s row up with the pointer. */
 async function startDrag(key: string) {
-  const data = dataTransfer();
+  const data = dragDataTransfer();
 
-  await act(async () => fire(row(key), 'dragstart', data, middleOf(row(key))));
+  await act(async () =>
+    fireDragEvent(row(key), 'dragstart', data, middleOf(row(key))),
+  );
 
   return data;
 }
@@ -95,10 +69,10 @@ async function dragOverRow(data: DataTransfer, key: string) {
   await act(async () => {
     if (!entered.has(data)) {
       entered.add(data);
-      fire(body(), 'dragenter', data, y);
+      fireDragEvent(body(), 'dragenter', data, y);
     }
 
-    fire(body(), 'dragover', data, y);
+    fireDragEvent(body(), 'dragover', data, y);
   });
 }
 
@@ -183,7 +157,7 @@ describe('ItemTable drop target context', () => {
     await vi.waitFor(() => expect(targets()).toEqual([]));
 
     await act(async () =>
-      fire(row('r0'), 'dragend', data, middleOf(row('r0'))),
+      fireDragEvent(row('r0'), 'dragend', data, middleOf(row('r0'))),
     );
   });
 
@@ -249,7 +223,7 @@ describe('ItemTable rows dragged out of the table', () => {
     );
   }
 
-  function renderDraggable() {
+  function renderDraggable(onRowAction?: (item: Item) => void) {
     const drops: Drop[] = [];
 
     renderWithRoot(
@@ -260,6 +234,7 @@ describe('ItemTable rows dragged out of the table', () => {
           columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
           // The id names the row where its text could repeat.
           getRowDragData={(item) => ({ [ROW_TYPE]: item.id })}
+          onRowAction={onRowAction}
         />
       </>,
     );
@@ -277,14 +252,14 @@ describe('ItemTable rows dragged out of the table', () => {
     const data = await startDrag('r0');
 
     await act(async () => {
-      fire(path, 'dragenter', data, middleOf(path));
-      fire(path, 'dragover', data, middleOf(path));
+      fireDragEvent(path, 'dragenter', data, middleOf(path));
+      fireDragEvent(path, 'dragover', data, middleOf(path));
     });
     await vi.waitFor(() => expect(path).toHaveAttribute('data-target'));
 
-    await act(async () => fire(path, 'drop', data, middleOf(path)));
+    await act(async () => fireDragEvent(path, 'drop', data, middleOf(path)));
     await act(async () =>
-      fire(row('r0'), 'dragend', data, middleOf(row('r0'))),
+      fireDragEvent(row('r0'), 'dragend', data, middleOf(row('r0'))),
     );
 
     await vi.waitFor(() =>
@@ -307,5 +282,27 @@ describe('ItemTable rows dragged out of the table', () => {
     await vi.waitFor(() =>
       expect(drops).toEqual([{ ids: ['r1'], hasText: [true] }]),
     );
+  });
+
+  it('opens a row with an action on Enter, and picks it up on Alt+Enter', async () => {
+    const opened: string[] = [];
+    const drops = renderDraggable((item) => opened.push(item.id));
+    const path = screen.getByTestId('path');
+
+    await act(() => row('r1').focus());
+    // The row's action keeps Enter, as React Aria's `hasAction` does.
+    await key('{Enter}');
+    await vi.waitFor(() => expect(opened).toEqual(['r1']));
+    expect(path).not.toHaveAttribute('data-target');
+
+    await key('{Alt>}{Enter}{/Alt}');
+    await vi.waitFor(() => expect(path).toHaveAttribute('data-target'));
+    expect(opened).toEqual(['r1']);
+
+    await key('{Enter}');
+    await vi.waitFor(() =>
+      expect(drops).toEqual([{ ids: ['r1'], hasText: [true] }]),
+    );
+    expect(opened).toEqual(['r1']);
   });
 });

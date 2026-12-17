@@ -7,6 +7,7 @@ import {
 } from 'react';
 
 import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import { dragDataTransfer, fireDragEvent } from '../../test/drag';
 import { ComboBox } from '../ComboBox/ComboBox';
 import { FilterListBox } from '../FilterListBox/FilterListBox';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
@@ -283,44 +284,10 @@ describe('ListBox listGap', () => {
   });
 
   describe('while dragging', () => {
-    function drag(
-      element: Element,
-      type: string,
-      data: DataTransfer,
-      y: number,
-    ) {
-      element.dispatchEvent(
-        new DragEvent(type, {
-          bubbles: true,
-          cancelable: true,
-          dataTransfer: data,
-          clientX: element.getBoundingClientRect().left + 20,
-          clientY: y,
-        }),
-      );
-    }
-
-    /** A DataTransfer that keeps the effects React Aria sets outside a real drag. */
-    function dataTransfer() {
-      const data = new DataTransfer();
-      const effects = { effectAllowed: 'all', dropEffect: 'none' };
-
-      for (const name of Object.keys(effects) as (keyof typeof effects)[]) {
-        Object.defineProperty(data, name, {
-          get: () => effects[name],
-          set: (value) => {
-            effects[name] = value;
-          },
-        });
-      }
-
-      return data;
-    }
-
     async function hover(list: HTMLElement, data: DataTransfer, y: number) {
       await act(async () => {
-        drag(list, 'dragenter', data, y);
-        drag(list, 'dragover', data, y);
+        fireDragEvent(list, 'dragenter', data, y);
+        fireDragEvent(list, 'dragover', data, y);
       });
     }
 
@@ -352,11 +319,16 @@ describe('ListBox listGap', () => {
           option.getBoundingClientRect(),
         );
       const height = list.getBoundingClientRect().height;
-      const data = dataTransfer();
+      const data = dragDataTransfer();
       const red = list.querySelector('li[data-key]')!;
 
       await act(async () => {
-        drag(red, 'dragstart', data, red.getBoundingClientRect().top + 5);
+        fireDragEvent(
+          red,
+          'dragstart',
+          data,
+          red.getBoundingClientRect().top + 5,
+        );
       });
 
       // Between Green and Blue.
