@@ -69,6 +69,7 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`filters`** `ReactNode` — Left group, after the search input.
 - **`actions`** `ReactNode` — Right group. Arbitrary JSX.
 - **`onRefresh`** `() => void` — Renders a refresh button at the end of the toolbar.
+- **`toolbarSize`** `'small' | 'medium'` (default: `'small'`) — The size of the toolbar's own controls: the search, the refresh button and, with `bulkBarPlacement="toolbar"`, the bulk bar's buttons. Match it to the `filters` and `actions` beside them. `ItemTable.Search`, `ItemTable.Toolbar` and `ItemTable.BulkBar` in a custom `toolbar` follow it too.
 - **`isVirtualized`** `boolean | 'auto'` (default: `'auto'`) — `'auto'` turns virtualization on once the row count passes `virtualizeThreshold`. It needs a bounded height to have a viewport to work against and is ignored when `isAutoHeight` is enabled.
 - **`virtualizeThreshold`** `number` (default: `50`) — Row count above which `'auto'` virtualizes.
 - **`overscan`** `number` (default: `12`) — Rows mounted beyond each viewport edge while virtualized. Higher than a list's, because a fast flick outruns React's re-render and the gap shows as blank rows.
@@ -118,6 +119,7 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`onReorder`** `(keys: Key[], rows: T[]) => void` — The **whole** new order, not just the moved row, so it can be persisted directly.
 - **`dropOnRow`** `{ isTarget, isAllowed?, onDrop }` — Dropping rows _onto_ a row, e.g. a workbook into a folder. Enables dragging on its own, and composes with `isReorderable`.
 - **`getItemDragInfo`** `(row: T) => { label, icon? }` — What the cursor drags. One row shows its icon and label; several show a count. Without it the browser drags a screenshot of the row.
+- **`getRowDragData`** `(row: T) => Record<string, string>` — What a dragged row carries for a drop target **outside** the table: drag types keyed by MIME type, added beside the row's `text/plain`. Enables dragging on its own. See [Dropping Rows Outside the Table](#dropping-rows-outside-the-table).
 - **`isResizable`** `boolean` (default: `false`) — Adds a resize handle to every column; a column overrides with its own `isResizable`.
 - **`columnWidths`** `Record<string, number>` — Controlled widths by column key.
 - **`defaultColumnWidths`** `Record<string, number>` — Initial widths.
@@ -440,6 +442,20 @@ Client-side sorting compares raw `getValue` results — numerically for numbers,
 The default matcher tests each column's **display text** — `format?.(value) ?? String(getValue(row))` — not the raw value. So a formatted column matches what the user can actually see, a dotted `key` like `owner.name` is searchable, and a column holding an object with no `format` is skipped rather than stringified into `"[object Object]"` (which would make the query "object" match every row). Opt a column out with `isSearchable: false`, or replace the matcher entirely with `searchFilter`.
 
 Searching also selects `noResultsLabel` over `emptyLabel` on its own, and resets to page 1, so a client-search table distinguishes "no matches" from "nothing exists" without the page owning the term.
+
+The search and the refresh button are `small` by default. When the `filters` and `actions` beside them are `medium`, set `toolbarSize="medium"` so the whole row shares one height, as the story above does:
+
+```jsx
+<ItemTable
+  isSearchable
+  toolbarSize="medium"
+  filters={<FilterPicker aria-label="Region">…</FilterPicker>}
+  actions={<Button type="primary">Create</Button>}
+  onRefresh={refetch}
+/>
+```
+
+It also sizes the bulk bar's buttons when `bulkBarPlacement="toolbar"` puts the bar in the actions' place. The floating bar stays `small` over the rows.
 
 ### Server-side Search
 
@@ -906,9 +922,42 @@ A row is offered as the drop target only when the drop would land: `isTarget` ac
 
 They do compose if you need it — set `isReorderable` as well and a row that refuses a drop falls back to reordering — but that combination is rare. Cloud has to treat them as mutually exclusive because ag-grid cannot express both at once; that restriction does not carry over.
 
-`dropOnRow` replaces Cloud's `isDropOnRowEnabled`, `isDropTarget`, `isDropOnRowAllowed` and `onDropOnRow` with one object, and drops the two ag-grid workarounds beside them (`dropTargetRowKeyRef`, `dropTargetRefreshColumnKey`) that existed only because ag-grid cannot re-render a single cell from React state. Here the hovered row is just `ctx.isDropTarget`.
+`dropOnRow` replaces Cloud's `isDropOnRowEnabled`, `isDropTarget`, `isDropOnRowAllowed` and `onDropOnRow` with one object, and drops the two ag-grid workarounds beside them (`dropTargetRowKeyRef`, `dropTargetRefreshColumnKey`) that existed only because ag-grid cannot re-render a single cell from React state. Here the hovered row is just `ctx.isDropTarget`: `true` in `column.render`, `cellStyles`, `cellProps`, `getRowProps` and `rowMenu` for the row a drop would land on, under the pointer or a keyboard drag, and only for a row `isTarget` accepts. The story's folder opens that way:
+
+```jsx
+render: (value, row, index, ctx) =>
+  row.isFolder ? ctx.isDropTarget ? <FolderOpenIcon /> : <FolderIcon /> : <DatabaseIcon />
+```
 
 <Canvas of={ItemTableStories.DropOntoRow} />
+
+### Dropping Rows Outside the Table
+
+A row can also be dropped on a target outside the table, such as a folder in the page's header path. Any React Aria drop target can take it: `useDrop`, `DropZone`, or another collection's drop. By default a dragged row carries only its `text/plain`, and two rows can share that text, so `getRowDragData` adds drag types that say which row it is:
+
+```jsx
+const ROW_TYPE = 'application/x-workbook-id';
+
+<ItemTable
+  data={items}
+  columns={columns}
+  getRowDragData={(row) => ({ [ROW_TYPE]: row.id })}
+/>
+
+// The folder in the header path.
+const { dropProps, isDropTarget } = useDrop({
+  ref,
+  getDropOperation: (types) => (types.has(ROW_TYPE) ? 'move' : 'cancel'),
+  async onDrop(event) {
+    const ids = await Promise.all(
+      event.items.filter(isTextDropItem).map((item) => item.getText(ROW_TYPE)),
+    );
+    move(ids, folder);
+  },
+});
+```
+
+It enables dragging on its own, so rows that are only ever dragged out need nothing else, and it composes with `dropOnRow` and `isReorderable`. The table reports nothing for a drop outside it: the target's own `onDrop` does. A keyboard drag reaches the target as well, as long as the target can take focus; the story's Home is a button.
 
 ### Column Resize
 
