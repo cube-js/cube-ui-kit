@@ -10,12 +10,15 @@ import {
   ReactNode,
   useCallback,
   useMemo,
+  useState,
 } from 'react';
 
 import { CubeUseActionProps } from '../../hooks/use-action';
+import { useLayoutEffect } from '../../hooks/use-layout-effect';
 import { useWarn } from '../../hooks/use-warn';
 import { useI18n } from '../../i18n/use-i18n';
 import { InfoCircleIcon } from '../../icons/InfoCircleIcon';
+import { useFocus } from '../../utils/interactions';
 import { mergeProps } from '../../utils/merge-props';
 import { CubeItemActionProps, ItemAction } from '../ItemAction/ItemAction';
 import { ItemBadge } from '../ItemBadge/ItemBadge';
@@ -110,6 +113,44 @@ const GUARD_HANDLERS = {
 };
 
 /**
+ * The hosts that own focus for what sits inside them: a native control, an
+ * element with a widget role, or a row or cell that cell navigation moves focus
+ * to. A plain badge inside one takes no focus at all: a focusable element
+ * inside a control breaks it (axe `nested-interactive`), and the host's name
+ * already carries the badge's. A `<label>` is not one, so a field's label
+ * tooltip is a Tab stop of its own.
+ */
+const FOCUS_HOST_SELECTOR = [
+  'a[href]',
+  'button',
+  'input',
+  'select',
+  'textarea',
+  'summary',
+  ...[
+    'button',
+    'link',
+    'checkbox',
+    'radio',
+    'switch',
+    'tab',
+    'option',
+    'menuitem',
+    'menuitemcheckbox',
+    'menuitemradio',
+    'treeitem',
+    'combobox',
+    'slider',
+    'spinbutton',
+    'textbox',
+    'searchbox',
+  ].map((role) => `[role="${role}"]`),
+  ...['row', 'gridcell', 'columnheader', 'rowheader'].map(
+    (role) => `[role="${role}"][tabindex]`,
+  ),
+].join(', ');
+
+/**
  * Sizing the badge so it aligns with the text beside it.
  *
  * The box is a fixed square, but its *margin* box is padded (or trimmed, for
@@ -197,6 +238,8 @@ export const InfoBadge = forwardRef(function InfoBadge(
     label,
     qa = 'InfoBadge',
     styles,
+    mods,
+    isDisabled,
     ...rest
   } = allProps;
 
@@ -228,6 +271,21 @@ export const InfoBadge = forwardRef(function InfoBadge(
     guardProps: tapHandlers,
     tooltipProps: tapTooltipProps,
   } = useTapTooltip(tooltipProps);
+
+  // A plain badge is a Tab stop, so the keyboard reaches its tooltip, unless
+  // it sits inside a control that owns focus (`FOCUS_HOST_SELECTOR`). The
+  // check reads the DOM, so it runs once the badge is mounted, before paint,
+  // and the badge renders without a Tab stop until then.
+  const [isTabStop, setTabStop] = useState(false);
+
+  useLayoutEffect(() => {
+    const guard = guardRef.current;
+
+    setTabStop(!!guard && !guard.closest(FOCUS_HOST_SELECTOR));
+  }, [guardRef]);
+
+  // The ring shows on keyboard focus only, as on every other control.
+  const { focusProps, isFocused } = useFocus(true);
 
   const suffix =
     tooltipSuffix === undefined
@@ -292,6 +350,7 @@ export const InfoBadge = forwardRef(function InfoBadge(
     icon,
     type,
     theme,
+    mods,
     styles: finalStyles,
     'aria-label': ariaLabel,
     tooltip: finalTooltip as CubeItemActionProps['tooltip'],
@@ -311,12 +370,19 @@ export const InfoBadge = forwardRef(function InfoBadge(
           onPress={onPress}
           navigationOptions={navigationOptions}
           target={target}
+          isDisabled={isDisabled}
           {...sharedProps}
         />
       ) : (
         <ItemBadge
           ref={ref as ForwardedRef<HTMLDivElement>}
-          {...sharedProps}
+          {...mergeProps(sharedProps, focusProps)}
+          {...(isTabStop ? { tabIndex: 0 } : null)}
+          // A mod, not `isDisabled`, which also sets `disabled` on the element:
+          // meaningless on a `div`, yet React Aria's focus scope skips a
+          // `[tabindex][disabled]` element, so the badge would lose its Tab
+          // stop inside a dialog.
+          mods={{ focused: isFocused, disabled: isDisabled, ...mods }}
           tooltip={{ ...finalTooltip, ...tapTooltipProps }}
         />
       )}
