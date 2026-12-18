@@ -43,7 +43,8 @@ export const FieldLayout: Story = {
         <TextInput label="Side label" labelPosition="side" width="40x" />
       </Block>
       <Block styles={FRAME_STYLES}>
-        <TextInput label="Split label" labelPosition="split" width="40x" />
+        {/* Wide enough for a split label's 20x and the input beside it. */}
+        <TextInput label="Split label" labelPosition="split" width="60x" />
       </Block>
       <Block styles={FRAME_STYLES}>
         <TextInput
