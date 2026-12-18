@@ -29,8 +29,8 @@ export const TapTooltipGuard = tasty({
  * A tap that toggles the tooltip of a trigger that is not interactive.
  *
  * React Aria opens a tooltip on mouse hover or on visible focus. A touch has no
- * hover, a trigger that is not interactive takes no focus, and a press closes
- * the tooltip, so a tap on a phone opened nothing. On an interactive trigger a
+ * hover, a tap gives a trigger no visible focus, and a press closes the
+ * tooltip, so a tap on a phone opened nothing. On an interactive trigger a
  * tap runs the action instead, so this is only for one that has none: a plain
  * `InfoBadge`, a `Tag`.
  *

@@ -50,7 +50,6 @@ import {
 import { Skeleton } from '../Skeleton/Skeleton';
 import { TextItemWithNativeLink } from '../TextItem/TextItem';
 import { useToast } from '../Toast/use-toast';
-import { TooltipProvider } from '../Tooltip/TooltipProvider';
 
 import { renderColumnHeaderContent, resolveColumnSort } from './column-header';
 import { columnCellClassName } from './column-styles';
@@ -1749,6 +1748,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         isSelected={selection!.isSelected(rowKey)}
         isIndeterminate={selection!.isIndeterminate(rowKey)}
         isDisabled={!canSelect}
+        // The checkbox's own tooltip: a `TooltipProvider` around a disabled
+        // control never opens, as it takes neither hover nor focus.
+        tooltip={canSelect ? undefined : tooltip}
         onChange={() => selection!.toggleRow(rowKey)}
       />
     );
@@ -1780,13 +1782,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         onClickCapture={selection!.captureShift}
         onKeyDownCapture={selection!.captureShift}
       >
-        <div data-element="SelectionBox">
-          {!canSelect && tooltip ? (
-            <TooltipProvider title={tooltip}>{checkbox}</TooltipProvider>
-          ) : (
-            checkbox
-          )}
-        </div>
+        <div data-element="SelectionBox">{checkbox}</div>
       </td>
     );
   }

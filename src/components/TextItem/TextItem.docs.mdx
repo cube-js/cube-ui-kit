@@ -214,12 +214,11 @@ const searchTerm = 'app';
 
 ### Keyboard Navigation
 
-- `Tab` - Moves focus to the component (when tooltip is enabled)
-- Tooltip content is accessible via focus, not just hover
+- `TextItem` takes no focus, so its tooltip opens on hover. Inside a control, such as a list option or a table cell, the control takes the focus. See [Which Triggers Take Focus](/docs/overlays-tooltip--docs#which-triggers-take-focus).
 
 ### Screen Reader Support
 
-- Truncated text is fully accessible via tooltip
+- Truncated text stays in the page in full, so screen readers read all of it
 - Highlighted text uses semantic `<mark>` element for screen reader announcement
 - Tooltip content is announced when triggered
 

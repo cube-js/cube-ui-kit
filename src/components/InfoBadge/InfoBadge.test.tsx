@@ -1,9 +1,10 @@
-import { createRef, useState } from 'react';
+import { createRef, ReactNode, useState } from 'react';
 
 import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import { Button } from '../Button/Button';
 import { Dialog } from '../Dialog/Dialog';
 import { DialogTrigger } from '../Dialog/DialogTrigger';
+import { ItemButton } from '../ItemButton/ItemButton';
 import { Switch } from '../Switch/Switch';
 import { TextInput } from '../TextInput/TextInput';
 
@@ -33,7 +34,6 @@ describe('<InfoBadge />', () => {
     const badge = screen.getByRole('img', { name: 'Some details' });
 
     expect(badge).toBe(screen.getByTestId('InfoBadge'));
-    expect(badge).not.toHaveAttribute('tabindex');
   });
 
   it('describes a non-interactive badge by its tooltip when named otherwise', () => {
@@ -286,9 +286,206 @@ describe('<InfoBadge />', () => {
   });
 
   /**
+   * A plain badge took no focus, so a keyboard user could never open its
+   * tooltip: Tab skipped every standalone badge and every field's label
+   * tooltip.
+   */
+  describe('from the keyboard', () => {
+    it('is a Tab stop that opens its tooltip on focus', async () => {
+      renderWithRoot(
+        <>
+          <Button>Before</Button>
+          <InfoBadge tooltip="Some details" />
+          <Button>After</Button>
+        </>,
+      );
+
+      const badge = screen.getByTestId('InfoBadge');
+
+      await userEvent.tab();
+      await userEvent.tab();
+
+      expect(badge).toHaveFocus();
+      expect(badge).toHaveAttribute('data-focused');
+
+      const tooltip = await screen.findByRole('tooltip');
+
+      expect(tooltip).toHaveTextContent('Some details');
+      expect(badge).toHaveAttribute('aria-describedby', tooltip.id);
+
+      await userEvent.tab();
+
+      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+      expect(badge).not.toHaveAttribute('data-focused');
+      await waitFor(() => {
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      });
+    });
+
+    it('closes the tooltip on Escape and keeps focus', async () => {
+      renderWithRoot(<InfoBadge tooltip="Some details" />);
+
+      await userEvent.tab();
+      await screen.findByRole('tooltip');
+      await userEvent.keyboard('{Escape}');
+
+      await waitFor(() => {
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      });
+      expect(screen.getByTestId('InfoBadge')).toHaveFocus();
+    });
+
+    it("is a Tab stop in a field's label, before the field", async () => {
+      renderWithRoot(
+        <TextInput label="Scopes" labelTooltip="Space-separated scopes." />,
+      );
+
+      await userEvent.tab();
+
+      expect(screen.getByTestId('InfoBadge')).toHaveFocus();
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Space-separated scopes.',
+      );
+
+      await userEvent.tab();
+
+      expect(screen.getByRole('textbox', { name: 'Scopes' })).toHaveFocus();
+    });
+
+    /**
+     * `isDisabled` set `disabled` on the badge's `div`. A browser ignores it
+     * there, but React Aria's focus scope skips a `[tabindex][disabled]`
+     * element, so inside a dialog Tab passed the badge by.
+     */
+    it('stays a Tab stop when disabled, in a dialog too', async () => {
+      renderWithRoot(
+        <DialogTrigger defaultOpen>
+          <Button>Open</Button>
+          <Dialog aria-label="Token">
+            <Button>Before</Button>
+            <InfoBadge isDisabled tooltip="Some details" />
+          </Dialog>
+        </DialogTrigger>,
+      );
+
+      const badge = await screen.findByTestId('InfoBadge');
+
+      expect(badge).not.toHaveAttribute('disabled');
+      expect(badge).toHaveAttribute('data-disabled');
+
+      act(() => screen.getByRole('button', { name: 'Before' }).focus());
+      await userEvent.tab();
+
+      expect(badge).toHaveFocus();
+    });
+
+    it('shows no focus ring on a mouse click', async () => {
+      renderWithRoot(<InfoBadge tooltip="Some details" />);
+
+      const badge = screen.getByTestId('InfoBadge');
+
+      await userEvent.click(badge);
+
+      expect(badge).toHaveFocus();
+      expect(badge).not.toHaveAttribute('data-focused');
+    });
+
+    it('does not press its container with Enter or Space', async () => {
+      const onContainerKey = vi.fn();
+
+      renderWithRoot(
+        <div onKeyDown={onContainerKey} onKeyUp={onContainerKey}>
+          <InfoBadge tooltip="Some details" />
+        </div>,
+      );
+
+      await userEvent.tab();
+      expect(screen.getByTestId('InfoBadge')).toHaveFocus();
+      // The Tab key's own `keyup` lands on the badge.
+      onContainerKey.mockClear();
+      await userEvent.keyboard('{Enter}');
+      await userEvent.keyboard(' ');
+
+      expect(onContainerKey).not.toHaveBeenCalled();
+    });
+
+    /**
+     * A focusable element inside another control breaks it (axe
+     * `nested-interactive`), so a nested badge takes no focus at all.
+     */
+    it.each([
+      ['a button', (badge: ReactNode) => <button>Run {badge}</button>],
+      ['a link', (badge: ReactNode) => <a href="#docs">Docs {badge}</a>],
+      [
+        'an option',
+        (badge: ReactNode) => (
+          <div role="listbox" aria-label="Members">
+            <div role="option" aria-selected="false" tabIndex={-1}>
+              Orders {badge}
+            </div>
+          </div>
+        ),
+      ],
+      [
+        'a menu item',
+        (badge: ReactNode) => (
+          <div role="menu" aria-label="Actions">
+            <div role="menuitem" tabIndex={-1}>
+              Stale {badge}
+            </div>
+          </div>
+        ),
+      ],
+      [
+        'a grid cell that takes focus',
+        (badge: ReactNode) => (
+          <div role="grid" aria-label="Rows">
+            <div role="row">
+              <div role="gridcell" tabIndex={-1}>
+                Count {badge}
+              </div>
+            </div>
+          </div>
+        ),
+      ],
+      [
+        'a native table cell that takes focus',
+        (badge: ReactNode) => (
+          <table aria-label="Rows">
+            <tbody>
+              <tr>
+                <td tabIndex={-1}>Count {badge}</td>
+              </tr>
+            </tbody>
+          </table>
+        ),
+      ],
+      [
+        'an ItemButton',
+        (badge: ReactNode) => <ItemButton suffix={badge}>Orders</ItemButton>,
+      ],
+    ])('takes no focus inside %s', async (_, render) => {
+      renderWithRoot(render(<InfoBadge tooltip="Some details" />));
+
+      expect(screen.getByTestId('InfoBadge')).not.toHaveAttribute('tabindex');
+    });
+
+    it('becomes a Tab stop beside a control, not inside it', () => {
+      renderWithRoot(
+        <div role="group" aria-label="Region">
+          <button>Run</button>
+          <InfoBadge tooltip="Some details" />
+        </div>,
+      );
+
+      expect(screen.getByTestId('InfoBadge')).toHaveAttribute('tabindex', '0');
+    });
+  });
+
+  /**
    * React Aria opens a tooltip on mouse hover or on visible focus. Touch has
-   * no hover, the badge takes no focus, and a press closes the tooltip, so a
-   * tap on a phone opened nothing.
+   * no hover, a tap's focus is not visible focus, and a press closes the
+   * tooltip, so a tap on a phone opened nothing.
    */
   describe('on touch', () => {
     const tap = (target: Element) =>
@@ -467,6 +664,10 @@ describe('<InfoBadge />', () => {
         expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
       });
 
+      // The tap left focus on the badge, and React Aria closes the tooltip of
+      // any trigger that loses focus. Moving focus off first leaves only the
+      // tap's own close to check.
+      act(() => screen.getByTestId('InfoBadge').blur());
       act(() => setOpenFromOutside(true));
       await screen.findByRole('tooltip');
       onOpenChange.mockClear();

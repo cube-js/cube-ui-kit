@@ -50,6 +50,33 @@ describe('<InfoBadge /> on a touch screen', () => {
   });
 
   /**
+   * The badge is a Tab stop, so a tap focuses it. That focus is a pointer's,
+   * not the keyboard's: no ring, and the tap, not the focus, opens the
+   * tooltip, so the next tap still closes it.
+   */
+  it('shows no focus ring on a tap, which still toggles the tooltip', async () => {
+    renderWithRoot(
+      <div style={{ padding: 20, width: 320 }}>
+        <TextInput label="Scopes" labelTooltip="Space-separated scopes." />
+      </div>,
+    );
+
+    const badge = screen.getByTestId('InfoBadge');
+
+    await tapAt(centerOf(badge));
+    await screen.findByRole('tooltip');
+
+    expect(badge).toHaveFocus();
+    expect(badge).not.toHaveAttribute('data-focused');
+
+    await tapAt(centerOf(badge));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
+    );
+  });
+
+  /**
    * A tap inside an `<iframe>` lands in the frame's own document, so the tap
    * outside the tooltip that closes it never reached the page.
    */

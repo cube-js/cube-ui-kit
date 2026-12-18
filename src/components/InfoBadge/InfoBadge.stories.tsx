@@ -1,6 +1,12 @@
 import { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { NO_SNAPSHOT } from '../../stories/chromatic';
+import {
+  timeout,
+  waitForOverlay,
+  waitForTransitions,
+} from '../../stories/interactions';
 import { Flow } from '../Flow/Flow';
 import { Paragraph } from '../Paragraph/Paragraph';
 import { Space } from '../Space/Space';
@@ -127,7 +133,10 @@ export const InsideClickableContainer: Story = {
   ),
 };
 
-/** Every field's `labelTooltip` prop renders an `InfoBadge` next to the label. */
+/**
+ * Every field's `labelTooltip` prop renders an `InfoBadge` next to the label.
+ * The badge is a Tab stop: keyboard focus shows its ring and opens the tooltip.
+ */
 export const InField: Story = {
   render: () => (
     <Switch
@@ -135,6 +144,22 @@ export const InField: Story = {
       labelTooltip="Suspends the deployment after a period of inactivity."
     />
   ),
-  // Produces the same badge-next-to-label as `InsideClickableContainer`; the point is that `labelTooltip` builds it for you.
-  parameters: NO_SNAPSHOT,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    // `TooltipProvider` wires the trigger up in a mount effect, so focus that
+    // lands before that opens nothing.
+    await timeout(250);
+
+    const badge = await canvas.findByTestId('InfoBadge');
+
+    // Tab, as a keyboard user would: React Aria opens a tooltip on focus only
+    // when the keyboard moved it there. The label's badge comes before the
+    // switch.
+    await userEvent.tab();
+
+    await waitFor(() => expect(badge).toHaveFocus());
+    await waitForOverlay('tooltip');
+    await waitForTransitions();
+  },
 };
