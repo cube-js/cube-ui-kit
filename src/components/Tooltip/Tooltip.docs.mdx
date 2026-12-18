@@ -273,8 +273,8 @@ Show tooltip only on focus, not on hover:
 A tooltip opens on keyboard focus, so anything a keyboard user needs to read sits on something they can reach. Taking focus isn't the same as being a Tab stop: a list option, a tab or a table cell takes focus from the arrow keys, inside a list, tab bar or table that is one Tab stop.
 
 - **Controls** (`Button`, `ItemButton`, `ItemAction`, `Checkbox`, `Radio`, `Switch`, the inputs and pickers) are Tab stops, or items the arrow keys reach (list and menu items, tabs, radios). Their tooltip opens on keyboard focus.
-- **A plain `InfoBadge`** (no `to` or `onPress`), a field's `labelTooltip` included, is a Tab stop of its own, unless it sits inside another control: a button, a link, a form control, an element with a widget role (an option, a menu item, a tab, …), or a table row or cell that takes focus. There it takes no focus at all, and the control's name includes the badge's.
-- **`ItemBadge` and `Tag`** take no focus. A badge's tooltip text is its name or description; a `TagList` row owns the focus for its tag. Don't keep anything a user must read only in their tooltip.
+- **A plain `InfoBadge`** (no `to` or `onPress`), a field's `labelTooltip` included, is a Tab stop of its own, unless it sits inside another control: a button, a link, a form control, an element with a widget role (an option, a menu item, a tab, …), or a table row or cell that takes focus. There it takes no focus at all. A button or a link reads the badge's name as part of its own; a list option or a menu item is named by its label alone, so put what a user must read in its `description`.
+- **`ItemBadge` and `Tag`** take no focus. A badge's tooltip text is its name or description; in a `TagInput`, the tag's row owns the focus. Don't keep anything a user must read only in their tooltip.
 - **Truncated text** (`TextItem`, titles, item labels) takes no focus for its tooltip. The full text stays in the page, so screen readers read it, and the tooltip opens on hover.
 - **A `TooltipProvider` around an element that takes no focus** opens on hover only. Put the tooltip on a control, or use an `InfoBadge`.
 

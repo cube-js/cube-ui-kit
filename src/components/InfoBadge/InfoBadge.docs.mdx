@@ -39,7 +39,9 @@ A non-interactive badge is exposed as `role="img"` with that name. When `aria-la
 
 A non-interactive badge is a Tab stop, a field's `labelTooltip` included. Keyboard focus shows its focus ring and opens the tooltip; `Escape`, any other key, or moving focus away closes it. Its tooltip also opens on mouse hover, and on a touch screen a tap opens it; a second tap, a tap on the tooltip or anywhere else, or `Escape` closes it.
 
-Inside another control — a button, a link, a form control, a list option, a menu item, a tab, or a table row or cell that takes focus — the badge takes no focus at all, and the control's name includes the badge's. A focusable element inside a control breaks it for keyboard and screen reader users. A `<label>` doesn't count as a control. See [Which Triggers Take Focus](/docs/overlays-tooltip--docs#which-triggers-take-focus).
+Inside another control, the badge takes no focus at all: a focusable element inside a control breaks it for keyboard and screen reader users. A button or a link reads the badge's name as part of its own. A list option or a menu item is named by its label alone, so put what a user must read in the item's `description`. A `<label>` doesn't count as a control. [Which Triggers Take Focus](/docs/overlays-tooltip--docs#which-triggers-take-focus) lists what does.
+
+If you hide a badge until its row is hovered, show it on `:focus-within` too: keyboard focus can reach it while it's hidden.
 
 ### Base Properties
 

@@ -386,6 +386,7 @@ describe('<InfoBadge />', () => {
 
       await userEvent.click(badge);
 
+      expect(badge).toHaveFocus();
       expect(badge).not.toHaveAttribute('data-focused');
     });
 
@@ -399,6 +400,7 @@ describe('<InfoBadge />', () => {
       );
 
       await userEvent.tab();
+      expect(screen.getByTestId('InfoBadge')).toHaveFocus();
       // The Tab key's own `keyup` lands on the badge.
       onContainerKey.mockClear();
       await userEvent.keyboard('{Enter}');
@@ -409,8 +411,7 @@ describe('<InfoBadge />', () => {
 
     /**
      * A focusable element inside another control breaks it (axe
-     * `nested-interactive`), and the host's name already carries the
-     * badge's, so a nested badge takes no focus at all.
+     * `nested-interactive`), so a nested badge takes no focus at all.
      */
     it.each([
       ['a button', (badge: ReactNode) => <button>Run {badge}</button>],
@@ -445,6 +446,18 @@ describe('<InfoBadge />', () => {
               </div>
             </div>
           </div>
+        ),
+      ],
+      [
+        'a native table cell that takes focus',
+        (badge: ReactNode) => (
+          <table aria-label="Rows">
+            <tbody>
+              <tr>
+                <td tabIndex={-1}>Count {badge}</td>
+              </tr>
+            </tbody>
+          </table>
         ),
       ],
       [

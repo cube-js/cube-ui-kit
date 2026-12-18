@@ -1,4 +1,12 @@
-import { renderWithRoot, screen, userEvent, waitFor, within } from '../../test';
+import {
+  act,
+  renderWithRoot,
+  screen,
+  userEvent,
+  wait,
+  waitFor,
+  within,
+} from '../../test';
 
 import { ItemTable } from './ItemTable';
 
@@ -510,7 +518,7 @@ describe('ItemTable selection', () => {
 
     // Only the checkboxes that need explaining get the tooltip.
     await userEvent.hover(rowBoxes()[0]);
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    await act(() => wait(600));
     expect(tooltip()).toBeNull();
 
     await userEvent.click(inert);

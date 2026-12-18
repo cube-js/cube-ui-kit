@@ -114,10 +114,9 @@ const GUARD_HANDLERS = {
 
 /**
  * The hosts that own focus for what sits inside them: a native control, an
- * element with a widget role, or a row or cell that cell navigation moves focus
- * to. A plain badge inside one takes no focus at all: a focusable element
- * inside a control breaks it (axe `nested-interactive`), and the host's name
- * already carries the badge's. A `<label>` is not one, so a field's label
+ * element with a widget role, or a row or cell that takes focus. A plain badge
+ * inside one takes no focus at all: a focusable element inside a control breaks
+ * it (axe `nested-interactive`). A `<label>` is not one, so a field's label
  * tooltip is a Tab stop of its own.
  */
 const FOCUS_HOST_SELECTOR = [
@@ -148,6 +147,7 @@ const FOCUS_HOST_SELECTOR = [
   ...['row', 'gridcell', 'columnheader', 'rowheader'].map(
     (role) => `[role="${role}"][tabindex]`,
   ),
+  ...['tr', 'td', 'th'].map((tag) => `${tag}[tabindex]`),
 ].join(', ');
 
 /**
