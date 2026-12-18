@@ -368,7 +368,7 @@ describe('ItemTable rows dragged out of the table', () => {
   });
 
   it.each(['link', 'action'] as const)(
-    'opens a tree row on a screen reader click whatever its %s, and picks it up on Enter',
+    "opens a tree row's %s on Enter and a screen reader click, and picks it up on Alt+Enter",
     async (kind) => {
       const { navigate, onRowAction } = renderOpenable(
         kind,
@@ -397,11 +397,20 @@ describe('ItemTable rows dragged out of the table', () => {
       expect(row('f0')).not.toHaveAttribute('data-dragging');
       expect(path).not.toHaveAttribute('data-target');
 
-      // A tree row opens nothing on Enter, so Enter picks it up.
+      // Enter opens a tree row too, so Alt+Enter picks it up.
       await act(() => row('f0').focus());
       await key('{Enter}');
+      await vi.waitFor(() => expect(opened).toHaveBeenCalledTimes(2));
+      expect(path).not.toHaveAttribute('data-target');
+      await vi.waitFor(() =>
+        expect(row('f0')).toHaveAccessibleDescription(
+          'Press Alt + Enter to start dragging.',
+        ),
+      );
+
+      await key('{Alt>}{Enter}{/Alt}');
       await vi.waitFor(() => expect(path).toHaveAttribute('data-target'));
-      expect(opened).toHaveBeenCalledOnce();
+      expect(opened).toHaveBeenCalledTimes(2);
 
       await key('{Escape}');
       await vi.waitFor(() => expect(path).not.toHaveAttribute('data-target'));

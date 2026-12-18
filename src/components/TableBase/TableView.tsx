@@ -2503,11 +2503,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       'aria-rowindex': bodyRowIndex(rowIndex),
       title: extra?.tooltip,
       height: extra?.height,
-      // Whether Enter opens the row, as the scroller's Enter handler does: a
-      // tree's rows take Enter themselves (React Aria's tree item), so only a
-      // flat row opens. Not an attribute: `renderRow` hands it to the row's
-      // drag hook.
-      opensOnEnter: isClickable && tree == null,
+      // A click or Enter opens the row. `TableRow` reads it too: a draggable
+      // row that opens keeps Enter and its click, and drags on Alt+Enter.
       'data-clickable': isClickable ? '' : undefined,
       onClick:
         onRowAction != null
@@ -2548,11 +2545,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isVirtual = false,
     virtualIndex = rowIndex,
   ) {
-    const {
-      height,
-      opensOnEnter: hasAction,
-      ...rowProps
-    } = getRowElementProps(row, rowIndex);
+    const { height, ...rowProps } = getRowElementProps(row, rowIndex);
     const rowKey = bodyRowKey(row, rowIndex);
     const treeNode = tree?.nodes[rowIndex];
     const treeEntry = tree?.entries[rowIndex];
@@ -2568,7 +2561,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         index={isVirtual ? virtualIndex : undefined}
         measureRef={isVirtual ? virtualizer.measureElement : undefined}
         dragState={isReorderable ? dragState : undefined}
-        hasAction={hasAction}
         tree={
           treeNode && treeEntry
             ? {
