@@ -625,7 +625,7 @@ export const MenuSelectableCheckboxes = (props) => {
       <Menu.Item key="2" icon="checkmark">
         Item 2
       </Menu.Item>
-      <Menu.Item key="3" icon="checkmark">
+      <Menu.Item key="3" icon="checkmark" isIndeterminate>
         Item 3
       </Menu.Item>
       <Menu.Item key="4" icon="checkmark">
@@ -633,6 +633,15 @@ export const MenuSelectableCheckboxes = (props) => {
       </Menu.Item>
     </Menu>
   );
+};
+
+MenuSelectableCheckboxes.parameters = {
+  docs: {
+    description: {
+      story:
+        '`icon="checkmark"` ticks the selected items. Item 3 is `isIndeterminate`, as a label on some of the selected objects: a dash and `aria-checked="mixed"`, and a press selects it.',
+    },
+  },
 };
 
 export const PaymentDetails = (props) => {

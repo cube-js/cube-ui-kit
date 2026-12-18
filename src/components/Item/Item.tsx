@@ -1,3 +1,4 @@
+import { IconMinus } from '@tabler/icons-react';
 import {
   BaseProps,
   CONTAINER_STYLES,
@@ -31,6 +32,7 @@ import { useAutoTooltip } from '../../hooks/use-auto-tooltip';
 import { useWarn } from '../../hooks/use-warn';
 import { CheckIcon } from '../../icons/CheckIcon';
 import { LoadingIcon } from '../../icons/LoadingIcon';
+import { wrapIcon } from '../../icons/wrap-icon';
 import { ItemActionProvider } from '../../providers/ItemActionContext';
 import {
   ITEM_VARIANTS,
@@ -93,6 +95,7 @@ export type ItemMods = Mods<{
   checkmark?: boolean;
   disabled?: boolean;
   selected?: boolean;
+  indeterminate?: boolean;
   loading?: boolean;
   size?: string;
   description?: string;
@@ -359,6 +362,9 @@ export interface CubeItemProps extends BaseProps, ContainerStyleProps {
 export type ItemGridActionsProps =
   'actionsPlacement' | 'actionsBelowState' | 'pinnedActions';
 
+// The checkmark slot's indeterminate state, drawn like `CheckIcon`.
+const MinusIcon = wrapIcon('MinusIcon', <IconMinus />);
+
 const DEFAULT_ICON_STYLES: Styles = {
   $: '>',
   display: 'grid',
@@ -371,6 +377,7 @@ const DEFAULT_ICON_STYLES: Styles = {
     'checkmark & selected': 1,
     'checkmark & !selected': 0,
     'checkmark & !selected & hovered': 0.4,
+    'checkmark & indeterminate': 1,
   },
 };
 
@@ -1286,9 +1293,14 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
   );
 
   // Apply loading state to appropriate slots. The checkmark keeps the icon
-  // slot even when the loading state targets it.
+  // slot even when the loading state targets it. An `indeterminate` item (a
+  // menu's `isIndeterminate`) draws a dash there instead of the tick.
   const iconSlot: IconSlot = hasCheckmark
-    ? { hasSlot: true, content: <CheckIcon />, key: 'checkmark' }
+    ? {
+        hasSlot: true,
+        content: baseMods.indeterminate ? <MinusIcon /> : <CheckIcon />,
+        key: 'checkmark',
+      }
     : resolveIconSlot(resolvedIcon, loadingTarget === 'icon');
   const rightIconSlot = resolveIconSlot(
     resolvedRightIcon,
