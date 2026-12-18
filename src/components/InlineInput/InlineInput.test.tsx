@@ -1,3 +1,4 @@
+import { setInteractionModality } from '@react-aria/interactions';
 import { createRef, useState } from 'react';
 
 import { act, fireEvent, renderWithRoot, userEvent } from '../../test';
@@ -753,6 +754,33 @@ describe('<InlineInput />', () => {
       const input = getByRole('textbox') as HTMLInputElement;
       expect(document.activeElement).toBe(input);
     });
+  });
+
+  // A host such as a tab list moves between its items on these keys, and
+  // they would end the edit there instead of moving the caret.
+  describe('Keys that move the caret', () => {
+    // A key press leaves React Aria's interaction modality on the keyboard for
+    // the next spec, where a hover then opens no tooltip.
+    afterEach(() => setInteractionModality('pointer'));
+
+    it.each(['{Home}', '{End}', '{ArrowUp}', '{ArrowDown}'])(
+      'keeps %s from the host while editing',
+      async (key) => {
+        const user = userEvent.setup();
+        const onHostKeyDown = vi.fn();
+        const { getByText, getByRole } = renderWithRoot(
+          <div onKeyDown={onHostKeyDown}>
+            <InlineInput defaultValue="X" />
+          </div>,
+        );
+
+        await user.dblClick(getByText('X'));
+        act(() => getByRole('textbox').focus());
+        await user.keyboard(key);
+
+        expect(onHostKeyDown).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('Overflow & Tooltip', () => {
