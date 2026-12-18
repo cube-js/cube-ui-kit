@@ -3,8 +3,7 @@ import { tasty } from '@tenphi/tasty';
 export const SliderThumbElement = tasty({
   qa: 'SliderThumb',
   styles: {
-    top: '$slider-thumb-offset-top',
-    left: '$slider-thumb-offset-left',
+    inset: '$slider-thumb-offset-top top, $slider-thumb-offset-left left',
     width: '2x',
     height: '2x',
     fill: {
@@ -17,10 +16,9 @@ export const SliderThumbElement = tasty({
     },
     cursor: '$pointer',
     outline: {
-      '': '$ring-width #primary-text.0',
-      focused: '$ring-width #primary-text',
+      '': '$ring-width #primary-text.0 / $outline-offset',
+      focused: '$ring-width #primary-text / $outline-offset',
     },
-    outlineOffset: '$outline-offset',
     radius: '50%',
     transition: 'theme',
     zIndex: {
@@ -33,13 +31,9 @@ export const SliderThumbElement = tasty({
 export const SliderTrackContainerElement = tasty({
   qa: 'SliderTrackContainer',
   styles: {
-    top: {
-      '': '0',
-      horizontal: '0.875x',
-    },
-    left: {
-      '': '0.875x',
-      horizontal: '0',
+    inset: {
+      '': '0 top, 0.875x left',
+      horizontal: '0.875x top, 0 left',
     },
     position: 'absolute',
     fill: '#dark-05',
@@ -92,9 +86,7 @@ export const SliderGradationElement = tasty({
   qa: 'SliderGradation',
   styles: {
     position: 'absolute',
-    top: '2x',
-    left: 0,
-    right: 0,
+    inset: '2x top, 0 left right',
 
     display: 'flex',
     placeContent: 'space-between',

@@ -548,6 +548,7 @@ const ItemElement = tasty({
     },
     recipe: 'reset button',
     transition: 'theme',
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- every variant sets its own whole `outline` and would drop an offset folded into one here
     outlineOffset: '$outline-offset',
     cursor: {
       '': 'inherit',

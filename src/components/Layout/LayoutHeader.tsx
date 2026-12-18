@@ -83,6 +83,7 @@ const HeaderElement = tasty(LayoutContent, {
         'title-preset=h5': 'h5',
         'title-preset=h6': 'h6',
       },
+      // oxlint-disable-next-line tasty/prefer-shorthand-property -- `LayoutContent` has no `Title`, so this is its whole definition; `/ normal` on each preset would only repeat it
       lineHeight: 'normal',
       color: '#dark',
       margin: 0,

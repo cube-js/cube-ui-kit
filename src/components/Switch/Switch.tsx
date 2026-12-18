@@ -102,10 +102,9 @@ const SwitchElement = tasty({
     },
     height: '$switch-height $switch-height',
     outline: {
-      '': '#primary-text.0',
-      focused: '$ring-width #primary-text',
+      '': '#primary-text.0 / $outline-offset',
+      focused: '$ring-width #primary-text / $outline-offset',
     },
-    outlineOffset: '$outline-offset',
     transition: 'theme',
     cursor: '$pointer',
 
@@ -119,10 +118,9 @@ const SwitchElement = tasty({
         disabled: '#current.5',
         'disabled & checked': '#white.8',
       },
-      top: '$thumb-inset',
-      left: {
-        '': '$thumb-inset',
-        checked: '(100% - $thumb-size - $thumb-inset)',
+      inset: {
+        '': '$thumb-inset top left',
+        checked: '$thumb-inset top, (100% - $thumb-size - $thumb-inset) left',
       },
       transition: 'left, theme',
       cursor: '$pointer',

@@ -4,9 +4,7 @@ export const HiddenInput = tasty({
   as: 'input',
   styles: {
     display: 'block',
-    fontFamily: 'inherit',
-    fontSize: '100%',
-    lineHeight: '1.15',
+    preset: 'inherit',
     margin: '0',
     overflow: 'visible',
     boxSizing: 'border-box',

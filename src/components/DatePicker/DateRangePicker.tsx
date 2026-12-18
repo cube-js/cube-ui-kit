@@ -62,6 +62,7 @@ const DateRangeRow = tasty({
 // The box grows by a row for a wrapped end date, its suffix stays on the first
 // row, and it is never narrower than its widest row.
 const WRAPPER_STYLES: Styles = {
+  // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `width` replaces this default layer's, and must not drop the floor with it
   minWidth: 'min-content',
   height: 'min $size',
   Suffix: {

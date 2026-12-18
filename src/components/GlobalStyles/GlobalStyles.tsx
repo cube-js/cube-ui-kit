@@ -27,13 +27,14 @@ interface GlobalStylesProps {
 const BODY_STYLES: Styles = {
   overscrollBehaviorY: 'none',
   fill: '#surface',
-  fontFamily: '$font-sans',
+  font: true,
   '-webkit-font-smoothing': 'antialiased',
   '-moz-osx-font-smoothing': 'grayscale',
   margin: 0,
   padding: 0,
   color: '#surface-text-soft',
   preset: 't3',
+  // oxlint-disable-next-line tasty/prefer-shorthand-property -- the page's own tracking, for text no preset styles: no preset carries it
   letterSpacing: '0.02em',
 };
 

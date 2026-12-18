@@ -42,7 +42,7 @@ const EditableSegmentElement = tasty({
     },
     radius: '.25x',
     // Fits the segment's longest value, so typing doesn't resize it.
-    minWidth: '$segment-min-width',
+    width: 'min $segment-min-width',
 
     Placeholder: {
       opacity: '$disabled-opacity',

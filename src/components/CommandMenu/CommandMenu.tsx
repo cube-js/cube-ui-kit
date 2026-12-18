@@ -674,7 +674,7 @@ function CommandMenu<T extends object>(
           mods={mods}
           styles={{
             border: 'none',
-            boxShadow: 'none',
+            shadow: 'none',
             radius: 0,
             padding: '0.5x',
           }}

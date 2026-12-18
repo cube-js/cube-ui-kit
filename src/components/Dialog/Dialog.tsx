@@ -106,9 +106,9 @@ const DialogElement = tasty({
       '': '$dialog-shadow',
       'type=popover | type=panel': '$shadow',
     },
-    top: {
+    inset: {
       '': false,
-      'type=modal': '((50vh - 50%) / -3)',
+      'type=modal': '((50vh - 50%) / -3) top',
       'type=panel': 'auto',
     },
     '$dialog-title-padding-v': {
@@ -143,8 +143,7 @@ const CloseButton = tasty(ItemButton, {
   type: 'clear',
   styles: {
     position: 'absolute',
-    top: '1x',
-    right: '1x',
+    inset: '1x top right',
   },
 });
 

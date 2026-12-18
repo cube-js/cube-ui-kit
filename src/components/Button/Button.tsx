@@ -265,6 +265,7 @@ export const DEFAULT_BUTTON_STYLES: Styles = {
     'size=xlarge': 't2m',
     'type=link': 'strong',
   },
+  // oxlint-disable-next-line tasty/prefer-shorthand-property -- every variant sets its own whole `outline` and would drop an offset folded into one here
   outlineOffset: '$outline-offset',
   padding: {
     '': 0,

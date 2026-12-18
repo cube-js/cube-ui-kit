@@ -211,12 +211,11 @@ const InlineInputRoot = tasty({
     // In `styled` mode the border colour transition is enough to indicate
     // focus (matching `TextInput`'s visual), so the outline is suppressed.
     // Outline doesn't take layout space and respects rounded corners via
-    // `outlineOffset`.
+    // its offset.
     outline: {
-      '': '$ring-width #primary.0',
-      'focused & !styled': '$ring-width #primary',
+      '': '$ring-width #primary.0 / $outline-offset',
+      'focused & !styled': '$ring-width #primary / $outline-offset',
     },
-    outlineOffset: '$outline-offset',
     radius: {
       '': 0,
       focused: true,

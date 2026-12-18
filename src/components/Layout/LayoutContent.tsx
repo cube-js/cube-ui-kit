@@ -71,8 +71,7 @@ const ContentElement = tasty({
       // It sits a device pixel in from the edge.
       '$scrollbar-inset': '1px',
       position: 'absolute',
-      right: '$scrollbar-inset',
-      top: '$scrollbar-v-top',
+      inset: '$scrollbar-inset right, $scrollbar-v-top top',
       width: '1ow',
       height: '$scrollbar-v-height',
       radius: 'round',
@@ -90,8 +89,7 @@ const ContentElement = tasty({
       // It sits a device pixel in from the edge.
       '$scrollbar-inset': '1px',
       position: 'absolute',
-      bottom: '$scrollbar-inset',
-      left: '$scrollbar-h-left',
+      inset: '$scrollbar-inset bottom, $scrollbar-h-left left',
       height: '1ow',
       width: '$scrollbar-h-width',
       radius: 'round',

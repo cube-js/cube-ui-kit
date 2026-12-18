@@ -128,10 +128,9 @@ const CheckboxElement = tasty({
     width: '(2x - 2bw)',
     height: '(2x - 2bw)',
     outline: {
-      '': '#primary-text.0',
-      focused: '$ring-width #primary-text',
+      '': '#primary-text.0 / $outline-offset',
+      focused: '$ring-width #primary-text / $outline-offset',
     },
-    outlineOffset: '$outline-offset',
     transition: 'theme',
   },
 });
