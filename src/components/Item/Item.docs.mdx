@@ -27,7 +27,7 @@ A foundational component that provides a standardized layout and styling for ite
 - **`icon`** — Icon rendered before the content. Can be: ReactNode, `"checkmark"`, `true` (empty slot), or function `({ selected, loading, ...mods }) => ReactNode | true`
 - **`rightIcon`** — Icon rendered after the content. Can be: ReactNode, `true` (empty slot), or function `({ selected, loading, ...mods }) => ReactNode | true`
 - **`prefix`** `ReactNode` — Element rendered before the content (after icon)
-- **`suffix`** `ReactNode` — Element rendered after the content (before rightIcon)
+- **`suffix`** `ReactNode` — Element rendered after the content (before rightIcon). Put a control (`ItemAction`, a button, a link) in `actions`, not in `prefix` or `suffix`: in a ListBox option or a Menu item, `actions` keep it out of the Tab order, while in `prefix` or `suffix` it stays a Tab stop inside the option
 - **`suffixPlacement`** `'end' | 'after-label'` (default: `end`) — Where the suffix sits. `end`: at the end of the row, next to the actions, and the label takes the free space. `after-label`: right after the label, and the free space goes after the suffix; when space runs short, the label still truncates first. See [Suffix Placement](#suffix-placement)
 - **`description`** `ReactNode` — Description text displayed with the item
 - **`descriptionPlacement`** `'inline' | 'block'` (default: `inline`) — How the description is positioned relative to the main content. Defaults to `'block'` for `type="card"` and `type="header"`

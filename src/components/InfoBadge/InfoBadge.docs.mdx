@@ -29,13 +29,19 @@ Every field's `labelTooltip` prop already renders an `InfoBadge` next to the lab
 - **`to`** `string | number | object` — Navigation target. Renders the badge as a link. Supports the `!` (new tab) and `@` (native navigation) prefixes.
 - **`onPress`** `(e: PressEvent) => void` — Press handler. Renders the badge as a button.
 - **`isLoading`** `boolean` — Replace the icon with a loading spinner. An interactive badge can't be pressed or followed while loading.
-- **`isDisabled`** `boolean` — Disable the badge. An interactive badge stays reachable by keyboard and shows its focus ring, so its tooltip can still be read.
+- **`isDisabled`** `boolean` — Disable the badge. It stays reachable by keyboard and shows its focus ring, so its tooltip can still be read.
 
 ### Accessibility
 
 The accessible name is the tooltip text when it's plain text. Rich tooltip content can't serve as a name, so a localized `More information` label is used instead — pass `aria-label` to override it (`label` still works but is deprecated).
 
-A non-interactive badge is exposed as `role="img"` with that name and is not a Tab stop. When `aria-label` replaces a plain-text tooltip as the name, the tooltip text becomes the badge's description, so screen reader users still get it. Its tooltip opens on mouse hover, and on a touch screen a tap opens it; a second tap, a tap on the tooltip or anywhere else, or `Escape` closes it. Rich tooltip content on a non-interactive badge is not reachable from the keyboard; make the badge interactive (`to` or `onPress`) when keyboard users need to read it.
+A non-interactive badge is exposed as `role="img"` with that name. When `aria-label` replaces a plain-text tooltip as the name, the tooltip text becomes the badge's description, so screen reader users still get it.
+
+A non-interactive badge is a Tab stop, a field's `labelTooltip` included. Keyboard focus shows its focus ring and opens the tooltip; `Escape`, any other key, or moving focus away closes it. Its tooltip also opens on mouse hover, and on a touch screen a tap opens it; a second tap, a tap on the tooltip or anywhere else, or `Escape` closes it.
+
+Inside another control, the badge takes no focus at all: a focusable element inside a control breaks it for keyboard and screen reader users. A button or a link named by its content, such as an `ItemButton` with the badge in its `suffix`, reads the badge's name as part of its own. Others don't read a badge in a slot (`suffix`, `rightIcon`, `icon`): a list option or a menu item is named by its label, a `Select` trigger by its value and label, and a `Button`'s `icon` and `rightIcon` are hidden from screen readers. There, put what a user must read in visible text or a `description`. A `<label>` doesn't count as a control, so a badge in a field's label or in a `Checkbox`, `Radio` or `Switch` label is a Tab stop. [Which Triggers Take Focus](/docs/overlays-tooltip--docs#which-triggers-take-focus) lists what does count.
+
+If you hide a badge until its row is hovered, show it on `:focus-within` too: keyboard focus can reach it while it's hidden.
 
 ### Base Properties
 

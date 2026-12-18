@@ -181,10 +181,11 @@ export const ItemBadge = forwardRef<HTMLDivElement, CubeItemBadgeProps>(
     // image; a badge with a visible label reads as that label.
     const role = rest.role ?? (ariaLabel && !children ? 'img' : undefined);
 
-    // The badge cannot take focus, so its tooltip opens on hover only. When
-    // the tooltip text is not already the name, it describes the badge instead,
-    // so keyboard and screen reader users get it without a Tab stop on every
-    // badge. Rich tooltip content has no plain text to put here.
+    // The badge takes no focus of its own, so its tooltip opens on hover (a
+    // plain `InfoBadge` adds a Tab stop). When the tooltip text is not already
+    // the name, it describes the badge instead, so screen reader users get it
+    // without a Tab stop on every badge. Rich tooltip content has no plain text
+    // to put here.
     const ariaDescription =
       rest['aria-description'] ??
       (showTooltip &&

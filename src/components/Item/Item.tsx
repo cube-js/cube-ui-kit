@@ -206,7 +206,7 @@ export interface CubeItemProps extends BaseProps, ContainerStyleProps {
   preserveActionsSpace?: boolean;
   /**
    * When true, disables focus on action buttons by setting tabIndex={-1}.
-   * @default true
+   * @default false
    */
   disableActionsFocus?: boolean;
   size?:
