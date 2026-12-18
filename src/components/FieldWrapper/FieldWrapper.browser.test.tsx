@@ -234,22 +234,25 @@ describe('FieldWrapper side and split rows', () => {
     },
   );
 
-  // A row sized to its content takes each area's minimum width, not its
-  // basis, so without a minimum that holds the basis the input would wrap.
+  // A row sized to its content takes each area's content width, not its
+  // basis: the side input's minimum raises its content width to its basis.
   it.each([
-    ['split', <TextInput key="name" name="name" label="Name" />, 'textbox'],
-    ['side', <Switch key="memory" name="memory" label="Memory" />, 'switch'],
     [
-      'side',
+      'a switch',
+      <Switch key="memory" name="memory" label="Memory" />,
+      'switch',
+    ],
+    [
+      'a narrow input',
       <TextInput key="limit" name="limit" label="Limit" controlWidth="10x" />,
       'textbox',
     ],
   ] as const)(
-    'keeps a %s control beside its label in a row sized to its content',
-    (labelPosition, control, role) => {
+    'keeps %s beside its side label in a row sized to its content',
+    (_, control, role) => {
       const { getByRole } = renderWithForm(
         <div style={{ width: 'max-content' }}>{control}</div>,
-        { formProps: { labelPosition } },
+        { formProps: { labelPosition: 'side' } },
       );
       const { label, input } = areas(getByRole(role));
 
@@ -257,6 +260,43 @@ describe('FieldWrapper side and split rows', () => {
       expect(input.left).toBeGreaterThanOrEqual(label.right);
     },
   );
+
+  it('keeps a gap between a split label and its extra', () => {
+    const { getByText } = renderWithForm(
+      <TextInput
+        name="name"
+        label="Name"
+        description="Shown in the sidebar and in every shared link."
+        extra={<span>Extra</span>}
+      />,
+      { formProps: { labelPosition: 'split', styles: { width: '720px' } } },
+    );
+    const text = getByText('Name').getBoundingClientRect();
+    const extra = getByText('Extra').getBoundingClientRect();
+
+    expect(extra.left - text.right).toBeGreaterThanOrEqual(8);
+  });
+
+  it('keeps a narrow grid of split fields within its width', () => {
+    const { container } = renderWithForm(
+      <div
+        data-qa="Grid"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(3, 1fr)',
+          width: '358px',
+        }}
+      >
+        <Switch name="live" label="Live" />
+        <Switch name="beta" label="Beta" />
+        <Switch name="logs" label="Logs" />
+      </div>,
+      { formProps: { labelPosition: 'split' } },
+    );
+    const grid = container.querySelector<HTMLElement>('[data-qa="Grid"]')!;
+
+    expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth);
+  });
 
   it('keeps side fields of a horizontal form beside their labels', () => {
     const { getByRole } = renderWithForm(

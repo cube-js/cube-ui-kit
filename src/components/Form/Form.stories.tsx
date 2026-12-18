@@ -409,7 +409,7 @@ export const NarrowRows: Story = {
     docs: {
       description: {
         story:
-          'Split (left) and side (right) labels in a phone-wide column. A control moves under its label and takes the row: beside a split label when it cannot keep its natural width, so a switch, a checkbox and segmented tabs stay at the end; beside a side label when its column would be narrower than 25x.',
+          'Split (left) and side (right) labels in a phone-wide column. A control moves under its label and takes the row: beside a split label when the row cannot hold a 20x label column and the control at its natural width, so a switch, a checkbox and segmented tabs stay at the end; beside a side label when its column would be narrower than 25x.',
       },
     },
   },

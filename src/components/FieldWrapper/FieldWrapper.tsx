@@ -84,10 +84,11 @@ const FieldElement = tasty({
     // label keeps its own width, so the empty space doesn't focus or toggle
     // the input. A side label keeps its width, up to the row's.
     //
-    // A row sizes itself to its content from each area's minimum width, not
-    // its basis: the split label's and the side input's minimum hold their
-    // basis, so a field in a row sized to its content keeps its input beside
-    // its label.
+    // A row sized to its content takes each area's content width, not its
+    // basis. The side input's minimum raises its content width to its basis,
+    // so it stays beside its label there. A split label has no such minimum:
+    // it would make a narrow grid of split fields overflow, so a split field
+    // in a row sized to its content stacks under a label shorter than 20x.
     LabelArea: {
       display: { '': 'block', 'has-split': 'flex' },
       flow: { '': false, 'has-split': 'column' },
@@ -99,7 +100,6 @@ const FieldElement = tasty({
         '': 'initial',
         'has-sider': '$label-width',
       },
-      minWidth: { '': false, 'has-split & !fill-height': '20x' },
       maxWidth: { '': false, 'has-sider': '100%' },
       margin: {
         '': '1x bottom',
@@ -260,7 +260,7 @@ export const FieldWrapper = forwardRef(function FieldWrapper(
       ref={labelRef}
       {...labelProps}
     >
-      <Flex placeContent="baseline space-between" width="100%">
+      <Flex placeContent="baseline space-between" gap="1x" width="100%">
         <Space placeItems="center" gap="0.75x">
           <div>
             {label}
