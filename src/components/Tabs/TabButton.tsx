@@ -397,8 +397,10 @@ export function TabButton({
 
     // Handle predefined actions first (only if requirements are met)
     // The rename input claims focus through its own `<FocusScope autoFocus>`,
-    // and the closing Menu no longer takes focus back to its trigger once an
-    // action has moved it (see `MenuTrigger`), so no refocus pass is needed.
+    // inside the press, as iOS needs to open the keyboard. The closing Menu
+    // no longer takes focus back to its trigger once an action has moved it
+    // (see `MenuTrigger`), and the tab list leaves focus in the input (see
+    // `Tabs`), so no refocus pass is needed.
     if (normalizedAction === 'rename' && effectiveIsEditable) {
       inlineInputRef.current?.startEditing();
     }
