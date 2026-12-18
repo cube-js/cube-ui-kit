@@ -37,7 +37,7 @@ With no `size`, all three fall back to `$icon-size` like every other icon, which
 
 ### A mark and a wordmark that move apart
 
-`CubeWordmark` keeps the height of the full logo's canvas, so a `CubeLogo` and a `CubeWordmark` of the same `size` line up the way the two halves of `CubeFullLogo` do. The gap between them is your layout's: the full logo's is `5 / 28` of the height, about `.5x` at 24px. Lay them out yourself, then animate only the wordmark. Keep the name on the mark, the half that stays, and hide the wordmark, so the logo is announced once and keeps its name when the wordmark hides:
+`CubeWordmark` keeps the height of the full logo's canvas, so a `CubeLogo` and a `CubeWordmark` of the same `size` line up the way the two halves of `CubeFullLogo` do. The gap between them is your layout's: the full logo's is `5 / 28` of the height, about `.5x` at 24px. Lay them out yourself, then animate only the wordmark. Keep the name on the mark, the half that stays, and pass `aria-hidden` to the wordmark, so the logo is announced once and keeps its name when the wordmark hides:
 
 ```jsx
 <Space gap=".5x" placeItems="center start">
