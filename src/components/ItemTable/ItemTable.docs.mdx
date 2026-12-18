@@ -902,6 +902,8 @@ Some tables move rows _into_ other rows rather than around them — a workbook i
 
 This is a **different case from reordering**, and usually the only one a given table wants: Cloud's Workbooks page drags items into folders and never reorders them. The story below is that shape.
 
+A row is offered as the drop target only when the drop would land: `isTarget` accepts it and `isAllowed` accepts the dragged rows with it. Both run on every pointer move and keyboard step of a drag, so keep them cheap and free of side effects. Only the table's own rows drop onto a row: a drag from elsewhere offers no target.
+
 They do compose if you need it — set `isReorderable` as well and a row that refuses a drop falls back to reordering — but that combination is rare. Cloud has to treat them as mutually exclusive because ag-grid cannot express both at once; that restriction does not carry over.
 
 `dropOnRow` replaces Cloud's `isDropOnRowEnabled`, `isDropTarget`, `isDropOnRowAllowed` and `onDropOnRow` with one object, and drops the two ag-grid workarounds beside them (`dropTargetRowKeyRef`, `dropTargetRefreshColumnKey`) that existed only because ag-grid cannot re-render a single cell from React state. Here the hovered row is just `ctx.isDropTarget`.
