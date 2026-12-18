@@ -1302,8 +1302,12 @@ describe('bulk checkboxes', () => {
   it('hides them at rest and shows a row’s on its hover', async () => {
     await mount(BULK);
 
-    await vi.waitFor(() => expect(opacity(box('r0'))).toBe(0));
-    expect(opacity(box())).toBe(0);
+    // Both fade out: the pointer an earlier test left can sit where the head
+    // mounts, so the header's may start shown.
+    await vi.waitFor(() => {
+      expect(opacity(box('r0'))).toBe(0);
+      expect(opacity(box())).toBe(0);
+    });
 
     await realInput.hover(bodyCell('region'));
 
@@ -1319,8 +1323,10 @@ describe('bulk checkboxes', () => {
     // Another column's header, as a row's shows from any of its cells.
     await realInput.hover(headerCell('region'));
 
-    await vi.waitFor(() => expect(opacity(box())).toBe(1));
-    expect(opacity(box('r0'))).toBe(0);
+    await vi.waitFor(() => {
+      expect(opacity(box())).toBe(1);
+      expect(opacity(box('r0'))).toBe(0);
+    });
 
     await realInput.hover(box().closest('th')!);
 
