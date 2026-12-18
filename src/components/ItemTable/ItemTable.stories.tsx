@@ -1,9 +1,13 @@
 import { IconFilter, IconStar, IconStarFilled } from '@tabler/icons-react';
+import { tasty } from '@tenphi/tasty';
+import isChromatic from 'chromatic/isChromatic';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { isTextDropItem, useDrop } from 'react-aria';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { DatabaseIcon } from '../../icons/DatabaseIcon';
 import { FolderIcon } from '../../icons/FolderIcon';
+import { FolderOpenIcon } from '../../icons/FolderOpenIcon';
 import { PlayIcon } from '../../icons/PlayIcon';
 import { PlusIcon } from '../../icons/PlusIcon';
 import { ReloadIcon } from '../../icons/ReloadIcon';
@@ -301,6 +305,26 @@ const meta = {
       control: { type: null },
       description: 'Initial sort for uncontrolled usage',
       table: { type: { summary: 'CubeTableSort | null' } },
+    },
+
+    /* Toolbar */
+    toolbarSize: {
+      control: 'radio',
+      options: ['small', 'medium'],
+      description:
+        "Size of the toolbar's own controls: the search, refresh and the bulk bar placed in the toolbar",
+      table: {
+        defaultValue: { summary: 'small' },
+        type: { summary: "'small' | 'medium'" },
+      },
+    },
+
+    /* Drag and drop */
+    getRowDragData: {
+      control: { type: null },
+      description:
+        'Drag types a dragged row carries for a drop target outside the table, beside its `text/plain`',
+      table: { type: { summary: '(row: T) => Record<string, string>' } },
     },
 
     /* Events */
@@ -631,8 +655,13 @@ export const HeaderActions: Story = {
  * `isSearchable` puts the input in the toolbar and the table filters itself.
  * The matcher tests each column's **display text**, so a formatted column
  * matches what the user sees and a dotted key like `owner.name` is searchable.
+ * `toolbarSize` sizes the search and refresh to match the filters and actions
+ * beside them.
  */
 export const Search: Story = {
+  // Medium filters and actions, so the toolbar's own search and refresh
+  // match them.
+  args: { toolbarSize: 'medium' },
   render: (args) => {
     const [regions, setRegions] = useState<Key[]>([]);
 
@@ -659,7 +688,7 @@ export const Search: Story = {
         filters={
           <FilterPicker
             aria-label="Filter by region"
-            size="small"
+            size={args.toolbarSize}
             selectionMode="multiple"
             placeholder="All regions"
             searchPlaceholder="Search regions..."
@@ -672,7 +701,7 @@ export const Search: Story = {
           </FilterPicker>
         }
         actions={
-          <Button type="primary" size="small" icon={<PlusIcon />}>
+          <Button type="primary" size={args.toolbarSize} icon={<PlusIcon />}>
             Create
           </Button>
         }
@@ -1382,13 +1411,83 @@ export const Reorderable: Story = {
   },
 };
 
+/** The drag type a dragged deployment row carries: its id. */
+const DEPLOYMENT_DRAG_TYPE = 'application/x-deployment-id';
+
+const PathFolderElement = tasty({
+  as: 'button',
+  styles: {
+    display: 'inline-flex',
+    placeItems: 'center',
+    gap: '.5x',
+    padding: '.5x 1x',
+    margin: 0,
+    preset: 't3',
+    color: '#surface-text-soft',
+    fill: { '': '#clear', 'drop-target': '#purple.10' },
+    border: 'none',
+    radius: true,
+    shadow: {
+      '': false,
+      'drop-target': 'inset 0 0 0 (2 * $ring-width) #purple',
+    },
+    outline: { '': false, ':focus-visible': '$ring-width #focus' },
+    cursor: 'pointer',
+  },
+});
+
+/**
+ * A folder in the page's header path. It takes rows dragged out of the table
+ * as a React Aria `useDrop` target, and learns which rows from the drag type
+ * `getRowDragData` adds. A button, so a keyboard drag reaches it too.
+ */
+function PathFolder({
+  name,
+  onDrop,
+}: {
+  name: string;
+  onDrop: (ids: string[]) => void;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const { dropProps, isDropTarget } = useDrop({
+    ref,
+    getDropOperation: (types) =>
+      types.has(DEPLOYMENT_DRAG_TYPE) ? 'move' : 'cancel',
+    async onDrop(event) {
+      onDrop(
+        await Promise.all(
+          event.items
+            .filter(isTextDropItem)
+            .map((item) => item.getText(DEPLOYMENT_DRAG_TYPE)),
+        ),
+      );
+    },
+  });
+
+  return (
+    <PathFolderElement
+      {...dropProps}
+      ref={ref}
+      type="button"
+      mods={{ 'drop-target': isDropTarget }}
+    >
+      {isDropTarget ? <FolderOpenIcon /> : <FolderIcon />}
+      {name}
+    </PathFolderElement>
+  );
+}
+
 /**
  * `dropOnRow` moves rows *into* a row — a deployment into a folder — which is a
  * different case from reordering, and the far more common one. Cloud's
  * Workbooks page works exactly this way: drag into folders, never reorder.
  *
  * `isTarget` decides per row which rows can receive a drop, and `isAllowed`
- * adds the pair-specific guard (here: a folder cannot go into a folder).
+ * adds the pair-specific guard (here: a folder cannot go into a folder). The
+ * folder a drag hovers reads `ctx.isDropTarget` and opens.
+ *
+ * `getRowDragData` lets a row leave the table too: the header path's Home is a
+ * React Aria `useDrop` target that reads which rows it got.
  *
  * The two features do compose — set `isReorderable` as well and rows that
  * refuse a drop fall back to reordering — but that combination is rare, so it
@@ -1413,10 +1512,30 @@ export const DropOntoRow: Story = {
       },
       ...DEPLOYMENTS.slice(2),
     ]);
-    const [log, setLog] = useState('drag a deployment onto a folder');
+    const [log, setLog] = useState(
+      'drag a deployment onto a folder, or out to Home',
+    );
 
     return (
       <Flow gap="1x">
+        <Space gap=".5x" placeItems="center">
+          <PathFolder
+            name="Home"
+            onDrop={(ids) => {
+              setRows((current) =>
+                current.filter((row) => !ids.includes(row.id)),
+              );
+              setLog(
+                `moved ${rows
+                  .filter((row) => ids.includes(row.id))
+                  .map((row) => row.name)
+                  .join(', ')} to Home`,
+              );
+            }}
+          />
+          <Text color="#surface-text-soft">/</Text>
+          <Text>Production</Text>
+        </Space>
         <ItemTable<Item>
           {...args}
           shape="card"
@@ -1428,10 +1547,17 @@ export const DropOntoRow: Story = {
               isRowHeader: true,
               flex: 2,
               // A folder reads as a folder, so it is obvious which rows accept
-              // a drop rather than something to be discovered by trying.
-              render: (value, row) => (
+              // a drop rather than something to be discovered by trying. The
+              // one a drag would drop into opens.
+              render: (value, row, _index, ctx) => (
                 <Space placeItems="center">
-                  {row.isFolder ? <FolderIcon /> : <DatabaseIcon />}
+                  {!row.isFolder ? (
+                    <DatabaseIcon />
+                  ) : ctx.isDropTarget ? (
+                    <FolderOpenIcon />
+                  ) : (
+                    <FolderIcon />
+                  )}
                   <Text>{String(value)}</Text>
                 </Space>
               ),
@@ -1464,6 +1590,9 @@ export const DropOntoRow: Story = {
             label: row.name,
             icon: row.isFolder ? <FolderIcon /> : <DatabaseIcon />,
           })}
+          // What a target outside the table learns: which rows it got, where
+          // two names could match.
+          getRowDragData={(row) => ({ [DEPLOYMENT_DRAG_TYPE]: row.id })}
           dropOnRow={{
             isTarget: (row) => row.isFolder === true,
             isAllowed: (dragged) => dragged.every((row) => !row.isFolder),
@@ -1480,6 +1609,37 @@ export const DropOntoRow: Story = {
         <Text color="#dark-03">{log}</Text>
       </Flow>
     );
+  },
+  // React Aria's keyboard drag belongs to the page, not the table, and keeps
+  // everything outside the drag inert until Escape. Leaving the story ends it,
+  // so the next story Chromatic renders in the page doesn't open inert.
+  beforeEach: () => () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  },
+  // In Chromatic only, starts a keyboard drag, so the snapshot shows what
+  // exists only mid-drag: the folder the drag would drop into, ringed and
+  // open. A person opening the story gets it at rest: the drag would take over
+  // the page, stopping the pointer and every row it can't drop on, until
+  // Escape.
+  play: async ({ canvasElement }) => {
+    if (!isChromatic()) return;
+
+    const canvas = within(canvasElement);
+    const table = await canvas.findByRole('grid');
+    const deployment = table.querySelector<HTMLTableRowElement>(
+      'tbody tr[data-element="Row"][data-row-index="2"]',
+    )!;
+
+    deployment.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      const target = table.querySelector('tbody tr[data-drop-target]');
+
+      expect(target?.getAttribute('data-key')).toMatch(/^folder-/);
+      // Focus goes with the target.
+      expect(target).toHaveFocus();
+    });
+    await waitForTransitions(table);
   },
 };
 

@@ -530,6 +530,7 @@ export const DEFAULTS: DefaultsRegistry = {
         skeletonRowCount: { kind: 'default', value: 6 },
         sortMode: { kind: 'default', value: 'client' },
         summary: { kind: 'default', value: true },
+        toolbarSize: { kind: 'default', value: 'small' },
         treeSelectionBehavior: { kind: 'default', value: 'cascade' },
         virtualizeThreshold: { kind: 'default', value: 50 },
       },

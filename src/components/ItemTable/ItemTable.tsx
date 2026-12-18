@@ -123,6 +123,7 @@ function ItemTable<T = any>(
     filters,
     actions,
     onRefresh,
+    toolbarSize = 'small',
     paginationMode = 'client',
     pageSize: pageSizeProp,
     defaultPageSize = 50,
@@ -137,6 +138,7 @@ function ItemTable<T = any>(
     onReorder,
     dropOnRow,
     getItemDragInfo,
+    getRowDragData,
     isResizable = false,
     columnWidths: columnWidthsProp,
     defaultColumnWidths,
@@ -281,7 +283,11 @@ function ItemTable<T = any>(
 
   const hasSectionProps = sections != null || getSectionKey != null;
   const canSection =
-    !treeModel && !isReorderable && !dropOnRow && paginationMode !== 'server';
+    !treeModel &&
+    !isReorderable &&
+    !dropOnRow &&
+    !getRowDragData &&
+    paginationMode !== 'server';
   // These keys and positions feed the virtualizer's retained getItemKey
   // callback. Keep that wiring stable in uncompiled consumers too.
   const sectionModel = useMemo(
@@ -574,6 +580,7 @@ function ItemTable<T = any>(
     onReorder,
     dropOnRow,
     getItemDragInfo,
+    getRowDragData,
   });
 
   /**
@@ -717,6 +724,7 @@ function ItemTable<T = any>(
       onItemDrop={drag.onItemDrop}
       shouldAcceptItemDrop={drag.shouldAcceptItemDrop}
       renderPreview={drag.renderPreview}
+      getItemData={drag.getItemData}
     >
       {(dragState, dropState, collectionProps) =>
         renderTable(dragState, dropState, collectionProps)
@@ -741,6 +749,7 @@ function ItemTable<T = any>(
         selectedCount: selection.selectedCount,
         clearSelection: selection.clearSelection,
         isNarrow,
+        toolbarSize,
       }}
     >
       {table}

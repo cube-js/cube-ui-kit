@@ -14,6 +14,9 @@ import {
   useState,
 } from 'react';
 import { useTreeItem, VisuallyHidden } from 'react-aria';
+// Whether a keyboard or screen reader drag runs. The public barrel does not
+// export it; react-aria-components reads it from this path too.
+import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 
 import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
@@ -26,6 +29,7 @@ import { SIZE_NAME_TO_KEY, SIZES } from '../../tokens/sizes';
 import { mergeProps } from '../../utils/merge-props';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { mergeStyleLayers } from '../../utils/styles';
+import { rangeWithRows } from '../../utils/virtual-width';
 import { Checkbox } from '../Checkbox/Checkbox';
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import {
@@ -108,7 +112,7 @@ import type {
   PointerEvent as ReactPointerEvent,
   RefObject,
 } from 'react';
-import type { TreeState } from 'react-stately';
+import type { DroppableCollectionState, TreeState } from 'react-stately';
 import type { NavigateArg } from '../../providers/navigation.types';
 import type { ColorThemeConfig } from '../../tokens/color-theme';
 import type { CubeMenuTriggerProps } from '../Menu/MenuTrigger';
@@ -207,6 +211,56 @@ function isGridMultiselectable(
   return rowSelectionMode === 'multiple' || cellSelectionMode === 'range'
     ? true
     : undefined;
+}
+
+/**
+ * The body row a drop would land *on* now, if any. React Aria offers that
+ * position only for a row that accepts it, and keeps the target as state in
+ * `DraggableCollection`, so the table renders again whenever it moves, for a
+ * pointer drag and a keyboard one alike.
+ */
+function dropTargetRowKey(
+  isDraggable: boolean,
+  dropState: DroppableCollectionState | undefined,
+) {
+  const target = dropState?.target;
+
+  return isDraggable && target?.type === 'item' && target.dropPosition === 'on'
+    ? target.key
+    : null;
+}
+
+/**
+ * Whether this body row is the drop target: the row's `data-drop-target`
+ * highlight and the render context's `isDropTarget` both read it. A pinned row
+ * is outside the drag collection, so never a target.
+ */
+function isRowDropTarget(
+  isDraggable: boolean,
+  dropState: DroppableCollectionState | undefined,
+  rowKey: Key,
+  pinnedEdge?: 'top' | 'bottom',
+) {
+  return (
+    pinnedEdge == null && dropTargetRowKey(isDraggable, dropState) === rowKey
+  );
+}
+
+/**
+ * The virtualizer's index of the row a drag picked up, as the list
+ * `rangeWithRows` takes. The virtual window keeps that row mounted, as React
+ * Aria's own virtualizer does: once it unmounts, its part of the drag ends,
+ * and React Aria then takes the drop for one from outside the table and
+ * refuses it.
+ */
+function draggedItemIndexes(
+  draggedKey: Key | null | undefined,
+  rowIndexForKey: (key: Key) => number,
+  recordIndices: readonly number[] | undefined,
+) {
+  const index = draggedKey == null ? -1 : rowIndexForKey(draggedKey);
+
+  return index < 0 ? [] : [recordIndices?.[index] ?? index];
 }
 
 /** The body row `key` names, while it is mounted. */
@@ -1156,6 +1210,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
     return node ? treeRowState(node, tree.state.expandedKeys) : undefined;
   };
+  const isDropTargetRow = (rowKey: Key, pinnedEdge?: 'top' | 'bottom') =>
+    isRowDropTarget(isReorderable, dropState, rowKey, pinnedEdge);
   /** 1-based `aria-rowindex` for the i-th pinned row at `edge`. */
   const pinnedRowIndex = (index: number, edge: 'top' | 'bottom') =>
     edge === 'top'
@@ -1694,6 +1750,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         rowIndex,
         !!selection?.isSelected(rowKey),
         pinnedEdge == null ? rowTreeState(rowIndex) : undefined,
+        isDropTargetRow(rowKey, pinnedEdge),
       ),
     );
     const hasPrimaryAction = primaryAction != null && primaryAction !== false;
@@ -2072,6 +2129,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       // Cell-range membership is a different question and has its own answer in
       // `data-cell-selected`.
       isSelected: selection?.isSelected(rowKey) ?? false,
+      isDropTarget: isDropTargetRow(rowKey, pinnedEdge),
       tree: pinnedEdge == null ? rowTreeState(rowIndex) : undefined,
     };
 
@@ -2364,6 +2422,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           columnIndex: column.index,
           section: 'body',
           isSelected: selection?.isSelected(rowKey) ?? false,
+          isDropTarget: isDropTargetRow(rowKey),
           tree: rowTreeState(rowIndex),
         },
       );
@@ -2425,8 +2484,20 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const rowKey = bodyRowKey(row, rowIndex);
     const isSelected = selection?.isSelected(rowKey) ?? false;
     const isDisabled = selection?.isRowDisabled(rowKey) ?? false;
+    const isDropTarget = isDropTargetRow(rowKey);
+    const isClickable =
+      !isDisabled &&
+      (onRowAction != null ||
+        (hasRowLinkColumn && rowLink?.(row, rowIndex) !== undefined));
     const extra = getRowProps?.(
-      bodyRowContext(row, rowKey, rowIndex, isSelected, rowTreeState(rowIndex)),
+      bodyRowContext(
+        row,
+        rowKey,
+        rowIndex,
+        isSelected,
+        rowTreeState(rowIndex),
+        isDropTarget,
+      ),
     );
 
     return {
@@ -2441,6 +2512,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       'data-dimmed': extra?.isDimmed ? '' : undefined,
       'data-selected': isSelected ? '' : undefined,
       'data-disabled': isDisabled ? '' : undefined,
+      'data-drop-target': isDropTarget ? '' : undefined,
       role: 'row',
       // Only the resting row takes a tab stop; the rest are reached with the
       // arrow keys, a disabled one included. Off entirely when nothing on the
@@ -2460,12 +2532,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       'aria-rowindex': bodyRowIndex(rowIndex),
       title: extra?.tooltip,
       height: extra?.height,
-      'data-clickable':
-        !isDisabled &&
-        (onRowAction != null ||
-          (hasRowLinkColumn && rowLink?.(row, rowIndex) !== undefined))
-          ? ''
-          : undefined,
+      // A click or Enter opens the row. `TableRow` reads it too: a draggable
+      // row that opens keeps Enter and its click, and drags on Alt+Enter.
+      'data-clickable': isClickable ? '' : undefined,
       onClick:
         onRowAction != null
           ? (event: ReactMouseEvent) => {
@@ -2521,7 +2590,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         index={isVirtual ? virtualIndex : undefined}
         measureRef={isVirtual ? virtualizer.measureElement : undefined}
         dragState={isReorderable ? dragState : undefined}
-        dropState={isReorderable ? dropState : undefined}
         tree={
           treeNode && treeEntry
             ? {
@@ -2566,11 +2634,20 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     );
   }
 
-  function renderSpacerRow(height: number, position: 'top' | 'bottom') {
+  function renderSpacerRow(
+    height: number,
+    position: 'top' | 'bottom' | 'gap',
+    key?: string,
+  ) {
     if (height <= 0) return null;
 
     return (
-      <tr data-element="SpacerRow" aria-hidden="true" data-spacer={position}>
+      <tr
+        key={key}
+        data-element="SpacerRow"
+        aria-hidden="true"
+        data-spacer={position}
+      >
         <td
           data-element="SpacerCell"
           colSpan={Math.max(columnCount, 1)}
@@ -2683,6 +2760,15 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         : ESTIMATED_ROW_HEIGHT[size ?? 'medium'])) + 1;
   const estimatedSectionHeight =
     (headerHeight ?? ESTIMATED_HEADER_HEIGHT[size]) + 1;
+  // The row a drag picked up, as of this render: React Aria clears the drag's
+  // keys before it puts focus back on that row, and the focus capture reads it
+  // from here.
+  const draggedKey: Key | null | undefined = dragState?.draggedKey;
+  const draggedItems = draggedItemIndexes(
+    draggedKey,
+    rowIndexForKey,
+    bodyItems?.recordIndices,
+  );
   const virtualizer = useVirtualizer({
     count: shouldVirtualize ? (bodyItems?.items.length ?? rows.length) : 0,
     getScrollElement: () => scrollerRef.current,
@@ -2697,6 +2783,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     // table row is one element, not one per column, so the extra ones are
     // cheap.
     overscan,
+    rangeExtractor: (range) => rangeWithRows(range, draggedItems),
   });
   const virtualItems = shouldVirtualize ? virtualizer.getVirtualItems() : [];
 
@@ -3019,6 +3106,36 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       scrollerRef.current?.focus({ preventScroll: true });
     }
   });
+
+  // A keyboard or screen reader drag puts focus on the row it would drop on, so
+  // the focus ring is where Enter drops. React Aria focuses a drop target only
+  // when it registers as a drop item, which these rows don't, so the table
+  // moves focus itself, the way its row keys do: a virtualized row scrolled in,
+  // `preventScroll`, then the reveal. Only a new target takes focus, and a
+  // pointer drag leaves focus alone. Escape needs nothing here: React Aria
+  // focuses the dragged row again, and the focus capture makes it the tab stop
+  // and reveals it.
+  const dropTargetKey = dropTargetRowKey(isReorderable, dropState);
+  const focusedDropTargetKey = useRef<Key | null>(null);
+  useEffect(() => {
+    if (dropTargetKey === focusedDropTargetKey.current) return;
+    focusedDropTargetKey.current = dropTargetKey;
+
+    if (dropTargetKey == null || !isVirtualDragging()) return;
+
+    if (!tree) {
+      focusFlatRow({
+        key: dropTargetKey,
+        index: rowIndexForKey(dropTargetKey),
+      });
+    } else if (cellNav.treeRows) {
+      cellNav.treeRows.focusRow(dropTargetKey);
+    } else {
+      // React Aria owns a tree's row focus; the tree reveal effect brings the
+      // row on screen.
+      tree.state.selectionManager.setFocusedKey(dropTargetKey);
+    }
+  });
   // Only used to suppress text selection during the gesture; the range itself
   // lives in a ref so growing it does not re-render on every cell crossed.
   const [isRangeDragging, setIsRangeDragging] = useState(false);
@@ -3228,7 +3345,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       section: 'body',
       isSelected: selection?.isSelected(rowKey) ?? false,
       isFocused: false,
-      isDropTarget: false,
+      isDropTarget: isDropTargetRow(rowKey),
     });
   }
 
@@ -3716,9 +3833,19 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       return (
         <>
           {renderSpacerRow(paddingTop, 'top')}
-          {virtualItems.map((v) =>
-            renderBodyItem(bodyItems?.items[v.index], v.index, true),
-          )}
+          {virtualItems.flatMap((v, i) => {
+            const item = renderBodyItem(
+              bodyItems?.items[v.index],
+              v.index,
+              true,
+            );
+            // A dragged row the window keeps stands apart from the rest.
+            const gap = i ? v.start - virtualItems[i - 1].end : 0;
+
+            return gap > 0
+              ? [renderSpacerRow(gap, 'gap', `gap:${v.key}`), item]
+              : [item];
+          })}
           {renderSpacerRow(paddingBottom, 'bottom')}
         </>
       );
@@ -3889,7 +4016,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             ownedRow.current = null;
             return;
           }
-          if (pendingRowFocus.current !== found.key)
+          // A cancelled keyboard drag puts focus back on the dragged row, and
+          // its end lets the window unmount the row before the virtualizer
+          // sees the scroll to it. Pending, the row takes focus again once it
+          // mounts, rather than focus parking on the scroller.
+          if (found.key === draggedKey) pendingRowFocus.current = found.key;
+          else if (pendingRowFocus.current !== found.key)
             pendingRowFocus.current = null;
           ownedRow.current = found.element as HTMLTableRowElement;
           setFocusedRow({ key: found.key, index: found.index });
@@ -3944,7 +4076,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         onKeyDown={(event) => {
           const found = rowFromEvent(event.target);
           const target = event.target as HTMLElement;
-          const isRowTarget = found && target === found.element;
           if (
             pendingRowFocus.current != null &&
             found &&
@@ -3977,8 +4108,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
               !selection?.isRowDisabled(found.key) &&
               !isCellControl(target, found.element)
             ) {
-              // React Aria owns Enter-to-drag on a draggable row.
-              if (isReorderable && isRowTarget) return;
+              // A draggable row's own drag keys never get here: React Aria
+              // stops them (`hasAction` leaves it Alt+Enter on a row this
+              // opens).
               const link = found.element.querySelector<HTMLElement>(
                 '[data-element="RowLink"]',
               );

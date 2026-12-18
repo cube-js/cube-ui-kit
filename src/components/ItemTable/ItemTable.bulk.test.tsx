@@ -264,6 +264,40 @@ describe('ItemTable bulk actions', () => {
       expect(bar()).not.toHaveAttribute('data-floating');
     });
 
+    it('sizes its buttons with toolbarSize in the toolbar, but not floating', async () => {
+      const sizes = () =>
+        within(bar()!)
+          .getAllByRole('button')
+          .map((button) => button.getAttribute('data-size'));
+      const { rerender } = renderWithRoot(
+        <ItemTable
+          data={ROWS}
+          columns={COLUMNS}
+          bulkActions={actions()}
+          bulkBarPlacement="toolbar"
+          toolbarSize="medium"
+        />,
+      );
+
+      await userEvent.click(rowBoxes()[0]);
+      await waitFor(() => expect(bar()).not.toBeNull());
+
+      // The action, then the clear button.
+      expect(sizes()).toEqual(['medium', 'medium']);
+
+      // Floating over the rows, the bar is no part of the toolbar.
+      rerender(
+        <ItemTable
+          data={ROWS}
+          columns={COLUMNS}
+          bulkActions={actions()}
+          toolbarSize="medium"
+        />,
+      );
+
+      expect(sizes()).toEqual(['small', 'small']);
+    });
+
     it('brings the toolbar into existence when there is none', async () => {
       renderWithRoot(
         <ItemTable

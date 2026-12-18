@@ -32,6 +32,8 @@ export interface CubeItemTableChromeState<T = any> {
    * layouts.
    */
   isNarrow: boolean;
+  /** The size of the toolbar's own controls: the table's `toolbarSize`. */
+  toolbarSize: 'small' | 'medium';
 }
 
 const ChromeContext = createContext<CubeItemTableChromeState | null>(null);
@@ -39,11 +41,17 @@ const ChromeContext = createContext<CubeItemTableChromeState | null>(null);
 export const ItemTableChromeProvider = ChromeContext.Provider;
 
 /**
- * Whether the table around this part is narrow. `false` outside an `ItemTable`,
- * so a part that needs no other table state still renders on its own.
+ * Whether the table around this part is narrow, and the size of the toolbar's
+ * controls. Defaults outside an `ItemTable`, so a part that needs no other
+ * table state still renders on its own.
  */
-function useItemTableNarrow() {
-  return useContext(ChromeContext)?.isNarrow ?? false;
+function useItemTableLayout() {
+  const context = useContext(ChromeContext);
+
+  return {
+    isNarrow: context?.isNarrow ?? false,
+    toolbarSize: context?.toolbarSize ?? 'small',
+  };
 }
 
 export function useItemTableChrome(component: string) {
@@ -117,8 +125,13 @@ export function ItemTableSearch(props: {
   styles?: Styles;
   qa?: string;
 }) {
-  const { searchValue, setSearchValue, searchPlaceholder, isNarrow } =
-    useItemTableChrome('ItemTable.Search');
+  const {
+    searchValue,
+    setSearchValue,
+    searchPlaceholder,
+    isNarrow,
+    toolbarSize,
+  } = useItemTableChrome('ItemTable.Search');
   const { t } = useI18n();
 
   return (
@@ -126,7 +139,7 @@ export function ItemTableSearch(props: {
       isBare
       qa={props.qa}
       mods={{ narrow: isNarrow }}
-      size="small"
+      size={toolbarSize}
       isClearable
       aria-label={t('itemTable.search', 'Search')}
       placeholder={
@@ -166,7 +179,7 @@ export function ItemTableToolbar({
   searchStyles,
 }: ItemTableToolbarProps) {
   const { t } = useI18n();
-  const isNarrow = useItemTableNarrow();
+  const { isNarrow, toolbarSize } = useItemTableLayout();
   const hasFilters = hasContent(filters);
 
   // An empty group would still take its share of a narrow row, so each one
@@ -189,7 +202,7 @@ export function ItemTableToolbar({
           {onRefresh ? (
             <Button
               qa="ItemTableRefreshButton"
-              size="small"
+              size={toolbarSize}
               icon={<ReloadIcon />}
               isLoading={isLoading}
               aria-label={t('itemTable.refresh', 'Refresh')}

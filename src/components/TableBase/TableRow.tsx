@@ -114,7 +114,6 @@ export interface TableRowProps<T = any> {
   rowRef?: Ref<HTMLTableRowElement>;
   index?: number;
   dragState?: DraggableCollectionState;
-  dropState?: DroppableCollectionState;
   tree?: TableRowTreeProps<T>;
   children:
     | ReactNode
@@ -145,42 +144,67 @@ function Row(
 }
 
 /**
+ * The drag state of a row with an action, in a table that may not select.
+ *
+ * React Aria finishes `hasAction` only in a collection that selects: there it
+ * names Alt+Enter in the row's description and drops `useDrag`'s `onClick`,
+ * which turns a screen reader's click, and the click the table sends a row
+ * link on Enter, into a drag. So the selection mode reads `'single'` here, as
+ * in `DataTable`'s column drag. Nothing is selected through it.
+ */
+function selectingDragState(
+  state: DraggableCollectionState,
+): DraggableCollectionState {
+  if (state.selectionManager.selectionMode !== 'none') return state;
+
+  const selectionManager = new Proxy(state.selectionManager, {
+    get: (target, prop) =>
+      prop === 'selectionMode' ? 'single' : Reflect.get(target, prop),
+  });
+
+  // A proxy, not a copy: `draggingKeys` and `draggedKey` are live getters.
+  return new Proxy(state, {
+    get: (target, prop) =>
+      prop === 'selectionManager'
+        ? selectionManager
+        : Reflect.get(target, prop),
+  });
+}
+
+/**
  * A row inside a collection that accepts drags.
  *
  * Split from the plain row so the drag hooks can be called unconditionally —
  * they are hooks, and whether a table is draggable is a prop.
  */
 function DraggableRow(props: TableRowProps) {
-  const { rowKey, dragState, dropState } = props;
+  const { rowKey, dragState } = props;
+  // `TableView` marks a row that a click or Enter opens: its link or action.
+  // It keeps both, and Alt+Enter picks it up.
+  const hasAction = props.rowProps['data-clickable'] != null;
 
-  const dragResult = useDraggableItem(
-    { key: rowKey },
-    dragState as DraggableCollectionState,
+  const { dragProps } = useDraggableItem(
+    { key: rowKey, hasAction },
+    hasAction ? selectingDragState(dragState!) : dragState!,
   );
 
-  /**
-   * Whether a drop would land *on* this row.
-   *
-   * `useDropIndicator` rather than asking `dropState.isDropTarget` directly:
-   * the state object's identity never changes as the pointer moves, so a plain
-   * read is computed once and never updates. The hook subscribes, which is what
-   * makes the highlight follow the cursor.
-   */
-  const onRef = useRef<HTMLDivElement>(null);
-  const { isDropTarget: isOnTarget } = useDropIndicator(
-    { target: { type: 'item', key: rowKey, dropPosition: 'on' } },
-    dropState as DroppableCollectionState,
-    onRef,
-  );
+  // Whether a drop lands *on* this row comes in `rowProps` as
+  // `data-drop-target`: the table works it out once, for this attribute and
+  // for the render context's `isDropTarget` alike. A keyboard drag focuses the
+  // target, where Enter drops, so it loses the description that Enter starts
+  // a drag.
+  const isDropTarget = props.rowProps['data-drop-target'] != null;
 
   return (
     <Row
       {...props}
       extra={{
-        ...mergeProps(props.rowProps, dragResult.dragProps),
+        ...mergeProps(props.rowProps, dragProps),
+        ...(isDropTarget && {
+          'aria-describedby': props.rowProps['aria-describedby'],
+        }),
         'data-draggable': '',
         'data-dragging': dragState!.isDragging(rowKey) ? '' : undefined,
-        'data-drop-target': isOnTarget ? '' : undefined,
       }}
     />
   );
@@ -227,21 +251,13 @@ function TreeRow<T>(props: TableRowProps<T>) {
       : props.children;
   const next = { ...props, rowProps, rowRef, children };
 
-  return props.dragState && props.dropState ? (
-    <DraggableRow {...next} />
-  ) : (
-    <Row {...next} />
-  );
+  return props.dragState ? <DraggableRow {...next} /> : <Row {...next} />;
 }
 
 export function TableRow<T>(props: TableRowProps<T>) {
   if (props.tree) return <TreeRow {...props} />;
 
-  return props.dragState && props.dropState ? (
-    <DraggableRow {...props} />
-  ) : (
-    <Row {...props} />
-  );
+  return props.dragState ? <DraggableRow {...props} /> : <Row {...props} />;
 }
 
 export interface TableRowDropIndicatorProps {

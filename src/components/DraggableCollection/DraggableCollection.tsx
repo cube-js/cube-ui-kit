@@ -19,6 +19,9 @@ import {
   useDraggableCollection,
   useDroppableCollection,
 } from 'react-aria';
+// Whether a keyboard or screen reader drag runs. The public barrel does not
+// export it; react-aria-components reads it from this path too.
+import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 import {
   DraggableCollectionState,
   DroppableCollectionState,
@@ -93,6 +96,13 @@ export interface DraggableCollectionProps {
    * a full-width table row is a page-wide slab.
    */
   renderPreview?: (keys: Key[]) => ReactNode;
+  /**
+   * More drag types for a dragged item, keyed by MIME type, beside its
+   * `text/plain` text (which an entry here replaces). A drop target outside
+   * the collection reads them to learn which items it got, where the text
+   * alone can repeat.
+   */
+  getItemData?: (key: Key) => Record<string, string> | undefined;
   /** Render function receiving drag/drop states and merged collection+keyboard props */
   children: (
     dragState: DraggableCollectionState,
@@ -121,6 +131,7 @@ export function DraggableCollection({
   onItemDrop,
   shouldAcceptItemDrop,
   renderPreview,
+  getItemData,
   children,
 }: DraggableCollectionProps) {
   const handleReorder = useEvent((e: DroppableCollectionReorderEvent) => {
@@ -169,10 +180,11 @@ export function DraggableCollection({
         const item = state.collection.getItem(key);
         return {
           'text/plain': item?.textValue || String(key),
+          ...getItemData?.(key),
         };
       });
     },
-    [state.collection],
+    [state.collection, getItemData],
   );
 
   // Proxy selectionManager to hide selection from react-aria's drag logic.
@@ -304,7 +316,9 @@ export function DraggableCollection({
 
   // Force-cancel drag on Escape. Native HTML5 drag cancels visually, but some
   // browsers (Safari) don't fire `dragend` synchronously, leaving react-aria's
-  // `isDragging` stale until a second keypress.
+  // `isDragging` stale until a second keypress. A keyboard drag is React Aria's
+  // to cancel: it puts focus back on the dragged item, which ending the drag
+  // here first would unmount from a virtual window.
   const isDragActive = dragState.draggingKeys.size > 0;
   const cancelNativeDrag = useEffectEvent(() => {
     dragState.endDrag({
@@ -321,7 +335,7 @@ export function DraggableCollection({
     if (!isDragActive) return;
 
     const handleEscape = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !isVirtualDragging()) {
         cancelNativeDrag();
       }
     };
