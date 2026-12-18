@@ -89,7 +89,7 @@ const ChannelValueElement = tasty({
  */
 const TRACK_STYLES: Styles = {
   height: '1x',
-  // oxlint-disable-next-line tasty/prefer-shorthand-property -- merged over the slider track's own `top`/`left` as `trackStyles`: `inset` would replace its `left` too
+  // oxlint-disable-next-line tasty/prefer-shorthand-property -- merged over the slider track's `inset` as `trackStyles`: an `inset` here would replace its `left`
   top: '.5x',
   radius: '1r',
   fill: '#clear',

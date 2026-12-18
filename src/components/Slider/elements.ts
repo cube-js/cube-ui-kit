@@ -16,9 +16,11 @@ export const SliderThumbElement = tasty({
     },
     cursor: '$pointer',
     outline: {
-      '': '$ring-width #primary-text.0 / $outline-offset',
-      focused: '$ring-width #primary-text / $outline-offset',
+      '': '$ring-width #primary-text.0',
+      focused: '$ring-width #primary-text',
     },
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- `HueSlider` passes its own whole `outline` as `thumbStyles` and would drop an offset folded into this one
+    outlineOffset: '$outline-offset',
     radius: '50%',
     transition: 'theme',
     zIndex: {

@@ -210,11 +210,17 @@ const PaneElement = tasty({
       $: '>',
       display: 'flex',
       flow: 'column',
+      padding: '($content-padding, 1x)',
       // Reserve space for handler on resize edge
-      padding: {
+      // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `padding` replaces the one above, and must not drop the handle's room with it
+      paddingRight: {
         '': '($content-padding, 1x)',
-        'edge=right': `($content-padding, 1x), calc(($content-padding, 1x) + ${HANDLER_RESERVED}px) right`,
-        'edge=bottom': `($content-padding, 1x), calc(($content-padding, 1x) + ${HANDLER_RESERVED}px) bottom`,
+        'edge=right': `calc(($content-padding, 1x) + ${HANDLER_RESERVED}px)`,
+      },
+      // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `padding` replaces the one above, and must not drop the handle's room with it
+      paddingBottom: {
+        '': '($content-padding, 1x)',
+        'edge=bottom': `calc(($content-padding, 1x) + ${HANDLER_RESERVED}px)`,
       },
       overflow: {
         '': 'auto',

@@ -525,10 +525,9 @@ export const TableElement = tasty({
     /**
      * The column resize handle, on the header cell's trailing edge.
      *
-     * Positioned with longhands rather than an `inset` shorthand: the
-     * arithmetic form compiled to garbage (`32px -24px 1px 16px`), which put
-     * the handle inside the body and collapsed its height. It sits fully inside
-     * the cell, so there is no negative offset to get wrong.
+     * Its `inset` takes plain values only: an arithmetic form once compiled to
+     * garbage (`32px -24px 1px 16px`), which put the handle inside the body and
+     * collapsed its height.
      */
     Resizer: {
       $: '> Scroller > Table > Head > HeadRow > HeaderCell >',
