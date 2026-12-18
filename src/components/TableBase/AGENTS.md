@@ -104,6 +104,7 @@ What that buys is the thing the delegate actually needs: the draggable set is on
 - `placeContent: 'end center'` centring instead of ending — it maps to `align-content justify-content`
 - header labels indented twice, to 32px, visible only by measuring the **glyph box** with a `Range`; the label _element_ was in the right place
 - a drop indicator whose selectors never matched, leaving an invisible line and a 1px row shift
+- a drop target's ring drawn as an inset shadow on the `<tr>`, under the row's opaque cells, so only a faint tint marked the target; any ring over a row goes on `RowFocusRing`
 - state maps inside a `&::after` block silently not compiling
 - the footer's top border missing in Safari on Retina screens. Safari sizes a scroller's clip to whole CSS pixels, so with `.5px` hairlines the rows spill half a pixel over whatever sits below the scroller. Chromium draws a `.5px` border 1px wide, so neither suite can show this; the scroller's `zIndex: -1` is the fix
 

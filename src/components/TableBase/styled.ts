@@ -887,10 +887,14 @@ export const TableElement = tasty({
       // survives forced colors, which drop the focus fill. A width rather
       // than a color, because forced colors paint a transparent outline, and
       // a token, because a state map inside a pseudo-element block does not
-      // compile.
+      // compile. A row a drop would land *on* draws it too, in its own color.
       '$row-ring-width': {
         '': '0px',
-        '@own(:focus-visible)': '(2 * $ring-width)',
+        '@own(:focus-visible) | @own(drop-target)': '(2 * $ring-width)',
+      },
+      '#row-ring': {
+        '': '#focus',
+        '@own(drop-target)': '#purple',
       },
       // `position: relative` (below) is also the containing block for
       // `RowLink`, which stretches over the whole row from inside the
@@ -900,16 +904,10 @@ export const TableElement = tasty({
       // Keep cell/link layers inside their row, below pinned rows and the head.
       zIndex: 0,
 
-      // The row being dragged, and a row that would receive a drop *on* it.
-      // Landing *between* rows is drawn by `DropIndicator` instead.
+      // The row being dragged. A row that would receive a drop *on* it is
+      // ringed by `RowFocusRing` and tinted below; landing *between* rows is
+      // drawn by `DropIndicator`.
       opacity: { '': 1, '@own(dragging)': 0.4 },
-      // An inset shadow rather than an outline: an outline on a `<tr>` is drawn
-      // outside the row and overlaps its neighbours, and `inside` is not a
-      // modifier `outline` accepts.
-      shadow: {
-        '': false,
-        '@own(drop-target)': 'inset 0 0 0 (2 * $ring-width) #purple',
-      },
       cursor: {
         '': 'default',
         '@own(clickable)': 'pointer',
@@ -973,12 +971,14 @@ export const TableElement = tasty({
     },
     /**
      * A focused row's ring: the active cell's outline, pulled inside the row.
+     * A drop target's ring, too.
      *
-     * A layer over the row rather than an outline on the `<tr>`, which draws
-     * outside the row, over its neighbours, and under the pinned cells. The
-     * row is its containing block, as it is for `RowLink`. An outline, not a
-     * shadow, so forced colors keep it. Its width is the row's
-     * `$row-ring-width`, 0 at rest.
+     * A layer over the row rather than an outline or inset shadow on the
+     * `<tr>`: an outline draws outside the row, over its neighbours, and an
+     * inset shadow under the row's opaque cells, and both under the pinned
+     * cells. The row is its containing block, as it is for `RowLink`. An
+     * outline, not a shadow, so forced colors keep it. Its width is the row's
+     * `$row-ring-width`, 0 at rest, and its color the row's `#row-ring`.
      */
     RowFocusRing: {
       $: '> Scroller > Table > Body > Row::after',
@@ -988,7 +988,7 @@ export const TableElement = tasty({
       // Above the pinned cells (2), so the ring crosses them.
       zIndex: 3,
       pointerEvents: 'none',
-      outline: '$row-ring-width #focus',
+      outline: '$row-ring-width #row-ring',
       outlineOffset: '(-1 * $row-ring-width)',
     },
     Cell: mergeStyles(CELL_STYLES, {

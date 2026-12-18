@@ -189,6 +189,32 @@ describe('ItemTable drop target context', () => {
     await key('{Escape}');
     await vi.waitFor(() => expect(targets()).toEqual([]));
   });
+
+  it('rings the row a drag would drop onto, over its cells', async () => {
+    renderFolders();
+
+    /** The ring layer over the row, which its opaque cells can't cover. */
+    const ring = (key: string) => getComputedStyle(row(key), '::after');
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() =>
+      expect(row('f1')).toHaveAttribute('data-drop-target'),
+    );
+
+    expect(ring('f1').outlineStyle).toBe('solid');
+    expect(parseFloat(ring('f1').outlineWidth)).toBeGreaterThan(0);
+    // Not the focus ring the dragged row keeps.
+    expect(parseFloat(ring('r0').outlineWidth)).toBeGreaterThan(0);
+    expect(ring('f1').outlineColor).not.toBe(ring('r0').outlineColor);
+    expect(parseFloat(ring('f0').outlineWidth)).toBe(0);
+
+    await key('{Escape}');
+    await vi.waitFor(() =>
+      expect(row('f1')).not.toHaveAttribute('data-drop-target'),
+    );
+    expect(parseFloat(ring('f1').outlineWidth)).toBe(0);
+  });
 });
 
 describe('ItemTable rows dragged out of the table', () => {
