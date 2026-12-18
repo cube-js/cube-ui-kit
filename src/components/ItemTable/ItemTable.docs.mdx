@@ -567,7 +567,7 @@ The footer has three named slots, and they render whether or not pagination is o
 | `skeleton` | The previous rows are discarded for placeholders. Honest that the data is gone, but it flashes on every page and a short page makes the table jump. |
 | `none` | No visuals beyond `aria-busy`. For pages that already show a top-level progress bar and do not want a second indicator. |
 
-With no rows yet, `overlay` and `skeleton` both render skeleton rows (there is nothing to keep), while `line` and `none` leave the body blank rather than flashing the `emptyLabel` before the first response arrives. The blank body keeps the empty state's height, unseen and unread, so the table neither collapses to its header nor jumps when an empty answer lands. Every value sets `aria-busy` on the grid, and a live region says "Refreshing" while `line` or `overlay` keeps rows on screen.
+With no rows yet, `overlay` and `skeleton` both render skeleton rows (there is nothing to keep), while `line` and `none` leave the body blank rather than flashing the `emptyLabel` before the first response arrives. The blank body holds the room of a one-line empty state, with nothing in it to see or read, so the table does not collapse to its header and the default `emptyLabel` lands without a jump. The label itself mounts only once the load ends with no rows. Every value sets `aria-busy` on the grid, and a live region says "Refreshing" while `line` or `overlay` keeps rows on screen.
 
 <Canvas of={ItemTableStories.LoadingBehavior} />
 
@@ -1013,7 +1013,7 @@ Reads and writes are best-effort: private mode, a disabled store, a quota error 
 - Row and column indices are **1-based and document-absolute** — header rows are counted, and the indices stay truthful when rows are virtualized or columns are pinned.
 - A column marked `isRowHeader` renders `<th scope="row">`, so a screen reader announces the row by name when moving between cells.
 - `aria-sort` is set on the sorted header only, never `"none"` on the rest.
-- `aria-busy` is set while loading. Skeleton rows keep the full cell structure, so nothing shifts when the data lands, and a blank body keeps the empty state's height with its content hidden from sight and from screen readers.
+- `aria-busy` is set while loading. Skeleton rows keep the full cell structure, so nothing shifts when the data lands, and a blank body holds a one-line empty state's height in a row hidden from screen readers.
 
 ### ARIA Properties
 

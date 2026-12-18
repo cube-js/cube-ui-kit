@@ -460,8 +460,8 @@ export interface CubeTableColumnLayout<T = any> {
  * How a load is presented.
  *
  * - `line` — keep the rows as they are while a highlight sweeps along the
- *   header's bottom edge. With no rows yet, the body stays blank at the empty
- *   state's height.
+ *   header's bottom edge. With no rows yet, the body stays blank at a
+ *   one-line empty state's height.
  * - `overlay` — keep the previous rows visible, dimmed, under a sweeping band.
  *   A server page or a re-sort never blanks the table. Skeleton rows with no
  *   rows yet.

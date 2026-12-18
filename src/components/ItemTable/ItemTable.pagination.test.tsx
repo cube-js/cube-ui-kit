@@ -187,6 +187,8 @@ describe('ItemTable pagination', () => {
 
 describe('ItemTable loading behaviour', () => {
   const rows = ROWS.slice(0, 3);
+  const blankRow = () =>
+    document.querySelector('[data-element="StateCell"]')?.closest('tr');
 
   it('keeps the previous rows as they are under a loading line by default', () => {
     renderWithRoot(
@@ -232,14 +234,11 @@ describe('ItemTable loading behaviour', () => {
     );
 
     // Neither skeleton rows nor a "No items" flash: the line says it loads.
-    // The empty state keeps its room unseen and unread, so the table does not
-    // collapse to its header; the browser suite checks the height.
+    // A blank row keeps a one-line empty state's room, unread, so the table
+    // does not collapse to its header; the browser suite checks the height.
     expect(document.querySelectorAll('tr[data-placeholder]')).toHaveLength(0);
-    expect(screen.getByText('No items').closest('tr')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
-    expect(screen.getByText('No items')).toHaveAttribute('data-blank');
+    expect(screen.queryByText('No items')).toBeNull();
+    expect(blankRow()).toHaveAttribute('aria-hidden', 'true');
     expect(
       document.querySelector('[data-element="LoadingLine"]'),
     ).toBeInTheDocument();
@@ -328,11 +327,8 @@ describe('ItemTable loading behaviour', () => {
       />,
     );
 
-    expect(screen.getByText('No items').closest('tr')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
-    expect(screen.getByText('No items')).toHaveAttribute('data-blank');
+    expect(screen.queryByText('No items')).toBeNull();
+    expect(blankRow()).toHaveAttribute('aria-hidden', 'true');
   });
 });
 

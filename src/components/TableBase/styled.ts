@@ -1196,9 +1196,6 @@ export const TableElement = tasty({
       preset: 't3',
       color: '#surface-text-soft',
       textAlign: 'center',
-      // A blank body, while a load shows no rows: the empty state keeps its
-      // room unseen, so the table neither collapses nor jumps.
-      visibility: { '': 'visible', '@own(blank)': 'hidden' },
     },
 
     /**

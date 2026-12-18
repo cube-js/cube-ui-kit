@@ -1247,7 +1247,6 @@ describe('loading line', () => {
       <ItemTable qa="Blank" isLoading data={[]} columns={COLUMNS} />,
     );
     const frame = () => screen.getByTestId('Blank');
-    const label = () => screen.getByText('No items');
 
     await vi.waitFor(() => expect(line()).not.toBeNull());
     await nextFrame();
@@ -1255,7 +1254,8 @@ describe('loading line', () => {
     // A blank body that collapsed to the header jumped when the answer came.
     const loading = frame().getBoundingClientRect().height;
 
-    expect(getComputedStyle(label()).visibility).toBe('hidden');
+    // The label mounts only once it applies, not hidden through the load.
+    expect(screen.queryByText('No items')).toBeNull();
     expect(loading).toBeGreaterThan(
       grid().querySelector('thead')!.getBoundingClientRect().height * 2,
     );
@@ -1265,7 +1265,7 @@ describe('loading line', () => {
     await vi.waitFor(() => expect(line()).toBeNull());
     await nextFrame();
 
-    expect(getComputedStyle(label()).visibility).toBe('visible');
+    expect(screen.getByText('No items')).toBeVisible();
     expect(frame().getBoundingClientRect().height).toBe(loading);
   });
 });
