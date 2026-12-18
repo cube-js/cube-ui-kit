@@ -89,6 +89,9 @@ export function useIsInTapTooltipOwner() {
  * ancestor, such as a data grid's row click, still sees them, so that row needs
  * its own way to skip the trigger. A mouse press passes, as before: hover opens
  * the tooltip there.
+ *
+ * `triggerProps` instead go on the trigger itself and let the tap through; the
+ * guard then goes around the tooltip only (`renderTooltip`'s `guardProps`).
  */
 export function useTapTooltip({
   isOpen: isOpenProp,
@@ -136,16 +139,28 @@ export function useTapTooltip({
     guardRef,
   );
 
+  // `null` for a press the tooltip leaves alone. `closest` rather than an
+  // `instanceof Element` check, which fails for a node from an `<iframe>`.
+  const decideTap = (event: PointerEvent) =>
+    event.pointerType === 'mouse' ||
+    isDisabled ||
+    (yieldToControls &&
+      (event.target as Partial<Element> | null)?.closest?.(CONTROL_SELECTOR))
+      ? null
+      : !isOpen;
+
+  const applyTap = () => {
+    if (tapRef.current !== null) {
+      setOpen(tapRef.current);
+      setTapped(tapRef.current);
+    }
+
+    tapRef.current = null;
+  };
+
   const guardProps = {
     onPointerDown: (event: PointerEvent) => {
-      tapRef.current =
-        event.pointerType === 'mouse' ||
-        isDisabled ||
-        (yieldToControls &&
-          event.target instanceof Element &&
-          event.target.closest(CONTROL_SELECTOR))
-          ? null
-          : !isOpen;
+      tapRef.current = decideTap(event);
 
       if (tapRef.current !== null) event.stopPropagation();
     },
@@ -159,17 +174,27 @@ export function useTapTooltip({
         // on to its control: `stopPropagation` alone can't.
         event.preventDefault();
         event.stopPropagation();
-        setOpen(tapRef.current);
-        setTapped(tapRef.current);
       }
 
-      tapRef.current = null;
+      applyTap();
     },
+  };
+
+  // For handlers on a trigger that may carry an action of its own, or sit in
+  // a row or header that does. They toggle the tooltip and stop nothing, so
+  // the tap still runs those actions. Capture-phase names, so a consumer's own
+  // `onClick` and the trigger's are never spread over each other.
+  const triggerProps = {
+    onPointerDownCapture: (event: PointerEvent) => {
+      tapRef.current = decideTap(event);
+    },
+    onClickCapture: applyTap,
   };
 
   return {
     guardRef: ownGuardRef,
     guardProps,
+    triggerProps,
     tooltipProps: {
       isOpen,
       onOpenChange: setOpen,

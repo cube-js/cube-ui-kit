@@ -209,7 +209,9 @@ describe('<TooltipProvider />', () => {
       expect(onOpenChange).toHaveBeenLastCalledWith(true);
     });
 
-    it('keeps the tap from a press handler around it', async () => {
+    // A row or a column header that opens, sorts or selects on a click keeps
+    // doing so when the tap lands on a tooltip trigger in it.
+    it('lets the tap reach a click handler around it', async () => {
       const onRowClick = vi.fn();
 
       renderWithRoot(
@@ -219,10 +221,53 @@ describe('<TooltipProvider />', () => {
       );
 
       await tap(screen.getByText('3 leads'));
-      await screen.findByRole('tooltip');
 
-      expect(onRowClick).not.toHaveBeenCalled();
+      expect(await screen.findByRole('tooltip')).toBeInTheDocument();
+      expect(onRowClick).toHaveBeenCalledTimes(1);
     });
+
+    it.each([
+      ['before', true],
+      ['after', false],
+    ])(
+      'keeps a trigger’s own onClick spread %s the trigger props',
+      async (_, isBefore) => {
+        const onClick = vi.fn();
+
+        renderWithRoot(
+          <TooltipProvider title="Tip">
+            {(triggerProps, ref) =>
+              isBefore ? (
+                <span
+                  onClick={onClick}
+                  {...triggerProps}
+                  ref={ref as RefObject<HTMLSpanElement>}
+                >
+                  Row
+                </span>
+              ) : (
+                <span
+                  {...triggerProps}
+                  ref={ref as RefObject<HTMLSpanElement>}
+                  onClick={onClick}
+                >
+                  Row
+                </span>
+              )
+            }
+          </TooltipProvider>,
+        );
+
+        await userEvent.click(screen.getByText('Row'));
+
+        expect(onClick).toHaveBeenCalledTimes(1);
+
+        await tap(screen.getByText('Row'));
+
+        expect(onClick).toHaveBeenCalledTimes(2);
+        expect(await screen.findByRole('tooltip')).toHaveTextContent('Tip');
+      },
+    );
 
     it('closes on a tap on the tooltip, which the row around never gets', async () => {
       const onRowClick = vi.fn();
@@ -234,7 +279,12 @@ describe('<TooltipProvider />', () => {
       );
 
       await tap(screen.getByText('3 leads'));
-      await tap(await screen.findByRole('tooltip'));
+
+      const tooltip = await screen.findByRole('tooltip');
+
+      // The tap on the trigger reaches the row; the one on the tooltip doesn't.
+      onRowClick.mockClear();
+      await tap(tooltip);
 
       await waitFor(() => {
         expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
