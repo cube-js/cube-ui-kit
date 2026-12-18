@@ -3,7 +3,7 @@ import { isTextDropItem, useDrop } from 'react-aria';
 import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 import { userEvent as realInput } from 'vitest/browser';
 
-import { act, render, renderWithRoot, screen } from '../../test';
+import { act, render, renderWithRoot, screen, wait } from '../../test';
 import { dragDataTransfer, fireDragEvent } from '../../test/drag';
 import { Menu } from '../Menu/Menu';
 import { Root } from '../Root/Root';
@@ -274,8 +274,7 @@ describe('ItemTable focus in a keyboard drag', () => {
     body().querySelector<HTMLTableRowElement>('tr[data-drop-target]');
 
   /** Past the focus move React Aria makes 50 ms after a drop. */
-  const afterDropFocus = () =>
-    act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  const afterDropFocus = () => act(() => wait(100));
 
   /** `row` is inside the scroller, and clear of its sticky header. */
   function expectInView(row: HTMLElement) {

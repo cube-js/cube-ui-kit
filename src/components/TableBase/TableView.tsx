@@ -112,11 +112,7 @@ import type {
   PointerEvent as ReactPointerEvent,
   RefObject,
 } from 'react';
-import type {
-  DraggableCollectionState,
-  DroppableCollectionState,
-  TreeState,
-} from 'react-stately';
+import type { DroppableCollectionState, TreeState } from 'react-stately';
 import type { NavigateArg } from '../../providers/navigation.types';
 import type { ColorThemeConfig } from '../../tokens/color-theme';
 import type { CubeMenuTriggerProps } from '../Menu/MenuTrigger';
@@ -251,21 +247,20 @@ function isRowDropTarget(
 }
 
 /**
- * The virtualizer's indexes of the rows a drag holds. The virtual window keeps
- * them mounted, as React Aria's own virtualizer does: a dragged row that
- * unmounts ends its part of the drag, and React Aria then takes the drop for
- * one from outside the table and refuses it.
+ * The virtualizer's index of the row a drag picked up, as the list
+ * `rangeWithRows` takes. The virtual window keeps that row mounted, as React
+ * Aria's own virtualizer does: once it unmounts, its part of the drag ends,
+ * and React Aria then takes the drop for one from outside the table and
+ * refuses it.
  */
 function draggedItemIndexes(
-  draggedKeys: ReadonlySet<Key>,
+  draggedKey: Key | null | undefined,
   rowIndexForKey: (key: Key) => number,
   recordIndices: readonly number[] | undefined,
 ) {
-  return [...draggedKeys].flatMap((key) => {
-    const index = rowIndexForKey(key);
+  const index = draggedKey == null ? -1 : rowIndexForKey(draggedKey);
 
-    return index < 0 ? [] : [recordIndices?.[index] ?? index];
-  });
+  return index < 0 ? [] : [recordIndices?.[index] ?? index];
 }
 
 /** The body row `key` names, while it is mounted. */
@@ -2765,12 +2760,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         : ESTIMATED_ROW_HEIGHT[size ?? 'medium'])) + 1;
   const estimatedSectionHeight =
     (headerHeight ?? ESTIMATED_HEADER_HEIGHT[size]) + 1;
-  // The rows a drag holds, as of this render: React Aria clears the drag's keys
-  // before it puts focus back on the dragged row, and the focus capture reads
-  // them from here.
-  const draggedKeys = new Set<Key>(dragState?.draggingKeys);
+  // The row a drag picked up, as of this render: React Aria clears the drag's
+  // keys before it puts focus back on that row, and the focus capture reads it
+  // from here.
+  const draggedKey: Key | null | undefined = dragState?.draggedKey;
   const draggedItems = draggedItemIndexes(
-    draggedKeys,
+    draggedKey,
     rowIndexForKey,
     bodyItems?.recordIndices,
   );
@@ -4025,7 +4020,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           // its end lets the window unmount the row before the virtualizer
           // sees the scroll to it. Pending, the row takes focus again once it
           // mounts, rather than focus parking on the scroller.
-          if (draggedKeys.has(found.key)) pendingRowFocus.current = found.key;
+          if (found.key === draggedKey) pendingRowFocus.current = found.key;
           else if (pendingRowFocus.current !== found.key)
             pendingRowFocus.current = null;
           ownedRow.current = found.element as HTMLTableRowElement;
