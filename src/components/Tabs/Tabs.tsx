@@ -488,13 +488,16 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
   // title's input while the list counts itself unfocused (the menu held
   // focus), so the list read that as focus entering it and moved it on to the
   // tab button in the same tap. iOS then closed the keyboard, and the input's
-  // re-focus a frame later, outside the tap, could not open it again. So the
-  // list passes over focus in a field inside a tab (the rename input is the
-  // only one); the tab takes focus back when editing ends, and the list counts
-  // that one.
+  // re-focus a frame later, outside the tap, could not open it again. So while
+  // a tab is renamed, the list passes over focus in its input; the tab takes
+  // focus back when editing ends, and the list counts that one. A field a
+  // consumer puts in a tab's actions still counts as focus entering the list.
   const { onFocus: onTabListFocus, ...tabListDomProps } = tabListProps;
   const handleTabListFocus = (e: FocusEvent<FocusableElement>) => {
-    if ((e.target as Element).tagName === 'INPUT') return;
+    if (editingKey != null && (e.target as Element).tagName === 'INPUT') {
+      return;
+    }
+
     onTabListFocus?.(e);
   };
 
