@@ -94,7 +94,8 @@ export default {
     },
     emptyLabel: {
       control: 'text',
-      description: 'Label to show when no results are found',
+      description:
+        'Label shown when there is no item to list, whether nothing is typed yet or the search matches nothing',
       table: {
         defaultValue: { summary: 'No commands found' },
       },
@@ -778,16 +779,16 @@ ForceMountItems.args = {
   width: '20x 50x',
 };
 
+// A menu with no item to list shows `emptyLabel` before anything is typed, as
+// a search that matches nothing does.
 export const EmptyState: StoryFn<CubeCommandMenuProps<any>> = (args) => (
-  <CommandMenu {...args}>
-    <CommandMenu.Item key="copy">Copy</CommandMenu.Item>
-    <CommandMenu.Item key="paste">Paste</CommandMenu.Item>
-  </CommandMenu>
+  <CommandMenu {...args}>{[]}</CommandMenu>
 );
 
 EmptyState.args = {
-  searchPlaceholder: 'Try searching for "xyz" to see empty state...',
-  emptyLabel: 'No matching commands found. Try a different search term.',
+  'aria-label': 'Labels',
+  searchPlaceholder: 'Search labels...',
+  emptyLabel: 'No labels yet',
   autoFocus: true,
   width: '20x 50x',
 };

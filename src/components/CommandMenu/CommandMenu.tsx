@@ -108,6 +108,11 @@ export interface CubeCommandMenuProps<T>
   searchValue?: string;
   onSearchChange?: (value: string) => void;
   filter?: (textValue: string, inputValue: string) => boolean;
+  /**
+   * Shown when there is no item to list, whether nothing is typed yet or the
+   * search matches nothing; sections with no items count as none. Not while
+   * `isLoading`.
+   */
   emptyLabel?: ReactNode;
   searchInputStyles?: Styles;
   /**
@@ -351,7 +356,11 @@ function CommandMenu<T extends object>(
   // Apply filtering to collection items for rendering and empty state checks
   const filteredCollectionItems = [...collectionFilter(collectionItems)];
 
-  const hasFilteredItems = filteredCollectionItems.length > 0;
+  // The listed items in order, sections flattened.
+  const filteredItemKeys = collectItemKeys(filteredCollectionItems);
+  // Items, not sections: with no search, a section with no items stays in the
+  // collection, and a menu of such sections has nothing to list either.
+  const hasFilteredItems = filteredItemKeys.length > 0;
   const viewHasSections = filteredCollectionItems.some(
     (item) => item.type === 'section',
   );
@@ -359,9 +368,7 @@ function CommandMenu<T extends object>(
   // The first match that can run, highlighted as the search changes so that
   // Enter runs it. The arrow keys still reach a disabled match.
   const findFirstSelectableItem = () =>
-    collectItemKeys(filteredCollectionItems).find(
-      (key) => !isItemDisabled(treeState, key),
-    ) ?? null;
+    filteredItemKeys.find((key) => !isItemDisabled(treeState, key)) ?? null;
 
   // Create a ref for the menu container
   const menuRef = useRef<HTMLUListElement>(null);
@@ -493,7 +500,7 @@ function CommandMenu<T extends object>(
     const { selectionManager } = treeState;
     const currentKey = selectionManager.focusedKey;
     const nextKey = getNextKey(
-      collectItemKeys(filteredCollectionItems),
+      filteredItemKeys,
       currentKey,
       e.key === 'ArrowDown' ? 1 : -1,
     );
@@ -569,14 +576,14 @@ function CommandMenu<T extends object>(
   // Extract styles
   const extractedStyles = extractStyles(props, CONTAINER_STYLES);
 
-  // Determine if we should show empty state based on actual filtered collection
-  const hasSearchTerm = searchValue.trim().length > 0;
-  const showEmptyState = hasSearchTerm && !hasFilteredItems && !isLoading;
+  // The empty label shows whenever there is no item to list: a search that
+  // matches none, or a menu that has none to begin with.
+  const showEmptyState = !hasFilteredItems && !isLoading;
   const activeDescendant =
     !isLoading &&
     !showEmptyState &&
     focusedKey != null &&
-    collectItemKeys(filteredCollectionItems).includes(focusedKey)
+    filteredItemKeys.includes(focusedKey)
       ? itemId(focusedKey)
       : undefined;
 
@@ -676,7 +683,7 @@ function CommandMenu<T extends object>(
         </StyledMenu>
       )}
 
-      {/* Empty State - show when search term exists but no results */}
+      {/* Empty State - show when there is no item to list */}
       {!isLoading && showEmptyState && (
         <StyledEmptyState>{emptyLabel}</StyledEmptyState>
       )}

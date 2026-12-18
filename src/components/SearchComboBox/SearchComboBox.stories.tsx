@@ -409,13 +409,7 @@ export const ServerSideFiltering = () => {
         inputValue={value}
         isLoading={isLoading}
         items={results.map((name) => ({ key: name, name }))}
-        emptyLabel={
-          !value.trim()
-            ? 'Type to search'
-            : isLoading
-              ? 'Searching…'
-              : 'No countries found'
-        }
+        emptyLabel={isLoading ? 'Searching…' : 'No countries found'}
         onInputChange={setValue}
         onSelect={(key) => console.log('selected', key)}
       >
