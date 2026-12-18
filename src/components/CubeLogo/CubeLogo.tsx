@@ -189,12 +189,7 @@ export const CubeFullLogo = forwardRef(function CubeFullLogo(
   );
 });
 
-/**
- * Cube wordmark alone, for a layout that moves the mark and the wordmark apart,
- * such as a sidebar that keeps the mark and hides the wordmark when it
- * collapses. Sized like `CubeFullLogo`: `size` sets the height and the width
- * follows the artwork's ratio. No `scheme`: the wordmark is one drawing.
- */
+/** Sized like `CubeFullLogoElement`, on the wordmark's own ratio. */
 const CubeWordmarkElement = tasty(Icon, {
   qa: 'CubeWordmark',
   styles: {
@@ -210,6 +205,12 @@ const CubeWordmarkElement = tasty(Icon, {
   },
 });
 
+/**
+ * Cube wordmark alone, for a layout that moves the mark and the wordmark apart,
+ * such as a sidebar that keeps the mark and hides the wordmark when it
+ * collapses. Sized like `CubeFullLogo`: `size` sets the height and the width
+ * follows the artwork's ratio. No `scheme`: the wordmark is one drawing.
+ */
 export function CubeWordmark(
   props: CubeIconProps & { ref?: Ref<HTMLSpanElement> },
 ) {

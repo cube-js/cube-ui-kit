@@ -37,11 +37,11 @@ With no `size`, all three fall back to `$icon-size` like every other icon, which
 
 ### A mark and a wordmark that move apart
 
-`CubeWordmark` keeps the height of the full logo's canvas, so a `CubeLogo` and a `CubeWordmark` of the same `size` line up the way the two halves of `CubeFullLogo` do. The gap between them is your layout's: the full logo's is `5 / 28` of the height, about `.5x` at 24px. Animate the wordmark alone:
+`CubeWordmark` keeps the height of the full logo's canvas, so a `CubeLogo` and a `CubeWordmark` of the same `size` line up the way the two halves of `CubeFullLogo` do. The gap between them is your layout's: the full logo's is `5 / 28` of the height, about `.5x` at 24px. Lay them out yourself, then animate only the wordmark. Keep the name on the mark, the half that stays, and hide the wordmark, so the logo is announced once and keeps its name when the wordmark hides:
 
 ```jsx
 <Space gap=".5x" placeItems="center start">
-  <CubeLogo aria-hidden size="24px" />
+  <CubeLogo size="24px" />
   <CubeWordmark aria-hidden size="24px" />
 </Space>
 ```
@@ -105,4 +105,4 @@ When the logo is itself the link home, put the name on the interactive element a
 </Button>
 ```
 
-The same holds for a mark and a wordmark set side by side: name the control around them once and pass `aria-hidden` to both, or the logo is announced twice.
+A mark and a wordmark set side by side are one logo, so name it once: pass `aria-hidden` to the wordmark and let the mark carry the name, or, inside a named control, pass it to both. Otherwise the logo is announced twice.
