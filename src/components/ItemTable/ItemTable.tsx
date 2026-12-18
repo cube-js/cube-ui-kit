@@ -85,7 +85,7 @@ function ItemTable<T = any>(
     defaultExpandedKeys,
     onExpand,
     isLoading = false,
-    loadingIndicator = 'overlay',
+    loadingIndicator = 'line',
     selectionMode,
     bulkActions,
     rowLink,

@@ -457,14 +457,18 @@ export interface CubeTableColumnLayout<T = any> {
 }
 
 /**
- * How a refresh over an existing result is presented.
+ * How a load is presented.
  *
- * - `overlay` — keep the previous rows visible, dimmed, behind a spinner. A
- *   server page or a re-sort never blanks the table.
+ * - `line` — keep the rows as they are while a highlight sweeps along the
+ *   header's bottom edge. With no rows yet, the body stays blank.
+ * - `overlay` — keep the previous rows visible, dimmed, under a sweeping band.
+ *   A server page or a re-sort never blanks the table. Skeleton rows with no
+ *   rows yet.
  * - `skeleton` — discard the previous rows and show placeholders.
  * - `none` — no visuals beyond `aria-busy`; the page owns the indicator.
  */
-export type CubeTableLoadingIndicator = 'overlay' | 'skeleton' | 'none';
+export type CubeTableLoadingIndicator =
+  'line' | 'overlay' | 'skeleton' | 'none';
 
 export type CubeTableSelectionMode = 'none' | 'single' | 'multiple';
 

@@ -57,7 +57,7 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 #### Status
 
 - **`isLoading`** `boolean`
-- **`loadingIndicator`** `'overlay' | 'skeleton' | 'none'` (default: `'overlay'`) — A translucent overlay keeps the previous result readable while the next one loads.
+- **`loadingIndicator`** `'line' | 'overlay' | 'skeleton' | 'none'` (default: `'overlay'`) — A translucent overlay keeps the previous result readable while the next one loads. `line` keeps it as it is under a highlight sweeping along the header's bottom border, as `ItemTable` does by default; `skeleton` replaces it with placeholders; `none` paints nothing beyond `aria-busy`.
 - **`skeletonRowCount`** `number` (default: `6`)
 - **`error`** `ReactNode` — Takes precedence over both empty labels.
 - **`emptyLabel`** `ReactNode` — Nothing to show at all.

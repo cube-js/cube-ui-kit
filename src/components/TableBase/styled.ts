@@ -24,6 +24,24 @@ const refreshSweep = keyframes({
 });
 
 /**
+ * The loading line's highlight, crossing the line from -14% to 114% of its
+ * width, as Cloud's tables sweep their header border. The image is three
+ * lines wide with the highlight in its middle, so a position of
+ * `(1.5 - highlight) / 2` puts it there: 82% to 18%. At 82% it sits wholly
+ * before the line, so the animation's delay shows nothing.
+ */
+const loadingLineSweep = keyframes({
+  '0%': { 'background-position': '82% 0' },
+  '100%': { 'background-position': '18% 0' },
+});
+
+/** Under reduced motion the line only appears, after the same delay. */
+const loadingLineAppear = keyframes({
+  '0%': { opacity: 0 },
+  '100%': { opacity: 1 },
+});
+
+/**
  * Geometry shared by the cells of every row group. They cannot share a
  * sub-element key, so they share a const — the same technique `Item.tsx` uses
  * for `DEFAULT_ICON_STYLES`.
@@ -203,6 +221,9 @@ export const TableElement = tasty({
     // wrapped headers are taller than one row, and 0 when the header is
     // hidden; this is one row and its border.
     '$head-height': '($header-height + 1bw)',
+    // The loading line's width, which `TableView` sets to the header's
+    // visible width while the line shows.
+    '$loading-line-width': '100%',
     // 16px. Matches the `cellHorizontalPadding` the Cloud tables ship (ag-grid's
     // own default is 15px, which is off the 8px grid).
     '$cell-padding-x': '2x',
@@ -1190,6 +1211,45 @@ export const TableElement = tasty({
         ':has(> :is(Scroller:focus-visible))': '(2 * $ring-width) #focus',
       },
       outlineOffset: '(-2 * $ring-width)',
+    },
+
+    /**
+     * `loadingIndicator="line"`: a highlight that sweeps along the header's
+     * bottom border while the rows stay as they are, as Cloud's tables load.
+     *
+     * Over the scroller, like `FocusRing`, rather than in it: the sticky header
+     * stays at the scroller's top, so the line does too, and it spans what is
+     * on screen (`$loading-line-width`, from `TableView`) rather than the whole
+     * scroll width. A full-width sticky child of the scroller could not follow
+     * a sideways scroll. With the header hidden it runs along the top edge.
+     *
+     * Its base is clear, so the header's own border shows through. It appears
+     * after .2s, so a fast load shows nothing.
+     */
+    LoadingLine: {
+      $: '>',
+      gridRow: '2 / 3',
+      position: 'absolute',
+      top: 'max(0px, $head-height - 1bw)',
+      insetInlineStart: 0,
+      width: '$loading-line-width',
+      height: '1bw',
+      // Above the sticky header, which stacks inside the scroller.
+      zIndex: 3,
+      pointerEvents: 'none',
+      fill: { '': '#clear', '@reduced-motion': '#surface-2-text-soft' },
+      // The highlight is a ninth of the image, a third of the line: a 2.67%
+      // plateau in the middle, feathered to clear 4.67% on each side.
+      image: {
+        '': 'linear-gradient(90deg, #surface-2-text-soft.0 45.33%, #surface-2-text-soft 48.67%, #surface-2-text-soft 51.33%, #surface-2-text-soft.0 54.67%)',
+        '@reduced-motion': 'none',
+      },
+      backgroundSize: '300% 100%',
+      backgroundRepeat: 'no-repeat',
+      animation: {
+        '': `${loadingLineSweep} 1.4s linear .2s infinite both`,
+        '@reduced-motion': `${loadingLineAppear} 0s .2s both`,
+      },
     },
   },
 });

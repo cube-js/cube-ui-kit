@@ -316,7 +316,14 @@ describe('ItemTable body column window', () => {
     expect(bodyRow().getBoundingClientRect().height).toBe(height);
     await scrollTo(6000);
     expect(bodyRow().getBoundingClientRect().height).toBe(height);
-    rerender(<Table data={[]} isLoading skeletonRowCount={2} />);
+    rerender(
+      <Table
+        data={[]}
+        isLoading
+        loadingIndicator="skeleton"
+        skeletonRowCount={2}
+      />,
+    );
     await vi.waitFor(() =>
       expect(grid().querySelectorAll('tr[data-placeholder]')).toHaveLength(2),
     );
