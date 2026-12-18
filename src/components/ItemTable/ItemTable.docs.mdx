@@ -90,7 +90,7 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`rowMenuTriggerProps`** `Partial<CubeItemActionProps>` — Forwarded to every `⋮` trigger.
 - **`primaryRowAction`** `(row, ctx) => ReactNode | null` — The row's main action, as an `ItemTable.RowAction`, just before its `⋮` in the actions column, which grows by one action for it. Return `null` to give a row none.
 - **`autoHideRowActions`** `boolean` (default: `false`) — Hides each row's actions, its `⋮` and every `ItemTable.RowAction` in it, until the row is hovered or holds focus. An action stays while pressed, the `⋮` and the primary action while the `⋮`'s menu is open, and one with `autoHide={false}` always. A device without hover always shows them.
-- **`bulkActions`** `CubeTableBulkAction<T>[]` — Actions offered while rows are selected. Supplying any implies `selectionMode="multiple"`.
+- **`bulkActions`** `CubeTableBulkAction<T>[]` — Actions offered while rows are selected. Supplying any implies `selectionMode="multiple"`, and hides the checkboxes until a row is hovered or holds focus; once a row is selected, all of them show.
 - **`bulkBarPlacement`** `'floating' | 'toolbar'` (default: `'floating'`) — `floating` centres the bar over the body without changing the table's height; `toolbar` replaces the `actions` group while a selection exists.
 - **`bulkBarStyles`** `Styles` — Styles for the bar.
 - **`paginationMode`** `'client' | 'server' | 'off'` (default: `'client'`) — `client` slices the searched and sorted rows; `server` never slices and only reflects `page` / `total`; `off` removes the control.
@@ -282,6 +282,7 @@ These properties allow direct style application without using the `styles` prop:
 | `shape` | `'plain' \| 'card'` | Frame treatment |
 | `sticky-header` | `boolean` | Header is pinned |
 | `auto-hide-row-actions` | `boolean` | Each row's actions, its `⋮` and every `ItemTable.RowAction`, hide until hover or focus |
+| `auto-hide-selection` | `boolean` | The checkboxes hide until hover or focus: `bulkActions` are set and no row is selected |
 | `primary-row-action` | `boolean` | The actions column holds a `primaryRowAction` slot before the `⋮` |
 
 Row-level modifiers, set on each `<tr>`: `odd`, `selected`, `focused`, `dimmed`, `disabled`, `drop-target`, `placeholder`. Cell-level: `pin`, `pin-edge`, `align`, `wrap`, `state`. `ItemTable.RowAction`: `auto-hide`, its `autoHide` prop.
@@ -822,6 +823,8 @@ A row's most used action can sit in plain sight as an icon button, with the rest
 ### Bulk Actions
 
 `bulkActions` implies `selectionMode="multiple"` — a bulk action with no way to select rows is a contradiction, not a configuration.
+
+The checkboxes stay out of sight until they are needed: a row's shows while the row is hovered or holds focus, and the header's while its own cell is hovered or holds focus. Once a row is selected, every checkbox shows, so adding the next row takes one click. A device without hover, such as a touch screen, always shows them, and so does a table with `selectionMode="multiple"` and no `bulkActions`, where the checkbox is the only sign that rows select. A hidden checkbox keeps its place, its tab stop and its accessible name.
 
 ```jsx
 <ItemTable

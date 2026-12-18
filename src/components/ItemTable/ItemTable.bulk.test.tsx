@@ -220,6 +220,37 @@ describe('ItemTable bulk actions', () => {
     await waitFor(() => expect(bar()).toBeNull());
   });
 
+  describe('checkbox visibility', () => {
+    const root = () =>
+      screen.getByRole('grid').closest('[data-qa="ItemTable"]')!;
+
+    it('hides the checkboxes at rest until a row is selected', async () => {
+      renderWithRoot(
+        <ItemTable data={ROWS} columns={COLUMNS} bulkActions={actions()} />,
+      );
+
+      // The styles show them on row hover or focus; the browser suite checks
+      // the paint.
+      expect(root()).toHaveAttribute('data-auto-hide-selection');
+
+      await userEvent.click(rowBoxes()[0]);
+
+      // With a selection, every checkbox shows, so the rest are one click away.
+      await waitFor(() =>
+        expect(root()).not.toHaveAttribute('data-auto-hide-selection'),
+      );
+    });
+
+    it('keeps them in view in a table that only selects', () => {
+      renderWithRoot(
+        <ItemTable data={ROWS} columns={COLUMNS} selectionMode="multiple" />,
+      );
+
+      // With no bulk action, the checkbox is the only sign rows select.
+      expect(root()).not.toHaveAttribute('data-auto-hide-selection');
+    });
+  });
+
   describe('placement', () => {
     it('floats outside the toolbar by default', async () => {
       renderWithRoot(

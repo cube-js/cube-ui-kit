@@ -510,6 +510,13 @@ export const TableElement = tasty({
       // half its width past the table and the scroller gains a few pixels of
       // horizontal scroll onto blank space.
       '$resizer-offset': { '': '-.5x', '@own(last-column)': '0px' },
+      // The select-all checkbox's, as a row's (`Row`): under
+      // `auto-hide-selection` while its own cell is hovered or holds focus.
+      '$selection-shown': {
+        '': 1,
+        'auto-hide-selection': 0,
+        'auto-hide-selection & (@own(:hover) | @own(:focus-within) | @media(hover: none))': 1,
+      },
     }),
 
     /**
@@ -807,6 +814,11 @@ export const TableElement = tasty({
       placeContent: 'center',
       placeItems: 'center',
       height: '100%',
+      // Its row's or header cell's `$selection-shown`, which hides it until
+      // hover or focus under `auto-hide-selection`. Hidden, it still takes a
+      // click: the pointer over it shows it.
+      opacity: '$selection-shown',
+      transition: 'opacity',
     },
 
     /**
@@ -990,6 +1002,13 @@ export const TableElement = tasty({
         '': 1,
         'auto-hide-row-actions': 0,
         'auto-hide-row-actions & (@own(:hover) | @own(:focus-within) | @media(hover: none))': 1,
+      },
+      // Read by the row's checkbox (`SelectionBox`), on the same terms under
+      // `auto-hide-selection`: bulk actions with nothing selected yet.
+      '$selection-shown': {
+        '': 1,
+        'auto-hide-selection': 0,
+        'auto-hide-selection & (@own(:hover) | @own(:focus-within) | @media(hover: none))': 1,
       },
     },
     /**

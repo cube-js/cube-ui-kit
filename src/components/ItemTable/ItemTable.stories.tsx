@@ -1040,6 +1040,9 @@ export const Selection: Story = {
  * does not freeze the others, and the selection clears when it resolves unless
  * the action opts out with `deselectAfter: false`.
  *
+ * The checkboxes show on a row's hover or focus, and all of them once a row is
+ * selected: the first table has one selected, the second is at rest.
+ *
  * Press Escape to clear the selection.
  */
 export const BulkActions: Story = {
@@ -1093,6 +1096,20 @@ export const BulkActions: Story = {
         />
       </Flow>
     );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [table] = await canvas.findAllByRole('grid');
+    const box = table.querySelector<HTMLInputElement>(
+      'tbody tr[data-element="Row"][data-row-index="1"] input[type="checkbox"]',
+    )!;
+
+    await userEvent.click(box);
+    await waitFor(() => expect(box).toBeChecked());
+    await waitFor(() =>
+      expect(canvas.getByTestId('ItemTableBulkBar')).toBeVisible(),
+    );
+    await waitForTransitions(canvasElement);
   },
 };
 

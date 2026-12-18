@@ -1230,6 +1230,89 @@ describe('loading line', () => {
   });
 });
 
+describe('bulk checkboxes', () => {
+  const box = (key?: string) =>
+    grid().querySelector<HTMLElement>(
+      key == null
+        ? 'thead [data-element="SelectionBox"]'
+        : `tbody tr[data-key="${key}"] [data-element="SelectionBox"]`,
+    )!;
+  const opacity = (element: HTMLElement) =>
+    Number(getComputedStyle(element).opacity);
+
+  async function mount(props: Partial<CubeItemTableProps<Row>>) {
+    renderWithRoot(
+      <>
+        <div data-qa="Away">away</div>
+        <ItemTable
+          data={ROWS.slice(0, 5)}
+          columns={COLUMNS}
+          paginationMode="off"
+          {...props}
+        />
+      </>,
+    );
+
+    await vi.waitFor(() => expect(box('r0')).toBeInTheDocument());
+    await realInput.hover(screen.getByTestId('Away'));
+  }
+
+  const BULK = { bulkActions: [{ key: 'go', label: 'Go', onAction() {} }] };
+
+  it('hides them at rest and shows a row’s on its hover', async () => {
+    await mount(BULK);
+
+    await vi.waitFor(() => expect(opacity(box('r0'))).toBe(0));
+    expect(opacity(box())).toBe(0);
+
+    await realInput.hover(bodyCell('region'));
+
+    await vi.waitFor(() => expect(opacity(box('r0'))).toBe(1));
+    // Only the hovered row's: the rest of the column stays quiet.
+    expect(opacity(box('r1'))).toBe(0);
+    expect(opacity(box())).toBe(0);
+  });
+
+  it('shows the header’s on its own cell’s hover', async () => {
+    await mount(BULK);
+
+    await realInput.hover(box().closest('th')!);
+
+    await vi.waitFor(() => expect(opacity(box())).toBe(1));
+    expect(opacity(box('r0'))).toBe(0);
+  });
+
+  it('shows a row’s while it holds focus', async () => {
+    await mount(BULK);
+
+    act(() => box('r1').querySelector<HTMLInputElement>('input')!.focus());
+
+    await vi.waitFor(() => expect(opacity(box('r1'))).toBe(1));
+  });
+
+  it('shows them all once a row is selected', async () => {
+    await mount(BULK);
+
+    await realInput.hover(bodyCell('region'));
+    await vi.waitFor(() => expect(opacity(box('r0'))).toBe(1));
+    await realInput.click(box('r0').querySelector('input')!);
+    await realInput.hover(screen.getByTestId('Away'));
+
+    // The next row to add is one click away, wherever the pointer is.
+    await vi.waitFor(() => {
+      for (const key of [undefined, 'r0', 'r1', 'r4'])
+        expect(opacity(box(key))).toBe(1);
+    });
+  });
+
+  it('keeps them in view in a table that only selects', async () => {
+    await mount({ selectionMode: 'multiple' });
+
+    expect(opacity(box('r0'))).toBe(1);
+    expect(opacity(box())).toBe(1);
+  });
+});
+
 describe('infinite scroll prefetch distance', () => {
   const TALL = Array.from({ length: 60 }, (_, i) => ({
     id: `t${i}`,
