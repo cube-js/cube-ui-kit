@@ -95,7 +95,7 @@ export default {
     emptyLabel: {
       control: 'text',
       description:
-        'Label shown when there is no item to list: the list is empty, or the search matches nothing',
+        'Label shown when there is no item to list, whether nothing is typed yet or the search matches nothing',
       table: {
         defaultValue: { summary: 'No commands found' },
       },

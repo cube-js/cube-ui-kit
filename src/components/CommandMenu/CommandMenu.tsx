@@ -109,8 +109,9 @@ export interface CubeCommandMenuProps<T>
   onSearchChange?: (value: string) => void;
   filter?: (textValue: string, inputValue: string) => boolean;
   /**
-   * Shown when there is no item to list: the list is empty, before anything
-   * is typed too, or the search matches nothing. Not while `isLoading`.
+   * Shown when there is no item to list, whether nothing is typed yet or the
+   * search matches nothing; sections with no items count as none. Not while
+   * `isLoading`.
    */
   emptyLabel?: ReactNode;
   searchInputStyles?: Styles;
@@ -355,9 +356,11 @@ function CommandMenu<T extends object>(
   // Apply filtering to collection items for rendering and empty state checks
   const filteredCollectionItems = [...collectionFilter(collectionItems)];
 
+  // The listed items in order, sections flattened.
+  const filteredItemKeys = collectItemKeys(filteredCollectionItems);
   // Items, not sections: with no search, a section with no items stays in the
   // collection, and a menu of such sections has nothing to list either.
-  const hasFilteredItems = collectItemKeys(filteredCollectionItems).length > 0;
+  const hasFilteredItems = filteredItemKeys.length > 0;
   const viewHasSections = filteredCollectionItems.some(
     (item) => item.type === 'section',
   );
@@ -365,9 +368,7 @@ function CommandMenu<T extends object>(
   // The first match that can run, highlighted as the search changes so that
   // Enter runs it. The arrow keys still reach a disabled match.
   const findFirstSelectableItem = () =>
-    collectItemKeys(filteredCollectionItems).find(
-      (key) => !isItemDisabled(treeState, key),
-    ) ?? null;
+    filteredItemKeys.find((key) => !isItemDisabled(treeState, key)) ?? null;
 
   // Create a ref for the menu container
   const menuRef = useRef<HTMLUListElement>(null);
@@ -499,7 +500,7 @@ function CommandMenu<T extends object>(
     const { selectionManager } = treeState;
     const currentKey = selectionManager.focusedKey;
     const nextKey = getNextKey(
-      collectItemKeys(filteredCollectionItems),
+      filteredItemKeys,
       currentKey,
       e.key === 'ArrowDown' ? 1 : -1,
     );
@@ -582,7 +583,7 @@ function CommandMenu<T extends object>(
     !isLoading &&
     !showEmptyState &&
     focusedKey != null &&
-    collectItemKeys(filteredCollectionItems).includes(focusedKey)
+    filteredItemKeys.includes(focusedKey)
       ? itemId(focusedKey)
       : undefined;
 
