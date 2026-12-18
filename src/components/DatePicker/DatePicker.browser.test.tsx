@@ -1,7 +1,14 @@
 import { CalendarDate } from '@internationalized/date';
 import { userEvent } from 'vitest/browser';
 
-import { cleanup, renderWithRoot, screen, waitFor, within } from '../../test';
+import {
+  act,
+  cleanup,
+  renderWithRoot,
+  screen,
+  waitFor,
+  within,
+} from '../../test';
 
 import { DatePicker } from './DatePicker';
 import { DateRangePicker } from './DateRangePicker';
@@ -505,4 +512,57 @@ describe.each([
     expect(gap).toBeGreaterThanOrEqual(0);
     expect(gap).toBeLessThan(12);
   });
+});
+
+describe('<PeriodPicker /> press target', () => {
+  afterEach(() => userEvent.keyboard('{Escape}'));
+
+  it.each(['start', 'end'] as const)(
+    'opens the calendar from a press in the padding at the %s of the text',
+    async (edge) => {
+      renderWithRoot(
+        <div style={{ width: 176 }}>
+          <PeriodPicker
+            aria-label="Year"
+            picker="year"
+            qa="Period"
+            defaultValue={new CalendarDate(2025, 1, 1)}
+          />
+        </div>,
+      );
+
+      const value = await screen.findByTestId('PeriodPickerValue');
+      const input = value.parentElement!;
+      const inputBox = input.getBoundingClientRect();
+      const valueBox = value.getBoundingClientRect();
+      const x =
+        edge === 'start'
+          ? (inputBox.left + valueBox.left) / 2
+          : (valueBox.right + inputBox.right) / 2;
+
+      // The point is on the input but off the text.
+      expect(x).toBeGreaterThan(inputBox.left);
+      expect(x < valueBox.left || x > valueBox.right).toBe(true);
+
+      const y = inputBox.top + inputBox.height / 2;
+      // What the pointer lands on there, pressed as the browser would.
+      const target = document.elementFromPoint(x, y)!;
+
+      expect(input.contains(target)).toBe(true);
+      await act(async () => {
+        target.dispatchEvent(
+          new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            clientX: x,
+            clientY: y,
+          }),
+        );
+      });
+
+      await waitFor(() =>
+        expect(document.querySelector('[data-qa="Dialog"]')).not.toBeNull(),
+      );
+    },
+  );
 });
