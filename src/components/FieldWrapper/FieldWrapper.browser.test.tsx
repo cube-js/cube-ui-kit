@@ -1,8 +1,10 @@
 import { renderWithForm, renderWithRoot } from '../../test';
 import { Badge } from '../Badge/Badge';
 import { Field } from '../Form/Field';
+import { NumberInput } from '../NumberInput/NumberInput';
 import { Switch } from '../Switch/Switch';
 import { Tag } from '../Tag/Tag';
+import { TextArea } from '../TextArea/TextArea';
 import { TextInput } from '../TextInput/TextInput';
 
 /**
@@ -121,10 +123,11 @@ describe('FieldWrapper presentation', () => {
 });
 
 /**
- * A side or split field wraps with no breakpoint: when its row cannot hold the
- * label and the control at its natural width, the control moves under the
- * label and takes the row, as under a top label. A compact control stays
- * beside its label. 358px is a 390px phone minus its gutters.
+ * A side or split field wraps with no breakpoint: the control moves under the
+ * label and takes the row, as under a top label, when a split row cannot hold
+ * the label and the control at its natural width (a compact control stays at
+ * the end), or when a side control's column would be narrower than 25x (a row
+ * under 408px in a Form). 358px is a 390px phone minus its gutters.
  */
 describe('FieldWrapper side and split rows', () => {
   const longLabel = {
@@ -197,10 +200,143 @@ describe('FieldWrapper side and split rows', () => {
     expect(input.right).toBeCloseTo(field.right, 1);
     expect(input.width).toBeLessThan(field.width / 2);
   });
+
+  it.each([
+    [416, 'beside'],
+    [400, 'under'],
+  ] as const)(
+    'puts every side control of a %spx form %s its label',
+    (width, where) => {
+      const { getByRole } = renderWithForm(
+        <>
+          <TextInput name="name" label="Name" />
+          <NumberInput name="limit" label="Limit" />
+          <Switch name="memory" label="Memory" />
+        </>,
+        {
+          formProps: { labelPosition: 'side', styles: { width: `${width}px` } },
+        },
+      );
+
+      for (const control of [
+        getByRole('textbox', { name: 'Name' }),
+        getByRole('textbox', { name: 'Limit' }),
+        getByRole('switch'),
+      ]) {
+        const { label, input } = areas(control);
+
+        if (where === 'beside') {
+          expect(input.top).toBeLessThan(label.bottom);
+        } else {
+          expect(input.top).toBeGreaterThanOrEqual(label.bottom);
+        }
+      }
+    },
+  );
+
+  // A row sized to its content takes each area's minimum width, not its
+  // basis, so without a minimum that holds the basis the input would wrap.
+  it.each([
+    ['split', <TextInput key="name" name="name" label="Name" />, 'textbox'],
+    ['side', <Switch key="memory" name="memory" label="Memory" />, 'switch'],
+    [
+      'side',
+      <TextInput key="limit" name="limit" label="Limit" controlWidth="10x" />,
+      'textbox',
+    ],
+  ] as const)(
+    'keeps a %s control beside its label in a row sized to its content',
+    (labelPosition, control, role) => {
+      const { getByRole } = renderWithForm(
+        <div style={{ width: 'max-content' }}>{control}</div>,
+        { formProps: { labelPosition } },
+      );
+      const { label, input } = areas(getByRole(role));
+
+      expect(input.top).toBeLessThan(label.bottom);
+      expect(input.left).toBeGreaterThanOrEqual(label.right);
+    },
+  );
+
+  it('keeps side fields of a horizontal form beside their labels', () => {
+    const { getByRole } = renderWithForm(
+      <>
+        <TextInput name="email" label="Email" />
+        <TextInput name="password" label="Password" />
+      </>,
+      {
+        formProps: {
+          labelPosition: 'side',
+          orientation: 'horizontal',
+          styles: { width: '1100px' },
+        },
+      },
+    );
+
+    for (const name of ['Email', 'Password']) {
+      const { label, input } = areas(getByRole('textbox', { name }));
+
+      expect(input.top).toBeLessThan(label.bottom);
+    }
+  });
+
+  it.each(['side', 'split'] as const)(
+    'keeps a wrapped %s input under its label in a stretched cell',
+    (labelPosition) => {
+      const { getByRole } = renderWithForm(
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            width: '520px',
+          }}
+        >
+          <TextInput name="name" {...longLabel} />
+          <TextArea name="notes" label="Notes" rows={12} />
+        </div>,
+        { formProps: { labelPosition } },
+      );
+      const { field, label, input } = areas(
+        getByRole('textbox', { name: /Display name/ }),
+      );
+
+      expect(field.height).toBeGreaterThan(label.height + input.height + 40);
+      expect(input.top - label.bottom).toBeCloseTo(8, 1);
+    },
+  );
+
+  it('keeps a long side label inside a narrow row outside a Form', () => {
+    const { getByRole } = renderWithRoot(
+      <div style={{ width: '300px' }}>
+        <TextInput
+          label="A label much longer than the narrow row it sits in, which it must wrap to fit"
+          labelPosition="side"
+        />
+      </div>,
+    );
+    const { field, label, input } = areas(getByRole('textbox'));
+
+    expect(label.right).toBeLessThanOrEqual(field.right);
+    expect(input.top).toBeGreaterThanOrEqual(label.bottom);
+  });
+
+  it('keeps a split label to its text, so the empty space does not toggle the input', () => {
+    const { getByRole } = renderWithForm(
+      <Switch name="memory" label="Memory" />,
+      { formProps: { labelPosition: 'split', styles: { width: '400px' } } },
+    );
+    const switchElement = getByRole('switch');
+    const field = switchElement.closest('[data-qa="Field"]')!;
+    const labelElement = field.querySelector('label[data-qa="Label"]')!;
+    const { label } = areas(switchElement);
+
+    expect(label.width).toBeGreaterThan(300);
+    expect(labelElement.getBoundingClientRect().width).toBeLessThan(100);
+  });
 });
 
 describe('FieldWrapper inherited side label layout', () => {
-  // Wide enough for the label column and a side input's 30x column: in a
+  // Wide enough for the label column and a side input's 25x column: in a
   // narrower row the input moves under its label (above).
   const wideSideForm = {
     formProps: { labelPosition: 'side', styles: { width: '720px' } },

@@ -73,7 +73,7 @@ describe('field layout geometry', () => {
     ['standalone', false],
     ['in a Form', true],
   ])('counts a side label in the width %s', (_, inForm) => {
-    // Wide enough for a Form's 25x label and a side input's 30x column; in a
+    // Wide enough for a Form's 25x label and a side input's 25x column; in a
     // narrower field the input moves under its label.
     const input = <TextInput label="Name" labelPosition="side" width="60x" />;
 
@@ -116,7 +116,7 @@ describe('field layout geometry', () => {
         </>
       );
 
-      // Wide enough for a Form's 25x label and a side input's 30x column: in
+      // Wide enough for a Form's 25x label and a side input's 25x column: in
       // a narrower row the input moves under its label.
       if (inForm) {
         renderWithForm(inputs, { formProps: { styles: { width: '60x' } } });

@@ -58,7 +58,7 @@ Root callbacks override controller callbacks; omitted callbacks fall back to the
 
 These properties are inherited by all input components within the form:
 
-- **`labelPosition`** `'top' | 'side' | 'split'` (default: `top`) — Where to place labels relative to inputs. `'top'` places labels above inputs, `'side'` places labels beside inputs with fixed width, `'split'` places labels and inputs on opposite sides without fixed label width. In a narrow row, an input moves under a split label when it cannot keep its natural width beside it, and under a side label when its column would be narrower than 30x
+- **`labelPosition`** `'top' | 'side' | 'split'` (default: `top`) — Where to place labels relative to inputs. `'top'` places labels above inputs, `'side'` places labels beside inputs with fixed width, `'split'` places labels and inputs on opposite sides without fixed label width. In a narrow row, an input moves under a split label when it cannot keep its natural width beside it, and under a side label when its column would be narrower than 25x
 - **`labelStyles`** `Styles` — Styles applied to field labels
 - **`requiredMark`** `boolean` (default: `true`) — Whether to show required field indicators
 - **`necessityIndicator`** `'icon' | 'label' | null` (default: `icon`) — Type of necessity indicator. `null` suppresses it
@@ -127,7 +127,7 @@ function SearchForm() {
 
 <Canvas of={FormStories.Horizontal} />
 
-A side or split label needs no mobile variant. In a narrow row, such as a phone, a narrow dialog or a side panel, the input moves under its label and takes the row, as under a top label. Beside a split label, it moves when the row cannot hold the label and the input at its natural width, so a switch, a checkbox and segmented tabs stay at the end. Beside a side label, it moves when its column would be narrower than 30x. The row's own width decides, so the same form fits a phone and a desktop dialog. To keep an input at a fixed width, set its `controlWidth`.
+A side or split label needs no mobile variant. In a narrow row, such as a phone, a narrow dialog or a side panel, the input moves under its label and takes the row, as under a top label. Beside a split label, it moves when the row cannot hold the label and the input at its natural width, so a switch, a checkbox and segmented tabs stay at the end. Beside a side label, it moves when its column would be narrower than 25x, so the side fields of a form stack together. The row's own width decides, so the same form fits a phone and a desktop dialog. To keep an input at a fixed width, set its `controlWidth`.
 
 <Canvas of={FormStories.NarrowRows} />
 
