@@ -146,12 +146,19 @@ describe('FieldWrapper side and split rows', () => {
     };
   }
 
-  it.each(['side', 'split'] as const)(
-    'puts a text input under a long %s label in a narrow row and stretches it',
-    (labelPosition) => {
+  // A text input's natural width follows the font. In DejaVu Sans, the CI
+  // runner's system-ui, it is 190px, so a 358px row holds it beside a 20x
+  // split label exactly. 320px is narrower than the label, the gap and the
+  // input in every font this suite runs with.
+  it.each([
+    ['side', '358px'],
+    ['split', '320px'],
+  ] as const)(
+    'puts a text input under a long %s label in a %s row and stretches it',
+    (labelPosition, width) => {
       const { getByRole } = renderWithForm(
         <TextInput name="name" {...longLabel} />,
-        { formProps: { labelPosition, styles: { width: '358px' } } },
+        { formProps: { labelPosition, styles: { width } } },
       );
       const { field, label, input } = areas(getByRole('textbox'));
 
