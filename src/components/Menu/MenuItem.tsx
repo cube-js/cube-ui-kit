@@ -375,7 +375,7 @@ function MenuItemContent<T>(
     // selection as `aria-checked`.
     selected: isSelected,
     // `Item` draws a dash in `icon="checkmark"`'s slot for it.
-    mixed: isMixed,
+    indeterminate: isMixed,
     disabled: isDisabled,
     submenu: !!submenuContext,
     menuitem: true,

@@ -824,7 +824,7 @@ describe('<Menu />', () => {
 
       expect(item).toHaveAttribute('aria-checked', checked);
       expect(item.hasAttribute('data-selected')).toBe(checked === 'true');
-      expect(item.hasAttribute('data-mixed')).toBe(checked === 'mixed');
+      expect(item.hasAttribute('data-indeterminate')).toBe(checked === 'mixed');
       // The checkmark slot draws a dash for mixed, a tick otherwise.
       expect(within(item).queryByTestId('MinusIcon') != null).toBe(
         checked === 'mixed',
@@ -896,12 +896,41 @@ describe('<Menu />', () => {
 
         if (checked == null) expect(sales).not.toHaveAttribute('aria-checked');
         else expect(sales).toHaveAttribute('aria-checked', checked);
-        expect(sales).not.toHaveAttribute('data-mixed');
+        expect(sales).not.toHaveAttribute('data-indeterminate');
         expect(
           within(sales).queryByTestId('MinusIcon'),
         ).not.toBeInTheDocument();
       },
     );
+
+    // A link and a sub-menu trigger stay `menuitem`s in a checkable menu.
+    it('ignores it on a link and on a sub-menu trigger', () => {
+      renderWithRoot(
+        <Menu aria-label="Labels" selectionMode="multiple">
+          <Menu.Item key="docs" href="/docs" icon="checkmark" isIndeterminate>
+            Docs
+          </Menu.Item>
+          <Menu.SubMenuTrigger key="more-menu">
+            <Menu.Item key="more" icon="checkmark" isIndeterminate>
+              More
+            </Menu.Item>
+            <Menu aria-label="More">
+              <Menu.Item key="archive">Archive</Menu.Item>
+            </Menu>
+          </Menu.SubMenuTrigger>
+        </Menu>,
+      );
+
+      for (const name of ['Docs', 'More']) {
+        const item = screen.getByRole('menuitem', { name });
+        // A link's row holds its primary anchor; the row carries the mods.
+        const row = item.closest('[data-menuitem]');
+
+        expect(item).not.toHaveAttribute('aria-checked');
+        expect(row).not.toHaveAttribute('data-indeterminate');
+        expect(within(row).queryByTestId('MinusIcon')).not.toBeInTheDocument();
+      }
+    });
 
     it('marks a CommandMenu item mixed', () => {
       render(

@@ -95,7 +95,7 @@ export type ItemMods = Mods<{
   checkmark?: boolean;
   disabled?: boolean;
   selected?: boolean;
-  mixed?: boolean;
+  indeterminate?: boolean;
   loading?: boolean;
   size?: string;
   description?: string;
@@ -362,7 +362,7 @@ export interface CubeItemProps extends BaseProps, ContainerStyleProps {
 export type ItemGridActionsProps =
   'actionsPlacement' | 'actionsBelowState' | 'pinnedActions';
 
-// The checkmark slot's mixed state, drawn like `CheckIcon`.
+// The checkmark slot's indeterminate state, drawn like `CheckIcon`.
 const MinusIcon = wrapIcon('MinusIcon', <IconMinus />);
 
 const DEFAULT_ICON_STYLES: Styles = {
@@ -377,7 +377,7 @@ const DEFAULT_ICON_STYLES: Styles = {
     'checkmark & selected': 1,
     'checkmark & !selected': 0,
     'checkmark & !selected & hovered': 0.4,
-    'checkmark & mixed': 1,
+    'checkmark & indeterminate': 1,
   },
 };
 
@@ -1293,12 +1293,12 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
   );
 
   // Apply loading state to appropriate slots. The checkmark keeps the icon
-  // slot even when the loading state targets it. A `mixed` item (a menu's
-  // `isIndeterminate`) draws a dash there instead of the tick.
+  // slot even when the loading state targets it. An `indeterminate` item (a
+  // menu's `isIndeterminate`) draws a dash there instead of the tick.
   const iconSlot: IconSlot = hasCheckmark
     ? {
         hasSlot: true,
-        content: baseMods.mixed ? <MinusIcon /> : <CheckIcon />,
+        content: baseMods.indeterminate ? <MinusIcon /> : <CheckIcon />,
         key: 'checkmark',
       }
     : resolveIconSlot(resolvedIcon, loadingTarget === 'icon');
