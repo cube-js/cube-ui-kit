@@ -584,10 +584,16 @@ export const InlineInput = forwardRef<CubeInlineInputRef, CubeInlineInputProps>(
         return;
       }
 
-      // Prevent the host (e.g. Tabs) from intercepting text-editing keys.
+      // Prevent the host (e.g. Tabs) from intercepting text-editing keys: the
+      // ones that type, delete or move the caret. A tab list moves between
+      // tabs on Home and End, and a vertical one on the up and down arrows.
       if (
         e.key === 'ArrowLeft' ||
         e.key === 'ArrowRight' ||
+        e.key === 'ArrowUp' ||
+        e.key === 'ArrowDown' ||
+        e.key === 'Home' ||
+        e.key === 'End' ||
         e.key === ' ' ||
         e.key === 'Delete' ||
         e.key === 'Backspace'

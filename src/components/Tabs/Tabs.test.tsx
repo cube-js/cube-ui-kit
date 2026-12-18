@@ -1321,7 +1321,125 @@ describe('<Tabs />', () => {
     // simulate the focus theft with an explicit `.focus()` — which asserts
     // that the grace period works, not that renaming does. The browser spec
     // drives the real thing and asserts what the user gets: caret in the
-    // input, title selected, typing commits.
+    // input, title selected, typing commits. The specs below check only what
+    // jsdom sees as it is: which element the tab list sends focus to, and
+    // which keys reach it.
+    describe('from the tab menu', () => {
+      function MenuTabs({
+        onTitleChange,
+      }: {
+        onTitleChange?: (key: string, title: string) => void;
+      }) {
+        return (
+          // The renamed tab is the middle one and the selected one, so the
+          // tab list has a tab on each side to move to.
+          <Tabs
+            isEditable
+            defaultActiveKey="b"
+            menu={<Menu.Item key="rename">Rename</Menu.Item>}
+            onTitleChange={onTitleChange}
+          >
+            <Tab key="a" title="One" />
+            <Tab key="b" title="Two" menuTriggerProps={{ qa: 'TabMenu-b' }} />
+            <Tab key="c" title="Three" />
+          </Tabs>
+        );
+      }
+
+      async function renameFromMenu(
+        user: ReturnType<typeof userEvent.setup>,
+        getByTestId: (id: string) => HTMLElement,
+        findByRole: ReturnType<typeof renderWithRoot>['findByRole'],
+        beforeRename?: () => void,
+      ) {
+        await user.click(getByTestId('TabMenu-b'));
+        const rename = await findByRole('menuitem', { name: 'Rename' });
+
+        beforeRename?.();
+        await user.click(rename);
+
+        const input = await findByRole('textbox', { name: 'Edit tab title' });
+
+        await waitFor(() => expect(input).toHaveFocus());
+
+        return input;
+      }
+
+      // The tab list counted itself unfocused while the menu held focus, so it
+      // read the input's focus as focus entering it and moved it on to the tab
+      // within the same press. On iOS that closed the keyboard, and the input's
+      // re-focus a frame later, outside the tap, could not open it again.
+      it('leaves focus in the input, without a tab taking it', async () => {
+        const user = userEvent.setup();
+        const tabsFocused: string[] = [];
+        const { getByRole, getByTestId, findByRole } = renderWithRoot(
+          <MenuTabs />,
+        );
+
+        const input = await renameFromMenu(user, getByTestId, findByRole, () =>
+          getByRole('tablist').addEventListener('focusin', (e) => {
+            const target = e.target as HTMLElement;
+
+            if (target.getAttribute('role') === 'tab') {
+              tabsFocused.push(target.getAttribute('data-qa') ?? '');
+            }
+          }),
+        );
+
+        // Past the menu's exit and the input's own re-focus window.
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+        });
+
+        expect(tabsFocused).toEqual([]);
+        expect(input).toHaveFocus();
+      });
+
+      it('returns focus to the tab once renamed, with the arrow keys moving on', async () => {
+        const user = userEvent.setup();
+        const onTitleChange = vi.fn();
+        const { getByTestId, findByRole } = renderWithRoot(
+          <MenuTabs onTitleChange={onTitleChange} />,
+        );
+
+        await renameFromMenu(user, getByTestId, findByRole);
+        await user.keyboard('Renamed{Enter}');
+
+        await waitFor(() =>
+          expect(onTitleChange).toHaveBeenCalledWith('b', 'Renamed'),
+        );
+        await waitFor(() => expect(getByTestId('Tab-b')).toHaveFocus());
+
+        await user.keyboard('{ArrowRight}');
+
+        await waitFor(() => expect(getByTestId('Tab-c')).toHaveFocus());
+      });
+
+      // Home and End move the caret in the input; they reached the tab list,
+      // which moved to the first or last tab.
+      it.each(['{Home}', '{End}'])(
+        'leaves %s to the input, on the same tab',
+        async (key) => {
+          const user = userEvent.setup();
+          const onTitleChange = vi.fn();
+          const { getByRole, getByTestId, findByRole } = renderWithRoot(
+            <MenuTabs onTitleChange={onTitleChange} />,
+          );
+
+          const input = await renameFromMenu(user, getByTestId, findByRole);
+          const selectedTab = getByRole('tab', { selected: true });
+
+          await user.keyboard(key);
+          await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          });
+
+          expect(input).toHaveFocus();
+          expect(getByRole('tab', { selected: true })).toBe(selectedTab);
+          expect(onTitleChange).not.toHaveBeenCalled();
+        },
+      );
+    });
   });
 
   describe('Tab picker', () => {
