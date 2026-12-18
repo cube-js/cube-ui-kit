@@ -1,5 +1,6 @@
 import { IconFilter, IconStar, IconStarFilled } from '@tabler/icons-react';
 import { tasty } from '@tenphi/tasty';
+import isChromatic from 'chromatic/isChromatic';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isTextDropItem, useDrop } from 'react-aria';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -1611,14 +1612,18 @@ export const DropOntoRow: Story = {
   },
   // React Aria's keyboard drag belongs to the page, not the table, and keeps
   // everything outside the drag inert until Escape. Leaving the story ends it,
-  // so the next story doesn't open inert.
+  // so the next story Chromatic renders in the page doesn't open inert.
   beforeEach: () => () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   },
-  // Starts a keyboard drag, so the snapshot shows what exists only mid-drag:
-  // the folder the drag would drop into, highlighted and open. The story
-  // opens mid-drag: Escape ends it.
+  // In Chromatic only, starts a keyboard drag, so the snapshot shows what
+  // exists only mid-drag: the folder the drag would drop into, ringed and
+  // open. A person opening the story gets it at rest: the drag would take over
+  // the page, stopping the pointer and every row it can't drop on, until
+  // Escape.
   play: async ({ canvasElement }) => {
+    if (!isChromatic()) return;
+
     const canvas = within(canvasElement);
     const table = await canvas.findByRole('grid');
     const deployment = table.querySelector<HTMLTableRowElement>(
