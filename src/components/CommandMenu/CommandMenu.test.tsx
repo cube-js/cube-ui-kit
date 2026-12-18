@@ -689,6 +689,36 @@ describe('CommandMenu', () => {
     expect(screen.getByText('No commands found')).toBeInTheDocument();
   });
 
+  it('shows the empty label for an empty list before anything is typed', () => {
+    render(<CommandMenu emptyLabel="No labels yet">{[]}</CommandMenu>);
+
+    expect(screen.getByTestId('EmptyState')).toHaveTextContent('No labels yet');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).not.toHaveAttribute('aria-controls');
+  });
+
+  it('shows the empty label, not bare headings, when every section is empty', () => {
+    render(
+      <CommandMenu>
+        <CommandMenu.Section key="recent" title="Recent">
+          {[]}
+        </CommandMenu.Section>
+      </CommandMenu>,
+    );
+
+    expect(screen.getByTestId('EmptyState')).toHaveTextContent(
+      'No commands found',
+    );
+    expect(screen.queryByText('Recent')).not.toBeInTheDocument();
+  });
+
+  it('shows no empty label while an empty list loads', () => {
+    render(<CommandMenu isLoading>{[]}</CommandMenu>);
+
+    expect(screen.getByRole('progressbar')).toBeInTheDocument();
+    expect(screen.queryByTestId('EmptyState')).not.toBeInTheDocument();
+  });
+
   it('shows loading state', () => {
     render(
       <CommandMenu isLoading>

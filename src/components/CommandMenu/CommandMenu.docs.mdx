@@ -34,7 +34,7 @@ Choose a different component when the interaction has another outcome:
 - **`searchValue`** `string` — The search value in controlled mode
 - **`onSearchChange`** `(value: string) => void` — Callback fired when search value changes
 - **`filter`** `(textValue: string, inputValue: string) => boolean` — Custom filter function for search
-- **`emptyLabel`** `ReactNode` (default: `'No commands found'`) — Label to show when no results are found
+- **`emptyLabel`** `ReactNode` (default: `'No commands found'`) — Label shown when there is no item to list: the list is empty, before anything is typed too, or the search matches nothing. Not shown while `isLoading`
 - **`searchInputStyles`** `Styles` — Custom styles for the search input
 - **`searchInputProps`** `CubeSearchInputAttributes` — Attributes for the search input, such as `enterKeyHint`, `autoCorrect` or `inputMode`. By default it sets `enterKeyHint="search"`, `autoCapitalize="none"`, `autoCorrect="off"` and `spellCheck={false}`, so a phone keyboard shows a Search key and neither capitalizes nor corrects a query; a value set here wins. It takes no event handlers, ARIA attributes, `value`, `type`, `role`, `id`, `placeholder`, `autoFocus`, `disabled`, `readOnly`, `className` or `style`: the component owns those, or takes them as props of its own
 - **`isLoading`** `boolean` (default: `false`) — Whether the command menu is loading
@@ -304,6 +304,26 @@ const [searchValue, setSearchValue] = useState('');
     <Menu.Item key={command.id}>
       {command.name}
     </Menu.Item>
+  ))}
+</CommandMenu>
+```
+
+### Empty State
+
+A menu with no item to list shows `emptyLabel` in place of the list, whether nothing is typed yet or the search matches nothing, so a list that starts empty, such as labels before the first one exists, says why. Sections with no items count as no item. Word the label to fit both cases, or switch it on the search value.
+
+<Story of={CommandMenuStories.EmptyState} />
+
+```jsx
+<CommandMenu
+  aria-label="Labels"
+  searchPlaceholder="Search labels..."
+  emptyLabel={search ? 'No labels match' : 'No labels yet'}
+  searchValue={search}
+  onSearchChange={setSearch}
+>
+  {labels.map((label) => (
+    <CommandMenu.Item key={label.id}>{label.name}</CommandMenu.Item>
   ))}
 </CommandMenu>
 ```
