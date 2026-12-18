@@ -110,6 +110,7 @@ const ItemActionElement = tasty({
       '': '0 #primary-accent-text.0',
       focused: '$ring-width #primary-accent-text',
     },
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- every variant sets its own whole `outline` and would drop an offset folded into one here
     outlineOffset: '$outline-offset',
     cursor: { '': '$pointer', disabled: 'default' },
     preset: {

@@ -212,10 +212,12 @@ const PaneElement = tasty({
       flow: 'column',
       padding: '($content-padding, 1x)',
       // Reserve space for handler on resize edge
+      // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `padding` replaces the one above, and must not drop the handle's room with it
       paddingRight: {
         '': '($content-padding, 1x)',
         'edge=right': `calc(($content-padding, 1x) + ${HANDLER_RESERVED}px)`,
       },
+      // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `padding` replaces the one above, and must not drop the handle's room with it
       paddingBottom: {
         '': '($content-padding, 1x)',
         'edge=bottom': `calc(($content-padding, 1x) + ${HANDLER_RESERVED}px)`,
@@ -238,11 +240,10 @@ const PaneElement = tasty({
       // It sits a device pixel in from the edge.
       '$scrollbar-inset': '1px',
       position: 'absolute',
-      right: {
-        '': '$scrollbar-inset',
-        'edge=right': `(${HANDLER_RESERVED}px + $scrollbar-inset)`,
+      inset: {
+        '': '$scrollbar-inset right, $scrollbar-v-top top',
+        'edge=right': `(${HANDLER_RESERVED}px + $scrollbar-inset) right, $scrollbar-v-top top`,
       },
-      top: '$scrollbar-v-top',
       width: '1ow',
       height: '$scrollbar-v-height',
       radius: 'round',
@@ -260,11 +261,10 @@ const PaneElement = tasty({
       // It sits a device pixel in from the edge.
       '$scrollbar-inset': '1px',
       position: 'absolute',
-      bottom: {
-        '': '$scrollbar-inset',
-        'edge=bottom': `(${HANDLER_RESERVED}px + $scrollbar-inset)`,
+      inset: {
+        '': '$scrollbar-inset bottom, $scrollbar-h-left left',
+        'edge=bottom': `(${HANDLER_RESERVED}px + $scrollbar-inset) bottom, $scrollbar-h-left left`,
       },
-      left: '$scrollbar-h-left',
       height: '1ow',
       width: '$scrollbar-h-width',
       radius: 'round',
@@ -295,21 +295,9 @@ const PANE_HANDLE_STYLES: Styles = {
     '': '$handle-size',
     horizontal: '100%',
   },
-  right: {
-    '': 'initial',
-    horizontal: `${(HANDLER_RESERVED - HANDLER_WIDTH) / 2}px`,
-  },
-  bottom: {
-    '': `${(HANDLER_RESERVED - HANDLER_WIDTH) / 2}px`,
-    horizontal: 'initial',
-  },
-  top: {
-    '': 'initial',
-    horizontal: 0,
-  },
-  left: {
-    '': 0,
-    horizontal: 'initial',
+  inset: {
+    '': `${(HANDLER_RESERVED - HANDLER_WIDTH) / 2}px bottom, 0 left`,
+    horizontal: `${(HANDLER_RESERVED - HANDLER_WIDTH) / 2}px right, 0 top`,
   },
 };
 

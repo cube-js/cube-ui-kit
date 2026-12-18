@@ -35,8 +35,7 @@ const OverlayContainerElement = tasty({
   styles: {
     position: 'fixed',
     // `$overlay-inset-top` lets an app keep the stack below a fixed bar of its own.
-    top: '(2x + ($overlay-inset-top, 0px))',
-    left: '50%',
+    inset: '(2x + ($overlay-inset-top, 0px)) top, 50% left',
     transform: 'translateX(-50%)',
     zIndex: 100,
     padding: '1x',
@@ -49,11 +48,10 @@ const OverlayItemWrapper = tasty({
   styles: {
     position: 'absolute',
     // A collapsed stack still peeks from the viewport's top edge, above any inset.
-    top: {
-      '': '$item-top',
-      isCollapsed: '($item-top - ($overlay-inset-top, 0px))',
+    inset: {
+      '': '$item-top top, 50% left',
+      isCollapsed: '($item-top - ($overlay-inset-top, 0px)) top, 50% left',
     },
-    left: '50%',
     zIndex: {
       '': 'auto',
       isCollapsed: '$item-index',

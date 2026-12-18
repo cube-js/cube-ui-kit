@@ -182,8 +182,7 @@ const ResizeHandleElement = tasty({
     // a tall edge would otherwise centre it far from the pointer.
     HintAnchor: {
       position: 'absolute',
-      top: '$handle-hint-y',
-      left: '$handle-hint-x',
+      inset: '$handle-hint-y top, $handle-hint-x left',
       width: 0,
       height: 0,
       pointerEvents: 'none',

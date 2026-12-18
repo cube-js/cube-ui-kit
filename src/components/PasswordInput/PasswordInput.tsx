@@ -139,7 +139,7 @@ function PasswordInput(
         userInputProps,
       )}
       inputRef={inputRef}
-      inputStyles={{ paddingRight: '4x' }}
+      inputStyles={{ '$right-padding': '4x' }}
       type={type}
       suffixPosition="after"
       suffix={wrappedSuffix}

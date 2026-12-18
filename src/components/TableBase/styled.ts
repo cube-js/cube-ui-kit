@@ -68,10 +68,10 @@ const CELL_STYLES: Styles = {
   // An `autoHeight` column wraps and lets its row grow. `height` on a cell is a
   // minimum in table layout, so the declared row height stays the floor.
   whiteSpace: { '': 'nowrap', '@own(wrap)': 'normal' },
-  paddingBlock: { '': '$cell-padding-y', '@own(wrap)': '1x' },
+  blockPadding: { '': '$cell-padding-y', '@own(wrap)': '1x' },
   // The checkbox column is a square affordance, not content: it centres its
   // control and contributes no inline padding of its own.
-  paddingInline: {
+  inlinePadding: {
     '': '$cell-padding-x',
     '@own(kind=selection) | @own(kind=actions)': 0,
   },
@@ -108,8 +108,11 @@ const CELL_STYLES: Styles = {
   color: '#cell-text',
   opacity: '$dim',
   position: { '': 'static', '@own(pin=start | pin=end)': 'sticky' },
-  insetInlineStart: { '': 'auto', '@own(pin=start)': '$pin-offset' },
-  insetInlineEnd: { '': 'auto', '@own(pin=end)': '$pin-offset' },
+  inlineInset: {
+    '': 'auto',
+    '@own(pin=start)': '$pin-offset start',
+    '@own(pin=end)': '$pin-offset end',
+  },
   // Linked text and controls sit at 1 within the row; pins must cover them.
   zIndex: { '': 'auto', '@own(pin=start | pin=end)': 2 },
   // The innermost pinned column needs an edge, or content scrolling underneath
@@ -146,6 +149,7 @@ const CELL_STYLES: Styles = {
     '': 'none',
     '@own(:focus-visible)': '(2 * $ring-width) #focus',
   },
+  // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `outlineOffset` in `cellStyles` or `headerCellStyles` must still apply, and Tasty's `/ offset` outranks it (tenphi/tasty#557)
   outlineOffset: '(-2 * $ring-width)',
   // The frame's rounded corner, mirrored onto the cell that meets it. Without
   // it a selected cell there has its ring sliced off at 45°, since the root
@@ -190,9 +194,8 @@ const CELL_STYLES: Styles = {
  */
 const CAPTION_LABEL_STYLES: Styles = {
   position: 'sticky',
-  insetInlineStart: '$cell-padding-x',
-  width: 'fit-content',
-  maxWidth: '($section-viewport-width - 2 * $cell-padding-x)',
+  inlineInset: '$cell-padding-x start',
+  width: 'initial fit-content ($section-viewport-width - 2 * $cell-padding-x)',
 };
 
 export const TableElement = tasty({
@@ -430,7 +433,7 @@ export const TableElement = tasty({
     HeaderGroupCell: mergeStyles(CELL_STYLES, {
       $: '> Scroller > Table > Head > HeadRow >',
       padding: 0,
-      paddingInline: 0,
+      inlinePadding: 0,
       height: '($header-height + 1bw)',
       // `isHeaderWrapped`: labels wrap at word boundaries, and the row grows to
       // the tallest one, since `height` on a cell is only a minimum.
@@ -450,11 +453,11 @@ export const TableElement = tasty({
       // sit tighter than text and a trailing icon sit flush — see
       // `TableHeaderItem`.
       //
-      // `paddingInline` as well as the shorthand: the shared cell styles set
-      // the longhand for the checkbox column, and a longhand arriving from
-      // `CELL_STYLES` outlives a `padding: 0` written after it.
+      // `inlinePadding` as well as `padding`: the shared cell styles set the
+      // inline padding for the checkbox column, and the `padding-inline` it
+      // arrives as from `CELL_STYLES` outlives a `padding: 0` written after it.
       padding: 0,
-      paddingInline: 0,
+      inlinePadding: 0,
       height: '($header-height + 1bw)',
       // As on `HeaderGroupCell`.
       whiteSpace: { '': 'nowrap', 'header-wrapped': 'normal' },
@@ -523,32 +526,24 @@ export const TableElement = tasty({
 
     /**
      * The column resize handle, on the header cell's trailing edge.
-     *
-     * Positioned with longhands rather than an `inset` shorthand: the
-     * arithmetic form compiled to garbage (`32px -24px 1px 16px`), which put
-     * the handle inside the body and collapsed its height. It sits fully inside
-     * the cell, so there is no negative offset to get wrong.
      */
     Resizer: {
       $: '> Scroller > Table > Head > HeadRow > HeaderCell >',
       position: 'absolute',
-      top: 0,
-      bottom: 0,
       // Centred on the boundary rather than tucked inside the cell: a handle
       // you can only grab from one side of the line is half a target, and the
       // focus ring would sit visibly off to the left of the edge it resizes.
-      // The offset is half of `$resizer-hit`.
-      right: '$resizer-offset',
+      // The right offset is half of `$resizer-hit`.
+      inset: '0 top bottom, $resizer-offset right',
       // A 1px line is impossible to grab, so the hit area is wider than it.
       width: '$resizer-hit',
       zIndex: 2,
       cursor: 'col-resize',
       touchAction: 'none',
       outline: {
-        '': 'none',
-        '@own(:focus-visible)': '$ring-width #focus',
+        '': 'none / $outline-offset',
+        '@own(:focus-visible)': '$ring-width #focus / $outline-offset',
       },
-      outlineOffset: '$outline-offset',
 
       /**
        * The line is a real child, not `&::after`: state maps inside a
@@ -589,9 +584,7 @@ export const TableElement = tasty({
       // the line lands exactly on the edge it represents and a thicker hover
       // state grows evenly to both sides.
       position: 'absolute',
-      top: 0,
-      bottom: 0,
-      left: '50%',
+      inset: '0 top bottom, 50% left',
       translate: '-50% 0',
       width: '$resizer-line-width',
       fill: '#resizer-line',
@@ -613,13 +606,16 @@ export const TableElement = tasty({
     ColumnDropIndicator: {
       $: '> Scroller > Table > Head > HeadRow > HeaderCell >',
       position: 'absolute',
-      top: 0,
-      bottom: 0,
+      // Logical on both axes, so no physical side overlaps a logical one.
+      blockInset: 0,
       // A marker line in device pixels, not a border.
       '$drop-indicator-size': '2px',
       width: '$drop-indicator-size',
-      insetInlineStart: { '': 'auto', '@own(position=before)': 0 },
-      insetInlineEnd: { '': 'auto', '@own(position=after)': 0 },
+      inlineInset: {
+        '': 'auto',
+        '@own(position=before)': '0 start',
+        '@own(position=after)': '0 end',
+      },
       fill: '#purple',
       radius: '1r',
       // Above the pinned header cell (3) and the resize handle (2).
@@ -705,6 +701,7 @@ export const TableElement = tasty({
       border: 0,
       height: 0,
       lineHeight: 0,
+      // oxlint-disable-next-line tasty/prefer-shorthand-property -- collapses the cell's line box: no preset has a zero size
       fontSize: 0,
       // The containing block for the line below.
       position: 'relative',
@@ -714,9 +711,9 @@ export const TableElement = tasty({
     DropIndicator: {
       $: '> Scroller > Table > Body > DropIndicatorRow > DropIndicatorCell >',
       position: 'absolute',
-      insetInlineStart: 0,
-      insetInlineEnd: 0,
-      top: 0,
+      // Logical on both axes, so no physical side overlaps a logical one.
+      inlineInset: 0,
+      blockInset: '0 start',
       // A marker line in device pixels, not a border.
       '$drop-indicator-size': '2px',
       height: '$drop-indicator-size',
@@ -727,13 +724,12 @@ export const TableElement = tasty({
       radius: '1r',
       zIndex: 3,
       outline: {
-        '': 'none',
+        '': 'none / $outline-offset',
         // `@own`, not a bare `:focus-visible`: a sub-element's state keys
         // resolve against the ROOT, so the plain form asked whether the whole
         // table was focused. This is the keyboard drop target and needs its own.
-        '@own(:focus-visible)': '(2 * $ring-width) #purple',
+        '@own(:focus-visible)': '(2 * $ring-width) #purple / $outline-offset',
       },
-      outlineOffset: '$outline-offset',
     },
 
     /**
@@ -770,7 +766,7 @@ export const TableElement = tasty({
       // Above `RowLink`, or the stretched anchor would swallow its clicks.
       zIndex: 1,
       display: 'grid',
-      gridTemplateColumns: { '': '3x', 'primary-row-action': '3x 3x' },
+      gridColumns: { '': '3x', 'primary-row-action': '3x 3x' },
       gap: '$item-gap',
       placeContent: 'center',
       placeItems: 'center',
@@ -789,7 +785,7 @@ export const TableElement = tasty({
       display: 'flex',
       alignItems: 'center',
       gap: '.5x',
-      minWidth: 0,
+      width: 'min 0',
       padding: 'left ($tree-indent * 2x)',
       '$tree-indent': '($tree-level, 0)',
     },
@@ -799,7 +795,7 @@ export const TableElement = tasty({
       flexGrow: 1,
       flexShrink: 1,
       flexBasis: 0,
-      minWidth: 0,
+      width: 'min 0',
       overflow: 'hidden',
     },
 
@@ -843,8 +839,7 @@ export const TableElement = tasty({
       // between them. Half the `1x` an `after-label` suffix gets in `Item`: the
       // 16px box already leaves air around the thin stroke, and a wider gap
       // parts the two.
-      marginInlineStart: { '': '.5x', '@own(before)': 0 },
-      marginInlineEnd: { '': 0, '@own(before)': '.5x' },
+      inlineMargin: { '': '.5x start', '@own(before)': '.5x end' },
       color: '#surface-text',
       // Hovering a sortable header previews the arrow it would get; sorting for
       // real makes it solid. `$sort-hint` is the header cell's answer — see
@@ -880,12 +875,12 @@ export const TableElement = tasty({
        * under.
        */
       position: { '': 'static', '@own(pinned)': 'sticky' },
-      insetBlockStart: {
+      blockInset: {
         '': 'auto',
-        '@own(pinned=top)': '$head-height',
-        '@own(pinned=top) & !sticky-header': 0,
+        '@own(pinned=top)': '$head-height start',
+        '@own(pinned=top) & !sticky-header': '0 start',
+        '@own(pinned=bottom)': '0 end',
       },
-      insetBlockEnd: { '': 'auto', '@own(pinned=bottom)': 0 },
       // Over the scrolling rows, under the head.
       zIndex: { '': 'auto', '@own(pinned)': 1 },
     },
@@ -1032,8 +1027,7 @@ export const TableElement = tasty({
       // Above the pinned cells (2), so the ring crosses them.
       zIndex: 3,
       pointerEvents: 'none',
-      outline: '$row-ring-width #row-ring',
-      outlineOffset: '(-1 * $row-ring-width)',
+      outline: '$row-ring-width #row-ring / (-1 * $row-ring-width)',
     },
     Cell: mergeStyles(CELL_STYLES, {
       $: '> Scroller > Table > Body > Row >',
@@ -1042,6 +1036,7 @@ export const TableElement = tasty({
       // has to be stated. Deliberately NOT in the shared cell styles: the header
       // cell is a `<th>` as well, and there this would overwrite the weight its
       // `preset` sets.
+      // oxlint-disable-next-line tasty/prefer-shorthand-property -- only the weight: a `preset` here would replace the cell's own
       fontWeight: {
         '': 'inherit',
         // A row-header cell carrying a `rowLink` reads as a link, so it takes
@@ -1226,12 +1221,12 @@ export const TableElement = tasty({
         'shape=card & has-footer': '(1cr - 1bw) top',
       },
       outline: {
-        '': 'none',
+        '': 'none / (-2 * $ring-width)',
         // The element inside `:is()`: jsdom 26 (nwsapi), which consumers
         // still run, never matches a lone `:has(> [a])`.
-        ':has(> :is(Scroller:focus-visible))': '(2 * $ring-width) #focus',
+        ':has(> :is(Scroller:focus-visible))':
+          '(2 * $ring-width) #focus / (-2 * $ring-width)',
       },
-      outlineOffset: '(-2 * $ring-width)',
     },
 
     /**
@@ -1253,8 +1248,8 @@ export const TableElement = tasty({
       $: '>',
       gridRow: '2 / 3',
       position: 'absolute',
-      top: 'max(0px, $head-height - 1bw)',
-      insetInlineStart: 0,
+      blockInset: 'max(0px, $head-height - 1bw) start',
+      inlineInset: '0 start',
       width: '$loading-line-width',
       height: '1bw',
       // Above the sticky header, which stacks inside the scroller.
@@ -1369,7 +1364,7 @@ export const TableHeaderContent = tasty({
       // The end keeps the cell padding, as the title does on its own side; the
       // start the least gap from a title that runs out of room. Collapsed, only
       // the end is left, so the title sits at the cell padding as the values do.
-      paddingInline: {
+      inlinePadding: {
         '': '.5x $cell-padding-x',
         '@actions-hidden & align=end': '0 $cell-padding-x',
       },
@@ -1514,6 +1509,7 @@ export const TableHeaderItem = tasty(Item, {
     // column name and wrong for the sentence explaining it. It lines up as the
     // column does: the `<th>` sets `text-align`, which `Item`'s description
     // would otherwise override.
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- only the case changes: no preset sets `none`, and `t4` inherits the cell's
     Description: { textTransform: 'none', textAlign: 'inherit' },
   },
 });

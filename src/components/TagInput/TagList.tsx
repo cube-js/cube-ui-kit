@@ -119,14 +119,12 @@ const TagRowElement = tasty({
   qa: 'TagInputTag',
   styles: {
     display: 'inline-flex',
-    minWidth: 0,
-    maxWidth: '100%',
+    width: '0 100%',
     radius: true,
     outline: {
-      '': '0 #primary-accent-text.0',
-      focused: '$ring-width #primary-accent-text',
+      '': '0 #primary-accent-text.0 / $outline-offset',
+      focused: '$ring-width #primary-accent-text / $outline-offset',
     },
-    outlineOffset: '$outline-offset',
     transition: 'theme',
     cursor: 'default',
   },

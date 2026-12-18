@@ -21,8 +21,7 @@ import type { Props } from '../../types/props';
 export const OVERLAY_WRAPPER_STYLES: Styles = {
   position: 'fixed',
   display: 'grid',
-  left: 0,
-  top: 0,
+  inset: '0 top left',
   placeItems: {
     '': 'center',
     'type=fullscreen': 'center',

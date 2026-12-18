@@ -131,6 +131,7 @@ const CheckboxElement = tasty({
       '': '#primary-text.0',
       focused: '$ring-width #primary-text',
     },
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `outlineOffset` in `inputStyles` must still apply, and Tasty's `/ offset` outranks it (tenphi/tasty#557)
     outlineOffset: '$outline-offset',
     transition: 'theme',
   },

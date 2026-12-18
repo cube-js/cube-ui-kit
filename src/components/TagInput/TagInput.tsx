@@ -360,8 +360,7 @@ const INSIDE_WRAPPER_STYLES: Styles = {
   Suffix: {
     position: 'relative',
     alignSelf: 'stretch',
-    margin: '(-1 * $tag-inset)',
-    marginLeft: '(-1 * $suffix-space)',
+    margin: '(-1 * $tag-inset), (-1 * $suffix-space) left',
   },
 };
 
