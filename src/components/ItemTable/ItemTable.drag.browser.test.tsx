@@ -368,7 +368,7 @@ describe('ItemTable rows dragged out of the table', () => {
   });
 
   it.each(['link', 'action'] as const)(
-    'picks a tree row up on Enter whatever its %s: a tree row opens nothing on Enter',
+    'opens a tree row on a screen reader click whatever its %s, and picks it up on Enter',
     async (kind) => {
       const { navigate, onRowAction } = renderOpenable(
         kind,
@@ -382,12 +382,26 @@ describe('ItemTable rows dragged out of the table', () => {
         true,
       );
       const path = screen.getByTestId('path');
+      const opened = kind === 'link' ? navigate : onRowAction;
 
+      // React Aria reads a click with `detail: 0` as a screen reader's: it
+      // opens the row and starts no drag.
+      await act(async () =>
+        (
+          row('f0').querySelector('[data-element="RowLink"]') ?? row('f0')
+        ).dispatchEvent(
+          new MouseEvent('click', { bubbles: true, cancelable: true }),
+        ),
+      );
+      expect(opened).toHaveBeenCalledOnce();
+      expect(row('f0')).not.toHaveAttribute('data-dragging');
+      expect(path).not.toHaveAttribute('data-target');
+
+      // A tree row opens nothing on Enter, so Enter picks it up.
       await act(() => row('f0').focus());
       await key('{Enter}');
       await vi.waitFor(() => expect(path).toHaveAttribute('data-target'));
-      expect(navigate).not.toHaveBeenCalled();
-      expect(onRowAction).not.toHaveBeenCalled();
+      expect(opened).toHaveBeenCalledOnce();
 
       await key('{Escape}');
       await vi.waitFor(() => expect(path).not.toHaveAttribute('data-target'));

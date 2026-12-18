@@ -150,13 +150,13 @@ function Row(
 }
 
 /**
- * The drag state of a row that Enter opens, in a table that may not select.
+ * The drag state of a row that a click opens, in a table that may not select.
  *
- * React Aria finishes `hasAction` only in a collection that selects: there it
- * names Alt+Enter in the row's description and drops `useDrag`'s `onClick`,
- * which turns a screen reader's click, and the click the table sends a row
- * link on Enter, into a drag. So the selection mode reads `'single'` here, as
- * in `DataTable`'s column drag. Nothing is selected through it.
+ * Only in a collection that selects does React Aria drop `useDrag`'s
+ * `onClick`, which turns a screen reader's click, and the click the table
+ * sends a row link on Enter, into a drag; and only there does `hasAction` name
+ * Alt+Enter in the row's description. So the selection mode reads `'single'`
+ * here, as in `DataTable`'s column drag. Nothing is selected through it.
  */
 function selectingDragState(
   state: DraggableCollectionState,
@@ -185,10 +185,13 @@ function selectingDragState(
  */
 function DraggableRow(props: TableRowProps) {
   const { rowKey, dragState, hasAction = false } = props;
+  // `TableView` marks a row a click opens, its link or action, a tree's rows
+  // included; `hasAction` is only the flat ones Enter opens.
+  const isClickable = props.rowProps['data-clickable'] != null;
 
   const { dragProps } = useDraggableItem(
     { key: rowKey, hasAction },
-    hasAction ? selectingDragState(dragState!) : dragState!,
+    isClickable ? selectingDragState(dragState!) : dragState!,
   );
 
   // Whether a drop lands *on* this row comes in `rowProps` as
