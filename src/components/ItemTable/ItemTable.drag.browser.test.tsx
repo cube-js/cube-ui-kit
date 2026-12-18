@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import { isTextDropItem, useDrop } from 'react-aria';
+import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 import { userEvent as realInput } from 'vitest/browser';
 
 import { act, render, renderWithRoot, screen } from '../../test';
@@ -44,6 +45,12 @@ const row = (key: string) =>
 async function key(input: string) {
   await act(() => realInput.keyboard(input));
 }
+
+// A keyboard drag is global: one a failed test leaves running would take the
+// keys of every test after it.
+afterEach(async () => {
+  if (isVirtualDragging()) await key('{Escape}');
+});
 
 const middleOf = (element: Element) => {
   const rect = element.getBoundingClientRect();
@@ -204,17 +211,146 @@ describe('ItemTable drop target context', () => {
 
     expect(ring('f1').outlineStyle).toBe('solid');
     expect(parseFloat(ring('f1').outlineWidth)).toBeGreaterThan(0);
-    // Not the focus ring the dragged row keeps.
-    expect(parseFloat(ring('r0').outlineWidth)).toBeGreaterThan(0);
-    expect(ring('f1').outlineColor).not.toBe(ring('r0').outlineColor);
     expect(parseFloat(ring('f0').outlineWidth)).toBe(0);
+    // Focus went to the target with the drag, so the dragged row has no ring.
+    expect(parseFloat(ring('r0').outlineWidth)).toBe(0);
+    const targetColor = ring('f1').outlineColor;
 
     await key('{Escape}');
     await vi.waitFor(() =>
       expect(row('f1')).not.toHaveAttribute('data-drop-target'),
     );
     expect(parseFloat(ring('f1').outlineWidth)).toBe(0);
+    // Back on the dragged row: the focus ring, in another color.
+    await vi.waitFor(() =>
+      expect(parseFloat(ring('r0').outlineWidth)).toBeGreaterThan(0),
+    );
+    expect(ring('r0').outlineColor).not.toBe(targetColor);
   });
+});
+
+describe('ItemTable focus in a keyboard drag', () => {
+  /** A folder table whose drops onto a folder are recorded. */
+  function renderFolderTable({
+    data = ITEMS,
+    isTree = false,
+    height,
+    isVirtualized,
+  }: {
+    data?: TreeItem[];
+    isTree?: boolean;
+    height?: string;
+    isVirtualized?: boolean;
+  } = {}) {
+    const drops: { keys: string[]; target: string }[] = [];
+
+    renderWithRoot(
+      <ItemTable<TreeItem>
+        data={data}
+        columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+        height={height}
+        isVirtualized={isVirtualized}
+        getRowChildren={isTree ? (item) => item.children : undefined}
+        dropOnRow={{
+          isTarget: (item) => !!item.isFolder,
+          onDrop: (dragged, target) => {
+            drops.push({
+              keys: dragged.map((item) => item.id),
+              target: target.id,
+            });
+          },
+        }}
+      />,
+    );
+
+    return drops;
+  }
+
+  /** The row a drop would land on. */
+  const target = () =>
+    body().querySelector<HTMLTableRowElement>('tr[data-drop-target]');
+
+  /** `row` is inside the scroller, and clear of its sticky header. */
+  function expectInView(row: HTMLElement) {
+    const scroller = row.closest<HTMLElement>('[data-element="Scroller"]')!;
+    const head = scroller.querySelector('thead')!.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+
+    expect(box.top).toBeGreaterThanOrEqual(head.bottom - 1);
+    expect(box.bottom).toBeLessThanOrEqual(
+      scroller.getBoundingClientRect().bottom + 1,
+    );
+  }
+
+  it.each([false, true])(
+    'moves focus with the target and back to the dragged row on Escape (tree: %s)',
+    async (isTree) => {
+      renderFolderTable({ isTree });
+
+      await act(() => row('r0').focus());
+      await key('{Enter}');
+      await vi.waitFor(() => expect(target()).toHaveFocus());
+      const first = target()!.dataset.key;
+
+      await key('{ArrowDown}');
+      await vi.waitFor(() => expect(target()?.dataset.key).not.toBe(first));
+      await vi.waitFor(() => expect(target()).toHaveFocus());
+
+      await key('{Escape}');
+      await vi.waitFor(() => expect(row('r0')).toHaveFocus());
+      expect(target()).toBeNull();
+      // The tab stop came back with it.
+      expect(row('r0')).toHaveAttribute('tabindex', '0');
+    },
+  );
+
+  it('leaves focus on the row it dropped onto, as the tab stop', async () => {
+    const drops = renderFolderTable();
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(row('f1')).toHaveFocus());
+
+    await key('{Enter}');
+    await vi.waitFor(() =>
+      expect(drops).toEqual([{ keys: ['r0'], target: 'f1' }]),
+    );
+    expect(row('f1')).toHaveFocus();
+    expect(row('f1')).toHaveAttribute('tabindex', '0');
+    expect(row('r0')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it.each([false, true])(
+    'scrolls a target in to focus it, and the dragged row back on Escape (tree: %s)',
+    async (isTree) => {
+      // Fewer rows than a page, so the folder at the end is on this one.
+      const data: TreeItem[] = [
+        ...Array.from({ length: 44 }, (_, index) => ({
+          id: `r${index}`,
+          name: `Report ${index}`,
+        })),
+        { id: 'f9', name: 'Archive', isFolder: true },
+      ];
+
+      renderFolderTable({ data, isTree, height: '240px', isVirtualized: true });
+
+      // The virtual window hasn't mounted the folder at the end yet.
+      expect(row('f9')).toBeNull();
+
+      await act(() => row('r0').focus());
+      await key('{Enter}');
+      await vi.waitFor(() => expect(row('f9')).toHaveFocus());
+      expectInView(row('f9'));
+      // Scrolled that far, the window has let the dragged row go, so React
+      // Aria's own return of focus to it finds nothing to focus.
+      expect(row('r0')).toBeNull();
+
+      await key('{Escape}');
+      await vi.waitFor(() => expect(row('r0')).toHaveFocus());
+      expectInView(row('r0'));
+      expect(row('r0')).toHaveAttribute('tabindex', '0');
+    },
+  );
 });
 
 describe('ItemTable rows dragged out of the table', () => {

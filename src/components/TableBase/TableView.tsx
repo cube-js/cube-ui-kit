@@ -14,6 +14,7 @@ import {
   useState,
 } from 'react';
 import { useTreeItem, VisuallyHidden } from 'react-aria';
+import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 
 import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
@@ -96,7 +97,11 @@ import {
 } from './use-table-selection';
 import { useTableTooltipRefresh } from './use-table-tooltip-refresh';
 
-import type { Key, Node } from '@react-types/shared';
+import type {
+  DraggableCollectionEndEvent,
+  Key,
+  Node,
+} from '@react-types/shared';
 import type { Virtualizer } from '@tanstack/react-virtual';
 import type { Styles } from '@tenphi/tasty';
 import type {
@@ -108,7 +113,11 @@ import type {
   PointerEvent as ReactPointerEvent,
   RefObject,
 } from 'react';
-import type { DroppableCollectionState, TreeState } from 'react-stately';
+import type {
+  DraggableCollectionState,
+  DroppableCollectionState,
+  TreeState,
+} from 'react-stately';
 import type { NavigateArg } from '../../providers/navigation.types';
 import type { ColorThemeConfig } from '../../tokens/color-theme';
 import type { CubeMenuTriggerProps } from '../Menu/MenuTrigger';
@@ -210,12 +219,26 @@ function isGridMultiselectable(
 }
 
 /**
- * Whether a drop would land *on* this body row now: the row's
- * `data-drop-target` highlight and the render context's `isDropTarget` both
- * read it. React Aria offers that position only for a row that accepts it, and
- * keeps the target as state in `DraggableCollection`, so the table renders
- * again whenever it moves, for a pointer drag and a keyboard one alike. A
- * pinned row is outside the drag collection, so never a target.
+ * The body row a drop would land *on* now, if any. React Aria offers that
+ * position only for a row that accepts it, and keeps the target as state in
+ * `DraggableCollection`, so the table renders again whenever it moves, for a
+ * pointer drag and a keyboard one alike.
+ */
+function dropTargetRowKey(
+  isDraggable: boolean,
+  dropState: DroppableCollectionState | undefined,
+) {
+  const target = dropState?.target;
+
+  return isDraggable && target?.type === 'item' && target.dropPosition === 'on'
+    ? target.key
+    : null;
+}
+
+/**
+ * Whether this body row is the drop target: the row's `data-drop-target`
+ * highlight and the render context's `isDropTarget` both read it. A pinned row
+ * is outside the drag collection, so never a target.
  */
 function isRowDropTarget(
   isDraggable: boolean,
@@ -223,14 +246,35 @@ function isRowDropTarget(
   rowKey: Key,
   pinnedEdge?: 'top' | 'bottom',
 ) {
-  const target = dropState?.target;
-
   return (
-    isDraggable &&
-    pinnedEdge == null &&
-    target?.type === 'item' &&
-    target.dropPosition === 'on' &&
-    target.key === rowKey
+    pinnedEdge == null && dropTargetRowKey(isDraggable, dropState) === rowKey
+  );
+}
+
+/**
+ * The rows' drag state, which also calls `onCancel` when a drag ends with
+ * nothing dropped. A proxy, not a copy: `draggingKeys` and `draggedKey` are
+ * live getters.
+ */
+function cancelReportingDragState(
+  state: DraggableCollectionState | undefined,
+  onCancel: () => void,
+): DraggableCollectionState | undefined {
+  return (
+    state &&
+    new Proxy(state, {
+      get: (target, prop) =>
+        prop === 'endDrag'
+          ? (event: DraggableCollectionEndEvent) => {
+              target.endDrag(event);
+              // A dragged row the virtual window unmounts ends its own part of
+              // a keyboard drag with a cancel while the drag goes on.
+              if (event.dropOperation === 'cancel' && !isVirtualDragging()) {
+                onCancel();
+              }
+            }
+          : Reflect.get(target, prop),
+    })
   );
 }
 
@@ -2560,7 +2604,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         height={height}
         index={isVirtual ? virtualIndex : undefined}
         measureRef={isVirtual ? virtualizer.measureElement : undefined}
-        dragState={isReorderable ? dragState : undefined}
+        dragState={isReorderable ? rowDragState : undefined}
         tree={
           treeNode && treeEntry
             ? {
@@ -3057,6 +3101,57 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       ownedRow.current = null;
       scrollerRef.current?.focus({ preventScroll: true });
     }
+  });
+
+  // A keyboard or screen reader drag puts focus on the row it would drop on,
+  // as React Aria's own rows do from `useDroppableItem`, so the focus ring is
+  // where Enter drops. These rows don't register as drop items, so the table
+  // moves focus itself, the way its row keys do: a virtualized row scrolled in,
+  // `preventScroll`, then the reveal. Only a new target is, and a pointer drag
+  // leaves focus alone. A drag that drops nothing, as on Escape, puts focus
+  // back on the row it picked up. React Aria does that too, but only while the
+  // virtual window still holds that row, so the table does it as well.
+  const dropTargetKey = dropTargetRowKey(isReorderable, dropState);
+  const focusedDropTargetKey = useRef<Key | null>(null);
+  // The row a keyboard drag picked up. The drag state forgets it once the
+  // virtual window unmounts the row, so the table keeps it while the drag runs.
+  const keyboardDragKey = useRef<Key | null>(null);
+  const isDragCancelled = useRef(false);
+  const rowDragState = cancelReportingDragState(dragState, () => {
+    isDragCancelled.current = true;
+  });
+
+  function focusRowByKey(key: Key) {
+    if (!tree) {
+      focusFlatRow({ key, index: rowIndexForKey(key) });
+    } else if (cellNav.treeRows) {
+      cellNav.treeRows.focusRow(key);
+    } else {
+      // React Aria owns a tree's row focus; the tree reveal effect brings the
+      // row on screen.
+      tree.state.selectionManager.setFocusedKey(key);
+    }
+  }
+
+  useEffect(() => {
+    const newTargetKey =
+      dropTargetKey === focusedDropTargetKey.current ? null : dropTargetKey;
+
+    focusedDropTargetKey.current = dropTargetKey;
+
+    if (isVirtualDragging()) {
+      keyboardDragKey.current =
+        dragState?.draggedKey ?? keyboardDragKey.current;
+      if (newTargetKey != null) focusRowByKey(newTargetKey);
+
+      return;
+    }
+
+    const draggedKey = isDragCancelled.current ? keyboardDragKey.current : null;
+
+    keyboardDragKey.current = null;
+    isDragCancelled.current = false;
+    if (draggedKey != null) focusRowByKey(draggedKey);
   });
   // Only used to suppress text selection during the gesture; the range itself
   // lives in a ref so growing it does not re-render on every cell crossed.
