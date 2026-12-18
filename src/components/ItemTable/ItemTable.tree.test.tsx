@@ -3,6 +3,7 @@ import { fireEvent } from '@testing-library/react';
 import { EditIcon } from '../../icons/EditIcon';
 import {
   act,
+  render,
   renderWithRoot,
   screen,
   userEvent,
@@ -10,6 +11,7 @@ import {
   within,
 } from '../../test';
 import { Menu } from '../Menu/Menu';
+import { Root } from '../Root/Root';
 
 import { ItemTable } from './ItemTable';
 
@@ -124,6 +126,53 @@ describe('ItemTable tree rows', () => {
       within(row('root')).getByRole('button', { name: /^Collapse/ }),
     );
     expect(row('branch')).not.toBeInTheDocument();
+  });
+
+  it('runs onRowAction for Enter on a focused tree row', async () => {
+    const onRowAction = vi.fn();
+
+    renderWithRoot(
+      <ItemTable
+        {...treeProps}
+        defaultExpandedKeys={['root']}
+        onRowAction={onRowAction}
+      />,
+    );
+
+    act(() => row('root').focus());
+    await userEvent.keyboard('{ArrowDown}');
+    expect(row('branch')).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+    expect(onRowAction).toHaveBeenCalledTimes(1);
+    expect(onRowAction).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'branch' }),
+      'branch',
+    );
+    // Expansion stays on the arrow keys.
+    expect(row('branch')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens the link of a focused tree row on Enter', async () => {
+    const navigate = vi.fn();
+
+    render(
+      <Root navigation={{ useHref: String, useNavigate: () => navigate }}>
+        <ItemTable
+          {...treeProps}
+          defaultExpandedKeys={['root']}
+          rowLink={(item) => `/items/${item.id}`}
+        />
+      </Root>,
+    );
+
+    act(() => row('root').focus());
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    expect(row('sibling')).toHaveFocus();
+
+    await userEvent.keyboard('{Enter}');
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate.mock.calls[0][0]).toBe('/items/sibling');
   });
 
   it('reports controlled expansion but waits for the prop to change', async () => {
