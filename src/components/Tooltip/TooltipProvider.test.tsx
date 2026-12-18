@@ -2,6 +2,7 @@ import { RefObject } from 'react';
 
 import {
   act,
+  fireEvent,
   hoverWithPointer,
   renderWithRoot,
   screen,
@@ -304,6 +305,20 @@ describe('<TooltipProvider />', () => {
       expect(screen.getByText('3 leads').parentElement).toBe(
         screen.getByTestId('Parent'),
       );
+    });
+
+    // A touch that turned into a scroll fired no click; a later click from
+    // the keyboard or a script is not a tap.
+    it('ignores a click that follows no tap', async () => {
+      renderWithRoot(<Plain />);
+
+      const trigger = screen.getByText('3 leads');
+
+      fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+      fireEvent.click(trigger, { detail: 0 });
+
+      await act(async () => {});
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
 
     it('leaves a tap on a button trigger to the button', async () => {

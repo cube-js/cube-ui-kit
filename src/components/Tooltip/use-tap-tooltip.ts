@@ -6,6 +6,7 @@ import {
   createElement,
   MouseEvent,
   PointerEvent,
+  ReactNode,
   RefObject,
   useContext,
   useRef,
@@ -37,23 +38,38 @@ export type TapTooltipOptions = Pick<
 };
 
 /**
- * The guard around a trigger and its tooltip, which `useTapTooltip`'s handlers
- * go on. React carries a tooltip's events up through its portal to the
- * trigger's parent, so the guard catches a tap on the tooltip too. `display:
- * contents` keeps it out of the layout: the trigger stays a direct flex, grid
- * or inline child of whatever contains it.
+ * The element `useTapTooltip`'s `guardProps` go on. `display: contents` keeps
+ * it out of the layout. Around a tooltip only, as `renderTooltip` puts it; a
+ * component that guards its trigger as well uses `TapTooltipGuard`.
  */
 export const TapTooltipGuardElement = tasty({
   as: 'span',
   styles: { display: 'contents' },
 });
 
+/** Whether a `TapTooltipGuard` around takes the taps here. */
 const TapTooltipOwnerContext = createContext(false);
 
 /**
- * The guard of a component that owns every tap inside it, such as a plain
- * `InfoBadge` or a `Tag`: a `TooltipProvider` it renders, or one in its
- * content, leaves the tap to it rather than taking it first.
+ * Renders a tooltip's content free of any `TapTooltipGuard` around its
+ * trigger: the tooltip is portaled but still in the guard's React tree, and a
+ * tap in it belongs to whatever is in it.
+ */
+export function withoutTapTooltipOwner(children: ReactNode) {
+  return createElement(
+    TapTooltipOwnerContext.Provider,
+    { value: false },
+    children,
+  );
+}
+
+/**
+ * The guard around a trigger and its tooltip, for a component that owns every
+ * tap on its trigger, such as a plain `InfoBadge` or a `Tag`. React carries a
+ * tooltip's events up through its portal to the trigger's parent, so the guard
+ * catches a tap on the tooltip too, and `display: contents` keeps the trigger
+ * a direct flex, grid or inline child of whatever contains it. A
+ * `TooltipProvider` inside leaves the tap to it rather than taking it first.
  */
 export function TapTooltipGuard(
   props: ComponentPropsWithRef<typeof TapTooltipGuardElement>,
@@ -188,7 +204,16 @@ export function useTapTooltip({
     onPointerDownCapture: (event: PointerEvent) => {
       tapRef.current = decideTap(event);
     },
-    onClickCapture: applyTap,
+    // A touch that turns into a scroll fires no `click` on the trigger.
+    onPointerCancelCapture: () => {
+      tapRef.current = null;
+    },
+    onClickCapture: (event: MouseEvent) => {
+      // A `click` from the keyboard or a script follows no `pointerdown`.
+      if (event.detail === 0) tapRef.current = null;
+
+      applyTap();
+    },
   };
 
   return {
