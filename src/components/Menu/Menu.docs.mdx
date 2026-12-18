@@ -178,6 +178,7 @@ For detailed information about all available item properties, see [Item document
 #### Menu-specific Properties
 
 - **`textValue`** `string` — Text for typeahead search
+- **`isIndeterminate`** `boolean` (default: `false`) — Marks the item mixed in a `selectionMode="multiple"` menu: `aria-checked="mixed"` and a dash in place of `icon="checkmark"`'s tick, while the item is not selected. A press selects it. See [Mixed Items](#mixed-items)
 - **`wrapper`** `(item: ReactElement) => ReactElement` — Function to wrap the item
 - **`onAction`** `() => void` — Callback fired when this item is activated, before the Menu's `onAction(key)`
 - **`to`** `string \| Path` — Application destination, resolved by Root's navigation adapter; takes precedence over `href`
@@ -385,6 +386,23 @@ Multiple items can be selected simultaneously.
   <Menu.Item key="option3">Option 3</Menu.Item>
 </Menu>
 ```
+
+#### Mixed Items
+
+An item can also be mixed, for a choice that applies to some of the objects the menu acts on, such as a label on some of the selected files. Mark it `isIndeterminate`: it reports `aria-checked="mixed"`, and with `icon="checkmark"` it shows a dash where the tick goes. A press selects it, as on any unselected item, so derive the mark from your data and drop it once the choice applies to all or none. It works only with `selectionMode="multiple"`, and a selected item shows as selected even when marked.
+
+```jsx
+<Menu selectionMode="multiple" selectedKeys={['finance']}>
+  <Menu.Item key="finance" icon="checkmark">
+    Finance
+  </Menu.Item>
+  <Menu.Item key="sales" icon="checkmark" isIndeterminate>
+    Sales
+  </Menu.Item>
+</Menu>
+```
+
+<Story of={MenuStories.MenuSelectableCheckboxes} />
 
 ## Examples
 
