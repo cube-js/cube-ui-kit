@@ -1082,6 +1082,19 @@ describe('DataTable sort hint', () => {
     await vi.waitFor(() => expect(opacity(indicator)).toBe(1));
   });
 
+  it('keeps a sortable header’s fill on hover: the arrow is the hint', async () => {
+    const { header, away, indicator } = await mount();
+
+    await realInput.hover(away);
+    await vi.waitFor(() => expect(opacity(indicator)).toBe(0));
+    const restFill = getComputedStyle(header).backgroundColor;
+
+    await realInput.hover(header);
+    await vi.waitFor(() => expect(opacity(indicator)).toBeCloseTo(0.4, 2));
+
+    expect(getComputedStyle(header).backgroundColor).toBe(restFill);
+  });
+
   it('leaves a non-sortable header without a hint', async () => {
     const { header, away } = await mount({ columns: COLUMNS });
 

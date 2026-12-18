@@ -435,10 +435,12 @@ export const TableElement = tasty({
       preset: 't3m',
       border: '1bw #border bottom, $column-divider #border right',
       zIndex: { '': 'auto', '@own(pin=start | pin=end)': 3 },
+      // No fill on hover: a sortable header previews its arrow instead
+      // (`$sort-hint`), as Cloud's tables keep their header still. An open
+      // column menu marks the column it acts on.
       fill: {
         '': '#cell-base+#row-overlay.$row-overlay-weight',
-        '(@own(sortable) & @own(:hover)) | @own(menu-open)':
-          '#cell-base+#surface-text.04',
+        '@own(menu-open)': '#cell-base+#surface-text.04',
       },
       // `pointer` wins on a sortable header: sorting is the primary action, and a
       // native drag needs movement while a click does not, so both still work.
