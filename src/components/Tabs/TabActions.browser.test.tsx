@@ -225,6 +225,68 @@ describe('tab actions run on a touch screen', () => {
       expect(onTitleChange).not.toHaveBeenCalled();
     });
 
+    /**
+     * iOS opens the keyboard only for a focus inside the tap. While the menu
+     * held focus, the tab list counted itself unfocused, so it read the
+     * input's focus as focus entering the list and moved it on to the tab in
+     * the same tap. The keyboard closed, and the input's re-focus a frame
+     * later, outside the tap, could not open it again.
+     */
+    it('keeps focus in the rename input through the tap, as iOS needs to open the keyboard', async () => {
+      renderWithRoot(<MenuTabs />);
+
+      await tapAt(centerOf(screen.getByTestId('TabMenu-a')));
+
+      const rename = await screen.findByRole(
+        'menuitem',
+        { name: 'Rename' },
+        { timeout: 2000 },
+      );
+      const onTabFocus = vi.fn();
+
+      screen.getByTestId('Tab-a').addEventListener('focus', onTabFocus);
+      await tapAt(centerOf(rename));
+
+      const input = await screen.findByRole(
+        'textbox',
+        { name: 'Edit tab title' },
+        { timeout: 2000 },
+      );
+
+      // Past the menu's exit and the input's own re-focus window.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      });
+      expect(onTabFocus).not.toHaveBeenCalled();
+      expect(input).toHaveFocus();
+    });
+
+    it('returns focus to the tab after a rename, with the arrow keys moving between tabs', async () => {
+      const user = userEvent.setup();
+      const onTitleChange = vi.fn();
+
+      renderWithRoot(<MenuTabs onTitleChange={onTitleChange} />);
+      await tapMenuItem('Rename');
+
+      const input = await screen.findByRole(
+        'textbox',
+        { name: 'Edit tab title' },
+        { timeout: 2000 },
+      );
+
+      await waitFor(() => expect(input).toHaveFocus(), { timeout: 2000 });
+      await user.keyboard('Renamed{Enter}');
+
+      await waitFor(() =>
+        expect(onTitleChange).toHaveBeenCalledWith('a', 'Renamed'),
+      );
+      await waitFor(() => expect(screen.getByTestId('Tab-a')).toHaveFocus());
+
+      await user.keyboard('{ArrowRight}');
+
+      await waitFor(() => expect(screen.getByTestId('Tab-b')).toHaveFocus());
+    });
+
     it('runs an item’s action once, for its own tab', async () => {
       const onAction = vi.fn();
 

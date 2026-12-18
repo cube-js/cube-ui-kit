@@ -45,7 +45,8 @@ import { useTabEditing } from './use-tab-editing';
 import { useTabIndicator } from './use-tab-indicator';
 import { useWheelScrollStrip } from './use-wheel-scroll-strip';
 
-import type { Key } from '@react-types/shared';
+import type { FocusableElement, Key } from '@react-types/shared';
+import type { FocusEvent } from 'react';
 import type {
   CubeTabListProps,
   CubeTabPanelProps,
@@ -482,6 +483,21 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
   }, [state]);
   const { tabListProps } = useTabList(ariaProps, listState, listRef);
 
+  // React Aria's tab list moves focus to its focused tab when focus enters the
+  // list from outside. A rename from a tab's menu or context menu focuses the
+  // title's input while the list counts itself unfocused (the menu held
+  // focus), so the list read that as focus entering it and moved it on to the
+  // tab button in the same tap. iOS then closed the keyboard, and the input's
+  // re-focus a frame later, outside the tap, could not open it again. So the
+  // list passes over focus in a field inside a tab (the rename input is the
+  // only one); the tab takes focus back when editing ends, and the list counts
+  // that one.
+  const { onFocus: onTabListFocus, ...tabListDomProps } = tabListProps;
+  const handleTabListFocus = (e: FocusEvent<FocusableElement>) => {
+    if ((e.target as Element).tagName === 'INPUT') return;
+    onTabListFocus?.(e);
+  };
+
   // Handle selection from TabPicker (needs to update internal state in uncontrolled mode)
   const handleTabPickerSelect = useEvent((key: string) => {
     if (disabledKeys.has(key)) return;
@@ -657,7 +673,11 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
     collectionProps: Record<string, unknown> = {},
   ) => (
     <div
-      {...mergeProps(tabListProps, collectionProps)}
+      {...mergeProps(
+        tabListDomProps,
+        { onFocus: handleTabListFocus },
+        collectionProps,
+      )}
       ref={handleListRef}
       data-element="TabList"
       data-qa={listQa.qa}
