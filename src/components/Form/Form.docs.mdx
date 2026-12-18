@@ -127,7 +127,7 @@ function SearchForm() {
 
 <Canvas of={FormStories.Horizontal} />
 
-A side or split label needs no mobile variant. In a narrow row, such as a phone, a narrow dialog or a side panel, the input moves under its label and takes the row, as under a top label. Beside a split label, it moves when the row cannot hold a 20x label column and the input at its natural width, its message included, so a switch, a checkbox and segmented tabs usually stay at the end. Beside a side label, it moves when its column would be narrower than 25x, so the side fields of a form stack together. The row's own width decides, so the same form fits a phone and a desktop dialog. To keep an input at a fixed width, set its `controlWidth`.
+A side or split label needs no mobile variant. In a narrow row, such as a phone, a narrow dialog or a side panel, the input moves under its label and takes the row, as under a top label. Beside a split label, it moves when the row cannot hold a 20x label column and the input at its natural width, its message included, so a switch, a checkbox and segmented tabs usually stay at the end. Beside a side label, it moves when its column would be narrower than 25x, so the side fields of a form stack together. The row's own width decides, so the same form fits a phone and a desktop dialog. A split field in a row sized to its content, such as a `Flex` row or a horizontal form, moves its control under a label shorter than 20x. To keep an input at a fixed width, set its `controlWidth`.
 
 <Canvas of={FormStories.NarrowRows} />
 

@@ -31,11 +31,12 @@ const FieldElement = tasty({
     // stays beside its label while the row has room for both, and otherwise
     // moves under the label and takes the row, as under a top label. A split
     // input needs its natural width, so in a narrow dialog or panel, or on a
-    // phone, a text input or a select stacks, while a switch or a checkbox
-    // stays at the end. A side input needs a 25x column, so every side field
-    // of a form stacks at the same width, and text in a `Field` wraps in its
-    // column as before. A field that fills its height keeps the input beside
-    // its label: its input takes the height of the row.
+    // phone, a text input or a select with a wide value stacks, while a
+    // switch or a checkbox stays at the end. A side input needs a 25x column,
+    // so every side field of a form stacks at the same width, and text in a
+    // `Field` wraps in its column as before. A field that fills its height
+    // keeps the input beside its label: its input takes the height of the
+    // row.
     display: {
       '': 'grid',
       'has-sider | has-split': 'flex',
