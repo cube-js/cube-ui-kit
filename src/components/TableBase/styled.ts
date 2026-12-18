@@ -146,9 +146,11 @@ const CELL_STYLES: Styles = {
   // forced colors, which drop every shadow. Twice the selection ring, so it
   // still reads inside a selected range.
   outline: {
-    '': 'none / (-2 * $ring-width)',
-    '@own(:focus-visible)': '(2 * $ring-width) #focus / (-2 * $ring-width)',
+    '': 'none',
+    '@own(:focus-visible)': '(2 * $ring-width) #focus',
   },
+  // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `outlineOffset` in `cellStyles` must still apply, and Tasty's `/ offset` outranks it (tenphi/tasty#557)
+  outlineOffset: '(-2 * $ring-width)',
   // The frame's rounded corner, mirrored onto the cell that meets it. Without
   // it a selected cell there has its ring sliced off at 45°, since the root
   // clips with a radius. One border-width smaller than the frame's, because the
@@ -524,10 +526,6 @@ export const TableElement = tasty({
 
     /**
      * The column resize handle, on the header cell's trailing edge.
-     *
-     * Its `inset` takes plain values only: an arithmetic form once compiled to
-     * garbage (`32px -24px 1px 16px`), which put the handle inside the body and
-     * collapsed its height.
      */
     Resizer: {
       $: '> Scroller > Table > Head > HeadRow > HeaderCell >',
