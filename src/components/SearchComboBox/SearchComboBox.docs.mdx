@@ -236,11 +236,18 @@ useEffect(() => {
     return;
   }
   setIsLoading(true);
+  // A response for an older value must not overwrite a newer one.
+  let isStale = false;
   const handle = setTimeout(async () => {
-    setResults(await fetchCountries(value));
+    const next = await fetchCountries(value);
+    if (isStale) return;
+    setResults(next);
     setIsLoading(false);
   }, 400); // debounce is your responsibility
-  return () => clearTimeout(handle);
+  return () => {
+    isStale = true;
+    clearTimeout(handle);
+  };
 }, [value]);
 
 <SearchComboBox
