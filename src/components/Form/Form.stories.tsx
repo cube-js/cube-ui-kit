@@ -7,8 +7,10 @@ import { ComboBox } from '../ComboBox/ComboBox';
 import { Input } from '../Input/Input';
 import { Radio } from '../RadioGroup/Radio';
 import { RadioGroup } from '../RadioGroup/RadioGroup';
+import { Select } from '../Select/Select';
 import { Space } from '../Space/Space';
 import { Switch } from '../Switch/Switch';
+import { TextInput } from '../TextInput/TextInput';
 
 import { ResetButton } from './ResetButton';
 import { SubmitButton } from './SubmitButton';
@@ -347,6 +349,69 @@ export const Horizontal: Story = {
   args: {
     orientation: 'horizontal',
     labelPosition: 'side',
+  },
+};
+
+const NARROW_ROW_DEFAULTS = {
+  name: 'Revenue analytics workspace',
+  scope: 'org',
+  memory: true,
+  summary: false,
+  channel: 'lts',
+};
+
+function NarrowRowFields({
+  labelPosition,
+}: {
+  labelPosition: 'side' | 'split';
+}) {
+  const form = Form.useController({ defaultValues: NARROW_ROW_DEFAULTS });
+
+  return (
+    <Form form={form} labelPosition={labelPosition} width="45x">
+      <TextInput
+        name="name"
+        label="Display name of the agent space"
+        description="Shown in the sidebar and in every shared link."
+      />
+      <Select
+        name="scope"
+        label="Scope"
+        description="Who can see and use this agent space."
+      >
+        <Select.Item key="org">Whole organization</Select.Item>
+        <Select.Item key="me">Only me</Select.Item>
+      </Select>
+      <Switch
+        name="memory"
+        label="Remember conversations"
+        description="Agents recall earlier chats with the same user."
+      />
+      <Checkbox name="summary" label="Send a weekly summary" />
+      <Radio.Tabs name="channel" label="Update channel">
+        <Radio value="lts">LTS</Radio>
+        <Radio value="regular">Regular</Radio>
+      </Radio.Tabs>
+    </Form>
+  );
+}
+
+export const NarrowRows: Story = {
+  render: function NarrowRows() {
+    return (
+      <Space flow="row wrap" gap="6x" placeItems="start">
+        <NarrowRowFields labelPosition="split" />
+        <NarrowRowFields labelPosition="side" />
+      </Space>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Split (left) and side (right) labels in a phone-wide column. A control moves under its label and takes the row: beside a split label when it cannot keep its natural width, so a switch, a checkbox and segmented tabs stay at the end; beside a side label when its column would be narrower than 30x.',
+      },
+    },
   },
 };
 
