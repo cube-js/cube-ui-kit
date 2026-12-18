@@ -180,7 +180,11 @@ export { Placeholder } from './components/Placeholder/Placeholder';
 export type { CubePlaceholderProps } from './components/Placeholder/Placeholder';
 export { Skeleton } from './components/Skeleton/Skeleton';
 export type { CubeSkeletonProps } from './components/Skeleton/Skeleton';
-export { CubeLogo, CubeFullLogo } from './components/CubeLogo/CubeLogo';
+export {
+  CubeLogo,
+  CubeFullLogo,
+  CubeWordmark,
+} from './components/CubeLogo/CubeLogo';
 export type { CubeLogoProps } from './components/CubeLogo/CubeLogo';
 export { NoDataIcon } from './components/NoDataIcon/NoDataIcon';
 export { Badge } from './components/Badge/Badge';

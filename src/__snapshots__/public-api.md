@@ -334,6 +334,7 @@ type       CubeTreeNodeData
 type       CubeTreeProps
 type       CubeUseActionProps
 type       CubeWeekPickerProps
+value      CubeWordmark
 type       CubeYearPickerProps
 value      CurrencyDollarIcon
 type       CurrencyOptions

@@ -1,5 +1,5 @@
 import { mergeStyles, tasty } from '@tenphi/tasty';
-import { ForwardedRef, forwardRef } from 'react';
+import { ForwardedRef, forwardRef, Ref } from 'react';
 
 import { CubeIconProps, Icon } from '../../icons/Icon';
 
@@ -10,9 +10,9 @@ import { CubeIconProps, Icon } from '../../icons/Icon';
  * variant is an outlined cube, the dark variant is filled differently so it keeps
  * its weight against a dark surface. Both are rendered and swapped by the global
  * `@dark` state rather than picked in JS, so the logo follows the scheme without a
- * re-render and works in SSR.
+ * re-render and works in SSR. The wordmark is one drawing in both schemes.
  *
- * Both marks are drawn with `currentColor`, so colour comes from the surrounding
+ * Every path is drawn with `currentColor`, so colour comes from the surrounding
  * text colour (or an explicit `color` prop) — never a baked-in hex. That is the
  * whole reason the previous `CloudLogo` had to go: it hard-coded the old brand
  * hexes and could not adapt.
@@ -36,6 +36,14 @@ const MARK_VIEW_BOX = '0 0 28 28';
 const FULL_VIEW_BOX = '0 0 98 28';
 /** 98 / 28 — used to let width follow height automatically. */
 const FULL_ASPECT_RATIO = '98 / 28';
+/**
+ * Wordmark alone = the x 33–98 slice of the full canvas. It keeps the full
+ * logo's height, so a `CubeLogo` and a `CubeWordmark` of the same `size` line
+ * up the way the two halves of `CubeFullLogo` do.
+ */
+const WORDMARK_VIEW_BOX = '33 0 65 28';
+/** 65 / 28 — used to let width follow height automatically. */
+const WORDMARK_ASPECT_RATIO = '65 / 28';
 
 const MarkPaths = () => (
   <>
@@ -180,3 +188,40 @@ export const CubeFullLogo = forwardRef(function CubeFullLogo(
     </CubeFullLogoElement>
   );
 });
+
+/**
+ * Cube wordmark alone, for a layout that moves the mark and the wordmark apart,
+ * such as a sidebar that keeps the mark and hides the wordmark when it
+ * collapses. Sized like `CubeFullLogo`: `size` sets the height and the width
+ * follows the artwork's ratio. No `scheme`: the wordmark is one drawing.
+ */
+const CubeWordmarkElement = tasty(Icon, {
+  qa: 'CubeWordmark',
+  styles: {
+    // Height still comes from `$icon-size` via `Icon`; width must not.
+    width: 'auto',
+    aspectRatio: WORDMARK_ASPECT_RATIO,
+
+    Svg: {
+      width: 'auto',
+      height: '1em 1em',
+      aspectRatio: WORDMARK_ASPECT_RATIO,
+    },
+  },
+});
+
+export function CubeWordmark(
+  props: CubeIconProps & { ref?: Ref<HTMLSpanElement> },
+) {
+  return (
+    <CubeWordmarkElement aria-label="Cube" role="img" {...props}>
+      <svg
+        fill="none"
+        viewBox={WORDMARK_VIEW_BOX}
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path d={WORDMARK_PATH} fill="currentColor" />
+      </svg>
+    </CubeWordmarkElement>
+  );
+}
