@@ -1,9 +1,20 @@
 import { useControlledState } from '@react-stately/utils';
 import { tasty } from '@tenphi/tasty';
-import { MouseEvent, PointerEvent, useRef, useState } from 'react';
+import {
+  ComponentPropsWithRef,
+  createContext,
+  createElement,
+  MouseEvent,
+  PointerEvent,
+  RefObject,
+  useContext,
+  useRef,
+  useState,
+} from 'react';
 import { useInteractOutside } from 'react-aria';
 
 import { useFrameFocusDismiss } from '../../hooks/use-frame-focus-dismiss';
+import { CONTROL_SELECTOR } from '../../utils/control-selector';
 
 import type { CubeTooltipProviderProps } from './TooltipProvider';
 
@@ -11,7 +22,19 @@ import type { CubeTooltipProviderProps } from './TooltipProvider';
 export type TapTooltipOptions = Pick<
   CubeTooltipProviderProps,
   'isOpen' | 'defaultOpen' | 'onOpenChange' | 'isDisabled' | 'isMaterial'
->;
+> & {
+  /**
+   * Leave a tap that lands in a control (`CONTROL_SELECTOR`), the trigger or
+   * one around it, to that control. For a trigger that may be anything.
+   */
+  yieldToControls?: boolean;
+  /**
+   * The element a tap outside of closes the tooltip, when the handlers go on
+   * the trigger rather than on a guard around it. Defaults to the returned
+   * `guardRef`.
+   */
+  guardRef?: RefObject<HTMLElement | null>;
+};
 
 /**
  * The guard around a trigger and its tooltip, which `useTapTooltip`'s handlers
@@ -20,10 +43,32 @@ export type TapTooltipOptions = Pick<
  * contents` keeps it out of the layout: the trigger stays a direct flex, grid
  * or inline child of whatever contains it.
  */
-export const TapTooltipGuard = tasty({
+export const TapTooltipGuardElement = tasty({
   as: 'span',
   styles: { display: 'contents' },
 });
+
+const TapTooltipOwnerContext = createContext(false);
+
+/**
+ * The guard of a component that owns every tap inside it, such as a plain
+ * `InfoBadge` or a `Tag`: a `TooltipProvider` it renders, or one in its
+ * content, leaves the tap to it rather than taking it first.
+ */
+export function TapTooltipGuard(
+  props: ComponentPropsWithRef<typeof TapTooltipGuardElement>,
+) {
+  return createElement(
+    TapTooltipOwnerContext.Provider,
+    { value: true },
+    createElement(TapTooltipGuardElement, props),
+  );
+}
+
+/** Whether a `TapTooltipGuard` around takes the taps here. */
+export function useIsInTapTooltipOwner() {
+  return useContext(TapTooltipOwnerContext);
+}
 
 /**
  * A tap that toggles the tooltip of a trigger that is not interactive.
@@ -32,7 +77,8 @@ export const TapTooltipGuard = tasty({
  * hover, a tap gives a trigger no visible focus, and a press closes the
  * tooltip, so a tap on a phone opened nothing. On an interactive trigger a
  * tap runs the action instead, so this is only for one that has none: a plain
- * `InfoBadge`, a `Tag`.
+ * `InfoBadge`, a `Tag`, or a `TooltipProvider` whose tap lands in no control
+ * (`yieldToControls`).
  *
  * Put `guardProps` and `guardRef` on a `TapTooltipGuard` around the trigger,
  * and `tooltipProps` over the trigger's tooltip config. The hook holds the
@@ -50,6 +96,8 @@ export function useTapTooltip({
   onOpenChange,
   isDisabled,
   isMaterial,
+  yieldToControls,
+  guardRef: externalGuardRef,
 }: TapTooltipOptions) {
   const [isOpen, setOpen] = useControlledState(
     isOpenProp,
@@ -71,7 +119,8 @@ export function useTapTooltip({
   // `null` for a mouse, whose hover opens the tooltip, and for a disabled
   // tooltip, which would open unseen and take the next `Escape`.
   const tapRef = useRef<boolean | null>(null);
-  const guardRef = useRef<HTMLSpanElement>(null);
+  const ownGuardRef = useRef<HTMLSpanElement>(null);
+  const guardRef = externalGuardRef ?? ownGuardRef;
 
   // A tooltip a tap opened has no hover or focus to end, so a tap anywhere
   // else closes it.
@@ -90,7 +139,13 @@ export function useTapTooltip({
   const guardProps = {
     onPointerDown: (event: PointerEvent) => {
       tapRef.current =
-        event.pointerType === 'mouse' || isDisabled ? null : !isOpen;
+        event.pointerType === 'mouse' ||
+        isDisabled ||
+        (yieldToControls &&
+          event.target instanceof Element &&
+          event.target.closest(CONTROL_SELECTOR))
+          ? null
+          : !isOpen;
 
       if (tapRef.current !== null) event.stopPropagation();
     },
@@ -113,7 +168,7 @@ export function useTapTooltip({
   };
 
   return {
-    guardRef,
+    guardRef: ownGuardRef,
     guardProps,
     tooltipProps: {
       isOpen,

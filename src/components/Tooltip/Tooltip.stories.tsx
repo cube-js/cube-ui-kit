@@ -169,6 +169,41 @@ FunctionPattern.play = async ({ canvasElement }) => {
   await waitFor(() => expect(canvas.getByRole('tooltip')).toBeVisible());
 };
 
+const TapOnTouchTemplate: Story<CubeTooltipProviderProps> = (args) => (
+  <Block padding="2.5x">
+    <TooltipProvider
+      title="Marketing leads and Ana Costa have full access"
+      {...args}
+    >
+      {(triggerProps, ref) => (
+        <Text ref={ref as any} {...triggerProps} tabIndex={0}>
+          3 leads
+        </Text>
+      )}
+    </TooltipProvider>
+  </Block>
+);
+
+/**
+ * On a touch screen, a tap on a trigger with no action toggles its tooltip. A
+ * tap on a control, such as a `Button`, runs its action instead.
+ */
+export const TapOnTouch: typeof TapOnTouchTemplate = TapOnTouchTemplate.bind(
+  {},
+);
+TapOnTouch.play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+
+  await userEvent.pointer({
+    keys: '[TouchA]',
+    target: await canvas.findByText('3 leads'),
+  });
+
+  await waitFor(() => expect(canvas.getByRole('tooltip')).toBeVisible());
+};
+// The open tooltip looks as in `FunctionPattern`; the story is about the tap.
+TapOnTouch.parameters = NO_SNAPSHOT;
+
 const DirectFunctionPatternTemplate: Story<CubeTooltipTriggerProps> = (
   args,
 ) => (
