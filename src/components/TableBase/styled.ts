@@ -407,6 +407,15 @@ export const TableElement = tasty({
       position: { '': 'static', 'sticky-header': 'sticky' },
       inset: { '': 'auto', 'sticky-header': '0 top' },
       zIndex: 2,
+      // The select-all checkbox's, as a row's (`Row`): under
+      // `auto-hide-selection` while any part of the header is hovered or holds
+      // focus. The whole head rather than one row, as the checkbox's cell
+      // spans every row of a grouped header.
+      '$selection-shown': {
+        '': 1,
+        'auto-hide-selection': 0,
+        'auto-hide-selection & (@own(:hover) | @own(:focus-within) | @media(hover: none))': 1,
+      },
     },
     HeadRow: {
       $: '> Scroller > Table > Head >',
@@ -510,13 +519,6 @@ export const TableElement = tasty({
       // half its width past the table and the scroller gains a few pixels of
       // horizontal scroll onto blank space.
       '$resizer-offset': { '': '-.5x', '@own(last-column)': '0px' },
-      // The select-all checkbox's, as a row's (`Row`): under
-      // `auto-hide-selection` while its own cell is hovered or holds focus.
-      '$selection-shown': {
-        '': 1,
-        'auto-hide-selection': 0,
-        'auto-hide-selection & (@own(:hover) | @own(:focus-within) | @media(hover: none))': 1,
-      },
     }),
 
     /**
@@ -814,7 +816,7 @@ export const TableElement = tasty({
       placeContent: 'center',
       placeItems: 'center',
       height: '100%',
-      // Its row's or header cell's `$selection-shown`, which hides it until
+      // Its row's or the header's `$selection-shown`, which hides it until
       // hover or focus under `auto-hide-selection`. Hidden, it still takes a
       // click: the pointer over it shows it.
       opacity: '$selection-shown',

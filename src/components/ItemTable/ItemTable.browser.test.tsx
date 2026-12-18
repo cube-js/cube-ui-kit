@@ -1313,13 +1313,18 @@ describe('bulk checkboxes', () => {
     expect(opacity(box())).toBe(0);
   });
 
-  it('shows the header’s on its own cell’s hover', async () => {
+  it('shows the header’s while any header cell is hovered', async () => {
     await mount(BULK);
 
-    await realInput.hover(box().closest('th')!);
+    // Another column's header, as a row's shows from any of its cells.
+    await realInput.hover(headerCell('region'));
 
     await vi.waitFor(() => expect(opacity(box())).toBe(1));
     expect(opacity(box('r0'))).toBe(0);
+
+    await realInput.hover(box().closest('th')!);
+
+    expect(opacity(box())).toBe(1);
   });
 
   it('shows a row’s while it holds focus', async () => {

@@ -824,7 +824,7 @@ A row's most used action can sit in plain sight as an icon button, with the rest
 
 `bulkActions` implies `selectionMode="multiple"` — a bulk action with no way to select rows is a contradiction, not a configuration.
 
-The checkboxes stay out of sight until they are needed: a row's shows while the row is hovered or holds focus, and the header's while its own cell is hovered or holds focus. Once a row is selected, every checkbox shows, so adding the next row takes one click. A device without hover, such as a touch screen, always shows them, and so does a table with `selectionMode="multiple"` and no `bulkActions`, where the checkbox is the only sign that rows select. A hidden checkbox keeps its place, its tab stop and its accessible name.
+The checkboxes stay out of sight until they are needed: a row's shows while the row is hovered or holds focus, and the header's while any part of the header is. Once a row is selected, every checkbox shows, so adding the next row takes one click. A device without hover, such as a touch screen, always shows them, and so does a table with `selectionMode="multiple"` and no `bulkActions`, where the checkbox is the only sign that rows select. A hidden checkbox keeps its place, its tab stop and its accessible name.
 
 ```jsx
 <ItemTable
