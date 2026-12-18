@@ -1,7 +1,12 @@
-import { setInteractionModality } from '@react-aria/interactions';
 import { createRef, useState } from 'react';
 
-import { act, fireEvent, renderWithRoot, userEvent } from '../../test';
+import {
+  act,
+  fireEvent,
+  hoverWithPointer,
+  renderWithRoot,
+  userEvent,
+} from '../../test';
 
 import { CubeInlineInputRef, InlineInput } from './InlineInput';
 
@@ -759,10 +764,6 @@ describe('<InlineInput />', () => {
   // A host such as a tab list moves between its items on these keys, and
   // they would end the edit there instead of moving the caret.
   describe('Keys that move the caret', () => {
-    // A key press leaves React Aria's interaction modality on the keyboard for
-    // the next spec, where a hover then opens no tooltip.
-    afterEach(() => setInteractionModality('pointer'));
-
     it.each(['{Home}', '{End}', '{ArrowUp}', '{ArrowDown}'])(
       'keeps %s from the host while editing',
       async (key) => {
@@ -775,7 +776,7 @@ describe('<InlineInput />', () => {
         );
 
         await user.dblClick(getByText('X'));
-        act(() => getByRole('textbox').focus());
+        expect(getByRole('textbox')).toHaveFocus();
         await user.keyboard(key);
 
         expect(onHostKeyDown).not.toHaveBeenCalled();
@@ -802,12 +803,11 @@ describe('<InlineInput />', () => {
     });
 
     it('shows the tooltip on hover when an explicit string tooltip is provided', async () => {
-      const user = userEvent.setup();
       const { getByText, findByRole } = renderWithRoot(
         <InlineInput defaultValue="Hello" tooltip="Click to edit" />,
       );
 
-      await user.hover(getByText('Hello'));
+      await hoverWithPointer(getByText('Hello'));
 
       const tooltip = await findByRole('tooltip');
       expect(tooltip).toHaveTextContent('Click to edit');
@@ -827,7 +827,6 @@ describe('<InlineInput />', () => {
     });
 
     it('suppresses auto-tooltip when renderDisplay is provided', async () => {
-      const user = userEvent.setup();
       const { getByText, queryByRole } = renderWithRoot(
         <InlineInput
           defaultValue="raw"
@@ -835,7 +834,7 @@ describe('<InlineInput />', () => {
         />,
       );
 
-      await user.hover(getByText('raw'));
+      await hoverWithPointer(getByText('raw'));
 
       expect(queryByRole('tooltip')).not.toBeInTheDocument();
     });
