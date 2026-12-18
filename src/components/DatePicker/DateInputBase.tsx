@@ -70,6 +70,8 @@ interface CubeDateAtomInputProps
   suffix?: React.ReactNode;
   /** The input box, the picker's own element. */
   wrapperRef?: React.Ref<HTMLDivElement>;
+  /** A click anywhere on the input, its padding included. */
+  onInputClick?: () => void;
 }
 
 function DateInputBase(props: CubeDateAtomInputProps, ref) {
@@ -90,6 +92,7 @@ function DateInputBase(props: CubeDateAtomInputProps, ref) {
     size = 'medium',
     suffix,
     wrapperRef,
+    onInputClick,
   } = props;
 
   let styles = extractStyles(props, CONTAINER_STYLES);
@@ -135,6 +138,7 @@ function DateInputBase(props: CubeDateAtomInputProps, ref) {
           data-size={size}
           role="presentation"
           styles={inputStyles}
+          onClick={onInputClick}
         >
           {children}
         </DateInputElement>

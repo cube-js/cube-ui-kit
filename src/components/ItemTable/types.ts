@@ -345,9 +345,15 @@ export interface CubeItemTableProps<T = any>
    * because ag-grid cannot re-render one cell from React state.
    */
   dropOnRow?: {
-    /** Which rows can receive a drop. */
+    /**
+     * Which rows can receive a drop. Runs on every pointer move and keyboard
+     * step of a drag, like `isAllowed`: keep it cheap.
+     */
     isTarget: (row: T) => boolean;
-    /** Pair-specific guard, e.g. a folder cannot be dropped into itself. */
+    /**
+     * Pair-specific guard, e.g. a folder cannot be dropped into itself. A row
+     * it refuses is not offered as the drop target.
+     */
     isAllowed?: (dragged: T[], target: T) => boolean;
     onDrop: (dragged: T[], target: T) => void | Promise<void>;
   };

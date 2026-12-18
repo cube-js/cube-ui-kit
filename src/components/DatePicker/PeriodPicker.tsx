@@ -205,6 +205,9 @@ function PeriodPickerImpl<T extends DateValue>(
         props.inputStyles,
       )}
       disableFocusRing={isFocusedButton}
+      // The whole input shows the pointer, so a press anywhere on it opens,
+      // not only one on the text.
+      onInputClick={() => !isDisabled && !isReadOnly && setOpen(true)}
       isDisabled={isDisabled}
       isReadOnly={isReadOnly}
       isInvalid={isInvalid}
@@ -240,7 +243,6 @@ function PeriodPickerImpl<T extends DateValue>(
       <PeriodValueElement
         id={valueId}
         mods={{ placeholder: !state.value, disabled: isDisabled }}
-        onClick={() => !isDisabled && !isReadOnly && setOpen(true)}
       >
         {displayText}
       </PeriodValueElement>

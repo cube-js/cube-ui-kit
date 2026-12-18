@@ -53,6 +53,29 @@ function ownEventsOnly(props: Record<string, any>) {
   return next;
 }
 
+const PRESS_KEY_HANDLERS = ['onKeyDown', 'onKeyUp'];
+
+/**
+ * React Aria's row key handlers, with Enter left to the table. React Aria's
+ * press takes Enter for the tree item's action and stops it, but the table
+ * opens a row's link or runs `onRowAction` on Enter, as it does a flat row.
+ */
+function withoutEnter(props: Record<string, any>) {
+  const next = { ...props };
+
+  for (const name of PRESS_KEY_HANDLERS) {
+    const handler = props[name];
+
+    if (handler) {
+      next[name] = (event: { key: string }) => {
+        if (event.key !== 'Enter') handler(event);
+      };
+    }
+  }
+
+  return next;
+}
+
 /**
  * React Aria's toggle, focusing its row through keyboard cell navigation.
  * React Aria's press marks its collection focused so that it focuses the row
@@ -180,7 +203,9 @@ function TreeRow<T>(props: TableRowProps<T>) {
     : ownTreeItemAria;
 
   const rowProps = mergeProps(
-    focusRow ? ownEventsOnly(treeItemAria.rowProps) : treeItemAria.rowProps,
+    withoutEnter(
+      focusRow ? ownEventsOnly(treeItemAria.rowProps) : treeItemAria.rowProps,
+    ),
     props.rowProps,
   );
 

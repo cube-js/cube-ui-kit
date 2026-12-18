@@ -321,7 +321,7 @@ Supplying `getRowChildren` changes the root to `role="treegrid"`. Rows keep thei
 
 Client sorting runs independently within every sibling collection. Client search retains ancestor paths; a matching parent keeps its complete subtree, and required branches open temporarily without changing `expandedKeys`. Client pagination counts and slices roots, keeping each subtree on its parent's page. Server modes treat the supplied nested page as already processed, and `total` counts roots.
 
-The chevron and Right/Left arrows expand or collapse. Up/Down traverse visible rows, typeahead uses the tree column, and Left on a collapsed child moves to its parent. Ordinary row clicks still activate `onRowAction`/`rowLink`; the disclosure does not. Select-all includes collapsed descendants. Disabled and unselectable descendants are excluded from cascade.
+The chevron and Right/Left arrows expand or collapse. Up/Down traverse visible rows, typeahead uses the tree column, and Left on a collapsed child moves to its parent. Enter and ordinary row clicks still activate `onRowAction`/`rowLink`; the disclosure does not. With `dropOnRow`, Enter picks the row up for a drag instead, as on a flat draggable row. Select-all includes collapsed descendants. Disabled and unselectable descendants are excluded from cascade.
 
 Tree mode ignores `isReorderable`, because a flat reordered array cannot encode parents. `dropOnRow` remains available for folder moves; self/descendant cycles are rejected and selected descendants are collapsed under a dragged ancestor.
 
@@ -705,7 +705,7 @@ The row-header cell is styled as a link — `#purple-text` at weight 600, matchi
 
 `onRowAction` is the non-navigational alternative — Enter, or a click that did not land on a control inside a cell. Use one or the other, not both.
 
-Flat tables with row links, row actions or exposed row menus have a resting body-row tab stop. Up/Down move between rows, Home/End move to the first/last, and Enter activates the focused row's link or action. Down from a focused column header enters the body. Up/Down stop on a disabled row, so a screen reader announces it as disabled, but it stays inert: no link, action, menu, selection, expansion or reordering. Making a row unselectable only disables its checkbox. In-cell controls keep their own keys and Tab behavior, except `ItemTable.RowAction`, which is in the tab order only while its row holds the table's tab stop (see [Row Actions](#row-actions)). Reorderable rows retain their drag shortcuts.
+Flat tables with row links, row actions or exposed row menus have a resting body-row tab stop; tree rows are always focusable (see [Tree Rows](#tree-rows)), and Enter activates them the same way. Up/Down move between rows, Home/End move to the first/last, and Enter activates the focused row's link or action. Down from a focused column header enters the body. Up/Down stop on a disabled row, so a screen reader announces it as disabled, but it stays inert: no link, action, menu, selection, expansion or reordering. Making a row unselectable only disables its checkbox. In-cell controls keep their own keys and Tab behavior, except `ItemTable.RowAction`, which is in the tab order only while its row holds the table's tab stop (see [Row Actions](#row-actions)). Rows that can be dragged (`isReorderable` or `dropOnRow`) keep Enter and their other drag shortcuts.
 
 Keyboard focus emphasizes the row background, including selected rows, matching the kit's list items. Controls inside a row keep their own focus appearance.
 
@@ -901,6 +901,8 @@ Some tables move rows _into_ other rows rather than around them — a workbook i
 ```
 
 This is a **different case from reordering**, and usually the only one a given table wants: Cloud's Workbooks page drags items into folders and never reorders them. The story below is that shape.
+
+A row is offered as the drop target only when the drop would land: `isTarget` accepts it and `isAllowed` accepts the dragged rows with it. Both run on every pointer move and keyboard step of a drag, so keep them cheap and free of side effects. Only the table's own rows drop onto a row: a drag from elsewhere offers no target.
 
 They do compose if you need it — set `isReorderable` as well and a row that refuses a drop falls back to reordering — but that combination is rare. Cloud has to treat them as mutually exclusive because ag-grid cannot express both at once; that restriction does not carry over.
 

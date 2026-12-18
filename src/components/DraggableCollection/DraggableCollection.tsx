@@ -78,8 +78,12 @@ export interface DraggableCollectionProps {
    * collection that accepts item drops usually has a meaningful order already.
    */
   onItemDrop?: (targetKey: Key, draggedKeys: Key[]) => void;
-  /** Which items may receive a drop. Without it, none may. */
-  shouldAcceptItemDrop?: (targetKey: Key) => boolean;
+  /**
+   * Whether a drop of the dragged items on an item would land. Asked only for a
+   * drag of this collection's own items: no other drag may drop on an item.
+   * Without it, none may.
+   */
+  shouldAcceptItemDrop?: (targetKey: Key, draggedKeys: Key[]) => boolean;
   /**
    * The image dragged under the cursor. Receives the keys being dragged rather
    * than React Aria's serialized `DragItem`s, because a caller that wants to
@@ -223,7 +227,9 @@ export function DraggableCollection({
   );
 
   const handleItemDrop = useEvent((e: any) => {
-    if (!onItemDrop) return;
+    // The keys below are this collection's last drag, not a drag from
+    // elsewhere.
+    if (!onItemDrop || !e.isInternal) return;
 
     const keys = [...(e.dropOperation === 'cancel' ? [] : dragKeysRef.current)];
 
@@ -234,17 +240,37 @@ export function DraggableCollection({
   // React Aria has already cleared them from the drag state.
   const dragKeysRef = useRef<Key[]>([]);
 
-  const dropState = useDroppableCollectionState({
+  const baseDropState = useDroppableCollectionState({
     collection: state.collection,
     selectionManager: state.selectionManager,
     onReorder: onReorder ? handleReorder : undefined,
     onItemDrop: onItemDrop ? handleItemDrop : undefined,
-    // `'on'` is only offered for items that accept it; everything else falls
-    // back to reordering, or to nothing.
-    shouldAcceptItemDrop: shouldAcceptItemDrop
-      ? (target: any) => shouldAcceptItemDrop(target.key)
-      : undefined,
   });
+
+  // `'on'` is offered only for an item that accepts a drag of this
+  // collection's own items; everything else falls back to reordering, or to
+  // nothing. React Aria's `shouldAcceptItemDrop` sees neither whether the drag
+  // is internal nor its keys, so the check wraps `getDropOperation`, which the
+  // pointer and the keyboard drag both ask.
+  const dropState: DroppableCollectionState = {
+    ...baseDropState,
+    getDropOperation(e) {
+      const { target } = e;
+
+      if (
+        target.type === 'item' &&
+        target.dropPosition === 'on' &&
+        !(
+          e.isInternal &&
+          shouldAcceptItemDrop?.(target.key, [...e.draggingKeys])
+        )
+      ) {
+        return 'cancel';
+      }
+
+      return baseDropState.getDropOperation(e);
+    },
+  };
 
   const keyboardDelegate = useMemo(
     () =>

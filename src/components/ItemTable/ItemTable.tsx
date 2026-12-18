@@ -336,6 +336,21 @@ function ItemTable<T = any>(
     storage,
   });
 
+  // A row's name: the text of its tree column, else of its row-header column
+  // (the first visible one when none is marked). Tree typeahead and drag and
+  // drop announcements read it.
+  const getRowText = (row: T, index: number): string | null => {
+    const column =
+      resolvedTreeColumnKey != null
+        ? columns.find((entry) => entry.key === resolvedTreeColumnKey)
+        : (columns.find((entry) => !entry.isHidden && entry.isRowHeader) ??
+          columns.find(
+            (entry) => !entry.isHidden && entry.isRowHeader !== false,
+          ));
+
+    return column ? getColumnText(column, row, index) : null;
+  };
+
   const treeState = useTableTreeState<T>({
     roots: pagination.pageTreeRoots,
     allNodesByKey: treeModel?.byKey ?? new Map(),
@@ -343,15 +358,8 @@ function ItemTable<T = any>(
     defaultExpandedKeys,
     forcedExpandedKeys: searchedTree?.forcedExpandedKeys,
     disabledKeys,
-    getTextValue: (node) => {
-      const column = columns.find(
-        (entry) => entry.key === resolvedTreeColumnKey,
-      );
-      return column
-        ? (getColumnText(column, node.row, node.sourceIndex) ??
-            String(node.key))
-        : String(node.key);
-    },
+    getTextValue: (node) =>
+      getRowText(node.row, node.sourceIndex) ?? String(node.key),
     onExpand,
     ariaLabel,
   });
@@ -385,6 +393,9 @@ function ItemTable<T = any>(
   const selection = useItemTableSelection<T>({
     rows: visibleRows,
     rowKeys: visibleRowKeys,
+    getRowText: (row, index) =>
+      getRowText(row, index) ??
+      String(visibleRowKeys?.[index] ?? resolvedGetRowKey(row, index)),
     sortedRows: orderedRows,
     sortedRowKeys: sectionModel?.keys,
     isTree: treeModel != null,

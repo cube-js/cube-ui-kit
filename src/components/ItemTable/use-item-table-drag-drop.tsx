@@ -86,12 +86,17 @@ export function useItemTableDragDrop<T>({
     return map;
   }, [rows, rowKeys, getRowKey]);
 
-  const handleItemDrop = useEvent((targetKey: Key, draggedKeys: Key[]) => {
-    if (!dropOnRow) return;
+  /**
+   * The rows a drop of `draggedKeys` on `targetKey` hands `onDrop`, or `null`
+   * when that drop would do nothing. The hover asks the same question, so a row
+   * is offered as the target only when the drop would land.
+   */
+  const resolveItemDrop = (targetKey: Key, draggedKeys: Key[]) => {
+    if (!dropOnRow) return null;
 
     const target = rowByKeyForDrop.get(String(targetKey));
 
-    if (!target) return;
+    if (!target || !dropOnRow.isTarget(target)) return null;
 
     const topmostDraggedKeys = treeModel
       ? getTopmostKeys(draggedKeys, treeModel.parentOf)
@@ -103,7 +108,7 @@ export function useItemTableDragDrop<T>({
         isTableTreeDescendant(treeModel, targetKey, key),
       )
     ) {
-      return;
+      return null;
     }
 
     const dragged = topmostDraggedKeys
@@ -111,10 +116,18 @@ export function useItemTableDragDrop<T>({
       // A row cannot be dropped on itself.
       .filter((row): row is T => row !== undefined && row !== target);
 
-    if (!dragged.length) return;
-    if (dropOnRow.isAllowed && !dropOnRow.isAllowed(dragged, target)) return;
+    if (!dragged.length) return null;
+    if (dropOnRow.isAllowed && !dropOnRow.isAllowed(dragged, target)) {
+      return null;
+    }
 
-    void dropOnRow.onDrop(dragged, target);
+    return { dragged, target };
+  };
+
+  const handleItemDrop = useEvent((targetKey: Key, draggedKeys: Key[]) => {
+    const drop = resolveItemDrop(targetKey, draggedKeys);
+
+    if (drop) void dropOnRow!.onDrop(drop.dragged, drop.target);
   });
 
   const renderDragPreview = useEvent((keys: Key[]) => (
@@ -126,11 +139,10 @@ export function useItemTableDragDrop<T>({
     />
   ));
 
-  const shouldAcceptItemDrop = useEvent((targetKey: Key) => {
-    const target = rowByKeyForDrop.get(String(targetKey));
-
-    return target != null && (dropOnRow?.isTarget(target) ?? false);
-  });
+  const shouldAcceptItemDrop = useEvent(
+    (targetKey: Key, draggedKeys: Key[]) =>
+      resolveItemDrop(targetKey, draggedKeys) != null,
+  );
 
   const canReorder = !treeModel && isReorderable;
 

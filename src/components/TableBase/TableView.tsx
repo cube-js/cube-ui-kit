@@ -3982,7 +3982,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
               const link = found.element.querySelector<HTMLElement>(
                 '[data-element="RowLink"]',
               );
-              if (link && !tree) {
+              if (link) {
                 event.preventDefault();
                 link.dispatchEvent(
                   new MouseEvent('click', {
