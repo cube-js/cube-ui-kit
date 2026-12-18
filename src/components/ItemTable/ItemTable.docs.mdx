@@ -665,7 +665,7 @@ Deliberately distinct, and not interchangeable:
 | `isRowSelectable` | yes | yes | no |
 | `getRowProps().isDimmed` | yes | yes | **yes** — it is purely visual |
 
-`selectionTooltip` explains an inert checkbox, which is the difference between "this is broken" and "this row is still deploying".
+`selectionTooltip` explains an inert checkbox, which is the difference between "this is broken" and "this row is still deploying". The checkbox stays hoverable and focusable for it, marked `aria-disabled`, so the tooltip opens on hover and on keyboard focus.
 
 #### What select-all reaches
 

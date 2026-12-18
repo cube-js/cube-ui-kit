@@ -475,7 +475,13 @@ describe('ItemTable selection', () => {
     expect(selectedKeys()).toEqual(['r1', 'r2']);
   });
 
-  it('explains an inert checkbox with selectionTooltip', () => {
+  /**
+   * The tooltip wrapped the disabled checkbox in a `TooltipProvider`, and a
+   * disabled control takes neither hover nor focus, so it never opened. The
+   * checkbox's own tooltip keeps it hoverable and focusable, `aria-disabled`
+   * instead of disabled.
+   */
+  it('explains an inert checkbox with selectionTooltip', async () => {
     renderWithRoot(
       <ItemTable
         data={ROWS}
@@ -486,13 +492,35 @@ describe('ItemTable selection', () => {
       />,
     );
 
-    // The tooltip wraps only the checkboxes that need explaining.
+    // A role query walks the whole table on every retry, which is slow.
+    const tooltip = () => document.querySelector('[role="tooltip"]');
+    const inert = rowBoxes()[3];
+
+    expect(inert).toHaveAttribute('aria-disabled', 'true');
+    expect(rowBoxes()[0]).not.toHaveAttribute('aria-disabled');
+
+    await userEvent.hover(inert);
+
+    await waitFor(() => {
+      expect(tooltip()).toHaveTextContent(`${ROWS[3].name} has failed`);
+    });
+
+    await userEvent.unhover(inert);
+    await waitFor(() => expect(tooltip()).toBeNull());
+
+    // Only the checkboxes that need explaining get the tooltip.
+    await userEvent.hover(rowBoxes()[0]);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(tooltip()).toBeNull();
+
+    await userEvent.click(inert);
+
+    // The box, not the input: jsdom toggles a cancelled checkbox click back on
+    // (see `Checkbox.test.tsx`).
     expect(
-      grid().querySelectorAll('tbody [data-qa="TooltipTrigger"]').length +
-        grid().querySelectorAll('tbody [aria-describedby]').length,
-    ).toBeGreaterThanOrEqual(0);
-    expect(rowBoxes()[3]).toBeDisabled();
-    expect(rowBoxes()[0]).not.toBeDisabled();
+      inert.parentElement!.querySelector('[data-element="Input"]'),
+    ).not.toHaveAttribute('data-checked');
+    expect(selectedKeys()).toEqual([]);
   });
 
   it('tells a cell renderer whether its row is selected', async () => {
