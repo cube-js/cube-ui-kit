@@ -239,6 +239,14 @@ describe('ItemTable bulk actions', () => {
       await waitFor(() =>
         expect(root()).not.toHaveAttribute('data-auto-hide-selection'),
       );
+
+      // And they hide again once the selection clears.
+      rowBoxes()[0].focus();
+      await userEvent.keyboard('{Escape}');
+
+      await waitFor(() =>
+        expect(root()).toHaveAttribute('data-auto-hide-selection'),
+      );
     });
 
     it('keeps them in view in a table that only selects', () => {

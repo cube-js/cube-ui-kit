@@ -1196,6 +1196,9 @@ export const TableElement = tasty({
       preset: 't3',
       color: '#surface-text-soft',
       textAlign: 'center',
+      // A blank body, while a load shows no rows: the empty state keeps its
+      // room unseen, so the table neither collapses nor jumps.
+      visibility: { '': 'visible', '@own(blank)': 'hidden' },
     },
 
     /**
@@ -1243,7 +1246,9 @@ export const TableElement = tasty({
      * a sideways scroll. With the header hidden it runs along the top edge.
      *
      * Its base is clear, so the header's own border shows through. It appears
-     * after .2s, so a fast load shows nothing.
+     * after .2s, so a fast load shows nothing. Under reduced motion it holds
+     * still, and in forced colors, which drop the gradient, it is a still line
+     * in the system's highlight color.
      */
     LoadingLine: {
       $: '>',
@@ -1256,18 +1261,24 @@ export const TableElement = tasty({
       // Above the sticky header, which stacks inside the scroller.
       zIndex: 3,
       pointerEvents: 'none',
-      fill: { '': '#clear', '@reduced-motion': '#surface-2-text-soft' },
-      // The highlight is a ninth of the image, a third of the line: a 2.67%
-      // plateau in the middle, feathered to clear 4.67% on each side.
+      // Only forced colors set a fill this has to keep.
+      forcedColorAdjust: 'none',
+      fill: {
+        '': '#clear',
+        '@reduced-motion': '#surface-2-text-soft',
+        '@media(forced-colors: active)': 'Highlight',
+      },
+      // The highlight takes 28% of the line, 9.33% of the three-line image: an
+      // 8% plateau in the middle, feathered to clear over 10% on each side.
       image: {
         '': 'linear-gradient(90deg, #surface-2-text-soft.0 45.33%, #surface-2-text-soft 48.67%, #surface-2-text-soft 51.33%, #surface-2-text-soft.0 54.67%)',
-        '@reduced-motion': 'none',
+        '@reduced-motion | @media(forced-colors: active)': 'none',
       },
       backgroundSize: '300% 100%',
       backgroundRepeat: 'no-repeat',
       animation: {
         '': `${loadingLineSweep} 1.4s linear .2s infinite both`,
-        '@reduced-motion': `${loadingLineAppear} 0s .2s both`,
+        '@reduced-motion | @media(forced-colors: active)': `${loadingLineAppear} 0s .2s both`,
       },
     },
   },

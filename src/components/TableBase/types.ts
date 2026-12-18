@@ -460,12 +460,14 @@ export interface CubeTableColumnLayout<T = any> {
  * How a load is presented.
  *
  * - `line` — keep the rows as they are while a highlight sweeps along the
- *   header's bottom edge. With no rows yet, the body stays blank.
+ *   header's bottom edge. With no rows yet, the body stays blank at the empty
+ *   state's height.
  * - `overlay` — keep the previous rows visible, dimmed, under a sweeping band.
  *   A server page or a re-sort never blanks the table. Skeleton rows with no
  *   rows yet.
  * - `skeleton` — discard the previous rows and show placeholders.
- * - `none` — no visuals beyond `aria-busy`; the page owns the indicator.
+ * - `none` — no visuals beyond `aria-busy`; the page owns the indicator. With
+ *   no rows yet, the body stays blank as under `line`.
  */
 export type CubeTableLoadingIndicator =
   'line' | 'overlay' | 'skeleton' | 'none';

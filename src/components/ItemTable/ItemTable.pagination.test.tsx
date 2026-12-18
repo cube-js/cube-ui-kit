@@ -232,8 +232,14 @@ describe('ItemTable loading behaviour', () => {
     );
 
     // Neither skeleton rows nor a "No items" flash: the line says it loads.
+    // The empty state keeps its room unseen and unread, so the table does not
+    // collapse to its header; the browser suite checks the height.
     expect(document.querySelectorAll('tr[data-placeholder]')).toHaveLength(0);
-    expect(screen.queryByText('No items')).toBeNull();
+    expect(screen.getByText('No items').closest('tr')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(screen.getByText('No items')).toHaveAttribute('data-blank');
     expect(
       document.querySelector('[data-element="LoadingLine"]'),
     ).toBeInTheDocument();
@@ -322,7 +328,11 @@ describe('ItemTable loading behaviour', () => {
       />,
     );
 
-    expect(screen.queryByText('No items')).toBeNull();
+    expect(screen.getByText('No items').closest('tr')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(screen.getByText('No items')).toHaveAttribute('data-blank');
   });
 });
 

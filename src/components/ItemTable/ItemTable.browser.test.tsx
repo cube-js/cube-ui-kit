@@ -1212,21 +1212,61 @@ describe('loading line', () => {
       expect(style.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
       expect(style.animationIterationCount).toBe('1');
       expect(style.animationDelay).toBe('0.2s');
+      // Hidden through the delay too, not only faded in after it.
+      expect(style.animationFillMode).toBe('both');
     } finally {
       await cdp().send('Emulation.setEmulatedMedia', { features: [] });
     }
   });
 
-  it('goes once the load ends', async () => {
+  it('is a still line in the highlight color under forced colors', async () => {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'active' }],
+    });
+
+    try {
+      await mountLoading();
+      expect(matchMedia('(forced-colors: active)').matches).toBe(true);
+
+      const style = getComputedStyle(line()!);
+
+      // Forced colors drop the gradient and repaint the fill with the page's
+      // background, which would leave no cue and cover the header's border.
+      expect(style.forcedColorAdjust).toBe('none');
+      expect(style.backgroundImage).toBe('none');
+      expect(style.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+      expect(style.animationIterationCount).toBe('1');
+      expect(style.animationFillMode).toBe('both');
+    } finally {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  });
+
+  it('keeps the empty state’s room before the first response, then goes', async () => {
     const { rerender } = renderWithRoot(
-      <ItemTable isLoading data={ROWS} columns={COLUMNS} />,
+      <ItemTable qa="Blank" isLoading data={[]} columns={COLUMNS} />,
     );
+    const frame = () => screen.getByTestId('Blank');
+    const label = () => screen.getByText('No items');
 
     await vi.waitFor(() => expect(line()).not.toBeNull());
+    await nextFrame();
 
-    rerender(<ItemTable data={ROWS} columns={COLUMNS} />);
+    // A blank body that collapsed to the header jumped when the answer came.
+    const loading = frame().getBoundingClientRect().height;
+
+    expect(getComputedStyle(label()).visibility).toBe('hidden');
+    expect(loading).toBeGreaterThan(
+      grid().querySelector('thead')!.getBoundingClientRect().height * 2,
+    );
+
+    rerender(<ItemTable qa="Blank" data={[]} columns={COLUMNS} />);
 
     await vi.waitFor(() => expect(line()).toBeNull());
+    await nextFrame();
+
+    expect(getComputedStyle(label()).visibility).toBe('visible');
+    expect(frame().getBoundingClientRect().height).toBe(loading);
   });
 });
 

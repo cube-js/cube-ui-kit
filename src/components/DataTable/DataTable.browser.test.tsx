@@ -623,8 +623,9 @@ describe('DataTable column menu visibility', () => {
     // The `⋮` stays put because `MenuTrigger` marks the trigger pressed while
     // open, which `Item`'s `@interacted` alias picks up through `data-pressed`.
     expect(opacity(slot)).toBe(1);
-    // And the cell keeps its hover fill, from `menu-open` in `HeaderCell.fill` —
-    // an open popover hanging off an unlit column reads as detached from it.
+    // And the cell is lit by its open menu, from `menu-open` in
+    // `HeaderCell.fill` — an open popover hanging off an unlit column reads as
+    // detached from it.
     expect(getComputedStyle(cell).backgroundColor).not.toBe(restFill);
   });
 });

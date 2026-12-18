@@ -817,15 +817,13 @@ function loadingLineTokens(
   viewportWidth: number | null | undefined,
   tableWidth: number | null,
 ) {
-  if (!isShown) return null;
+  // Unmeasured, the line keeps the frame's width, the default in `styled.ts`.
+  if (!isShown || viewportWidth == null) return null;
 
-  const widths = [viewportWidth, tableWidth].filter(
-    (width): width is number => width != null,
-  );
+  const width =
+    tableWidth == null ? viewportWidth : Math.min(viewportWidth, tableWidth);
 
-  return {
-    '$loading-line-width': widths.length ? `${Math.min(...widths)}px` : '100%',
-  };
+  return { '$loading-line-width': `${width}px` };
 }
 
 /**
@@ -1601,9 +1599,18 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       : undefined;
   }
 
-  function renderStateRow(content: ReactNode) {
+  /**
+   * A full-span row of state content. `isBlank` keeps its room with nothing
+   * seen or read: a load with no rows yet holds the empty state's height.
+   */
+  function renderStateRow(content: ReactNode, isBlank = false) {
     return (
-      <tr data-element="Row" role="row" aria-rowindex={headerRowCount + 1}>
+      <tr
+        data-element="Row"
+        role="row"
+        aria-rowindex={headerRowCount + 1}
+        aria-hidden={isBlank || undefined}
+      >
         <td
           data-element="StateCell"
           data-state=""
@@ -1611,7 +1618,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           colSpan={Math.max(columnCount, 1)}
           aria-colindex={1}
         >
-          <div data-element="StateContent">{content}</div>
+          <div
+            data-element="StateContent"
+            data-blank={isBlank ? '' : undefined}
+          >
+            {content}
+          </div>
         </td>
       </tr>
     );
@@ -3857,17 +3869,17 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
   /**
    * What `<tbody>` holds between the pinned rows: the error, the loading
-   * skeleton, nothing at all, the empty state, or the rows — in that order of
-   * precedence.
+   * skeleton, the empty state (blank while a load shows no rows), or the rows
+   * — in that order of precedence.
    */
   function renderBodyContent(): ReactNode {
-    if (isBodyReplaced) {
-      if (error != null) return renderStateRow(error);
-
-      return showSkeleton ? renderSkeletonRows() : null;
-    }
+    if (error != null) return renderStateRow(error);
+    if (showSkeleton) return renderSkeletonRows();
     if (!hasRows) {
-      return renderStateRow(isFiltered ? noResultsLabel : emptyLabel);
+      return renderStateRow(
+        isFiltered ? noResultsLabel : emptyLabel,
+        showBlank,
+      );
     }
 
     if (shouldVirtualize) {
