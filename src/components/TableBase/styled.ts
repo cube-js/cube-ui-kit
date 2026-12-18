@@ -1248,8 +1248,8 @@ export const TableElement = tasty({
       $: '>',
       gridRow: '2 / 3',
       position: 'absolute',
-      top: 'max(0px, $head-height - 1bw)',
-      insetInlineStart: 0,
+      blockInset: 'max(0px, $head-height - 1bw) start',
+      inlineInset: '0 start',
       width: '$loading-line-width',
       height: '1bw',
       // Above the sticky header, which stacks inside the scroller.
