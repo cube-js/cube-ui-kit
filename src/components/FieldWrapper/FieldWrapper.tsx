@@ -99,9 +99,8 @@ const FieldElement = tasty({
       flexBasis: { '': false, 'has-split': '20x' },
       width: {
         '': 'initial',
-        'has-sider': '$label-width',
+        'has-sider': 'initial $label-width 100%',
       },
-      maxWidth: { '': false, 'has-sider': '100%' },
       margin: {
         '': '1x bottom',
         'has-sider | has-split': 0,
@@ -127,6 +126,7 @@ const FieldElement = tasty({
       gap: '.5x',
       flexGrow: { '': false, 'has-sider | has-split': 1 },
       flexBasis: { '': false, 'has-sider': '25x' },
+      // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `width` in `styles.InputArea` replaces a `width` here, and must not drop the floor with it
       minWidth: { '': false, 'has-sider & !fill-height': '25x' },
       gridColumns: { '': false, 'fill-width | fill-height': '1sf' },
       gridRows: { '': false, 'fill-height': '1sf' },
