@@ -357,7 +357,6 @@ const NARROW_ROW_DEFAULTS = {
   scope: 'org',
   memory: true,
   summary: false,
-  channel: 'lts',
 };
 
 function NarrowRowFields({
@@ -388,10 +387,6 @@ function NarrowRowFields({
         description="Agents recall earlier chats with the same user."
       />
       <Checkbox name="summary" label="Send a weekly summary" />
-      <Radio.Tabs name="channel" label="Update channel">
-        <Radio value="lts">LTS</Radio>
-        <Radio value="regular">Regular</Radio>
-      </Radio.Tabs>
     </Form>
   );
 }
@@ -409,7 +404,7 @@ export const NarrowRows: Story = {
     docs: {
       description: {
         story:
-          'Split (left) and side (right) labels in a phone-wide column. A control moves under its label and takes the row: beside a split label when the row cannot hold a 20x label column and the control at its natural width, so a switch, a checkbox and segmented tabs stay at the end; beside a side label when its column would be narrower than 25x.',
+          'Split (left) and side (right) labels in a phone-wide column. A control moves under its label and takes the row: beside a split label when the row cannot hold a 20x label column and the control at its natural width, so a switch and a checkbox stay at the end; beside a side label when its column would be narrower than 25x.',
       },
     },
   },
