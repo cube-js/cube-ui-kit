@@ -51,11 +51,16 @@ export interface CubeItemTableProps<T = any>
   /* ── status ───────────────────────────────────────────────────────── */
   isLoading?: boolean;
   /**
-   * How a refresh over an existing result is presented.
-   * @default 'overlay'
+   * How a load is presented: a line sweeping along the header's bottom edge
+   * over the rows on screen, the rows dimmed (`overlay`), skeleton rows, or
+   * nothing but `aria-busy`.
+   * @default 'line'
    */
   loadingIndicator?: CubeTableLoadingIndicator;
-  /** Skeleton rows shown while loading with no data yet. @default 6 */
+  /**
+   * Skeleton rows shown while loading under `skeleton`, and under `overlay`
+   * with no data yet. @default 6
+   */
   skeletonRowCount?: number;
   /** Nothing to show at all. @default localized "No items" */
   emptyLabel?: ReactNode;

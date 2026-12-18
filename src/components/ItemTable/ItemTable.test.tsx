@@ -274,6 +274,7 @@ describe('<ItemTable />', () => {
         data={[]}
         columns={COLUMNS}
         isLoading
+        loadingIndicator="skeleton"
         skeletonRowCount={4}
         ariaLabel="Rows"
       />,

@@ -187,14 +187,71 @@ describe('ItemTable pagination', () => {
 
 describe('ItemTable loading behaviour', () => {
   const rows = ROWS.slice(0, 3);
+  const blankRow = () =>
+    document.querySelector('[data-element="StateCell"]')?.closest('tr');
 
-  it('keeps the previous rows and shows an overlay by default', () => {
+  it('keeps the previous rows as they are under a loading line by default', () => {
     renderWithRoot(
       <ItemTable
         data={rows}
         columns={COLUMNS}
         paginationMode="off"
         isLoading
+      />,
+    );
+
+    // A refresh must not blank, dim or cover a table that already has an
+    // answer on screen: the line runs under the header instead.
+    expect(names()).toEqual(['row-00', 'row-01', 'row-02']);
+    expect(screen.getByRole('grid')).toHaveAttribute('aria-busy', 'true');
+    const root = screen.getByRole('grid').closest('[data-qa="ItemTable"]')!;
+    expect(root).not.toHaveAttribute('data-stale');
+    expect(
+      root.querySelector('[data-element="LoadingLine"]'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Refreshing');
+  });
+
+  it('drops the loading line once the load ends', () => {
+    const { rerender } = renderWithRoot(
+      <ItemTable
+        data={rows}
+        columns={COLUMNS}
+        paginationMode="off"
+        isLoading
+      />,
+    );
+
+    rerender(<ItemTable data={rows} columns={COLUMNS} paginationMode="off" />);
+
+    expect(document.querySelector('[data-element="LoadingLine"]')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('');
+  });
+
+  it('keeps the body blank under the loading line before the first response', () => {
+    renderWithRoot(
+      <ItemTable data={[]} columns={COLUMNS} isLoading emptyLabel="No items" />,
+    );
+
+    // Neither skeleton rows nor a "No items" flash: the line says it loads.
+    // A blank row keeps a one-line empty state's room, unread, so the table
+    // does not collapse to its header; the browser suite checks the height.
+    expect(document.querySelectorAll('tr[data-placeholder]')).toHaveLength(0);
+    expect(screen.queryByText('No items')).toBeNull();
+    expect(blankRow()).toHaveAttribute('aria-hidden', 'true');
+    expect(
+      document.querySelector('[data-element="LoadingLine"]'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the previous rows dimmed with loadingIndicator="overlay"', () => {
+    renderWithRoot(
+      <ItemTable
+        data={rows}
+        columns={COLUMNS}
+        paginationMode="off"
+        isLoading
+        loadingIndicator="overlay"
       />,
     );
 
@@ -244,9 +301,15 @@ describe('ItemTable loading behaviour', () => {
     expect(screen.getByRole('grid')).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('falls back to skeletons when there are no previous rows to keep', () => {
+  it('falls back to skeletons under overlay when there are no previous rows to keep', () => {
     renderWithRoot(
-      <ItemTable data={[]} columns={COLUMNS} isLoading skeletonRowCount={3} />,
+      <ItemTable
+        data={[]}
+        columns={COLUMNS}
+        isLoading
+        loadingIndicator="overlay"
+        skeletonRowCount={3}
+      />,
     );
 
     expect(document.querySelectorAll('tr[data-placeholder]')).toHaveLength(3);
@@ -265,6 +328,7 @@ describe('ItemTable loading behaviour', () => {
     );
 
     expect(screen.queryByText('No items')).toBeNull();
+    expect(blankRow()).toHaveAttribute('aria-hidden', 'true');
   });
 });
 

@@ -1,4 +1,4 @@
-import { userEvent as realInput } from 'vitest/browser';
+import { cdp, userEvent as realInput } from 'vitest/browser';
 
 import { DatabaseIcon } from '../../icons/DatabaseIcon';
 import { act, renderWithRoot, screen } from '../../test';
@@ -8,7 +8,7 @@ import { Menu } from '../Menu/Menu';
 import { ItemTable } from './ItemTable';
 
 import type { CSSProperties } from 'react';
-import type { CubeItemTableColumn } from './types';
+import type { CubeItemTableColumn, CubeItemTableProps } from './types';
 
 interface Row {
   id: string;
@@ -944,7 +944,12 @@ describe('frame by shape', () => {
 describe('refresh sweep', () => {
   it('fades the whole table, header included, and sweeps a mask across it', async () => {
     renderWithRoot(
-      <ItemTable isLoading data={ROWS.slice(0, 5)} columns={COLUMNS} />,
+      <ItemTable
+        isLoading
+        loadingIndicator="overlay"
+        data={ROWS.slice(0, 5)}
+        columns={COLUMNS}
+      />,
     );
 
     await vi.waitFor(() => expect(grid()).toBeInTheDocument());
@@ -968,7 +973,12 @@ describe('refresh sweep', () => {
 
   it('parks nothing over the rows', async () => {
     renderWithRoot(
-      <ItemTable isLoading data={ROWS.slice(0, 5)} columns={COLUMNS} />,
+      <ItemTable
+        isLoading
+        loadingIndicator="overlay"
+        data={ROWS.slice(0, 5)}
+        columns={COLUMNS}
+      />,
     );
 
     await vi.waitFor(() => expect(grid()).toBeInTheDocument());
@@ -983,7 +993,12 @@ describe('refresh sweep', () => {
 
   it('emits a reduced-motion escape for the sweep', async () => {
     renderWithRoot(
-      <ItemTable isLoading data={ROWS.slice(0, 5)} columns={COLUMNS} />,
+      <ItemTable
+        isLoading
+        loadingIndicator="overlay"
+        data={ROWS.slice(0, 5)}
+        columns={COLUMNS}
+      />,
     );
 
     await vi.waitFor(() => expect(grid()).toBeInTheDocument());
@@ -1032,7 +1047,14 @@ describe('refresh sweep', () => {
     // `aria-label` says nothing at all.
     expect(status).toHaveTextContent('');
 
-    rerender(<ItemTable isLoading data={ROWS.slice(0, 5)} columns={COLUMNS} />);
+    rerender(
+      <ItemTable
+        isLoading
+        loadingIndicator="overlay"
+        data={ROWS.slice(0, 5)}
+        columns={COLUMNS}
+      />,
+    );
 
     await vi.waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent('Refreshing'),
@@ -1049,6 +1071,296 @@ describe('refresh sweep', () => {
     expect(style.opacity).toBe('1');
     expect(style.maskImage).toBe('none');
     expect(style.animationName).toBe('none');
+  });
+});
+
+describe('loading line', () => {
+  const line = () =>
+    document.querySelector<HTMLElement>('[data-element="LoadingLine"]');
+  const scroller = () =>
+    grid().closest<HTMLElement>('[data-element="Scroller"]')!;
+  const WIDE = COLUMNS.map((column) => ({ ...column, width: 400 }));
+
+  async function mountLoading(props: Partial<CubeItemTableProps<Row>> = {}) {
+    renderWithRoot(
+      <ItemTable
+        isLoading
+        data={ROWS}
+        columns={COLUMNS}
+        paginationMode="off"
+        width="600px"
+        height="300px"
+        {...props}
+      />,
+    );
+
+    await vi.waitFor(() => expect(line()).not.toBeNull());
+    await nextFrame();
+  }
+
+  it('runs along the header’s bottom border', async () => {
+    await mountLoading();
+
+    const head = grid().querySelector('thead')!;
+
+    // On the border itself, as in Cloud, not a line of its own under it.
+    await vi.waitFor(() => {
+      const box = line()!.getBoundingClientRect();
+
+      expect(box.height).toBeGreaterThan(0);
+      expect(box.height).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(box.bottom - head.getBoundingClientRect().bottom),
+      ).toBeLessThanOrEqual(0.5);
+    });
+  });
+
+  it('leaves the rows as they are', async () => {
+    await mountLoading();
+
+    const style = getComputedStyle(grid() as HTMLElement);
+
+    expect(grid().closest('[data-qa="ItemTable"]')).not.toHaveAttribute(
+      'data-stale',
+    );
+    expect(style.opacity).toBe('1');
+    expect(style.maskImage).toBe('none');
+  });
+
+  it('spans the visible part of a table wider than its frame', async () => {
+    await mountLoading({ columns: WIDE });
+
+    await vi.waitFor(() =>
+      expect(line()!.getBoundingClientRect().width).toBeCloseTo(
+        scroller().clientWidth,
+        0,
+      ),
+    );
+  });
+
+  it('ends with the columns of a table narrower than its frame', async () => {
+    await mountLoading({
+      columns: COLUMNS.map((column) => ({ ...column, width: 120 })),
+    });
+
+    await vi.waitFor(() =>
+      expect(line()!.getBoundingClientRect().width).toBeCloseTo(
+        grid().getBoundingClientRect().width,
+        0,
+      ),
+    );
+    expect(line()!.getBoundingClientRect().width).toBeLessThan(
+      scroller().clientWidth,
+    );
+  });
+
+  it('stays under the header while the rows scroll either way', async () => {
+    await mountLoading({ columns: WIDE });
+
+    const before = line()!.getBoundingClientRect();
+
+    await act(async () => {
+      scroller().scrollTop = 200;
+      scroller().scrollLeft = 300;
+      await nextFrame();
+    });
+
+    expect(scroller().scrollTop).toBeGreaterThan(0);
+    expect(scroller().scrollLeft).toBeGreaterThan(0);
+
+    const after = line()!.getBoundingClientRect();
+
+    expect(after.top).toBe(before.top);
+    expect(after.left).toBe(before.left);
+  });
+
+  it('runs along the top edge with the header hidden', async () => {
+    await mountLoading({ isHeaderHidden: true });
+
+    await vi.waitFor(() =>
+      expect(line()!.getBoundingClientRect().top).toBeCloseTo(
+        scroller().getBoundingClientRect().top,
+        0,
+      ),
+    );
+  });
+
+  it('waits a moment before it sweeps, so a quick load shows nothing', async () => {
+    await mountLoading();
+
+    const style = getComputedStyle(line()!);
+
+    // Cloud's timing: a 1.4s sweep that starts after 200ms.
+    expect(style.animationName).not.toBe('none');
+    expect(style.animationDelay).toBe('0.2s');
+    expect(style.animationDuration).toBe('1.4s');
+    expect(style.animationIterationCount).toBe('infinite');
+    expect(style.backgroundImage).toContain('linear-gradient');
+  });
+
+  it('holds still as a plain line under reduced motion', async () => {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+    });
+
+    try {
+      await mountLoading();
+
+      const style = getComputedStyle(line()!);
+
+      expect(style.backgroundImage).toBe('none');
+      expect(style.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+      expect(style.animationIterationCount).toBe('1');
+      expect(style.animationDelay).toBe('0.2s');
+      // Hidden through the delay too, not only faded in after it.
+      expect(style.animationFillMode).toBe('both');
+    } finally {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  });
+
+  it('is a still line in the highlight color under forced colors', async () => {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'active' }],
+    });
+
+    try {
+      await mountLoading();
+      expect(matchMedia('(forced-colors: active)').matches).toBe(true);
+
+      const style = getComputedStyle(line()!);
+
+      // Forced colors drop the gradient and repaint the fill with the page's
+      // background, which would leave no cue and cover the header's border.
+      expect(style.forcedColorAdjust).toBe('none');
+      expect(style.backgroundImage).toBe('none');
+      expect(style.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+      expect(style.animationIterationCount).toBe('1');
+      expect(style.animationFillMode).toBe('both');
+    } finally {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  });
+
+  it('keeps a one-line empty state’s room before the first response, then goes', async () => {
+    const { rerender } = renderWithRoot(
+      <ItemTable qa="Blank" isLoading data={[]} columns={COLUMNS} />,
+    );
+    const frame = () => screen.getByTestId('Blank');
+
+    await vi.waitFor(() => expect(line()).not.toBeNull());
+    await nextFrame();
+
+    // A blank body that collapsed to the header jumped when the answer came.
+    const loading = frame().getBoundingClientRect().height;
+
+    // The label mounts only once it applies, not hidden through the load.
+    expect(screen.queryByText('No items')).toBeNull();
+    expect(loading).toBeGreaterThan(
+      grid().querySelector('thead')!.getBoundingClientRect().height * 2,
+    );
+
+    rerender(<ItemTable qa="Blank" data={[]} columns={COLUMNS} />);
+
+    await vi.waitFor(() => expect(line()).toBeNull());
+    await nextFrame();
+
+    expect(screen.getByText('No items')).toBeVisible();
+    expect(frame().getBoundingClientRect().height).toBe(loading);
+  });
+});
+
+describe('bulk checkboxes', () => {
+  const box = (key?: string) =>
+    grid().querySelector<HTMLElement>(
+      key == null
+        ? 'thead [data-element="SelectionBox"]'
+        : `tbody tr[data-key="${key}"] [data-element="SelectionBox"]`,
+    )!;
+  const opacity = (element: HTMLElement) =>
+    Number(getComputedStyle(element).opacity);
+
+  async function mount(props: Partial<CubeItemTableProps<Row>>) {
+    renderWithRoot(
+      <>
+        <div data-qa="Away">away</div>
+        <ItemTable
+          data={ROWS.slice(0, 5)}
+          columns={COLUMNS}
+          paginationMode="off"
+          {...props}
+        />
+      </>,
+    );
+
+    await vi.waitFor(() => expect(box('r0')).toBeInTheDocument());
+    await realInput.hover(screen.getByTestId('Away'));
+  }
+
+  const BULK = { bulkActions: [{ key: 'go', label: 'Go', onAction() {} }] };
+
+  it('hides them at rest and shows a row’s on its hover', async () => {
+    await mount(BULK);
+
+    // Both fade out: the pointer an earlier test left can sit where the head
+    // mounts, so the header's may start shown.
+    await vi.waitFor(() => {
+      expect(opacity(box('r0'))).toBe(0);
+      expect(opacity(box())).toBe(0);
+    });
+
+    await realInput.hover(bodyCell('region'));
+
+    await vi.waitFor(() => expect(opacity(box('r0'))).toBe(1));
+    // Only the hovered row's: the rest of the column stays quiet.
+    expect(opacity(box('r1'))).toBe(0);
+    expect(opacity(box())).toBe(0);
+  });
+
+  it('shows the header’s while any header cell is hovered', async () => {
+    await mount(BULK);
+
+    // Another column's header, as a row's shows from any of its cells.
+    await realInput.hover(headerCell('region'));
+
+    await vi.waitFor(() => {
+      expect(opacity(box())).toBe(1);
+      expect(opacity(box('r0'))).toBe(0);
+    });
+
+    await realInput.hover(box().closest('th')!);
+
+    expect(opacity(box())).toBe(1);
+  });
+
+  it('shows a row’s while it holds focus', async () => {
+    await mount(BULK);
+
+    act(() => box('r1').querySelector<HTMLInputElement>('input')!.focus());
+
+    await vi.waitFor(() => expect(opacity(box('r1'))).toBe(1));
+  });
+
+  it('shows them all once a row is selected', async () => {
+    await mount(BULK);
+
+    await realInput.hover(bodyCell('region'));
+    await vi.waitFor(() => expect(opacity(box('r0'))).toBe(1));
+    await realInput.click(box('r0').querySelector('input')!);
+    await realInput.hover(screen.getByTestId('Away'));
+
+    // The next row to add is one click away, wherever the pointer is.
+    await vi.waitFor(() => {
+      for (const key of [undefined, 'r0', 'r1', 'r4'])
+        expect(opacity(box(key))).toBe(1);
+    });
+  });
+
+  it('keeps them in view in a table that only selects', async () => {
+    await mount({ selectionMode: 'multiple' });
+
+    expect(opacity(box('r0'))).toBe(1);
+    expect(opacity(box())).toBe(1);
   });
 });
 

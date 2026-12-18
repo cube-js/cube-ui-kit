@@ -623,8 +623,9 @@ describe('DataTable column menu visibility', () => {
     // The `⋮` stays put because `MenuTrigger` marks the trigger pressed while
     // open, which `Item`'s `@interacted` alias picks up through `data-pressed`.
     expect(opacity(slot)).toBe(1);
-    // And the cell keeps its hover fill, from `menu-open` in `HeaderCell.fill` —
-    // an open popover hanging off an unlit column reads as detached from it.
+    // And the cell is lit by its open menu, from `menu-open` in
+    // `HeaderCell.fill` — an open popover hanging off an unlit column reads as
+    // detached from it.
     expect(getComputedStyle(cell).backgroundColor).not.toBe(restFill);
   });
 });
@@ -1080,6 +1081,19 @@ describe('DataTable sort hint', () => {
     await realInput.hover(away);
 
     await vi.waitFor(() => expect(opacity(indicator)).toBe(1));
+  });
+
+  it('keeps a sortable header’s fill on hover: the arrow is the hint', async () => {
+    const { header, away, indicator } = await mount();
+
+    await realInput.hover(away);
+    await vi.waitFor(() => expect(opacity(indicator)).toBe(0));
+    const restFill = getComputedStyle(header).backgroundColor;
+
+    await realInput.hover(header);
+    await vi.waitFor(() => expect(opacity(indicator)).toBeCloseTo(0.4, 2));
+
+    expect(getComputedStyle(header).backgroundColor).toBe(restFill);
   });
 
   it('leaves a non-sortable header without a hint', async () => {

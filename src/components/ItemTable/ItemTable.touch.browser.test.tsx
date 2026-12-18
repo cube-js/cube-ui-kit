@@ -293,4 +293,24 @@ describe('ItemTable on a touch screen', () => {
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
+
+  it('keeps the bulk checkboxes in view, as there is no hover to reveal them', async () => {
+    renderWithRoot(
+      <ItemTable
+        data={ROWS}
+        columns={COLUMNS}
+        paginationMode="off"
+        bulkActions={[{ key: 'go', label: 'Go', onAction: () => {} }]}
+      />,
+    );
+
+    const boxes = Array.from(
+      screen
+        .getByRole('grid')
+        .querySelectorAll<HTMLElement>('[data-element="SelectionBox"]'),
+    );
+
+    expect(boxes).toHaveLength(3);
+    for (const box of boxes) expect(getComputedStyle(box).opacity).toBe('1');
+  });
 });

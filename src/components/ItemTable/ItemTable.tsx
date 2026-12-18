@@ -85,7 +85,7 @@ function ItemTable<T = any>(
     defaultExpandedKeys,
     onExpand,
     isLoading = false,
-    loadingIndicator = 'overlay',
+    loadingIndicator = 'line',
     selectionMode,
     bulkActions,
     rowLink,
@@ -686,6 +686,13 @@ function ItemTable<T = any>(
       cellStyles={cellStyles}
       mods={{
         'auto-hide-row-actions': autoHideRowActions,
+        // Checkboxes for bulk actions show on hover or focus until a row is
+        // selected, then all of them, as Cloud's tables do. A table that only
+        // selects, with no bulk actions, keeps them in view.
+        'auto-hide-selection':
+          selection.isEnabled &&
+          !!bulkActions?.length &&
+          selection.selectedCount === 0,
         // Two action slots, the primary one before the `⋮`, as the column's
         // width above (`RowActions` in `styled.ts`).
         'primary-row-action': hasMenuColumn && hasPrimaryRowAction,

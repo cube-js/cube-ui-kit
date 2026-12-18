@@ -778,6 +778,55 @@ function sectionCaptionTokens(
 }
 
 /**
+ * How a load is presented. `line` and `overlay` keep the previous rows on
+ * screen so a server page or a re-sort does not blank the table: `line` leaves
+ * them as they are and sweeps a line under the header, `overlay` dims them
+ * under a sweeping band. `skeleton` discards them; `none` leaves the visuals
+ * entirely to the consumer and only sets `aria-busy`.
+ */
+function loadingView(
+  isLoading: boolean,
+  hasRows: boolean,
+  indicator: CubeTableLoadingIndicator,
+) {
+  const shows = (value: CubeTableLoadingIndicator) =>
+    isLoading && indicator === value;
+  const isStale = shows('overlay') && hasRows;
+  const showLoadingLine = shows('line');
+
+  return {
+    isStale,
+    showLoadingLine,
+    // Rows the user can still read while a load runs, so the status says so.
+    isRefreshing: (isStale || showLoadingLine) && hasRows,
+    showSkeleton: shows('skeleton') || (shows('overlay') && !hasRows),
+    // Without rows there is nothing to say yet under `line` or `none`:
+    // rendering the empty state would flash "No items" before the first
+    // response.
+    showBlank: !hasRows && (shows('none') || showLoadingLine),
+  };
+}
+
+/**
+ * The loading line's width: the header's visible width, so the sweep crosses
+ * what is on screen, not the whole scroll width, and stops where columns that
+ * end short stop. The scroller's gutter is not part of it.
+ */
+function loadingLineTokens(
+  isShown: boolean,
+  viewportWidth: number | null | undefined,
+  tableWidth: number | null,
+) {
+  // Unmeasured, the line keeps the frame's width, the default in `styled.ts`.
+  if (!isShown || viewportWidth == null) return null;
+
+  const width =
+    tableWidth == null ? viewportWidth : Math.min(viewportWidth, tableWidth);
+
+  return { '$loading-line-width': `${width}px` };
+}
+
+/**
  * Whether the rows end above the frame or the footer, so neither closes the
  * grid under the last row: it keeps its separator and leaves the frame's
  * corners to the frame. A table with a bottom-pinned row is left as it is.
@@ -1550,9 +1599,20 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       : undefined;
   }
 
-  function renderStateRow(content: ReactNode) {
+  /**
+   * A full-span row of state content. `isBlank` hides the row from assistive
+   * tech: while a load has no rows yet, a non-breaking space holds a one-line
+   * empty state's room, so the table neither collapses to its header nor
+   * mounts the consumer's label before it applies.
+   */
+  function renderStateRow(content: ReactNode, isBlank = false) {
     return (
-      <tr data-element="Row" role="row" aria-rowindex={headerRowCount + 1}>
+      <tr
+        data-element="Row"
+        role="row"
+        aria-rowindex={headerRowCount + 1}
+        aria-hidden={isBlank || undefined}
+      >
         <td
           data-element="StateCell"
           data-state=""
@@ -2699,20 +2759,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
   const hasRows = rows.length > 0;
 
-  // How a refresh over an existing result is presented. `overlay` keeps the
-  // previous rows on screen (dimmed, behind a spinner) so a server page or a
-  // re-sort does not blank the table; `skeleton` discards them; `none` leaves
-  // the visuals entirely to the consumer and only sets `aria-busy`.
-  // `overlay` is the only behaviour that paints: the rows dim and a spinner
-  // sits over them. `none` deliberately leaves them untouched.
-  const isStale = isLoading && hasRows && loadingIndicator === 'overlay';
-  const showSkeleton =
-    isLoading &&
-    loadingIndicator !== 'none' &&
-    (!hasRows || loadingIndicator === 'skeleton');
-  // Without rows and without an indicator there is nothing to say yet —
-  // rendering the empty state would flash "No items" before the first response.
-  const showBlank = isLoading && !hasRows && loadingIndicator === 'none';
+  const { isStale, showLoadingLine, isRefreshing, showSkeleton, showBlank } =
+    loadingView(isLoading, hasRows, loadingIndicator);
   // The error, the skeleton or the blank stands in for the rows. One condition
   // for the renderer and keyboard navigation, so the two cannot disagree.
   const isBodyReplaced = error != null || showSkeleton || showBlank;
@@ -2839,9 +2887,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     onChange: onContentWidthsChange,
   });
   const [headEl, setHeadEl] = useState<HTMLTableSectionElement | null>(null);
+  // Pinned-top rows stick under the whole header, and the loading line runs
+  // along its bottom edge: both need a grouped or wrapped header's height.
   const headHeightToken = useHeadHeightToken(
     headEl,
-    pinnedTopCount > 0,
+    pinnedTopCount > 0 || showLoadingLine,
     isHeaderHidden,
   );
 
@@ -3816,15 +3866,13 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
   /**
    * What `<tbody>` holds between the pinned rows: the error, the loading
-   * skeleton, nothing at all, the empty state, or the rows — in that order of
-   * precedence.
+   * skeleton, the empty state (blank while a load shows no rows), or the rows
+   * — in that order of precedence.
    */
   function renderBodyContent(): ReactNode {
-    if (isBodyReplaced) {
-      if (error != null) return renderStateRow(error);
-
-      return showSkeleton ? renderSkeletonRows() : null;
-    }
+    if (error != null) return renderStateRow(error);
+    if (showSkeleton) return renderSkeletonRows();
+    if (showBlank) return renderStateRow('\u00a0', true);
     if (!hasRows) {
       return renderStateRow(isFiltered ? noResultsLabel : emptyLabel);
     }
@@ -3965,6 +4013,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           layout.totalWidth,
         ),
         ...headHeightToken,
+        ...loadingLineTokens(showLoadingLine, viewportWidth, layout.totalWidth),
         ...props.customizationProps?.tokens,
       }}
       mods={{
@@ -4215,6 +4264,13 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         <div data-element="FocusRing" aria-hidden="true" />
       ) : null}
       {/*
+        Mounted per load, so each one starts its sweep, and its delay, afresh.
+        `aria-busy` and the status below say it to a screen reader.
+      */}
+      {showLoadingLine ? (
+        <div data-element="LoadingLine" aria-hidden="true" />
+      ) : null}
+      {/*
         A refresh is shown by sweeping the table itself, not by parking a
         spinner over it — the rows stay readable, which is the whole point of
         keeping the previous result on screen. This is what announces it.
@@ -4227,7 +4283,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       */}
       <VisuallyHidden>
         <span role="status">
-          {isStale ? t('itemTable.refreshing', 'Refreshing') : ''}
+          {isRefreshing ? t('itemTable.refreshing', 'Refreshing') : ''}
         </span>
       </VisuallyHidden>
       {overlay}

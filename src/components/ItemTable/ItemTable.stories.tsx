@@ -902,12 +902,15 @@ export const ServerPagination: Story = {
 
 /**
  * What the table does while a refresh is in flight over rows it already has.
- * Page through all three at once and watch them diverge:
+ * Page through all four at once and watch them diverge:
  *
- * - **`overlay`** (default) — the previous page stays readable and fully
- *   uncovered: the table fades, header included, and a band of lower opacity
- *   sweeps across it. Nothing moves and nothing is drawn on top, so the eye
- *   keeps its place and the table does not change height.
+ * - **`line`** (default) — the previous page stays as it is, and a highlight
+ *   sweeps along the header's bottom border, after 200ms, so a quick load
+ *   shows nothing at all.
+ * - **`overlay`** — the previous page stays readable and fully uncovered: the
+ *   table fades, header included, and a band of lower opacity sweeps across
+ *   it. Nothing moves and nothing is drawn on top, so the eye keeps its place
+ *   and the table does not change height.
  * - **`skeleton`** — the previous page is discarded for placeholders. Honest
  *   that the rows are gone, but it flashes on every page, and a short page
  *   makes the table jump.
@@ -915,8 +918,8 @@ export const ServerPagination: Story = {
  *   show a top-level progress bar and do not want a second indicator.
  *
  * With no rows yet, `overlay` and `skeleton` both render skeleton rows — there
- * is nothing to keep — and `none` renders an empty body rather than flashing
- * "No items" before the first response.
+ * is nothing to keep — and `line` and `none` render an empty body rather than
+ * flashing "No items" before the first response.
  */
 export const LoadingBehavior: Story = {
   render: (args) => {
@@ -940,7 +943,12 @@ export const LoadingBehavior: Story = {
 
     return (
       <Flow gap="4x">
-        <ItemTable {...shared} footerStart={<Text>overlay</Text>} />
+        <ItemTable {...shared} footerStart={<Text>line</Text>} />
+        <ItemTable
+          {...shared}
+          loadingIndicator="overlay"
+          footerStart={<Text>overlay</Text>}
+        />
         <ItemTable
           {...shared}
           loadingIndicator="skeleton"
@@ -1032,6 +1040,9 @@ export const Selection: Story = {
  * does not freeze the others, and the selection clears when it resolves unless
  * the action opts out with `deselectAfter: false`.
  *
+ * The checkboxes show on a row's hover or focus, and all of them once a row is
+ * selected: the first table has one selected, the second is at rest.
+ *
  * Press Escape to clear the selection.
  */
 export const BulkActions: Story = {
@@ -1085,6 +1096,20 @@ export const BulkActions: Story = {
         />
       </Flow>
     );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const [table] = await canvas.findAllByRole('grid');
+    const box = table.querySelector<HTMLInputElement>(
+      'tbody tr[data-element="Row"][data-row-index="1"] input[type="checkbox"]',
+    )!;
+
+    await userEvent.click(box);
+    await waitFor(() => expect(box).toBeChecked());
+    await waitFor(() =>
+      expect(canvas.getByTestId('ItemTableBulkBar')).toBeVisible(),
+    );
+    await waitForTransitions(canvasElement);
   },
 };
 

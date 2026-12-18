@@ -516,7 +516,7 @@ export const DEFAULTS: DefaultsRegistry = {
         isSearchable: { kind: 'default', value: false },
         isStriped: { kind: 'default', value: false },
         isVirtualized: { kind: 'default', value: 'auto' },
-        loadingIndicator: { kind: 'default', value: 'overlay' },
+        loadingIndicator: { kind: 'default', value: 'line' },
         overscan: { kind: 'default', value: 12 },
         paginationMode: { kind: 'default', value: 'client' },
         rowContextMenu: { kind: 'default', value: false },

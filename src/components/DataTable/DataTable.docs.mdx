@@ -57,7 +57,7 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 #### Status
 
 - **`isLoading`** `boolean`
-- **`loadingIndicator`** `'overlay' | 'skeleton' | 'none'` (default: `'overlay'`) — A translucent overlay keeps the previous result readable while the next one loads.
+- **`loadingIndicator`** `'line' | 'overlay' | 'skeleton' | 'none'` (default: `'overlay'`) — A translucent overlay keeps the previous result readable while the next one loads. `line` keeps it as it is under a highlight sweeping along the header's bottom border, as `ItemTable` does by default; `skeleton` replaces it with placeholders; `none` paints nothing beyond `aria-busy`.
 - **`skeletonRowCount`** `number` (default: `6`)
 - **`error`** `ReactNode` — Takes precedence over both empty labels.
 - **`emptyLabel`** `ReactNode` — Nothing to show at all.
@@ -194,7 +194,7 @@ Supports [Base Properties](/docs/getting-started-base-properties--docs).
 
 Customizes the root frame. Every internal part of the grid is a **sub-element** reachable from this one prop — the same contract, and the same sub-element names, as [ItemTable](/docs/data-itemtable--docs#styling-properties).
 
-`DataTable` adds `StateCell`, the full-span cell that carries the empty, no-results and error content, and `HeaderGroupCell`, a spanning cell in a multi-row header. `StateCell` is deliberately not a `Cell`, so it takes none of the row's banding or hover paint.
+`DataTable` adds `StateCell`, the full-span cell that carries the empty, no-results and error content (and the blank row a `line` or `none` load holds before any rows), and `HeaderGroupCell`, a spanning cell in a multi-row header. `StateCell` is deliberately not a `Cell`, so it takes none of the row's banding or hover paint.
 
 A [group row](#group-rows) is a `Cell` with the `full-width` modifier, so it keeps the row's paint. Inside it, `FullWidthContent` is as wide as the table, and `FullWidthLabel` is the sticky box that holds the label at the start of the scrollport.
 
@@ -483,7 +483,7 @@ Copying reports the count in a toast, since nothing on screen changes when a cop
 
 A sortable header shows nothing at rest. Hover it — or focus it from the keyboard — and the sort arrow fades in at 40%, pointing the way a press would sort it (ascending, for a column that is currently unsorted). Press it and the arrow goes solid and stays that way with the pointer gone, which is what separates a hint from a state.
 
-The arrow keeps its slot throughout, so none of this shifts the label. A non-sortable column has no arrow at all — the hint is not a reason to render one.
+The arrow keeps its slot throughout, so none of this shifts the label. A non-sortable column has no arrow at all — the hint is not a reason to render one. The header's fill does not change on hover, in `ItemTable` too: the arrow is the hint, and a header lights up only while its column menu is open.
 
 ### Column Menu
 

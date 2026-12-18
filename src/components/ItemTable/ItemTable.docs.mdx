@@ -37,8 +37,8 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`defaultExpandedKeys`** `Key[]` — Initially expanded rows. Defaults to none.
 - **`onExpand`** `(keys, info) => void` — Reports the complete expanded-key list and the toggled row, key, zero-based level, parent key and resulting state.
 - **`isLoading`** `boolean` (default: `false`) — Marks a fetch in flight. What the user sees depends on `loadingIndicator`.
-- **`loadingIndicator`** `'overlay' | 'skeleton' | 'none'` (default: `'overlay'`) — What to show while `isLoading` is true over rows the table already has. `overlay` keeps them, faded under a sweeping band; `skeleton` replaces them with placeholders; `none` paints nothing beyond `aria-busy`. With no rows yet, `overlay` and `skeleton` both fall back to skeleton rows.
-- **`skeletonRowCount`** `number` (default: `6`) — Skeleton rows to show while loading.
+- **`loadingIndicator`** `'line' | 'overlay' | 'skeleton' | 'none'` (default: `'line'`) — How a load shows while `isLoading` is true. `line` keeps the rows as they are while a highlight sweeps along the header's bottom border, and leaves the body blank with no rows yet; `overlay` keeps them, faded under a sweeping band; `skeleton` replaces them with placeholders; `none` paints nothing beyond `aria-busy`. With no rows yet, `overlay` and `skeleton` both show skeleton rows.
+- **`skeletonRowCount`** `number` (default: `6`) — Skeleton rows shown while loading under `skeleton`, and under `overlay` with no rows yet.
 - **`emptyLabel`** `ReactNode` — Shown when there is nothing at all. Defaults to a localized "No items".
 - **`noResultsLabel`** `ReactNode` — Shown instead of `emptyLabel` when `isFiltered` is set. Defaults to a localized "No results found".
 - **`isFiltered`** `boolean` — Marks the emptiness as the result of a filter, so `noResultsLabel` is shown instead of `emptyLabel`. The built-in search sets it on its own; pass it explicitly when you filter `data` yourself.
@@ -90,7 +90,7 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`rowMenuTriggerProps`** `Partial<CubeItemActionProps>` — Forwarded to every `⋮` trigger.
 - **`primaryRowAction`** `(row, ctx) => ReactNode | null` — The row's main action, as an `ItemTable.RowAction`, just before its `⋮` in the actions column, which grows by one action for it. Return `null` to give a row none.
 - **`autoHideRowActions`** `boolean` (default: `false`) — Hides each row's actions, its `⋮` and every `ItemTable.RowAction` in it, until the row is hovered or holds focus. An action stays while pressed, the `⋮` and the primary action while the `⋮`'s menu is open, and one with `autoHide={false}` always. A device without hover always shows them.
-- **`bulkActions`** `CubeTableBulkAction<T>[]` — Actions offered while rows are selected. Supplying any implies `selectionMode="multiple"`.
+- **`bulkActions`** `CubeTableBulkAction<T>[]` — Actions offered while rows are selected. Supplying any implies `selectionMode="multiple"`, and hides the checkboxes until a row is hovered or holds focus; once a row is selected, all of them show.
 - **`bulkBarPlacement`** `'floating' | 'toolbar'` (default: `'floating'`) — `floating` centres the bar over the body without changing the table's height; `toolbar` replaces the `actions` group while a selection exists.
 - **`bulkBarStyles`** `Styles` — Styles for the bar.
 - **`paginationMode`** `'client' | 'server' | 'off'` (default: `'client'`) — `client` slices the searched and sorted rows; `server` never slices and only reflects `page` / `total`; `off` removes the control.
@@ -216,7 +216,7 @@ Customizes the root frame. Every internal part of the table is a **sub-element**
 - `TreeContent`, `TreeToggle`, `TreeValue` — indentation, disclosure/leaf placeholder, and the consumer-rendered value in the tree column
 - `SortIndicator` — the sort arrow, inside the header `Item`'s suffix, or its prefix in an end-aligned column
 - `SectionRow`, `SectionCell`, `SectionContent`, `SectionLabel` — full-width list section captions, separate from record hover/selection styles; labels stay visible while scrolling horizontally
-- `StateContent` — the empty / no-results / error content
+- `StateContent` — the empty / no-results / error content, and the blank row a `line` or `none` load holds before any rows
 
 The props aimed at one part (`headerStyles`, `headerCellStyles`, `bodyStyles`, `rowStyles`, `cellStyles`) and a column's `color` merge over these key by key: where both set a property, they win, and every other property you set here stays.
 
@@ -282,6 +282,7 @@ These properties allow direct style application without using the `styles` prop:
 | `shape` | `'plain' \| 'card'` | Frame treatment |
 | `sticky-header` | `boolean` | Header is pinned |
 | `auto-hide-row-actions` | `boolean` | Each row's actions, its `⋮` and every `ItemTable.RowAction`, hide until hover or focus |
+| `auto-hide-selection` | `boolean` | The checkboxes hide until hover or focus: `bulkActions` are set and no row is selected |
 | `primary-row-action` | `boolean` | The actions column holds a `primaryRowAction` slot before the `⋮` |
 
 Row-level modifiers, set on each `<tr>`: `odd`, `selected`, `focused`, `dimmed`, `disabled`, `drop-target`, `placeholder`. Cell-level: `pin`, `pin-edge`, `align`, `wrap`, `state`. `ItemTable.RowAction`: `auto-hide`, its `autoHide` prop.
@@ -512,7 +513,7 @@ It is driven by an `IntersectionObserver` on a sentinel at the end of the body r
 
 The fetch starts **a full screen before the end** — `loadMoreMargin` defaults to the scroller's own height — so the request goes out while there is still a viewport of rows left to read, and the batch has usually arrived by the time the user gets there. A fixed 200px, about five rows, meant a fast scroll reached the bottom before the response did, which is exactly the stall infinite scroll is supposed to avoid.
 
-While a batch is in flight the table appends **skeleton rows**, not a spinner. They keep the row grid, read as "more rows of this shape are coming", and grow the scroll height smoothly instead of a block that appears and vanishes — and it matches what the first load already shows.
+While a batch is in flight the table appends **skeleton rows**, not a spinner. They keep the row grid, read as "more rows of this shape are coming", and grow the scroll height smoothly instead of a block that appears and vanishes. They do so whatever `loadingIndicator` says, which governs `isLoading` only.
 
 The burst is sized to **the batch that is coming**, measured from the last one that arrived, so the list keeps its length through the load: the user can carry on scrolling into it, and nothing lurches when the rows land. Measured rather than read from `pageSize`, which infinite-scroll consumers often do not set — and the first batch is the best predictor of the second. Capped at 50 rows, which is taller than any viewport, because these particular rows are not virtualized.
 
@@ -561,11 +562,12 @@ The footer has three named slots, and they render whether or not pagination is o
 
 | Value | Behaviour |
 | --- | --- |
-| `overlay` (default) | The previous rows stay readable and uncovered. The table fades — header included — and a band of lower opacity sweeps left to right across it, the way ag-grid marks a reloading grid. Nothing moves and nothing is drawn on top, so the eye keeps its place and the table does not change height. |
+| `line` (default) | The previous rows stay as they are, and a highlight sweeps left to right along the header's bottom border, every 1.4s, across the visible width. It starts after 200ms, so a quick load shows nothing. With the header hidden, it runs along the table's top edge. Under reduced motion it holds still as a plain line, and in forced colors it is a still line in the system's highlight color. It stays at the header's place in the frame, so in a bounded table with `isHeaderSticky={false}` it stays there while the header scrolls away. |
+| `overlay` | The previous rows stay readable and uncovered. The table fades — header included — and a band of lower opacity sweeps left to right across it, the way ag-grid marks a reloading grid. Nothing moves and nothing is drawn on top, so the eye keeps its place and the table does not change height. |
 | `skeleton` | The previous rows are discarded for placeholders. Honest that the data is gone, but it flashes on every page and a short page makes the table jump. |
 | `none` | No visuals beyond `aria-busy`. For pages that already show a top-level progress bar and do not want a second indicator. |
 
-With no rows yet, `overlay` and `skeleton` both render skeleton rows — there is nothing to keep — and `none` renders an empty body rather than flashing the `emptyLabel` before the first response arrives.
+With no rows yet, `overlay` and `skeleton` both render skeleton rows (there is nothing to keep), while `line` and `none` leave the body blank rather than flashing the `emptyLabel` before the first response arrives. The blank body holds the room of a one-line empty state, with nothing in it to see or read, so the table does not collapse to its header and the default `emptyLabel` lands without a jump. The label itself mounts only once the load ends with no rows. Every value sets `aria-busy` on the grid, and a live region says "Refreshing" while `line` or `overlay` keeps rows on screen.
 
 <Canvas of={ItemTableStories.LoadingBehavior} />
 
@@ -822,6 +824,8 @@ A row's most used action can sit in plain sight as an icon button, with the rest
 
 `bulkActions` implies `selectionMode="multiple"` — a bulk action with no way to select rows is a contradiction, not a configuration.
 
+The checkboxes stay out of sight until they are needed: a row's shows while the row is hovered or holds focus, and the header's while any part of the header is. Once a row is selected, every checkbox shows, so adding the next row takes one click. A device without hover, such as a touch screen, always shows them, and so does a table with `selectionMode="multiple"` and no `bulkActions`, where the checkbox is the only sign that rows select. A hidden checkbox keeps its place, its tab stop and its accessible name.
+
 ```jsx
 <ItemTable
   data={deployments}
@@ -1009,7 +1013,7 @@ Reads and writes are best-effort: private mode, a disabled store, a quota error 
 - Row and column indices are **1-based and document-absolute** — header rows are counted, and the indices stay truthful when rows are virtualized or columns are pinned.
 - A column marked `isRowHeader` renders `<th scope="row">`, so a screen reader announces the row by name when moving between cells.
 - `aria-sort` is set on the sorted header only, never `"none"` on the rest.
-- `aria-busy` is set while loading; skeleton rows keep the full cell structure so nothing shifts when the data lands.
+- `aria-busy` is set while loading. Skeleton rows keep the full cell structure, so nothing shifts when the data lands, and a blank body holds a one-line empty state's height in a row hidden from screen readers.
 
 ### ARIA Properties
 
