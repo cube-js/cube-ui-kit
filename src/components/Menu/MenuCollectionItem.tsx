@@ -17,6 +17,14 @@ export interface CubeMenuItemProps<T>
   to?: To;
   navigationOptions?: NavigateOptions;
   /**
+   * Marks a checkable item mixed, such as a label on some of the selected
+   * objects: `aria-checked="mixed"`, and a dash in place of
+   * `icon="checkmark"`'s tick. A press selects it. Only in a menu with
+   * `selectionMode="multiple"`, and only while the item is not selected.
+   * @default false
+   */
+  isIndeterminate?: boolean;
+  /**
    * A control pinned inside a menu row is one no key reaches, so a menu
    * item takes none.
    */

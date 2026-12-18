@@ -56,6 +56,7 @@ export const ITEM_ACTION_BASE_STYLES: Styles = {
       'checkmark & selected': 1,
       'checkmark & !selected': 0,
       'checkmark & !selected & hovered': 0.4,
+      'checkmark & mixed': 1,
     },
   },
 } as const;

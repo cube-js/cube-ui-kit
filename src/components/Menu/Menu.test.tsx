@@ -14,6 +14,7 @@ import {
   screen,
   userEvent,
   waitFor,
+  within,
 } from '../../test';
 import { Button } from '../Button';
 import { CommandMenu } from '../CommandMenu/CommandMenu';
@@ -791,6 +792,129 @@ describe('<Menu />', () => {
       expect(finance).not.toHaveAttribute('data-selected');
     },
   );
+
+  describe('isIndeterminate', () => {
+    function Labels(props: { selectedKeys?: string[] }) {
+      const [selectedKeys, setSelectedKeys] = useState(
+        props.selectedKeys ?? ['finance'],
+      );
+
+      return (
+        <Menu
+          aria-label="Labels"
+          selectionMode="multiple"
+          selectedKeys={selectedKeys}
+          onSelectionChange={setSelectedKeys}
+        >
+          <Menu.Item key="finance" icon="checkmark">
+            Finance
+          </Menu.Item>
+          <Menu.Item key="sales" icon="checkmark" isIndeterminate>
+            Sales
+          </Menu.Item>
+          <Menu.Item key="ops" icon="checkmark">
+            Operations
+          </Menu.Item>
+        </Menu>
+      );
+    }
+
+    function expectChecked(name: string, checked: 'true' | 'false' | 'mixed') {
+      const item = screen.getByRole('menuitemcheckbox', { name });
+
+      expect(item).toHaveAttribute('aria-checked', checked);
+      expect(item.hasAttribute('data-selected')).toBe(checked === 'true');
+      expect(item.hasAttribute('data-mixed')).toBe(checked === 'mixed');
+      // The checkmark slot draws a dash for mixed, a tick otherwise.
+      expect(within(item).queryByTestId('MinusIcon') != null).toBe(
+        checked === 'mixed',
+      );
+      expect(within(item).queryByTestId('CheckIcon') != null).toBe(
+        checked !== 'mixed',
+      );
+    }
+
+    it('marks an unselected item mixed and draws a dash in the checkmark slot', () => {
+      render(<Labels />);
+
+      expectChecked('Finance', 'true');
+      expectChecked('Sales', 'mixed');
+      expectChecked('Operations', 'false');
+      expect(
+        screen.getByRole('menuitemcheckbox', { name: 'Sales' }),
+      ).not.toHaveAttribute('isindeterminate');
+    });
+
+    it.each([
+      ['a click', (item: HTMLElement) => userEvent.click(item)],
+      [
+        'Space',
+        async (item: HTMLElement) => {
+          act(() => item.focus());
+          await userEvent.keyboard(' ');
+        },
+      ],
+    ])('selects a mixed item on %s', async (_, press) => {
+      render(<Labels />);
+
+      await press(screen.getByRole('menuitemcheckbox', { name: 'Sales' }));
+
+      expectChecked('Sales', 'true');
+      expectChecked('Finance', 'true');
+    });
+
+    // The shown state says what a press does: a press on a selected item
+    // clears it, so it never shows the dash that promises "selects".
+    it('shows a selected item as selected and clears it on a click', async () => {
+      render(<Labels selectedKeys={['finance', 'sales']} />);
+
+      expectChecked('Sales', 'true');
+
+      await userEvent.click(
+        screen.getByRole('menuitemcheckbox', { name: 'Sales' }),
+      );
+
+      expectChecked('Sales', 'mixed');
+    });
+
+    // `aria-checked="mixed"` belongs to `menuitemcheckbox` only.
+    it.each([
+      ['single', 'menuitemradio', 'false'],
+      ['none', 'menuitem', null],
+    ] as const)(
+      'ignores it in a menu with %s selection',
+      (selectionMode, role, checked) => {
+        render(
+          <Menu aria-label="Labels" selectionMode={selectionMode}>
+            <Menu.Item key="sales" icon="checkmark" isIndeterminate>
+              Sales
+            </Menu.Item>
+          </Menu>,
+        );
+
+        const sales = screen.getByRole(role, { name: 'Sales' });
+
+        if (checked == null) expect(sales).not.toHaveAttribute('aria-checked');
+        else expect(sales).toHaveAttribute('aria-checked', checked);
+        expect(sales).not.toHaveAttribute('data-mixed');
+        expect(
+          within(sales).queryByTestId('MinusIcon'),
+        ).not.toBeInTheDocument();
+      },
+    );
+
+    it('marks a CommandMenu item mixed', () => {
+      render(
+        <CommandMenu aria-label="Labels" selectionMode="multiple">
+          <CommandMenu.Item key="sales" icon="checkmark" isIndeterminate>
+            Sales
+          </CommandMenu.Item>
+        </CommandMenu>,
+      );
+
+      expectChecked('Sales', 'mixed');
+    });
+  });
 
   // Disabled keys tests
   it('should handle disabled keys', async () => {

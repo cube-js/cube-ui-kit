@@ -187,6 +187,7 @@ function MenuItemContent<T>(
     // The menu's selection state decides it, and `Item` would render it as
     // an `aria-selected` a menu item does not take.
     isSelected: _isSelected,
+    isIndeterminate,
     ...filteredItemProps
   } = filterCollectionItemProps(itemProps);
 
@@ -261,14 +262,27 @@ function MenuItemContent<T>(
     elementRef,
   );
 
-  // A sub-menu is a focus scope nested in its menu's, so a Tab stop in it
-  // would take the Tab that leaves the menu: its focused item keeps -1, as
-  // its list does (see `isSubmenu`). Hovered back to its parent, the pointer
-  // would leave that item a Tab stop while the sub-menu waits to close.
-  const menuItemProps =
-    isSubmenu && ariaMenuItemProps.tabIndex === 0
-      ? { ...ariaMenuItemProps, tabIndex: -1 }
-      : ariaMenuItemProps;
+  // Only a `menuitemcheckbox` takes `aria-checked="mixed"`. A selected item
+  // shows as selected: a press clears it, so the dash, which promises that a
+  // press selects, would mislead.
+  const isMixed =
+    isIndeterminate === true &&
+    !isSelected &&
+    !isLink &&
+    !submenuContext &&
+    state.selectionManager.selectionMode === 'multiple';
+
+  const menuItemProps = {
+    ...ariaMenuItemProps,
+    // A sub-menu is a focus scope nested in its menu's, so a Tab stop in it
+    // would take the Tab that leaves the menu: its focused item keeps -1, as
+    // its list does (see `isSubmenu`). Hovered back to its parent, the
+    // pointer would leave that item a Tab stop while the sub-menu waits to
+    // close.
+    ...(isSubmenu && ariaMenuItemProps.tabIndex === 0 && { tabIndex: -1 }),
+    // React Aria reports checked or not; the mixed state is ours.
+    ...(isMixed && { 'aria-checked': 'mixed' as const }),
+  };
 
   // Selection indicator will be handled by Item component
   const isVirtualFocused = state.selectionManager.focusedKey === key;
@@ -360,6 +374,8 @@ function MenuItemContent<T>(
     // `aria-selected` a menu item does not take: React Aria reports the
     // selection as `aria-checked`.
     selected: isSelected,
+    // `Item` draws a dash in `icon="checkmark"`'s slot for it.
+    mixed: isMixed,
     disabled: isDisabled,
     submenu: !!submenuContext,
     menuitem: true,
