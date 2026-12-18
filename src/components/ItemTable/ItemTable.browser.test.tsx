@@ -1242,7 +1242,7 @@ describe('loading line', () => {
     }
   });
 
-  it('keeps the empty state’s room before the first response, then goes', async () => {
+  it('keeps a one-line empty state’s room before the first response, then goes', async () => {
     const { rerender } = renderWithRoot(
       <ItemTable qa="Blank" isLoading data={[]} columns={COLUMNS} />,
     );

@@ -1600,10 +1600,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   }
 
   /**
-   * A full-span row of state content. `isBlank` holds a one-line empty
-   * state's room with nothing seen or read, while a load has no rows yet: the
-   * table neither collapses to its header nor mounts the consumer's label
-   * before it applies.
+   * A full-span row of state content. `isBlank` hides the row from assistive
+   * tech: while a load has no rows yet, a non-breaking space holds a one-line
+   * empty state's room, so the table neither collapses to its header nor
+   * mounts the consumer's label before it applies.
    */
   function renderStateRow(content: ReactNode, isBlank = false) {
     return (
@@ -1620,7 +1620,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           colSpan={Math.max(columnCount, 1)}
           aria-colindex={1}
         >
-          <div data-element="StateContent">{isBlank ? '\u00a0' : content}</div>
+          <div data-element="StateContent">{content}</div>
         </td>
       </tr>
     );
@@ -3872,7 +3872,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   function renderBodyContent(): ReactNode {
     if (error != null) return renderStateRow(error);
     if (showSkeleton) return renderSkeletonRows();
-    if (showBlank) return renderStateRow(null, true);
+    if (showBlank) return renderStateRow('\u00a0', true);
     if (!hasRows) {
       return renderStateRow(isFiltered ? noResultsLabel : emptyLabel);
     }

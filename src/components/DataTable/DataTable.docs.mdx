@@ -194,7 +194,7 @@ Supports [Base Properties](/docs/getting-started-base-properties--docs).
 
 Customizes the root frame. Every internal part of the grid is a **sub-element** reachable from this one prop — the same contract, and the same sub-element names, as [ItemTable](/docs/data-itemtable--docs#styling-properties).
 
-`DataTable` adds `StateCell`, the full-span cell that carries the empty, no-results and error content, and `HeaderGroupCell`, a spanning cell in a multi-row header. `StateCell` is deliberately not a `Cell`, so it takes none of the row's banding or hover paint.
+`DataTable` adds `StateCell`, the full-span cell that carries the empty, no-results and error content (and the blank row a `line` or `none` load holds before any rows), and `HeaderGroupCell`, a spanning cell in a multi-row header. `StateCell` is deliberately not a `Cell`, so it takes none of the row's banding or hover paint.
 
 A [group row](#group-rows) is a `Cell` with the `full-width` modifier, so it keeps the row's paint. Inside it, `FullWidthContent` is as wide as the table, and `FullWidthLabel` is the sticky box that holds the label at the start of the scrollport.
 

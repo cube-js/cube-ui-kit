@@ -216,7 +216,7 @@ Customizes the root frame. Every internal part of the table is a **sub-element**
 - `TreeContent`, `TreeToggle`, `TreeValue` — indentation, disclosure/leaf placeholder, and the consumer-rendered value in the tree column
 - `SortIndicator` — the sort arrow, inside the header `Item`'s suffix, or its prefix in an end-aligned column
 - `SectionRow`, `SectionCell`, `SectionContent`, `SectionLabel` — full-width list section captions, separate from record hover/selection styles; labels stay visible while scrolling horizontally
-- `StateContent` — the empty / no-results / error content
+- `StateContent` — the empty / no-results / error content, and the blank row a `line` or `none` load holds before any rows
 
 The props aimed at one part (`headerStyles`, `headerCellStyles`, `bodyStyles`, `rowStyles`, `cellStyles`) and a column's `color` merge over these key by key: where both set a property, they win, and every other property you set here stays.
 
