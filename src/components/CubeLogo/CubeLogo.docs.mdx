@@ -1,19 +1,20 @@
-import { Meta } from '@storybook/addon-docs/blocks';
+import { Meta, Story } from '@storybook/addon-docs/blocks';
 
 import * as CubeLogoStories from './CubeLogo.stories';
 
 <Meta of={CubeLogoStories} />
 
-# CubeLogo / CubeFullLogo
+# CubeLogo / CubeFullLogo / CubeWordmark
 
-The Cube brand marks. `CubeLogo` is the square cube mark; `CubeFullLogo` is the mark plus the wordmark on one canvas.
+The Cube brand marks. `CubeLogo` is the square cube mark; `CubeFullLogo` is the mark plus the wordmark on one canvas; `CubeWordmark` is the wordmark on its own.
 
-Both are `Icon`-based, so they size and colour like any other icon: pass `size`, or let them inherit `font-size` and `currentColor` from their surroundings.
+All three are `Icon`-based, so they size and colour like any other icon: pass `size`, or let them inherit `font-size` and `currentColor` from their surroundings.
 
 ## When to Use
 
 - `CubeLogo` — anywhere a compact brand mark fits: a collapsed sidebar, a favicon-sized slot, an avatar position, a loading state
 - `CubeFullLogo` — the header or sidebar of a full-width layout, an auth screen, an empty state, anywhere the wordmark should read
+- `CubeWordmark` — only where the mark and the wordmark must move apart, such as a sidebar that keeps the mark and fades the wordmark out when it collapses. Where they always sit together, use `CubeFullLogo`: its gap is part of the artwork
 
 These replace the removed `CloudLogo`, which baked in the previous brand artwork, hard-coded its hexes, and shipped the retired "Cube Cloud" wordmark.
 
@@ -22,14 +23,28 @@ These replace the removed `CloudLogo`, which baked in the previous brand artwork
 `size` maps onto `font-size`, and the artwork is expressed in `em`:
 
 - **`CubeLogo`** is square — `size` sets both width and height.
-- **`CubeFullLogo`** takes `size` as its **height only**. The width follows the artwork's `98 / 28` ratio via `aspect-ratio`, so the wordmark is never squashed. Do not set an explicit `width` on it.
+- **`CubeFullLogo`** and **`CubeWordmark`** take `size` as their **height only**. The width follows the artwork's ratio via `aspect-ratio` (`98 / 28` for the full logo, `65 / 28` for the wordmark), so the wordmark is never squashed. Do not set an explicit `width` on them.
 
 ```jsx
 <CubeLogo size="32px" />
 <CubeFullLogo size="24px" />   /* 24px tall, ~84px wide */
+<CubeWordmark size="24px" />   /* 24px tall, ~56px wide */
 ```
 
-With no `size`, both fall back to `$icon-size` like every other icon, which makes them drop into text and button layouts without extra styling.
+<Story of={CubeLogoStories.Sizes} />
+
+With no `size`, all three fall back to `$icon-size` like every other icon, which makes them drop into text and button layouts without extra styling.
+
+### A mark and a wordmark that move apart
+
+`CubeWordmark` keeps the height of the full logo's canvas, so a `CubeLogo` and a `CubeWordmark` of the same `size` line up the way the two halves of `CubeFullLogo` do. The gap between them is your layout's: the full logo's is `5 / 28` of the height, about `.5x` at 24px. Lay them out yourself, then animate only the wordmark. Keep the name on the mark, the half that stays, and pass `aria-hidden` to the wordmark, so the logo is announced once and keeps its name when the wordmark hides:
+
+```jsx
+<Space gap=".5x" placeItems="center start">
+  <CubeLogo size="24px" />
+  <CubeWordmark aria-hidden size="24px" />
+</Space>
+```
 
 ## Colour
 
@@ -47,13 +62,13 @@ There are **no baked-in brand hexes**, which is what lets the marks work on any 
 
 ## Light and dark schemes
 
-The mark is two different drawings rather than one drawing recoloured — the dark variant is filled differently so it holds its weight against a dark surface. Both are rendered, and the `@dark` state swaps them in CSS.
+The mark is two different drawings rather than one drawing recoloured — the dark variant is filled differently so it holds its weight against a dark surface. Both are rendered, and the `@dark` state swaps them in CSS. The wordmark is one drawing in both schemes, so `CubeWordmark` has nothing to swap.
 
 That means the swap costs no re-render, is correct during SSR and before hydration, and needs no prop in the normal case. It also means a snapshot of the DOM always contains both paths; assert on `[data-element="LightMark"]` / `[data-element="DarkMark"]` rather than on a single `path`.
 
 ### Pinning a scheme
 
-`@dark` is a _state_, and it is resolved against the **document**. Where the background is known but the document scheme does not describe it, pass `scheme` to pin one mark:
+`@dark` is a _state_, and it is resolved against the **document**. Where the background is known but the document scheme does not describe it, pass `scheme` to `CubeLogo` or `CubeFullLogo` to pin one mark:
 
 ```jsx
 {/* A fixed-dark panel inside a light app */}
@@ -71,15 +86,16 @@ Use it only when you know the surface. Omitting it is the right default: a pinne
 
 ## Properties
 
-- **`scheme`** `'light' | 'dark'` — Pin one mark instead of letting the `@dark` state pick. Omit it unless you know the surface; see [Pinning a scheme](#pinning-a-scheme)
-- **`size`** — Maps onto `font-size`. Both axes on `CubeLogo`, height only on `CubeFullLogo`
-- **`color`** — Any color token. Both marks are drawn with `currentColor`, so this is inherited by default
+- **`scheme`** `'light' | 'dark'` — `CubeLogo` and `CubeFullLogo` only. Pin one mark instead of letting the `@dark` state pick. Omit it unless you know the surface; see [Pinning a scheme](#pinning-a-scheme)
+- **`size`** — Maps onto `font-size`. Both axes on `CubeLogo`, height only on `CubeFullLogo` and `CubeWordmark`
+- **`color`** — Any color token. Every path is drawn with `currentColor`, so this is inherited by default
+- **`stroke`** `number` — `Icon`'s stroke width. The logo paths are filled, not stroked, so it changes nothing here
 
-Everything else is `Icon`'s: `stroke`, the style props, and `qa`. Supports [Base properties](/docs/getting-started-base-properties--docs).
+Everything else is `Icon`'s: the style props and `qa`. Supports [Base properties](/docs/getting-started-base-properties--docs).
 
 ## Accessibility
 
-Both render `role="img"` with `aria-label="Cube"`, so they announce as an image with a name instead of being skipped or read as decorative.
+All three render `role="img"` with `aria-label="Cube"`, so they announce as an image with a name instead of being skipped or read as decorative.
 
 When the logo is itself the link home, put the name on the interactive element and let the logo stay decorative there — a nested duplicate name is worse than none:
 
@@ -88,3 +104,5 @@ When the logo is itself the link home, put the name on the interactive element a
   <CubeFullLogo aria-hidden />
 </Button>
 ```
+
+A mark and a wordmark set side by side are one logo, so name it once: pass `aria-hidden` to the wordmark and let the mark carry the name, or, inside a named control, pass it to both. Otherwise the logo is announced twice.

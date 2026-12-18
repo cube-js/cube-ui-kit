@@ -5,7 +5,7 @@ import { Flow } from '../Flow/Flow';
 import { Space } from '../Space/Space';
 import { Text } from '../Text/Text';
 
-import { CubeFullLogo, CubeLogo } from './CubeLogo';
+import { CubeFullLogo, CubeLogo, CubeWordmark } from './CubeLogo';
 
 const meta: Meta<typeof CubeLogo> = {
   title: 'Other/CubeLogo',
@@ -25,7 +25,11 @@ export const FullLogo: StoryObj<typeof CubeFullLogo> = {
   render: (args) => <CubeFullLogo {...args} />,
 };
 
-/** `size` drives both axes on the mark, and height only on the full logo. */
+/**
+ * `size` drives both axes on the mark, and height only on the full logo and the
+ * wordmark. The logos are inline, so the wide ones stack in a flex column: a
+ * block `Flow` would set them side by side on one line.
+ */
 export const Sizes: Story = {
   render: () => (
     <Flow gap="3x">
@@ -34,11 +38,16 @@ export const Sizes: Story = {
           <CubeLogo key={size} size={size} />
         ))}
       </Space>
-      <Flow gap="2x">
+      <Space flow="column" gap="2x" placeItems="start">
         {['16px', '24px', '32px', '48px'].map((size) => (
           <CubeFullLogo key={size} size={size} />
         ))}
-      </Flow>
+      </Space>
+      <Space flow="column" gap="2x" placeItems="start">
+        {['16px', '24px', '32px', '48px'].map((size) => (
+          <CubeWordmark key={size} size={size} />
+        ))}
+      </Space>
     </Flow>
   ),
 };
