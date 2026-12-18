@@ -21,7 +21,7 @@ export class RowCollection<T> implements Collection<Node<T>> {
   private nodeCache = new Map<Key, Node<T>>();
   private disabledKeys: Set<Key>;
 
-  private getItemText?: (row: T) => string;
+  private getItemText?: (row: T, index: number) => string;
 
   constructor(
     rows: readonly T[],
@@ -34,7 +34,7 @@ export class RowCollection<T> implements Collection<Node<T>> {
      * builds that string from `node.textValue`. Optional because selection, the
      * original caller, never reads it.
      */
-    getItemText?: (row: T) => string,
+    getItemText?: (row: T, index: number) => string,
   ) {
     this.rows = rows;
     this.keys = rows.map(getKey);
@@ -75,7 +75,7 @@ export class RowCollection<T> implements Collection<Node<T>> {
       hasChildNodes: false,
       childNodes: [],
       rendered: null,
-      textValue: this.getItemText?.(this.rows[index]) ?? '',
+      textValue: this.getItemText?.(this.rows[index], index) ?? '',
       index,
       // `SelectionManager` reads this to decide whether a key can be selected
       // at all, before `disabledBehavior` is even considered.

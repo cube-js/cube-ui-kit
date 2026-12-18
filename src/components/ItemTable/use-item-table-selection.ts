@@ -33,6 +33,7 @@ export interface UseItemTableSelectionOptions<T>
       UseTableSelectionOptions<T>,
       | 'rowKeys'
       | 'getRowKey'
+      | 'getRowText'
       | 'selectedKeys'
       | 'defaultSelectedKeys'
       | 'onSelectionChange'
@@ -104,6 +105,7 @@ export function useItemTableSelection<T>({
   pageTreeRoots,
   paginationMode,
   getRowKey,
+  getRowText,
   selectionMode,
   bulkActions,
   selectedKeys,
@@ -158,6 +160,7 @@ export function useItemTableSelection<T>({
       paginationMode,
     }),
     getRowKey,
+    getRowText,
     selectionMode: resolvedSelectionMode,
     selectedKeys,
     defaultSelectedKeys,
