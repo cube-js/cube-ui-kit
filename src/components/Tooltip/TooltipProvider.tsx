@@ -68,9 +68,11 @@ export function createProviderTooltip({
  * The render-function form of `TooltipProvider`, whose trigger may be anything,
  * a plain element included. A tap toggles its tooltip, unless the tap lands in
  * a control, the trigger or one around it, which runs its action instead.
+ * The tap still reaches the trigger's own handlers and those around it, such
+ * as a row's or a column header's click.
  *
- * The tap handlers go on the trigger and around the portaled tooltip, rather
- * than on a guard around both: an element around the trigger would break a
+ * The tap handlers go on the trigger, and a guard that stops taps goes around
+ * the portaled tooltip only: an element around the trigger would break a
  * parent's `:first-child` and `> *` rules.
  */
 function TapTooltipTrigger({
@@ -96,7 +98,11 @@ function TapTooltipTrigger({
   // A focus-only tooltip, one with nothing to show, and one inside a component
   // that takes the taps itself leave the tap to what is around them.
   const isInTapOwner = useIsInTapTooltipOwner();
-  const { guardProps, tooltipProps } = useTapTooltip({
+  const {
+    guardProps,
+    triggerProps: tapTriggerProps,
+    tooltipProps,
+  } = useTapTooltip({
     isOpen,
     defaultOpen,
     onOpenChange,
@@ -122,7 +128,7 @@ function TapTooltipTrigger({
 
   return (
     <>
-      {children(mergeProps(triggerProps, guardProps), triggerRef)}
+      {children(mergeProps(triggerProps, tapTriggerProps), triggerRef)}
       {renderTooltip(props.placement, guardProps)}
     </>
   );
@@ -182,7 +188,11 @@ export function TooltipProvider(props: CubeTooltipProviderProps): ReactElement {
   // `TooltipTrigger`'s props through `FocusableProvider`. A tap on it runs its
   // action.
   return (
-    <TooltipTrigger {...otherProps} isDisabled={isDisabled}>
+    <TooltipTrigger
+      {...otherProps}
+      isDisabled={isDisabled}
+      disableFocusableProvider={false}
+    >
       {isValidElement(children) || typeof children === 'string' ? (
         children
       ) : (
