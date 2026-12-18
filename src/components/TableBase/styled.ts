@@ -149,7 +149,7 @@ const CELL_STYLES: Styles = {
     '': 'none',
     '@own(:focus-visible)': '(2 * $ring-width) #focus',
   },
-  // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `outlineOffset` in `cellStyles` must still apply, and Tasty's `/ offset` outranks it (tenphi/tasty#557)
+  // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `outlineOffset` in `cellStyles` or `headerCellStyles` must still apply, and Tasty's `/ offset` outranks it (tenphi/tasty#557)
   outlineOffset: '(-2 * $ring-width)',
   // The frame's rounded corner, mirrored onto the cell that meets it. Without
   // it a selected cell there has its ring sliced off at 45°, since the root
