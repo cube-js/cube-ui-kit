@@ -171,10 +171,7 @@ FunctionPattern.play = async ({ canvasElement }) => {
 
 const TapOnTouchTemplate: Story<CubeTooltipProviderProps> = (args) => (
   <Block padding="2.5x">
-    <TooltipProvider
-      title="Marketing leads and Ana Costa have full access"
-      {...args}
-    >
+    <TooltipProvider title="Marketing leads have full access" {...args}>
       {(triggerProps, ref) => (
         <Text ref={ref as any} {...triggerProps} tabIndex={0}>
           3 leads
@@ -184,10 +181,7 @@ const TapOnTouchTemplate: Story<CubeTooltipProviderProps> = (args) => (
   </Block>
 );
 
-/**
- * On a touch screen, a tap on a trigger with no action toggles its tooltip. A
- * tap on a control, such as a `Button`, runs its action instead.
- */
+/** On a touch screen, a tap on a trigger with no action toggles its tooltip. */
 export const TapOnTouch: typeof TapOnTouchTemplate = TapOnTouchTemplate.bind(
   {},
 );
