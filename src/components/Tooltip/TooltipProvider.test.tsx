@@ -321,6 +321,25 @@ describe('<TooltipProvider />', () => {
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
 
+    it('opens only the innermost tooltip on a tap', async () => {
+      renderWithRoot(
+        <TooltipProvider title="Outer">
+          {(triggerProps, ref) => (
+            <span {...triggerProps} ref={ref as RefObject<HTMLSpanElement>}>
+              Leads: <Plain />
+            </span>
+          )}
+        </TooltipProvider>,
+      );
+
+      await tap(screen.getByText('3 leads'));
+
+      const tooltips = await screen.findAllByRole('tooltip');
+
+      expect(tooltips).toHaveLength(1);
+      expect(tooltips[0]).toHaveTextContent('Marketing leads');
+    });
+
     it('leaves a tap on a button trigger to the button', async () => {
       const onPress = vi.fn();
 

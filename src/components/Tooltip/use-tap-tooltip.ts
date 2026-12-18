@@ -50,6 +50,9 @@ export const TapTooltipGuardElement = tasty({
 /** Whether a `TapTooltipGuard` around takes the taps here. */
 const TapTooltipOwnerContext = createContext(false);
 
+/** `data-tap-tooltip` marks an element whose tap toggles a tooltip. */
+const TAP_TOOLTIP_SELECTOR = '[data-tap-tooltip]';
+
 /**
  * Renders a tooltip's content free of any `TapTooltipGuard` around its
  * trigger: the tooltip is portaled but still in the guard's React tree, and a
@@ -77,7 +80,10 @@ export function TapTooltipGuard(
   return createElement(
     TapTooltipOwnerContext.Provider,
     { value: true },
-    createElement(TapTooltipGuardElement, props),
+    createElement(TapTooltipGuardElement, {
+      ...props,
+      ...({ 'data-tap-tooltip': '' } as object),
+    }),
   );
 }
 
@@ -201,8 +207,17 @@ export function useTapTooltip({
   // the tap still runs those actions. Capture-phase names, so a consumer's own
   // `onClick` and the trigger's are never spread over each other.
   const triggerProps = {
+    'data-tap-tooltip': isDisabled ? undefined : '',
     onPointerDownCapture: (event: PointerEvent) => {
-      tapRef.current = decideTap(event);
+      const target = event.target as Partial<Element> | null;
+
+      // Capture runs outside in, so a tap on a tooltip trigger nested in this
+      // one, or on content portaled from inside it, would toggle this tooltip
+      // too: only the innermost trigger in the DOM takes it.
+      tapRef.current =
+        target?.closest?.(TAP_TOOLTIP_SELECTOR) === event.currentTarget
+          ? decideTap(event)
+          : null;
     },
     // A touch that turns into a scroll fires no `click` on the trigger.
     onPointerCancelCapture: () => {
