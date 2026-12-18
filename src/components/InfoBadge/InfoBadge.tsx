@@ -18,6 +18,10 @@ import { useLayoutEffect } from '../../hooks/use-layout-effect';
 import { useWarn } from '../../hooks/use-warn';
 import { useI18n } from '../../i18n/use-i18n';
 import { InfoCircleIcon } from '../../icons/InfoCircleIcon';
+import {
+  CONTROL_ATTRIBUTES,
+  CONTROL_SELECTOR,
+} from '../../utils/control-selector';
 import { useFocus } from '../../utils/interactions';
 import { mergeProps } from '../../utils/merge-props';
 import { CubeItemActionProps, ItemAction } from '../ItemAction/ItemAction';
@@ -111,47 +115,6 @@ const GUARD_HANDLERS = {
     }
   },
 };
-
-/**
- * The hosts that own focus for what sits inside them: a native control, an
- * element with a widget role, or a row or cell that takes focus. A plain badge
- * inside one takes no focus at all: a focusable element inside a control breaks
- * it (axe `nested-interactive`). A `<label>` is not one, so a field's label
- * tooltip is a Tab stop of its own.
- */
-const FOCUS_HOST_SELECTOR = [
-  'a[href]',
-  'button',
-  'input',
-  'select',
-  'textarea',
-  'summary',
-  ...[
-    'button',
-    'link',
-    'checkbox',
-    'radio',
-    'switch',
-    'tab',
-    'option',
-    'menuitem',
-    'menuitemcheckbox',
-    'menuitemradio',
-    'treeitem',
-    'combobox',
-    'slider',
-    'spinbutton',
-    'textbox',
-    'searchbox',
-  ].map((role) => `[role="${role}"]`),
-  ...['row', 'gridcell', 'columnheader', 'rowheader'].map(
-    (role) => `[role="${role}"][tabindex]`,
-  ),
-  ...['tr', 'td', 'th'].map((tag) => `${tag}[tabindex]`),
-].join(', ');
-
-/** The attributes `FOCUS_HOST_SELECTOR` reads, so a change to one re-checks. */
-const FOCUS_HOST_ATTRIBUTES = ['href', 'role', 'tabindex'];
 
 /**
  * Sizing the badge so it aligns with the text beside it.
@@ -276,7 +239,8 @@ export const InfoBadge = forwardRef(function InfoBadge(
   } = useTapTooltip(tooltipProps);
 
   // A plain badge is a Tab stop, so the keyboard reaches its tooltip, unless
-  // it sits inside a control that owns focus (`FOCUS_HOST_SELECTOR`). The
+  // it sits inside a control that owns focus (`CONTROL_SELECTOR`); a
+  // focusable element inside a control breaks it (axe `nested-interactive`). The
   // check reads the DOM, so it runs once the badge is mounted, before paint,
   // and the badge renders without a Tab stop until then. It runs again when an
   // ancestor gains or loses a host attribute, as a row turns actionable or a
@@ -292,11 +256,11 @@ export const InfoBadge = forwardRef(function InfoBadge(
       return;
     }
 
-    const check = () => setTabStop(!guard.closest(FOCUS_HOST_SELECTOR));
+    const check = () => setTabStop(!guard.closest(CONTROL_SELECTOR));
     const observer = new MutationObserver(check);
 
     for (let node = guard.parentElement; node; node = node.parentElement) {
-      observer.observe(node, { attributeFilter: FOCUS_HOST_ATTRIBUTES });
+      observer.observe(node, { attributeFilter: CONTROL_ATTRIBUTES });
     }
 
     check();

@@ -65,3 +65,5 @@ These properties allow direct style application without using the `styles` prop:
   )}
 </TooltipProvider>
 ```
+
+Spread `triggerProps` on the trigger: they carry the tap handlers too. On a touch screen, a tap on a trigger with no action toggles the tooltip, and a tap that lands in a control, the trigger or one around it, runs that control's action instead. See "Touch Screens" in the Tooltip docs.

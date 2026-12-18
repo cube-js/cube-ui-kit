@@ -41,6 +41,7 @@ import { Portal } from '../Portal/Portal';
 
 import { CubeTooltipProps, Tooltip } from './Tooltip';
 import { TooltipContext } from './TooltipContext';
+import { TapTooltipGuardElement } from './use-tap-tooltip';
 
 type TooltipPositionOptions = Pick<
   Parameters<typeof useOverlayPosition>[0],
@@ -183,7 +184,9 @@ function isReactElement<P = unknown>(value: unknown): value is ReactElement<P> {
  * trigger by it. Only a `Tooltip` is inspected: another component may render
  * content of its own.
  */
-function isEmptyTooltip(tooltip: ReactElement<CubeTooltipProps>): boolean {
+export function isEmptyTooltip(
+  tooltip: ReactElement<CubeTooltipProps>,
+): boolean {
   return (
     tooltip.type === Tooltip &&
     Children.toArray(tooltip.props.children).every((child) => child === '')
@@ -253,9 +256,14 @@ export interface TooltipTriggerBinding {
   triggerRef: RefObject<HTMLElement>;
   /**
    * The positioned tooltip, rendered beside the trigger: it portals out, and
-   * mounts nothing until the tooltip first opens.
+   * mounts nothing until the tooltip first opens. `guardProps` go on a
+   * `display: contents` element around the tooltip, inside the portal, so its
+   * events can be stopped before React carries them to the trigger's parent.
    */
-  renderTooltip: (placement?: Placement) => ReactNode;
+  renderTooltip: (
+    placement?: Placement,
+    guardProps?: HTMLAttributes<HTMLElement>,
+  ) => ReactNode;
   /**
    * Opens the tooltip, after the usual delay, when the user is hovering the
    * trigger already, and closes it when that pointer leaves. React Aria's hover
@@ -378,7 +386,10 @@ export function useTooltipTriggerBinding(
 
   // Closed triggers retain their interaction state, but positioning resources
   // belong to the overlay's visible/closing lifetime rather than every label.
-  const renderTooltip = (placement?: Placement) => {
+  const renderTooltip = (
+    placement?: Placement,
+    guardProps?: HTMLAttributes<HTMLElement>,
+  ) => {
     const positionOptions: TooltipPositionOptions = {
       placement: placement || 'top',
       targetRef: tooltipTriggerRef,
@@ -396,8 +407,8 @@ export function useTooltipTriggerBinding(
     return (
       <TooltipPositionContext.Provider value={positionOptions}>
         <TooltipTransition isShown={state.isOpen && !isTooltipDisabled}>
-          {({ phase, isShown, ref: transitionRef }) => (
-            <Portal>
+          {({ phase, isShown, ref: transitionRef }) => {
+            const positionedTooltip = (
               <PositionedTooltip
                 tooltip={tooltip}
                 contextValue={{
@@ -408,8 +419,20 @@ export function useTooltipTriggerBinding(
                   transitionRef,
                 }}
               />
-            </Portal>
-          )}
+            );
+
+            return (
+              <Portal>
+                {guardProps ? (
+                  <TapTooltipGuardElement {...guardProps}>
+                    {positionedTooltip}
+                  </TapTooltipGuardElement>
+                ) : (
+                  positionedTooltip
+                )}
+              </Portal>
+            );
+          }}
         </TooltipTransition>
       </TooltipPositionContext.Provider>
     );
