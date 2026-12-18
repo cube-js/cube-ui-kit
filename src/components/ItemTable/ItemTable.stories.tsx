@@ -1632,13 +1632,13 @@ export const DropOntoRow: Story = {
 
     deployment.focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() =>
-      expect(
-        table
-          .querySelector('tbody tr[data-drop-target]')
-          ?.getAttribute('data-key'),
-      ).toMatch(/^folder-/),
-    );
+    await waitFor(() => {
+      const target = table.querySelector('tbody tr[data-drop-target]');
+
+      expect(target?.getAttribute('data-key')).toMatch(/^folder-/);
+      // Focus goes with the target.
+      expect(target).toHaveFocus();
+    });
     await waitForTransitions(table);
   },
 };

@@ -14,6 +14,8 @@ import {
   useState,
 } from 'react';
 import { useTreeItem, VisuallyHidden } from 'react-aria';
+// Whether a keyboard or screen reader drag runs. The public barrel does not
+// export it; react-aria-components reads it from this path too.
 import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 
 import { useEvent } from '../../hooks/use-event';
@@ -27,6 +29,7 @@ import { SIZE_NAME_TO_KEY, SIZES } from '../../tokens/sizes';
 import { mergeProps } from '../../utils/merge-props';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { mergeStyleLayers } from '../../utils/styles';
+import { rangeWithRows } from '../../utils/virtual-width';
 import { Checkbox } from '../Checkbox/Checkbox';
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import {
@@ -97,11 +100,7 @@ import {
 } from './use-table-selection';
 import { useTableTooltipRefresh } from './use-table-tooltip-refresh';
 
-import type {
-  DraggableCollectionEndEvent,
-  Key,
-  Node,
-} from '@react-types/shared';
+import type { Key, Node } from '@react-types/shared';
 import type { Virtualizer } from '@tanstack/react-virtual';
 import type { Styles } from '@tenphi/tasty';
 import type {
@@ -252,30 +251,21 @@ function isRowDropTarget(
 }
 
 /**
- * The rows' drag state, which also calls `onCancel` when a drag ends with
- * nothing dropped. A proxy, not a copy: `draggingKeys` and `draggedKey` are
- * live getters.
+ * The virtualizer's indexes of the rows a drag holds. The virtual window keeps
+ * them mounted, as React Aria's own virtualizer does: a dragged row that
+ * unmounts ends its part of the drag, and React Aria then takes the drop for
+ * one from outside the table and refuses it.
  */
-function cancelReportingDragState(
-  state: DraggableCollectionState | undefined,
-  onCancel: () => void,
-): DraggableCollectionState | undefined {
-  return (
-    state &&
-    new Proxy(state, {
-      get: (target, prop) =>
-        prop === 'endDrag'
-          ? (event: DraggableCollectionEndEvent) => {
-              target.endDrag(event);
-              // A dragged row the virtual window unmounts ends its own part of
-              // a keyboard drag with a cancel while the drag goes on.
-              if (event.dropOperation === 'cancel' && !isVirtualDragging()) {
-                onCancel();
-              }
-            }
-          : Reflect.get(target, prop),
-    })
-  );
+function draggedItemIndexes(
+  draggedKeys: ReadonlySet<Key>,
+  rowIndexForKey: (key: Key) => number,
+  recordIndices: readonly number[] | undefined,
+) {
+  return [...draggedKeys].flatMap((key) => {
+    const index = rowIndexForKey(key);
+
+    return index < 0 ? [] : [recordIndices?.[index] ?? index];
+  });
 }
 
 /** The body row `key` names, while it is mounted. */
@@ -2604,7 +2594,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         height={height}
         index={isVirtual ? virtualIndex : undefined}
         measureRef={isVirtual ? virtualizer.measureElement : undefined}
-        dragState={isReorderable ? rowDragState : undefined}
+        dragState={isReorderable ? dragState : undefined}
         tree={
           treeNode && treeEntry
             ? {
@@ -2649,11 +2639,20 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     );
   }
 
-  function renderSpacerRow(height: number, position: 'top' | 'bottom') {
+  function renderSpacerRow(
+    height: number,
+    position: 'top' | 'bottom' | 'gap',
+    key?: string,
+  ) {
     if (height <= 0) return null;
 
     return (
-      <tr data-element="SpacerRow" aria-hidden="true" data-spacer={position}>
+      <tr
+        key={key}
+        data-element="SpacerRow"
+        aria-hidden="true"
+        data-spacer={position}
+      >
         <td
           data-element="SpacerCell"
           colSpan={Math.max(columnCount, 1)}
@@ -2766,6 +2765,15 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         : ESTIMATED_ROW_HEIGHT[size ?? 'medium'])) + 1;
   const estimatedSectionHeight =
     (headerHeight ?? ESTIMATED_HEADER_HEIGHT[size]) + 1;
+  // The rows a drag holds, as of this render: React Aria clears the drag's keys
+  // before it puts focus back on the dragged row, and the focus capture reads
+  // them from here.
+  const draggedKeys = new Set<Key>(dragState?.draggingKeys);
+  const draggedItems = draggedItemIndexes(
+    draggedKeys,
+    rowIndexForKey,
+    bodyItems?.recordIndices,
+  );
   const virtualizer = useVirtualizer({
     count: shouldVirtualize ? (bodyItems?.items.length ?? rows.length) : 0,
     getScrollElement: () => scrollerRef.current,
@@ -2780,6 +2788,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     // table row is one element, not one per column, so the extra ones are
     // cheap.
     overscan,
+    rangeExtractor: (range) => rangeWithRows(range, draggedItems),
   });
   const virtualItems = shouldVirtualize ? virtualizer.getVirtualItems() : [];
 
@@ -3103,55 +3112,34 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     }
   });
 
-  // A keyboard or screen reader drag puts focus on the row it would drop on,
-  // as React Aria's own rows do from `useDroppableItem`, so the focus ring is
-  // where Enter drops. These rows don't register as drop items, so the table
+  // A keyboard or screen reader drag puts focus on the row it would drop on, so
+  // the focus ring is where Enter drops. React Aria focuses a drop target only
+  // when it registers as a drop item, which these rows don't, so the table
   // moves focus itself, the way its row keys do: a virtualized row scrolled in,
-  // `preventScroll`, then the reveal. Only a new target is, and a pointer drag
-  // leaves focus alone. A drag that drops nothing, as on Escape, puts focus
-  // back on the row it picked up. React Aria does that too, but only while the
-  // virtual window still holds that row, so the table does it as well.
+  // `preventScroll`, then the reveal. Only a new target takes focus, and a
+  // pointer drag leaves focus alone. Escape needs nothing here: React Aria
+  // focuses the dragged row again, and the focus capture makes it the tab stop
+  // and reveals it.
   const dropTargetKey = dropTargetRowKey(isReorderable, dropState);
   const focusedDropTargetKey = useRef<Key | null>(null);
-  // The row a keyboard drag picked up. The drag state forgets it once the
-  // virtual window unmounts the row, so the table keeps it while the drag runs.
-  const keyboardDragKey = useRef<Key | null>(null);
-  const isDragCancelled = useRef(false);
-  const rowDragState = cancelReportingDragState(dragState, () => {
-    isDragCancelled.current = true;
-  });
+  useEffect(() => {
+    if (dropTargetKey === focusedDropTargetKey.current) return;
+    focusedDropTargetKey.current = dropTargetKey;
 
-  function focusRowByKey(key: Key) {
+    if (dropTargetKey == null || !isVirtualDragging()) return;
+
     if (!tree) {
-      focusFlatRow({ key, index: rowIndexForKey(key) });
+      focusFlatRow({
+        key: dropTargetKey,
+        index: rowIndexForKey(dropTargetKey),
+      });
     } else if (cellNav.treeRows) {
-      cellNav.treeRows.focusRow(key);
+      cellNav.treeRows.focusRow(dropTargetKey);
     } else {
       // React Aria owns a tree's row focus; the tree reveal effect brings the
       // row on screen.
-      tree.state.selectionManager.setFocusedKey(key);
+      tree.state.selectionManager.setFocusedKey(dropTargetKey);
     }
-  }
-
-  useEffect(() => {
-    const newTargetKey =
-      dropTargetKey === focusedDropTargetKey.current ? null : dropTargetKey;
-
-    focusedDropTargetKey.current = dropTargetKey;
-
-    if (isVirtualDragging()) {
-      keyboardDragKey.current =
-        dragState?.draggedKey ?? keyboardDragKey.current;
-      if (newTargetKey != null) focusRowByKey(newTargetKey);
-
-      return;
-    }
-
-    const draggedKey = isDragCancelled.current ? keyboardDragKey.current : null;
-
-    keyboardDragKey.current = null;
-    isDragCancelled.current = false;
-    if (draggedKey != null) focusRowByKey(draggedKey);
   });
   // Only used to suppress text selection during the gesture; the range itself
   // lives in a ref so growing it does not re-render on every cell crossed.
@@ -3850,9 +3838,19 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       return (
         <>
           {renderSpacerRow(paddingTop, 'top')}
-          {virtualItems.map((v) =>
-            renderBodyItem(bodyItems?.items[v.index], v.index, true),
-          )}
+          {virtualItems.flatMap((v, i) => {
+            const item = renderBodyItem(
+              bodyItems?.items[v.index],
+              v.index,
+              true,
+            );
+            // A dragged row the window keeps stands apart from the rest.
+            const gap = i ? v.start - virtualItems[i - 1].end : 0;
+
+            return gap > 0
+              ? [renderSpacerRow(gap, 'gap', `gap:${v.key}`), item]
+              : [item];
+          })}
           {renderSpacerRow(paddingBottom, 'bottom')}
         </>
       );
@@ -4023,7 +4021,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             ownedRow.current = null;
             return;
           }
-          if (pendingRowFocus.current !== found.key)
+          // A cancelled keyboard drag puts focus back on the dragged row, and
+          // its end lets the window unmount the row before the virtualizer
+          // sees the scroll to it. Pending, the row takes focus again once it
+          // mounts, rather than focus parking on the scroller.
+          if (draggedKeys.has(found.key)) pendingRowFocus.current = found.key;
+          else if (pendingRowFocus.current !== found.key)
             pendingRowFocus.current = null;
           ownedRow.current = found.element as HTMLTableRowElement;
           setFocusedRow({ key: found.key, index: found.index });

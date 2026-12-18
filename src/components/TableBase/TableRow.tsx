@@ -190,12 +190,19 @@ function DraggableRow(props: TableRowProps) {
 
   // Whether a drop lands *on* this row comes in `rowProps` as
   // `data-drop-target`: the table works it out once, for this attribute and
-  // for the render context's `isDropTarget` alike.
+  // for the render context's `isDropTarget` alike. A keyboard drag focuses the
+  // target, where Enter drops, so it loses the description that Enter starts
+  // a drag.
+  const isDropTarget = props.rowProps['data-drop-target'] != null;
+
   return (
     <Row
       {...props}
       extra={{
         ...mergeProps(props.rowProps, dragProps),
+        ...(isDropTarget && {
+          'aria-describedby': props.rowProps['aria-describedby'],
+        }),
         'data-draggable': '',
         'data-dragging': dragState!.isDragging(rowKey) ? '' : undefined,
       }}

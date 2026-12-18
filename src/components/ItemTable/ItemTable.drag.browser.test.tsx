@@ -146,10 +146,13 @@ describe('ItemTable drop target context', () => {
     // At rest no row is a target, and the field says so rather than being absent.
     expect(cellText('f0')).toBe('Reports: false');
 
+    await act(() => row('r0').focus());
     const data = await startDrag('r0');
 
     await dragOverRow(data, 'f0');
     await vi.waitFor(() => expect(cellText('f0')).toBe('Reports: true'));
+    // Unlike a keyboard drag, a pointer drag leaves focus where it was.
+    expect(row('r0')).toHaveFocus();
 
     expect(cellText('r1')).toBe('Churn: false');
     expect(cellText('f1')).toBe('Archive: false');
@@ -270,6 +273,10 @@ describe('ItemTable focus in a keyboard drag', () => {
   const target = () =>
     body().querySelector<HTMLTableRowElement>('tr[data-drop-target]');
 
+  /** Past the focus move React Aria makes 50 ms after a drop. */
+  const afterDropFocus = () =>
+    act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+
   /** `row` is inside the scroller, and clear of its sticky header. */
   function expectInView(row: HTMLElement) {
     const scroller = row.closest<HTMLElement>('[data-element="Scroller"]')!;
@@ -290,6 +297,8 @@ describe('ItemTable focus in a keyboard drag', () => {
       await act(() => row('r0').focus());
       await key('{Enter}');
       await vi.waitFor(() => expect(target()).toHaveFocus());
+      // Enter drops on the focused target: it doesn't say Enter starts a drag.
+      expect(target()).toHaveAccessibleDescription('');
       const first = target()!.dataset.key;
 
       await key('{ArrowDown}');
@@ -315,24 +324,30 @@ describe('ItemTable focus in a keyboard drag', () => {
     await vi.waitFor(() =>
       expect(drops).toEqual([{ keys: ['r0'], target: 'f1' }]),
     );
+    await afterDropFocus();
     expect(row('f1')).toHaveFocus();
     expect(row('f1')).toHaveAttribute('tabindex', '0');
     expect(row('r0')).toHaveAttribute('tabindex', '-1');
   });
 
+  /** 44 reports and a folder at the end: fewer rows than a page. */
+  const LONG: TreeItem[] = [
+    ...Array.from({ length: 44 }, (_, index) => ({
+      id: `r${index}`,
+      name: `Report ${index}`,
+    })),
+    { id: 'f9', name: 'Archive', isFolder: true },
+  ];
+
   it.each([false, true])(
     'scrolls a target in to focus it, and the dragged row back on Escape (tree: %s)',
     async (isTree) => {
-      // Fewer rows than a page, so the folder at the end is on this one.
-      const data: TreeItem[] = [
-        ...Array.from({ length: 44 }, (_, index) => ({
-          id: `r${index}`,
-          name: `Report ${index}`,
-        })),
-        { id: 'f9', name: 'Archive', isFolder: true },
-      ];
-
-      renderFolderTable({ data, isTree, height: '240px', isVirtualized: true });
+      renderFolderTable({
+        data: LONG,
+        isTree,
+        height: '240px',
+        isVirtualized: true,
+      });
 
       // The virtual window hasn't mounted the folder at the end yet.
       expect(row('f9')).toBeNull();
@@ -341,9 +356,10 @@ describe('ItemTable focus in a keyboard drag', () => {
       await key('{Enter}');
       await vi.waitFor(() => expect(row('f9')).toHaveFocus());
       expectInView(row('f9'));
-      // Scrolled that far, the window has let the dragged row go, so React
-      // Aria's own return of focus to it finds nothing to focus.
-      expect(row('r0')).toBeNull();
+      // Scrolled that far, the window still holds the dragged row, apart from
+      // the rows around the target.
+      expect(row('r0')).not.toBeNull();
+      expect(row('r5')).toBeNull();
 
       await key('{Escape}');
       await vi.waitFor(() => expect(row('r0')).toHaveFocus());
@@ -351,6 +367,25 @@ describe('ItemTable focus in a keyboard drag', () => {
       expect(row('r0')).toHaveAttribute('tabindex', '0');
     },
   );
+
+  it('drops on a target the window scrolled to', async () => {
+    const drops = renderFolderTable({
+      data: LONG,
+      height: '240px',
+      isVirtualized: true,
+    });
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(row('f9')).toHaveFocus());
+
+    await key('{Enter}');
+    await vi.waitFor(() =>
+      expect(drops).toEqual([{ keys: ['r0'], target: 'f9' }]),
+    );
+    await afterDropFocus();
+    expect(row('f9')).toHaveFocus();
+  });
 });
 
 describe('ItemTable rows dragged out of the table', () => {
