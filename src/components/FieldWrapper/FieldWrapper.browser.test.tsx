@@ -120,7 +120,92 @@ describe('FieldWrapper presentation', () => {
   });
 });
 
+/**
+ * A side or split field wraps with no breakpoint: when its row cannot hold the
+ * label and the control at its natural width, the control moves under the
+ * label and takes the row, as under a top label. A compact control stays
+ * beside its label. 358px is a 390px phone minus its gutters.
+ */
+describe('FieldWrapper side and split rows', () => {
+  const longLabel = {
+    label: 'Display name of the agent space',
+    description: 'Shown in the sidebar and in every shared link.',
+  };
+
+  function areas(control: HTMLElement) {
+    const field = control.closest('[data-qa="Field"]')!;
+    const rect = (element: Element) => element.getBoundingClientRect();
+
+    return {
+      field: rect(field),
+      label: rect(field.querySelector('[data-element="LabelArea"]')!),
+      input: rect(field.querySelector('[data-element="InputArea"]')!),
+    };
+  }
+
+  it.each(['side', 'split'] as const)(
+    'puts a text input under a long %s label in a narrow row and stretches it',
+    (labelPosition) => {
+      const { getByRole } = renderWithForm(
+        <TextInput name="name" {...longLabel} />,
+        { formProps: { labelPosition, styles: { width: '358px' } } },
+      );
+      const { field, label, input } = areas(getByRole('textbox'));
+
+      expect(input.top).toBeGreaterThanOrEqual(label.bottom);
+      expect(input.left).toBeCloseTo(field.left, 1);
+      expect(input.width).toBeCloseTo(field.width, 1);
+    },
+  );
+
+  it('keeps a switch beside a long split label in a narrow row', () => {
+    const { getByRole } = renderWithForm(
+      <Switch name="memory" {...longLabel} />,
+      { formProps: { labelPosition: 'split', styles: { width: '358px' } } },
+    );
+    const { label, input } = areas(getByRole('switch'));
+
+    expect(input.top).toBeLessThan(label.bottom);
+    expect(input.left).toBeGreaterThan(label.right);
+  });
+
+  it('wraps long text in its column beside a side label in a wide row', () => {
+    const { getByText } = renderWithForm(
+      <Field label="About">
+        <div>
+          This workspace collects every revenue dashboard, the shared metrics
+          they use, and the reports the finance team sends each week.
+        </div>
+      </Field>,
+      { formProps: { labelPosition: 'side', styles: { width: '720px' } } },
+    );
+    const { field, label, input } = areas(getByText(/This workspace/));
+
+    expect(input.top).toBeLessThan(label.bottom);
+    expect(input.left).toBeGreaterThan(label.right);
+    expect(input.right).toBeCloseTo(field.right, 1);
+  });
+
+  it('keeps a text input at the end of a wide split row at its natural width', () => {
+    const { getByRole } = renderWithForm(
+      <TextInput name="name" {...longLabel} />,
+      { formProps: { labelPosition: 'split', styles: { width: '720px' } } },
+    );
+    const { field, label, input } = areas(getByRole('textbox'));
+
+    expect(input.top).toBeLessThan(label.bottom);
+    expect(input.right).toBeCloseTo(field.right, 1);
+    expect(input.width).toBeLessThan(field.width / 2);
+  });
+});
+
 describe('FieldWrapper inherited side label layout', () => {
+  // Wide enough for the label column and a side input's 30x column: in a
+  // narrower row the input moves under its label (above).
+  const wideSideForm = {
+    formProps: { labelPosition: 'side', styles: { width: '720px' } },
+  } as const;
+
   it('leaves a bound unlabeled Switch at the field left edge', () => {
     const { getByRole } = renderWithForm(
       <Switch name="primary">Primary key</Switch>,
@@ -136,7 +221,7 @@ describe('FieldWrapper inherited side label layout', () => {
   it('retains the label column of a bound labeled TextInput', () => {
     const { getByRole } = renderWithForm(
       <TextInput name="title" label="Title" />,
-      { formProps: { labelPosition: 'side' } },
+      wideSideForm,
     );
     const field = getByRole('textbox', { name: 'Title' }).closest(
       '[data-qa="Field"]',
@@ -156,7 +241,7 @@ describe('FieldWrapper inherited side label layout', () => {
           <div>Aligned content</div>
         </Field>
       </>,
-      { formProps: { labelPosition: 'side' } },
+      wideSideForm,
     );
     const [labeled, unpadded, padded] = Array.from(
       container.querySelectorAll('[data-qa="Field"]'),

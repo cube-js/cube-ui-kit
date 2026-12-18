@@ -27,35 +27,47 @@ import type { Props } from '../../types/props';
 const FieldElement = tasty({
   qa: 'Field',
   styles: {
-    display: 'grid',
-    width: 'auto',
-    gridColumns: {
-      '': 'minmax(0, 1fr)',
-      'has-sider': '($full-label-width, auto) minmax(0, 1fr)',
-      'has-split': 'auto auto',
+    // A side or split field is a wrapping row, with no breakpoint: the input
+    // stays beside its label while the row has room for both, and otherwise
+    // moves under the label and takes the row, as under a top label. A split
+    // input needs its natural width, so in a narrow dialog or panel, or on a
+    // phone, a text input or a select stacks, while a switch or a checkbox
+    // stays at the end. A side input needs a 30x column, so text in a `Field`
+    // wraps in its column as before. A field that fills its height keeps the
+    // input beside its label: its input takes the height of the row.
+    display: {
+      '': 'grid',
+      'has-sider | has-split': 'flex',
     },
-    gap: 0,
+    flow: {
+      '': false,
+      'has-sider | has-split': 'row wrap',
+      'fill-height & (has-sider | has-split)': 'row',
+    },
+    width: 'auto',
+    gridColumns: 'minmax(0, 1fr)',
+    gap: {
+      '': 0,
+      'has-sider | has-split': '1x',
+    },
     placeItems: {
       '': 'baseline stretch',
       'has-split': 'center',
     },
     // A sized field that its row stretches keeps its rows packed at the top,
     // so its input stays under its label, level with its neighbours'. Under
-    // `fill-height` the input's `1sf` row takes the height anyway. A split
-    // field has one row, which `space-between` never stretches.
+    // `fill-height` the input's `1sf` row takes the height anyway.
     placeContent: {
       '': 'initial',
       'fill-width | fill-height': 'start normal',
       'has-split': 'space-between',
     },
     // An input's style props that size the field set `fill-width` /
-    // `fill-height` (`splitFieldLayout`). Under `fill-height` the input's row
-    // takes what the label and texts leave; the last explicit row is the
-    // input's, beside a side or split label and under a top one.
+    // `fill-height` (`splitFieldLayout`). Under `fill-height` the input's row,
+    // under a top label, takes what the label and texts leave.
     gridRows: {
       '': false,
       'fill-height': 'max-content 1sf',
-      'fill-height & (has-sider | has-split)': '1sf',
     },
     // A field that grows in a flex column can shrink below its content. A
     // caller's `height` replaces the whole value, minimum included; the style
@@ -63,16 +75,23 @@ const FieldElement = tasty({
     height: { '': false, 'fill-height': 'min 0' },
     '$full-label-width': '($label-width + 1x)',
 
+    // A split label takes the free space of its row, which pushes the input to
+    // the end, and gives way down to its basis before the input wraps. Its
+    // grow factor leaves the input, which grows to take a row of its own, a
+    // share of the free space under a layout unit (1/64px). A side label keeps
+    // its width.
     LabelArea: {
       display: 'block',
+      flexGrow: { '': false, 'has-split': 1000000 },
+      flexShrink: { '': false, 'has-sider': 0 },
+      flexBasis: { '': false, 'has-split': '20x' },
       width: {
         '': 'initial',
         'has-sider': '$label-width',
       },
       margin: {
         '': '1x bottom',
-        'has-sider': '1x right',
-        'has-split': '1x right',
+        'has-sider | has-split': 0,
         ':empty': '0',
       },
     },
@@ -80,7 +99,10 @@ const FieldElement = tasty({
     // Sized, the input area is a one-column grid, so the input is a grid item
     // and its own CSS decides: an `auto` size stretches to the field, a fixed
     // or capped one stays. Unsized, it is a block and the input keeps its
-    // natural size, as before.
+    // natural size, as before. Beside a split label, its basis is the input's
+    // natural width; beside a side label, a 30x column, never narrower than
+    // its content's minimum. Either way it grows to take the row once it
+    // wraps.
     InputArea: {
       display: {
         '': 'block',
@@ -91,14 +113,11 @@ const FieldElement = tasty({
         'fill-width | fill-height': 'row',
       },
       gap: '.5x',
+      flexGrow: { '': false, 'has-sider | has-split': 1 },
+      flexBasis: { '': false, 'has-sider': '30x' },
       gridColumns: { '': false, 'fill-width | fill-height': '1sf' },
       gridRows: { '': false, 'fill-height': '1sf' },
       gridAutoRows: { '': false, 'fill-height': 'max-content' },
-      gridColumn: {
-        '': 'initial',
-        'has-sider': 2,
-        'has-split': 2,
-      },
       gridRow: { '': false, 'fill-height': -2 },
       // Not `alignSelf: stretch`: the area stays in the baseline group, so a
       // side label keeps its baseline and a split label stays centred.

@@ -73,14 +73,16 @@ describe('field layout geometry', () => {
     ['standalone', false],
     ['in a Form', true],
   ])('counts a side label in the width %s', (_, inForm) => {
-    const input = <TextInput label="Name" labelPosition="side" width="40x" />;
+    // Wide enough for a Form's 25x label and a side input's 30x column; in a
+    // narrower field the input moves under its label.
+    const input = <TextInput label="Name" labelPosition="side" width="60x" />;
 
     (inForm ? renderWithForm : renderWithRoot)(input);
 
     const box = inputBoxOf('Name');
     const field = fieldOf(box);
 
-    expect(rect(field).width).toBe(40 * X);
+    expect(rect(field).width).toBe(60 * X);
     expect(rect(box).right).toBe(rect(field).right);
     expect(rect(labelOf(field)).right).toBeLessThanOrEqual(rect(box).left);
   });
@@ -114,7 +116,13 @@ describe('field layout geometry', () => {
         </>
       );
 
-      (inForm ? renderWithForm : renderWithRoot)(inputs);
+      // Wide enough for a Form's 25x label and a side input's 30x column: in
+      // a narrower row the input moves under its label.
+      if (inForm) {
+        renderWithForm(inputs, { formProps: { styles: { width: '60x' } } });
+      } else {
+        renderWithRoot(inputs);
+      }
 
       for (const name of ['Limit', 'Vergleichen mit']) {
         const box = inputBoxOf(name);
