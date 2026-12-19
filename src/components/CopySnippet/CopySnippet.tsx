@@ -1,7 +1,8 @@
 import { Styles, tasty } from '@tenphi/tasty';
 import copy from 'clipboard-copy';
-import { HTMLAttributes, ReactNode, RefObject, useState } from 'react';
+import { HTMLAttributes, ReactNode, Ref, RefObject, useState } from 'react';
 
+import { mergeRefs } from '../../hooks/use-combined-refs';
 import { useI18n } from '../../i18n/use-i18n';
 import { CopyIcon } from '../../icons/CopyIcon';
 import { EyeIcon } from '../../icons/EyeIcon';
@@ -269,9 +270,14 @@ function CopySnippet(allProps: CubeCopySnippetProps) {
     triggerRef?: RefObject<HTMLElement | null>,
   ) => (
     <CopySnippetElement
-      ref={triggerRef as RefObject<HTMLDivElement>}
       mods={mods}
       {...mergeProps(props, triggerProps)}
+      // React 19 passes a caller's `ref` as a prop; keep it next to the
+      // tooltip's, which positions the tooltip.
+      ref={mergeRefs<HTMLDivElement>(
+        (props as { ref?: Ref<HTMLDivElement> }).ref,
+        triggerRef as RefObject<HTMLDivElement>,
+      )}
     >
       <div data-element="Grid">
         <StyledBlock mods={mods}>
