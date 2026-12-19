@@ -103,8 +103,16 @@ export const DEFAULTS: DefaultsRegistry = {
           reason: 'conditional',
           note: 'Redundant in a bare tree but load-bearing under "type="link"", so removing it would change behaviour there.',
         },
-        theme: { kind: 'default', value: 'default' },
-        type: { kind: 'default', value: 'outline' },
+        theme: {
+          kind: 'skip',
+          reason: 'context',
+          note: 'Redundant in a bare tree but load-bearing under "inside <ButtonSplit type="primary" theme="danger">", so removing it would change behaviour there.',
+        },
+        type: {
+          kind: 'skip',
+          reason: 'context',
+          note: 'Redundant in a bare tree but load-bearing under "inside <ButtonSplit type="primary" theme="danger">", so removing it would change behaviour there.',
+        },
       },
     },
     ButtonSplit: {

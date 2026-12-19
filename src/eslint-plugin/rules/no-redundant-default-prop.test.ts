@@ -77,6 +77,27 @@ ruleTester.run('menu focus wrapping defaults', createRule(DEFAULTS) as any, {
   ],
 });
 
+ruleTester.run('button defaults inside a split', createRule(DEFAULTS) as any, {
+  valid: [
+    {
+      name: 'keeps a type and theme that override the split around the button',
+      code: `import { Button } from '@cube-dev/ui-kit';
+<Button.Split type="primary" theme="danger">
+  <Button type="outline" theme="default">A</Button>
+  <Button>B</Button>
+</Button.Split>;`,
+    },
+  ],
+  invalid: [
+    {
+      name: 'still removes a default that no split changes',
+      code: "import { Button } from '@cube-dev/ui-kit';<Button isDisabled={false} />;",
+      output: "import { Button } from '@cube-dev/ui-kit';<Button />;",
+      errors: [{ messageId: 'redundant' }],
+    },
+  ],
+});
+
 ruleTester.run('no-redundant-default-prop', rule, {
   valid: [
     // ---------------------------------------------------------------------

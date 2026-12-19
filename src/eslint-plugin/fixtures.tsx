@@ -171,6 +171,15 @@ export const FIXTURES: Fixture[] = [
       // Button's `size` default is `type === 'link' ? 'inline' : 'medium'`.
       { label: 'type="link"', props: { type: 'link' } },
       { label: 'theme="special"', props: { theme: 'special' } },
+      // A Button without `type` or `theme` takes the split's.
+      {
+        label: 'inside <ButtonSplit type="primary" theme="danger">',
+        wrap: (ui) => (
+          <ButtonSplit type="primary" theme="danger">
+            {ui}
+          </ButtonSplit>
+        ),
+      },
     ],
   },
   {
