@@ -6,8 +6,8 @@ import { Dialog } from './Dialog';
 import { DialogContext } from './DialogContext';
 import { DialogForm } from './DialogForm';
 
-const closeButtonWidth = () =>
-  getComputedStyle(screen.getByTestId('ModalCloseButton')).width;
+const closeButtonOpacity = () =>
+  getComputedStyle(screen.getByTestId('ModalCloseButton')).opacity;
 
 function FormFixture() {
   const form = Form.useController<{ name: string }>({
@@ -20,7 +20,7 @@ function FormFixture() {
         isDismissable
         form={form}
         title="Profile"
-        closeButtonStyles={{ width: '123px' }}
+        closeButtonStyles={{ opacity: '0.5' }}
       >
         <Content>Body</Content>
       </DialogForm>
@@ -34,18 +34,18 @@ describe('<Dialog />', () => {
       <Dialog
         isDismissable
         aria-label="Profile"
-        closeButtonStyles={{ width: '123px' }}
+        closeButtonStyles={{ opacity: '0.5' }}
       >
         <Content>Body</Content>
       </Dialog>,
     );
 
-    expect(closeButtonWidth()).toBe('123px');
+    expect(closeButtonOpacity()).toBe('0.5');
   });
 
   it('applies closeButtonStyles passed through DialogForm', () => {
     renderWithRoot(<FormFixture />);
 
-    expect(closeButtonWidth()).toBe('123px');
+    expect(closeButtonOpacity()).toBe('0.5');
   });
 });
