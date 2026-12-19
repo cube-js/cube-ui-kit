@@ -738,6 +738,28 @@ describe('<Radio /> and <RadioGroup />', () => {
 
       expect(screen.getByRole('radio', { name: 'Beta' })).toBeChecked();
     });
+
+    it.each(['button', 'tabs'] as const)(
+      'puts no aria-selected on a %s radio label, only the selected mod',
+      (type) => {
+        renderWithRoot(
+          <Radio.Group aria-label="Group" type={type} defaultValue="a">
+            <Radio value="a">Alpha</Radio>
+            <Radio value="b">Beta</Radio>
+          </Radio.Group>,
+        );
+
+        const [selected, other] = screen.getAllByTestId('RadioButton');
+
+        // A `<label>` has no role that allows `aria-selected`; the native
+        // radio carries the checked state.
+        expect(selected).not.toHaveAttribute('aria-selected');
+        expect(other).not.toHaveAttribute('aria-selected');
+        expect(selected).toHaveAttribute('data-selected');
+        expect(other).not.toHaveAttribute('data-selected');
+        expect(screen.getByRole('radio', { name: 'Alpha' })).toBeChecked();
+      },
+    );
   });
 
   it('clears a controlled value set to null and stays controlled', async () => {

@@ -570,6 +570,7 @@ const DialogContent = forwardRef(function DialogContent(
         {isDismissable && (
           <CloseButton
             icon={closeIcon || <CloseIcon size={20} />}
+            styles={closeButtonStyles}
             aria-label={t('dialog.dismiss', 'Dismiss')}
             onPress={dismiss}
           />

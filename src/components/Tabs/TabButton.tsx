@@ -367,18 +367,28 @@ export function TabButton({
     startEditing(itemKeyStr, titleString);
   });
 
+  // Return focus to the tab button, without a focus ring, when the edit ended
+  // inside the tab (Enter or Escape in the input). An edit that ended because
+  // focus moved away (Tab, a click or a tap elsewhere) leaves focus where the
+  // user put it: by now the input has blurred, so focus is not in the tab.
+  const restoreFocusAfterEditing = () => {
+    const button = ref.current;
+    const active = button?.ownerDocument.activeElement;
+
+    if (!button?.parentElement?.contains(active ?? null)) return;
+
+    setSuppressFocusVisible(true);
+    button.focus();
+  };
+
   const handleSubmitEditing = useEvent((newTitle: string) => {
     submitEditing(itemKeyStr, newTitle, tabData.onTitleChange);
-    // Suppress focus-visible and restore focus to the tab button after editing
-    setSuppressFocusVisible(true);
-    ref.current?.focus();
+    restoreFocusAfterEditing();
   });
 
   const handleCancelEditing = useEvent(() => {
     cancelEditing();
-    // Suppress focus-visible and restore focus to the tab button after editing
-    setSuppressFocusVisible(true);
-    ref.current?.focus();
+    restoreFocusAfterEditing();
   });
 
   const handleEditingChange = useEvent((editing: boolean) => {
