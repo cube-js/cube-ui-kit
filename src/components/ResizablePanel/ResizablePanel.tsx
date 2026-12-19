@@ -240,6 +240,7 @@ function ResizablePanel(
     onSizeChange,
     minSize = 200,
     maxSize = isControllable ? undefined : 'min(50%, 400px)',
+    handlerStyles,
     ...restProps
   } = props;
   const [isDragging, setIsDragging] = useState(false);
@@ -378,6 +379,7 @@ function ResizablePanel(
           direction={direction}
           {...moveProps}
           mods={mods}
+          styles={handlerStyles}
         />
       }
       {...mergeProps(restProps, {
