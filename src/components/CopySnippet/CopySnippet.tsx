@@ -1,29 +1,20 @@
 import { Styles, tasty } from '@tenphi/tasty';
 import copy from 'clipboard-copy';
-import { ReactNode, useState } from 'react';
+import { HTMLAttributes, ReactNode, RefObject, useState } from 'react';
 
 import { useI18n } from '../../i18n/use-i18n';
 import { CopyIcon } from '../../icons/CopyIcon';
 import { EyeIcon } from '../../icons/EyeIcon';
 import { EyeInvisibleIcon } from '../../icons/EyeInvisibleIcon';
-import { Action } from '../Action/Action';
+import { mergeProps } from '../../utils/merge-props';
 import { Button } from '../Button/Button';
 import { Card, CubeCardProps } from '../Card/Card';
 import { CubePrismCodeProps, PrismCode } from '../PrismCode/PrismCode';
 import { useToast } from '../Toast/use-toast';
-import { Tooltip } from '../Tooltip/Tooltip';
-import { TooltipTrigger } from '../Tooltip/TooltipTrigger';
+import { TooltipProvider } from '../Tooltip/TooltipProvider';
 
 // The snippet's grid scrolls the code, so the code block itself must not clip.
 const COPY_SNIPPET_CODE_STYLES: Styles = { margin: 0, overflow: 'visible' };
-
-const ActionElement = tasty(Action, {
-  styles: {
-    display: 'block',
-    cursor: 'default',
-    width: '100%',
-  },
-});
 
 const StyledBlock = tasty({
   styles: {
@@ -270,8 +261,18 @@ function CopySnippet(allProps: CubeCopySnippetProps) {
     hidden: !!hideText,
   };
 
-  const Snippet = (
-    <CopySnippetElement mods={mods} {...props}>
+  // With `showTooltip`, the snippet itself is the tooltip's trigger: it opens
+  // on hover, and the copy button and other actions stay the Tab stops. The
+  // tooltip repeats text the snippet shows, so it needs no focus of its own.
+  const renderSnippet = (
+    triggerProps?: HTMLAttributes<HTMLElement>,
+    triggerRef?: RefObject<HTMLElement | null>,
+  ) => (
+    <CopySnippetElement
+      ref={triggerRef as RefObject<HTMLDivElement>}
+      mods={mods}
+      {...mergeProps(props, triggerProps)}
+    >
       <div data-element="Grid">
         <StyledBlock mods={mods}>
           <PrismCode
@@ -305,14 +306,13 @@ function CopySnippet(allProps: CubeCopySnippetProps) {
 
   if (showTooltip) {
     return (
-      <TooltipTrigger>
-        <ActionElement>{Snippet}</ActionElement>
-        <Tooltip>{formattedCode}</Tooltip>
-      </TooltipTrigger>
+      <TooltipProvider title={formattedCode}>
+        {(triggerProps, triggerRef) => renderSnippet(triggerProps, triggerRef)}
+      </TooltipProvider>
     );
   }
 
-  return Snippet;
+  return renderSnippet();
 }
 
 const _CopySnippet = Object.assign(
