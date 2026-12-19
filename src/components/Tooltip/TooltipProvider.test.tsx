@@ -2,6 +2,7 @@ import { RefObject } from 'react';
 
 import {
   act,
+  fireEvent,
   hoverWithPointer,
   renderWithRoot,
   screen,
@@ -125,5 +126,275 @@ describe('<TooltipProvider />', () => {
     await waitFor(() =>
       expect(screen.getByTestId('ButtonTooltip')).toHaveTextContent('Tip'),
     );
+  });
+
+  describe('on touch', () => {
+    const tap = (target: Element) =>
+      userEvent.pointer({ keys: '[TouchA]', target });
+
+    const Plain = ({ title = 'Marketing leads have full access' }) => (
+      <TooltipProvider title={title}>
+        {(triggerProps, ref) => (
+          <span
+            {...triggerProps}
+            ref={ref as RefObject<HTMLSpanElement>}
+            tabIndex={0}
+          >
+            3 leads
+          </span>
+        )}
+      </TooltipProvider>
+    );
+
+    /**
+     * React Aria opens a tooltip on mouse hover or on visible focus. A tap
+     * gives neither, so a tooltip on a trigger with no action never opened on
+     * a phone.
+     */
+    it('opens on a tap on a trigger with no action', async () => {
+      renderWithRoot(<Plain />);
+
+      const trigger = screen.getByText('3 leads');
+
+      await tap(trigger);
+
+      const tooltip = await screen.findByRole('tooltip');
+
+      expect(tooltip).toHaveTextContent('Marketing leads have full access');
+      expect(trigger).toHaveAttribute('aria-describedby', tooltip.id);
+    });
+
+    it('closes on a second tap and on a tap elsewhere', async () => {
+      renderWithRoot(
+        <>
+          <Plain />
+          <p>Elsewhere</p>
+        </>,
+      );
+
+      const trigger = screen.getByText('3 leads');
+
+      await tap(trigger);
+      await screen.findByRole('tooltip');
+      await tap(trigger);
+
+      await waitFor(() => {
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      });
+
+      await tap(trigger);
+      await screen.findByRole('tooltip');
+      await tap(screen.getByText('Elsewhere'));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      });
+    });
+
+    it('tells the consumer it opened', async () => {
+      const onOpenChange = vi.fn();
+
+      renderWithRoot(
+        <TooltipProvider title="Tip" onOpenChange={onOpenChange}>
+          {(triggerProps, ref) => (
+            <span {...triggerProps} ref={ref as RefObject<HTMLSpanElement>}>
+              Trigger
+            </span>
+          )}
+        </TooltipProvider>,
+      );
+
+      await tap(screen.getByText('Trigger'));
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Tip');
+      expect(onOpenChange).toHaveBeenLastCalledWith(true);
+    });
+
+    // A row or a column header that opens, sorts or selects on a click keeps
+    // doing so when the tap lands on a tooltip trigger in it.
+    it('lets the tap reach a click handler around it', async () => {
+      const onRowClick = vi.fn();
+
+      renderWithRoot(
+        <div onClick={onRowClick}>
+          <Plain />
+        </div>,
+      );
+
+      await tap(screen.getByText('3 leads'));
+
+      expect(await screen.findByRole('tooltip')).toBeInTheDocument();
+      expect(onRowClick).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['before', true],
+      ['after', false],
+    ])(
+      'keeps a trigger’s own onClick spread %s the trigger props',
+      async (_, isBefore) => {
+        const onClick = vi.fn();
+
+        renderWithRoot(
+          <TooltipProvider title="Tip">
+            {(triggerProps, ref) =>
+              isBefore ? (
+                <span
+                  onClick={onClick}
+                  {...triggerProps}
+                  ref={ref as RefObject<HTMLSpanElement>}
+                >
+                  Row
+                </span>
+              ) : (
+                <span
+                  {...triggerProps}
+                  ref={ref as RefObject<HTMLSpanElement>}
+                  onClick={onClick}
+                >
+                  Row
+                </span>
+              )
+            }
+          </TooltipProvider>,
+        );
+
+        await userEvent.click(screen.getByText('Row'));
+
+        expect(onClick).toHaveBeenCalledTimes(1);
+
+        await tap(screen.getByText('Row'));
+
+        expect(onClick).toHaveBeenCalledTimes(2);
+        expect(await screen.findByRole('tooltip')).toHaveTextContent('Tip');
+      },
+    );
+
+    it('closes on a tap on the tooltip, which the row around never gets', async () => {
+      const onRowClick = vi.fn();
+
+      renderWithRoot(
+        <div onClick={onRowClick}>
+          <Plain />
+        </div>,
+      );
+
+      await tap(screen.getByText('3 leads'));
+
+      const tooltip = await screen.findByRole('tooltip');
+
+      // The tap on the trigger reaches the row; the one on the tooltip doesn't.
+      onRowClick.mockClear();
+      await tap(tooltip);
+
+      await waitFor(() => {
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      });
+      expect(onRowClick).not.toHaveBeenCalled();
+    });
+
+    // An element around the trigger would break a parent's `:first-child`
+    // and `> *` rules.
+    it('renders the trigger as a direct child of its parent', () => {
+      renderWithRoot(
+        <div data-qa="Parent">
+          <Plain />
+        </div>,
+      );
+
+      expect(screen.getByText('3 leads').parentElement).toBe(
+        screen.getByTestId('Parent'),
+      );
+    });
+
+    // A touch that turned into a scroll fired no click; a later click from
+    // the keyboard or a script is not a tap.
+    it('ignores a click that follows no tap', async () => {
+      renderWithRoot(<Plain />);
+
+      const trigger = screen.getByText('3 leads');
+
+      fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+      fireEvent.click(trigger, { detail: 0 });
+
+      await act(async () => {});
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    it('opens only the innermost tooltip on a tap', async () => {
+      renderWithRoot(
+        <TooltipProvider title="Outer">
+          {(triggerProps, ref) => (
+            <span {...triggerProps} ref={ref as RefObject<HTMLSpanElement>}>
+              Leads: <Plain />
+            </span>
+          )}
+        </TooltipProvider>,
+      );
+
+      await tap(screen.getByText('3 leads'));
+
+      const tooltips = await screen.findAllByRole('tooltip');
+
+      expect(tooltips).toHaveLength(1);
+      expect(tooltips[0]).toHaveTextContent('Marketing leads');
+    });
+
+    it('leaves a tap on a button trigger to the button', async () => {
+      const onPress = vi.fn();
+
+      renderWithRoot(
+        <TooltipProvider title="Tip">
+          <Button onPress={onPress}>Open members</Button>
+        </TooltipProvider>,
+      );
+
+      await tap(screen.getByRole('button', { name: 'Open members' }));
+
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    // A link or a menu item around a plain trigger keeps its tap, so the
+    // tooltip never cancels a navigation or a selection.
+    it('leaves a tap to a control around the trigger', async () => {
+      const onClick = vi.fn();
+
+      renderWithRoot(
+        <button type="button" onClick={onClick}>
+          <Plain />
+        </button>,
+      );
+
+      await tap(screen.getByText('3 leads'));
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['a focus-only tooltip', { title: 'Tip', trigger: 'focus' as const }],
+      ['a tooltip with nothing to show', { title: null }],
+      ['a disabled tooltip', { title: 'Tip', isDisabled: true }],
+    ])('leaves the tap of %s to what is around it', async (_, props) => {
+      const onRowClick = vi.fn();
+
+      renderWithRoot(
+        <div onClick={onRowClick}>
+          <TooltipProvider {...props}>
+            {(triggerProps, ref) => (
+              <span {...triggerProps} ref={ref as RefObject<HTMLSpanElement>}>
+                Trigger
+              </span>
+            )}
+          </TooltipProvider>
+        </div>,
+      );
+
+      await tap(screen.getByText('Trigger'));
+
+      expect(onRowClick).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
   });
 });

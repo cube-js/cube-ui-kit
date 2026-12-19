@@ -276,15 +276,18 @@ A tooltip opens on keyboard focus, so anything a keyboard user needs to read sit
 - **A plain `InfoBadge`** (no `to` or `onPress`), a field's `labelTooltip` included, is a Tab stop of its own, unless it sits inside another control: a button, a link, a native `select`, an element with a widget role (an option, a menu item, a tab, …), or a table row or cell that takes focus. There it takes no focus at all. A button or a link named by its content reads the badge's name as part of its own; an option or a menu item is named by its label, a `Select` trigger by its value and label, and a `Button`'s `icon` and `rightIcon` are hidden from screen readers, so put what a user must read in visible text or a `description`. A `<label>` isn't a control: a badge in a field's label or in a `Checkbox`, `Radio` or `Switch` label is a Tab stop.
 - **`ItemBadge` and `Tag`** take no focus. A badge's tooltip text is its name or description; in a `TagInput`, the tag's row owns the focus. Don't keep anything a user must read only in their tooltip.
 - **Truncated text** (`TextItem`, titles, item labels) takes no focus for its tooltip. The full text stays in the page, so screen readers read it, and the tooltip opens on hover.
-- **A `TooltipProvider` around an element that takes no focus** opens on hover only. Put the tooltip on a control, or use an `InfoBadge`.
+- **A `TooltipProvider` around an element that takes no focus** opens on hover, and on a tap on a touch screen, but never from the keyboard. Put the tooltip on a control, or use an `InfoBadge`.
 
 ### Touch Screens
 
-A touch screen has no hover, and a tap is a press, which hides the tooltip. So a tap opens no tooltip on its own (one whose `isOpen` you control opens when you set it), except on the two components the last item names:
+A touch screen has no hover, and a tap is a press, which hides the tooltip. What a tap does depends on the trigger:
 
-- **An interactive trigger** (`Button`, `Link`, `ItemButton`, an `InfoBadge` with `to` or `onPress`): a tap runs the action. The tooltip there is a hint: the action has to make sense without it, so an icon-only button keeps its `aria-label`, and anything a user must know is shown elsewhere.
-- **Any other trigger**, such as a `TooltipProvider` around a plain element or an `ItemBadge`, opens on hover or focus only. Show what a touch user needs somewhere a tap reaches.
-- **The exceptions:** a plain `InfoBadge` (no `to` or `onPress`) and a `Tag` with a tooltip of its own (not the automatic one of a cut-off label) have no action, so a tap toggles their tooltip. A second tap, a tap on the tooltip or anywhere else, or `Escape` closes it. A React press handler or a `<label>` around them doesn't take that tap; a listener added natively on an ancestor, such as a data grid's row click, still gets it.
+- **An interactive trigger** (`Button`, `Link`, `ItemButton`, an `InfoBadge` with `to` or `onPress`): a tap runs the action and opens nothing. The tooltip there is a hint: the action has to make sense without it, so an icon-only button keeps its `aria-label`, and anything a user must know is shown elsewhere.
+- **A plain `InfoBadge` (no `to` or `onPress`) and a `Tag` with a tooltip of its own** (not the automatic one of a cut-off label) have no action, so a tap toggles their tooltip. A second tap, a tap on the tooltip or anywhere else, or `Escape` closes it. A React press handler or a `<label>` around them doesn't take that tap; a listener added natively on an ancestor, such as a data grid's row click, still gets it. They take the tap inside a control too.
+- **A plain element in a `TooltipProvider`'s render function, and an `ItemBadge`:** a tap toggles the tooltip, and it closes as above. The tap still reaches the trigger's own `onClick` and the handlers around it, so a row or a column header with a tooltip on its label still opens, sorts or selects. A tap that lands in a control — the trigger itself, or a button, a link, a native `select`, an element with a widget role such as an option, a menu item or a tab, or a table row or cell that takes focus around it — opens nothing and runs that control's action.
+- **Hover and focus only:** the automatic tooltip of truncated text, a focus-only tooltip (`trigger="focus"`) and an `Item`'s `tooltip`. Show what a touch user needs somewhere a tap reaches.
+
+A tooltip whose `isOpen` you control opens when you set it, on any trigger.
 
 ### Screen Reader Support
 

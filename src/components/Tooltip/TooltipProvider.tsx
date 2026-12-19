@@ -1,13 +1,25 @@
 import { Styles } from '@tenphi/tasty';
-import { isValidElement, ReactElement, ReactNode, RefObject } from 'react';
+import {
+  isValidElement,
+  ReactElement,
+  ReactNode,
+  RefObject,
+  useRef,
+} from 'react';
 import { useIsSSR } from 'react-aria';
+
+import { mergeProps } from '../../utils/merge-props';
 
 import { CubeTooltipProps, Tooltip } from './Tooltip';
 import {
   CubeTooltipTriggerProps,
+  isEmptyTooltip,
   TooltipTrigger,
+  TooltipTriggerBindingProps,
   TooltipTriggerFunction,
+  useTooltipTriggerBinding,
 } from './TooltipTrigger';
+import { useIsInTapTooltipOwner, useTapTooltip } from './use-tap-tooltip';
 
 export interface CubeTooltipProviderProps extends Omit<
   CubeTooltipTriggerProps,
@@ -52,6 +64,76 @@ export function createProviderTooltip({
   );
 }
 
+/**
+ * The render-function form of `TooltipProvider`, whose trigger may be anything,
+ * a plain element included. A tap toggles its tooltip, unless the tap lands in
+ * a control, the trigger or one around it, which runs its action instead.
+ * The tap still reaches the trigger's own handlers and those around it, such
+ * as a row's or a column header's click.
+ *
+ * The tap handlers go on the trigger, and a guard that stops taps goes around
+ * the portaled tooltip only: an element around the trigger would break a
+ * parent's `:first-child` and `> *` rules.
+ */
+function TapTooltipTrigger({
+  children,
+  tooltip,
+  ...props
+}: TooltipTriggerBindingProps & {
+  children: TooltipTriggerFunction;
+  tooltip: ReactElement<CubeTooltipProps>;
+}) {
+  const {
+    isOpen,
+    defaultOpen,
+    onOpenChange,
+    isMaterial,
+    isDisabled,
+    trigger,
+    targetRef,
+  } = props;
+  const ownRef = useRef<HTMLElement>(null!);
+  const triggerRef = targetRef ?? ownRef;
+
+  // A focus-only tooltip, one with nothing to show, and one inside a component
+  // that takes the taps itself leave the tap to what is around them.
+  const isInTapOwner = useIsInTapTooltipOwner();
+  const {
+    guardProps,
+    triggerProps: tapTriggerProps,
+    tooltipProps,
+  } = useTapTooltip({
+    isOpen,
+    defaultOpen,
+    onOpenChange,
+    isMaterial,
+    isDisabled:
+      isDisabled ||
+      isInTapOwner ||
+      trigger === 'focus' ||
+      isEmptyTooltip(tooltip),
+    yieldToControls: true,
+    guardRef: triggerRef,
+  });
+
+  const { triggerProps, renderTooltip } = useTooltipTriggerBinding(
+    {
+      ...props,
+      ...tooltipProps,
+      defaultOpen: undefined,
+      targetRef: triggerRef,
+    },
+    tooltip,
+  );
+
+  return (
+    <>
+      {children(mergeProps(triggerProps, tapTriggerProps), triggerRef)}
+      {renderTooltip(props.placement, guardProps)}
+    </>
+  );
+}
+
 export function TooltipProvider(props: CubeTooltipProviderProps): ReactElement {
   const isSSR = useIsSSR();
   const {
@@ -82,22 +164,41 @@ export function TooltipProvider(props: CubeTooltipProviderProps): ReactElement {
     ) as ReactElement;
   }
 
-  // Both patterns pass through to TooltipTrigger
-  // The difference is whether we pass function or element as first child
+  const tooltip = createProviderTooltip({
+    title,
+    tooltipStyles,
+    width,
+    qa,
+    isDisabled,
+  });
+
+  if (isFunction) {
+    return (
+      <TapTooltipTrigger
+        {...otherProps}
+        isDisabled={isDisabled}
+        tooltip={tooltip}
+      >
+        {children}
+      </TapTooltipTrigger>
+    );
+  }
+
+  // An element trigger is a control (`Button`, `Link`, …), which takes
+  // `TooltipTrigger`'s props through `FocusableProvider`. A tap on it runs its
+  // action.
   return (
     <TooltipTrigger
       {...otherProps}
       isDisabled={isDisabled}
-      disableFocusableProvider={isFunction}
+      disableFocusableProvider={false}
     >
-      {isFunction ||
-      isValidElement(children) ||
-      typeof children === 'string' ? (
+      {isValidElement(children) || typeof children === 'string' ? (
         children
       ) : (
         <>{children}</>
       )}
-      {createProviderTooltip({ title, tooltipStyles, width, qa, isDisabled })}
+      {tooltip}
     </TooltipTrigger>
   );
 }
