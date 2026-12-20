@@ -686,7 +686,9 @@ describe('CommandMenu', () => {
     const searchInput = screen.getByPlaceholderText('Search commands...');
     await user.type(searchInput, 'nonexistent');
 
-    expect(screen.getByText('No commands found')).toBeInTheDocument();
+    expect(screen.getByTestId('EmptyState')).toHaveTextContent(
+      'No commands found',
+    );
   });
 
   it('shows the empty label for an empty list before anything is typed', () => {
@@ -841,7 +843,9 @@ describe('CommandMenu', () => {
     expect(screen.queryByText('New project setup')).not.toBeInTheDocument();
     expect(screen.queryByText('Open folder')).not.toBeInTheDocument();
     expect(screen.queryByText('Save document')).not.toBeInTheDocument();
-    expect(screen.getByText('No commands found')).toBeInTheDocument();
+    expect(screen.getByTestId('EmptyState')).toHaveTextContent(
+      'No commands found',
+    );
 
     // Clear search
     await user.clear(searchInput);
@@ -1087,7 +1091,9 @@ describe('CommandMenu', () => {
     const searchInput = screen.getByPlaceholderText('Search commands...');
     await user.type(searchInput, 'nonexistent');
 
-    expect(screen.getByText('Custom empty message')).toBeInTheDocument();
+    expect(screen.getByTestId('EmptyState')).toHaveTextContent(
+      'Custom empty message',
+    );
   });
 
   it('supports custom search placeholder', () => {

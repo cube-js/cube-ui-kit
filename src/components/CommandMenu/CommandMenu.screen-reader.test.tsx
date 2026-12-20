@@ -128,3 +128,49 @@ it('speaks the consumer search name while virtual focus resolves to the primary 
     'Loading commands',
   );
 });
+
+it('announces the empty label once a search matches nothing', async () => {
+  renderWithRoot(
+    <CommandMenu
+      aria-label="Commands"
+      emptyLabel="No commands match"
+      autoFocus={false}
+    >
+      <CommandMenu.Item key="copy">Copy</CommandMenu.Item>
+    </CommandMenu>,
+  );
+  const reader = await startScreenReader();
+  const search = screen.getByRole('searchbox');
+
+  await userEvent.type(search, 'zz');
+
+  await waitFor(async () =>
+    expect(await reader.spokenPhraseLog()).toContain(
+      'polite: No commands match',
+    ),
+  );
+  expect(search).toHaveAccessibleDescription('No commands match');
+});
+
+it('describes the searchbox by the empty label of a menu empty from the start', async () => {
+  renderWithRoot(
+    <>
+      <span id="labels-help">Labels group workbooks</span>
+      <CommandMenu
+        aria-label="Labels"
+        aria-describedby="labels-help"
+        emptyLabel="No labels yet"
+        autoFocus={false}
+      >
+        {[]}
+      </CommandMenu>
+    </>,
+  );
+
+  const search = screen.getByRole('searchbox');
+  expect(search).toHaveAccessibleDescription(
+    'Labels group workbooks No labels yet',
+  );
+  // Nothing is typed, so the status stays quiet.
+  expect(screen.getByRole('status')).toBeEmptyDOMElement();
+});
