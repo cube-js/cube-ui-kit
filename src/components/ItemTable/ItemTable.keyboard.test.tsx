@@ -9,6 +9,7 @@ import {
   within,
 } from '../../test';
 import { startScreenReader } from '../../test/screen-reader';
+import { InfoBadge } from '../InfoBadge/InfoBadge';
 import { Menu } from '../Menu/Menu';
 
 import { ItemTable } from './ItemTable';
@@ -254,6 +255,32 @@ describe('ItemTable flat row keyboard interaction', () => {
     await userEvent.tab();
     await userEvent.tab();
     expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+  });
+
+  it('reaches an InfoBadge in a header that takes no focus with Tab', async () => {
+    renderWithRoot(
+      <ItemTable
+        aria-label="Revenue"
+        data={[{ id: 'r0', name: 'Row 0', mrr: 0 }]}
+        columns={[
+          { key: 'name', title: 'Name', isRowHeader: true },
+          {
+            key: 'mrr',
+            title: (
+              <>
+                MRR <InfoBadge tooltip="Monthly recurring revenue" />
+              </>
+            ),
+          },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByRole('columnheader', { name: 'Name' }),
+    ).not.toHaveAttribute('tabindex');
+    await userEvent.tab();
+    expect(screen.getByTestId('InfoBadge')).toHaveFocus();
   });
 
   it('skips rows whose link and menu resolvers expose no row interaction', async () => {
