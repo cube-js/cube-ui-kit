@@ -42,7 +42,7 @@ describe('ItemTable sorting', () => {
     const header = screen.getByRole('columnheader', { name: 'Name' });
 
     expect(header).not.toHaveAttribute('data-sortable');
-    expect(header).not.toHaveAttribute('tabindex');
+    expect(header).toHaveAttribute('tabindex', '-1');
   });
 
   it('makes a sortable header a tab stop', () => {
@@ -214,7 +214,7 @@ describe('ItemTable sorting', () => {
     const header = screen.getByRole('columnheader', { name: /Name/ });
 
     expect(header).not.toHaveAttribute('data-sortable');
-    expect(header).not.toHaveAttribute('tabindex');
+    expect(header).toHaveAttribute('tabindex', '-1');
   });
 
   it('does not mutate the data array', async () => {
@@ -332,7 +332,7 @@ describe('ItemTable sortability defaults', () => {
     // which is the opposite of what `TableView` does — it requires
     // `isSortable === true` before a header becomes a control at all.
     expect(header()).not.toHaveAttribute('data-sortable');
-    expect(header()).not.toHaveAttribute('tabindex');
+    expect(header()).toHaveAttribute('tabindex', '-1');
     expect(header()).not.toHaveAttribute('aria-sort');
 
     await userEvent.click(header() as HTMLElement);
@@ -356,7 +356,7 @@ describe('ItemTable sortability defaults', () => {
     // `'off'` when no column is sortable, and the rows come through untouched.
     expect(names()).toEqual(['Alpha', 'Bravo', 'Charlie']);
     expect(header()).not.toHaveAttribute('data-sortable');
-    expect(header()).not.toHaveAttribute('tabindex');
+    expect(header()).toHaveAttribute('tabindex', '-1');
     // Announced even though it cannot be operated — it describes the data.
     expect(header()).toHaveAttribute('aria-sort', 'ascending');
   });

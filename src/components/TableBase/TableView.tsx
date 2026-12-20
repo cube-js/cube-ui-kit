@@ -2013,12 +2013,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           // With cell navigation the header row joins the grid's one roving
           // tab stop. Without it, a sortable header is a control, so it takes
           // a tab stop — and so does one carrying a menu (Shift+F10 needs
-          // somewhere to land) or one that can be moved with Alt+Arrow. Any
-          // other header takes no focus, so a control in its title, such as
-          // an `InfoBadge`, is a Tab stop of its own.
+          // somewhere to land) or one that can be moved with Alt+Arrow.
           tabIndex:
             navProps?.tabIndex ??
-            (isSortable || hasMenu || isDraggable ? 0 : undefined),
+            (isSortable || hasMenu || isDraggable ? 0 : -1),
           'aria-colindex': column.ariaColIndex,
           'aria-labelledby': titleId,
           'aria-describedby': descriptionId,
