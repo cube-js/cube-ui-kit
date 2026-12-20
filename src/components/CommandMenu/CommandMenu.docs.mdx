@@ -313,6 +313,8 @@ const [searchValue, setSearchValue] = useState('');
 
 A menu with no item to list shows `emptyLabel` in place of the list, whether nothing is typed yet or the search matches nothing, so a list that starts empty, such as labels before the first one exists, says why. Sections with no items count as no item. Word the label to fit both cases, or switch it on the search value.
 
+Screen readers hear it too: the search field is described by the label while it shows, and once a search matches nothing a polite status announces a text label (a string or a number; an element is shown but not announced). A text label is then on the page twice, shown and in the status, so a test finds it by the search field's description or the `EmptyState` test id, not with `getByText`. Nothing is announced while `isLoading`.
+
 <Story of={CommandMenuStories.EmptyState} />
 
 ```jsx

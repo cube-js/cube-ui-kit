@@ -24,6 +24,7 @@ import {
   SEARCH_TEXT_SERVICES,
 } from '../../utils/search-text-services';
 import { extractStyles, mergeStyleLayers } from '../../utils/styles';
+import { EmptyLabelStatus } from '../ListBoxPopover/EmptyLabelStatus';
 import { CubeMenuProps } from '../Menu/Menu';
 import { takeMenuActivation } from '../Menu/menu-action';
 import {
@@ -180,6 +181,7 @@ function CommandMenu<T extends object>(
   const searchInputRef = useRef<HTMLInputElement>(null);
   const instanceId = useId();
   const menuId = `${qa || 'CommandMenu'}-${instanceId}-menu`;
+  const emptyStateId = `${qa || 'CommandMenu'}-${instanceId}-empty`;
   const contextProps = useMenuContext();
 
   // Convert string[] to Set<Key> for React Aria compatibility
@@ -586,6 +588,17 @@ function CommandMenu<T extends object>(
     filteredItemKeys.includes(focusedKey)
       ? itemId(focusedKey)
       : undefined;
+  // Focus stays in the searchbox, so a list that empties as the user types is
+  // said by a polite status. A menu empty from the start is said by the
+  // searchbox's description when focus lands on it.
+  const announcesEmptyLabel = showEmptyState && searchValue !== '';
+  const searchDescribedBy =
+    [
+      completeProps['aria-describedby'],
+      showEmptyState ? emptyStateId : undefined,
+    ]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   // Sync refs
   useSyncRef(contextProps, menuRef);
@@ -640,7 +653,7 @@ function CommandMenu<T extends object>(
         data-size={size}
         aria-label={completeProps['aria-label'] ?? searchPlaceholder}
         aria-labelledby={completeProps['aria-labelledby']}
-        aria-describedby={completeProps['aria-describedby']}
+        aria-describedby={searchDescribedBy}
         aria-details={completeProps['aria-details']}
         aria-controls={!isLoading && !showEmptyState ? menuId : undefined}
         role="searchbox"
@@ -685,8 +698,11 @@ function CommandMenu<T extends object>(
 
       {/* Empty State - show when there is no item to list */}
       {!isLoading && showEmptyState && (
-        <StyledEmptyState>{emptyLabel}</StyledEmptyState>
+        <StyledEmptyState id={emptyStateId}>{emptyLabel}</StyledEmptyState>
       )}
+      <EmptyLabelStatus>
+        {announcesEmptyLabel ? emptyLabel : null}
+      </EmptyLabelStatus>
 
       {/* Footer */}
       {footer && (
