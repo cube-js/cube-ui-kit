@@ -314,6 +314,14 @@ function MenuItemContent<T>(
   );
   const { rowProps: rowConsumerProps, semanticProps: consumerSemanticProps } =
     splitMenuItemProps(filteredItemProps);
+  // React Aria labels the item by its visible label even when the consumer
+  // names it, and `aria-labelledby` outranks `aria-label`: drop it, as
+  // `primaryMenuItemProps` does for the primary in a cell.
+  const plainItemProps =
+    consumerSemanticProps['aria-label'] != null &&
+    !('aria-labelledby' in consumerSemanticProps)
+      ? { ...itemOwnProps, 'aria-labelledby': undefined }
+      : itemOwnProps;
   const { onPointerDown, onPointerUp } = useModifiedLinkPress<FocusableElement>(
     isLink,
     itemOnPointerDown,
@@ -403,7 +411,7 @@ function MenuItemContent<T>(
     <FocusRing>
       <ItemWithNativeLinks
         {...mergeProps(
-          primaryInCell ? rowItemProps : itemOwnProps,
+          primaryInCell ? rowItemProps : plainItemProps,
           primaryInCell ? rowConsumerProps : filteredItemProps,
           {
             'data-popover-trigger': true,
