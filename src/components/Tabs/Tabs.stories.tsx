@@ -13,7 +13,6 @@ import { UserIcon } from '../../icons/UserIcon';
 import { NO_SNAPSHOT } from '../../stories/chromatic';
 import {
   openContextMenu,
-  timeout,
   waitForOverlay,
   waitForTransitions,
 } from '../../stories/interactions';
@@ -435,10 +434,6 @@ export const DefaultType: Story = {
  */
 export const ChipType: Story = {
   play: async ({ canvasElement }) => {
-    // `TooltipProvider` wires the trigger up in a mount effect, so focus that
-    // lands before that opens nothing.
-    await timeout(250);
-
     const trigger = await within(canvasElement).findByRole('button', {
       name: 'All tabs',
     });
