@@ -3,6 +3,7 @@ import { userEvent as pointer } from 'vitest/browser';
 
 import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import { Button } from '../Button';
+import { EXIT_DURATION } from '../Modal/Overlay';
 
 import { Menu } from './Menu';
 import { MenuTrigger } from './MenuTrigger';
@@ -198,11 +199,16 @@ describe('A hover on a closing menu', () => {
 
     const panel = await screen.findByTestId('Panel');
 
-    // The item stays on screen through the exit; `force` skips Playwright's
-    // wait for it to stop moving.
+    // After the panel took focus, as when its content shifts the page under a
+    // still pointer. The item stays on screen through the exit; `force` skips
+    // Playwright's wait for it to stop moving.
     await pointer.hover(next, { force: true });
-    await new Promise((resolve) => setTimeout(resolve, 600));
 
+    // Past the exit and the focus restores that follow it. A sleep, as
+    // `waitFor` here lets the test pass without the fix.
+    await new Promise((resolve) => setTimeout(resolve, EXIT_DURATION + 150));
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(panel).toHaveFocus();
   });
 });
