@@ -28,6 +28,13 @@ interface TreeItem extends Item {
   children?: TreeItem[];
 }
 
+interface NumericItem {
+  id: number;
+  name: string;
+  isFolder?: boolean;
+  children?: NumericItem[];
+}
+
 const ITEMS: Item[] = [
   { id: 'f0', name: 'Reports', isFolder: true },
   { id: 'r0', name: 'Revenue' },
@@ -288,6 +295,51 @@ describe('ItemTable focus in a drag', () => {
     );
   }
 
+  /** A tree of folders and reports keyed by numbers, as numeric ids are. */
+  const NUMERIC_ITEMS: NumericItem[] = [
+    {
+      id: 10,
+      name: 'Reports',
+      isFolder: true,
+      children: [{ id: 14, name: 'Forecast' }],
+    },
+    { id: 11, name: 'Revenue' },
+    { id: 12, name: 'Churn' },
+    { id: 13, name: 'Archive', isFolder: true },
+  ];
+
+  /** Moves the rows dropped on a folder into it, as a file manager does. */
+  function MovingTree() {
+    const [data, setData] = useState<TreeItem[]>(ITEMS);
+
+    return (
+      <ItemTable<TreeItem>
+        data={data}
+        columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+        getRowChildren={(item) => item.children}
+        dropOnRow={{
+          isTarget: (item) => !!item.isFolder,
+          onDrop: (dragged, folder) => {
+            const ids = new Set(dragged.map((item) => item.id));
+
+            setData((items) =>
+              items
+                .filter((item) => !ids.has(item.id))
+                .map((item) =>
+                  item.id === folder.id
+                    ? {
+                        ...item,
+                        children: [...(item.children ?? []), ...dragged],
+                      }
+                    : item,
+                ),
+            );
+          },
+        }}
+      />
+    );
+  }
+
   it.each([false, true])(
     'moves focus with the target and back to the dragged row on Escape (tree: %s)',
     async (isTree) => {
@@ -335,26 +387,9 @@ describe('ItemTable focus in a drag', () => {
   );
 
   it('starts a tree drag next to the row picked up, with numeric row keys', async () => {
-    interface NumericItem {
-      id: number;
-      name: string;
-      isFolder?: boolean;
-      children?: NumericItem[];
-    }
-
     renderWithRoot(
       <ItemTable<NumericItem>
-        data={[
-          {
-            id: 10,
-            name: 'Reports',
-            isFolder: true,
-            children: [{ id: 14, name: 'Forecast' }],
-          },
-          { id: 11, name: 'Revenue' },
-          { id: 12, name: 'Churn' },
-          { id: 13, name: 'Archive', isFolder: true },
-        ]}
+        data={NUMERIC_ITEMS}
         columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
         getRowChildren={(item) => item.children}
         dropOnRow={{ isTarget: (item) => !!item.isFolder, onDrop: () => {} }}
@@ -409,38 +444,6 @@ describe('ItemTable focus in a drag', () => {
   );
 
   it('focuses the folder a pointer drop moved its row into, in a tree', async () => {
-    /** Moves the rows dropped on a folder into it, as a file manager does. */
-    function MovingTree() {
-      const [data, setData] = useState<TreeItem[]>(ITEMS);
-
-      return (
-        <ItemTable<TreeItem>
-          data={data}
-          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
-          getRowChildren={(item) => item.children}
-          dropOnRow={{
-            isTarget: (item) => !!item.isFolder,
-            onDrop: (dragged, folder) => {
-              const ids = new Set(dragged.map((item) => item.id));
-
-              setData((items) =>
-                items
-                  .filter((item) => !ids.has(item.id))
-                  .map((item) =>
-                    item.id === folder.id
-                      ? {
-                          ...item,
-                          children: [...(item.children ?? []), ...dragged],
-                        }
-                      : item,
-                  ),
-              );
-            },
-          }}
-        />
-      );
-    }
-
     renderWithRoot(<MovingTree />);
 
     await act(() => row('r0').focus());
