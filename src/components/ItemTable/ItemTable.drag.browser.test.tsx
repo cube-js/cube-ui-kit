@@ -232,7 +232,7 @@ describe('ItemTable drop target context', () => {
   });
 });
 
-describe('ItemTable focus in a keyboard drag', () => {
+describe('ItemTable focus in a drag', () => {
   /** A folder table whose drops onto a folder are recorded. */
   function renderFolderTable({
     data = ITEMS,

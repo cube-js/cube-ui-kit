@@ -76,16 +76,25 @@ function defaultGetRowKey<T>(rowKey: string) {
  * it. Whether the collection counts as focused stays the table's: a drag's
  * start clears it, and the tree's must stay set for a row to take focus as the
  * drop target moves.
+ *
+ * Both overrides are configurable: `DraggableCollection` reads the manager
+ * through a Proxy that binds each method, and a Proxy may not report another
+ * value for a read-only, non-configurable property.
  */
 function withTreeRowFocus(
   selectionManager: MultipleSelectionManager,
   treeSelectionManager: MultipleSelectionManager,
 ): MultipleSelectionManager {
   return Object.create(selectionManager, {
-    focusedKey: { get: () => treeSelectionManager.focusedKey },
+    focusedKey: {
+      get: () => treeSelectionManager.focusedKey,
+      configurable: true,
+    },
     setFocusedKey: {
       value: (key: Key | null, childFocusStrategy?: FocusStrategy) =>
         treeSelectionManager.setFocusedKey(key, childFocusStrategy),
+      configurable: true,
+      writable: true,
     },
   });
 }
