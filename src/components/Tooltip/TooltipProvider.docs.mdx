@@ -65,3 +65,5 @@ These properties allow direct style application without using the `styles` prop:
   )}
 </TooltipProvider>
 ```
+
+Spread `triggerProps` on the trigger: they carry the tap handlers too, in the capture phase, so your own `onClick` can go before or after them. On a touch screen, a tap on the trigger toggles the tooltip and still runs the trigger's own handlers and those around it. A tap that lands in a control, the trigger or one inside or around it, runs that control's action and opens nothing. See [Touch Screens](/docs/overlays-tooltip--docs#touch-screens) in the Tooltip docs. An element child takes no tap: it is a control, whose tap runs its action.

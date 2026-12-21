@@ -73,5 +73,38 @@ describe('CopySnippet', () => {
         'npm install',
       );
     });
+
+    describe('on touch', () => {
+      const tap = (target: Element) =>
+        userEvent.pointer({ keys: '[TouchA]', target });
+
+      it('shows the full content on a tap on the code', async () => {
+        renderWithRoot(<CopySnippet showTooltip code="npm install" />);
+
+        await tap(screen.getByText('npm install'));
+
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(
+          'npm install',
+        );
+      });
+
+      // The copy button sits inside the tooltip's trigger: its tap copies and
+      // opens nothing.
+      it('copies on a tap on the copy button, with no tooltip', async () => {
+        vi.mocked(copy).mockResolvedValue();
+
+        renderWithRoot(
+          <CopySnippet showTooltip title="Token" code="npm install" />,
+        );
+
+        await tap(
+          screen.getByRole('button', { name: 'Copy Token to clipboard' }),
+        );
+
+        expect(copy).toHaveBeenCalledWith('npm install');
+        expect(await screen.findByText('Token copied')).toBeInTheDocument();
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      });
+    });
   });
 });
