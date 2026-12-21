@@ -417,6 +417,35 @@ describe('<TooltipProvider />', () => {
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
 
+    // `CopySnippet`'s copy and show buttons sit inside its trigger.
+    it('leaves a tap to a control inside the trigger', async () => {
+      const onClick = vi.fn();
+
+      renderWithRoot(
+        <TooltipProvider title="Full content">
+          {(triggerProps, ref) => (
+            <span {...triggerProps} ref={ref as RefObject<HTMLSpanElement>}>
+              Code{' '}
+              <button type="button" onClick={onClick}>
+                Copy
+              </button>
+            </span>
+          )}
+        </TooltipProvider>,
+      );
+
+      await tap(screen.getByRole('button', { name: 'Copy' }));
+
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+      await tap(screen.getByText(/Code/));
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Full content',
+      );
+    });
+
     it.each([
       ['a focus-only tooltip', { title: 'Tip', trigger: 'focus' as const }],
       ['a tooltip with nothing to show', { title: null }],

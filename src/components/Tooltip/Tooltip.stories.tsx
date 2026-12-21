@@ -195,7 +195,8 @@ TapOnTouch.play = async ({ canvasElement }) => {
 
   await waitFor(() => expect(canvas.getByRole('tooltip')).toBeVisible());
 };
-// The open tooltip looks as in `FunctionPattern`; the story is about the tap.
+// The open tooltip looks as in `FunctionPattern`; the story is about the tap,
+// which `TooltipProvider.browser.test.tsx` checks with a real touch.
 TapOnTouch.parameters = NO_SNAPSHOT;
 
 const DirectFunctionPatternTemplate: Story<CubeTooltipTriggerProps> = (
