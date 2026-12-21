@@ -47,8 +47,9 @@ import { useItemTableSelection } from './use-item-table-selection';
 import { useItemTableSort } from './use-item-table-sort';
 import { useItemTableTreeModel } from './use-item-table-tree-model';
 
-import type { Key } from '@react-types/shared';
+import type { FocusStrategy, Key } from '@react-types/shared';
 import type { ForwardedRef, ReactElement, ReactNode } from 'react';
+import type { MultipleSelectionManager } from 'react-stately';
 import type { CubeTableRowContext } from '../TableBase/types';
 import type { CubeItemTableProps } from './types';
 
@@ -66,6 +67,27 @@ function defaultGetRowKey<T>(rowKey: string) {
 
     return value == null ? index : (value as Key);
   };
+}
+
+/**
+ * The table's selection manager, with the focused row read from and moved in
+ * the tree's own manager, where a tree's row focus lives. React Aria starts a
+ * keyboard drag after the focused row, and moves focus after a drop, through
+ * it. Whether the collection counts as focused stays the table's: a drag's
+ * start clears it, and the tree's must stay set for a row to take focus as the
+ * drop target moves.
+ */
+function withTreeRowFocus(
+  selectionManager: MultipleSelectionManager,
+  treeSelectionManager: MultipleSelectionManager,
+): MultipleSelectionManager {
+  return Object.create(selectionManager, {
+    focusedKey: { get: () => treeSelectionManager.focusedKey },
+    setFocusedKey: {
+      value: (key: Key | null, childFocusStrategy?: FocusStrategy) =>
+        treeSelectionManager.setFocusedKey(key, childFocusStrategy),
+    },
+  });
 }
 
 function ItemTable<T = any>(
@@ -589,8 +611,8 @@ function ItemTable<T = any>(
    * pays nothing for it.
    *
    * `RowCollection` and the `SelectionManager` from `useTableSelection` satisfy
-   * its structural `state` contract unchanged — both exist even when selection
-   * itself is off.
+   * its structural `state` contract — both exist even when selection itself is
+   * off. In a tree the manager's focused row is the tree's (`withTreeRowFocus`).
    */
   const renderTable = (
     dragState?: any,
@@ -717,7 +739,12 @@ function ItemTable<T = any>(
     <DraggableCollection
       state={{
         collection: selection.collection,
-        selectionManager: selection.selectionManager as any,
+        selectionManager: treeModel
+          ? withTreeRowFocus(
+              selection.selectionManager as any,
+              treeState.state.selectionManager,
+            )
+          : (selection.selectionManager as any),
         disabledKeys: new Set(disabledKeys ?? []),
       }}
       // The element that directly contains the rows. React Aria's
