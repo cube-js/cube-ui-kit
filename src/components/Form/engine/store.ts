@@ -262,6 +262,16 @@ export function createFormStore<
     return false;
   }
 
+  /**
+   * Whether the field has a run in flight. It settles and counts, editable or
+   * not, so it keeps `isValidating` set and a submit made meanwhile checks the
+   * field: a form made read-only while it validates neither toggles itself
+   * nor submits unchecked.
+   */
+  function checking(record: FieldRecord<ErrorValue>): boolean {
+    return !!record.registrations.size && record.status === 'validating';
+  }
+
   /** Typed into and cleared over an empty default: dirty, but nothing to lose. */
   function emptiedEmpty(record: FieldRecord<ErrorValue>): boolean {
     return (
@@ -421,12 +431,8 @@ export function createFormStore<
           : Object.freeze(field),
         enumerable: true,
       });
-      if (field.active) {
-        activeCount++;
-        // A run already started settles and counts, editable or not: a form
-        // that goes read-only while it validates must not toggle itself.
-        validating ||= field.status === 'validating';
-      }
+      if (field.active) activeCount++;
+      validating ||= checking(record);
       if (field.dirty) dirtyNames.add(record.name);
       if (field.touched) touchedNames.add(record.name);
       resettable ||=
@@ -1120,7 +1126,7 @@ export function createFormStore<
       : Array.from(records.values());
     const active = targets.filter(
       (record): record is FieldRecord<ErrorValue> =>
-        !!record && validates(record),
+        !!record && (validates(record) || checking(record)),
     );
     let runs: Promise<StoreFieldValidationResult<ErrorValue>>[] = [];
     let revisions: number[] = [];
@@ -1140,10 +1146,13 @@ export function createFormStore<
           ? result
           : { ...result, stale: true, isValid: false };
       });
+      const stale =
+        fields.some((field) => field.stale) || !!config.signal?.aborted;
       return {
         fields,
-        stale: fields.some((field) => field.stale) || !!config.signal?.aborted,
+        stale,
         isValid:
+          !stale &&
           targets.some((record) => !!record?.registrations.size) &&
           fields.every((field) => field.isValid),
       };
@@ -1236,7 +1245,9 @@ export function createFormStore<
       }
       const run = async () => {
         const pendingValidation = validate(undefined, { signal: token.signal });
-        const validatedRecords = Array.from(records.values()).filter(validates);
+        const validatedRecords = Array.from(records.values()).filter(
+          (record) => validates(record) || checking(record),
+        );
         const validated = new Set(validatedRecords);
         const revisions = validatedRecords.map(
           (record) => record.validationRevision,

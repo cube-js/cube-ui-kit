@@ -914,6 +914,31 @@ describe('fields the user cannot edit', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  it('checks a field whose run is in flight when a submit starts, editable or not', async () => {
+    const onSubmit = vi.fn();
+    const store = createFormStore({ defaultValues: { a: 'x' }, onSubmit });
+    const check = deferred<string | undefined>();
+    const rules = [{ validator: () => check.promise }];
+    const a = store.register('a', { rules });
+    void store.validate();
+    // A form made read-only while it validates.
+    a.update({ rules, editable: false });
+    const submitted = store.submit();
+    check.resolve('Taken');
+    await expect(submitted).resolves.toMatchObject({ status: 'invalid' });
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('reports an aborted validate() as not valid, with nothing editable too', async () => {
+    const store = createFormStore({ defaultValues: { a: 'x' } });
+    store.register('a', { editable: false });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      store.validate(undefined, { signal: controller.signal }),
+    ).resolves.toEqual({ fields: [], stale: true, isValid: false });
+  });
+
   it('calls a submit stale when a field became editable while it validated', async () => {
     const check = deferred<undefined>();
     const store = createFormStore({ defaultValues: { a: 'x', b: '' } });

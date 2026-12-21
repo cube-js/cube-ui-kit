@@ -36,6 +36,28 @@ function SavingForm({
   );
 }
 
+/** A form whose field is read-only while the form validates. */
+function CheckingForm({
+  form,
+  rules,
+}: {
+  form: FormController<{ slug: string }>;
+  rules: FieldValidationRule[];
+}) {
+  const isValidating = Form.useSelector(form, (state) => state.isValidating);
+
+  return (
+    <Form form={form}>
+      <TextInput
+        name="slug"
+        label="Slug"
+        isReadOnly={isValidating}
+        rules={rules}
+      />
+    </Form>
+  );
+}
+
 describe('fields the user cannot edit', () => {
   it.each([
     ['disabled', { isDisabled: true }],
@@ -180,24 +202,7 @@ describe('fields the user cannot edit', () => {
       onSubmit,
     });
     const rules: FieldValidationRule[] = [{ validator: () => check.promise }];
-    function CheckingForm() {
-      const isValidating = Form.useSelector(
-        form,
-        (state) => state.isValidating,
-      );
-
-      return (
-        <Form form={form}>
-          <TextInput
-            name="slug"
-            label="Slug"
-            isReadOnly={isValidating}
-            rules={rules}
-          />
-        </Form>
-      );
-    }
-    const view = render(<CheckingForm />);
+    const view = render(<CheckingForm form={form} rules={rules} />);
     const slug = view.getByRole('textbox');
     let submitted: Promise<unknown> = Promise.resolve();
     act(() => {
@@ -211,6 +216,38 @@ describe('fields the user cannot edit', () => {
     await expect(submitted).resolves.toEqual({ status: 'submitted' });
     expect(onSubmit).toHaveBeenCalledOnce();
     expect(slug).not.toHaveAttribute('readonly');
+  });
+
+  it('checks a field read-only for its own run in flight when a submit starts', async () => {
+    const check = deferred();
+    const onSubmit = vi.fn();
+    const form = createFormController({
+      defaultValues: { slug: 'taken' },
+      onSubmit,
+    });
+    const rules: FieldValidationRule[] = [
+      {
+        validator: async (_rule, value) => {
+          await check.promise;
+          if (value === 'taken') throw new Error('Taken');
+        },
+      },
+    ];
+    const view = render(<CheckingForm form={form} rules={rules} />);
+    const slug = view.getByRole('textbox');
+    // A check that started before the submit, such as on blur.
+    act(() => {
+      void form.validate();
+    });
+    await waitFor(() => expect(slug).toHaveAttribute('readonly'));
+    let submitted: Promise<unknown> = Promise.resolve();
+    act(() => {
+      submitted = form.submit();
+    });
+    await act(async () => check.resolve());
+    await expect(submitted).resolves.toMatchObject({ status: 'invalid' });
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(await view.findByText('Taken')).toBeInTheDocument();
   });
 
   it('still checks a field that another of its inputs can edit', async () => {
