@@ -11,7 +11,12 @@ import { SidebarIcon } from '../../icons/SidebarIcon';
 import { UnlockIcon } from '../../icons/UnlockIcon';
 import { UserIcon } from '../../icons/UserIcon';
 import { NO_SNAPSHOT } from '../../stories/chromatic';
-import { openContextMenu, waitForOverlay } from '../../stories/interactions';
+import {
+  openContextMenu,
+  timeout,
+  waitForOverlay,
+  waitForTransitions,
+} from '../../stories/interactions';
 import { Button } from '../Button/Button';
 import { Layout } from '../Layout';
 import { Menu } from '../Menu/Menu';
@@ -360,6 +365,19 @@ async function openTabMenu(canvasElement: HTMLElement, tabName: string) {
   await waitForOverlay('menu');
 }
 
+/**
+ * Tabs to `element`, as a keyboard user would. A `clear` button's shape shows
+ * only when it is hovered or focused, and its hover fill is too faint for
+ * Chromatic's diff to see a change of radius; the focus ring traces it.
+ */
+async function tabTo(element: HTMLElement) {
+  for (let i = 0; i < 8 && document.activeElement !== element; i++) {
+    await userEvent.tab();
+  }
+
+  await waitFor(() => expect(element).toHaveFocus());
+}
+
 export const Default: Story = {
   render: (args) => (
     <Tabs {...args} defaultActiveKey="tab1">
@@ -412,20 +430,22 @@ export const DefaultType: Story = {
  * Chip type - the default look without the accent highlight. The selected tab
  * is a chip with `Item`'s neutral selected fill; there is no indicator line.
  * The "All tabs" trigger and a `clear` action keep a button's radius beside
- * the chips. A clear button shows its shape only under the pointer, so the
- * story hovers the trigger.
+ * the chips. A clear button shows its shape only when hovered or focused, so
+ * the story focuses the trigger, which opens its tooltip.
  */
 export const ChipType: Story = {
   play: async ({ canvasElement }) => {
+    // `TooltipProvider` wires the trigger up in a mount effect, so focus that
+    // lands before that opens nothing.
+    await timeout(250);
+
     const trigger = await within(canvasElement).findByRole('button', {
       name: 'All tabs',
     });
 
-    // The page's first hover leaves React Aria without a pointer modality, so
-    // the trigger's "All tabs" tooltip stays closed and the snapshot shows the
-    // trigger alone. No `unhover` before it: that would open the tooltip.
-    await userEvent.hover(trigger);
-    await waitFor(() => expect(trigger).toHaveAttribute('data-hovered'));
+    await tabTo(trigger);
+    await waitForOverlay('tooltip');
+    await waitForTransitions();
   },
   render: function ChipTypeStory(args) {
     const [tabs, setTabs] = useState([
@@ -481,14 +501,11 @@ export const ChipType: Story = {
 /**
  * Narrow type - same as default but with collapsed horizontal padding on labels.
  * Useful for compact tab layouts where space is at a premium. A `Tabs.Action`
- * is a `clear` button here; the story hovers it to show its rounded shape.
+ * is a `clear` button here; the story focuses it to show its rounded shape.
  */
 export const NarrowType: Story = {
   play: async ({ canvasElement }) => {
-    const action = await within(canvasElement).findByTestId('NarrowAddTab');
-
-    await userEvent.hover(action);
-    await waitFor(() => expect(action).toHaveAttribute('data-hovered'));
+    await tabTo(await within(canvasElement).findByTestId('NarrowAddTab'));
   },
   render: (args) => (
     <Tabs
