@@ -1080,6 +1080,34 @@ describe('<FilterPicker />', () => {
     });
   });
 
+  describe('Trigger keys', () => {
+    it('lets Ctrl and ⌘ shortcuts reach the page while closed, and holds other keys', async () => {
+      const onPageKeyDown = vi.fn();
+
+      document.addEventListener('keydown', onPageKeyDown);
+
+      try {
+        const { getByRole, queryByRole } = renderWithRoot(
+          <FilterPicker label="Fruit">{basicItems}</FilterPicker>,
+        );
+
+        await act(async () => getByRole('button', { name: 'Fruit' }).focus());
+
+        await user.keyboard('{Control>}z{/Control}');
+        await user.keyboard('{Meta>}z{/Meta}');
+        await user.keyboard('a');
+
+        const keys = onPageKeyDown.mock.calls.map(([event]) => event.key);
+
+        expect(keys.filter((key) => key === 'z')).toHaveLength(2);
+        expect(keys).not.toContain('a');
+        expect(queryByRole('dialog')).not.toBeInTheDocument();
+      } finally {
+        document.removeEventListener('keydown', onPageKeyDown);
+      }
+    });
+  });
+
   describe('Inside a Dialog (focus management)', () => {
     it('should auto-focus the search input when popover opens inside a Dialog', async () => {
       const { getByRole, getByText, getByPlaceholderText } = renderWithRoot(

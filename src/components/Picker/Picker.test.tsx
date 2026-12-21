@@ -1034,6 +1034,41 @@ describe('<Picker />', () => {
 
       expect(popup).toHaveAttribute('role', 'dialog');
     });
+
+    it('lets Ctrl and ⌘ shortcuts reach the page while closed, and holds other keys', async () => {
+      const onPageKeyDown = vi.fn();
+
+      document.addEventListener('keydown', onPageKeyDown);
+
+      try {
+        const { getByRole, queryByRole } = renderWithRoot(
+          <Picker label="Status">{basicItems}</Picker>,
+        );
+
+        await act(async () => getByRole('button', { name: 'Status' }).focus());
+
+        await userEvent.keyboard('{Control>}z{/Control}');
+        await userEvent.keyboard('{Meta>}z{/Meta}');
+        await userEvent.keyboard('a');
+
+        const keys = onPageKeyDown.mock.calls.map(([event]) => event.key);
+
+        expect(keys.filter((key) => key === 'z')).toHaveLength(2);
+        expect(keys).not.toContain('a');
+        expect(queryByRole('dialog')).not.toBeInTheDocument();
+
+        // A Ctrl-held arrow still opens the popover instead of travelling on.
+        onPageKeyDown.mockClear();
+        await userEvent.keyboard('{Control>}{ArrowDown}{/Control}');
+
+        await waitFor(() => expect(getByRole('dialog')).toBeInTheDocument());
+        expect(
+          onPageKeyDown.mock.calls.map(([event]) => event.key),
+        ).not.toContain('ArrowDown');
+      } finally {
+        document.removeEventListener('keydown', onPageKeyDown);
+      }
+    });
   });
 
   describe('Refs', () => {
