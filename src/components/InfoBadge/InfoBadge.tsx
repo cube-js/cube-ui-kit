@@ -150,6 +150,9 @@ const FOCUS_HOST_SELECTOR = [
   ...['tr', 'td', 'th'].map((tag) => `${tag}[tabindex]`),
 ].join(', ');
 
+/** The attributes `FOCUS_HOST_SELECTOR` reads, so a change to one re-checks. */
+const FOCUS_HOST_ATTRIBUTES = ['href', 'role', 'tabindex'];
+
 /**
  * Sizing the badge so it aligns with the text beside it.
  *
@@ -275,13 +278,30 @@ export const InfoBadge = forwardRef(function InfoBadge(
   // A plain badge is a Tab stop, so the keyboard reaches its tooltip, unless
   // it sits inside a control that owns focus (`FOCUS_HOST_SELECTOR`). The
   // check reads the DOM, so it runs once the badge is mounted, before paint,
-  // and the badge renders without a Tab stop until then.
+  // and the badge renders without a Tab stop until then. It runs again when an
+  // ancestor gains or loses a host attribute, as a row turns actionable or a
+  // header sortable after mount.
   const [isTabStop, setTabStop] = useState(false);
 
   useLayoutEffect(() => {
     const guard = guardRef.current;
 
-    setTabStop(!!guard && !guard.closest(FOCUS_HOST_SELECTOR));
+    if (!guard) {
+      setTabStop(false);
+
+      return;
+    }
+
+    const check = () => setTabStop(!guard.closest(FOCUS_HOST_SELECTOR));
+    const observer = new MutationObserver(check);
+
+    for (let node = guard.parentElement; node; node = node.parentElement) {
+      observer.observe(node, { attributeFilter: FOCUS_HOST_ATTRIBUTES });
+    }
+
+    check();
+
+    return () => observer.disconnect();
   }, [guardRef]);
 
   // The ring shows on keyboard focus only, as on every other control.

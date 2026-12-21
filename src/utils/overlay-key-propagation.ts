@@ -60,6 +60,37 @@ export function allowOverlayKeysToPropagate(
 }
 
 /**
+ * Keys a picker trigger opens its popover with, Ctrl or ⌘ held or not.
+ */
+const TRIGGER_OPEN_KEYS = new Set(['ArrowUp', 'ArrowDown']);
+
+/**
+ * A picker trigger's `onKeyDown`, before its own key handling. While the
+ * popover is closed, a Ctrl or ⌘ combination the trigger does not open with is
+ * a page shortcut, such as undo: it travels on, as it does from a plain
+ * button. Alt is left out: AltGr, which types a character, sets Ctrl too. Every other key follows `allowOverlayKeysToPropagate`.
+ */
+export function allowTriggerKeysToPropagate(
+  event: MaybeAugmentedKeyboardEvent,
+  isOpen: boolean,
+) {
+  if (
+    !isOpen &&
+    (event.ctrlKey || event.metaKey) &&
+    // AltGr reports Ctrl and Alt together, and types a character.
+    !event.altKey &&
+    !TRIGGER_OPEN_KEYS.has(event.key)
+  ) {
+    // A plain event travels unless stopped, so only a wrapped one is released.
+    event.continuePropagation?.();
+
+    return;
+  }
+
+  allowOverlayKeysToPropagate(event);
+}
+
+/**
  * Whether an IME has this key: while it composes text, Enter, Space, the
  * arrows and Escape confirm, pick or cancel its candidate, so a field's own
  * key handling leaves the key alone. Safari reports the key that ends a
