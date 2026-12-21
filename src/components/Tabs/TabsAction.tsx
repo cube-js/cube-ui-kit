@@ -35,7 +35,7 @@ const TabsActionElement = tasty(ItemButton, {
       'type=clear & tabs-type-file & !:first-child & tabs-vertical': 'top',
     },
     // A file strip's clear buttons are square, as its tabs are. Elsewhere the
-    // action keeps a button's default radius, as the tabs beside it do.
+    // action keeps a plain button's default radius.
     radius: {
       'type=clear & tabs-type-file': 0,
     },
@@ -62,8 +62,9 @@ const TabsActionElement = tasty(ItemButton, {
  * </Tabs>
  *
  * @example
- * // Multiple actions with automatic dividers
+ * // Multiple actions in a file strip, divided by a line
  * <Tabs
+ *   type="file"
  *   suffix={
  *     <>
  *       <Tabs.Action icon={<PlusIcon />} onPress={handleAdd} />

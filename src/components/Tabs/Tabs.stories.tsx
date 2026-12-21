@@ -421,6 +421,9 @@ export const ChipType: Story = {
       name: 'All tabs',
     });
 
+    // The page's first hover leaves React Aria without a pointer modality, so
+    // the trigger's "All tabs" tooltip stays closed and the snapshot shows the
+    // trigger alone. No `unhover` before it: that would open the tooltip.
     await userEvent.hover(trigger);
     await waitFor(() => expect(trigger).toHaveAttribute('data-hovered'));
   },
@@ -477,11 +480,29 @@ export const ChipType: Story = {
 
 /**
  * Narrow type - same as default but with collapsed horizontal padding on labels.
- * Useful for compact tab layouts where space is at a premium.
+ * Useful for compact tab layouts where space is at a premium. A `Tabs.Action`
+ * is a `clear` button here; the story hovers it to show its rounded shape.
  */
 export const NarrowType: Story = {
+  play: async ({ canvasElement }) => {
+    const action = await within(canvasElement).findByTestId('NarrowAddTab');
+
+    await userEvent.hover(action);
+    await waitFor(() => expect(action).toHaveAttribute('data-hovered'));
+  },
   render: (args) => (
-    <Tabs {...args} type="narrow" defaultActiveKey="tab1">
+    <Tabs
+      {...args}
+      type="narrow"
+      defaultActiveKey="tab1"
+      suffix={
+        <Tabs.Action
+          qa="NarrowAddTab"
+          icon={<PlusIcon />}
+          aria-label="Add tab"
+        />
+      }
+    >
       <Tab key="tab1" title="Tab 1">
         <Paragraph>
           Narrow tabs have collapsed horizontal label padding for a more compact

@@ -74,7 +74,7 @@ export function TabPicker({
   const pickerSize = size === 'xsmall' ? 'small' : size;
 
   // A file strip's buttons are square and divided by a line, as its tabs are.
-  // Every other strip keeps a button's default radius, as its tabs do.
+  // Every other strip keeps a plain button's default radius.
   const isFileType = type === 'file';
   const isVertical = placement === 'left' || placement === 'right';
 
