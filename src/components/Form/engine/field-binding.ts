@@ -86,6 +86,8 @@ export function fieldRegistrationOptions(
   props: FieldCoreProps & {
     defaultValue?: unknown;
     validateTrigger?: ValidateTrigger;
+    isDisabled?: boolean;
+    isReadOnly?: boolean;
   },
   defaultTrigger?: ValidateTrigger,
 ): RegistrationOptions<ReactNode> {
@@ -106,5 +108,7 @@ export function fieldRegistrationOptions(
     validationDelay: props.validationDelay,
     validateTrigger: props.validateTrigger ?? defaultTrigger ?? 'onBlur',
     errorPolicy: props.errorPolicy,
+    // Its own, or inherited from the form or a provider.
+    editable: !props.isDisabled && !props.isReadOnly,
   };
 }

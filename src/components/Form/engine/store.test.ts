@@ -808,6 +808,126 @@ describe('validation/submission state and lifecycle', () => {
   });
 });
 
+describe('fields the user cannot edit', () => {
+  const required = [{ required: true, message: 'Required' }];
+
+  function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((yes) => {
+      resolve = yes;
+    });
+    return { promise, resolve };
+  }
+
+  it('leaves them out of validation, submit and validity, and submits their values', async () => {
+    const onSubmit = vi.fn();
+    const store = createFormStore({
+      defaultValues: { a: '', b: 'ok' },
+      onSubmit,
+    });
+    store.register('a', { rules: required, editable: false });
+    store.register('b');
+    await expect(store.validate()).resolves.toMatchObject({
+      fields: [{ name: 'b', isValid: true }],
+      isValid: true,
+    });
+    await expect(store.validate(['a'])).resolves.toMatchObject({
+      fields: [],
+    });
+    store.blur('a');
+    store.setValue('a', '', { validate: 'always' });
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      status: 'unvalidated',
+      errors: [],
+      touched: true,
+    });
+    expect(store.getSnapshot()).toMatchObject({
+      isValid: true,
+      isInvalid: false,
+    });
+    await expect(store.submit()).resolves.toEqual({ status: 'submitted' });
+    expect(onSubmit).toHaveBeenCalledWith(
+      { a: '', b: 'ok' },
+      expect.anything(),
+    );
+  });
+
+  it('keeps the state of a field that becomes uneditable, and counts it again once editable', async () => {
+    const store = createFormStore({ defaultValues: { a: '' } });
+    const a = store.register('a', { rules: required });
+    await store.validate();
+    expect(store.getSnapshot().isInvalid).toBe(true);
+    const listener = vi.fn();
+    store.subscribe(listener);
+    a.update({ rules: required, editable: false });
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.getSnapshot()).toMatchObject({
+      isValid: false,
+      isInvalid: false,
+    });
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: ['Required'],
+      status: 'invalid',
+    });
+    a.update({ rules: required, editable: false });
+    expect(listener).toHaveBeenCalledTimes(1);
+    a.update({ rules: required });
+    expect(store.getSnapshot().isInvalid).toBe(true);
+  });
+
+  it('drops what old rules found when no run can replace it', async () => {
+    const store = createFormStore({ defaultValues: { a: '' } });
+    const a = store.register('a', { rules: required });
+    await store.validate();
+    a.update({ rules: [{ min: 2 }], editable: false });
+    expect(store.getFieldSnapshot('a')).toMatchObject({
+      errors: [],
+      status: 'unvalidated',
+    });
+  });
+
+  it('settles a run that started while the field was editable', async () => {
+    const onSubmit = vi.fn();
+    const store = createFormStore({ defaultValues: { a: 'x' }, onSubmit });
+    let check = deferred<string | undefined>();
+    const rules = [{ validator: () => check.promise }];
+    const a = store.register('a', { rules });
+    // A submit that disables its own form while it runs.
+    const failed = store.submit();
+    a.update({ rules, editable: false });
+    check.resolve('Taken');
+    await expect(failed).resolves.toMatchObject({ status: 'invalid' });
+    expect(store.getFieldSnapshot('a')?.errors).toEqual(['Taken']);
+    a.update({ rules });
+    check = deferred<string | undefined>();
+    const submitted = store.submit();
+    a.update({ rules, editable: false });
+    check.resolve(undefined);
+    await expect(submitted).resolves.toEqual({ status: 'submitted' });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls a submit stale when a field became editable while it validated', async () => {
+    const check = deferred<undefined>();
+    const store = createFormStore({ defaultValues: { a: 'x', b: '' } });
+    store.register('a', { rules: [{ validator: () => check.promise }] });
+    const b = store.register('b', { rules: required, editable: false });
+    const submitted = store.submit();
+    b.update({ rules: required });
+    check.resolve(undefined);
+    await expect(submitted).resolves.toEqual({ status: 'stale' });
+  });
+
+  it('still validates a field one of its inputs can edit', async () => {
+    const store = createFormStore({ defaultValues: { a: '' } });
+    store.register('a', { rules: required });
+    store.register('a', { rules: required, editable: false });
+    await expect(store.submit()).resolves.toMatchObject({
+      status: 'invalid',
+    });
+  });
+});
+
 describe('store boundary regressions', () => {
   it('never mistakes Object prototype properties for existing fields', () => {
     const store = createFormStore();

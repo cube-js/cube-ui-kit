@@ -51,6 +51,13 @@ export interface RegistrationOptions<ErrorValue = unknown> {
   readonly defaultValue?: unknown;
   readonly preserve?: boolean;
   readonly isEqual?: (a: unknown, b: unknown) => boolean;
+  /**
+   * `false` while the user can't edit the field: its input is disabled or
+   * read-only. A field no editable registration holds is left out of
+   * validation, as HTML bars such a control from it; its value still submits.
+   * Defaults to `true`.
+   */
+  readonly editable?: boolean;
 }
 
 export interface RegistrationToken<ErrorValue = unknown> {

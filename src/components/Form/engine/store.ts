@@ -247,6 +247,21 @@ export function createFormStore<
     );
   }
 
+  /**
+   * Whether the field takes part in validation: it is registered and one of
+   * its inputs can be edited. The user can't fix a field that is only disabled
+   * or read-only, so no run starts for it and it leaves the validity
+   * aggregates, as HTML bars such a control from validation. Its value and
+   * state stay, a run already started (a submit's) settles, and the field
+   * counts again once an input can edit it.
+   */
+  function validates(record: FieldRecord<ErrorValue>): boolean {
+    for (const registration of record.registrations) {
+      if (registration.options.editable !== false) return true;
+    }
+    return false;
+  }
+
   /** Typed into and cleared over an empty default: dirty, but nothing to lose. */
   function emptiedEmpty(record: FieldRecord<ErrorValue>): boolean {
     return (
@@ -336,7 +351,7 @@ export function createFormStore<
         const revalidate =
           (fieldChanged || dependency) &&
           !!config &&
-          !!record.registrations.size &&
+          validates(record) &&
           (config.validate === 'always' ||
             (config.validate !== 'never' &&
               (record.owner?.options.validateTrigger === 'onChange' ||
@@ -380,7 +395,7 @@ export function createFormStore<
     );
     const dirtyNames = new Set<string>();
     const touchedNames = new Set<string>();
-    let activeCount = 0;
+    let validatedCount = 0;
     let validCount = 0;
     let invalid = false;
     let validating = false;
@@ -412,8 +427,8 @@ export function createFormStore<
         field.touched ||
         !!field.errors.length ||
         field.status !== 'unvalidated';
-      if (field.active) {
-        activeCount++;
+      if (validates(record)) {
+        validatedCount++;
         if (field.status === 'valid') validCount++;
         invalid ||= field.status === 'invalid';
         validating ||= field.status === 'validating';
@@ -434,7 +449,7 @@ export function createFormStore<
         : readonlySet(touchedNames),
       isDirty: dirtyNames.size > 0,
       isTouched: touchedNames.size > 0,
-      isValid: activeCount > 0 && validCount === activeCount,
+      isValid: validatedCount > 0 && validCount === validatedCount,
       isInvalid: invalid,
       isValidating: validating,
       isSubmitting: !!submission,
@@ -678,8 +693,20 @@ export function createFormStore<
             (prepared.preserve ?? true) &&
           registration.options.isEqual === prepared.isEqual
         ) {
-          // Keep the latest closures/messages without invalidating equivalent rules.
-          registration.options = prepared;
+          // Keep the latest closures/messages without invalidating equivalent
+          // rules. Editability decides only whether the field counts, so it
+          // republishes without taking ownership or touching the field's
+          // state: a run in flight, such as the one a submit that disables
+          // its own form started, still settles.
+          if (
+            (registration.options.editable ?? true) ===
+            (prepared.editable ?? true)
+          )
+            registration.options = prepared;
+          else
+            batch(() => {
+              registration.options = prepared;
+            });
           return;
         }
         batch(() => {
@@ -690,13 +717,16 @@ export function createFormStore<
           // after every React commit must not cause a publication loop.
           const revalidate =
             validationChanged && record.status !== 'unvalidated';
+          // A field no input can edit drops what its old options found, since
+          // no run replaces it.
+          const runs = revalidate && validates(record);
           if (record.owner !== registration || validationChanged) {
-            if (revalidate) invalidate(record, true);
+            if (revalidate) invalidate(record, runs);
             else invalidateKeepingErrors(record);
           }
           record.owner = registration;
           seed(record, registration);
-          if (revalidate) void validateRecord(record, false);
+          if (runs) void validateRecord(record, false);
         });
       },
       release(config: { deferValueRemoval?: boolean } = {}) {
@@ -1082,7 +1112,7 @@ export function createFormStore<
       : Array.from(records.values());
     const active = targets.filter(
       (record): record is FieldRecord<ErrorValue> =>
-        !!record?.registrations.size,
+        !!record && validates(record),
     );
     let runs: Promise<StoreFieldValidationResult<ErrorValue>>[] = [];
     let revisions: number[] = [];
@@ -1115,7 +1145,10 @@ export function createFormStore<
     if (!record?.registrations.size) return;
     batch(() => {
       record.touched = true;
-      if ((record.owner?.options.validateTrigger ?? 'onBlur') !== 'onBlur')
+      if (
+        (record.owner?.options.validateTrigger ?? 'onBlur') !== 'onBlur' ||
+        !validates(record)
+      )
         return;
       const revision = record.validationRevision;
       // A later run is redundant once the field has validated or changed, and
@@ -1123,7 +1156,7 @@ export function createFormStore<
       schedule(() => {
         if (
           !disposed &&
-          record.registrations.size &&
+          validates(record) &&
           record.validationRevision === revision
         )
           void validateRecord(record, false);
@@ -1193,20 +1226,21 @@ export function createFormStore<
       }
       const run = async () => {
         const pendingValidation = validate(undefined, { signal: token.signal });
-        const validatedRecords = Array.from(records.values()).filter(
-          (record) => record.registrations.size,
-        );
+        const validatedRecords = Array.from(records.values()).filter(validates);
+        const validated = new Set(validatedRecords);
         const revisions = validatedRecords.map(
           (record) => record.validationRevision,
         );
         const validation = await pendingValidation;
         if (settled) return;
+        // A field that mounted or became editable meanwhile went unchecked. One
+        // that became uneditable still counts: the submit checked it while the
+        // user could edit it, such as when the submit disables its own form.
         const changedSinceValidation =
           validatedRecords.length !== validation.fields.length ||
-          validatedRecords.length !==
-            Array.from(records.values()).filter(
-              (record) => record.registrations.size,
-            ).length ||
+          Array.from(records.values()).some(
+            (record) => validates(record) && !validated.has(record),
+          ) ||
           validatedRecords.some(
             (record, index) =>
               !record.registrations.size ||
