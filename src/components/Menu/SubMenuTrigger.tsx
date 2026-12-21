@@ -420,7 +420,9 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
 
   // Handle mouse interactions on trigger
   const handleMouseEnter = () => {
-    if (isDisabled) return;
+    // A closing menu shrinks under a still pointer. Its submenu would open
+    // unseen, yet still close the popover the menu's action opened.
+    if (isDisabled || parentContext.isClosing) return;
 
     isHoveringRef.current = true;
 
