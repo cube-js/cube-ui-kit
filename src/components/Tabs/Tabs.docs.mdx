@@ -313,7 +313,7 @@ Explicit panel definition for advanced layout control.
 
 ### Tabs.Action
 
-Action button designed for the Tabs prefix/suffix slots. Styled with sharp edges and no border to match the TabPicker trigger. When multiple `Tabs.Action` components are placed together, they automatically display dividers between them.
+Action button designed for the Tabs prefix/suffix slots. It is an `outline` button in `default` and `chip` strips and a `clear` one in the others, and it keeps a button's default radius, like the "All tabs" trigger. In a `file` strip a `clear` action is square, as the file tabs are, and several placed together are divided by a line.
 
 ```jsx
 <Tabs
@@ -335,7 +335,7 @@ Action button designed for the Tabs prefix/suffix slots. Styled with sharp edges
 - **`onPress`** `() => void` — Callback when the action is pressed
 - **`aria-label`** `string` — Accessible label for the button
 
-Inherits all props from `ItemButton` except `shape` (always sharp).
+Inherits all props from `ItemButton` except `shape`, which follows the strip's type.
 
 ### Tab.Action
 

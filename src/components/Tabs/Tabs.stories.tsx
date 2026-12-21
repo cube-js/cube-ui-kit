@@ -1,12 +1,13 @@
 import { IconCalendar } from '@tabler/icons-react';
 import { Key, RefObject, useRef, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { DatabaseIcon } from '../../icons/DatabaseIcon';
 import { FilterIcon } from '../../icons/FilterIcon';
 import { LockIcon } from '../../icons/LockIcon';
 import { PlusIcon } from '../../icons/PlusIcon';
 import { SettingsIcon } from '../../icons/SettingsIcon';
+import { SidebarIcon } from '../../icons/SidebarIcon';
 import { UnlockIcon } from '../../icons/UnlockIcon';
 import { UserIcon } from '../../icons/UserIcon';
 import { NO_SNAPSHOT } from '../../stories/chromatic';
@@ -410,8 +411,19 @@ export const DefaultType: Story = {
 /**
  * Chip type - the default look without the accent highlight. The selected tab
  * is a chip with `Item`'s neutral selected fill; there is no indicator line.
+ * The "All tabs" trigger and a `clear` action keep a button's radius beside
+ * the chips. A clear button shows its shape only under the pointer, so the
+ * story hovers the trigger.
  */
 export const ChipType: Story = {
+  play: async ({ canvasElement }) => {
+    const trigger = await within(canvasElement).findByRole('button', {
+      name: 'All tabs',
+    });
+
+    await userEvent.hover(trigger);
+    await waitFor(() => expect(trigger).toHaveAttribute('data-hovered'));
+  },
   render: function ChipTypeStory(args) {
     const [tabs, setTabs] = useState([
       { key: 'model', title: 'model.yml', icon: <DatabaseIcon /> },
@@ -424,6 +436,14 @@ export const ChipType: Story = {
         {...args}
         type="chip"
         defaultActiveKey="model"
+        showTabPicker
+        prefix={
+          <Tabs.Action
+            type="clear"
+            icon={<SidebarIcon />}
+            aria-label="Show file list"
+          />
+        }
         suffix={
           <Tabs.Action
             icon={<PlusIcon />}

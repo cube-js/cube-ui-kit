@@ -35,7 +35,7 @@ export interface TabPickerProps {
   onDelete?: (key: string) => void;
   /** Size of the picker trigger button */
   size?: TabSize;
-  /** Type of the parent Tabs component (for border styling) */
+  /** Type of the parent Tabs component: a `file` strip's trigger is square and divided */
   type?: TabType;
   /** Placement of the parent Tabs component (controls divider + popover placement) */
   placement?: TabPlacement;
@@ -73,8 +73,9 @@ export function TabPicker({
   // Map TabSize to FilterPicker size (xsmall -> small)
   const pickerSize = size === 'xsmall' ? 'small' : size;
 
-  // Only show border divider for file type
-  const showBorderDivider = type === 'file';
+  // A file strip's buttons are square and divided by a line, as its tabs are.
+  // Every other strip keeps a button's default radius, as its tabs do.
+  const isFileType = type === 'file';
   const isVertical = placement === 'left' || placement === 'right';
 
   return (
@@ -84,7 +85,7 @@ export function TabPicker({
       renderSummary={false}
       icon={<ListIcon />}
       rightIcon={null}
-      shape="sharp"
+      shape={isFileType ? 'sharp' : undefined}
       type="clear"
       size={pickerSize}
       placement={POPOVER_PLACEMENT_BY_TABS_PLACEMENT[placement]}
@@ -92,7 +93,7 @@ export function TabPicker({
       // relative to Suffix container, not the internal DialogTrigger. The
       // divider side flips with the bar's orientation.
       styles={
-        !showBorderDivider
+        !isFileType
           ? NO_DIVIDER_STYLES
           : isVertical
             ? VERTICAL_DIVIDER_STYLES
