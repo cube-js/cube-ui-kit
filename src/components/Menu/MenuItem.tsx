@@ -52,6 +52,14 @@ export interface MenuItemProps<T> {
   size?: 'small' | 'medium' | (string & {});
 }
 
+// What React Aria's `useHover` listens to.
+const NO_HOVER = {
+  onPointerEnter: undefined,
+  onPointerLeave: undefined,
+  onMouseEnter: undefined,
+  onMouseLeave: undefined,
+};
+
 // The primary control owns accessibility; the list row keeps styling and presses.
 function splitMenuItemProps(props: Record<string, any>, semanticId = false) {
   const rowProps: Record<string, any> = {};
@@ -161,7 +169,7 @@ function MenuItemContent<T>(
   },
 ) {
   const { item, state, styles, isVirtualized, onAction, size, id } = props;
-  const { onClose, closeOnSelect, isSubmenu } = useMenuContext();
+  const { onClose, closeOnSelect, isSubmenu, isClosing } = useMenuContext();
   const { rendered, key, props: itemProps } = item;
 
   // Check if this item is wrapped in a SubmenuTriggerContext
@@ -282,6 +290,10 @@ function MenuItemContent<T>(
     ...(isSubmenu && ariaMenuItemProps.tabIndex === 0 && { tabIndex: -1 }),
     // React Aria reports checked or not; the mixed state is ours.
     ...(isMixed && { 'aria-checked': 'mixed' as const }),
+    // A closing menu shrinks and fades under a still pointer. A hover there
+    // would focus an item behind the surface the action opened, and the
+    // menu would hand that focus back to its trigger as it unmounts.
+    ...(isClosing && NO_HOVER),
   };
 
   // Selection indicator will be handled by Item component
@@ -427,8 +439,8 @@ function MenuItemContent<T>(
             keyboardShortcutProps,
             'data-has-submenu': submenuContext ? true : undefined,
             // Chained after the item's own hover handlers.
-            onMouseEnter: submenuContext?.onMouseEnter,
-            onMouseLeave: submenuContext?.onMouseLeave,
+            onMouseEnter: isClosing ? undefined : submenuContext?.onMouseEnter,
+            onMouseLeave: isClosing ? undefined : submenuContext?.onMouseLeave,
             onBlur: submenuContext?.onBlur,
           },
         )}

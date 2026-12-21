@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { userEvent as pointer } from 'vitest/browser';
 
 import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import { Button } from '../Button';
@@ -150,6 +151,59 @@ describe('MenuTrigger focus hand-off', () => {
     await new Promise((resolve) => setTimeout(resolve, 600));
 
     expect(screen.getByTestId('Trigger')).not.toHaveFocus();
+  });
+});
+
+/**
+ * A closing menu still sits under the pointer while it shrinks and fades. A
+ * hover on one of its items then used to move focus to that item, behind the
+ * surface the action had just opened, and the menu handed focus back to its
+ * trigger as it unmounted. `Escape` no longer reached the surface.
+ *
+ * In a browser because the hover has to hit what is really under the pointer
+ * during the exit transition.
+ */
+describe('A hover on a closing menu', () => {
+  beforeAll(async () => {
+    // React Aria ignores a hover until a pointer move sets the modality.
+    await pointer.hover(document.body);
+  });
+
+  it('leaves focus on the surface an action opened', async () => {
+    function TwoItemApp() {
+      const [isOpen, setOpen] = useState(false);
+
+      return (
+        <>
+          <MenuTrigger>
+            <Button qa="Trigger">Menu</Button>
+            <Menu onAction={() => setOpen(true)}>
+              <Menu.Item key="open">Open panel</Menu.Item>
+              <Menu.Item key="next">Next item</Menu.Item>
+            </Menu>
+          </MenuTrigger>
+          {isOpen ? <Panel /> : null}
+        </>
+      );
+    }
+
+    renderWithRoot(<TwoItemApp />);
+
+    await pointer.click(screen.getByTestId('Trigger'));
+    await screen.findByRole('menu');
+
+    const next = screen.getByRole('menuitem', { name: 'Next item' });
+
+    await pointer.click(screen.getByRole('menuitem', { name: 'Open panel' }));
+
+    const panel = await screen.findByTestId('Panel');
+
+    // The item stays on screen through the exit; `force` skips Playwright's
+    // wait for it to stop moving.
+    await pointer.hover(next, { force: true });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+
+    expect(panel).toHaveFocus();
   });
 });
 
