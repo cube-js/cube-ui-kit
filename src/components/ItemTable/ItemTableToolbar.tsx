@@ -74,6 +74,7 @@ const ToolbarElement = tasty({
     display: 'flex',
     // The groups wrap rather than squeeze, so a button label is never cut.
     // Narrow, the search drops below the buttons, beside the table it filters.
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- `flow` has no `wrap-reverse` modifier
     flexWrap: { '': 'wrap', narrow: 'wrap-reverse' },
     gap: '1x',
     placeItems: 'center',

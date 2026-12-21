@@ -1,7 +1,7 @@
 {
   "tooling": { "axe-core": "4.14.0" },
   "totals": {
-    "aria-allowed-attr": 166,
+    "aria-allowed-attr": 88,
     "aria-allowed-role": 10,
     "aria-dialog-name": 10,
     "aria-input-field-name": 7,
@@ -369,14 +369,6 @@
     "forms-picker--with-items-array": { "color-contrast": 1 },
     "forms-picker--with-sections": { "color-contrast": 1 },
     "forms-picker--with-select-all": { "color-contrast": 1 },
-    "forms-radiogroup--button-group": { "aria-allowed-attr": 3 },
-    "forms-radiogroup--button-group-rich-content": { "aria-allowed-attr": 11 },
-    "forms-radiogroup--button-group-sizes": { "aria-allowed-attr": 15 },
-    "forms-radiogroup--custom-button-types": { "aria-allowed-attr": 12 },
-    "forms-radiogroup--disabled-state": { "aria-allowed-attr": 22 },
-    "forms-radiogroup--stretched": { "aria-allowed-attr": 6 },
-    "forms-radiogroup--tabs-group": { "aria-allowed-attr": 3 },
-    "forms-radiogroup--tabs-group-sizes": { "aria-allowed-attr": 6 },
     "forms-searchcombobox--validation": { "label": 1 },
     "forms-select--clear": { "color-contrast": 1 },
     "forms-select--default": { "button-name": 1 },

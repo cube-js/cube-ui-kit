@@ -20,9 +20,14 @@ const IconElement = tasty({
     verticalAlign: 'sub',
     width: '1em 1em',
     height: 'min 1em',
+    // The em the box above is sized in, which `size` sets, not text: the
+    // `icon` preset would also pin the line height to the icon size, and no
+    // preset sets the case alone.
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- the box's em, which `size` sets; see above
     fontSize: '$icon-size',
     transition: 'theme, width, height',
     textAlign: 'center',
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- only the case; see above
     textTransform: 'none',
     textRendering: 'optimizeLegibility',
     '-webkit-font-smoothing': 'antialiased',
@@ -33,7 +38,7 @@ const IconElement = tasty({
       width: 'min 1em',
       height: '1em 1em',
       strokeWidth: '$stroke-width',
-      fontSize: 'inherit',
+      preset: 'inherit',
     },
   },
   styleProps: [...OUTER_STYLES, ...BASE_STYLES, ...COLOR_STYLES],
@@ -60,7 +65,7 @@ export const Icon = memo(
       size || stroke
         ? mergeStyles(
             styles,
-            // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the consumer's `size` prop
+            // oxlint-disable-next-line tasty/no-runtime-styles-mutation, tasty/prefer-shorthand-property -- forwards the consumer's `size` prop to the box's em
             size ? { fontSize: size } : null,
             // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the consumer's `stroke` prop
             stroke ? { '$stroke-width': stroke } : null,

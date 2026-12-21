@@ -130,6 +130,7 @@
     "tasty/no-raw-transition-duration": "error",
     "tasty/no-raw-motion-duration": "error",
     "tasty/prefer-longhand-property": "error",
+    "tasty/prefer-shorthand-property": "error",
     "cube-ui-kit/no-redundant-default-prop": [
       "error",
       {
@@ -1393,9 +1394,11 @@
       }
     },
     {
-      // Stories and specs size their demos and fixtures in plain pixels and
-      // build demo styles from data, so these rules stay advisory there.
-      // Runtime code gets the error.
+      // Stories and specs size their demos and fixtures in plain pixels, build
+      // demo styles from data, and set single properties on purpose: a spec
+      // pins the font metric or position it measures, a story shows a consumer
+      // overriding one part of a component. So these rules stay advisory
+      // there. Runtime code gets the error.
       "files": [
         "**/*.stories.ts",
         "**/*.stories.tsx",
@@ -1412,7 +1415,8 @@
       ],
       "rules": {
         "tasty/consistent-token-usage": "warn",
-        "tasty/no-runtime-styles-mutation": "warn"
+        "tasty/no-runtime-styles-mutation": "warn",
+        "tasty/prefer-shorthand-property": "warn"
       }
     },
     {

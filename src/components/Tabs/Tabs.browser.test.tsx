@@ -215,6 +215,87 @@ describe('Tabs rename from the tab menu', () => {
 });
 
 /**
+ * A rename that ends because focus moved away commits, and leaves focus where
+ * the user put it. Only Enter and Escape hand focus back to the tab. jsdom
+ * finishes the outer focus move after the tab's own `focus()`, so it cannot
+ * show the tab pulling focus back.
+ */
+describe('Tabs rename that ends with focus moving away', () => {
+  function ThreeTabs({
+    onTitleChange,
+  }: {
+    onTitleChange: (key: unknown, title: string) => void;
+  }) {
+    return (
+      <>
+        <Tabs
+          isEditable
+          defaultActiveKey="b"
+          menu={<Menu.Item key="rename">Rename</Menu.Item>}
+          onTitleChange={onTitleChange}
+        >
+          <Tab key="a" title="One" />
+          <Tab key="b" title="Two" />
+          <Tab key="c" title="Three" />
+        </Tabs>
+        <button type="button">Outside</button>
+      </>
+    );
+  }
+
+  async function startRenaming(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(menuTriggerFor('Two'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+
+    const input = await waitFor(() => {
+      const el = renameInput();
+      expect(el).toBeInTheDocument();
+      return el as HTMLInputElement;
+    });
+    await waitFor(() => expect(input).toHaveFocus());
+    await user.keyboard('x');
+  }
+
+  it('commits and lets Tab move focus on', async () => {
+    const user = userEvent.setup();
+    const onTitleChange = vi.fn();
+
+    renderWithRoot(<ThreeTabs onTitleChange={onTitleChange} />);
+    await startRenaming(user);
+    await user.keyboard('{Tab}');
+
+    await waitFor(() => expect(renameInput()).not.toBeInTheDocument());
+    expect(onTitleChange).toHaveBeenCalledWith('b', 'x');
+    // Give a late refocus the chance to show.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const active = document.activeElement;
+
+    expect(screen.getByRole('tab', { name: 'x' })).not.toHaveFocus();
+    expect(active).not.toBe(document.body);
+    expect(active?.getAttribute('role')).not.toBe('tab');
+  });
+
+  it('commits and leaves focus on a button clicked outside', async () => {
+    const user = userEvent.setup();
+    const onTitleChange = vi.fn();
+
+    renderWithRoot(<ThreeTabs onTitleChange={onTitleChange} />);
+    await startRenaming(user);
+
+    const outside = screen.getByRole('button', { name: 'Outside' });
+
+    await user.click(outside);
+
+    await waitFor(() => expect(renameInput()).not.toBeInTheDocument());
+    expect(onTitleChange).toHaveBeenCalledWith('b', 'x');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(outside).toHaveFocus();
+  });
+});
+
+/**
  * A radio-type tab is sized by its content, but its label column used to be
  * `max-content` like every other column, so a tab given less room than its
  * title spilled the title out of the tab instead of truncating it — and the

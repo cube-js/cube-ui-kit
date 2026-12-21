@@ -60,10 +60,9 @@ export const CALENDAR_CELL_STYLES: Styles = {
     'selected & (disabled | unavailable)': '#white',
   },
   outline: {
-    '': '$ring-width #primary-text.0',
-    focused: '$ring-width #primary-text',
+    '': '$ring-width #primary-text.0 / ($outline-offset / 2)',
+    focused: '$ring-width #primary-text / ($outline-offset / 2)',
   },
-  outlineOffset: '($outline-offset / 2)',
   radius: true,
   cursor: {
     '': '$pointer',

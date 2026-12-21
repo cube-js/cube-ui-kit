@@ -29,7 +29,7 @@ import {
 } from '../../utils/field-layout';
 import { isTextOnly } from '../../utils/is-text-only';
 import { TRIGGER_TOOLTIP_WARNING } from '../../utils/legacy-tooltip';
-import { allowOverlayKeysToPropagate } from '../../utils/overlay-key-propagation';
+import { allowTriggerKeysToPropagate } from '../../utils/overlay-key-propagation';
 import { PICKER_POPOVER_WIDTH } from '../../utils/popover-width';
 import { getValidationTheme } from '../../utils/resolve-validation-props';
 import { processSelectionArray } from '../../utils/selection';
@@ -557,7 +557,7 @@ export const Picker = forwardRef(function Picker<T extends object>(
   // wrapper's handler, so the opt-out applies to the event that travels.
   const keyboardProps = {
     onKeyDown: (e: RAKeyboardEvent) => {
-      allowOverlayKeysToPropagate(e);
+      allowTriggerKeysToPropagate(e, isPopoverOpen);
 
       if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !isPopoverOpen) {
         e.preventDefault();

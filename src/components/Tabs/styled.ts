@@ -310,21 +310,10 @@ export const TabsElement = tasty({
       // It sits a device pixel in from the edge.
       '$scrollbar-inset': '1px',
       position: 'absolute',
-      bottom: {
-        '': '$scrollbar-inset',
-        'placement=left | placement=right': 'auto',
-      },
-      top: {
-        '': 'auto',
-        'placement=left | placement=right': '$scrollbar-v-top',
-      },
-      left: {
-        '': '$scrollbar-h-left',
-        'placement=left | placement=right': 'auto',
-      },
-      right: {
-        '': 'auto',
-        'placement=left | placement=right': '$scrollbar-inset',
+      inset: {
+        '': '$scrollbar-inset bottom, $scrollbar-h-left left',
+        'placement=left | placement=right':
+          '$scrollbar-v-top top, $scrollbar-inset right',
       },
       height: {
         '': '1ow',
@@ -532,25 +521,14 @@ export const DropIndicatorElement = tasty({
       '': 'auto',
       'placement=left | placement=right': '.5x',
     },
-    top: {
-      '': 0,
-      'placement=left | placement=right': 'auto',
-      '(placement=left | placement=right) & before': '-.25x',
-    },
-    bottom: {
-      '': 0,
-      'placement=left | placement=right': 'auto',
-      '(placement=left | placement=right) & after': '-.25x',
-    },
-    left: {
-      '': 'auto',
-      'before & !(placement=left | placement=right)': '-.25x',
-      'placement=left | placement=right': 0,
-    },
-    right: {
-      '': 'auto',
-      'after & !(placement=left | placement=right)': '-.25x',
-      'placement=left | placement=right': 0,
+    inset: {
+      '': '0 top bottom',
+      before: '0 top bottom, -.25x left',
+      after: '0 top bottom, -.25x right',
+      'placement=left | placement=right': '0 left right',
+      '(placement=left | placement=right) & before': '-.25x top, 0 left right',
+      '(placement=left | placement=right) & after':
+        '-.25x bottom, 0 left right',
     },
   },
 });
@@ -566,23 +544,11 @@ export const DropIndicatorElement = tasty({
 export const TabIndicatorElement = tasty({
   styles: {
     position: 'absolute',
-    bottom: {
-      '': '0',
-      'placement=bottom | placement=left | placement=right': 'auto',
-    },
-    top: {
-      '': 'auto',
-      'placement=bottom': '0',
-      'placement=left | placement=right': '$indicator-start',
-    },
-    left: {
-      '': '$indicator-start',
-      'placement=left': 'auto',
-      'placement=right': '0',
-    },
-    right: {
-      '': 'auto',
-      'placement=left': '0',
+    inset: {
+      '': '0 bottom, $indicator-start left',
+      'placement=bottom': '0 top, $indicator-start left',
+      'placement=left': '$indicator-start top, 0 right',
+      'placement=right': '$indicator-start top, 0 left',
     },
     height: {
       '': '$tab-indicator-size',

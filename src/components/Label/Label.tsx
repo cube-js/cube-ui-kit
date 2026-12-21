@@ -55,7 +55,7 @@ const REQUIRED_ICON = (
  *
  * `t4` / `#dark-03` is the same tier `FieldWrapper` already gives `description`
  * and `message`, so the note joins the established secondary text rather than
- * inventing a size of its own. The weight is dropped back to 400 — `t4` carries
+ * inventing a size of its own. It takes that size at 400, `t4n` — `t4` carries
  * 500, the same weight as the label — because that contrast is what makes the
  * note read as an aside at a glance.
  */
@@ -63,9 +63,8 @@ const NecessityLabelElement = tasty({
   as: 'span',
   qa: 'NecessityLabel',
   styles: {
-    preset: 't4',
+    preset: 't4n',
     color: '#dark-03',
-    fontWeight: 400,
   },
 });
 

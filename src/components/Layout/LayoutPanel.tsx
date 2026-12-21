@@ -90,22 +90,13 @@ const PanelElement = tasty({
     // Auto-border size for sub-components (panels are always vertical)
     '$layout-border-size': '1bw',
 
-    // Position based on side prop
-    top: {
+    // Position based on side prop: docked to that side, full length.
+    inset: {
       '': 0,
-      'side=bottom': 'initial',
-    },
-    right: {
-      '': 0,
-      'side=left': 'initial',
-    },
-    bottom: {
-      '': 0,
-      'side=top': 'initial',
-    },
-    left: {
-      '': 0,
-      'side=right': 'initial',
+      'side=left': 'left dock',
+      'side=right': 'right dock',
+      'side=top': 'top dock',
+      'side=bottom': 'bottom dock',
     },
 
     // Size handling with CSS-level min/max clamping
@@ -170,25 +161,12 @@ const PANEL_HANDLE_STYLES: Styles = {
   },
 
   // Position handler with direct offset (no centering needed)
-  top: {
+  inset: {
     '': 0,
-    'side=top': `calc($panel-size - ${HANDLER_OFFSET}px)`,
-    'side=bottom': 'initial',
-  },
-  bottom: {
-    '': 0,
-    'side=bottom': `calc($panel-size - ${HANDLER_OFFSET}px)`,
-    'side=top': 'initial',
-  },
-  left: {
-    '': 0,
-    'side=left': `calc($panel-size - ${HANDLER_OFFSET}px)`,
-    'side=right': 'initial',
-  },
-  right: {
-    '': 0,
-    'side=right': `calc($panel-size - ${HANDLER_OFFSET}px)`,
-    'side=left': 'initial',
+    'side=top': `calc($panel-size - ${HANDLER_OFFSET}px) top, 0 left right`,
+    'side=bottom': `calc($panel-size - ${HANDLER_OFFSET}px) bottom, 0 left right`,
+    'side=left': `calc($panel-size - ${HANDLER_OFFSET}px) left, 0 top bottom`,
+    'side=right': `calc($panel-size - ${HANDLER_OFFSET}px) right, 0 top bottom`,
   },
 
   // Offscreen transforms only (no centering needed with direct offset positioning)

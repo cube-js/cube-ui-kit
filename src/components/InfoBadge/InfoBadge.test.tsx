@@ -5,6 +5,7 @@ import { Button } from '../Button/Button';
 import { Dialog } from '../Dialog/Dialog';
 import { DialogTrigger } from '../Dialog/DialogTrigger';
 import { ItemButton } from '../ItemButton/ItemButton';
+import { ItemTable } from '../ItemTable/ItemTable';
 import { Switch } from '../Switch/Switch';
 import { TextInput } from '../TextInput/TextInput';
 
@@ -468,6 +469,84 @@ describe('<InfoBadge />', () => {
       renderWithRoot(render(<InfoBadge tooltip="Some details" />));
 
       expect(screen.getByTestId('InfoBadge')).not.toHaveAttribute('tabindex');
+    });
+
+    it('drops its Tab stop when the row around it turns actionable after mount', async () => {
+      function Table() {
+        const [isActionable, setActionable] = useState(false);
+
+        return (
+          <>
+            <Button onPress={() => setActionable(true)}>Make actionable</Button>
+            <ItemTable
+              aria-label="Rows"
+              data={[{ id: 'r0', name: 'Orders' }]}
+              columns={[
+                {
+                  key: 'name',
+                  title: 'Name',
+                  isRowHeader: true,
+                  render: (row: { name: string }) => (
+                    <>
+                      {row.name} <InfoBadge tooltip="Some details" />
+                    </>
+                  ),
+                },
+              ]}
+              onRowAction={isActionable ? () => {} : undefined}
+            />
+          </>
+        );
+      }
+
+      renderWithRoot(<Table />);
+
+      const badge = screen.getByTestId('InfoBadge');
+
+      expect(badge).toHaveAttribute('tabindex', '0');
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Make actionable' }),
+      );
+
+      expect(badge.closest('[role="row"]')).toHaveAttribute('tabindex');
+      await waitFor(() => expect(badge).not.toHaveAttribute('tabindex'));
+    });
+
+    it('follows a header that starts and stops taking focus', async () => {
+      function Header() {
+        const [isFocusable, setFocusable] = useState(false);
+
+        return (
+          <>
+            <Button onPress={() => setFocusable((value) => !value)}>
+              Toggle
+            </Button>
+            <table aria-label="Rows">
+              <thead>
+                <tr>
+                  <th tabIndex={isFocusable ? -1 : undefined}>
+                    Count <InfoBadge tooltip="Some details" />
+                  </th>
+                </tr>
+              </thead>
+            </table>
+          </>
+        );
+      }
+
+      renderWithRoot(<Header />);
+
+      const badge = screen.getByTestId('InfoBadge');
+      const toggle = screen.getByRole('button', { name: 'Toggle' });
+
+      expect(badge).toHaveAttribute('tabindex', '0');
+
+      await userEvent.click(toggle);
+      await waitFor(() => expect(badge).not.toHaveAttribute('tabindex'));
+
+      await userEvent.click(toggle);
+      await waitFor(() => expect(badge).toHaveAttribute('tabindex', '0'));
     });
 
     it('becomes a Tab stop beside a control, not inside it', () => {

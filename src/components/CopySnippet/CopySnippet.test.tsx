@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import copy from 'clipboard-copy';
 
 import { renderWithRoot } from '../../test/render';
+import { hoverWithPointer } from '../../test/utils/hover';
 
 import { CopySnippet } from './CopySnippet';
 
@@ -44,5 +45,33 @@ describe('CopySnippet', () => {
 
     expect(message.closest('[data-theme="danger"]')).toBeInTheDocument();
     expect(screen.queryByText('Token copied')).not.toBeInTheDocument();
+  });
+
+  describe('with showTooltip', () => {
+    it('nests no button in another, and keeps the copy button a Tab stop', async () => {
+      renderWithRoot(
+        <CopySnippet showTooltip hideText title="Token" code="npm install" />,
+      );
+
+      for (const button of screen.getAllByRole('button')) {
+        expect(button.parentElement?.closest('button')).toBeNull();
+      }
+
+      await userEvent.tab();
+
+      expect(
+        screen.getByRole('button', { name: 'Copy Token to clipboard' }),
+      ).toHaveFocus();
+    });
+
+    it('shows the full content in a tooltip on hover', async () => {
+      renderWithRoot(<CopySnippet showTooltip code="npm install" />);
+
+      await hoverWithPointer(screen.getByTestId('CopySnippet'));
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'npm install',
+      );
+    });
   });
 });

@@ -548,6 +548,7 @@ const ItemElement = tasty({
     },
     recipe: 'reset button',
     transition: 'theme',
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- every variant sets its own whole `outline` and would drop an offset folded into one here
     outlineOffset: '$outline-offset',
     cursor: {
       '': 'inherit',
@@ -1492,7 +1493,13 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
         aria-disabled={finalIsDisabled}
         // A row that reports `aria-pressed` is a toggle button, where
         // `aria-selected` is not a valid state and screen readers ignore it.
-        aria-selected={rest['aria-pressed'] != null ? undefined : isSelected}
+        // Nor is it on a `<label>`, such as a button or tabs `Radio`, whose
+        // native input already carries the checked state.
+        aria-selected={
+          rest['aria-pressed'] != null || rest.as === 'label'
+            ? undefined
+            : isSelected
+        }
         mods={finalMods}
         styles={finalStyles}
         tokens={finalTokens}

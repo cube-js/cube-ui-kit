@@ -44,10 +44,7 @@ export function StepButton({ isPlain, ...props }) {
       data-popover-keep-on-press
       {...props}
     >
-      <DirectionIcon
-        to={props.direction}
-        styles={{ fontSize: '$local-size' }}
-      />
+      <DirectionIcon to={props.direction} size="$local-size" />
     </StepButtonElement>
   );
 }

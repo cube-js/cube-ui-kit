@@ -143,6 +143,7 @@ export const INPUT_WRAPPER_STYLES: Styles = {
     placeItems: 'center',
     width: 'min $size-sm',
     color: 'inherit',
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- the em an icon is sized in, not text: the `icon` preset would also set the line height
     fontSize: '$icon-size',
   },
 
@@ -154,6 +155,7 @@ export const INPUT_WRAPPER_STYLES: Styles = {
       '': 'min $size-sm',
       suffix: 'min $size-xs',
     },
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- the em an icon is sized in, not text: the `icon` preset would also set the line height
     fontSize: '$icon-size',
   },
 };
@@ -543,7 +545,7 @@ function TextInputBase(props: CubeTextInputBaseProps, ref) {
   const resolvedAutoFocus = autoFocus ?? inputProps.autoFocus;
 
   const hasTextSecurity = multiLine && type === 'password';
-  const textSecurityStyles =
+  const textSecurityStyle =
     hasTextSecurity && inputProps.value?.length
       ? {
           fontFamily: 'text-security-disc',
@@ -611,7 +613,7 @@ function TextInputBase(props: CubeTextInputBaseProps, ref) {
           mods={modifiers}
           tokens={{ ...tokens, ...inputProps.tokens }}
           // oxlint-disable-next-line tasty/no-style-prop -- forwards the caller's style and keeps the masking font for multiline passwords
-          style={{ ...style, ...inputProps.style, ...textSecurityStyles }}
+          style={{ ...style, ...inputProps.style, ...textSecurityStyle }}
           {...(resolvedAutoFocus ? { 'data-autofocus': '' } : undefined)}
           autoFocus={resolvedAutoFocus}
           data-size={size}

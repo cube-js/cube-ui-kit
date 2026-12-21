@@ -58,21 +58,13 @@ const HandlerElement = tasty({
       horizontal: 'initial',
       'disabled & !horizontal': '1bw',
     },
-    top: {
+    // Docked to the edge opposite the direction the panel grows in.
+    inset: {
       '': 0,
-      '[data-direction="top"]': 'initial',
-    },
-    bottom: {
-      '': 0,
-      '[data-direction="bottom"]': 'initial',
-    },
-    right: {
-      '': 0,
-      '[data-direction="right"]': 'initial',
-    },
-    left: {
-      '': 0,
-      '[data-direction="left"]': 'initial',
+      '[data-direction="top"]': 'bottom dock',
+      '[data-direction="bottom"]': 'top dock',
+      '[data-direction="right"]': 'left dock',
+      '[data-direction="left"]': 'right dock',
     },
     // Transform requires a separate visual size property to respect size boundaries
     transform: {
@@ -125,10 +117,9 @@ const HandlerElement = tasty({
       },
       transition: 'theme',
       outline: {
-        '': '$ring-width #primary-text.0',
-        drag: '$ring-width #primary-text',
+        '': '$ring-width #primary-text.0 / $outline-offset',
+        drag: '$ring-width #primary-text / $outline-offset',
       },
-      outlineOffset: '$outline-offset',
     },
 
     Drag: {
@@ -249,6 +240,7 @@ function ResizablePanel(
     onSizeChange,
     minSize = 200,
     maxSize = isControllable ? undefined : 'min(50%, 400px)',
+    handlerStyles,
     ...restProps
   } = props;
   const [isDragging, setIsDragging] = useState(false);
@@ -387,6 +379,7 @@ function ResizablePanel(
           direction={direction}
           {...moveProps}
           mods={mods}
+          styles={handlerStyles}
         />
       }
       {...mergeProps(restProps, {

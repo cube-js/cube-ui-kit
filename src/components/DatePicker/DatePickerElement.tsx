@@ -8,6 +8,7 @@ export const DatePickerElement = tasty(Space, {
     // picker is never narrower than its widest row.
     flow: 'row wrap',
     gap: '.5x 0',
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `width` replaces this element's, and must not drop the floor with it
     minWidth: 'min-content',
     outline: {
       '': '#primary-accent-text.0',

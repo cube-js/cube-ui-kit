@@ -105,6 +105,7 @@ const SwitchElement = tasty({
       '': '#primary-text.0',
       focused: '$ring-width #primary-text',
     },
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `outlineOffset` in `inputStyles` must still apply, and Tasty's `/ offset` outranks it (tenphi/tasty#557)
     outlineOffset: '$outline-offset',
     transition: 'theme',
     cursor: '$pointer',
@@ -119,10 +120,9 @@ const SwitchElement = tasty({
         disabled: '#current.5',
         'disabled & checked': '#white.8',
       },
-      top: '$thumb-inset',
-      left: {
-        '': '$thumb-inset',
-        checked: '(100% - $thumb-size - $thumb-inset)',
+      inset: {
+        '': '$thumb-inset top left',
+        checked: '$thumb-inset top, (100% - $thumb-size - $thumb-inset) left',
       },
       transition: 'left, theme',
       cursor: '$pointer',

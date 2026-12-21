@@ -216,6 +216,7 @@ const InlineInputRoot = tasty({
       '': '$ring-width #primary.0',
       'focused & !styled': '$ring-width #primary',
     },
+    // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `outlineOffset` in `styles` must still apply, and Tasty's `/ offset` outranks it (tenphi/tasty#557)
     outlineOffset: '$outline-offset',
     radius: {
       '': 0,

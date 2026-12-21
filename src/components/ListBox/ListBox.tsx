@@ -255,6 +255,7 @@ const LIST_BOX_ITEM_STYLES: Styles = {
   },
   // Inside the option: options sit a hairline apart, so a ring outside one
   // would cover its neighbour, and the scroll box would clip it at the edges.
+  // oxlint-disable-next-line tasty/prefer-shorthand-property -- every `Item` variant sets its own whole `outline` and would drop an offset folded into one here
   outlineOffset: '(-1 * $outline-offset)',
   // Virtualized, the option shares the list's one grid cell and sits at the
   // offset the virtualizer gives it.
@@ -324,14 +325,13 @@ const ListBoxDropIndicatorElement = tasty({
     Indicator: {
       $: '>',
       position: 'absolute',
-      left: '.5x',
-      right: '.5x',
       // A marker line in device pixels, not a border.
       '$drop-indicator-size': '2px',
       // Centred in the gap between two options, or on the edge of the list.
-      top: {
-        '': '($drop-indicator-size / -2 - $list-gap / 2)',
-        ':first-child | :last-child': '($drop-indicator-size / -2)',
+      inset: {
+        '': '($drop-indicator-size / -2 - $list-gap / 2) top, .5x left right',
+        ':first-child | :last-child':
+          '($drop-indicator-size / -2) top, .5x left right',
       },
       height: '$drop-indicator-size',
       fill: '#primary',

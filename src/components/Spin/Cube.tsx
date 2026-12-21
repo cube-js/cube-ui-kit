@@ -12,8 +12,7 @@ const CubeElement = tasty({
 
     boxSizing: 'content-box',
     position: 'absolute',
-    top: '$cube-border-compensation',
-    left: '$cube-border-compensation',
+    inset: '$cube-border-compensation top left',
     width: '$cube-size',
     height: '$cube-size',
     border: '$cube-border-width solid #clear',

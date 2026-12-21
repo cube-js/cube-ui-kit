@@ -61,8 +61,7 @@ const ContextMenuAnchorElement = tasty({
   qa: 'ContextMenuAnchor',
   styles: {
     position: 'absolute',
-    left: '$anchor-x',
-    top: '$anchor-y',
+    inset: '$anchor-y top, $anchor-x left',
     width: 0,
     height: 0,
     lineHeight: 0,

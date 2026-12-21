@@ -326,6 +326,30 @@ describe('<Menu />', () => {
     expect(getByText('Cut')).toBeInTheDocument();
   });
 
+  it('names an item by its own aria-label, plain or a link', () => {
+    render(
+      <Menu aria-label="Chart actions">
+        <Menu.Item
+          key="comment"
+          aria-label="Comment on this chart, 3 open threads"
+        >
+          Comment on this chart
+        </Menu.Item>
+        <Menu.Item key="open" href="/chart" aria-label="Open the chart, 2 new">
+          Open the chart
+        </Menu.Item>
+        <Menu.Item key="copy">Copy</Menu.Item>
+      </Menu>,
+    );
+
+    const comment = screen.getByRole('menuitem', {
+      name: 'Comment on this chart, 3 open threads',
+    });
+    expect(comment).not.toHaveAttribute('aria-labelledby');
+    screen.getByRole('menuitem', { name: 'Open the chart, 2 new' });
+    screen.getByRole('menuitem', { name: 'Copy' });
+  });
+
   it('recognizes a bare native reload destination and leaves an empty to as a command', () => {
     renderWithRoot(
       <Menu aria-label="Destinations">
