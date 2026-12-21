@@ -13,9 +13,6 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
  * See [storybook.md](../../docs/rules/storybook.md#interaction-only-states-need-a-play-function).
  */
 
-export const timeout = (ms: number) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
 /**
  * Waits for an overlay of `role` to be on screen, anywhere in the document.
  *
@@ -113,13 +110,12 @@ export async function openContextMenu(
  * Two independent things stop a hover fired from `play` doing anything, and
  * both fail silently:
  *
- * - **The trigger is not wired yet.** `TooltipProvider` renders its child
- *   without trigger props until a mount effect flips `rendered`, and an
- *   auto-on-overflow label does not even ask for a provider until it has
- *   measured itself, which happens off the commit path. A hover that lands
- *   before any of that has no handler to reach, and the browser does not replay
- *   it — so this replays the hover itself rather than guessing a delay long
- *   enough to cover however many commits the component needed.
+ * - **The trigger is not wired yet.** An auto-on-overflow label does not ask
+ *   for a provider until it has measured itself, which happens off the commit
+ *   path. A hover that lands before that has no handler to reach, and the
+ *   browser does not replay it — so this replays the hover itself rather than
+ *   guessing a delay long enough to cover however many commits the component
+ *   needed.
  * - **React Aria has no interaction modality yet.** It opens a tooltip only
  *   when the last interaction came from a pointer, which it learns from a mouse
  *   move on the document. `userEvent.hover` fires `mouseEnter` *before* its
