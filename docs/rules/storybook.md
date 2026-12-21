@@ -168,7 +168,7 @@ Every line of that recipe is load-bearing for a tooltip. Without the leading `un
 
 Then:
 
-- Hover or focus at once, with no fixed wait before it: the trigger is wired on its first render.
+- Hover or focus at once, with no fixed wait before it: a tooltip's trigger is wired on its first render. An auto-on-overflow label wires it only once it has measured itself; hover one with `openTooltip` from `src/stories/interactions.ts`, which retries the hover instead of waiting.
 - Give the target a `qa` and find it with `findByTestId`, so the story does not depend on the order of roles on the page.
 - Pass `delay: 0` in the tooltip config. The default 250ms open delay is real time the snapshot would otherwise have to wait out, and it makes any retry racy.
 - End on an `await waitFor(...)` assertion for the state you want captured. It doubles as the wait Chromatic needs — a snapshot taken before the overlay has mounted is a flaky diff.
