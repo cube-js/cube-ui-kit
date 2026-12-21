@@ -152,9 +152,9 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
 
   usePopoverSync({
     menuId: submenuId,
-    // Open only while it shows: a closing menu's submenu opens closed (see
-    // its `Popover`). A hover on the shrinking menu can still open it, and it
-    // would close the popover the menu's action just opened.
+    // Open only while its `Popover` is: a closing menu's submenu leaves the
+    // sync with its menu, as `MenuTrigger` does. One a hover opens during the
+    // exit then closes no popover the menu's action just opened.
     isOpen: state.isOpen && !parentContext.isClosing,
     onClose: () => state.close(),
     triggerRef: domTriggerRef,

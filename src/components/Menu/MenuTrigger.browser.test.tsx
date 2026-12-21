@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { userEvent as pointer } from 'vitest/browser';
+import { cdp, userEvent as pointer } from 'vitest/browser';
 
 import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import { Button } from '../Button';
@@ -282,6 +282,69 @@ describe('A hover on a closing menu', () => {
     await waitForMenuToLeave();
 
     expectDialogKept(dialog);
+  });
+
+  /** Real mouse input at an element's centre, sent to the page hosting the
+   * test frame: a press that leaves its item and comes back. */
+  async function mouseAt(
+    type: 'mouseMoved' | 'mousePressed' | 'mouseReleased',
+    element: Element,
+    buttons: number,
+  ) {
+    const rect = element.getBoundingClientRect();
+    const frame = window.frameElement as HTMLElement | null;
+    const bounds = frame?.getBoundingClientRect();
+    const scaleX = bounds && frame ? bounds.width / frame.offsetWidth : 1;
+    const scaleY = bounds && frame ? bounds.height / frame.offsetHeight : 1;
+
+    await cdp().send('Input.dispatchMouseEvent', {
+      type,
+      x:
+        (bounds?.left ?? 0) +
+        (rect.left + rect.width / 2 + (frame?.clientLeft ?? 0)) * scaleX,
+      y:
+        (bounds?.top ?? 0) +
+        (rect.top + rect.height / 2 + (frame?.clientTop ?? 0)) * scaleY,
+      button: 'left',
+      buttons,
+      clickCount: type === 'mouseMoved' ? 0 : 1,
+    });
+  }
+
+  // A closing menu stays pressable. The enter that resumes a press coming
+  // back onto its item is the one a hover starts with; dropped, the press
+  // counted twice on release.
+  it('runs a press that leaves its item and comes back once', async () => {
+    const actions: string[] = [];
+
+    renderWithRoot(
+      <MenuTrigger>
+        <Button qa="Trigger">Menu</Button>
+        <Menu onAction={(key) => actions.push(String(key))}>
+          <Menu.Item key="close">Close</Menu.Item>
+          <Menu.Item key="bravo">Bravo</Menu.Item>
+          <Menu.Item key="charlie">Charlie</Menu.Item>
+        </Menu>
+      </MenuTrigger>,
+    );
+
+    await pointer.click(screen.getByTestId('Trigger'));
+    await screen.findByRole('menu');
+
+    const bravo = screen.getByRole('menuitem', { name: 'Bravo' });
+    const charlie = screen.getByRole('menuitem', { name: 'Charlie' });
+
+    // Keys start the exit, so no button is down when the press begins.
+    await pointer.keyboard('{Home}{Enter}');
+    await mouseAt('mouseMoved', bravo, 0);
+    await mouseAt('mousePressed', bravo, 1);
+    await mouseAt('mouseMoved', charlie, 1);
+    await mouseAt('mouseMoved', bravo, 1);
+    await mouseAt('mouseReleased', bravo, 0);
+
+    await waitForMenuToLeave();
+
+    expect(actions).toEqual(['close', 'bravo']);
   });
 });
 

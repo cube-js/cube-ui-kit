@@ -52,9 +52,19 @@ export interface MenuItemProps<T> {
   size?: 'small' | 'medium' | (string & {});
 }
 
-// Where React Aria's `useHover` starts a hover: in a menu item, it focuses
-// the item. Leaving ends a hover or a press, which moves no focus.
-const NO_HOVER_START = { onPointerEnter: undefined, onMouseEnter: undefined };
+// A menu item's enter handler starts React Aria's hover, which focuses the
+// item, and resumes a press that comes back onto it. This lets through only
+// an enter with a button held: a press. Leaving moves no focus.
+function onlyWithButtonHeld<E extends { buttons: number }>(
+  handler: ((event: E) => void) | undefined,
+) {
+  return (
+    handler &&
+    ((event: E) => {
+      if (event.buttons !== 0) handler(event);
+    })
+  );
+}
 
 // The primary control owns accessibility; the list row keeps styling and presses.
 function splitMenuItemProps(props: Record<string, any>, semanticId = false) {
@@ -290,7 +300,10 @@ function MenuItemContent<T>(
     // would focus an item behind the surface the action opened, and the
     // menu would hand that focus back to its trigger as it unmounts. A
     // submenu the hover opens then closes no other popover (`SubMenuTrigger`).
-    ...(isClosing && NO_HOVER_START),
+    ...(isClosing && {
+      onPointerEnter: onlyWithButtonHeld(ariaMenuItemProps.onPointerEnter),
+      onMouseEnter: onlyWithButtonHeld(ariaMenuItemProps.onMouseEnter),
+    }),
   };
 
   // Selection indicator will be handled by Item component
