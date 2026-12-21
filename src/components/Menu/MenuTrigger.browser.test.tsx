@@ -235,6 +235,15 @@ describe('A hover on a closing menu', () => {
     await new Promise((resolve) => requestAnimationFrame(resolve));
   }
 
+  /** The popover the menu's action opened is still open and holds focus. */
+  function expectDialogKept(dialog: HTMLElement) {
+    expect(screen.getByTestId('Anchor')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(dialog).toHaveFocus();
+  }
+
   it('leaves focus on the surface an action opened', async () => {
     renderWithRoot(<ClosingMenuApp />);
 
@@ -242,23 +251,37 @@ describe('A hover on a closing menu', () => {
 
     await waitForMenuToLeave();
 
-    expect(dialog).toHaveFocus();
+    expectDialogKept(dialog);
   });
 
-  it('opens no submenu, which would close that surface', async () => {
+  it('keeps that surface open when it passes over a submenu trigger', async () => {
     renderWithRoot(<ClosingMenuApp withSubmenu />);
 
     const dialog = await hoverDuringExit('More');
 
-    // The submenu's hover delay (200ms) ends inside the menu's exit (350ms):
-    // a submenu opened then closes the dialog before the menu leaves.
+    // The submenu's hover delay (200ms) ends inside the menu's exit (350ms),
+    // so a submenu opened then would close the dialog before the menu leaves.
     await waitForMenuToLeave();
 
-    expect(screen.getByTestId('Anchor')).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    expect(dialog).toHaveFocus();
+    expectDialogKept(dialog);
+  });
+
+  it('keeps that surface open when a submenu hover began before it closed', async () => {
+    renderWithRoot(<ClosingMenuApp withSubmenu />);
+
+    await pointer.click(screen.getByTestId('Trigger'));
+    await screen.findByRole('menu');
+
+    // The pointer rests on "More", and keys activate "Rename…" before the
+    // submenu's hover delay is up: the delay ends inside the menu's exit.
+    await pointer.hover(screen.getByRole('menuitem', { name: 'More' }));
+    await pointer.keyboard('{Home}{Enter}');
+
+    const dialog = await screen.findByTestId('RenameDialog');
+
+    await waitForMenuToLeave();
+
+    expectDialogKept(dialog);
   });
 });
 

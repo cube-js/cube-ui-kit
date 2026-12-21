@@ -147,9 +147,15 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
   const popoverRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLUListElement>(null);
 
+  // Get parent context to check if parent menu is closing
+  const parentContext = useMenuContext();
+
   usePopoverSync({
     menuId: submenuId,
-    isOpen: state.isOpen,
+    // Open only while it shows: a closing menu's submenu opens closed (see
+    // its `Popover`). A hover on the shrinking menu can still open it, and it
+    // would close the popover the menu's action just opened.
+    isOpen: state.isOpen && !parentContext.isClosing,
     onClose: () => state.close(),
     triggerRef: domTriggerRef,
     containerRef: popoverRef,
@@ -161,9 +167,6 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     state,
     domTriggerRef,
   );
-
-  // Get parent context to check if parent menu is closing
-  const parentContext = useMenuContext();
 
   // Remove default onKeyDown/onPress handlers from trigger props – we implement custom ones
   const {
@@ -420,9 +423,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
 
   // Handle mouse interactions on trigger
   const handleMouseEnter = () => {
-    // A closing menu shrinks under a still pointer. Its submenu would open
-    // unseen, yet still close the popover the menu's action opened.
-    if (isDisabled || parentContext.isClosing) return;
+    if (isDisabled) return;
 
     isHoveringRef.current = true;
 
