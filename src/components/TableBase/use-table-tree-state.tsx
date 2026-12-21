@@ -122,12 +122,13 @@ export function useTableTreeState<T>(
     });
   });
 
+  // No `key` on the `Item`: React turns an element key into a string, and
+  // React Stately takes it before the node's own, so a numeric row key would
+  // be `'1'` in the collection while the expanded, disabled and focused keys
+  // stay `1`. Without one, React Stately keys each node by `node.key`, the
+  // row's key as given.
   const renderItem = useEvent((node: TableTreeNode<T>): ReactElement => (
-    <Item
-      key={node.key}
-      textValue={getTextValue(node)}
-      childItems={node.children}
-    >
+    <Item textValue={getTextValue(node)} childItems={node.children}>
       {getTextValue(node)}
     </Item>
   ));

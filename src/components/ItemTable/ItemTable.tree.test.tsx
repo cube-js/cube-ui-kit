@@ -23,6 +23,12 @@ interface Row {
   children?: Row[];
 }
 
+interface NumericRow {
+  id: number;
+  name: string;
+  children?: NumericRow[];
+}
+
 const DATA: Row[] = [
   {
     id: 'root',
@@ -63,6 +69,13 @@ const rowBox = (key: string) =>
   row(key).querySelector<HTMLInputElement>('input[type="checkbox"]')!;
 
 describe('ItemTable tree rows', () => {
+  /** Keyed by numbers, as rows with numeric ids, or with no id, are. */
+  const NUMERIC_DATA: NumericRow[] = [
+    { id: 1, name: 'Reports', children: [{ id: 2, name: 'Revenue' }] },
+    { id: 3, name: 'Archive', children: [{ id: 4, name: 'Churn' }] },
+    { id: 5, name: 'Locked', children: [{ id: 6, name: 'Secret' }] },
+  ];
+
   it('uses treegrid semantics and exposes hierarchy metadata', () => {
     const contexts: unknown[] = [];
 
@@ -126,6 +139,42 @@ describe('ItemTable tree rows', () => {
       within(row('root')).getByRole('button', { name: /^Collapse/ }),
     );
     expect(row('branch')).not.toBeInTheDocument();
+  });
+
+  it('expands, reports and disables rows by numeric keys', async () => {
+    const onExpand = vi.fn();
+
+    renderWithRoot(
+      <ItemTable<NumericRow>
+        data={NUMERIC_DATA}
+        columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+        getRowChildren={(item) => item.children}
+        ariaLabel="Hierarchy"
+        defaultExpandedKeys={[1]}
+        disabledKeys={[5]}
+        onExpand={onExpand}
+      />,
+    );
+
+    expect(row('1')).toHaveAttribute('aria-expanded', 'true');
+    expect(row('2')).toBeInTheDocument();
+
+    // The arrow keys toggle a row by the table's key for it, the chevron by
+    // React Stately's: both are the row's own.
+    act(() => row('3').focus());
+    await userEvent.keyboard('{ArrowRight}');
+    expect(row('4')).toBeInTheDocument();
+    expect(onExpand).toHaveBeenLastCalledWith(
+      [1, 3],
+      expect.objectContaining({ rowKey: 3, expanded: true }),
+    );
+
+    await userEvent.click(
+      within(row('5')).getByRole('button', { name: /^Expand/ }),
+    );
+    expect(row('5')).toHaveAttribute('aria-expanded', 'false');
+    expect(row('6')).toBeNull();
+    expect(onExpand).toHaveBeenCalledTimes(1);
   });
 
   it('runs onRowAction for Enter on a focused tree row', async () => {
