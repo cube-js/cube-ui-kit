@@ -969,8 +969,8 @@ describe('an overlay opened again after the window narrowed', () => {
       expect(popoverRect.left).toBeLessThan(triggerRect.right);
       expect(popoverRect.right).toBeGreaterThan(triggerRect.left);
     };
-    // Once it has scaled in. Well before the test's own timeout, so a failure
-    // reports the assertion.
+    // Until React Aria has placed it. Well before the test's own timeout, so a
+    // failure reports the assertion.
     const waitUntilUnderTrigger = () =>
       waitFor(expectUnderTrigger, { timeout: 2000 });
 
@@ -1011,7 +1011,7 @@ describe('an overlay opened again after the window narrowed', () => {
     expect(scrolledAtFocus).toEqual([0]);
     expect(scrolls).toEqual([]);
     expect(window.scrollX).toBe(0);
-    expect(screen.getByRole('dialog', { name: 'Value' })).toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('textbox', { name: 'Count' })).toHaveFocus();
     await waitUntilUnderTrigger();
     expectInsideScreen(screen.getByTestId('Popover'));
