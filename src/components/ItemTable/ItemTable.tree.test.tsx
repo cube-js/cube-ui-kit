@@ -128,6 +128,48 @@ describe('ItemTable tree rows', () => {
     expect(row('branch')).not.toBeInTheDocument();
   });
 
+  it('expands, reports and disables rows by numeric keys', async () => {
+    interface NumericRow {
+      id: number;
+      name: string;
+      children?: NumericRow[];
+    }
+    const onExpand = vi.fn();
+
+    renderWithRoot(
+      <ItemTable<NumericRow>
+        data={[
+          { id: 1, name: 'Reports', children: [{ id: 2, name: 'Revenue' }] },
+          { id: 3, name: 'Archive', children: [{ id: 4, name: 'Churn' }] },
+          { id: 5, name: 'Locked', children: [{ id: 6, name: 'Secret' }] },
+        ]}
+        columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+        getRowChildren={(item) => item.children}
+        ariaLabel="Hierarchy"
+        defaultExpandedKeys={[1]}
+        disabledKeys={[5]}
+        onExpand={onExpand}
+      />,
+    );
+
+    expect(row('1')).toHaveAttribute('aria-expanded', 'true');
+    expect(row('2')).toBeInTheDocument();
+
+    await userEvent.click(
+      within(row('3')).getByRole('button', { name: /^Expand/ }),
+    );
+    expect(row('4')).toBeInTheDocument();
+    expect(onExpand).toHaveBeenLastCalledWith(
+      [1, 3],
+      expect.objectContaining({ rowKey: 3, expanded: true }),
+    );
+
+    act(() => row('5').focus());
+    await userEvent.keyboard('{ArrowRight}');
+    expect(row('5')).toHaveAttribute('aria-expanded', 'false');
+    expect(onExpand).toHaveBeenCalledTimes(1);
+  });
+
   it('runs onRowAction for Enter on a focused tree row', async () => {
     const onRowAction = vi.fn();
 

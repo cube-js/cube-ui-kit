@@ -1,4 +1,4 @@
-import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import { renderWithRoot, screen, userEvent, waitFor, within } from '../../test';
 
 import { DataTable } from './DataTable';
 
@@ -68,6 +68,40 @@ describe('DataTable tree rows', () => {
     );
 
     expect(keys()).toEqual(['a-root', 'a-child', 'z-root', 'z-a', 'z-b']);
+  });
+
+  it('expands and reports rows by numeric keys', async () => {
+    interface NumericRow {
+      id: number;
+      name: string;
+      children?: NumericRow[];
+    }
+    const onExpand = vi.fn();
+
+    renderWithRoot(
+      <DataTable<NumericRow>
+        data={[
+          { id: 1, name: 'Alpha', children: [{ id: 2, name: 'Alpha child' }] },
+          { id: 3, name: 'Bravo', children: [{ id: 4, name: 'Bravo child' }] },
+        ]}
+        columns={[{ key: 'name', title: 'Name' }]}
+        getRowChildren={(item) => item.children}
+        ariaLabel="Results tree"
+        defaultExpandedKeys={[1]}
+        onExpand={onExpand}
+      />,
+    );
+
+    expect(keys()).toEqual(['1', '2', '3']);
+
+    await userEvent.click(
+      within(row('3')).getByRole('button', { name: /^Expand/ }),
+    );
+    expect(keys()).toEqual(['1', '2', '3', '4']);
+    expect(onExpand).toHaveBeenLastCalledWith(
+      [1, 3],
+      expect.objectContaining({ rowKey: 3, expanded: true }),
+    );
   });
 
   it('paginates roots and keeps a complete expanded subtree on its page', async () => {

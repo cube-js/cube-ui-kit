@@ -334,6 +334,42 @@ describe('ItemTable focus in a drag', () => {
     },
   );
 
+  it('starts a tree drag next to the row picked up, with numeric row keys', async () => {
+    interface NumericItem {
+      id: number;
+      name: string;
+      isFolder?: boolean;
+      children?: NumericItem[];
+    }
+
+    renderWithRoot(
+      <ItemTable<NumericItem>
+        data={[
+          {
+            id: 10,
+            name: 'Reports',
+            isFolder: true,
+            children: [{ id: 14, name: 'Forecast' }],
+          },
+          { id: 11, name: 'Revenue' },
+          { id: 12, name: 'Churn' },
+          { id: 13, name: 'Archive', isFolder: true },
+        ]}
+        columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+        getRowChildren={(item) => item.children}
+        dropOnRow={{ isTarget: (item) => !!item.isFolder, onDrop: () => {} }}
+      />,
+    );
+
+    await act(() => row('11').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(target()).toBe(row('13')));
+    await vi.waitFor(() => expect(target()).toHaveFocus());
+
+    await key('{Escape}');
+    await vi.waitFor(() => expect(row('11')).toHaveFocus());
+  });
+
   /** 44 reports and a folder at the end: fewer rows than a page. */
   const LONG: TreeItem[] = [
     ...Array.from({ length: 44 }, (_, index) => ({
