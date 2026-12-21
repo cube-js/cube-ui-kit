@@ -395,6 +395,7 @@ export function createFormStore<
     );
     const dirtyNames = new Set<string>();
     const touchedNames = new Set<string>();
+    let activeCount = 0;
     let validatedCount = 0;
     let validCount = 0;
     let invalid = false;
@@ -420,6 +421,12 @@ export function createFormStore<
           : Object.freeze(field),
         enumerable: true,
       });
+      if (field.active) {
+        activeCount++;
+        // A run already started settles and counts, editable or not: a form
+        // that goes read-only while it validates must not toggle itself.
+        validating ||= field.status === 'validating';
+      }
       if (field.dirty) dirtyNames.add(record.name);
       if (field.touched) touchedNames.add(record.name);
       resettable ||=
@@ -431,7 +438,6 @@ export function createFormStore<
         validatedCount++;
         if (field.status === 'valid') validCount++;
         invalid ||= field.status === 'invalid';
-        validating ||= field.status === 'validating';
       }
     }
     const next: StoreFormState<T, ErrorValue> = {
@@ -449,7 +455,9 @@ export function createFormStore<
         : readonlySet(touchedNames),
       isDirty: dirtyNames.size > 0,
       isTouched: touchedNames.size > 0,
-      isValid: validatedCount > 0 && validCount === validatedCount,
+      // A form with no active fields is invalid; one whose fields no input can
+      // edit is valid, as HTML's `checkValidity()` with every control barred.
+      isValid: activeCount > 0 && validCount === validatedCount,
       isInvalid: invalid,
       isValidating: validating,
       isSubmitting: !!submission,
@@ -1135,7 +1143,9 @@ export function createFormStore<
       return {
         fields,
         stale: fields.some((field) => field.stale) || !!config.signal?.aborted,
-        isValid: !!fields.length && fields.every((field) => field.isValid),
+        isValid:
+          targets.some((record) => !!record?.registrations.size) &&
+          fields.every((field) => field.isValid),
       };
     });
   }

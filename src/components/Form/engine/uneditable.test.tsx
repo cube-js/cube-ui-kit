@@ -84,7 +84,13 @@ describe('fields the user cannot edit', () => {
         <TextInput name="title" label="Title" isRequired />
       </Form>,
     );
-    await expect(form.validate()).resolves.toMatchObject({ fields: [] });
+    // A wizard step that checks `isValid` still advances.
+    await expect(form.validate()).resolves.toEqual({
+      fields: [],
+      stale: false,
+      isValid: true,
+    });
+    expect(form.getSnapshot().isValid).toBe(true);
     await expect(form.submit()).resolves.toMatchObject({
       status: 'submitted',
     });
@@ -164,6 +170,47 @@ describe('fields the user cannot edit', () => {
         expect.anything(),
       ),
     );
+  });
+
+  it('keeps counting a run in flight when the field turns read-only while it validates', async () => {
+    const check = deferred();
+    const onSubmit = vi.fn();
+    const form = createFormController({
+      defaultValues: { slug: 'free' },
+      onSubmit,
+    });
+    const rules: FieldValidationRule[] = [{ validator: () => check.promise }];
+    function CheckingForm() {
+      const isValidating = Form.useSelector(
+        form,
+        (state) => state.isValidating,
+      );
+
+      return (
+        <Form form={form}>
+          <TextInput
+            name="slug"
+            label="Slug"
+            isReadOnly={isValidating}
+            rules={rules}
+          />
+        </Form>
+      );
+    }
+    const view = render(<CheckingForm />);
+    const slug = view.getByRole('textbox');
+    let submitted: Promise<unknown> = Promise.resolve();
+    act(() => {
+      submitted = form.submit();
+    });
+    await waitFor(() => expect(slug).toHaveAttribute('readonly'));
+    expect(form.getSnapshot().isValidating).toBe(true);
+    // The run still shows on the read-only input.
+    expect(view.getByTestId('LoadingIcon')).toBeInTheDocument();
+    await act(async () => check.resolve());
+    await expect(submitted).resolves.toEqual({ status: 'submitted' });
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(slug).not.toHaveAttribute('readonly');
   });
 
   it('still checks a field that another of its inputs can edit', async () => {

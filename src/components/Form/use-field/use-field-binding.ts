@@ -5,6 +5,7 @@ import { useEvent } from '../../../hooks/use-event';
 import { useLayoutEffect } from '../../../hooks/use-layout-effect';
 import { isFormController } from '../backend';
 import {
+  canEditField,
   createControllerFieldBackend,
   fieldRegistrationOptions,
   sameFieldView,
@@ -177,10 +178,11 @@ export function useFieldBinding<
   const required =
     props.isRequired ||
     props.rules?.flat(Infinity).some((rule) => rule.required === true);
-  // A field the user can't edit takes no part in validation, so it shows none
-  // of the form's validation state, as `:invalid` skips such an HTML control.
-  // Its errors stay in the store and show again once it is editable.
-  const checked = props.isDisabled || props.isReadOnly ? undefined : field;
+  // An input the user can't edit shows none of the form's validation results,
+  // as `:invalid` skips such an HTML control. Its errors stay in the store
+  // and show again once it is editable. A run in flight still shows: it
+  // settles and counts.
+  const checked = canEditField(props) ? field : undefined;
   const id =
     props.id ??
     `${props.idPrefix ? `${props.idPrefix}_` : ''}${name}-${generatedId}`;
@@ -195,7 +197,7 @@ export function useFieldBinding<
     isInvalid: props.isInvalid ?? !!checked?.errors.length,
     isValid:
       props.isValid ?? !!(props.showValid && checked?.status === 'valid'),
-    isLoading: props.isLoading ?? checked?.status === 'validating',
+    isLoading: props.isLoading ?? field?.status === 'validating',
     ...(required ? { isRequired: true } : {}),
     ...(required && !props.isRequired && props.necessityIndicator === undefined
       ? { necessityIndicator: null }

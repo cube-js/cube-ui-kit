@@ -831,8 +831,11 @@ describe('fields the user cannot edit', () => {
       fields: [{ name: 'b', isValid: true }],
       isValid: true,
     });
-    await expect(store.validate(['a'])).resolves.toMatchObject({
+    // Valid as HTML's `checkValidity()` with every control barred.
+    await expect(store.validate(['a'])).resolves.toEqual({
       fields: [],
+      stale: false,
+      isValid: true,
     });
     store.blur('a');
     store.setValue('a', '', { validate: 'always' });
@@ -862,7 +865,7 @@ describe('fields the user cannot edit', () => {
     a.update({ rules: required, editable: false });
     expect(listener).toHaveBeenCalledTimes(1);
     expect(store.getSnapshot()).toMatchObject({
-      isValid: false,
+      isValid: true,
       isInvalid: false,
     });
     expect(store.getFieldSnapshot('a')).toMatchObject({
@@ -872,7 +875,10 @@ describe('fields the user cannot edit', () => {
     a.update({ rules: required, editable: false });
     expect(listener).toHaveBeenCalledTimes(1);
     a.update({ rules: required });
-    expect(store.getSnapshot().isInvalid).toBe(true);
+    expect(store.getSnapshot()).toMatchObject({
+      isValid: false,
+      isInvalid: true,
+    });
   });
 
   it('drops what old rules found when no run can replace it', async () => {
@@ -895,6 +901,7 @@ describe('fields the user cannot edit', () => {
     // A submit that disables its own form while it runs.
     const failed = store.submit();
     a.update({ rules, editable: false });
+    expect(store.getSnapshot().isValidating).toBe(true);
     check.resolve('Taken');
     await expect(failed).resolves.toMatchObject({ status: 'invalid' });
     expect(store.getFieldSnapshot('a')?.errors).toEqual(['Taken']);
