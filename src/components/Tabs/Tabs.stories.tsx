@@ -1,16 +1,21 @@
 import { IconCalendar } from '@tabler/icons-react';
 import { Key, RefObject, useRef, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { DatabaseIcon } from '../../icons/DatabaseIcon';
 import { FilterIcon } from '../../icons/FilterIcon';
 import { LockIcon } from '../../icons/LockIcon';
 import { PlusIcon } from '../../icons/PlusIcon';
 import { SettingsIcon } from '../../icons/SettingsIcon';
+import { SidebarIcon } from '../../icons/SidebarIcon';
 import { UnlockIcon } from '../../icons/UnlockIcon';
 import { UserIcon } from '../../icons/UserIcon';
 import { NO_SNAPSHOT } from '../../stories/chromatic';
-import { openContextMenu, waitForOverlay } from '../../stories/interactions';
+import {
+  openContextMenu,
+  waitForOverlay,
+  waitForTransitions,
+} from '../../stories/interactions';
 import { Button } from '../Button/Button';
 import { Layout } from '../Layout';
 import { Menu } from '../Menu/Menu';
@@ -359,6 +364,19 @@ async function openTabMenu(canvasElement: HTMLElement, tabName: string) {
   await waitForOverlay('menu');
 }
 
+/**
+ * Tabs to `element`, as a keyboard user would. A `clear` button's shape shows
+ * only when it is hovered or focused, and its hover fill is too faint for
+ * Chromatic's diff to see a change of radius; the focus ring traces it.
+ */
+async function tabTo(element: HTMLElement) {
+  for (let i = 0; i < 8 && document.activeElement !== element; i++) {
+    await userEvent.tab();
+  }
+
+  await waitFor(() => expect(element).toHaveFocus());
+}
+
 export const Default: Story = {
   render: (args) => (
     <Tabs {...args} defaultActiveKey="tab1">
@@ -410,8 +428,20 @@ export const DefaultType: Story = {
 /**
  * Chip type - the default look without the accent highlight. The selected tab
  * is a chip with `Item`'s neutral selected fill; there is no indicator line.
+ * The "All tabs" trigger and a `clear` action keep a button's radius beside
+ * the chips. A clear button shows its shape only when hovered or focused, so
+ * the story focuses the trigger, which opens its tooltip.
  */
 export const ChipType: Story = {
+  play: async ({ canvasElement }) => {
+    const trigger = await within(canvasElement).findByRole('button', {
+      name: 'All tabs',
+    });
+
+    await tabTo(trigger);
+    await waitForOverlay('tooltip');
+    await waitForTransitions();
+  },
   render: function ChipTypeStory(args) {
     const [tabs, setTabs] = useState([
       { key: 'model', title: 'model.yml', icon: <DatabaseIcon /> },
@@ -424,6 +454,14 @@ export const ChipType: Story = {
         {...args}
         type="chip"
         defaultActiveKey="model"
+        showTabPicker
+        prefix={
+          <Tabs.Action
+            type="clear"
+            icon={<SidebarIcon />}
+            aria-label="Show file list"
+          />
+        }
         suffix={
           <Tabs.Action
             icon={<PlusIcon />}
@@ -457,11 +495,26 @@ export const ChipType: Story = {
 
 /**
  * Narrow type - same as default but with collapsed horizontal padding on labels.
- * Useful for compact tab layouts where space is at a premium.
+ * Useful for compact tab layouts where space is at a premium. A `Tabs.Action`
+ * is a `clear` button here; the story focuses it to show its rounded shape.
  */
 export const NarrowType: Story = {
+  play: async ({ canvasElement }) => {
+    await tabTo(await within(canvasElement).findByTestId('NarrowAddTab'));
+  },
   render: (args) => (
-    <Tabs {...args} type="narrow" defaultActiveKey="tab1">
+    <Tabs
+      {...args}
+      type="narrow"
+      defaultActiveKey="tab1"
+      suffix={
+        <Tabs.Action
+          qa="NarrowAddTab"
+          icon={<PlusIcon />}
+          aria-label="Add tab"
+        />
+      }
+    >
       <Tab key="tab1" title="Tab 1">
         <Paragraph>
           Narrow tabs have collapsed horizontal label padding for a more compact

@@ -34,8 +34,10 @@ const TabsActionElement = tasty(ItemButton, {
       'type=clear & tabs-type-file & !:first-child & !tabs-vertical': 'left',
       'type=clear & tabs-type-file & !:first-child & tabs-vertical': 'top',
     },
+    // A file strip's clear buttons are square, as its tabs are. Elsewhere the
+    // action keeps a plain button's default radius.
     radius: {
-      'type=clear': 0,
+      'type=clear & tabs-type-file': 0,
     },
   },
 });
@@ -47,10 +49,10 @@ const TabsActionElement = tasty(ItemButton, {
 /**
  * Action button designed for the Tabs prefix/suffix slots.
  *
- * Styled with sharp edges and no border to match the TabPicker trigger.
- * When multiple TabsAction components are placed together, they automatically
- * display dividers between them using CSS :not(:first-child) border styling
- * (only for file tab type).
+ * An `outline` button in `default` and `chip` strips, `clear` in the others.
+ * It keeps a button's default radius, like the tab picker trigger, except a
+ * `clear` action in a `file` strip: that one is square, and several placed
+ * together are divided by a line using CSS :not(:first-child) border styling.
  *
  * Inherits size from the parent Tabs component when used inside prefix/suffix slots.
  *
@@ -60,8 +62,9 @@ const TabsActionElement = tasty(ItemButton, {
  * </Tabs>
  *
  * @example
- * // Multiple actions with automatic dividers
+ * // Multiple actions in a file strip, divided by a line
  * <Tabs
+ *   type="file"
  *   suffix={
  *     <>
  *       <Tabs.Action icon={<PlusIcon />} onPress={handleAdd} />
