@@ -53,8 +53,10 @@ export interface MenuItemProps<T> {
 }
 
 // A menu item's enter handler starts React Aria's hover, which focuses the
-// item, and resumes a press that comes back onto it. This lets through only
-// an enter with a button held: a press. Leaving moves no focus.
+// item, and resumes a press that comes back onto it. This lets through an
+// enter with a button held, as a press dragged back onto its item has. A
+// drag that began elsewhere passes too, and focuses the item it crosses as a
+// press on it would. Leaving moves no focus.
 function onlyWithButtonHeld<E extends { buttons: number }>(
   handler: ((event: E) => void) | undefined,
 ) {
