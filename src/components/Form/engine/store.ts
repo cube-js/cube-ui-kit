@@ -250,9 +250,9 @@ export function createFormStore<
   /**
    * Whether the field takes part in validation: it is registered and one of
    * its inputs can be edited. The user can't fix a field that is only disabled
-   * or read-only, so no run starts for it and it leaves the validity
-   * aggregates, as HTML bars such a control from validation. Its value and
-   * state stay, a run already started (a submit's) settles, and the field
+   * or read-only, so it starts no run of its own and leaves `isValid` and
+   * `isInvalid`, as HTML bars such a control from validation. Its value and
+   * state stay, a run already in flight settles (`checking`), and the field
    * counts again once an input can edit it.
    */
   function validates(record: FieldRecord<ErrorValue>): boolean {

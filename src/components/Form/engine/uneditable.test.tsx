@@ -250,6 +250,47 @@ describe('fields the user cannot edit', () => {
     expect(await view.findByText('Taken')).toBeInTheDocument();
   });
 
+  it('never submits unchecked inputs that a form-wide lock frees mid-submit', async () => {
+    const check = deferred();
+    const onSubmit = vi.fn();
+    const form = createFormController({
+      defaultValues: { slug: 'ok', title: '' },
+      onSubmit,
+    });
+    const rules: FieldValidationRule[] = [{ validator: () => check.promise }];
+    function LockedForm() {
+      const isValidating = Form.useSelector(
+        form,
+        (state) => state.isValidating,
+      );
+
+      return (
+        <Form form={form} isReadOnly={isValidating}>
+          <TextInput name="slug" label="Slug" rules={rules} />
+          <TextInput isRequired name="title" label="Title" />
+        </Form>
+      );
+    }
+    const view = render(<LockedForm />);
+    act(() => {
+      void form.validate(['slug']);
+    });
+    await waitFor(() =>
+      expect(view.getByRole('textbox', { name: 'Title' })).toHaveAttribute(
+        'readonly',
+      ),
+    );
+    let submitted: Promise<unknown> = Promise.resolve();
+    act(() => {
+      submitted = form.submit();
+    });
+    await act(async () => check.resolve());
+    // The lock lifts before the submit settles, so the empty title it
+    // never checked makes the submit stale rather than sent.
+    await expect(submitted).resolves.not.toEqual({ status: 'submitted' });
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('still checks a field that another of its inputs can edit', async () => {
     const onSubmit = vi.fn();
     const form = createFormController({
