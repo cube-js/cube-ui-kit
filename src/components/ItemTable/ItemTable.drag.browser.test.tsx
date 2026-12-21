@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { isTextDropItem, useDrop } from 'react-aria';
 import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 import { userEvent as realInput } from 'vitest/browser';
@@ -26,6 +26,13 @@ interface Item {
 
 interface TreeItem extends Item {
   children?: TreeItem[];
+}
+
+interface NumericItem {
+  id: number;
+  name: string;
+  isFolder?: boolean;
+  children?: NumericItem[];
 }
 
 const ITEMS: Item[] = [
@@ -232,7 +239,7 @@ describe('ItemTable drop target context', () => {
   });
 });
 
-describe('ItemTable focus in a keyboard drag', () => {
+describe('ItemTable focus in a drag', () => {
   /** A folder table whose drops onto a folder are recorded. */
   function renderFolderTable({
     data = ITEMS,
@@ -288,20 +295,67 @@ describe('ItemTable focus in a keyboard drag', () => {
     );
   }
 
+  /** A tree of folders and reports keyed by numbers, as numeric ids are. */
+  const NUMERIC_ITEMS: NumericItem[] = [
+    {
+      id: 10,
+      name: 'Reports',
+      isFolder: true,
+      children: [{ id: 14, name: 'Forecast' }],
+    },
+    { id: 11, name: 'Revenue' },
+    { id: 12, name: 'Churn' },
+    { id: 13, name: 'Archive', isFolder: true },
+  ];
+
+  /** Moves the rows dropped on a folder into it, as a file manager does. */
+  function MovingTree() {
+    const [data, setData] = useState<TreeItem[]>(ITEMS);
+
+    return (
+      <ItemTable<TreeItem>
+        data={data}
+        columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+        getRowChildren={(item) => item.children}
+        dropOnRow={{
+          isTarget: (item) => !!item.isFolder,
+          onDrop: (dragged, folder) => {
+            const ids = new Set(dragged.map((item) => item.id));
+
+            setData((items) =>
+              items
+                .filter((item) => !ids.has(item.id))
+                .map((item) =>
+                  item.id === folder.id
+                    ? {
+                        ...item,
+                        children: [...(item.children ?? []), ...dragged],
+                      }
+                    : item,
+                ),
+            );
+          },
+        }}
+      />
+    );
+  }
+
   it.each([false, true])(
     'moves focus with the target and back to the dragged row on Escape (tree: %s)',
     async (isTree) => {
       renderFolderTable({ isTree });
 
       await act(() => row('r0').focus());
+      // The first target is the one after the row picked up, in a tree too.
       await key('{Enter}');
+      await vi.waitFor(() => expect(target()).toBe(row('f1')));
       await vi.waitFor(() => expect(target()).toHaveFocus());
       // Enter drops on the focused target: it doesn't say Enter starts a drag.
       expect(target()).toHaveAccessibleDescription('');
-      const first = target()!.dataset.key;
 
+      // On past the last target, back to the first.
       await key('{ArrowDown}');
-      await vi.waitFor(() => expect(target()?.dataset.key).not.toBe(first));
+      await vi.waitFor(() => expect(target()).toBe(row('f0')));
       await vi.waitFor(() => expect(target()).toHaveFocus());
 
       await key('{Escape}');
@@ -312,21 +366,43 @@ describe('ItemTable focus in a keyboard drag', () => {
     },
   );
 
-  it('leaves focus on the row it dropped onto, as the tab stop', async () => {
-    const drops = renderFolderTable();
+  it.each([false, true])(
+    'leaves focus on the row it dropped onto, as the tab stop (tree: %s)',
+    async (isTree) => {
+      const drops = renderFolderTable({ isTree });
 
-    await act(() => row('r0').focus());
-    await key('{Enter}');
-    await vi.waitFor(() => expect(row('f1')).toHaveFocus());
+      await act(() => row('r0').focus());
+      await key('{Enter}');
+      await vi.waitFor(() => expect(row('f1')).toHaveFocus());
 
-    await key('{Enter}');
-    await vi.waitFor(() =>
-      expect(drops).toEqual([{ keys: ['r0'], target: 'f1' }]),
+      await key('{Enter}');
+      await vi.waitFor(() =>
+        expect(drops).toEqual([{ keys: ['r0'], target: 'f1' }]),
+      );
+      await afterDropFocus();
+      expect(row('f1')).toHaveFocus();
+      expect(row('f1')).toHaveAttribute('tabindex', '0');
+      expect(row('r0')).toHaveAttribute('tabindex', '-1');
+    },
+  );
+
+  it('starts a tree drag next to the row picked up, with numeric row keys', async () => {
+    renderWithRoot(
+      <ItemTable<NumericItem>
+        data={NUMERIC_ITEMS}
+        columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+        getRowChildren={(item) => item.children}
+        dropOnRow={{ isTarget: (item) => !!item.isFolder, onDrop: () => {} }}
+      />,
     );
-    await afterDropFocus();
-    expect(row('f1')).toHaveFocus();
-    expect(row('f1')).toHaveAttribute('tabindex', '0');
-    expect(row('r0')).toHaveAttribute('tabindex', '-1');
+
+    await act(() => row('11').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(target()).toBe(row('13')));
+    await vi.waitFor(() => expect(target()).toHaveFocus());
+
+    await key('{Escape}');
+    await vi.waitFor(() => expect(row('11')).toHaveFocus());
   });
 
   /** 44 reports and a folder at the end: fewer rows than a page. */
@@ -366,6 +442,27 @@ describe('ItemTable focus in a keyboard drag', () => {
       expect(row('r0')).toHaveAttribute('tabindex', '0');
     },
   );
+
+  it('focuses the folder a pointer drop moved its row into, in a tree', async () => {
+    renderWithRoot(<MovingTree />);
+
+    await act(() => row('r0').focus());
+    const data = await startDrag('r0');
+    await dragOverRow(data, 'f1');
+    await vi.waitFor(() => expect(target()).toBe(row('f1')));
+    await act(async () => {
+      fireDragEvent(body(), 'drop', data, middleOf(row('f1')));
+      fireDragEvent(row('r0'), 'dragend', data, middleOf(row('r0')));
+    });
+    // The row went into the collapsed folder.
+    await vi.waitFor(() => expect(row('r0')).toBeNull());
+    await afterDropFocus();
+
+    // React Aria focuses the row a drop lands on, in the tree's own focus, so
+    // a row keeps the tab stop the dropped row had.
+    expect(row('f1')).toHaveFocus();
+    expect(row('f1')).toHaveAttribute('tabindex', '0');
+  });
 
   it('drops on a target the window scrolled to', async () => {
     const drops = renderFolderTable({
