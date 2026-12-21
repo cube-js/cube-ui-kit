@@ -11,6 +11,7 @@ import { Menu } from '../components/Menu/Menu';
 import { MenuTrigger } from '../components/Menu/MenuTrigger';
 import { Picker } from '../components/Picker/Picker';
 import { Select } from '../components/Select/Select';
+import { TextInput } from '../components/TextInput/TextInput';
 import { renderWithRoot, screen, userEvent, waitFor } from '../test';
 
 import { useOverlayPosition } from './use-overlay-position';
@@ -915,6 +916,75 @@ describe('an open overlay whose trigger moves with a surface around it', () => {
     // while its middle stayed put.
     expect(overlay.top).toBeCloseTo(trigger.bottom + 8, 0);
     expect(overlay.left).toBeCloseTo(trigger.left, 0);
+    expect(windowErrors).toEqual([]);
+  });
+});
+
+/**
+ * An overlay opened again starts unplaced, as on its first opening.
+ *
+ * React Aria keeps the place it last computed, and a kit trigger outlives its
+ * overlay, so a later opening first rendered at the place the last one ended
+ * at. A field with a native `autoFocus` takes focus in that render, before the
+ * overlay is placed: once the window had narrowed, that place was off the
+ * screen, the browser scrolled the page sideways to show the field, and React
+ * Aria closed the overlay on that scroll.
+ */
+describe('an overlay opened again after the window narrowed', () => {
+  it('opens inside the screen and stays open, its autofocused field focused, without scrolling the page', async () => {
+    await page.viewport(1280, 800);
+    const user = userEvent.setup();
+
+    renderWithRoot(
+      <At spot={{ top: 8, right: 8 }}>
+        <DialogTrigger type="popover" placement="bottom start">
+          <Button>Value</Button>
+          <Dialog aria-label="Value">
+            <Content>
+              <TextInput autoFocus aria-label="Count" />
+            </Content>
+          </Dialog>
+        </DialogTrigger>
+      </At>,
+    );
+
+    const open = async () => {
+      await user.click(screen.getByRole('button', { name: 'Value' }));
+      await waitFor(() =>
+        expect(screen.getByRole('textbox', { name: 'Count' })).toHaveFocus(),
+      );
+    };
+
+    await open();
+    await closeAll(user);
+    await page.viewport(390, 800);
+
+    // Where the page was scrolled to when the field took focus, and every
+    // scroll: React Aria closes the overlay on one, though not within half a
+    // second of a resize, so a closed overlay alone would come too late.
+    const scrolledAtFocus: number[] = [];
+    const scrolls: EventTarget[] = [];
+    const onFocusIn = () => scrolledAtFocus.push(window.scrollX);
+    const onScroll = (event: Event) => scrolls.push(event.target!);
+
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('scroll', onScroll, true);
+
+    try {
+      await open();
+      // A scroll event lands on the next frame.
+      await nextFrames(4);
+    } finally {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('scroll', onScroll, true);
+    }
+
+    expect(scrolledAtFocus[0]).toBe(0);
+    expect(scrolls).toEqual([]);
+    expect(window.scrollX).toBe(0);
+    expect(screen.getByRole('dialog', { name: 'Value' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Count' })).toHaveFocus();
+    expectInsideScreen(screen.getByTestId('Popover'));
     expect(windowErrors).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 // oxlint-disable-next-line no-restricted-imports -- this is the wrapper the restriction points to
 import { useOverlayPosition as useAriaOverlayPosition } from 'react-aria';
 
@@ -20,8 +20,19 @@ interface HorizontalAnchor {
 const MOVING_PROPERTY = /^(transform|translate|scale|rotate)$/;
 
 /**
- * React Aria's `useOverlayPosition`, with three fixes for an overlay that
- * stays open while something changes size or moves.
+ * React Aria's `useOverlayPosition`, with a fix for an overlay opened again,
+ * and three for an overlay that stays open while something changes size or
+ * moves.
+ *
+ * **The overlay opens again.** It starts every opening unplaced, as React Aria
+ * starts the first one: pinned to the corner of the screen until React Aria
+ * places it, in the same commit. React Aria keeps the place it computed until
+ * it computes the next, and a kit trigger outlives its overlay, so each later
+ * opening started at the place the last one ended at. A control inside that
+ * focuses itself as it mounts (a native `autoFocus`) does so before the
+ * overlay is placed: at the old place, off a window that has narrowed since,
+ * the browser scrolled the page to show it, and React Aria closed the overlay
+ * on that scroll.
  *
  * **The overlay grows.** It is re-placed whenever it changes size while open:
  * a menu that gains an item, a list that filters, a calendar that shows a
@@ -73,6 +84,17 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
       ? (target) => keepHorizontalPlace(target, anchorRef, getTargetRect)
       : getTargetRect,
   });
+
+  // The place React Aria held when the overlay last closed. Until it computes
+  // a new one, a new object each time, the opening is unplaced.
+  const [closedAt, setClosedAt] = useState(position.triggerAnchorPoint);
+
+  if (!isOpen && position.triggerAnchorPoint !== closedAt) {
+    setClosedAt(position.triggerAnchorPoint);
+  }
+
+  const isUnplaced =
+    isOpen && closedAt != null && position.triggerAnchorPoint === closedAt;
 
   const updatePosition = useEffectEvent(() => {
     position.updatePosition();
@@ -147,6 +169,26 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
     return () =>
       document.removeEventListener('transitionend', onTransitionEnd, true);
   }, [isOpen, targetRef]);
+
+  // What React Aria returns for an overlay it has not placed yet.
+  if (isUnplaced) {
+    return {
+      ...position,
+      overlayProps: {
+        style: {
+          ...position.overlayProps.style,
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: undefined,
+          bottom: undefined,
+          maxHeight: '100vh',
+        },
+      },
+      placement: null,
+      triggerAnchorPoint: null,
+    };
+  }
 
   const { triggerAnchorPoint: anchor } = position;
 
