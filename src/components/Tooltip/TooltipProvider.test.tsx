@@ -10,6 +10,7 @@ import {
   waitFor,
 } from '../../test';
 import { Button } from '../Button/Button';
+import { Tag } from '../Tag/Tag';
 
 import { TooltipProvider } from './TooltipProvider';
 
@@ -185,6 +186,20 @@ describe('<TooltipProvider />', () => {
       await tap(trigger);
       await screen.findByRole('tooltip');
       await tap(screen.getByText('Elsewhere'));
+
+      await waitFor(() => {
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      });
+    });
+
+    // A tooltip a tap opened has no hover or focus to end, so `Escape` is
+    // the keyboard's way out, as on a plain `InfoBadge`.
+    it('closes on Escape', async () => {
+      renderWithRoot(<Plain />);
+
+      await tap(screen.getByText('3 leads'));
+      await screen.findByRole('tooltip');
+      await userEvent.keyboard('{Escape}');
 
       await waitFor(() => {
         expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
@@ -379,22 +394,56 @@ describe('<TooltipProvider />', () => {
     ])('leaves the tap of %s to what is around it', async (_, props) => {
       const onRowClick = vi.fn();
 
+      // What is around it here is a row with a tooltip of its own: the inner
+      // trigger must not count as the innermost one and keep the tap from it.
       renderWithRoot(
-        <div onClick={onRowClick}>
-          <TooltipProvider {...props}>
-            {(triggerProps, ref) => (
-              <span {...triggerProps} ref={ref as RefObject<HTMLSpanElement>}>
-                Trigger
-              </span>
-            )}
-          </TooltipProvider>
-        </div>,
+        <TooltipProvider title="Row tip">
+          {(rowProps, rowRef) => (
+            <div
+              {...rowProps}
+              ref={rowRef as RefObject<HTMLDivElement>}
+              onClick={onRowClick}
+            >
+              <TooltipProvider {...props}>
+                {(triggerProps, ref) => (
+                  <span
+                    {...triggerProps}
+                    ref={ref as RefObject<HTMLSpanElement>}
+                  >
+                    Trigger
+                  </span>
+                )}
+              </TooltipProvider>
+            </div>
+          )}
+        </TooltipProvider>,
       );
 
       await tap(screen.getByText('Trigger'));
 
       expect(onRowClick).toHaveBeenCalledTimes(1);
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+      const tooltips = await screen.findAllByRole('tooltip');
+
+      expect(tooltips).toHaveLength(1);
+      expect(tooltips[0]).toHaveTextContent('Row tip');
+    });
+
+    // A plain `InfoBadge` and a `Tag` with a tooltip of their own take every
+    // tap on what they wrap, so a tooltip inside opens no second one.
+    it('leaves a tap inside a Tag with its own tooltip to the Tag', async () => {
+      renderWithRoot(
+        <Tag tooltip="Tag tip">
+          <Plain />
+        </Tag>,
+      );
+
+      await tap(screen.getByText('3 leads'));
+
+      const tooltips = await screen.findAllByRole('tooltip');
+
+      expect(tooltips).toHaveLength(1);
+      expect(tooltips[0]).toHaveTextContent('Tag tip');
     });
   });
 });
