@@ -173,7 +173,7 @@ const TapOnTouchTemplate: Story<CubeTooltipProviderProps> = (args) => (
   <Block padding="2.5x">
     <TooltipProvider title="Marketing leads have full access" {...args}>
       {(triggerProps, ref) => (
-        <Text ref={ref as any} {...triggerProps} tabIndex={0}>
+        <Text ref={ref as any} {...triggerProps} qa="LeadsTrigger" tabIndex={0}>
           3 leads
         </Text>
       )}
@@ -190,7 +190,7 @@ TapOnTouch.play = async ({ canvasElement }) => {
 
   await userEvent.pointer({
     keys: '[TouchA]',
-    target: await canvas.findByText('3 leads'),
+    target: await canvas.findByTestId('LeadsTrigger'),
   });
 
   await waitFor(() => expect(canvas.getByRole('tooltip')).toBeVisible());
