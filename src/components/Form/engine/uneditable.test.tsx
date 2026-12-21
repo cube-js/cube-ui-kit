@@ -287,7 +287,7 @@ describe('fields the user cannot edit', () => {
     await act(async () => check.resolve());
     // The lock lifts before the submit settles, so the empty title it
     // never checked makes the submit stale rather than sent.
-    await expect(submitted).resolves.not.toEqual({ status: 'submitted' });
+    await expect(submitted).resolves.toEqual({ status: 'stale' });
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
