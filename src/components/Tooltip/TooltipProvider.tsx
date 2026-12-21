@@ -19,7 +19,7 @@ import {
   TooltipTriggerFunction,
   useTooltipTriggerBinding,
 } from './TooltipTrigger';
-import { useIsInTapTooltipOwner, useTapTooltip } from './use-tap-tooltip';
+import { useTapTooltip } from './use-tap-tooltip';
 
 export interface CubeTooltipProviderProps extends Omit<
   CubeTooltipTriggerProps,
@@ -68,8 +68,9 @@ export function createProviderTooltip({
  * The render-function form of `TooltipProvider`, whose trigger may be anything,
  * a plain element included. A tap toggles its tooltip, unless the tap lands in
  * a control, the trigger or one around it, which runs its action instead.
- * The tap still reaches the trigger's own handlers and those around it, such
- * as a row's or a column header's click.
+ * The tap still reaches the trigger's own handlers and those around it that
+ * are no control, such as the click of a card, or a dashboard widget that
+ * selects on `pointerdown`.
  *
  * The tap handlers go on the trigger, and a guard that stops taps goes around
  * the portaled tooltip only: an element around the trigger would break a
@@ -95,9 +96,8 @@ function TapTooltipTrigger({
   const ownRef = useRef<HTMLElement>(null!);
   const triggerRef = targetRef ?? ownRef;
 
-  // A focus-only tooltip, one with nothing to show, and one inside a component
-  // that takes the taps itself leave the tap to what is around them.
-  const isInTapOwner = useIsInTapTooltipOwner();
+  // A focus-only tooltip and one with nothing to show leave the tap to what is
+  // around them.
   const {
     guardProps,
     triggerProps: tapTriggerProps,
@@ -107,11 +107,7 @@ function TapTooltipTrigger({
     defaultOpen,
     onOpenChange,
     isMaterial,
-    isDisabled:
-      isDisabled ||
-      isInTapOwner ||
-      trigger === 'focus' ||
-      isEmptyTooltip(tooltip),
+    isDisabled: isDisabled || trigger === 'focus' || isEmptyTooltip(tooltip),
     yieldToControls: true,
     guardRef: triggerRef,
   });

@@ -41,10 +41,7 @@ import { Portal } from '../Portal/Portal';
 
 import { CubeTooltipProps, Tooltip } from './Tooltip';
 import { TooltipContext } from './TooltipContext';
-import {
-  TapTooltipGuardElement,
-  withoutTapTooltipOwner,
-} from './use-tap-tooltip';
+import { TapTooltipGuardElement } from './use-tap-tooltip';
 
 type TooltipPositionOptions = Pick<
   Parameters<typeof useOverlayPosition>[0],
@@ -411,9 +408,7 @@ export function useTooltipTriggerBinding(
       <TooltipPositionContext.Provider value={positionOptions}>
         <TooltipTransition isShown={state.isOpen && !isTooltipDisabled}>
           {({ phase, isShown, ref: transitionRef }) => {
-            // A tap in the tooltip belongs to whatever is in it, not to a
-            // component that owns the taps on the trigger.
-            const positionedTooltip = withoutTapTooltipOwner(
+            const positionedTooltip = (
               <PositionedTooltip
                 tooltip={tooltip}
                 contextValue={{
@@ -423,7 +418,7 @@ export function useTooltipTriggerBinding(
                   ref: overlayRef,
                   transitionRef,
                 }}
-              />,
+              />
             );
 
             return (

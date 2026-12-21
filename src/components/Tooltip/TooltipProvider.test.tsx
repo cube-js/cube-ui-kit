@@ -10,6 +10,7 @@ import {
   waitFor,
 } from '../../test';
 import { Button } from '../Button/Button';
+import { ItemAction } from '../ItemAction/ItemAction';
 import { Tag } from '../Tag/Tag';
 
 import { TooltipProvider } from './TooltipProvider';
@@ -336,6 +337,19 @@ describe('<TooltipProvider />', () => {
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
 
+    it('ignores a touch that turned into a scroll', async () => {
+      renderWithRoot(<Plain />);
+
+      const trigger = screen.getByText('3 leads');
+
+      fireEvent.pointerDown(trigger, { pointerType: 'touch' });
+      fireEvent.pointerCancel(trigger, { pointerType: 'touch' });
+      fireEvent.click(trigger, { detail: 1 });
+
+      await act(async () => {});
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
     it('opens only the innermost tooltip on a tap', async () => {
       renderWithRoot(
         <TooltipProvider title="Outer">
@@ -355,20 +369,36 @@ describe('<TooltipProvider />', () => {
       expect(tooltips[0]).toHaveTextContent('Marketing leads');
     });
 
-    it('leaves a tap on a button trigger to the button', async () => {
-      const onPress = vi.fn();
+    // `ItemAction` is a control in the render-function form: the most common
+    // one in UI Kit. A `Button` child goes through the element form.
+    it.each([
+      [
+        'a render-function trigger',
+        (onPress: () => void) => (
+          <ItemAction tooltip="Tip" icon={<span />} onPress={onPress} />
+        ),
+      ],
+      [
+        'an element trigger',
+        (onPress: () => void) => (
+          <TooltipProvider title="Tip">
+            <Button onPress={onPress}>Open members</Button>
+          </TooltipProvider>
+        ),
+      ],
+    ])(
+      'leaves a tap on %s that is a button to the button',
+      async (_, render) => {
+        const onPress = vi.fn();
 
-      renderWithRoot(
-        <TooltipProvider title="Tip">
-          <Button onPress={onPress}>Open members</Button>
-        </TooltipProvider>,
-      );
+        renderWithRoot(render(onPress));
 
-      await tap(screen.getByRole('button', { name: 'Open members' }));
+        await tap(screen.getByRole('button'));
 
-      expect(onPress).toHaveBeenCalledTimes(1);
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-    });
+        expect(onPress).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      },
+    );
 
     // A link or a menu item around a plain trigger keeps its tap, so the
     // tooltip never cancels a navigation or a selection.

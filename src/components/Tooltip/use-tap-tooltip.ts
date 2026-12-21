@@ -1,17 +1,6 @@
 import { useControlledState } from '@react-stately/utils';
 import { tasty } from '@tenphi/tasty';
-import {
-  ComponentPropsWithRef,
-  createContext,
-  createElement,
-  MouseEvent,
-  PointerEvent,
-  ReactNode,
-  RefObject,
-  useContext,
-  useRef,
-  useState,
-} from 'react';
+import { MouseEvent, PointerEvent, RefObject, useRef, useState } from 'react';
 import { useInteractOutside } from 'react-aria';
 
 import { useFrameFocusDismiss } from '../../hooks/use-frame-focus-dismiss';
@@ -38,33 +27,19 @@ export type TapTooltipOptions = Pick<
 };
 
 /**
- * The element `useTapTooltip`'s `guardProps` go on. `display: contents` keeps
- * it out of the layout. Around a tooltip only, as `renderTooltip` puts it; a
- * component that guards its trigger as well uses `TapTooltipGuard`.
+ * The element `useTapTooltip`'s `guardProps` go on around a tooltip, as
+ * `renderTooltip` puts it. `display: contents` keeps it out of the layout.
  */
 export const TapTooltipGuardElement = tasty({
   as: 'span',
   styles: { display: 'contents' },
 });
 
-/** Whether a `TapTooltipGuard` around takes the taps here. */
-const TapTooltipOwnerContext = createContext(false);
-
 /** `data-tap-tooltip` marks an element whose tap toggles a tooltip. */
 const TAP_TOOLTIP_SELECTOR = '[data-tap-tooltip]';
 
-/**
- * Renders a tooltip's content free of any `TapTooltipGuard` around its
- * trigger: the tooltip is portaled but still in the guard's React tree, and a
- * tap in it belongs to whatever is in it.
- */
-export function withoutTapTooltipOwner(children: ReactNode) {
-  return createElement(
-    TapTooltipOwnerContext.Provider,
-    { value: false },
-    children,
-  );
-}
+/** A `TapTooltipGuard`, which takes every tap on what it wraps. */
+const TAP_TOOLTIP_OWNER_SELECTOR = '[data-tap-tooltip="owner"]';
 
 /**
  * The guard around a trigger and its tooltip, for a component that owns every
@@ -74,23 +49,11 @@ export function withoutTapTooltipOwner(children: ReactNode) {
  * a direct flex, grid or inline child of whatever contains it. A
  * `TooltipProvider` inside leaves the tap to it rather than taking it first.
  */
-export function TapTooltipGuard(
-  props: ComponentPropsWithRef<typeof TapTooltipGuardElement>,
-) {
-  return createElement(
-    TapTooltipOwnerContext.Provider,
-    { value: true },
-    createElement(TapTooltipGuardElement, {
-      ...props,
-      ...({ 'data-tap-tooltip': '' } as object),
-    }),
-  );
-}
-
-/** Whether a `TapTooltipGuard` around takes the taps here. */
-export function useIsInTapTooltipOwner() {
-  return useContext(TapTooltipOwnerContext);
-}
+export const TapTooltipGuard = tasty({
+  as: 'span',
+  'data-tap-tooltip': 'owner',
+  styles: { display: 'contents' },
+});
 
 /**
  * A tap that toggles the tooltip of a trigger that is not interactive.
@@ -210,12 +173,15 @@ export function useTapTooltip({
     'data-tap-tooltip': isDisabled ? undefined : '',
     onPointerDownCapture: (event: PointerEvent) => {
       const target = event.target as Partial<Element> | null;
+      const trigger = event.currentTarget;
 
       // Capture runs outside in, so a tap on a tooltip trigger nested in this
       // one, or on content portaled from inside it, would toggle this tooltip
-      // too: only the innermost trigger in the DOM takes it.
+      // too: only the innermost trigger in the DOM takes it. Inside a
+      // `TapTooltipGuard`, the guard takes it.
       tapRef.current =
-        target?.closest?.(TAP_TOOLTIP_SELECTOR) === event.currentTarget
+        target?.closest?.(TAP_TOOLTIP_SELECTOR) === trigger &&
+        !trigger.parentElement?.closest(TAP_TOOLTIP_OWNER_SELECTOR)
           ? decideTap(event)
           : null;
     },
@@ -232,7 +198,7 @@ export function useTapTooltip({
   };
 
   return {
-    guardRef: ownGuardRef,
+    guardRef,
     guardProps,
     triggerProps,
     tooltipProps: {
