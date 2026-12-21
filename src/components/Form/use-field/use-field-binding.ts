@@ -5,6 +5,7 @@ import { useEvent } from '../../../hooks/use-event';
 import { useLayoutEffect } from '../../../hooks/use-layout-effect';
 import { isFormController } from '../backend';
 import {
+  canEditField,
   createControllerFieldBackend,
   fieldRegistrationOptions,
   sameFieldView,
@@ -177,6 +178,11 @@ export function useFieldBinding<
   const required =
     props.isRequired ||
     props.rules?.flat(Infinity).some((rule) => rule.required === true);
+  // An input the user can't edit shows none of the form's validation results,
+  // as `:invalid` skips such an HTML control. Its errors stay in the store
+  // and show again once it is editable. A run in flight still shows: it
+  // settles and counts.
+  const checked = canEditField(props) ? field : undefined;
   const id =
     props.id ??
     `${props.idPrefix ? `${props.idPrefix}_` : ''}${name}-${generatedId}`;
@@ -188,16 +194,19 @@ export function useFieldBinding<
     onChange,
     onBlur,
     validateTrigger: trigger,
-    isInvalid: props.isInvalid ?? !!field?.errors.length,
-    isValid: props.isValid ?? !!(props.showValid && field?.status === 'valid'),
+    isInvalid: props.isInvalid ?? !!checked?.errors.length,
+    isValid:
+      props.isValid ?? !!(props.showValid && checked?.status === 'valid'),
     isLoading: props.isLoading ?? field?.status === 'validating',
     ...(required ? { isRequired: true } : {}),
     ...(required && !props.isRequired && props.necessityIndicator === undefined
       ? { necessityIndicator: null }
       : {}),
     description: props.description,
-    message: props.message !== undefined ? props.message : field?.errors[0],
+    message: props.message !== undefined ? props.message : checked?.errors[0],
     errorMessage:
-      props.errorMessage !== undefined ? props.errorMessage : field?.errors[0],
+      props.errorMessage !== undefined
+        ? props.errorMessage
+        : checked?.errors[0],
   };
 }

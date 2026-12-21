@@ -22,6 +22,9 @@ export interface UseFieldProps<T extends FieldTypes>
   isLoading?: boolean;
   /** On which event perform the validation for the field */
   validateTrigger?: ValidateTrigger;
+  /** Disabled or read-only, a bound field is left out of validation. */
+  isDisabled?: boolean;
+  isReadOnly?: boolean;
   /**
    * The type of necessity indicator. Read only to tell an explicit request for
    * one apart from an omitted prop — see `suppressNecessityIndicator`.

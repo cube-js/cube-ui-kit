@@ -82,10 +82,24 @@ export function createControllerFieldBackend(
   };
 }
 
+/**
+ * Whether the user can edit the input: neither disabled nor read-only, its own
+ * state or inherited from the form or a provider. A field no input can edit
+ * takes no part in validation, as HTML bars such a control from it.
+ */
+export function canEditField(props: {
+  isDisabled?: boolean;
+  isReadOnly?: boolean;
+}): boolean {
+  return !props.isDisabled && !props.isReadOnly;
+}
+
 export function fieldRegistrationOptions(
   props: FieldCoreProps & {
     defaultValue?: unknown;
     validateTrigger?: ValidateTrigger;
+    isDisabled?: boolean;
+    isReadOnly?: boolean;
   },
   defaultTrigger?: ValidateTrigger,
 ): RegistrationOptions<ReactNode> {
@@ -106,5 +120,6 @@ export function fieldRegistrationOptions(
     validationDelay: props.validationDelay,
     validateTrigger: props.validateTrigger ?? defaultTrigger ?? 'onBlur',
     errorPolicy: props.errorPolicy,
+    editable: canEditField(props),
   };
 }
