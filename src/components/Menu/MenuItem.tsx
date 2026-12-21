@@ -52,13 +52,9 @@ export interface MenuItemProps<T> {
   size?: 'small' | 'medium' | (string & {});
 }
 
-// What React Aria's `useHover` listens to.
-const NO_HOVER = {
-  onPointerEnter: undefined,
-  onPointerLeave: undefined,
-  onMouseEnter: undefined,
-  onMouseLeave: undefined,
-};
+// Where React Aria's `useHover` starts a hover: in a menu item, it focuses
+// the item. Leaving ends a hover or a press, which moves no focus.
+const NO_HOVER_START = { onPointerEnter: undefined, onMouseEnter: undefined };
 
 // The primary control owns accessibility; the list row keeps styling and presses.
 function splitMenuItemProps(props: Record<string, any>, semanticId = false) {
@@ -293,7 +289,7 @@ function MenuItemContent<T>(
     // A closing menu shrinks and fades under a still pointer. A hover there
     // would focus an item behind the surface the action opened, and the
     // menu would hand that focus back to its trigger as it unmounts.
-    ...(isClosing && NO_HOVER),
+    ...(isClosing && NO_HOVER_START),
   };
 
   // Selection indicator will be handled by Item component
@@ -440,7 +436,7 @@ function MenuItemContent<T>(
             'data-has-submenu': submenuContext ? true : undefined,
             // Chained after the item's own hover handlers.
             onMouseEnter: isClosing ? undefined : submenuContext?.onMouseEnter,
-            onMouseLeave: isClosing ? undefined : submenuContext?.onMouseLeave,
+            onMouseLeave: submenuContext?.onMouseLeave,
             onBlur: submenuContext?.onBlur,
           },
         )}
