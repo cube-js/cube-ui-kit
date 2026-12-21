@@ -931,7 +931,7 @@ describe('an open overlay whose trigger moves with a surface around it', () => {
  * Aria closed the overlay on that scroll.
  */
 describe('an overlay opened again after the window narrowed', () => {
-  it('opens inside the screen and stays open, its autofocused field focused, without scrolling the page', async () => {
+  it('opens under its trigger and stays open, its autofocused field focused, without scrolling the page', async () => {
     await page.viewport(1280, 800);
     const user = userEvent.setup();
 
@@ -948,15 +948,40 @@ describe('an overlay opened again after the window narrowed', () => {
       </At>,
     );
 
+    const trigger = screen.getByRole('button', { name: 'Value' });
     const open = async () => {
-      await user.click(screen.getByRole('button', { name: 'Value' }));
+      await user.click(trigger);
       await waitFor(() =>
         expect(screen.getByRole('textbox', { name: 'Count' })).toHaveFocus(),
       );
     };
 
-    await open();
-    await closeAll(user);
+    // Placed under its trigger, and no longer unplaced: React Aria writes a
+    // place onto the overlay's style directly, so one left unplaced looks
+    // placed, but stays fixed to the screen instead of moving with the page.
+    const expectUnderTrigger = () => {
+      const popover = screen.getByTestId('Popover');
+      const popoverRect = popover.getBoundingClientRect();
+      const triggerRect = trigger.getBoundingClientRect();
+
+      expect(popover.style.position).toBe('absolute');
+      expect(popoverRect.top).toBeGreaterThanOrEqual(triggerRect.bottom);
+      expect(popoverRect.left).toBeLessThan(triggerRect.right);
+      expect(popoverRect.right).toBeGreaterThan(triggerRect.left);
+    };
+    // Once it has scaled in. Well before the test's own timeout, so a failure
+    // reports the assertion.
+    const waitUntilUnderTrigger = () =>
+      waitFor(expectUnderTrigger, { timeout: 2000 });
+
+    // Opened again where it was, it is placed again: React Aria computes a
+    // place equal to the last one.
+    for (let opening = 1; opening <= 2; opening++) {
+      await open();
+      await waitUntilUnderTrigger();
+      await closeAll(user);
+    }
+
     await page.viewport(390, 800);
 
     // Where the page was scrolled to when the field took focus, and every
@@ -964,7 +989,11 @@ describe('an overlay opened again after the window narrowed', () => {
     // second of a resize, so a closed overlay alone would come too late.
     const scrolledAtFocus: number[] = [];
     const scrolls: EventTarget[] = [];
-    const onFocusIn = () => scrolledAtFocus.push(window.scrollX);
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof HTMLInputElement) {
+        scrolledAtFocus.push(window.scrollX);
+      }
+    };
     const onScroll = (event: Event) => scrolls.push(event.target!);
 
     document.addEventListener('focusin', onFocusIn);
@@ -979,11 +1008,12 @@ describe('an overlay opened again after the window narrowed', () => {
       document.removeEventListener('scroll', onScroll, true);
     }
 
-    expect(scrolledAtFocus[0]).toBe(0);
+    expect(scrolledAtFocus).toEqual([0]);
     expect(scrolls).toEqual([]);
     expect(window.scrollX).toBe(0);
     expect(screen.getByRole('dialog', { name: 'Value' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Count' })).toHaveFocus();
+    await waitUntilUnderTrigger();
     expectInsideScreen(screen.getByTestId('Popover'));
     expect(windowErrors).toEqual([]);
   });

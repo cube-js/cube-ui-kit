@@ -26,13 +26,13 @@ const MOVING_PROPERTY = /^(transform|translate|scale|rotate)$/;
  *
  * **The overlay opens again.** It starts every opening unplaced, as React Aria
  * starts the first one: pinned to the corner of the screen until React Aria
- * places it, in the same commit. React Aria keeps the place it computed until
- * it computes the next, and a kit trigger outlives its overlay, so each later
- * opening started at the place the last one ended at. A control inside that
- * focuses itself as it mounts (a native `autoFocus`) does so before the
- * overlay is placed: at the old place, off a window that has narrowed since,
- * the browser scrolled the page to show it, and React Aria closed the overlay
- * on that scroll.
+ * places it, normally in the same commit. React Aria keeps the place it
+ * computed until it computes the next, and a kit trigger outlives its overlay,
+ * so each later opening started at the place the last one ended at. A control
+ * inside that focuses itself as it mounts (a native `autoFocus`) does so
+ * before the overlay is placed: at the old place, off a window that has
+ * narrowed since, the browser scrolled the page to show it, and React Aria
+ * closed the overlay on that scroll.
  *
  * **The overlay grows.** It is re-placed whenever it changes size while open:
  * a menu that gains an item, a list that filters, a calendar that shows a
@@ -85,8 +85,9 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
       : getTargetRect,
   });
 
-  // The place React Aria held when the overlay last closed. Until it computes
-  // a new one, a new object each time, the opening is unplaced.
+  // The place React Aria held when the overlay last closed. React Aria makes a
+  // new object for every place it computes, an equal one too, so while it
+  // still holds this one, the opening is unplaced.
   const [closedAt, setClosedAt] = useState(position.triggerAnchorPoint);
 
   if (!isOpen && position.triggerAnchorPoint !== closedAt) {
