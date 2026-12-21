@@ -3,7 +3,7 @@ import { IconCoin } from '@tabler/icons-react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { IS_BARE_ARG, VALIDATION_ARGS } from '../../stories/form-field-args';
-import { openTooltip, timeout } from '../../stories/interactions';
+import { openTooltip } from '../../stories/interactions';
 import { baseProps } from '../../stories/lists/base-props';
 import { Space } from '../Space/Space';
 import { Title } from '../Title/Title';
@@ -319,10 +319,6 @@ DisabledWithTooltip.parameters = {
 
 DisabledWithTooltip.play = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-
-  // `TooltipProvider` wires the trigger up in a mount effect.
-  await timeout(250);
-
   const input = await canvas.findByTestId('DisabledInput');
 
   // Keyboard focus opens it without the hover delay or pointer modality.

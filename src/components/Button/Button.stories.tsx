@@ -15,9 +15,6 @@ import { Title } from '../Title/Title';
 
 import { Button, CubeButtonProps } from './Button';
 
-const timeout = (ms: number) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
 export default {
   title: 'Actions/Button',
   component: Button,
@@ -632,11 +629,6 @@ export const DisabledWithTooltip: StoryFn<CubeButtonProps> = () => (
 
 DisabledWithTooltip.play = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-
-  // `TooltipProvider` wires the trigger up in a mount effect, so a hover fired
-  // before that lands is dropped with nothing to replay it.
-  await timeout(250);
-
   const button = await canvas.findByTestId('DisabledButton');
 
   // React Aria opens a tooltip only when the last interaction came from a
