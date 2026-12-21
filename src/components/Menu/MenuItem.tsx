@@ -52,6 +52,22 @@ export interface MenuItemProps<T> {
   size?: 'small' | 'medium' | (string & {});
 }
 
+// A menu item's enter handler starts React Aria's hover, which focuses the
+// item, and resumes a press that comes back onto it. This lets through an
+// enter with a button held, as a press dragged back onto its item has. A
+// drag that began elsewhere passes too, and focuses the item it crosses as a
+// press on it would. Leaving moves no focus.
+function onlyWithButtonHeld<E extends { buttons: number }>(
+  handler: ((event: E) => void) | undefined,
+) {
+  return (
+    handler &&
+    ((event: E) => {
+      if (event.buttons !== 0) handler(event);
+    })
+  );
+}
+
 // The primary control owns accessibility; the list row keeps styling and presses.
 function splitMenuItemProps(props: Record<string, any>, semanticId = false) {
   const rowProps: Record<string, any> = {};
@@ -161,7 +177,7 @@ function MenuItemContent<T>(
   },
 ) {
   const { item, state, styles, isVirtualized, onAction, size, id } = props;
-  const { onClose, closeOnSelect, isSubmenu } = useMenuContext();
+  const { onClose, closeOnSelect, isSubmenu, isClosing } = useMenuContext();
   const { rendered, key, props: itemProps } = item;
 
   // Check if this item is wrapped in a SubmenuTriggerContext
@@ -282,6 +298,14 @@ function MenuItemContent<T>(
     ...(isSubmenu && ariaMenuItemProps.tabIndex === 0 && { tabIndex: -1 }),
     // React Aria reports checked or not; the mixed state is ours.
     ...(isMixed && { 'aria-checked': 'mixed' as const }),
+    // A closing menu shrinks and fades under a still pointer. A hover there
+    // would focus an item behind the surface the action opened, and the
+    // menu would hand that focus back to its trigger as it unmounts. A
+    // submenu the hover opens then closes no other popover (`SubMenuTrigger`).
+    ...(isClosing && {
+      onPointerEnter: onlyWithButtonHeld(ariaMenuItemProps.onPointerEnter),
+      onMouseEnter: onlyWithButtonHeld(ariaMenuItemProps.onMouseEnter),
+    }),
   };
 
   // Selection indicator will be handled by Item component

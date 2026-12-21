@@ -2136,9 +2136,6 @@ SuffixPlacement.parameters = {
   },
 };
 
-const timeout = (ms: number) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
 /**
  * `actionsPlacement="below"` puts the actions in a row of their own below the
  * label and description, lined up with the text, and lets them wrap. Pinned
@@ -2205,9 +2202,6 @@ export const WithAutoTooltip: StoryFn<CubeItemProps> = () => (
 
 WithAutoTooltip.play = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-
-  await timeout(250);
-
   const item = await canvas.findByTestId('AutoTooltipItem');
   // this is a weird hack that makes tooltip working properly on page load
   await userEvent.unhover(item);
@@ -3073,10 +3067,6 @@ export const DisabledWithTooltip: StoryFn<CubeItemProps> = (args) => (
 
 DisabledWithTooltip.play = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-
-  // `TooltipProvider` wires the trigger up in a mount effect, so a hover fired
-  // before that lands is dropped with nothing to replay it.
-  await timeout(250);
 
   // The `as="button"` item is the interesting one: it is the case where the
   // native `disabled` attribute used to swallow this hover.

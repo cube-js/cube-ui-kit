@@ -23,9 +23,6 @@ export default {
   },
 } as ComponentMeta<typeof Button>;
 
-const timeout = (ms: number) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
 const Template: Story<CubeTooltipTriggerProps> = (args) => (
   <TooltipTrigger {...args}>
     <Button>Hover to show a tooltip</Button>
@@ -70,9 +67,6 @@ ViaProvider.args = {
 };
 ViaProvider.play = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  // wait for TooltipProvider setRendered to true
-  await timeout(250);
-
   const button = await canvas.findByRole('button');
   // this is hack that makes tooltip working properly on page load
   await userEvent.unhover(button);
@@ -88,9 +82,6 @@ export const ViaProviderWithActiveWrap: typeof ViaProviderTemplate =
 ViaProviderWithActiveWrap.args = { activeWrap: true, delay: 0 };
 ViaProviderWithActiveWrap.play = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  // wait for TooltipProvider setRendered to true
-  await timeout(250);
-
   const button = await canvas.findByRole('button');
   // this is a weird hack that makes tooltip working properly on page load
   await userEvent.unhover(button);
@@ -119,8 +110,6 @@ export const UnbreakableContent: typeof UnbreakableContentTemplate =
 UnbreakableContent.args = { delay: 0 };
 UnbreakableContent.play = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  await timeout(250);
-
   const button = await canvas.findByTestId('UnbreakableTrigger');
   // this is a weird hack that makes tooltip working properly on page load
   await userEvent.unhover(button);
@@ -158,9 +147,6 @@ export const FunctionPattern: typeof FunctionPatternTemplate =
 FunctionPattern.args = { delay: 1000 };
 FunctionPattern.play = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  // wait for TooltipProvider setRendered to true
-  await timeout(250);
-
   const div = await canvas.findByText('Hover over this non-focusable element');
   // this is hack that makes tooltip working properly on page load
   await userEvent.unhover(div);

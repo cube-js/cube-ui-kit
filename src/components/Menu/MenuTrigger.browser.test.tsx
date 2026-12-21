@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { cdp, userEvent as pointer } from 'vitest/browser';
 
 import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import { centerOf, nativePosition } from '../../test/touch';
 import { Button } from '../Button';
+import { Dialog } from '../Dialog/Dialog';
+import { DialogTrigger } from '../Dialog/DialogTrigger';
 
 import { Menu } from './Menu';
 import { MenuTrigger } from './MenuTrigger';
@@ -150,6 +154,188 @@ describe('MenuTrigger focus hand-off', () => {
     await new Promise((resolve) => setTimeout(resolve, 600));
 
     expect(screen.getByTestId('Trigger')).not.toHaveFocus();
+  });
+});
+
+/**
+ * A closing menu still sits under the pointer while it shrinks and fades. A
+ * hover on one of its items then used to move focus to that item, behind the
+ * surface the action had just opened, and the menu handed focus back to its
+ * trigger as it unmounted. `Escape` no longer reached the surface.
+ *
+ * In a browser because the hover has to hit what is really under the pointer
+ * during the exit transition.
+ */
+describe('A hover on a closing menu', () => {
+  beforeAll(async () => {
+    // React Aria ignores a hover until a pointer move sets the modality.
+    await pointer.hover(document.body);
+  });
+
+  /** "Rename…" opens a popover dialog, which closes when another popover
+   * opens. Then a plain item or a submenu's trigger. */
+  function ClosingMenuApp({ withSubmenu = false }: { withSubmenu?: boolean }) {
+    const [isOpen, setOpen] = useState(false);
+
+    return (
+      <>
+        <MenuTrigger>
+          <Button qa="Trigger">Menu</Button>
+          <Menu onAction={(key) => key === 'rename' && setOpen(true)}>
+            <Menu.Item key="rename">Rename…</Menu.Item>
+            {withSubmenu ? (
+              <Menu.SubMenuTrigger key="more">
+                <Menu.Item key="more">More</Menu.Item>
+                <Menu aria-label="More">
+                  <Menu.Item key="nested">Nested item</Menu.Item>
+                </Menu>
+              </Menu.SubMenuTrigger>
+            ) : (
+              <Menu.Item key="next">Next item</Menu.Item>
+            )}
+          </Menu>
+        </MenuTrigger>
+        <DialogTrigger type="popover" isOpen={isOpen} onOpenChange={setOpen}>
+          <Button qa="Anchor">Anchor</Button>
+          <Dialog aria-label="Rename" qa="RenameDialog">
+            <input aria-label="Name" />
+          </Dialog>
+        </DialogTrigger>
+      </>
+    );
+  }
+
+  /** Opens the dialog from the menu, then hovers `name` while the menu exits. */
+  async function hoverDuringExit(name: string) {
+    await pointer.click(screen.getByTestId('Trigger'));
+    await screen.findByRole('menu');
+
+    const next = screen.getByRole('menuitem', { name });
+
+    await pointer.click(screen.getByRole('menuitem', { name: 'Rename…' }));
+
+    const dialog = await screen.findByTestId('RenameDialog');
+
+    await waitFor(() => expect(dialog).toHaveFocus());
+
+    // After the dialog took focus, as when its content shifts the page under
+    // a still pointer. The item stays on screen through the exit; `force`
+    // skips Playwright's wait for it to stop moving.
+    await pointer.hover(next, { force: true });
+
+    return dialog;
+  }
+
+  /** The menu's exit and unmount, then one frame more for the focus React
+   * Aria restores. Read in the DOM: the open dialog can hide the closing menu
+   * from the accessibility tree before it leaves. */
+  async function waitForMenuToLeave() {
+    await waitFor(() =>
+      expect(document.querySelector('[role="menu"]')).toBe(null),
+    );
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+
+  /** The popover the menu's action opened is still open and holds focus. */
+  function expectDialogKept(dialog: HTMLElement) {
+    expect(screen.getByTestId('Anchor')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(dialog).toHaveFocus();
+  }
+
+  it('leaves focus on the surface an action opened', async () => {
+    renderWithRoot(<ClosingMenuApp />);
+
+    const dialog = await hoverDuringExit('Next item');
+
+    await waitForMenuToLeave();
+
+    expectDialogKept(dialog);
+  });
+
+  it('keeps that surface open when it passes over a submenu trigger', async () => {
+    renderWithRoot(<ClosingMenuApp withSubmenu />);
+
+    const dialog = await hoverDuringExit('More');
+
+    // The submenu's hover delay (200ms) ends inside the menu's exit (350ms),
+    // so a submenu opened then would close the dialog before the menu leaves.
+    await waitForMenuToLeave();
+
+    expectDialogKept(dialog);
+  });
+
+  it('keeps that surface open when a submenu hover began before it closed', async () => {
+    renderWithRoot(<ClosingMenuApp withSubmenu />);
+
+    await pointer.click(screen.getByTestId('Trigger'));
+    await screen.findByRole('menu');
+
+    // The pointer rests on "More", and keys activate "Rename…" before the
+    // submenu's hover delay is up: the delay ends inside the menu's exit.
+    await pointer.hover(screen.getByRole('menuitem', { name: 'More' }));
+    await pointer.keyboard('{Home}{Enter}');
+
+    const dialog = await screen.findByTestId('RenameDialog');
+
+    await waitForMenuToLeave();
+
+    expectDialogKept(dialog);
+  });
+
+  /** One real mouse event at an element's centre. */
+  async function mouseAt(
+    type: 'mouseMoved' | 'mousePressed' | 'mouseReleased',
+    element: Element,
+    buttons: number,
+  ) {
+    const { x, y } = centerOf(element);
+
+    await cdp().send('Input.dispatchMouseEvent', {
+      type,
+      ...nativePosition(x, y),
+      button: 'left',
+      buttons,
+      clickCount: type === 'mouseMoved' ? 0 : 1,
+    });
+  }
+
+  // A closing menu stays pressable. The enter that resumes a press coming
+  // back onto its item is the one a hover starts with; dropped, the press
+  // counted twice on release.
+  it('runs a press that leaves its item and comes back once', async () => {
+    const actions: string[] = [];
+
+    renderWithRoot(
+      <MenuTrigger>
+        <Button qa="Trigger">Menu</Button>
+        <Menu onAction={(key) => actions.push(String(key))}>
+          <Menu.Item key="close">Close</Menu.Item>
+          <Menu.Item key="bravo">Bravo</Menu.Item>
+          <Menu.Item key="charlie">Charlie</Menu.Item>
+        </Menu>
+      </MenuTrigger>,
+    );
+
+    await pointer.click(screen.getByTestId('Trigger'));
+    await screen.findByRole('menu');
+
+    const bravo = screen.getByRole('menuitem', { name: 'Bravo' });
+    const charlie = screen.getByRole('menuitem', { name: 'Charlie' });
+
+    // Keys start the exit, so no button is down when the press begins.
+    await pointer.keyboard('{Home}{Enter}');
+    await mouseAt('mouseMoved', bravo, 0);
+    await mouseAt('mousePressed', bravo, 1);
+    await mouseAt('mouseMoved', charlie, 1);
+    await mouseAt('mouseMoved', bravo, 1);
+    await mouseAt('mouseReleased', bravo, 0);
+
+    await waitForMenuToLeave();
+
+    expect(actions).toEqual(['close', 'bravo']);
   });
 });
 

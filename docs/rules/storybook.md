@@ -139,9 +139,6 @@ export const Interactive: StoryObj = {
 A state that only exists during an interaction — an open tooltip, a hover or focus style, an expanded overlay — is invisible to Chromatic unless a `play` function puts the story into it. Chromatic runs `play` before it snapshots, so the state it leaves behind is what gets captured and diffed. A story whose whole point is such a state must drive it:
 
 ```tsx
-const timeout = (ms: number) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
 export const DisabledWithTooltip: StoryFn<CubeButtonProps> = () => (
   <Button
     qa="DisabledButton"
@@ -155,11 +152,6 @@ export const DisabledWithTooltip: StoryFn<CubeButtonProps> = () => (
 
 DisabledWithTooltip.play = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-
-  // `TooltipProvider` wires the trigger up in a mount effect, so a hover fired
-  // before that lands is dropped with nothing to replay it.
-  await timeout(250);
-
   const button = await canvas.findByTestId('DisabledButton');
 
   // React Aria opens a tooltip only when the last interaction came from a
@@ -172,19 +164,17 @@ DisabledWithTooltip.play = async ({ canvasElement }) => {
 };
 ```
 
-Every line of that recipe is load-bearing for a tooltip. Two independent things make a hover fired from `play` do nothing, and both fail silently — the story renders, the snapshot just shows no tooltip:
-
-- **The trigger is not wired yet.** `TooltipProvider` renders its child without trigger props until its mount effect flips `rendered`. A hover that lands before that has no handler to reach, and nothing replays it later. Wait ~250ms first (`timeout(250)`), as the other tooltip stories do.
-- **React Aria has no interaction modality yet.** It opens a tooltip only when the last interaction came from a pointer, which it learns from a mouse move on the document. `userEvent.hover` fires `mouseEnter` _before_ its `mouseMove`, so the page's first hover is ignored. The leading `unhover` moves the pointer over the body and supplies that move.
+Every line of that recipe is load-bearing for a tooltip. Without the leading `unhover`, a hover fired from `play` does nothing, and it fails silently — the story renders, the snapshot just shows no tooltip. React Aria opens a tooltip only when the last interaction came from a pointer, which it learns from a mouse move on the document. `userEvent.hover` fires `mouseEnter` _before_ its `mouseMove`, so the page's first hover is ignored. The leading `unhover` moves the pointer over the body and supplies that move.
 
 Then:
 
+- Hover or focus at once, with no fixed wait before it: a tooltip's trigger is wired on its first render. An auto-on-overflow label wires it only once it has measured itself; hover one with `openTooltip` from `src/stories/interactions.ts`, which retries the hover instead of waiting.
 - Give the target a `qa` and find it with `findByTestId`, so the story does not depend on the order of roles on the page.
 - Pass `delay: 0` in the tooltip config. The default 250ms open delay is real time the snapshot would otherwise have to wait out, and it makes any retry racy.
 - End on an `await waitFor(...)` assertion for the state you want captured. It doubles as the wait Chromatic needs — a snapshot taken before the overlay has mounted is a flaky diff.
 - An overlay reports `entered` before its CSS transitions end, so "mounted" or "visible" is not "settled". When the snapshot shows an overlay, or a `play` opens one from inside another, follow `waitForOverlay` with `waitForTransitions` from `src/stories/interactions.ts`. A menu opened from a dialog that is still sliding in keeps the place its trigger had at the click, a few pixels off and different on each run (`Menu / InsideModal`).
 - Drive **one** element per story. Hovering a second one closes the first, and only the final state is snapshotted, so a story showing several variants should hover the most interesting one.
-- Chromatic is the only real check on a `play` function: it fails the build with "component threw an error during testing" when one throws. A local render test can pass while the story fails, because the mount-effect timing above only shows up in Storybook.
+- Chromatic is the only real check on a `play` function: it fails the build with "component threw an error during testing" when one throws. A local render test can pass while the story fails: it runs in jsdom, not in the browser Chromatic uses.
 
 ## The Snapshot Budget
 
