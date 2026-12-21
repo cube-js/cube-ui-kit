@@ -170,30 +170,39 @@ describe('A hover on a closing menu', () => {
     await pointer.hover(document.body);
   });
 
-  it('leaves focus on the surface an action opened', async () => {
-    function TwoItemApp() {
-      const [isOpen, setOpen] = useState(false);
+  /** "Open panel", then a plain item or a submenu's trigger. */
+  function ClosingMenuApp({ withSubmenu = false }: { withSubmenu?: boolean }) {
+    const [isOpen, setOpen] = useState(false);
 
-      return (
-        <>
-          <MenuTrigger>
-            <Button qa="Trigger">Menu</Button>
-            <Menu onAction={() => setOpen(true)}>
-              <Menu.Item key="open">Open panel</Menu.Item>
+    return (
+      <>
+        <MenuTrigger>
+          <Button qa="Trigger">Menu</Button>
+          <Menu onAction={(key) => key === 'open' && setOpen(true)}>
+            <Menu.Item key="open">Open panel</Menu.Item>
+            {withSubmenu ? (
+              <Menu.SubMenuTrigger key="more">
+                <Menu.Item key="more">More</Menu.Item>
+                <Menu aria-label="More">
+                  <Menu.Item key="nested">Nested item</Menu.Item>
+                </Menu>
+              </Menu.SubMenuTrigger>
+            ) : (
               <Menu.Item key="next">Next item</Menu.Item>
-            </Menu>
-          </MenuTrigger>
-          {isOpen ? <Panel /> : null}
-        </>
-      );
-    }
+            )}
+          </Menu>
+        </MenuTrigger>
+        {isOpen ? <Panel /> : null}
+      </>
+    );
+  }
 
-    renderWithRoot(<TwoItemApp />);
-
+  /** Opens the panel from the menu, then hovers `name` while the menu exits. */
+  async function hoverDuringExit(name: string) {
     await pointer.click(screen.getByTestId('Trigger'));
     await screen.findByRole('menu');
 
-    const next = screen.getByRole('menuitem', { name: 'Next item' });
+    const next = screen.getByRole('menuitem', { name });
 
     await pointer.click(screen.getByRole('menuitem', { name: 'Open panel' }));
 
@@ -204,9 +213,38 @@ describe('A hover on a closing menu', () => {
     // Playwright's wait for it to stop moving.
     await pointer.hover(next, { force: true });
 
-    // Past the exit and the focus restores that follow it. A sleep, as
-    // `waitFor` here lets the test pass without the fix.
-    await new Promise((resolve) => setTimeout(resolve, EXIT_DURATION + 150));
+    return panel;
+  }
+
+  /** Past the exit and the focus restores that follow it. A sleep, as
+   * `waitFor` lets these tests pass without the fix. */
+  const waitOutExit = () =>
+    new Promise((resolve) => setTimeout(resolve, EXIT_DURATION + 150));
+
+  it('leaves focus on the surface an action opened', async () => {
+    renderWithRoot(<ClosingMenuApp />);
+
+    const panel = await hoverDuringExit('Next item');
+
+    await waitOutExit();
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(panel).toHaveFocus();
+  });
+
+  it('opens no submenu from a submenu trigger it passes over', async () => {
+    renderWithRoot(<ClosingMenuApp withSubmenu />);
+
+    const panel = await hoverDuringExit('More');
+
+    // Past the submenu's 200ms hover delay, still inside the 350ms exit.
+    await new Promise((resolve) => setTimeout(resolve, 250));
+
+    expect(document.querySelector('[role="menu"][aria-label="More"]')).toBe(
+      null,
+    );
+
+    await waitOutExit();
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(panel).toHaveFocus();

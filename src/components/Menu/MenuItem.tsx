@@ -288,7 +288,9 @@ function MenuItemContent<T>(
     ...(isMixed && { 'aria-checked': 'mixed' as const }),
     // A closing menu shrinks and fades under a still pointer. A hover there
     // would focus an item behind the surface the action opened, and the
-    // menu would hand that focus back to its trigger as it unmounts.
+    // menu would hand that focus back to its trigger as it unmounts. A
+    // submenu trigger's hover open needs no guard: `SubMenuTrigger` opens its
+    // popover closed while the menu closes, so nothing shows.
     ...(isClosing && NO_HOVER_START),
   };
 
@@ -435,7 +437,7 @@ function MenuItemContent<T>(
             keyboardShortcutProps,
             'data-has-submenu': submenuContext ? true : undefined,
             // Chained after the item's own hover handlers.
-            onMouseEnter: isClosing ? undefined : submenuContext?.onMouseEnter,
+            onMouseEnter: submenuContext?.onMouseEnter,
             onMouseLeave: submenuContext?.onMouseLeave,
             onBlur: submenuContext?.onBlur,
           },
