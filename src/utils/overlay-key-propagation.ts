@@ -68,7 +68,7 @@ const TRIGGER_OPEN_KEYS = new Set(['ArrowUp', 'ArrowDown']);
  * A picker trigger's `onKeyDown`, before its own key handling. While the
  * popover is closed, a Ctrl or ⌘ combination the trigger does not open with is
  * a page shortcut, such as undo: it travels on, as it does from a plain
- * button. Every other key follows `allowOverlayKeysToPropagate`.
+ * button. Alt is left out: AltGr, which types a character, sets Ctrl too. Every other key follows `allowOverlayKeysToPropagate`.
  */
 export function allowTriggerKeysToPropagate(
   event: MaybeAugmentedKeyboardEvent,
@@ -77,6 +77,8 @@ export function allowTriggerKeysToPropagate(
   if (
     !isOpen &&
     (event.ctrlKey || event.metaKey) &&
+    // AltGr reports Ctrl and Alt together, and types a character.
+    !event.altKey &&
     !TRIGGER_OPEN_KEYS.has(event.key)
   ) {
     // A plain event travels unless stopped, so only a wrapped one is released.

@@ -1102,6 +1102,15 @@ describe('<FilterPicker />', () => {
         expect(keys.filter((key) => key === 'z')).toHaveLength(2);
         expect(keys).not.toContain('a');
         expect(queryByRole('dialog')).not.toBeInTheDocument();
+
+        // A Ctrl-held arrow still opens the popover instead of travelling on.
+        onPageKeyDown.mockClear();
+        await user.keyboard('{Control>}{ArrowDown}{/Control}');
+
+        await waitFor(() => expect(getByRole('dialog')).toBeInTheDocument());
+        expect(
+          onPageKeyDown.mock.calls.map(([event]) => event.key),
+        ).not.toContain('ArrowDown');
       } finally {
         document.removeEventListener('keydown', onPageKeyDown);
       }

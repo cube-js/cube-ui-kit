@@ -1050,11 +1050,14 @@ describe('<Picker />', () => {
         await userEvent.keyboard('{Control>}z{/Control}');
         await userEvent.keyboard('{Meta>}z{/Meta}');
         await userEvent.keyboard('a');
+        // AltGr reports Ctrl and Alt together, and types a character.
+        await userEvent.keyboard('{Control>}{Alt>}q{/Alt}{/Control}');
 
         const keys = onPageKeyDown.mock.calls.map(([event]) => event.key);
 
         expect(keys.filter((key) => key === 'z')).toHaveLength(2);
         expect(keys).not.toContain('a');
+        expect(keys).not.toContain('q');
         expect(queryByRole('dialog')).not.toBeInTheDocument();
 
         // A Ctrl-held arrow still opens the popover instead of travelling on.
