@@ -21,7 +21,7 @@ TSX
 
 ## The modes
 
-**`styles '<json>'`** — the CSS one tasty styles object produces, rendered against `.probe-target`. This is the arbiter for a style rewrite, and it is the only one: the tasty docs are wrong in at least one place (`padding` / `inset` claim unnamed sides go to `0`), so check rather than trust. At-rules are printed nested around the rule, because a `@media` or `@container` condition is usually the whole point of the question.
+**`styles '<json>'`** — the CSS one tasty styles object produces, rendered against `.probe-target`. This is the arbiter for a style rewrite, and it is the only one: check the CSS rather than trust the docs or your memory of them. At-rules are printed nested around the rule, because a `@media` or `@container` condition is usually the whole point of the question.
 
 **`tokens`** — two shapes of the same palette, labelled rather than merged:
 
