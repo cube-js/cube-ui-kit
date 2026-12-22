@@ -1,9 +1,12 @@
+import { CalendarDate } from '@internationalized/date';
 import { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { baseProps } from '../../stories/lists/base-props';
 import { Checkbox } from '../Checkbox/Checkbox';
+import { ColorPicker } from '../ColorPicker/ColorPicker';
 import { ComboBox } from '../ComboBox/ComboBox';
+import { MonthPicker } from '../DatePicker/MonthPicker';
 import { FileInput } from '../FileInput/FileInput';
 import { FilterListBox } from '../FilterListBox/FilterListBox';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
@@ -557,7 +560,7 @@ export const WithDefaultValues: Story = {
  * A read-only form: every field keeps its value at full contrast in a recessed
  * box, checked controls and sliders show a dark mark instead of the brand
  * color, and nothing takes a hover state. Each field's `readonly` mod comes from
- * the form's `isReadOnly`. A date field is left out: its two-digit segments fail
+ * the form's `isReadOnly`. A DatePicker is left out: its two-digit segments fail
  * axe's target size. Its own stories carry that in the a11y baseline, and this
  * one has to stay clean.
  */
@@ -571,6 +574,8 @@ export const ReadOnly: Story = {
         role: 'admin',
         team: 'data',
         tags: ['beta', 'internal'],
+        accent: '#7a4dbf',
+        month: new CalendarDate(2026, 8, 1),
         plan: 'pro',
         newsletter: true,
         alerts: true,
@@ -606,6 +611,8 @@ export const ReadOnly: Story = {
           <FilterPicker.Item key="beta">Beta</FilterPicker.Item>
           <FilterPicker.Item key="internal">Internal</FilterPicker.Item>
         </FilterPicker>
+        <ColorPicker name="accent" label="Accent color" />
+        <MonthPicker name="month" label="Billing month" />
         <RadioGroup name="plan" label="Plan" orientation="horizontal">
           <Radio value="free">Free</Radio>
           <Radio value="pro">Pro</Radio>

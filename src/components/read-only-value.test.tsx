@@ -1,13 +1,20 @@
+import { CalendarDate } from '@internationalized/date';
+
 import {
+  ColorPicker,
   FileInput,
   FilterListBox,
   FilterPicker,
   HueSlider,
   ListBox,
+  MonthPicker,
   Picker,
+  QuarterPicker,
   RangeSlider,
   Slider,
   TextInputMapper,
+  WeekPicker,
+  YearPicker,
 } from '../index';
 import {
   act,
@@ -107,6 +114,72 @@ const PICKER_EDITS: ReadOnlyCase['edits'] = [
     ],
   ),
 ];
+
+/** Opens a field's dialog, and makes the change in it if there is one. */
+async function editInDialog(
+  open: () => Promise<unknown>,
+  edit: () => Promise<unknown>,
+) {
+  await open();
+
+  const dialog = screen.queryByRole('dialog');
+
+  if (!dialog) return;
+
+  await waitFor(() => expect(dialog).toContainElement(focused()));
+  await edit();
+}
+
+const focused = () => document.activeElement as HTMLElement;
+
+/** Tab, since a read-only field keeps its place in the tab order. */
+const pressKeyOn = (button: () => HTMLElement, key: string) => async () => {
+  await userEvent.tab();
+  expect(button()).toHaveFocus();
+  await userEvent.keyboard(key);
+};
+
+const pickGreen = () =>
+  userEvent.click(screen.getByRole('radio', { name: 'Green' }));
+
+const COLOR_PICKER_EDITS: ReadOnlyCase['edits'] = [
+  ['a press', () => editInDialog(() => userEvent.click(trigger()), pickGreen)],
+  ...['{Enter}', ' '].map((key): ReadOnlyCase['edits'][number] => [
+    `the "${key}" key`,
+    () => editInDialog(pressKeyOn(trigger, key), pickGreen),
+  ]),
+];
+
+const calendarButton = () => screen.getByRole('button', { name: /^Calendar/ });
+const periodValue = () => screen.getByTestId('PeriodPickerValue');
+const pickNextPeriod = () => userEvent.keyboard('{ArrowDown}{Enter}');
+
+const PERIOD_PICKER_EDITS: ReadOnlyCase['edits'] = [
+  [
+    'a press on the button',
+    () => editInDialog(() => userEvent.click(calendarButton()), pickNextPeriod),
+  ],
+  [
+    'a press on the value',
+    () => editInDialog(() => userEvent.click(periodValue()), pickNextPeriod),
+  ],
+  ...['{Enter}', ' ', '{Alt>}{ArrowDown}{/Alt}', '{Alt>}{ArrowUp}{/Alt}'].map(
+    (key): ReadOnlyCase['edits'][number] => [
+      `the "${key}" key`,
+      () => editInDialog(pressKeyOn(calendarButton, key), pickNextPeriod),
+    ],
+  ),
+];
+
+const periodPickerCase = (PeriodField: typeof MonthPicker): ReadOnlyCase => ({
+  field: (p) => <PeriodField label="Field" {...p} />,
+  defaultProp: 'defaultValue',
+  changeProp: 'onChange',
+  value: new CalendarDate(2026, 1, 1),
+  nextValue: new CalendarDate(2027, 1, 1),
+  read: () => periodValue().textContent,
+  edits: PERIOD_PICKER_EDITS,
+});
 
 const CASES: [string, ReadOnlyCase][] = [
   [
@@ -299,6 +372,29 @@ const CASES: [string, ReadOnlyCase][] = [
       edits: PICKER_EDITS,
     },
   ],
+  [
+    'ColorPicker',
+    {
+      field: (p) => (
+        <ColorPicker
+          qa="Trigger"
+          label="Field"
+          swatches={[{ color: '#00ff00', label: 'Green' }]}
+          {...p}
+        />
+      ),
+      defaultProp: 'defaultValue',
+      changeProp: 'onChange',
+      value: '#ff0000',
+      nextValue: '#0000ff',
+      read: () => trigger().textContent,
+      edits: COLOR_PICKER_EDITS,
+    },
+  ],
+  ['WeekPicker', periodPickerCase(WeekPicker)],
+  ['MonthPicker', periodPickerCase(MonthPicker)],
+  ['QuarterPicker', periodPickerCase(QuarterPicker)],
+  ['YearPicker', periodPickerCase(YearPicker)],
   [
     'TextInputMapper',
     {

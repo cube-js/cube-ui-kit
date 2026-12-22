@@ -1,3 +1,4 @@
+import { useDescription } from '@react-aria/utils';
 import { Styles, tasty } from '@tenphi/tasty';
 import {
   ForwardedRef,
@@ -5,6 +6,7 @@ import {
   ReactNode,
   RefObject,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -28,7 +30,12 @@ import {
 } from '../../utils/field-layout';
 import { TRIGGER_TOOLTIP_WARNING } from '../../utils/legacy-tooltip';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
+import {
+  getReadOnlyTriggerMods,
+  READ_ONLY_TRIGGER_STYLES,
+} from '../../utils/read-only-trigger';
 import { getValidationTheme } from '../../utils/resolve-validation-props';
+import { mergeStyleLayers } from '../../utils/styles';
 import { wrapWithField } from '../../utils/wrap-with-field';
 import { ColorInput } from '../ColorInput/ColorInput';
 import { ColorPanel } from '../ColorPanel/ColorPanel';
@@ -140,7 +147,7 @@ export interface CubeColorPickerProps
   /** Styles of the color swatch. */
   swatchStyles?: Styles;
   'aria-label'?: string;
-  /** Ids of elements that also describe the trigger, beside the field's own description and message. */
+  /** Ids of elements that also describe the trigger, beside its color and the field's own description and message. */
   'aria-describedby'?: string;
 }
 
@@ -248,6 +255,9 @@ export const ColorPicker = forwardRef(function ColorPicker(
   });
 
   const handleOpenChange = useEvent((next: boolean) => {
+    // Read-only, the editor would only offer changes it can't make.
+    if (next && isReadOnly) return;
+
     setOpen(next);
     onOpenChange?.(next);
   });
@@ -264,6 +274,21 @@ export const ColorPicker = forwardRef(function ColorPicker(
       // the same treatment `Picker` and `Select` give their placeholders.
       <Text.Placeholder>{placeholder}</Text.Placeholder>
     );
+
+  // The color describes the trigger, unless its own text already names it so.
+  // Custom `children` replace that text, so the color then gets a hidden copy.
+  // The trigger's own text is referenced by id instead: with a copy of it, a
+  // search for that text would find two elements.
+  const shownColorId = useId();
+  const isDescribedByShownColor =
+    children === undefined && !!color && !!(props.label || ariaLabel);
+  const { 'aria-describedby': hiddenColorId } = useDescription(
+    children !== undefined && colorText ? colorText : undefined,
+  );
+  const triggerDescribedBy =
+    [isDescribedByShownColor ? shownColorId : hiddenColorId, ariaDescribedBy]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   const isPopoverOpen = controlledOpen ?? isOpen;
 
@@ -297,14 +322,21 @@ export const ColorPicker = forwardRef(function ColorPicker(
           // `false`, not `undefined`: Item reads `undefined` as its automatic
           // tooltip for a cut-off label.
           tooltip={isPopoverOpen ? false : (tooltip ?? triggerTooltip)}
-          isDisabled={isEditingDisabled || isReadOnly}
+          isDisabled={isEditingDisabled}
           autoFocus={autoFocus}
           aria-label={ariaLabel}
+          labelProps={
+            isDescribedByShownColor ? { id: shownColorId } : undefined
+          }
           // The trigger is the control, so the field's description and
-          // message describe it.
-          aria-describedby={ariaDescribedBy}
-          mods={{ placeholder: !color, ...props.mods }}
-          styles={triggerStyles}
+          // message describe it too.
+          aria-describedby={triggerDescribedBy}
+          mods={{
+            placeholder: !color,
+            ...getReadOnlyTriggerMods(isReadOnly),
+            ...props.mods,
+          }}
+          styles={mergeStyleLayers(READ_ONLY_TRIGGER_STYLES, triggerStyles)}
         >
           {label}
         </ItemButton>

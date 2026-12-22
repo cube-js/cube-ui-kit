@@ -3,6 +3,7 @@ import { parseDate, parseTime } from '@internationalized/date';
 import {
   Checkbox,
   ColorInput,
+  ColorPicker,
   ComboBox,
   CommandTextArea,
   DateInput,
@@ -78,6 +79,11 @@ const BOXED_FIELDS: [string, string, (props: Props) => ReactElement][] = [
     (p) => <CommandTextArea label="Field" defaultValue="a" {...p} />,
   ],
   ['ColorInput', 'InputWrapper', (p) => <ColorInput label="Field" {...p} />],
+  [
+    'ColorPicker',
+    'ColorPickerTrigger',
+    (p) => <ColorPicker label="Field" {...p} />,
+  ],
   [
     'TagInput',
     'InputWrapper',
@@ -190,6 +196,8 @@ const BOXED_FIELDS: [string, string, (props: Props) => ReactElement][] = [
 
 /** The fields among them whose control takes a hover state, with its role. */
 const HOVERED_FIELDS: Record<string, string> = {
+  ColorPicker: 'button',
+  PeriodPicker: 'button',
   FileInput: 'button',
   ListBox: 'option',
   FilterListBox: 'option',

@@ -10,11 +10,11 @@ export function getReadOnlyTriggerMods(isReadOnly: boolean | undefined): Mods {
 }
 
 /**
- * How a `Select`, `Picker` or `FilterPicker` trigger looks read-only: flat, and
- * the neutral outline one in the softer border of a read-only text input. Its
- * fill is already the recessed one. The first style layer of the trigger, so a
- * caller's `triggerStyles` still replace it, and each map extends the
- * trigger's own.
+ * How the trigger button of a field such as `Select` or `ColorPicker` looks
+ * read-only: flat, and the neutral outline one in the softer border of a
+ * read-only text input. Its fill is already the recessed one. The first style
+ * layer of the trigger, so a caller's `triggerStyles` still replace it, and each
+ * map extends the trigger's own.
  */
 export const READ_ONLY_TRIGGER_STYLES: Styles = {
   '@readonly-outline':
