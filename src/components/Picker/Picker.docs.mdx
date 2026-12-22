@@ -55,6 +55,7 @@ Choose a different component when the interaction has another shape:
 - **`defaultFocusedKey`** `Key` — The option focused each time the popover opens, instead of the first selected option, such as an action row so that Enter runs it. While it is disabled, or missing when the popover opens, the list focuses the first selected option. See [Action Row](#action-row)
 - **`showSelectAll`** `boolean` (default: `false`) — Whether to show "Select All" option in multiple selection mode
 - **`selectAllLabel`** `ReactNode` (default: `Select All`) — Label for the "Select All" option
+- **`emptyLabel`** `ReactNode` (default: `No items`) — Label shown when the list is empty. It wraps to the list's width, so a long message, or an action in it, stays in view. See [Empty List](#empty-list)
 - **`disallowEmptySelection`** `boolean` (default: `false`) — Whether to disallow empty selection. In single selection mode, re-selecting the current item becomes a no-op: `onSelectionChange` is not fired and the popover closes
 - **`disabledKeys`** `Key[]` — Array of keys for disabled items
 - **`isClearable`** `boolean` (default: `false`) — Whether the picker shows a clear button when a selection is made
@@ -669,6 +670,18 @@ Add helpful description text below the label.
 >
   <Picker.Item key="apple">Apple</Picker.Item>
   <Picker.Item key="banana">Banana</Picker.Item>
+</Picker>
+```
+
+### Empty List
+
+<Story of={PickerStories.EmptyLabel} />
+
+When there is nothing to choose from, say why with `emptyLabel` instead of the default "No items". Don't add a disabled option for it: the arrow keys stop on a disabled option, and it reads as a choice that is unavailable. Screen readers hear `emptyLabel` as the list's description.
+
+```jsx
+<Picker label="Chart" items={[]} emptyLabel="No charts are available">
+  {(item) => <Picker.Item key={item.key}>{item.label}</Picker.Item>}
 </Picker>
 ```
 

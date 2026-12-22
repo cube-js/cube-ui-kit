@@ -56,10 +56,7 @@ import type { FieldBaseProps } from '../../types';
 
 export interface CubePickerProps<T>
   extends
-    Omit<
-      CubeListBoxProps<T>,
-      'size' | 'shape' | 'emptyLabel' | 'isFocusWithin'
-    >,
+    Omit<CubeListBoxProps<T>, 'size' | 'shape' | 'isFocusWithin'>,
     // `tooltip` is declared below, for the trigger; the label's info badge is
     // `labelTooltip`. Of the item's style props, only the field layout ones
     // apply, through `FieldLayoutStyleProps`. The trigger is an `ItemButton`,
@@ -300,6 +297,7 @@ export const Picker = forwardRef(function Picker<T extends object>(
     defaultFocusedKey,
     showSelectAll,
     selectAllLabel = t('picker.all', 'All'),
+    emptyLabel,
     items,
     header,
     footer,
@@ -940,6 +938,7 @@ export const Picker = forwardRef(function Picker<T extends object>(
                 shape="popover"
                 showSelectAll={showSelectAll}
                 selectAllLabel={selectAllLabel}
+                emptyLabel={emptyLabel}
                 header={header}
                 footer={footer}
                 headerStyles={headerStyles}

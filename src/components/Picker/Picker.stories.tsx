@@ -1,9 +1,12 @@
 import { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { Key } from 'react-aria';
+import { userEvent, within } from 'storybook/test';
 
+import { BarChartIcon } from '../../icons/BarChartIcon';
 import { ReloadIcon } from '../../icons/ReloadIcon';
 import { NO_SNAPSHOT } from '../../stories/chromatic';
+import { waitForOverlay, waitForTransitions } from '../../stories/interactions';
 import { Flex } from '../Flex/Flex';
 import { Text } from '../Text/Text';
 
@@ -15,6 +18,17 @@ const meta = {
   args: { fieldStyles: { width: '0 320px 100%' } },
   parameters: {
     layout: 'centered',
+  },
+  argTypes: {
+    /* Content */
+    emptyLabel: {
+      control: { type: 'text' },
+      description: 'Label shown when the list is empty',
+      table: {
+        defaultValue: { summary: 'No items' },
+        type: { summary: 'ReactNode' },
+      },
+    },
   },
   tags: ['autodocs'],
 } satisfies Meta<typeof Picker>;
@@ -484,6 +498,24 @@ export const LoadingState: Story = {
     children: fruits.map((fruit) => (
       <Picker.Item key={fruit.key}>{fruit.label}</Picker.Item>
     )),
+  },
+};
+
+export const EmptyLabel: Story = {
+  args: {
+    // An icon, not a placeholder, whose grey falls short of the contrast a new
+    // story must meet (see `scripts/a11y-baseline.json`).
+    'aria-label': 'Charts',
+    icon: <BarChartIcon />,
+    rightIcon: null,
+    emptyLabel: 'No charts are available',
+    children: [],
+  },
+  // The label shows only in the open list.
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button'));
+    await waitForOverlay('listbox');
+    await waitForTransitions();
   },
 };
 
