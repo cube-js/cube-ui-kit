@@ -467,6 +467,36 @@ describe('<ItemAction />', () => {
       },
     );
 
+    it.each([
+      ['appears', false, undefined, false, REASON],
+      ['appears as it gets disabled', false, undefined, true, REASON],
+      ['clears as it gets enabled', true, REASON, false, undefined],
+    ])(
+      'keeps focus when the tooltip %s',
+      async (_name, wasDisabled, before, isDisabled, after) => {
+        const { rerender } = renderWithRoot(
+          <ItemAction isDisabled={wasDisabled} tooltip={before}>
+            Restore
+          </ItemAction>,
+        );
+
+        await userEvent.tab();
+
+        const action = screen.getByRole('button', { name: 'Restore' });
+
+        expect(action).toHaveFocus();
+
+        rerender(
+          <ItemAction isDisabled={isDisabled} tooltip={after}>
+            Restore
+          </ItemAction>,
+        );
+
+        expect(screen.getByRole('button', { name: 'Restore' })).toBe(action);
+        expect(action).toHaveFocus();
+      },
+    );
+
     it('keeps an explicit aria-label', () => {
       renderWithRoot(
         <ItemAction aria-label="Restore Q3 report" tooltip={REASON}>

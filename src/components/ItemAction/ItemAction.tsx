@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { CubeUseActionProps, useAction } from '../../hooks/use-action';
+import { useAutoTooltip } from '../../hooks/use-auto-tooltip';
 import { CheckIcon } from '../../icons/CheckIcon';
 import { LoadingIcon } from '../../icons/LoadingIcon';
 import { useItemActionContext } from '../../providers/ItemActionContext';
@@ -243,7 +244,6 @@ export const ItemAction = forwardRef(function ItemAction(
     ...mods,
   };
 
-  // Extract tooltip content and props
   const tooltipContent =
     typeof tooltip === 'string'
       ? tooltip
@@ -251,10 +251,14 @@ export const ItemAction = forwardRef(function ItemAction(
         ? tooltip.title
         : undefined;
 
-  const { title: _title, ...tooltipProps } =
-    typeof tooltip === 'object' ? tooltip : {};
-
-  const hasTooltip = !!tooltipContent;
+  // As on `Button`, the action keeps its node, and so its focus, when the
+  // tooltip comes or goes, such as a reason that clears.
+  const { isTooltipActive, renderWithTooltip } = useAutoTooltip({
+    // An object with no `title` would ask for the automatic tooltip.
+    tooltip: tooltipContent ? tooltip : undefined,
+    children,
+    isControlDisabled: isDisabled,
+  });
 
   // An explicit `aria-label` always wins, then the visible label: a tooltip only
   // names an icon-only action. Rich tooltip content can't serve as a name, so
@@ -298,7 +302,7 @@ export const ItemAction = forwardRef(function ItemAction(
   // `MenuTrigger`'s `onKeyDown` included.
   const { isNativelyDisabled, inertProps } = getDisabledElementProps({
     isDisabled,
-    keepEvents: isLoading || (hasTooltip && !isDisabledInherited),
+    keepEvents: isLoading || (isTooltipActive && !isDisabledInherited),
     as: typeof actionProps.as === 'string' ? actionProps.as : undefined,
   });
 
@@ -355,16 +359,7 @@ export const ItemAction = forwardRef(function ItemAction(
     );
   };
 
-  // Wrap with tooltip if needed
-  if (hasTooltip) {
-    return (
-      <TooltipProvider title={tooltipContent} {...tooltipProps}>
-        {(triggerProps, tooltipRef) => renderButton(triggerProps, tooltipRef)}
-      </TooltipProvider>
-    );
-  }
-
-  return renderButton();
+  return renderWithTooltip(renderButton, undefined);
 });
 
 export type { CubeItemActionProps as ItemActionProps };

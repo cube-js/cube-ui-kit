@@ -105,5 +105,5 @@ A disabled or loading action stays reachable only where keyboard users need it:
 
 ### ARIA Properties
 
-- `aria-label` – Taken from a plain-text `tooltip` on an icon-only action when none is passed. An action with a label is named by it.
+- `aria-label` – Taken from a plain-text `tooltip` on an icon-only action when none is passed. An action with `children` is named by them, so pass an icon through `icon`, not as `children`.
 - `aria-disabled` – Announces the disabled state where the native `disabled` attribute would drop focus or hover: on a loading action, an action with a tooltip that disables itself, and a link action. The action is kept inert: activation handlers are dropped and clicks do nothing.
