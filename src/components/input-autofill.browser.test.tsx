@@ -194,12 +194,15 @@ describe('Autofilled inputs', () => {
     renderWithRoot(field);
 
     const input = screen.getByRole('textbox');
-    const fill = await paintedFill(input);
     const color = await paintedText(input);
+
+    // The same point without the text: the blocks do cover it.
+    input.style.setProperty('-webkit-text-fill-color', 'transparent');
+    expect(await paintedText(input)).not.toBe(color);
+    input.style.removeProperty('-webkit-text-fill-color');
 
     await autofill(input);
 
-    expect(color).not.toBe(fill);
     expect(await paintedText(input)).toBe(color);
   });
 
