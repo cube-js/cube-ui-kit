@@ -169,7 +169,8 @@ export const DEFAULT_INPUT_STYLES: Styles = {
   recipe: 'reset input / input-autofill',
   placeSelf: 'stretch',
   width: 'initial 100% 100%',
-  transition: 'theme',
+  // Not the fill (the `input-autofill` recipe says why).
+  transition: 'color',
   radius: INPUT_RADIUS,
   padding: '$vertical-padding $right-padding $vertical-padding $left-padding',
   textAlign: 'left',
