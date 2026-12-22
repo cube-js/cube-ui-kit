@@ -583,6 +583,22 @@ describe('<InfoBadge />', () => {
       expect(badge).toHaveAttribute('aria-describedby', tooltip.id);
     });
 
+    // A natively disabled control fires no `click` for a tap inside it either.
+    it('opens the tooltip on a tap inside a disabled control', async () => {
+      renderWithRoot(
+        <ItemButton isDisabled suffix={<InfoBadge tooltip="Some details" />}>
+          Schema
+        </ItemButton>,
+      );
+
+      expect(screen.getByRole('button')).toBeDisabled();
+      await tap(screen.getByTestId('InfoBadge'));
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent(
+        'Some details',
+      );
+    });
+
     it('closes the tooltip on a second tap', async () => {
       renderWithRoot(<InfoBadge tooltip="Some details" />);
 

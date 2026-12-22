@@ -11,6 +11,7 @@ import {
 } from '../../test';
 import { Button } from '../Button/Button';
 import { ItemAction } from '../ItemAction/ItemAction';
+import { Radio } from '../RadioGroup/Radio';
 import { Tag } from '../Tag/Tag';
 
 import { TooltipProvider } from './TooltipProvider';
@@ -415,6 +416,90 @@ describe('<TooltipProvider />', () => {
 
       expect(onClick).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    /**
+     * The reason a control is refused, on a wrapper around it (Cloud's
+     * `RefusedControl`). A natively disabled control fires no `click`, so the
+     * tap ends on `pointerup`.
+     */
+    describe('around a disabled control', () => {
+      const Refused = ({ title, label }: { title: string; label: string }) => (
+        <TooltipProvider title={title}>
+          {(triggerProps, ref) => (
+            <div {...triggerProps} ref={ref as RefObject<HTMLDivElement>}>
+              <Radio.Group isDisabled type="button" aria-label={label}>
+                <Radio value="on">{label}</Radio>
+              </Radio.Group>
+            </div>
+          )}
+        </TooltipProvider>
+      );
+
+      it('toggles on a tap on a natively disabled control', async () => {
+        renderWithRoot(<Refused title="Why" label="Freeze" />);
+
+        const radio = screen.getByRole('radio');
+
+        expect(radio).toBeDisabled();
+        await tap(radio);
+        expect(await screen.findByRole('tooltip')).toHaveTextContent('Why');
+
+        await tap(radio);
+        await waitFor(() => {
+          expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+        });
+      });
+
+      it('toggles on a tap on an `aria-disabled` control', async () => {
+        renderWithRoot(<ItemAction isDisabled tooltip="Why" icon={<span />} />);
+
+        const action = screen.getByRole('button');
+
+        expect(action).toHaveAttribute('aria-disabled', 'true');
+        await tap(action);
+        expect(await screen.findByRole('tooltip')).toHaveTextContent('Why');
+
+        await tap(action);
+        await waitFor(() => {
+          expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+        });
+      });
+
+      it('ignores a touch that turned into a scroll', async () => {
+        renderWithRoot(<Refused title="Why" label="Freeze" />);
+
+        const radio = screen.getByRole('radio');
+
+        fireEvent.pointerDown(radio, { pointerType: 'touch' });
+        fireEvent.pointerCancel(radio, { pointerType: 'touch' });
+        fireEvent.pointerUp(radio, { pointerType: 'touch' });
+
+        await act(async () => {});
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      });
+
+      // React Aria waits for the `click` of a press outside, which a natively
+      // disabled control never fires.
+      it('closes on a tap on another disabled control', async () => {
+        renderWithRoot(
+          <>
+            <Refused title="First reason" label="First" />
+            <Refused title="Second reason" label="Second" />
+          </>,
+        );
+
+        await tap(screen.getByRole('radio', { name: 'First' }));
+        await screen.findByRole('tooltip');
+        await tap(screen.getByRole('radio', { name: 'Second' }));
+
+        await waitFor(() => {
+          const tooltips = screen.getAllByRole('tooltip');
+
+          expect(tooltips).toHaveLength(1);
+          expect(tooltips[0]).toHaveTextContent('Second reason');
+        });
+      });
     });
 
     // `CopySnippet`'s copy and show buttons sit inside its trigger.

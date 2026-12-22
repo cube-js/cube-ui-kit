@@ -792,6 +792,7 @@ export const InlineInput = forwardRef<CubeInlineInputRef, CubeInlineInputProps>(
     const { labelRef: tooltipLabelRef, renderWithTooltip } = useAutoTooltip({
       tooltip: isEditing || renderDisplay ? false : tooltip,
       children: displayedValue,
+      isControlDisabled: isDisabled,
     });
 
     // Wire pointer/keyboard activators only when relevant. Hosts that drive

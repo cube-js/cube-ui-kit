@@ -268,7 +268,7 @@ A disabled button keeps showing its tooltip. Browsers stop dispatching mouse eve
 
 Only a tooltip you pass counts: a string, or an object with a `title` and no `auto: true`. The automatic tooltip that shows a truncated label depends on the layout, so a disabled button with only that one stays natively disabled, and whether it is a Tab stop does not change with the window width.
 
-Give a disabled button its own `tooltip` rather than wrapping it in a `TooltipProvider`: a natively disabled button receives neither hover nor focus, so a tooltip around it never opens.
+Give a disabled button its own `tooltip` rather than making it the child of a `TooltipProvider`: a natively disabled button receives neither hover nor focus, so that tooltip never opens.
 
 <Story of={ButtonStories.DisabledWithTooltip} />
 

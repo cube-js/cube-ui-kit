@@ -17,13 +17,12 @@ import { flushSync } from 'react-dom';
 import { isLastPressIn, trackPresses } from '../components/Tooltip/last-press';
 import { CubeTooltipProps } from '../components/Tooltip/Tooltip';
 import {
+  canTapTooltip,
   createProviderTooltip,
   CubeTooltipProviderProps,
+  useTapTooltipTriggerBinding,
 } from '../components/Tooltip/TooltipProvider';
-import {
-  TooltipTriggerBindingProps,
-  useTooltipTriggerBinding,
-} from '../components/Tooltip/TooltipTrigger';
+import { TooltipTriggerBindingProps } from '../components/Tooltip/TooltipTrigger';
 
 import { useLayoutEffect } from './use-layout-effect';
 
@@ -53,6 +52,13 @@ export interface UseAutoTooltipOptions {
   labelRef?: Ref<HTMLElement>;
   /** The caller's own ref to the description element, as `labelRef`. */
   descriptionRef?: Ref<HTMLElement>;
+  /**
+   * Whether the element is a control that is disabled, or loading and so can't
+   * be pressed. A tap on it has no action to run, so it toggles the tooltip the
+   * caller set, which usually says why the control is disabled. The automatic
+   * tooltip stays on hover.
+   */
+  isControlDisabled?: boolean;
 }
 
 function assignRef(ref: unknown, element: HTMLElement | null) {
@@ -84,22 +90,33 @@ const MOUSE_HOVER_HANDLERS = [
   'onMouseLeave',
   'onTouchStart',
 ] as const;
+/** What `useTapTooltip` adds, forwarded only while a tap toggles the tooltip. */
+const TAP_HANDLERS = [
+  'onPointerDownCapture',
+  'onPointerUpCapture',
+  'onPointerCancelCapture',
+  'onClickCapture',
+] as const;
 
 type TriggerHandlerName =
   | (typeof FOCUS_TRIGGER_HANDLERS)[number]
   | (typeof POINTER_HOVER_HANDLERS)[number]
-  | (typeof MOUSE_HOVER_HANDLERS)[number];
+  | (typeof MOUSE_HOVER_HANDLERS)[number]
+  | (typeof TAP_HANDLERS)[number];
 
 type TriggerHandlers = Partial<
   Record<TriggerHandlerName, (event: SyntheticEvent) => void>
 >;
 
-function getTriggerHandlerNames(): readonly TriggerHandlerName[] {
+function getTriggerHandlerNames(
+  takesTap: boolean,
+): readonly TriggerHandlerName[] {
   return [
     ...FOCUS_TRIGGER_HANDLERS,
     ...(typeof PointerEvent === 'undefined'
       ? MOUSE_HOVER_HANDLERS
       : POINTER_HOVER_HANDLERS),
+    ...(takesTap ? TAP_HANDLERS : []),
   ];
 }
 
@@ -117,6 +134,8 @@ interface AutoTooltipLayerProps {
    * next arrival.
    */
   isAutoTooltip: boolean;
+  /** Whether a tap on the element toggles the tooltip. */
+  takesTap: boolean;
 }
 
 /**
@@ -133,10 +152,11 @@ function AutoTooltipLayer({
   handlersRef,
   onDescribedByChange,
   isAutoTooltip,
+  takesTap,
 }: AutoTooltipLayerProps) {
   const isSSR = useIsSSR();
   const { triggerProps, renderTooltip, openUnderPointer } =
-    useTooltipTriggerBinding(options, tooltip);
+    useTapTooltipTriggerBinding(options, tooltip, takesTap);
   const describedBy = triggerProps['aria-describedby'];
 
   // The text can get cut off under the user's resting pointer, such as a
@@ -338,7 +358,10 @@ function resolveTooltip({
   description,
   labelProps,
   truncation,
-}: Omit<UseAutoTooltipOptions, 'labelRef' | 'descriptionRef'> & {
+}: Omit<
+  UseAutoTooltipOptions,
+  'labelRef' | 'descriptionRef' | 'isControlDisabled'
+> & {
   truncation: Truncation;
 }): Omit<CubeTooltipProviderProps, 'children'> | null {
   if (!tooltip) return null;
@@ -429,6 +452,7 @@ export function useAutoTooltip({
   labelProps,
   labelRef: labelRefOption,
   descriptionRef: descriptionRefOption,
+  isControlDisabled = false,
 }: UseAutoTooltipOptions) {
   const allowsAuto = allowsAutoTooltip(tooltip);
   const ownTitle = getOwnAutoTitle(tooltip);
@@ -675,15 +699,30 @@ export function useAutoTooltip({
     // A caller that positions the tooltip against an element of its own (the
     // `Layout.Header` title) passes that ref, and the element gets it too.
     const anchorRef = targetRef ?? triggerRef;
+    const options = { ...triggerOptions, isDisabled, targetRef: anchorRef };
+    const tooltipElement = createProviderTooltip({
+      title,
+      tooltipStyles,
+      width,
+      qa,
+      isDisabled,
+    });
+    const takesTap =
+      isControlDisabled &&
+      !isAutoTooltipEnabled &&
+      canTapTooltip(options, tooltipElement);
 
     // The automatic tooltip shows the cut-off text, which the element already
     // carries in full, so it doesn't describe the element: a screen reader
     // would read the label twice. A title the caller set does describe it.
     const forwardedProps: Record<string, unknown> = {
       'aria-describedby': hasOwnTitle(tooltip) ? describedBy : undefined,
+      // The mark `useTapTooltip` looks for: a tap goes to the nearest marked
+      // element, so without it a tooltip trigger around this one takes the tap.
+      ...(takesTap ? { 'data-tap-tooltip': '' } : null),
     };
 
-    for (const name of getTriggerHandlerNames()) {
+    for (const name of getTriggerHandlerNames(takesTap)) {
       forwardedProps[name] = (event: SyntheticEvent) =>
         handlersRef.current?.[name]?.(event);
     }
@@ -692,18 +731,13 @@ export function useAutoTooltip({
       <>
         {renderElement(forwardedProps, anchorRef)}
         <AutoTooltipLayer
-          options={{ ...triggerOptions, isDisabled, targetRef: anchorRef }}
-          tooltip={createProviderTooltip({
-            title,
-            tooltipStyles,
-            width,
-            qa,
-            isDisabled,
-          })}
+          options={options}
+          tooltip={tooltipElement}
           placement={placement ?? defaultTooltipPlacement}
           handlersRef={handlersRef}
           onDescribedByChange={updateDescribedBy}
           isAutoTooltip={isAutoTooltipEnabled}
+          takesTap={takesTap}
         />
       </>
     );

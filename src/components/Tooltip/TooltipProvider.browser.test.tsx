@@ -2,6 +2,7 @@ import { RefObject } from 'react';
 
 import { renderWithRoot, screen, waitFor } from '../../test';
 import { centerOf, tapAt, useTouchEmulation } from '../../test/touch';
+import { Radio } from '../RadioGroup/Radio';
 
 import { TooltipProvider } from './TooltipProvider';
 
@@ -40,6 +41,47 @@ describe('<TooltipProvider /> render function on a touch screen', () => {
     );
 
     await tapAt(centerOf(trigger));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
+    );
+  });
+
+  // Chromium sends a natively disabled control the pointer events of a tap and
+  // no `click`, which no simulated event can vouch for.
+  it('moves between the tooltips around disabled controls', async () => {
+    renderWithRoot(
+      <div style={{ padding: 40, display: 'grid', gap: 80 }}>
+        {['Rows', 'Columns'].map((label) => (
+          <TooltipProvider key={label} title={`${label} are locked`}>
+            {(triggerProps, ref) => (
+              <div {...triggerProps} ref={ref as RefObject<HTMLDivElement>}>
+                <Radio.Group isDisabled type="button" aria-label={label}>
+                  <Radio value="on">{label}</Radio>
+                </Radio.Group>
+              </div>
+            )}
+          </TooltipProvider>
+        ))}
+      </div>,
+    );
+
+    await tapAt(centerOf(screen.getByText('Rows')));
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'Rows are locked',
+    );
+
+    await tapAt(centerOf(screen.getByText('Columns')));
+
+    await waitFor(() => {
+      const tooltips = screen.getAllByRole('tooltip');
+
+      expect(tooltips).toHaveLength(1);
+      expect(tooltips[0]).toHaveTextContent('Columns are locked');
+    });
+
+    await tapAt(centerOf(screen.getByText('Columns')));
 
     await waitFor(() =>
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),

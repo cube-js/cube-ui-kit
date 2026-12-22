@@ -191,11 +191,6 @@ function Switch(rawProps: WithNullableSelected<CubeSwitchProps>, ref) {
   let inputRef = useRef(null);
   let domRef = useFocusableRef(ref, inputRef);
 
-  let { renderWithTooltip, isTooltipActive } = useAutoTooltip({
-    tooltip,
-    children: null,
-  });
-
   // React Aria writes `form` onto the input as the id of its `<form>`, so the
   // form instance would render as `form="[object Object]"` and detach it. It
   // reads `children` only to warn about a switch with no visible label; a
@@ -205,6 +200,12 @@ function Switch(rawProps: WithNullableSelected<CubeSwitchProps>, ref) {
     useToggleState(props),
     inputRef,
   );
+
+  let { renderWithTooltip, isTooltipActive } = useAutoTooltip({
+    tooltip,
+    children: null,
+    isControlDisabled: isInputDisabled,
+  });
 
   // A disabled switch with a tooltip keeps its focus, as `Checkbox` does: the
   // tooltip is usually the reason it is disabled, and focus is how the keyboard

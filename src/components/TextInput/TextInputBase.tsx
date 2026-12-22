@@ -474,9 +474,12 @@ function TextInputBase(props: CubeTextInputBaseProps, ref) {
 
   inputRef = useCombinedRefs(inputRef);
 
+  const isInputDisabled = !!(isDisabled ?? inputProps?.disabled);
+
   let { renderWithTooltip, isTooltipActive } = useAutoTooltip({
     tooltip,
     children: null,
+    isControlDisabled: isInputDisabled,
   });
 
   // Expose imperative interface for ref
@@ -551,8 +554,6 @@ function TextInputBase(props: CubeTextInputBaseProps, ref) {
           fontFamily: 'text-security-disc',
         }
       : {};
-
-  const isInputDisabled = !!(isDisabled ?? inputProps.disabled);
 
   // A disabled input with a tooltip keeps its focus, as `Checkbox` and `Switch` do: the tooltip is
   // usually the reason it is disabled, and focus is how the keyboard opens it. It is

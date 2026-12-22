@@ -15,6 +15,7 @@ import {
   CubeTooltipTriggerProps,
   isEmptyTooltip,
   TooltipTrigger,
+  TooltipTriggerBinding,
   TooltipTriggerBindingProps,
   TooltipTriggerFunction,
   useTooltipTriggerBinding,
@@ -65,39 +66,36 @@ export function createProviderTooltip({
 }
 
 /**
- * The render-function form of `TooltipProvider`, whose trigger may be anything,
- * a plain element included. A tap toggles its tooltip, unless the tap lands in
- * a control, the trigger or one around it, which runs its action instead.
- * The tap still reaches the trigger's own handlers and those around it that
- * are no control, such as the click of a card, or a dashboard widget that
- * selects on `pointerdown`.
+ * Whether a tap may toggle the tooltip. A focus-only tooltip, a disabled one
+ * and one with nothing to show leave the tap to what is around the trigger.
+ */
+export function canTapTooltip(
+  { isDisabled, trigger }: TooltipTriggerBindingProps,
+  tooltip: ReactElement<CubeTooltipProps>,
+): boolean {
+  return !isDisabled && trigger !== 'focus' && !isEmptyTooltip(tooltip);
+}
+
+/**
+ * `useTooltipTriggerBinding` for a trigger whose tap toggles the tooltip too
+ * while `takesTap`, unless the tap lands in an enabled control, the trigger or
+ * one inside or around it, which runs its action instead. The tap still reaches
+ * the trigger's own handlers and those around it that are no control, such as
+ * the click of a card, or a dashboard widget that selects on `pointerdown`.
  *
  * The tap handlers go on the trigger, and a guard that stops taps goes around
  * the portaled tooltip only: an element around the trigger would break a
  * parent's `:first-child` and `> *` rules.
  */
-function TapTooltipTrigger({
-  children,
-  tooltip,
-  ...props
-}: TooltipTriggerBindingProps & {
-  children: TooltipTriggerFunction;
-  tooltip: ReactElement<CubeTooltipProps>;
-}) {
-  const {
-    isOpen,
-    defaultOpen,
-    onOpenChange,
-    isMaterial,
-    isDisabled,
-    trigger,
-    targetRef,
-  } = props;
+export function useTapTooltipTriggerBinding(
+  props: TooltipTriggerBindingProps,
+  tooltip: ReactElement<CubeTooltipProps>,
+  takesTap: boolean,
+): TooltipTriggerBinding {
+  const { isOpen, defaultOpen, onOpenChange, isMaterial, targetRef } = props;
   const ownRef = useRef<HTMLElement>(null!);
   const triggerRef = targetRef ?? ownRef;
 
-  // A focus-only tooltip and one with nothing to show leave the tap to what is
-  // around them.
   const {
     guardProps,
     triggerProps: tapTriggerProps,
@@ -107,12 +105,12 @@ function TapTooltipTrigger({
     defaultOpen,
     onOpenChange,
     isMaterial,
-    isDisabled: isDisabled || trigger === 'focus' || isEmptyTooltip(tooltip),
+    isDisabled: !takesTap,
     yieldToControls: true,
     guardRef: triggerRef,
   });
 
-  const { triggerProps, renderTooltip } = useTooltipTriggerBinding(
+  const { triggerProps, renderTooltip, ...binding } = useTooltipTriggerBinding(
     {
       ...props,
       ...tooltipProps,
@@ -122,10 +120,33 @@ function TapTooltipTrigger({
     tooltip,
   );
 
+  return {
+    ...binding,
+    triggerProps: mergeProps(triggerProps, tapTriggerProps),
+    renderTooltip: (placement) =>
+      renderTooltip(placement, takesTap ? guardProps : undefined),
+  };
+}
+
+/**
+ * The render-function form of `TooltipProvider`, whose trigger may be anything,
+ * a plain element included, so a tap toggles its tooltip.
+ */
+function TapTooltipTrigger({
+  children,
+  tooltip,
+  ...props
+}: TooltipTriggerBindingProps & {
+  children: TooltipTriggerFunction;
+  tooltip: ReactElement<CubeTooltipProps>;
+}) {
+  const { triggerProps, triggerRef, renderTooltip } =
+    useTapTooltipTriggerBinding(props, tooltip, canTapTooltip(props, tooltip));
+
   return (
     <>
-      {children(mergeProps(triggerProps, tapTriggerProps), triggerRef)}
-      {renderTooltip(props.placement, guardProps)}
+      {children(triggerProps, triggerRef)}
+      {renderTooltip(props.placement)}
     </>
   );
 }

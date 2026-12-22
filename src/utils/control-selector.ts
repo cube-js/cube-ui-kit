@@ -34,6 +34,9 @@ export const CONTROL_SELECTOR = [
   ...['tr', 'td', 'th'].map((tag) => `${tag}[tabindex]`),
 ].join(', ');
 
+/** A control that is disabled, natively or for assistive technology only. */
+export const DISABLED_SELECTOR = ':disabled, [aria-disabled="true"]';
+
 /**
  * The attributes `CONTROL_SELECTOR` reads, so an observer can re-check when an
  * element turns into a control or stops being one after mount.

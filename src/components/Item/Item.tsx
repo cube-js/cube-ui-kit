@@ -1432,6 +1432,7 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
     // is handed to it rather than lost under the spread below.
     descriptionRef: (descriptionProps as { ref?: Ref<HTMLElement> } | undefined)
       ?.ref,
+    isControlDisabled: finalIsDisabled,
   });
 
   // A disabled item still has to be able to show its tooltip — that is usually

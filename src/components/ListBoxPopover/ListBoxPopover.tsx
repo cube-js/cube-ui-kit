@@ -15,6 +15,7 @@ import { mergeRefs } from '../../hooks/use-combined-refs';
 import { useEvent } from '../../hooks/use-event';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
 import { useI18n } from '../../i18n/use-i18n';
+import { DISABLED_SELECTOR } from '../../utils/control-selector';
 import { mergeProps } from '../../utils/merge-props';
 import { FIELD_POPOVER_WIDTH } from '../../utils/popover-width';
 import { DisplayTransition } from '../DisplayTransition/DisplayTransition';
@@ -118,8 +119,6 @@ const CONTROL_SELECTOR =
 // The layer a field sits in: a dialog, popover or tray, otherwise the page.
 const LAYER_SELECTOR =
   '[role="dialog"], [role="alertdialog"], [data-overlay-layer]';
-
-const DISABLED_SELECTOR = ':disabled, [aria-disabled="true"]';
 
 // An enabled control apart from the field, in the field's own layer. A press
 // anywhere else counts as blank space and keeps the field's focus and draft:
