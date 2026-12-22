@@ -178,3 +178,84 @@ describe('Slider value={null}', () => {
     expect(end).toHaveValue('0');
   });
 });
+
+/**
+ * The thumb shows the hue the slider holds. `HueSlider` used to color it from
+ * its own props, so in a form it stayed at hue 0 until the user moved it.
+ */
+describe('HueSlider thumb color', () => {
+  const thumbColor = () =>
+    screen
+      .getByTestId('SliderThumb')
+      .style.getPropertyValue('--slider-thumb-color');
+
+  /** The thumb color of a `HueSlider` that holds `hue` outside a form. */
+  function colorOf(hue: number) {
+    const { unmount } = renderWithRoot(
+      <HueSlider label="Hue" defaultValue={hue} />,
+    );
+    const color = thumbColor();
+
+    unmount();
+
+    return color;
+  }
+
+  it("follows the form's value", async () => {
+    const [initial, set, moved] = [200, 100, 101].map(colorOf);
+
+    expect(new Set([initial, set, moved, colorOf(0)]).size).toBe(4);
+
+    const { formInstance } = renderWithForm(
+      <HueSlider name="hue" label="Hue" />,
+      { formProps: { defaultValues: { hue: 200 } } },
+    );
+
+    expect(thumbColor()).toBe(initial);
+
+    act(() => formInstance.setValue('hue', 100));
+    expect(thumbColor()).toBe(set);
+
+    act(() => screen.getByRole('slider').focus());
+    await userEvent.keyboard('{ArrowRight}');
+    expect(formInstance.getValue('hue')).toBe(101);
+    expect(thumbColor()).toBe(moved);
+
+    act(() => formInstance.reset());
+    expect(thumbColor()).toBe(initial);
+  });
+
+  it("shows a read-only form's value", () => {
+    const expected = colorOf(200);
+
+    renderWithForm(<HueSlider name="hue" label="Hue" />, {
+      formProps: { defaultValues: { hue: 200 }, isReadOnly: true },
+    });
+
+    expect(thumbColor()).toBe(expected);
+  });
+
+  it('follows the user outside a form', async () => {
+    const expected = colorOf(201);
+
+    renderWithRoot(<HueSlider label="Hue" defaultValue={200} />);
+
+    act(() => screen.getByRole('slider').focus());
+    await userEvent.keyboard('{ArrowRight}');
+
+    expect(thumbColor()).toBe(expected);
+  });
+
+  it('gives way to `thumbTokens`', () => {
+    renderWithForm(
+      <HueSlider
+        name="hue"
+        label="Hue"
+        thumbTokens={{ '#slider-thumb': 'rgb(1 2 3)' }}
+      />,
+      { formProps: { defaultValues: { hue: 200 } } },
+    );
+
+    expect(thumbColor()).toBe('rgb(1 2 3)');
+  });
+});
