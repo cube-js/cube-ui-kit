@@ -15,3 +15,6 @@ src/__snapshots__/public-api.md
 # Vendored from the modern-web-guidance npm package — keep it byte for byte.
 .claude/skills/modern-web-guidance
 .agents/skills/modern-web-guidance
+
+# Written by harnesspm on one machine and ignored by git there.
+CLAUDE.local.md

@@ -558,7 +558,7 @@ describe('ItemTable flat row keyboard interaction', () => {
 });
 
 describe('ItemTable flat virtual focus', () => {
-  function virtualTable(data = ROWS) {
+  function virtualTable(data = ROWS, isRowMoveAnimated = false) {
     return (
       <>
         <button type="button">Before</button>
@@ -570,7 +570,7 @@ describe('ItemTable flat virtual focus', () => {
           isVirtualized
           overscan={0}
           paginationMode="off"
-          isRowMoveAnimated={false}
+          isRowMoveAnimated={isRowMoveAnimated}
         />
         <button type="button">Outside</button>
       </>
@@ -694,6 +694,20 @@ describe('ItemTable flat virtual focus', () => {
     // Let the queued virtualizer render/focus attempt settle before checking.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.getByRole('button', { name: 'Outside' })).toHaveFocus();
+  });
+
+  it('keeps focus in the table when a reorder slides the focused row out', async () => {
+    const { rerender } = renderWithRoot(virtualTable(ROWS, true));
+
+    await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
+    await act(() => row('r1').focus());
+
+    rerender(virtualTable([...ROWS].reverse(), true));
+
+    const scroller = grid().parentElement!;
+
+    expect(scroller.querySelector('table[inert]')).toBeInTheDocument();
+    expect(scroller).toHaveFocus();
   });
 
   it('keeps pointer scrolling when the focused row leaves the virtual window', async () => {
