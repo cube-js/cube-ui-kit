@@ -229,7 +229,8 @@ describe('readonly mod', () => {
 
     await hoverWithPointer(control);
 
-    expect(control.hasAttribute('data-hovered')).toBe(!ro);
+    // `FileInput` shows it on the box around its button.
+    expect(control.closest('[data-hovered]') !== null).toBe(!ro);
   });
 
   it.each([

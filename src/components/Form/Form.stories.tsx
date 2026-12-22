@@ -4,6 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { baseProps } from '../../stories/lists/base-props';
 import { Checkbox } from '../Checkbox/Checkbox';
 import { ComboBox } from '../ComboBox/ComboBox';
+import { FileInput } from '../FileInput/FileInput';
 import { FilterListBox } from '../FilterListBox/FilterListBox';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Input } from '../Input/Input';
@@ -556,10 +557,9 @@ export const WithDefaultValues: Story = {
  * A read-only form: every field keeps its value at full contrast in a recessed
  * box, checked controls and sliders show a dark mark instead of the brand
  * color, and nothing takes a hover state. Each field's `readonly` mod comes from
- * the form's `isReadOnly`. A date field and a FileInput are left out: the
- * date's two-digit segments fail axe's target size, and FileInput puts its
- * native input inside a button. Their own stories carry both in the a11y
- * baseline, and this one has to stay clean.
+ * the form's `isReadOnly`. A date field is left out: its two-digit segments fail
+ * axe's target size. Its own stories carry that in the a11y baseline, and this
+ * one has to stay clean.
  */
 export const ReadOnly: Story = {
   render: function ReadOnly(args) {
@@ -578,6 +578,7 @@ export const ReadOnly: Story = {
         hours: [9, 17],
         days: ['mon', 'tue'],
         owner: 'ada',
+        contract: 'contract.pdf',
       },
     });
 
@@ -628,6 +629,7 @@ export const ReadOnly: Story = {
           <FilterListBox.Item key="ada">Ada Lovelace</FilterListBox.Item>
           <FilterListBox.Item key="alan">Alan Turing</FilterListBox.Item>
         </FilterListBox>
+        <FileInput name="contract" label="Contract" />
       </Form>
     );
   },
