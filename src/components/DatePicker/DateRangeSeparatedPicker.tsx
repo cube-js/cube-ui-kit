@@ -141,12 +141,13 @@ function DateRangeSeparatedPicker<T extends DateValue>(
       other &&
       (part === 'start' ? value.compare(other) > 0 : value.compare(other) < 0);
 
-    // A day past the other end takes that end along. On the same day only the
-    // times are out of order, so the picked end takes the other's time. A new
-    // time moves nothing: each typed digit reports one, so the "1" of "18"
-    // would move the other end.
+    // A day past the other end takes that end along. An end with no time yet got
+    // a default one, so on the same day it takes the other end's instead. A new
+    // time moves nothing: each typed digit reports one, so the "1" of "18" would
+    // move the other end.
     if (isNewDay && isPastOther) {
-      const both = isSameDay(value, other) ? other : value;
+      const hasTime = !!(part === 'start' ? startState : endState).timeValue;
+      const both = !hasTime && isSameDay(value, other) ? other : value;
 
       state.setValue({ start: both, end: both });
     } else {

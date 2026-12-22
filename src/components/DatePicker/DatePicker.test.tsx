@@ -1,6 +1,13 @@
 import { CalendarDate, CalendarDateTime } from '@internationalized/date';
 
-import { act, renderWithRoot, userEvent, waitFor, within } from '../../test';
+import {
+  act,
+  renderWithForm,
+  renderWithRoot,
+  userEvent,
+  waitFor,
+  within,
+} from '../../test';
 import { Button } from '../Button';
 import { Dialog, DialogTrigger } from '../Dialog';
 
@@ -81,6 +88,35 @@ describe('<DatePicker />', () => {
 
     expect(onChange).not.toHaveBeenCalled();
     expect(hour).toHaveAttribute('aria-valuenow', '12');
+  });
+
+  it('changes the time with isDisabled={false} in a disabled Form', async () => {
+    const onChange = vi.fn();
+    const { baseElement } = renderWithForm(
+      <DatePicker
+        label="Date"
+        granularity="minute"
+        isDisabled={false}
+        defaultValue={new CalendarDateTime(2025, 6, 15, 12, 34)}
+        onChange={onChange}
+      />,
+      { formProps: { isDisabled: true } },
+    );
+
+    await user.click(
+      baseElement.querySelector('[data-popover-trigger]') as HTMLElement,
+    );
+    await waitFor(() => expect(isCalendarOpen(baseElement)).toBe(true));
+
+    const hour = within(
+      baseElement.querySelector('[data-qa="Dialog"]') as HTMLElement,
+    ).getByRole('spinbutton', { name: /hour/i });
+
+    act(() => hour.focus());
+    await user.keyboard('{ArrowUp}');
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(hour).toHaveAttribute('aria-valuenow', '13');
   });
 
   describe('calendar popover month navigation', () => {
