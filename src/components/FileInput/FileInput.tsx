@@ -1,4 +1,4 @@
-import { createFocusableRef, unwrapDOMRef } from '@react-spectrum/utils';
+import { createFocusableRef } from '@react-spectrum/utils';
 import { useControlledState } from '@react-stately/utils';
 import { mergeStyles, Styles, tasty } from '@tenphi/tasty';
 import {
@@ -9,17 +9,19 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useHover, usePress } from 'react-aria';
+import { useButton, useFocusable, useHover, usePress } from 'react-aria';
 
-import { useAction } from '../../hooks/use-action';
 import { useCombinedRefs } from '../../hooks/use-combined-refs';
 import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
+import { useTracking } from '../../providers/TrackingProvider';
 import { FieldBaseProps } from '../../types/form';
+import { omitActivationEventProps } from '../../utils/disabled-props';
 import {
   FieldLayoutStyleProps,
   splitFieldLayout,
 } from '../../utils/field-layout';
+import { useFocus } from '../../utils/interactions';
 import { mergeProps } from '../../utils/merge-props';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { getValidationMods } from '../../utils/resolve-validation-props';
@@ -31,7 +33,7 @@ import {
   ValidationIndicator,
 } from '../ValidationIndicator/ValidationIndicator';
 
-import type { AriaLabelingProps, FocusableRefValue } from '@react-types/shared';
+import type { AriaLabelingProps } from '@react-types/shared';
 import type { ChangeEvent } from 'react';
 import type { AriaTextFieldProps } from 'react-aria';
 import type { Props } from '../../types/props';
@@ -73,7 +75,7 @@ const FileInputElement = tasty({
       'drag-hover': '#primary-accent-text',
     },
 
-    // Lays its content out as the box does, so `styles` reaches both.
+    // Takes the box's `flow`, `placeItems` and `gap`, so `styles` sets them.
     Trigger: {
       $: '>',
       recipe: 'reset button',
@@ -211,6 +213,7 @@ function extractFileNameFromValue(value?: string) {
 
 function FileInput(allProps: CubeFileInputProps, ref) {
   const { t } = useI18n();
+  const tracking = useTracking();
 
   const props = useFieldProps(allProps, {
     defaultValidationTrigger: 'onChange',
@@ -254,8 +257,7 @@ function FileInput(allProps: CubeFileInputProps, ref) {
   const reader = useRef<FileReader | null>(null);
 
   const boxRef = useRef<HTMLDivElement>(null);
-  // `useAction` hands its ref a focusable handle, not the element.
-  const triggerRef = useRef<FocusableRefValue<HTMLElement>>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const inputRef = useCombinedRefs(inputRefProp);
 
@@ -312,7 +314,7 @@ function FileInput(allProps: CubeFileInputProps, ref) {
   const nameSource =
     ariaLabelledBy ?? (props.label ? labelId : ariaLabel ? triggerId : null);
 
-  const { actionProps, isPressed: isTriggerPressed } = useAction(
+  const { buttonProps, isPressed: isTriggerPressed } = useButton(
     {
       id: triggerId,
       'aria-label': ariaLabel,
@@ -327,15 +329,33 @@ function FileInput(allProps: CubeFileInputProps, ref) {
     },
     triggerRef,
   );
-  const { mods: triggerMods, ...triggerProps } = actionProps;
+  const { focusProps, isFocused } = useFocus(true);
 
-  // The native input covers the button, so the box tracks the pointer.
+  // The native input covers the button, so the box takes the pointer's events,
+  // for its own looks and for a tooltip around the field, whose handlers
+  // `useFocusable` reads. The button keeps the focus and the description.
   const { hoverProps, isHovered } = useHover({ isDisabled });
-  const { pressProps, isPressed } = usePress({ isDisabled });
+  const { focusableProps } = useFocusable({ isDisabled }, boxRef);
+  const {
+    tabIndex: _tabIndex,
+    'aria-describedby': _describedBy,
+    ...tooltipProps
+  } = focusableProps;
+  const { pressProps, isPressed } = usePress({
+    isDisabled,
+    // Every way to open the dialog clicks the native input, inside the box, so
+    // this runs once for each.
+    onPress: (e) =>
+      tracking.event?.(
+        'Button Press',
+        { qa: e.target.getAttribute('data-qa') },
+        e.target as HTMLElement,
+      ),
+  });
 
   // Expose imperative interface for ref
   useImperativeHandle(ref, () => ({
-    ...createFocusableRef(boxRef, unwrapDOMRef(triggerRef)),
+    ...createFocusableRef(boxRef, triggerRef),
     select() {
       if (inputRef?.current) {
         inputRef.current.select();
@@ -348,13 +368,14 @@ function FileInput(allProps: CubeFileInputProps, ref) {
 
   const fileInput = (
     <FileInputElement
-      {...mergeProps(hoverProps, pressProps)}
+      {...mergeProps(tooltipProps, hoverProps, pressProps)}
       ref={boxRef}
       styles={styles}
       mods={{
-        ...triggerMods,
         hovered: isHovered,
         pressed: isPressed || isTriggerPressed,
+        focused: isFocused,
+        disabled: isDisabled,
         size,
         selected: !!fileName,
         // A disabled input takes no drop.
@@ -370,7 +391,13 @@ function FileInput(allProps: CubeFileInputProps, ref) {
         }
       }}
     >
-      <FileTrigger {...triggerProps}>
+      <FileTrigger
+        {...mergeProps(
+          isDisabled ? omitActivationEventProps(buttonProps) : buttonProps,
+          focusProps,
+        )}
+        ref={triggerRef}
+      >
         <div id={chooseFileId} data-element="Button">
           {t('fileInput.chooseFile', 'Choose file')}
         </div>

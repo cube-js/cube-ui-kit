@@ -15,8 +15,7 @@ const textBoxOf = (label: string) =>
 /**
  * FileInput draws the box text inputs draw, so in a form the two line up: the
  * same height at each size, and the full width of the field. Both are real
- * geometry — the box is a `<button>`, which sizes to its content unless told
- * otherwise — so this needs a browser.
+ * geometry, so this needs a browser.
  */
 describe('FileInput box', () => {
   it('keeps the file control positioned when a caller changes its data attribute', () => {

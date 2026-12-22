@@ -1,8 +1,10 @@
-import { act, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 
 import { renderWithRoot } from '../../test/render';
+import { Root } from '../Root/Root';
+import { TooltipProvider } from '../Tooltip/TooltipProvider';
 
 import { FileInput } from './FileInput';
 
@@ -113,6 +115,56 @@ describe('FileInput value and selection lifecycle', () => {
 
     await user.pointer({ keys: '[/MouseLeft]', target: input });
     await waitFor(() => expect(box).not.toHaveAttribute('data-pressed'));
+  });
+
+  it('focuses the button on a press of its label', async () => {
+    const view = renderWithRoot(<FileInput label="Attachment" />);
+
+    await userEvent.click(view.getByText('Attachment'));
+    expect(view.getByRole('button')).toHaveFocus();
+  });
+
+  it('opens a tooltip around it when the pointer is over the native input', async () => {
+    const view = renderWithRoot(
+      <TooltipProvider title="PDF only" delay={0}>
+        <FileInput label="Attachment" />
+      </TooltipProvider>,
+    );
+
+    await userEvent.hover(view.getByTestId('FileInput'));
+    expect(await view.findByRole('tooltip')).toHaveTextContent('PDF only');
+    expect(view.getByRole('button')).toHaveAccessibleDescription('PDF only');
+    // The box takes the tooltip's handlers, not a Tab stop or a description.
+    const box = view.getByTestId('FileInputWrapper');
+    expect(box).not.toHaveAttribute('tabindex');
+    expect(box).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('reports one button press for each way to open the file dialog', async () => {
+    const event = vi.fn();
+    const view = render(
+      <Root tracking={{ event }}>
+        <FileInput label="Attachment" />
+      </Root>,
+    );
+    const button = view.getByRole('button');
+    const presses = [
+      () => userEvent.click(view.getByTestId('FileInput')),
+      () => userEvent.keyboard('{Enter}'),
+      () => userEvent.keyboard(' '),
+      () => act(() => button.click()),
+    ];
+
+    for (const press of presses) {
+      event.mockClear();
+      await press();
+      expect(event).toHaveBeenCalledTimes(1);
+      expect(event).toHaveBeenCalledWith(
+        'Button Press',
+        { qa: 'FileInputWrapper' },
+        view.getByTestId('FileInputWrapper'),
+      );
+    }
   });
 
   it('hands its ref the box, and focuses the button', () => {
