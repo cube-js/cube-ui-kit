@@ -2,7 +2,9 @@ import { createFocusManager } from '@react-aria/focus';
 import { createDOMRef } from '@react-spectrum/utils';
 import { FocusableRef } from '@react-types/shared';
 import { RefObject, useImperativeHandle } from 'react';
-import { DateSegment } from 'react-stately';
+import { DateFieldState, DateSegment } from 'react-stately';
+
+import { useEvent } from '../../hooks/use-event';
 
 // export function useFormatHelpText(
 //   props: Pick<SpectrumDatePickerBase, 'description' | 'showFormatHelpText'>,
@@ -73,6 +75,22 @@ export function useFocusManagerRef(
       createFocusManager(domRef).focusFirst({ tabbable: true });
     },
   }));
+}
+
+/**
+ * Makes `confirmPlaceholder`, which React Aria calls when focus leaves the
+ * field, always read the current state.
+ *
+ * Works around React Aria's `useFocusWithin` (3.54.0): in a field disabled
+ * while focused, it calls the callback from the render in which focus entered,
+ * so the field shows its value from before the edit. Remove this hook when
+ * React Aria calls the current callback; `disabled-while-focused.test.tsx`
+ * must still pass.
+ */
+export function useLatestConfirmPlaceholder<T extends DateFieldState>(
+  state: T,
+): T {
+  return { ...state, confirmPlaceholder: useEvent(state.confirmPlaceholder) };
 }
 
 export function formatSegments(segments: DateSegment[]) {
