@@ -25,7 +25,11 @@ import { DateInputBase } from './DateInputBase';
 import { DatePickerSegment } from './DatePickerSegment';
 import { parseAbsoluteDate } from './parse-date';
 import { DEFAULT_DATE_PROPS } from './props';
-import { formatSegments, useFocusManagerRef } from './utils';
+import {
+  formatSegments,
+  useFocusManagerRef,
+  useLatestConfirmPlaceholder,
+} from './utils';
 
 import type { ReactElement, Ref } from 'react';
 import type { ComponentBaseProps } from '../../utils/component-base-props';
@@ -82,11 +86,13 @@ function DateInput<T extends DateValue>(
 
   useFocusManagerRef(ref, domRef);
   let { locale } = useLocale();
-  let state = useDateFieldState({
-    ...props,
-    locale: useLocaleProp ? locale : 'en-US',
-    createCalendar,
-  });
+  let state = useLatestConfirmPlaceholder(
+    useDateFieldState({
+      ...props,
+      locale: useLocaleProp ? locale : 'en-US',
+      createCalendar,
+    }),
+  );
 
   if (useLocaleProp == null) {
     state.segments = formatSegments(state.segments);

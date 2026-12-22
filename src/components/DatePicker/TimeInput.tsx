@@ -24,7 +24,7 @@ import { DateInputBase } from './DateInputBase';
 import { DatePickerSegment } from './DatePickerSegment';
 import { DEFAULT_TIME_PROPS } from './props';
 import { Granularity } from './types';
-import { useFocusManagerRef } from './utils';
+import { useFocusManagerRef, useLatestConfirmPlaceholder } from './utils';
 
 import type { ComponentBaseProps } from '../../utils/component-base-props';
 
@@ -103,7 +103,9 @@ function TimeInput<T extends TimeValue>(
     // declaration while forwarding exactly the same values as before.
     onChange: props.onChange as AriaTimeFieldProps<TimeValue>['onChange'],
   };
-  let state = useTimeFieldState({ ...timeProps, locale: 'en-US' });
+  let state = useLatestConfirmPlaceholder(
+    useTimeFieldState({ ...timeProps, locale: 'en-US' }),
+  );
 
   let fieldRef = useRef(null);
   let { labelProps, fieldProps } = useTimeField(timeProps, state, fieldRef);
