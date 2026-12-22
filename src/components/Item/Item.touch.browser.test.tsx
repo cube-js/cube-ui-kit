@@ -1,8 +1,101 @@
-import { renderWithRoot, screen, waitFor } from '../../test';
+import { act, renderWithRoot, screen, waitFor } from '../../test';
 import { centerOf, tapAt, useTouchEmulation } from '../../test/touch';
 import { ItemButton } from '../ItemButton/ItemButton';
+import { Menu } from '../Menu/Menu';
+import { MenuTrigger } from '../Menu/MenuTrigger';
 
 import { Item } from './Item';
+
+/** Past the click React Aria synthesizes 80 ms after a lift with no click. */
+function settle() {
+  return act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+}
+
+describe('Item actions on a touch screen', () => {
+  useTouchEmulation();
+
+  /**
+   * React Aria ends a touch press from a `pointerup` listener on the
+   * document, which also marks the finger as off the action before the
+   * `pointerleave` that follows the lift. The actions slot stopped
+   * `pointerup` on its way there, so that leave ended the press as a miss.
+   */
+  it('runs an action on a tap', async () => {
+    const onPress = vi.fn();
+
+    renderWithRoot(
+      <Item
+        actions={
+          <Item.Action qa="RowAction" onPress={onPress}>
+            Settings
+          </Item.Action>
+        }
+      >
+        Name
+      </Item>,
+    );
+
+    await tapAt(centerOf(screen.getByTestId('RowAction')));
+
+    await waitFor(() => expect(onPress).toHaveBeenCalledTimes(1), {
+      timeout: 2000,
+    });
+  });
+
+  it('opens an action’s menu on a tap', async () => {
+    renderWithRoot(
+      <Item
+        actions={
+          <MenuTrigger>
+            <Item.Action qa="RowAction">More</Item.Action>
+            <Menu>
+              <Menu.Item key="rename">Rename</Menu.Item>
+            </Menu>
+          </MenuTrigger>
+        }
+      >
+        Name
+      </Item>,
+    );
+
+    await tapAt(centerOf(screen.getByTestId('RowAction')));
+
+    // Bounded below the test timeout, so a menu that never opens reports
+    // the missing menu rather than a timeout.
+    expect(
+      await screen.findByRole('menu', {}, { timeout: 2000 }),
+    ).toBeInTheDocument();
+  });
+
+  it('runs a menu item’s action on a tap, not the item', async () => {
+    const onPress = vi.fn();
+    const onAction = vi.fn();
+
+    renderWithRoot(
+      <Menu aria-label="Rows" onAction={onAction}>
+        <Menu.Item
+          key="row"
+          actions={
+            <Menu.Item.Action qa="RowAction" onPress={onPress}>
+              Settings
+            </Menu.Item.Action>
+          }
+        >
+          Row
+        </Menu.Item>
+      </Menu>,
+    );
+
+    await tapAt(centerOf(screen.getByTestId('RowAction')));
+
+    await waitFor(() => expect(onPress).toHaveBeenCalled(), {
+      timeout: 2000,
+    });
+    await settle();
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onAction).not.toHaveBeenCalled();
+  });
+});
 
 /**
  * `autoHideActions` hides a row's actions until it is hovered or focused. A
@@ -58,6 +151,7 @@ describe('Auto-hidden actions on a touch screen', () => {
     );
 
     await tapAt(centerOf(action));
+    await settle();
 
     expect(onPress).toHaveBeenCalledTimes(1);
     expect(onRowClick).not.toHaveBeenCalled();
@@ -98,12 +192,14 @@ describe('Auto-hidden actions on a touch screen', () => {
       const labelAtRest = labelRight();
 
       await tapAt(centerOf(action));
+      await settle();
 
       expect(onPress).toHaveBeenCalledTimes(1);
       expect(onRowPress).not.toHaveBeenCalled();
       expect(labelRight()).toBe(labelAtRest);
 
       await tapAt(centerOf(slot(row, 'Label')));
+      await settle();
 
       expect(onRowPress).toHaveBeenCalledTimes(1);
       expect(onPress).toHaveBeenCalledTimes(1);
