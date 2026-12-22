@@ -225,9 +225,13 @@ function sumFlex<T>(specs: ColumnSpec<T>[]): number {
 }
 
 /**
- * Splits `available` pixels across the flex columns by weight. Each pass
- * assigns proportional widths, freezes whatever hit a bound, and re-splits the
- * leftover among the rest.
+ * Splits `available` pixels across the flex columns by weight, as CSS flexbox
+ * resolves flexible lengths. Each pass assigns proportional widths, settles the
+ * columns that hit a bound, and re-splits the leftover among the rest.
+ *
+ * When both bounds are hit in one pass, only the side that outweighs the other
+ * settles: settling both could leave less than the minimums of the rest, and
+ * the table came out wider than its box although everything fits.
  */
 function distributeFlexWidths<T>(
   flexSpecs: ColumnSpec<T>[],
@@ -238,36 +242,24 @@ function distributeFlexWidths<T>(
   let pool = flexSpecs;
 
   while (pool.length > 0) {
-    const totalFlex = sumFlex(pool);
-    const nextPool: typeof pool = [];
-    let consumed = 0;
+    const totalFlex = sumFlex(pool) || 1;
+    const split = pool.map((spec) => {
+      const ideal = (remaining * (spec.flex ?? 1)) / totalFlex;
+      const width = clamp(ideal, spec.minWidth, spec.maxWidth);
 
-    for (const spec of pool) {
-      const ideal = (remaining * (spec.flex ?? 1)) / (totalFlex || 1);
-      const clamped = clamp(ideal, spec.minWidth, spec.maxWidth);
+      return { spec, width, excess: width - ideal };
+    });
+    const totalExcess = split.reduce((sum, s) => sum + s.excess, 0);
 
-      if (clamped !== ideal) {
-        resolved.set(spec.column.key, clamped);
-        consumed += clamped;
-      } else {
-        nextPool.push(spec);
-      }
-    }
+    for (const { spec, width } of split) resolved.set(spec.column.key, width);
 
-    if (nextPool.length === pool.length) {
-      // Nothing was clamped this pass — the proportional split stands.
-      const totalLeft = sumFlex(nextPool);
-      for (const spec of nextPool) {
-        resolved.set(
-          spec.column.key,
-          (remaining * (spec.flex ?? 1)) / (totalLeft || 1),
-        );
-      }
-      break;
-    }
+    // No bound was hit, or they cancel out: this split stands.
+    if (totalExcess === 0) break;
 
-    remaining -= consumed;
-    pool = nextPool;
+    const settled = split.filter((s) => s.excess * totalExcess > 0);
+
+    remaining -= settled.reduce((sum, s) => sum + s.width, 0);
+    pool = split.filter((s) => !settled.includes(s)).map((s) => s.spec);
   }
 }
 

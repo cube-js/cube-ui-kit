@@ -100,6 +100,37 @@ describe('useTableColumns', () => {
     });
   });
 
+  describe('splitting the leftover', () => {
+    it('fills the box when columns hit their minWidth and maxWidth at once', () => {
+      // A third of 520 is over the first maximum and under the second minimum.
+      // With both settled together, 80px was left for a 100px minimum, and the
+      // table came out 20px wider than the box its columns fit in.
+      const layout = resolve({
+        columns: [
+          { key: 'a', minWidth: 100, maxWidth: 140 },
+          { key: 'b', minWidth: 300 },
+          { key: 'c', minWidth: 100 },
+        ],
+        containerWidth: 520,
+      });
+
+      expect(layout.columns.map((c) => c.width)).toEqual([110, 300, 110]);
+      expect(layout.isOverflowing).toBe(false);
+    });
+
+    it('fills the box when every column hits a bound', () => {
+      const layout = resolve({
+        columns: [
+          { key: 'a', flex: 3, maxWidth: 150 },
+          { key: 'b', minWidth: 200 },
+        ],
+        containerWidth: 500,
+      });
+
+      expect(layout.columns.map((c) => c.width)).toEqual([150, 350]);
+    });
+  });
+
   describe('freezing for a resize', () => {
     it('keeps the total the columns had, in whole pixels', () => {
       // 898 / 3 is 299.33 each: rounded one by one, the three came to 897 and
