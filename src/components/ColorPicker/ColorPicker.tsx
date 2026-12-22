@@ -5,6 +5,7 @@ import {
   ReactNode,
   RefObject,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -28,7 +29,12 @@ import {
 } from '../../utils/field-layout';
 import { TRIGGER_TOOLTIP_WARNING } from '../../utils/legacy-tooltip';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
+import {
+  getReadOnlyTriggerMods,
+  READ_ONLY_TRIGGER_STYLES,
+} from '../../utils/read-only-trigger';
 import { getValidationTheme } from '../../utils/resolve-validation-props';
+import { mergeStyleLayers } from '../../utils/styles';
 import { wrapWithField } from '../../utils/wrap-with-field';
 import { ColorInput } from '../ColorInput/ColorInput';
 import { ColorPanel } from '../ColorPanel/ColorPanel';
@@ -248,6 +254,9 @@ export const ColorPicker = forwardRef(function ColorPicker(
   });
 
   const handleOpenChange = useEvent((next: boolean) => {
+    // Read-only, the editor would only offer changes it can't make.
+    if (next && isReadOnly) return;
+
     setOpen(next);
     onOpenChange?.(next);
   });
@@ -264,6 +273,16 @@ export const ColorPicker = forwardRef(function ColorPicker(
       // the same treatment `Picker` and `Select` give their placeholders.
       <Text.Placeholder>{placeholder}</Text.Placeholder>
     );
+
+  // A label takes the place of the trigger's text as its name, so the color in
+  // that text becomes the description, as on `Picker`.
+  const colorId = useId();
+  const isDescribedByColor =
+    children === undefined && !!color && !!(props.label || ariaLabel);
+  const triggerDescribedBy =
+    [isDescribedByColor && colorId, ariaDescribedBy]
+      .filter(Boolean)
+      .join(' ') || undefined;
 
   const isPopoverOpen = controlledOpen ?? isOpen;
 
@@ -297,14 +316,19 @@ export const ColorPicker = forwardRef(function ColorPicker(
           // `false`, not `undefined`: Item reads `undefined` as its automatic
           // tooltip for a cut-off label.
           tooltip={isPopoverOpen ? false : (tooltip ?? triggerTooltip)}
-          isDisabled={isEditingDisabled || isReadOnly}
+          isDisabled={isEditingDisabled}
           autoFocus={autoFocus}
           aria-label={ariaLabel}
+          labelProps={isDescribedByColor ? { id: colorId } : undefined}
           // The trigger is the control, so the field's description and
-          // message describe it.
-          aria-describedby={ariaDescribedBy}
-          mods={{ placeholder: !color, ...props.mods }}
-          styles={triggerStyles}
+          // message describe it too.
+          aria-describedby={triggerDescribedBy}
+          mods={{
+            placeholder: !color,
+            ...getReadOnlyTriggerMods(isReadOnly),
+            ...props.mods,
+          }}
+          styles={mergeStyleLayers(READ_ONLY_TRIGGER_STYLES, triggerStyles)}
         >
           {label}
         </ItemButton>

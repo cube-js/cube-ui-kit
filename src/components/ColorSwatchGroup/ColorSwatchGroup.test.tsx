@@ -220,6 +220,26 @@ describe('<ColorSwatchGroup />', () => {
       expect(getByTestId('ColorSwatchGroupCustom')).toBeDisabled();
     });
 
+    it('says the custom color, reachable in a read-only group', async () => {
+      const { getByTestId, queryByRole } = renderWithRoot(
+        <ColorSwatchGroup
+          allowCustom
+          isReadOnly
+          aria-label="Palette"
+          colors={PALETTE}
+          value="#123456"
+        />,
+      );
+      const custom = getByTestId('ColorSwatchGroupCustom');
+
+      act(() => custom.focus());
+      expect(custom).toHaveFocus();
+      expect(custom).toHaveAccessibleName('Custom color #123456');
+
+      await userEvent.keyboard('{Enter}');
+      expect(queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
     it('keeps the picker out of the radiogroup', async () => {
       // A button is not a radio option, and React Aria hands every arrow key
       // inside the group to its radio walker — from the picker, one press

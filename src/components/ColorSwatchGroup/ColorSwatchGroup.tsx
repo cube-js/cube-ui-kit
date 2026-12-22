@@ -382,6 +382,8 @@ export const ColorSwatchGroup = forwardRef(function ColorSwatchGroup(
     state,
   );
 
+  const customColorLabel = t('colorSwatchGroup.customColor', 'Custom color');
+
   const group = (
     <GroupElement
       ref={domRef}
@@ -413,13 +415,17 @@ export const ColorSwatchGroup = forwardRef(function ColorSwatchGroup(
       {showCustom ? (
         <ColorPicker
           isBare
-          aria-label={t('colorSwatchGroup.customColor', 'Custom color')}
+          // The swatch has no text, so the name says the color it holds.
+          aria-label={
+            isCustom ? `${customColorLabel} ${currentValue}` : customColorLabel
+          }
           qa="ColorSwatchGroupCustom"
           format={format}
           type="clear"
           size={SWATCH_PX[size] ?? SWATCH_PX.medium}
           value={isCustom ? (currentValue ?? null) : null}
-          isDisabled={isDisabled}
+          // Read-only, it takes focus only to say the color it holds.
+          isDisabled={isDisabled || (props.isReadOnly && !isCustom)}
           isReadOnly={props.isReadOnly}
           triggerStyles={CUSTOM_TRIGGER_STYLES}
           swatchStyles={

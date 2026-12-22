@@ -82,9 +82,10 @@ These properties allow direct style application without using the `styles` prop:
 
 The `mods` property accepts the following modifiers you can override:
 
-| Modifier      | Type      | Description              |
-| ------------- | --------- | ------------------------ |
+| Modifier | Type | Description |
+| --- | --- | --- |
 | `placeholder` | `boolean` | No color is selected yet |
+| `readonly` | `boolean` | Set on the trigger while `isReadOnly`: no shadow and no hover state, and a softer border on an outlined trigger, except in high contrast |
 
 The swatch carries its own `empty` modifier while there is no color to show.
 
@@ -122,7 +123,7 @@ Drop the label for a compact button — a toolbar, or a cell in a table.
 </ColorPicker>
 ```
 
-Give it an `aria-label` when you do: with no visible text, that is the only thing naming the control.
+Give it an `aria-label` when you do: with no visible text, that is the only thing naming the control. Put the color in it too when a screen reader user needs to know it.
 
 ### A label of your own
 
@@ -164,12 +165,14 @@ function Example() {
 - `Left` / `Right`, `Home` / `End` on a channel slider — moves that channel
 - `Left` / `Right` on the space switcher — moves between HST, LCH and RGB
 
+With `isReadOnly`, the trigger keeps focus and says its color, but the popover doesn't open.
+
 ### Screen Reader Support
 
 - The trigger announces as a button, named by the field label, `aria-label`, or its own text
 - The popover announces as a dialog named "Color picker"
 - Each channel slider sits in a group named after its axis
-- The swatch is decorative; the color is announced as the trigger's text unless you replace it
+- The swatch is decorative; the color is announced as the trigger's text unless you replace it. When a label or an `aria-label` names the trigger, that text is its description, so both are announced
 
 ### ARIA Properties
 

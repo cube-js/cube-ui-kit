@@ -135,12 +135,21 @@ function PeriodPickerImpl<T extends DateValue>(
 
   let { locale } = useLocale();
   let targetRef = useRef<HTMLDivElement>(null);
-  let state = useDatePickerState({
+  let pickerState = useDatePickerState({
     ...props,
     granularity: 'day',
     shouldCloseOnSelect: true,
   });
-  let { isOpen, setOpen } = state;
+  let { isOpen } = pickerState;
+
+  // On the state, not the button: React Aria also opens it on Alt+Down and
+  // Alt+Up, and a read-only button keeps focus.
+  let setOpen = (next: boolean) => {
+    if (next && (isDisabled || isReadOnly)) return;
+
+    pickerState.setOpen(next);
+  };
+  let state = { ...pickerState, setOpen };
 
   let domRef = useRef<HTMLDivElement>(null);
 
@@ -186,7 +195,8 @@ function PeriodPickerImpl<T extends DateValue>(
         minValue={calendarProps.minValue}
         maxValue={calendarProps.maxValue}
         isDateUnavailable={calendarProps.isDateUnavailable}
-        isDisabled={isDisabled}
+        // It has no read-only state of its own, and may be open already.
+        isDisabled={isDisabled || isReadOnly}
         onChange={handleSelect}
       />
     );
@@ -207,7 +217,7 @@ function PeriodPickerImpl<T extends DateValue>(
       disableFocusRing={isFocusedButton}
       // The whole input shows the pointer, so a press anywhere on it opens,
       // not only one on the text.
-      onInputClick={() => !isDisabled && !isReadOnly && setOpen(true)}
+      onInputClick={() => setOpen(true)}
       isDisabled={isDisabled}
       isReadOnly={isReadOnly}
       isInvalid={isInvalid}
@@ -228,8 +238,8 @@ function PeriodPickerImpl<T extends DateValue>(
             size={size}
             {...mergeProps(buttonProps, focusPropsButton)}
             aria-describedby={valueId}
-            // Passed separately, not merged: only the field-disabled half is
-            // inherited. See `DatePickerButton`.
+            // Over React Aria's own `isDisabled`, which read-only sets too.
+            // See `DatePickerButton`.
             isDisabled={isDisabled}
             isReadOnly={isReadOnly}
             styles={props.triggerStyles}

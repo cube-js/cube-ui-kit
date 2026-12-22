@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from '../../test';
+import { startScreenReader } from '../../test/screen-reader';
 
 import { ColorPicker } from './ColorPicker';
 
@@ -188,8 +189,73 @@ describe('<ColorPicker />', () => {
     );
   });
 
+  it('says its name and color on focus', async () => {
+    renderWithRoot(<ColorPicker label="Brand" defaultValue="#26fcb2" />);
+
+    const reader = await startScreenReader();
+
+    await reader.press('Tab');
+    expect(await reader.lastSpokenPhrase()).toBe(
+      'button, Brand, #26fcb2, not expanded',
+    );
+  });
+
+  it('says its color once when nothing else names it', () => {
+    const { getByRole } = renderWithRoot(
+      <ColorPicker defaultValue="#26fcb2" />,
+    );
+
+    expect(getByRole('button')).toHaveAccessibleName('#26fcb2');
+    expect(getByRole('button')).not.toHaveAccessibleDescription();
+  });
+
+  it('describes the trigger with its color and the field description', () => {
+    const { getByRole } = renderWithRoot(
+      <ColorPicker
+        label="Brand"
+        description="Used on buttons"
+        defaultValue="#26fcb2"
+      />,
+    );
+
+    expect(getByRole('button')).toHaveAccessibleDescription(
+      '#26fcb2 Used on buttons',
+    );
+  });
+
+  it('keeps focus but does not open while read-only', async () => {
+    const onOpenChange = vi.fn();
+    const { getByRole } = renderWithRoot(
+      <ColorPicker
+        isReadOnly
+        label="Brand"
+        defaultValue="#26fcb2"
+        onOpenChange={onOpenChange}
+      />,
+    );
+    const reader = await startScreenReader();
+
+    await reader.press('Tab');
+    expect(getByRole('button')).toHaveFocus();
+    expect(await reader.lastSpokenPhrase()).toBe(
+      'button, Brand, #26fcb2, not expanded',
+    );
+
+    await userEvent.keyboard('{Enter} ');
+    await userEvent.click(getByRole('button'));
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('is disabled when both disabled and read-only', () => {
+    const { getByRole } = renderWithRoot(
+      <ColorPicker isDisabled isReadOnly label="Brand" />,
+    );
+
+    expect(getByRole('button')).toBeDisabled();
+  });
+
   it('leaves an open panel uneditable while read-only', async () => {
-    // Disabling the trigger only stops it being opened; a controlled or
+    // The trigger only refuses to open it; a controlled or
     // default-open popover would otherwise stay fully editable.
     const { getByRole, getAllByRole } = renderWithRoot(
       <ColorPicker
