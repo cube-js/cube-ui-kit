@@ -1,8 +1,9 @@
 /**
- * A table header sets `data-click-focus` when only a click or a script can
- * focus it and it has no action of its own: it isn't sortable, has no menu,
- * can't be dragged, and cell navigation is off. Its `tabindex="-1"` looks like
- * that of a cell the arrow keys reach, but it owns no focus.
+ * The header of a table's data column or column group sets `data-click-focus`
+ * when only a click or a script can focus it and it has no action of its own:
+ * it isn't sortable, has no menu, can't be dragged, and cell navigation is off.
+ * Its `tabindex="-1"` looks like that of a cell the arrow keys reach, but it
+ * owns no focus.
  */
 const NOT_CLICK_FOCUS = ':not([data-click-focus])';
 
