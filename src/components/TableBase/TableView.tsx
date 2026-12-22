@@ -1987,6 +1987,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     );
 
     const isDraggable = isColumnDraggable(column, isColumnReorderable);
+    const isHeaderControl = isSortable || hasMenu || isDraggable;
     const navProps = cellNav.cellProps(null, column.key);
 
     return (
@@ -2018,10 +2019,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           // With cell navigation the header row joins the grid's one roving
           // tab stop. Without it, a sortable header is a control, so it takes
           // a tab stop — and so does one carrying a menu (Shift+F10 needs
-          // somewhere to land) or one that can be moved with Alt+Arrow.
-          tabIndex:
-            navProps?.tabIndex ??
-            (isSortable || hasMenu || isDraggable ? 0 : -1),
+          // somewhere to land) or one that can be moved with Alt+Arrow. Any
+          // other header takes focus from a click only, and says so, so an
+          // `InfoBadge` in it keeps its own tab stop. It keeps the `-1`: axe
+          // counts it as the scroller's focusable content.
+          tabIndex: navProps?.tabIndex ?? (isHeaderControl ? 0 : -1),
+          'data-click-focus': navProps || isHeaderControl ? undefined : '',
           'aria-colindex': column.ariaColIndex,
           'aria-labelledby': titleId,
           'aria-describedby': descriptionId,
@@ -3753,6 +3756,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         role="columnheader"
         scope="colgroup"
         tabIndex={-1}
+        data-click-focus={cellNav.isEnabled ? undefined : ''}
         aria-colindex={first.ariaColIndex}
         colSpan={segment.length}
         // oxlint-disable-next-line tasty/no-style-prop -- a native cell styled by `TableElement`; carries its columns' measured pin offset

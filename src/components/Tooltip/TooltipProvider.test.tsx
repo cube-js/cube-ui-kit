@@ -11,6 +11,7 @@ import {
 } from '../../test';
 import { Button } from '../Button/Button';
 import { ItemAction } from '../ItemAction/ItemAction';
+import { ItemTable } from '../ItemTable/ItemTable';
 import { Radio } from '../RadioGroup/Radio';
 import { Tag } from '../Tag/Tag';
 
@@ -416,6 +417,31 @@ describe('<TooltipProvider />', () => {
 
       expect(onClick).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    // A sortable header sorts on a tap; one with no action has nothing to run.
+    it.each([
+      ['opens on a tap in a table header with no action', false],
+      ['leaves a tap in a sortable table header to the sort', true],
+    ])('%s', async (_, isSortable) => {
+      renderWithRoot(
+        <ItemTable
+          aria-label="Leads"
+          data={[{ id: 'r0', leads: 3 }]}
+          columns={[{ key: 'leads', title: <Plain />, isSortable }]}
+        />,
+      );
+
+      await tap(screen.getByText('3 leads'));
+
+      if (isSortable) {
+        expect(screen.getByRole('columnheader')).toHaveAttribute('aria-sort');
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      } else {
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(
+          'Marketing leads have full access',
+        );
+      }
     });
 
     /**
