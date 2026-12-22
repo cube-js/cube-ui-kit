@@ -100,7 +100,98 @@ describe('useTableColumns', () => {
     });
   });
 
+  describe('splitting the leftover', () => {
+    it('fills the box when columns hit their minWidth and maxWidth at once', () => {
+      // A third of 520 is over the first maximum and under the second minimum.
+      // With both settled together, 80px was left for a 100px minimum, and the
+      // table came out 20px wider than the box its columns fit in.
+      const layout = resolve({
+        columns: [
+          { key: 'a', minWidth: 100, maxWidth: 140 },
+          { key: 'b', minWidth: 300 },
+          { key: 'c', minWidth: 100 },
+        ],
+        containerWidth: 520,
+      });
+
+      expect(layout.columns.map((c) => c.width)).toEqual([110, 300, 110]);
+      expect(layout.isOverflowing).toBe(false);
+    });
+
+    it('fills the box when every column hits a bound', () => {
+      const layout = resolve({
+        columns: [
+          { key: 'a', flex: 3, maxWidth: 150 },
+          { key: 'b', minWidth: 200 },
+        ],
+        containerWidth: 500,
+      });
+
+      expect(layout.columns.map((c) => c.width)).toEqual([150, 350]);
+    });
+
+    it('keeps a maxWidth under 150 before the table scrolls', () => {
+      // The default 150px floor counted for `c` too: at 301 it jumped from 100
+      // to 150, and the table scrolled with 50px to spare.
+      const layout = resolve({
+        columns: [{ key: 'a' }, { key: 'b' }, { key: 'c', maxWidth: 100 }],
+        containerWidth: 600,
+        columnWidths: { a: 301 },
+      });
+
+      expect(layout.columns.map((c) => c.width)).toEqual([301, 199, 100]);
+      expect(layout.isOverflowing).toBe(false);
+    });
+
+    it('ends on a stored width that is not a number', () => {
+      const layout = resolve({
+        columns: [{ key: 'a' }, { key: 'b' }],
+        columnWidths: { a: NaN },
+      });
+
+      expect(layout.columns).toHaveLength(2);
+    });
+  });
+
   describe('freezing for a resize', () => {
+    it('stops before the resized column, in visual order', () => {
+      const layout = resolve({
+        columns: [
+          { key: 'end', pin: 'end' },
+          { key: 'a' },
+          { key: 'b' },
+          { key: 'c' },
+          { key: 'start', pin: 'start' },
+        ],
+        containerWidth: 1000,
+      });
+
+      expect(freezeColumnWidths(layout, {}, 'start')).toEqual({});
+      expect(freezeColumnWidths(layout, {}, 'b')).toEqual({
+        start: 200,
+        a: 200,
+      });
+      expect(freezeColumnWidths(layout, {}, 'end')).toEqual({
+        start: 200,
+        a: 200,
+        b: 200,
+        c: 200,
+      });
+    });
+
+    it('keeps the widths already stored for the columns from it on', () => {
+      const base = { b: 220, c: 260 };
+      const layout = resolve({
+        columns: [{ key: 'a' }, { key: 'b' }, { key: 'c' }],
+        columnWidths: base,
+      });
+
+      expect(freezeColumnWidths(layout, base, 'b')).toEqual({
+        a: 320,
+        ...base,
+      });
+    });
+
     it('keeps the total the columns had, in whole pixels', () => {
       // 898 / 3 is 299.33 each: rounded one by one, the three came to 897 and
       // the table ended a pixel short of the frame it had filled.

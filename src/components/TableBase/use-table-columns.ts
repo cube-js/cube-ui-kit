@@ -25,7 +25,9 @@ function isContentWidthColumn<T>(column: CubeTableColumn<T>): boolean {
 }
 
 /**
- * Every column's current width, so a resize can change exactly one of them.
+ * The current widths of the columns before `beforeKey`, in visual order, so a
+ * resize of that column moves nothing to its left. Without a key, every
+ * column's.
  *
  * A column with no explicit width is `flex: 1` and shares the leftover (see the
  * spec builder below). Making only the DRAGGED column fixed leaves every other
@@ -34,9 +36,9 @@ function isContentWidthColumn<T>(column: CubeTableColumn<T>): boolean {
  * cannot be what dragging a right edge means. Measured before this existed:
  * dragging column B by +8px took 3px off A, C and D each.
  *
- * Freezing first means a drag changes one width. Columns after it are pushed
- * along, which is what being after it means, and the table grows or shrinks
- * rather than the neighbours absorbing the difference.
+ * The columns AFTER the handle stay out of it, as in React Aria's table: the
+ * flexible ones give way to the drag and keep following the container, so the
+ * table keeps filling its box. With none there, the table grows or shrinks.
  *
  * Structural columns are skipped — they are sized by the table, not the user —
  * and so are content columns, which would otherwise stop following their
@@ -51,12 +53,15 @@ function isContentWidthColumn<T>(column: CubeTableColumn<T>): boolean {
 export function freezeColumnWidths<T>(
   layout: CubeTableColumnLayout<T> | null,
   base: Record<string, number>,
+  beforeKey?: string,
 ): Record<string, number> {
   const widths = { ...base };
   let exactEdge = 0;
   let roundedEdge = 0;
 
   for (const column of layout?.columns ?? []) {
+    if (column.key === beforeKey) break;
+
     if (column.isStructural || column.isContentWidth || column.width == null) {
       continue;
     }
@@ -194,16 +199,19 @@ function toColumnSpec<T>(
   const measured = isContentWidthColumn(column)
     ? contentWidths?.[column.key]
     : undefined;
+  const maxWidth = column.maxWidth ?? null;
   // Two floors, neither derived from a current width, which made them ratchet.
   // Auto layout keeps a column without an explicit width at `minWidth`, so an
   // unmeasured content column does not collapse; a gesture, and a measured
   // content column, whose width is explicit, go down to `resizeMinWidth`. A
   // declared px width under 40 is its own floor, so no gesture widens it.
-  const minWidth =
-    column.minWidth ?? declared ?? (isStructural ? 0 : DEFAULT_MIN_WIDTH);
+  // The default never goes above a declared `maxWidth`.
+  const defaultMinWidth = isStructural
+    ? 0
+    : Math.min(DEFAULT_MIN_WIDTH, maxWidth ?? DEFAULT_MIN_WIDTH);
+  const minWidth = column.minWidth ?? declared ?? defaultMinWidth;
   const resizeMinWidth =
     column.minWidth ?? Math.min(RESIZE_MIN_WIDTH, declared ?? RESIZE_MIN_WIDTH);
-  const maxWidth = column.maxWidth ?? null;
   const explicit =
     columnWidths?.[column.key] ??
     declared ??
@@ -225,9 +233,13 @@ function sumFlex<T>(specs: ColumnSpec<T>[]): number {
 }
 
 /**
- * Splits `available` pixels across the flex columns by weight. Each pass
- * assigns proportional widths, freezes whatever hit a bound, and re-splits the
- * leftover among the rest.
+ * Splits `available` pixels across the flex columns by weight, as CSS flexbox
+ * resolves flexible lengths. Each pass assigns proportional widths, settles the
+ * columns that hit a bound, and re-splits the leftover among the rest.
+ *
+ * When both bounds are hit in one pass, only the side that outweighs the other
+ * settles: settling both could leave less than the minimums of the rest, and
+ * the table came out wider than its box although everything fits.
  */
 function distributeFlexWidths<T>(
   flexSpecs: ColumnSpec<T>[],
@@ -238,36 +250,25 @@ function distributeFlexWidths<T>(
   let pool = flexSpecs;
 
   while (pool.length > 0) {
-    const totalFlex = sumFlex(pool);
-    const nextPool: typeof pool = [];
-    let consumed = 0;
+    const totalFlex = sumFlex(pool) || 1;
+    const split = pool.map((spec) => {
+      const ideal = (remaining * (spec.flex ?? 1)) / totalFlex;
+      const width = clamp(ideal, spec.minWidth, spec.maxWidth);
 
-    for (const spec of pool) {
-      const ideal = (remaining * (spec.flex ?? 1)) / (totalFlex || 1);
-      const clamped = clamp(ideal, spec.minWidth, spec.maxWidth);
+      return { spec, width, excess: width - ideal };
+    });
+    const totalExcess = split.reduce((sum, s) => sum + s.excess, 0);
 
-      if (clamped !== ideal) {
-        resolved.set(spec.column.key, clamped);
-        consumed += clamped;
-      } else {
-        nextPool.push(spec);
-      }
-    }
+    for (const { spec, width } of split) resolved.set(spec.column.key, width);
 
-    if (nextPool.length === pool.length) {
-      // Nothing was clamped this pass — the proportional split stands.
-      const totalLeft = sumFlex(nextPool);
-      for (const spec of nextPool) {
-        resolved.set(
-          spec.column.key,
-          (remaining * (spec.flex ?? 1)) / (totalLeft || 1),
-        );
-      }
-      break;
-    }
+    // No bound was hit, or they cancel out: this split stands. A `NaN` width,
+    // from a caller or storage, ends here too: no column would ever settle.
+    if (!totalExcess) break;
 
-    remaining -= consumed;
-    pool = nextPool;
+    const settled = split.filter((s) => s.excess * totalExcess > 0);
+
+    remaining -= settled.reduce((sum, s) => sum + s.width, 0);
+    pool = split.filter((s) => !settled.includes(s)).map((s) => s.spec);
   }
 }
 
@@ -411,12 +412,10 @@ function resolveColumnLayout<T>({
  * Normalizes the public column list into resolved leaves: visual order, ARIA
  * indices, pixel widths, and sticky offsets for pinned columns.
  *
- * Width resolution mirrors ag-grid's `fitGridWidth`: fixed columns take their
- * width, the remainder is split across flex columns by weight, and each result
- * is clamped to `[minWidth, maxWidth]`. Clamping perturbs the sum, so the
- * residual is redistributed across the still-unclamped columns until it
- * settles. When even the minimums do not fit, every column takes its minimum
- * and the table scrolls horizontally.
+ * Fixed columns take their width, and the flex columns split the remainder by
+ * weight, within `[minWidth, maxWidth]` (see `distributeFlexWidths`). When even
+ * the minimums do not fit, every column takes its minimum and the table scrolls
+ * horizontally.
  */
 export function useTableColumns<T>({
   columns,
