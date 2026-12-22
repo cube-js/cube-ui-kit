@@ -158,10 +158,13 @@ function TextInputMapper(
   });
 
   useEffect(() => {
+    hasDraftRef.current = false;
     setMappings(extractLocalValues(value ?? {}, mappings));
   }, [JSON.stringify(value)]);
 
   const onMappingsChange = useEvent((newMappings: Mapping[]) => {
+    hasDraftRef.current = false;
+
     const newValue = newMappings.reduce(
       (acc, { key, value }) => {
         acc[key.trim()] = value.trim();
@@ -244,7 +247,6 @@ function TextInputMapper(
     // typed before the field turned read-only.
     if (isReadOnly && !hasDraftRef.current) return;
 
-    hasDraftRef.current = false;
     onMappingsChange(mappings);
   });
 

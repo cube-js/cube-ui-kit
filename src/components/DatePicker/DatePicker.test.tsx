@@ -293,40 +293,73 @@ describe('<DatePicker />', () => {
   });
 });
 
-it.each([
-  ['DatePicker', DatePicker],
-  ['DateRangePicker', DateRangePicker],
-  ['DateRangeSeparatedPicker', DateRangeSeparatedPicker],
-])(
-  '%s that opts out of a read-only Form has editable times in its popover',
-  async (_, Picker) => {
+describe("the time in a date picker's popover", () => {
+  const START = new CalendarDateTime(2025, 6, 10, 9, 0);
+  const RANGE = { start: START, end: START.add({ days: 10 }) };
+  const DATE_PICKER = (props: object) => (
+    <DatePicker label="Date" granularity="minute" value={START} {...props} />
+  );
+  const RANGE_PICKER = (props: object) => (
+    <DateRangePicker
+      label="Date"
+      granularity="minute"
+      value={RANGE}
+      {...props}
+    />
+  );
+  const SEPARATED_PICKER = (props: object) => (
+    <DateRangeSeparatedPicker
+      label="Date"
+      granularity="minute"
+      value={RANGE}
+      {...props}
+    />
+  );
+
+  /** Opens the popover and presses the up arrow on its first hour. */
+  const pressHourUp = async (baseElement: HTMLElement) => {
+    await userEvent.click(baseElement.querySelector('[data-popover-trigger]')!);
+
+    const dialog = await waitFor(() => {
+      const element =
+        baseElement.querySelector<HTMLElement>('[data-qa="Dialog"]');
+      expect(element).toBeTruthy();
+      return element!;
+    });
+    const [hour] = within(dialog).getAllByRole('spinbutton', { name: /hour/i });
+
+    act(() => hour.focus());
+    await userEvent.keyboard('{ArrowUp}');
+
+    return hour;
+  };
+
+  it.each([
+    ['DatePicker', DATE_PICKER],
+    ['DateRangePicker', RANGE_PICKER],
+    ['DateRangeSeparatedPicker', SEPARATED_PICKER],
+  ])("follows a %s's own isReadOnly", async (_, picker) => {
+    const onChange = vi.fn();
+    const { baseElement } = renderWithRoot(
+      picker({ isReadOnly: true, onChange }),
+    );
+    const hour = await pressHourUp(baseElement);
+
+    expect(hour).toHaveAttribute('aria-readonly', 'true');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['DatePicker', DATE_PICKER],
+    ['DateRangePicker', RANGE_PICKER],
+  ])('changes a %s that opts out of a read-only Form', async (_, picker) => {
+    const onChange = vi.fn();
     const { baseElement } = renderWithForm(
-      <Picker isReadOnly={false} label="Date" granularity="minute" />,
+      picker({ isReadOnly: false, onChange }),
       { formProps: { isReadOnly: true } },
     );
-    const triggers = baseElement.querySelectorAll('[data-popover-trigger]');
 
-    for (const trigger of triggers) {
-      await userEvent.click(trigger);
-
-      const dialog = await waitFor(() => {
-        const element =
-          baseElement.querySelector<HTMLElement>('[data-qa="Dialog"]');
-        expect(element).toBeTruthy();
-        return element!;
-      });
-      const hours = within(dialog).getAllByRole('spinbutton', {
-        name: /hour/i,
-      });
-
-      hours.forEach((hour) =>
-        expect(hour).not.toHaveAttribute('aria-readonly'),
-      );
-
-      await userEvent.keyboard('{Escape}');
-      await waitFor(() => expect(dialog).not.toBeInTheDocument());
-    }
-
-    expect(triggers.length).toBeGreaterThan(0);
-  },
-);
+    await pressHourUp(baseElement);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});

@@ -8,54 +8,97 @@ import {
 
 import { TextInputMapper } from './TextInputMapper';
 
-import type { CubeTextInputMapperInputProps } from './TextInputMapper';
+import type {
+  CubeTextInputMapperInputProps,
+  CubeTextInputMapperProps,
+} from './TextInputMapper';
 
-const valueInput = () => screen.getByRole('textbox', { name: 'Value' });
+const input = (name: string) => screen.getByRole('textbox', { name });
+const valueInput = () => input('Value');
+
+/** A custom part that isn't built from UI Kit inputs, so nothing locks it. */
+const NativeInput = (props: CubeTextInputMapperInputProps) => (
+  <input
+    aria-label={props.fieldType === 'key' ? 'Key' : 'Value'}
+    value={props.value}
+    onChange={(event) => props.onChange?.(props.id, event.target.value)}
+    onBlur={() => props.onSubmit?.(props.id)}
+  />
+);
 
 describe('<TextInputMapper />', () => {
-  it('keeps text typed before it turned read-only', async () => {
-    const field = (isReadOnly: boolean) => (
-      <TextInputMapper name="field" label="Field" isReadOnly={isReadOnly} />
-    );
-    const { formInstance, rerender } = renderWithForm(field(false), {
-      formProps: { defaultValues: { field: { a: '1' } } },
-    });
+  it.each([
+    ['Key', { a0: '1' }],
+    ['Value', { a: '10' }],
+  ])(
+    'keeps text typed in %s before it turned read-only',
+    async (name, next) => {
+      const field = (isReadOnly: boolean) => (
+        <TextInputMapper name="field" label="Field" isReadOnly={isReadOnly} />
+      );
+      const { formInstance, rerender } = renderWithForm(field(false), {
+        formProps: { defaultValues: { field: { a: '1' } } },
+      });
 
-    await userEvent.type(valueInput(), '0');
-    rerender(field(true));
-    await userEvent.tab();
+      await userEvent.type(input(name), '0');
+      rerender(field(true));
+      await userEvent.tab();
 
-    expect(valueInput()).toHaveValue('10');
-    expect(formInstance.getValues()).toEqual({ field: { a: '10' } });
-  });
+      expect(formInstance.getValues()).toEqual({ field: next });
+    },
+  );
 
-  it('takes no text from a custom input while read-only', async () => {
-    const NativeInput = (props: CubeTextInputMapperInputProps) => (
-      <input
-        aria-label="Value"
-        value={props.value}
-        onChange={(event) => props.onChange?.(props.id, event.target.value)}
-        onBlur={() => props.onSubmit?.(props.id)}
-      />
-    );
-    const onChange = vi.fn();
+  it.each([
+    ['Key', 'a'],
+    ['Value', '1'],
+  ])(
+    'takes no text from a custom %s input while read-only',
+    async (name, shown) => {
+      const onChange = vi.fn();
 
-    renderWithRoot(
-      <TextInputMapper
-        isReadOnly
-        label="Field"
-        value={{ a: '1' }}
-        ValueComponent={NativeInput}
-        onChange={onChange}
-      />,
-    );
+      renderWithRoot(
+        <TextInputMapper
+          isReadOnly
+          label="Field"
+          value={{ a: '1' }}
+          KeyComponent={NativeInput}
+          ValueComponent={NativeInput}
+          onChange={onChange}
+        />,
+      );
 
-    await userEvent.type(valueInput(), '0');
-    await userEvent.tab();
+      await userEvent.type(input(name), '0');
+      await userEvent.tab();
 
-    expect(valueInput()).toHaveValue('1');
-    expect(onChange).not.toHaveBeenCalled();
-  });
+      expect(input(name)).toHaveValue(shown);
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    // The value stays, as when the caller refuses the text.
+    ['the text was already reported', true, { a: '1' }],
+    ['a value from outside replaced the text', false, { a: ' banana ' }],
+  ])(
+    'reports nothing on a read-only blur when %s',
+    async (_, isReported, next) => {
+      const onChange = vi.fn();
+      const field = (props: Partial<CubeTextInputMapperProps>) => (
+        <TextInputMapper label="Field" onChange={onChange} {...props} />
+      );
+      const { rerender } = renderWithRoot(field({ value: { a: '1' } }));
+
+      await userEvent.type(valueInput(), '0');
+      if (isReported) await userEvent.tab();
+      onChange.mockClear();
+
+      rerender(field({ value: next, isReadOnly: true }));
+      await userEvent.click(valueInput());
+      await userEvent.tab();
+
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
 
   it('disables its buttons, but not an input that opts out', async () => {
     const onChange = vi.fn();
