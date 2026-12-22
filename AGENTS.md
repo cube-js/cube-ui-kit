@@ -18,13 +18,24 @@ Entry point for AI agents working on `@cube-dev/ui-kit`.
 pnpm install && pnpm rebuild esbuild
 ```
 
-A working copy can sit idle across dependency bumps, and a Claude Code cloud session starts from an older snapshot of its environment ([Environment](docs/rules/commands.md#environment)), so `node_modules` may not match `pnpm-lock.yaml`. A stale tree does not fail loudly — it silently inverts results. Tests pass locally and fail on CI (or the reverse), and `tsc` reports errors that do not exist on the pinned version. Anything you conclude from a stale tree is unreliable, including the conclusion that a failure is "pre-existing".
+**In a Claude Code cloud session, read [Claude Code cloud sessions](docs/rules/commands.md#claude-code-cloud-sessions) first.** The default Node can be too old there, Playwright may not find the browser, and most `gh pr` and `gh issue` commands are refused.
+
+A working copy can sit idle across dependency bumps, and a cloud session starts from an older snapshot of its environment, so `node_modules` may not match `pnpm-lock.yaml`. A stale tree does not fail loudly — it silently inverts results. Tests pass locally and fail on CI (or the reverse), and `tsc` reports errors that do not exist on the pinned version. Anything you conclude from a stale tree is unreliable, including the conclusion that a failure is "pre-existing".
 
 When local results and CI disagree, suspect the dependency tree first. Compare the installed version against the lockfile before theorising about anything else:
 
 ```bash
 pnpm list @tenphi/tasty @tenphi/glaze
 ```
+
+## This Repository Is Public
+
+Anyone can read its code, comments, docs, changesets, commit messages, branch names, PRs, stories and screenshots, and the history keeps what you delete later.
+
+- **Never name a customer** in any of them. A tenant's name or address names the customer too.
+- **Also keep out** customers' data, credentials, the company's unpublished metrics and plans, and personal information about people. Use made-up data in stories and screenshots.
+- **Write down everything else that helps the next reader:** a customer's problem without the name, an error tracker's issue ID, a call site in Cloud.
+- **A customer's name that is public already:** tell the person you work for where it is, and don't repeat it in an issue or a PR.
 
 ## Rules
 
@@ -40,7 +51,7 @@ Project-specific working rules for AI agents. Not published with the package.
 - [tests.md](docs/rules/tests.md) — Vitest + React Testing Library patterns
 - [probe.md](docs/rules/probe.md) — `pnpm probe`: inspecting the HTML, CSS and tokens a render actually produces
 - [screen-reader.md](docs/rules/screen-reader.md) — the virtual screen reader: `pnpm probe render --sr` and the spec helpers, with the limits that make a silence the simulator's rather than the component's
-- [commands.md](docs/rules/commands.md) — the commands not under [Commands](#commands), and the environment: Node, pnpm, the two TypeScripts, Git hooks, the cloud Setup script. Read it before you run one of those commands or change the toolchain
+- [commands.md](docs/rules/commands.md) — the commands not under [Commands](#commands), GitHub through `gh`, the environment (Node, pnpm, the two TypeScripts, Git hooks) and Claude Code cloud sessions. Read it before you run one of those commands or a `gh` command, change the toolchain, or work in a cloud session
 - [commit-changes.md](docs/rules/commit-changes.md) — commit message convention
 - [linear.md](docs/rules/linear.md) — Linear issues and PR bodies. Read it before you read an issue for a task, name a branch, open or update a PR, or change a Linear issue or its documents: a PR names its issues as `Part of <issue ID>`, never in its title or branch name
 - [ci.md](docs/rules/ci.md) — which CI jobs a PR runs, and the bundle-size gate. Read it before you change a workflow, the job planner or a bundle baseline, or when a job fails or is skipped
