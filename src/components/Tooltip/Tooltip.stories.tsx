@@ -1,4 +1,4 @@
-import { ComponentMeta, Story } from '@storybook/react-vite';
+import { ComponentMeta, Story, StoryFn } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { NO_SNAPSHOT } from '../../stories/chromatic';
@@ -6,6 +6,8 @@ import { baseProps } from '../../stories/lists/base-props';
 import { Block } from '../Block/Block';
 import { Button } from '../Button/Button';
 import { Paragraph } from '../Paragraph/Paragraph';
+import { Radio } from '../RadioGroup/Radio';
+import { Space } from '../Space/Space';
 import { Text } from '../Text/Text';
 
 import { Tooltip } from './Tooltip';
@@ -184,6 +186,41 @@ TapOnTouch.play = async ({ canvasElement }) => {
 // The open tooltip looks as in `FunctionPattern`; the story is about the tap,
 // which `TooltipProvider.browser.test.tsx` checks with a real touch.
 TapOnTouch.parameters = NO_SNAPSHOT;
+
+/**
+ * On a touch screen, a tap on a disabled control toggles the tooltip that says
+ * why it is disabled: the control's own, or one around it.
+ */
+export const TapOnDisabledControl: StoryFn = () => (
+  <Space gap="2x" padding="5x 2.5x" placeItems="center start">
+    <Button isDisabled tooltip="Nothing to export yet" qa="ExportButton">
+      Export
+    </Button>
+    <TooltipProvider title="Freeze is off while the table is pivoted">
+      {(triggerProps, ref) => (
+        <Block ref={ref as any} {...triggerProps}>
+          <Radio.Group isDisabled type="button" aria-label="Freeze">
+            <Radio value="columns">Columns</Radio>
+            <Radio value="rows">Rows</Radio>
+          </Radio.Group>
+        </Block>
+      )}
+    </TooltipProvider>
+  </Space>
+);
+TapOnDisabledControl.play = async ({ canvasElement }) => {
+  const canvas = within(canvasElement);
+
+  await userEvent.pointer({
+    keys: '[TouchA]',
+    target: await canvas.findByTestId('ExportButton'),
+  });
+
+  await waitFor(() => expect(canvas.getByRole('tooltip')).toBeVisible());
+};
+// The open tooltip looks as in `Button`'s `DisabledWithTooltip`; the story is
+// about the tap, as `TapOnTouch` is.
+TapOnDisabledControl.parameters = NO_SNAPSHOT;
 
 const DirectFunctionPatternTemplate: Story<CubeTooltipTriggerProps> = (
   args,

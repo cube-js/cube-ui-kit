@@ -15,7 +15,8 @@ export type TapTooltipOptions = Pick<
 > & {
   /**
    * Leave a tap that lands in a control (`CONTROL_SELECTOR`), the trigger or
-   * one around it, to that control. For a trigger that may be anything.
+   * one around it, to that control, unless the control is disabled and has
+   * nothing to run. For a trigger that may be anything.
    */
   yieldToControls?: boolean;
   /**
@@ -34,6 +35,23 @@ export const TapTooltipGuardElement = tasty({
   as: 'span',
   styles: { display: 'contents' },
 });
+
+/** The nearest control an event landed in, the target itself included. */
+function getControl(event: { target: EventTarget | null }): Element | null {
+  // `closest` rather than an `instanceof Element` check, which fails for a node
+  // from an `<iframe>`.
+  const target = event.target as Partial<Element> | null;
+
+  return target?.closest?.(CONTROL_SELECTOR) ?? null;
+}
+
+/**
+ * Whether a tap ends without a `click`: a browser sends none for a natively
+ * disabled control, only the pointer events before it.
+ */
+function isClickSwallowed(event: { target: EventTarget | null }): boolean {
+  return !!getControl(event)?.matches(':disabled');
+}
 
 /** `data-tap-tooltip` marks an element whose tap toggles a tooltip. */
 const TAP_TOOLTIP_SELECTOR = '[data-tap-tooltip]';
@@ -62,8 +80,8 @@ export const TapTooltipGuard = tasty({
  * hover, a tap gives a trigger no visible focus, and a press closes the
  * tooltip, so a tap on a phone opened nothing. On an interactive trigger a
  * tap runs the action instead, so this is only for one that has none: a plain
- * `InfoBadge`, a `Tag`, or a `TooltipProvider` whose tap lands in no control
- * (`yieldToControls`).
+ * `InfoBadge`, a `Tag`, a disabled control with a tooltip of its own, or a
+ * `TooltipProvider` whose tap lands in no enabled control (`yieldToControls`).
  *
  * Put `guardProps` and `guardRef` on a `TapTooltipGuard` around the trigger,
  * and `tooltipProps` over the trigger's tooltip config. The hook holds the
@@ -103,7 +121,8 @@ export function useTapTooltip({
   // What a tap does to the tooltip, decided on `pointerdown` from the state
   // this render shows: React Aria's own `pointerdown` on the trigger has
   // already asked to close it, but that close lands on the next render.
-  // Applied on `click`, which a scroll that starts on the trigger never fires.
+  // Applied on `click`, which a scroll that starts on the trigger never fires,
+  // or on `pointerup` where no `click` follows (`isClickSwallowed`).
   // `null` for a mouse, whose hover opens the tooltip, and for a disabled
   // tooltip, which would open unseen and take the next `Escape`.
   const tapRef = useRef<boolean | null>(null);
@@ -115,6 +134,10 @@ export function useTapTooltip({
   useInteractOutside({
     ref: guardRef,
     isDisabled: !isTapped,
+    // `onInteractOutside` waits for a `click` that such a tap never sends.
+    onInteractOutsideStart: (event) => {
+      if (isClickSwallowed(event)) setOpen(false);
+    },
     onInteractOutside: () => setOpen(false),
   });
 
@@ -124,13 +147,12 @@ export function useTapTooltip({
     guardRef,
   );
 
-  // `null` for a press the tooltip leaves alone. `closest` rather than an
-  // `instanceof Element` check, which fails for a node from an `<iframe>`.
+  // `null` for a press the tooltip leaves alone.
   const decideTap = (event: PointerEvent) =>
     event.pointerType === 'mouse' ||
     isDisabled ||
     (yieldToControls &&
-      (event.target as Partial<Element> | null)?.closest?.(CONTROL_SELECTOR))
+      getControl(event)?.matches(':not(:disabled):not([aria-disabled="true"])'))
       ? null
       : !isOpen;
 
@@ -143,12 +165,18 @@ export function useTapTooltip({
     tapRef.current = null;
   };
 
+  // A scroll ends in `pointercancel`, not here.
+  const applySwallowedTap = (event: PointerEvent) => {
+    if (isClickSwallowed(event)) applyTap();
+  };
+
   const guardProps = {
     onPointerDown: (event: PointerEvent) => {
       tapRef.current = decideTap(event);
 
       if (tapRef.current !== null) event.stopPropagation();
     },
+    onPointerUp: applySwallowedTap,
     // The mouse events a browser fires after a tap.
     onMouseDown: (event: MouseEvent) => {
       if (tapRef.current !== null) event.stopPropagation();
@@ -185,6 +213,7 @@ export function useTapTooltip({
           ? decideTap(event)
           : null;
     },
+    onPointerUpCapture: applySwallowedTap,
     // A touch that turns into a scroll fires no `click` on the trigger.
     onPointerCancelCapture: () => {
       tapRef.current = null;

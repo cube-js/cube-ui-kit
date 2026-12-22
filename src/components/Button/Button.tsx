@@ -722,6 +722,7 @@ export const Button = forwardRef(function Button(
     tooltip,
     children,
     labelProps: undefined,
+    isControlDisabled: isDisabledElement,
   });
 
   // A tooltip the caller wrote, as opposed to the automatic one that shows a

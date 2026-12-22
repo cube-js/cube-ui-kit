@@ -417,19 +417,6 @@ function Radio(rawProps: CubeRadioProps, ref) {
     isDisabled: effectiveIsDisabled || isReadOnly,
   });
 
-  // A button radio hands `tooltip` to its `Item`, which resolves it around the
-  // element it renders. A classic radio has no `Item`, so it resolves its own —
-  // otherwise the prop the type accepts would render nothing at all.
-  let {
-    labelRef: tooltipLabelRef,
-    renderWithTooltip,
-    isTooltipActive,
-  } = useAutoTooltip({
-    tooltip: isButton ? undefined : props.tooltip,
-    children: label,
-    labelRef: isButton ? undefined : props.labelRef,
-  });
-
   let inputRef = useRef(null);
   let domRef = useFocusableRef(ref, inputRef);
 
@@ -449,6 +436,20 @@ function Radio(rawProps: CubeRadioProps, ref) {
     state,
     inputRef,
   );
+
+  // A button radio hands `tooltip` to its `Item`, which resolves it around the
+  // element it renders. A classic radio has no `Item`, so it resolves its own —
+  // otherwise the prop the type accepts would render nothing at all.
+  let {
+    labelRef: tooltipLabelRef,
+    renderWithTooltip,
+    isTooltipActive,
+  } = useAutoTooltip({
+    tooltip: isButton ? undefined : props.tooltip,
+    children: label,
+    labelRef: isButton ? undefined : props.labelRef,
+    isControlDisabled: isRadioDisabled,
+  });
 
   // A disabled radio with a tooltip to show keeps its focus, as a disabled
   // `Button` does: the tooltip is usually the reason it is disabled, and focus

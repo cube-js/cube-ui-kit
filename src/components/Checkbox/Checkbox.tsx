@@ -195,11 +195,6 @@ function Checkbox(
   let inputRef = useRef(null);
   let domRef = useFocusableRef(ref, inputRef);
 
-  let { renderWithTooltip, isTooltipActive } = useAutoTooltip({
-    tooltip,
-    children: null,
-  });
-
   const toggleState = useToggleState(props);
 
   // React Aria writes `form` onto the input as the id of its `<form>`, so the
@@ -230,6 +225,12 @@ function Checkbox(
         inputRef,
       )
     : useCheckbox(ariaProps, toggleState, inputRef);
+
+  let { renderWithTooltip, isTooltipActive } = useAutoTooltip({
+    tooltip,
+    children: null,
+    isControlDisabled: isInputDisabled,
+  });
 
   // A read-only checkbox takes no hover state: a press would change nothing.
   let { hoverProps, isHovered } = useHover({
