@@ -1,8 +1,18 @@
 import { CalendarDate, CalendarDateTime } from '@internationalized/date';
 
-import { renderWithRoot, userEvent, waitFor, within } from '../../test';
+import {
+  act,
+  renderWithForm,
+  renderWithRoot,
+  userEvent,
+  waitFor,
+  within,
+} from '../../test';
 
-import { DateRangeSeparatedPicker } from './DateRangeSeparatedPicker';
+import {
+  CubeDateRangeSeparatedPickerProps,
+  DateRangeSeparatedPicker,
+} from './DateRangeSeparatedPicker';
 
 vi.mock('../../hooks/use-warn');
 
@@ -175,4 +185,256 @@ describe('<DateRangeSeparatedPicker />', () => {
       expect(days[1]).toHaveAttribute('aria-valuenow', '20');
     },
   );
+
+  it("opens the calendar on the placeholder's month", async () => {
+    const { baseElement } = renderWithRoot(
+      <DateRangeSeparatedPicker
+        aria-label="Range"
+        placeholderValue={new CalendarDate(2025, 6, 1)}
+      />,
+    );
+    const dialog = await openCalendar(baseElement, 0);
+
+    expect(
+      within(dialog).getByRole('application', { name: 'June 2025' }),
+    ).toBeInTheDocument();
+  });
+
+  describe('with a time', () => {
+    const RANGE = {
+      start: new CalendarDateTime(2025, 6, 10, 9, 0),
+      end: new CalendarDateTime(2025, 6, 20, 18, 0),
+    };
+    const ENDS = [
+      ['start', 0, { ...RANGE, start: RANGE.start.set({ hour: 10 }) }],
+      ['end', 1, { ...RANGE, end: RANGE.end.set({ hour: 19 }) }],
+    ] as const;
+
+    const renderPicker = (
+      props: Partial<CubeDateRangeSeparatedPickerProps<CalendarDateTime>>,
+    ) =>
+      renderWithRoot(
+        <DateRangeSeparatedPicker
+          aria-label="Range"
+          granularity="minute"
+          {...props}
+        />,
+      );
+
+    const getHour = (container: HTMLElement) =>
+      within(container).getByRole('spinbutton', { name: /hour/i });
+
+    const typeInHour = async (dialog: HTMLElement, keys: string) => {
+      act(() => getHour(dialog).focus());
+      await user.keyboard(keys);
+    };
+
+    /** What the field shows for an end, as `10 09:00`. */
+    const getShownEnd = (baseElement: HTMLElement, index: number) => {
+      const field = baseElement.querySelector<HTMLElement>(
+        '[data-qa="DateRangeSeparatedPicker"]',
+      )!;
+      const [day, hour, minute] = [/day/i, /hour/i, /minute/i].map(
+        (name) =>
+          within(field).getAllByRole('spinbutton', { name })[index].textContent,
+      );
+
+      return `${day} ${hour}:${minute}`;
+    };
+
+    const pickDay = async (dialog: HTMLElement, name: RegExp) => {
+      await user.click(within(dialog).getByRole('button', { name }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    };
+
+    it.each(ENDS)(
+      'changes the %s time from its popover',
+      async (part, index, expected) => {
+        const onChange = vi.fn();
+        const { baseElement } = renderPicker({ defaultValue: RANGE, onChange });
+        const dialog = await openCalendar(baseElement, index);
+
+        await typeInHour(dialog, '{ArrowUp}');
+
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledWith(expected);
+        expect(getHour(dialog)).toHaveAttribute(
+          'aria-valuenow',
+          String(expected[part].hour),
+        );
+        expect(getShownEnd(baseElement, index)).toBe(
+          part === 'start' ? '10 10:00' : '20 19:00',
+        );
+      },
+    );
+
+    it.each(ENDS)(
+      'reports a new %s time and keeps showing the controlled one',
+      async (part, index, expected) => {
+        const onChange = vi.fn();
+        const { baseElement, rerender } = renderPicker({
+          value: RANGE,
+          onChange,
+        });
+        const dialog = await openCalendar(baseElement, index);
+
+        await typeInHour(dialog, '{ArrowUp}');
+
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledWith(expected);
+        expect(getHour(dialog)).toHaveAttribute(
+          'aria-valuenow',
+          String(RANGE[part].hour),
+        );
+
+        rerender(
+          <DateRangeSeparatedPicker
+            aria-label="Range"
+            granularity="minute"
+            value={expected}
+          />,
+        );
+
+        expect(getHour(dialog)).toHaveAttribute(
+          'aria-valuenow',
+          String(expected[part].hour),
+        );
+      },
+    );
+
+    it.each(ENDS)(
+      "changes the %s time in a form's value",
+      async (_, index, expected) => {
+        const { baseElement, formInstance } = renderWithForm(
+          <DateRangeSeparatedPicker
+            name="range"
+            label="Range"
+            granularity="minute"
+          />,
+          { formProps: { defaultValues: { range: RANGE } } },
+        );
+        const dialog = await openCalendar(baseElement, index);
+
+        await typeInHour(dialog, '{ArrowUp}');
+
+        expect(formInstance.getValue('range')).toEqual(expected);
+      },
+    );
+
+    // "1" comes before "12", and 01:00 is before the start.
+    it('keeps the start while an end time on the same day is typed', async () => {
+      const onChange = vi.fn();
+      const { baseElement } = renderPicker({
+        defaultValue: { ...RANGE, end: RANGE.start.set({ hour: 18 }) },
+        onChange,
+      });
+      const dialog = await openCalendar(baseElement, 1);
+
+      await typeInHour(dialog, '12');
+
+      expect(onChange).toHaveBeenLastCalledWith({
+        ...RANGE,
+        end: RANGE.start.set({ hour: 12 }),
+      });
+    });
+
+    // The calendar gives a day with no time, which used to throw here.
+    it('joins the picked days with the times set before them', async () => {
+      const onChange = vi.fn();
+      const { baseElement } = renderPicker({
+        placeholderValue: new CalendarDateTime(2025, 6, 1),
+        onChange,
+      });
+      let dialog = await openCalendar(baseElement, 0);
+
+      await typeInHour(dialog, '0930');
+      await pickDay(dialog, /June 10/);
+      expect(getShownEnd(baseElement, 0)).toBe('10 09:30');
+
+      // With no end yet, the field alone shows a new time.
+      dialog = await openCalendar(baseElement, 0);
+      await typeInHour(dialog, '{ArrowUp}');
+      expect(getShownEnd(baseElement, 0)).toBe('10 10:30');
+      expect(onChange).not.toHaveBeenCalled();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+
+      dialog = await openCalendar(baseElement, 1);
+      await pickDay(dialog, /June 20/);
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({
+        start: new CalendarDateTime(2025, 6, 10, 10, 30),
+        end: new CalendarDateTime(2025, 6, 20),
+      });
+    });
+
+    it.each([
+      [
+        'start',
+        0,
+        /June 15/,
+        { ...RANGE, start: RANGE.start.set({ day: 15 }) },
+      ],
+      ['end', 1, /June 15/, { ...RANGE, end: RANGE.end.set({ day: 15 }) }],
+    ] as const)(
+      'keeps the %s time when its day is picked',
+      async (_, index, day, expected) => {
+        const onChange = vi.fn();
+        const { baseElement } = renderPicker({ defaultValue: RANGE, onChange });
+
+        await pickDay(await openCalendar(baseElement, index), day);
+
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledWith(expected);
+      },
+    );
+
+    it.each([
+      ['start', 0, /June 25/, RANGE.start.set({ day: 25 })],
+      ['end', 1, /June 5,/, RANGE.end.set({ day: 5 })],
+    ] as const)(
+      'takes the other end along with a %s day picked past it',
+      async (_, index, day, both) => {
+        const onChange = vi.fn();
+        const { baseElement } = renderPicker({ defaultValue: RANGE, onChange });
+
+        await pickDay(await openCalendar(baseElement, index), day);
+
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledWith({ start: both, end: both });
+      },
+    );
+
+    it.each([
+      ['start', 'isReadOnly', 0],
+      ['end', 'isReadOnly', 1],
+      ['start', 'isDisabled', 0],
+      ['end', 'isDisabled', 1],
+    ] as const)('keeps the open %s time with %s', async (part, prop, index) => {
+      const onChange = vi.fn();
+      const { baseElement, rerender } = renderPicker({
+        defaultValue: RANGE,
+        onChange,
+      });
+      const dialog = await openCalendar(baseElement, index);
+
+      rerender(
+        <DateRangeSeparatedPicker
+          aria-label="Range"
+          granularity="minute"
+          defaultValue={RANGE}
+          onChange={onChange}
+          {...{ [prop]: true }}
+        />,
+      );
+      await typeInHour(dialog, '{ArrowUp}');
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(getHour(dialog)).toHaveAttribute(
+        'aria-valuenow',
+        String(RANGE[part].hour),
+      );
+    });
+  });
 });
