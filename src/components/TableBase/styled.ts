@@ -54,13 +54,9 @@ const loadingLineAppear = keyframes({
  * `FocusRing` is, would cover that room and the scrollbar.
  */
 const SCROLL_FADE_STYLES: Styles = {
-  display: 'block',
   hide: {
     '': true,
-    'scroll-x': false,
-    // A section caption's or a full-width row's label holds still while the
-    // columns scroll under the fade, so it would stay covered.
-    'spanning-rows': true,
+    'scroll-x & scroll-fade': false,
     // The table dims while it reloads, and a fade at full strength would stand
     // out from it.
     stale: true,

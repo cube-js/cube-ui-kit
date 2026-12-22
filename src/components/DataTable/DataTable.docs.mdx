@@ -372,7 +372,7 @@ Pinned rows stick to the edges of the scroller while the rest scrolls under them
 
 ### Scrolling Sideways
 
-A table wider than its frame scrolls sideways inside it. A side with more columns to scroll to fades, beside the columns pinned there (`column.pin`), and the fade goes away at that end. A table with [group rows](#group-rows) shows no fade, because it would cover their labels, which stay in view while the columns scroll. Neither does forced colors mode.
+A table wider than its frame scrolls sideways inside it. A side with more columns to scroll to fades, beside the columns pinned there (`column.pin`), and the fade goes away at that end. A table with [group rows](#group-rows) shows no fade, because it would cover their labels, which stay in view while the columns scroll. There is none either while an `overlay` load dims the table, where the pinned columns leave less than 64px between them, or in forced colors mode. See it in [ItemTable's example](/docs/data-itemtable--docs#bounded-height-sticky-header-and-pinned-columns).
 
 ### Row Numbers
 

@@ -64,6 +64,7 @@ import {
   pinnedColumnsRevealOffset,
   revealAroundTable,
   rowRevealOffset,
+  scrollFadeWidth,
 } from './row-reveal';
 import { RowAction, RowActionContext } from './RowAction';
 import {
@@ -3946,9 +3947,16 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   }
 
   const bodyContent = renderBodyContent();
-  // Section captions and full-width rows, whose labels stay put while the
-  // columns scroll.
   const hasSpanningRows = !!(sectionLayout ?? fullWidthRows?.size);
+  // A section caption's or a full-width row's label holds still while the
+  // columns scroll, so a fade over it would keep it covered.
+  const hasScrollFade =
+    !hasSpanningRows &&
+    scrollFadeWidth(
+      (viewportWidth ?? Infinity) -
+        layout.pinnedStartWidth -
+        layout.pinnedEndWidth,
+    ) > 0;
 
   const tableContent = (
     <>
@@ -4033,8 +4041,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         'has-footer': footer != null,
         'trailing-space': hasTrailingSpace,
         'bottom-space': hasBottomSpace,
-        'spanning-rows': hasSpanningRows,
         'scroll-x': scrollability.x,
+        'scroll-fade': hasScrollFade,
         'scroll-y': scrollability.y,
         stale: isStale,
         ...mods,

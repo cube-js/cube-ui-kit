@@ -580,7 +580,7 @@ The checkbox column stays with the columns pinned to the start, joining their bl
 
 A pinned block draws an edge on its inner side only while the table scrolls sideways, where content passes under it. A table that fits shows none. Tab to a header or a control that a pinned column covers scrolls it clear.
 
-A side with more columns to scroll to fades, beside the columns pinned there. The fade goes away at that end. A table with `sections` shows no fade, because it would cover their captions, which stay in view while the columns scroll. Neither does forced colors mode.
+A side with more columns to scroll to fades, beside the columns pinned there. The fade goes away at that end. A table with `sections` shows no fade, because it would cover their captions, which stay in view while the columns scroll. There is none either while an `overlay` load dims the table, where the pinned columns leave less than 64px between them, or in forced colors mode.
 
 ```jsx
 <ItemTable

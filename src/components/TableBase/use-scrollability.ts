@@ -44,6 +44,9 @@ function markScrollEdges(scroller: HTMLElement) {
  * Both the scroller and its content are observed: the scroller's own box does
  * not change when rows are added, so observing it alone would miss a table that
  * grew past its container.
+ *
+ * It also marks the table's root with the sides that have more to scroll to
+ * (`markScrollEdges`).
  */
 export function useScrollability(
   element: HTMLElement | null,
@@ -59,13 +62,24 @@ export function useScrollability(
       return;
     }
 
+    let observed: Element | null = null;
     const markEdges = () => markScrollEdges(element);
     const measure = () => {
       markEdges();
 
-      // Read on every pass: a tree toggle swaps the table inside the same
-      // scroller, and a detached one measures 0px high.
+      // Read on every pass: a tree toggle and the first columns after a
+      // skeleton swap the content inside the same scroller. The one that goes
+      // resizes to nothing, which brings the observer here (unless it had no
+      // size to lose).
       const content = element.firstElementChild;
+
+      if (content !== observed) {
+        if (observed) observer.unobserve(observed);
+        // Set first: a test's `ResizeObserver` stub may call back at once.
+        observed = content;
+        if (content) observer.observe(content);
+      }
+
       // A 1px tolerance: sub-pixel layout regularly leaves `scrollHeight` a
       // fraction above `clientHeight` on a table that visibly does not scroll,
       // and trapping the wheel over that fraction is the exact bug this avoids.
@@ -86,15 +100,10 @@ export function useScrollability(
       );
     };
 
-    measure();
-
     const observer = new ResizeObserver(measure);
 
     observer.observe(element);
-
-    const content = element.firstElementChild;
-
-    if (content) observer.observe(content);
+    measure();
 
     element.addEventListener('scroll', markEdges, { passive: true });
 

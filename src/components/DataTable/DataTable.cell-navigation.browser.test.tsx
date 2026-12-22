@@ -313,14 +313,18 @@ describe('DataTable keyboard cell navigation', () => {
     expectClear(cell('r0', 'c1')!);
   });
 
-  it('starts a cell wider than the room beside a pinned column clear of the fade', async () => {
+  it.each([
+    ['wider than the room, clear of the fade', 410, 320],
+    ['too wide to clear both fades, in the middle', 410, 200],
+    ['at the pinned column where no fade has room', 200, 320],
+  ])('starts a cell %s', async (_, width, cellWidth) => {
     renderWithRoot(
       <Table
-        width="410px"
+        width={`${width}px`}
         columns={[
           { ...COLUMNS[0], width: 150, pin: 'start' },
           COLUMNS[1],
-          { ...COLUMNS[2], width: 320 },
+          { ...COLUMNS[2], width: cellWidth },
           ...COLUMNS.slice(3),
         ]}
       />,
@@ -332,9 +336,13 @@ describe('DataTable keyboard cell navigation', () => {
     expect(cell('r0', 'c2')).toHaveFocus();
 
     // Its start, where its text begins, comes out from under the pinned
-    // column and the fade beside it; its end runs past the scroller's.
+    // column, and from under the fade beside it as far as it can.
+    const room = scroller().clientWidth - 150;
+    const fade = room < 2 * SCROLL_FADE_WIDTH ? 0 : SCROLL_FADE_WIDTH;
+    const clearance = room < cellWidth ? fade : (room - cellWidth) / 2;
+
     expect(cell('r0', 'c2')!.getBoundingClientRect().left).toBeCloseTo(
-      cell('r0', 'name')!.getBoundingClientRect().right + SCROLL_FADE_WIDTH,
+      cell('r0', 'name')!.getBoundingClientRect().right + clearance,
       0,
     );
   });

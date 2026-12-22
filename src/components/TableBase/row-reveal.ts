@@ -70,13 +70,24 @@ export function rowRevealOffset(
 }
 
 /**
+ * A scroll fade's width beside the pinned columns: none where the room between
+ * them can't hold the fades of both sides, which would then cover all of it,
+ * and the pinned columns too in less than one fade's width.
+ */
+export function scrollFadeWidth(room: number) {
+  return room < 2 * SCROLL_FADE_WIDTH ? 0 : SCROLL_FADE_WIDTH;
+}
+
+/**
  * How far to scroll `scroller` along the inline axis (as a `scrollLeft` delta)
  * to bring `element`, in a column that scrolls, clear of the columns pinned to
  * either side and of the scroll fades beside them. It moves by the least
  * distance. An element too wide to clear both fades gets an even share of the
  * room that is left, and one wider than the room has its left edge clear.
  *
- * An end of the scroll has no fade, and the scroller stops there by itself.
+ * An end of the scroll has no fade, and the scroller stops there by itself. A
+ * table that hides its fades for another reason, such as group rows, keeps the
+ * same clearance.
  */
 export function pinnedColumnsRevealOffset(
   element: Element,
@@ -87,19 +98,14 @@ export function pinnedColumnsRevealOffset(
   const rtl = getComputedStyle(scroller).direction === 'rtl';
   const left = scroller.getBoundingClientRect().left + scroller.clientLeft;
   const bounds = element.getBoundingClientRect();
-  const spare =
-    scroller.clientWidth - pinnedStartWidth - pinnedEndWidth - bounds.width;
-  const clearance =
-    spare < 0 ? SCROLL_FADE_WIDTH : Math.min(SCROLL_FADE_WIDTH, spare / 2);
+  const room = scroller.clientWidth - pinnedStartWidth - pinnedEndWidth;
+  const spare = room - bounds.width;
+  const fade = scrollFadeWidth(room);
+  const clearance = spare < 0 ? fade : Math.min(fade, spare / 2);
   const start = left + (rtl ? pinnedEndWidth : pinnedStartWidth) + clearance;
-  const end =
-    left +
-    scroller.clientWidth -
-    (rtl ? pinnedStartWidth : pinnedEndWidth) -
-    clearance;
+  const end = start + room - 2 * clearance;
 
-  if (bounds.left < start || bounds.width > end - start)
-    return bounds.left - start;
+  if (spare < 0 || bounds.left < start) return bounds.left - start;
 
   return bounds.right > end ? bounds.right - end : 0;
 }

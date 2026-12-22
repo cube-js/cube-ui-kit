@@ -30,18 +30,23 @@ const opacities = () => [
   Number(fade('end').opacity),
 ];
 
-function renderTable(props?: Partial<CubeItemTableProps<Row>>) {
-  renderWithRoot(
-    <ItemTable<Row>
-      data={ROWS}
-      columns={COLUMNS}
-      width="400px"
-      height="300px"
-      paginationMode="off"
-      {...props}
-    />,
-  );
-}
+const table = (props?: Partial<CubeItemTableProps<Row>>) => (
+  <ItemTable<Row>
+    data={ROWS}
+    columns={COLUMNS}
+    width="400px"
+    height="300px"
+    paginationMode="off"
+    {...props}
+  />
+);
+const renderTable = (props?: Partial<CubeItemTableProps<Row>>) =>
+  renderWithRoot(table(props));
+const expectNoFade = () =>
+  vi.waitFor(() => {
+    expect(fade('start').display).toBe('none');
+    expect(fade('end').display).toBe('none');
+  });
 
 async function scrollTo(left: number) {
   await act(async () => {
@@ -69,8 +74,47 @@ describe('ItemTable scroll fade', () => {
     renderTable({ columns: COLUMNS.slice(0, 2) });
 
     await vi.waitFor(() => expect(scroller().clientWidth).toBeGreaterThan(300));
-    expect(fade('start').display).toBe('none');
-    expect(fade('end').display).toBe('none');
+    await expectNoFade();
+  });
+
+  it('follows the columns that replace a skeleton', async () => {
+    const { rerender } = renderTable({ columns: [], isLoading: true });
+
+    rerender(table());
+    await vi.waitFor(() => expect(opacities()).toEqual([0, 1]));
+
+    rerender(table({ columns: COLUMNS.slice(0, 2) }));
+    await expectNoFade();
+
+    rerender(table());
+    await vi.waitFor(() => {
+      expect(fade('end').display).toBe('block');
+      expect(opacities()).toEqual([0, 1]);
+    });
+  });
+
+  it('goes while a load dims the table', async () => {
+    const { rerender } = renderTable({ loadingIndicator: 'overlay' });
+
+    await vi.waitFor(() => expect(fade('end').display).toBe('block'));
+
+    rerender(table({ loadingIndicator: 'overlay', isLoading: true }));
+    await expectNoFade();
+  });
+
+  it('leaves pinned columns with little room between them uncovered', async () => {
+    renderTable({
+      columns: [
+        { ...COLUMNS[0], pin: 'start', width: 220 },
+        ...COLUMNS.slice(1, 5),
+        { ...COLUMNS[5], pin: 'end', width: 140 },
+      ],
+    });
+    await vi.waitFor(() =>
+      expect(scroller().parentElement).toHaveAttribute('data-more-end'),
+    );
+
+    await expectNoFade();
   });
 
   it('leaves section captions, which hold still while it scrolls, uncovered', async () => {
@@ -86,8 +130,7 @@ describe('ItemTable scroll fade', () => {
     await vi.waitFor(() =>
       expect(scroller().parentElement).toHaveAttribute('data-more-start'),
     );
-    expect(fade('start').display).toBe('none');
-    expect(fade('end').display).toBe('none');
+    await expectNoFade();
   });
 
   it('sits beside the pinned columns, over the header and the rows only', async () => {
