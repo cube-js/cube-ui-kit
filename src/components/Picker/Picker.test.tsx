@@ -1201,6 +1201,33 @@ describe('<Picker />', () => {
     });
   });
 
+  describe('emptyLabel', () => {
+    it.each([
+      ['the label', 'No charts are available', 'No charts are available'],
+      ['"No items" without it', undefined, 'No items'],
+    ])(
+      'describes an empty list with %s',
+      async (_, emptyLabel, description) => {
+        const { getByRole, findByRole, queryAllByRole } = renderWithRoot(
+          <Picker
+            label="Chart"
+            items={[] as { key: string }[]}
+            emptyLabel={emptyLabel}
+          >
+            {(item) => <Picker.Item key={item.key}>{item.key}</Picker.Item>}
+          </Picker>,
+        );
+
+        await userEvent.click(getByRole('button'));
+
+        expect(await findByRole('listbox')).toHaveAccessibleDescription(
+          description,
+        );
+        expect(queryAllByRole('option')).toHaveLength(0);
+      },
+    );
+  });
+
   describe('disallowEmptySelection re-select behavior', () => {
     const optionCount = () =>
       document.querySelectorAll('[role="option"]').length;
