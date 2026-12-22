@@ -39,7 +39,7 @@ An accessible tabbed interface for organizing content into multiple panels, show
 - **`onDelete`** `(key: Key) => void` — Callback when tab delete button is clicked. Presence enables delete buttons
 - **`isEditable`** `boolean` (default: `false`) — Whether tab titles can be inline-edited
 - **`onTitleChange`** `(key: Key, newTitle: string) => void` — Callback when a tab title is edited
-- **`autoHideActions`** `boolean` — Show tab actions only on hover
+- **`autoHideActions`** `boolean` — Show tab actions only on hover. A device without hover, such as a phone, always shows them
 - **`menu`** `ReactNode` — Menu items for all tabs (use `Menu.Item` children)
 - **`menuTriggerProps`** `Partial<CubeItemActionProps>` — Props for the menu trigger button
 - **`menuProps`** `Partial<CubeMenuProps>` — Props for the Menu component
@@ -368,7 +368,7 @@ In addition, Tab accepts these tab-specific props:
 - **`size`** `TabSize` — Override tab size for this tab
 - **`type`** `TabType` — Override tab type for this tab
 - **`actions`** `ReactNode` — Custom actions to render in the tab, left of the built-in menu trigger and delete button. Use `Tab.Action`
-- **`autoHideActions`** `boolean` — Show actions only on hover (overrides Tabs-level)
+- **`autoHideActions`** `boolean` — Show actions only on hover (overrides Tabs-level). A device without hover always shows them
 - **`isEditable`** `boolean` — Whether the tab title can be edited (overrides Tabs-level)
 - **`onTitleChange`** `(newTitle: string) => void` — Callback when title changes (overrides Tabs-level)
 - **`menu`** `ReactNode \| null` — Menu items for this tab (overrides Tabs-level, `null` disables)

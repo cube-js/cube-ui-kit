@@ -43,7 +43,7 @@ A foundational component that provides a standardized layout and styling for ite
 - **`actionsPlacement`** `'end' | 'below'` (default: `end`) — Where the `actions` run sits: in a column at the end of the item, or in a row of its own below the label and description, aligned with the label. Ignored with `autoHideActions` and inside a wrapper (`ItemButton`)
 - **`actionsBelowState`** `boolean | string` — When the `actions` move below, from CSS: `true` on `@mobile` (a viewport narrower than 920px), or any state or condition, such as `'@media(w < 600px)'` or `'@(panel, w < 480px)'`. The item does not re-render to switch. Ignored with `autoHideActions` and inside a wrapper (`ItemButton`)
 - **`pinnedActions`** `ReactNode` — Controls that keep the end of the item's first row even when the `actions` move below, such as `Item.CloseAction` or a menu trigger. In the `end` placement they follow the actions
-- **`autoHideActions`** `boolean` (default: `false`) — When true, actions are hidden by default and shown only on hover, focus, or focus-within
+- **`autoHideActions`** `boolean` (default: `false`) — When true, actions are hidden by default and shown only on hover, focus, or focus-within. A device without hover, such as a phone, shows them at rest
 - **`hiddenActionsSpace`** `'collapse' | 'preserve' | 'suffix'` (default: `collapse`) — How auto-hidden actions get their space. `collapse`: hidden actions take no width, and shown they narrow the label. `preserve`: hidden actions keep their width and only fade. `suffix`: shown actions take the suffix slot's place and its content fades out (a `suffix`, or the `hotkeys` hint or a loading icon there); with the slot empty it works as `collapse`. Only applies when `autoHideActions` is true. See [Hidden Actions Space](#hidden-actions-space)
 - **`preserveActionsSpace`** `boolean` (default: `false`) — **Deprecated:** use `hiddenActionsSpace="preserve"`, which wins when both are set. When true, preserves the actions width when hidden (only changes opacity). Only applies when `autoHideActions` is true
 - **`disableActionsFocus`** `boolean` (default: `false`) — When true, action buttons are not focusable via keyboard
@@ -398,7 +398,7 @@ Use `autoHideActions` to hide actions by default and reveal them on hover, focus
 </Item>
 ```
 
-This provides a cleaner interface while keeping actions easily accessible. By default, actions collapse to zero width when hidden.
+This provides a cleaner interface while keeping actions easily accessible. By default, actions collapse to zero width when hidden. A device without hover (`@media(hover: none)`), such as a phone, shows them at rest, since nothing there could reveal them: leave room for them in a narrow row.
 
 <Story of={ItemStories.WithActionsOnHover} />
 
@@ -412,7 +412,7 @@ This provides a cleaner interface while keeping actions easily accessible. By de
 | `preserve` | They keep their width and are only transparent | They fade in; nothing moves |
 | `suffix` | No width, no hit area, and the suffix shows | They take the suffix's place and the suffix fades out; the label keeps its room |
 
-Use `suffix` when the suffix is secondary information the actions can stand in for, such as a column's type next to its name: the name keeps the room it has at rest, so a truncated one does not re-flow under the pointer. The actions sit at the end of the suffix's cell, before a `rightIcon`. When they are wider than the suffix, the row makes room for the difference. With `suffixPlacement="after-label"`, that cell holds the row's free space, so the actions land at the row's end and the suffix only fades. The suffix slot also holds the `hotkeys` hint and a loading icon placed there (`loadingSlot="suffix"`), and they fade the same way; with the slot empty, `suffix` works as `collapse`. Keyboard focus still reaches a hidden action and reveals it.
+Use `suffix` when the suffix is secondary information the actions can stand in for, such as a column's type next to its name: the name keeps the room it has at rest, so a truncated one does not re-flow under the pointer. The actions sit at the end of the suffix's cell, before a `rightIcon`. When they are wider than the suffix, the row makes room for the difference. With `suffixPlacement="after-label"`, that cell holds the row's free space, so the actions land at the row's end and the suffix only fades. The suffix slot also holds the `hotkeys` hint and a loading icon placed there (`loadingSlot="suffix"`), and they fade the same way; with the slot empty, `suffix` works as `collapse`. On a device without hover, where the actions are always shown, they sit beside the suffix instead of hiding it. Keyboard focus still reaches a hidden action and reveals it.
 
 ```jsx
 <Item

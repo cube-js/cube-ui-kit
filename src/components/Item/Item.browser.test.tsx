@@ -2,7 +2,6 @@ import { ReactNode, useState } from 'react';
 import { userEvent } from 'vitest/browser';
 
 import { act, renderWithRoot, screen, waitFor } from '../../test';
-import { centerOf, tapAt, useTouchEmulation } from '../../test/touch';
 import { Button } from '../Button/Button';
 import { ItemButton } from '../ItemButton/ItemButton';
 import { ListBox } from '../ListBox/ListBox';
@@ -474,79 +473,6 @@ describe('Item actions', () => {
     );
   }
 
-  describe('on a touch screen', () => {
-    useTouchEmulation();
-
-    /**
-     * React Aria ends a touch press from a `pointerup` listener on the
-     * document, which also marks the finger as off the action before the
-     * `pointerleave` that follows the lift. The actions slot stopped
-     * `pointerup` on its way there, so that leave ended the press as a miss.
-     */
-    it('runs an action on a tap', async () => {
-      const onPress = vi.fn();
-
-      renderWithRoot(
-        <Item
-          actions={
-            <Item.Action qa="RowAction" onPress={onPress}>
-              Settings
-            </Item.Action>
-          }
-        >
-          Name
-        </Item>,
-      );
-
-      await tapAt(centerOf(screen.getByTestId('RowAction')));
-
-      await waitFor(() => expect(onPress).toHaveBeenCalledTimes(1), {
-        timeout: 2000,
-      });
-    });
-
-    it('opens an action’s menu on a tap', async () => {
-      renderWithRoot(
-        <Item
-          actions={
-            <MenuTrigger>
-              <Item.Action qa="RowAction">More</Item.Action>
-              <Menu>
-                <Menu.Item key="rename">Rename</Menu.Item>
-              </Menu>
-            </MenuTrigger>
-          }
-        >
-          Name
-        </Item>,
-      );
-
-      await tapAt(centerOf(screen.getByTestId('RowAction')));
-
-      // Bounded below the test timeout, so a menu that never opens reports
-      // the missing menu rather than a timeout.
-      expect(
-        await screen.findByRole('menu', {}, { timeout: 2000 }),
-      ).toBeInTheDocument();
-    });
-
-    it('runs a menu item’s action on a tap, not the item', async () => {
-      const onPress = vi.fn();
-      const onAction = vi.fn();
-
-      renderWithRoot(<MenuRow onPress={onPress} onAction={onAction} />);
-
-      await tapAt(centerOf(screen.getByTestId('RowAction')));
-
-      await waitFor(() => expect(onPress).toHaveBeenCalled(), {
-        timeout: 2000,
-      });
-      await settle();
-      expect(onPress).toHaveBeenCalledTimes(1);
-      expect(onAction).not.toHaveBeenCalled();
-    });
-  });
-
   /**
    * A menu item runs on a mouse release it was not pressed on, so a press can
    * start on its trigger and end on it. The slot keeps such a release from an
@@ -566,25 +492,33 @@ describe('Item actions', () => {
   });
 });
 
+/** The point at a hidden action's centre belongs to the row, not the action. */
+function expectOnRow(action: HTMLElement) {
+  const { left, top, width, height } = action.getBoundingClientRect();
+  const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+
+  expect(action.closest('[data-element="Actions"]')!.contains(hit)).toBe(false);
+  expect(screen.getByTestId('Row').contains(hit)).toBe(true);
+}
+
 /**
  * While a plain `Item`'s auto-hidden actions are hidden, their column must take
  * no width and no hit area: the docs promise it collapses to zero width, and
- * on a touch screen there is no hover to reveal an action before a tap lands
- * on it. `ItemButton` (the wrapper path) already behaves this way.
+ * a tap on a laptop's touch screen has no hover to reveal an action first.
+ * `ItemButton` (the wrapper path) already behaves this way. A device without
+ * hover shows them at rest: see `Item.touch.browser.test.tsx`.
  */
 describe('Item auto-hidden actions while hidden', () => {
   const LONG_NAME = 'acme-corp-production-us-east-1-primary-semantic-layer';
 
-  function HiddenActionRow(props: { onPress?: () => void }) {
+  function HiddenActionRow() {
     return (
       <div style={{ width: 240 }}>
         <Item
           qa="Row"
           autoHideActions
           actions={
-            <Item.Action qa="RowAction" onPress={props.onPress}>
-              Deployment settings
-            </Item.Action>
+            <Item.Action qa="RowAction">Deployment settings</Item.Action>
           }
         >
           {LONG_NAME}
@@ -635,25 +569,11 @@ describe('Item auto-hidden actions while hidden', () => {
     });
   });
 
-  describe('on a touch screen', () => {
-    useTouchEmulation();
+  it('leaves the hidden action’s place to the row', async () => {
+    await userEvent.hover(document.body);
+    renderWithRoot(<HiddenActionRow />);
 
-    it('lets a tap at the hidden action’s place reach the row', async () => {
-      const onPress = vi.fn();
-
-      renderWithRoot(<HiddenActionRow onPress={onPress} />);
-
-      const point = centerOf(screen.getByTestId('RowAction'));
-      const hit = document.elementFromPoint(point.x, point.y);
-
-      expect(actionsOf('Row').contains(hit)).toBe(false);
-      expect(screen.getByTestId('Row').contains(hit)).toBe(true);
-
-      await tapAt(point);
-      await settle();
-
-      expect(onPress).not.toHaveBeenCalled();
-    });
+    expectOnRow(screen.getByTestId('RowAction'));
   });
 });
 
@@ -679,9 +599,7 @@ function rectOf(element: Element) {
 describe('Item actions that take the suffix’s place', () => {
   const LONG_NAME = 'acme_corp_production_created_at_timestamp';
 
-  function SuffixRow(props: Partial<CubeItemProps> & { onPress?: () => void }) {
-    const { onPress, ...rest } = props;
-
+  function SuffixRow(props: Partial<CubeItemProps>) {
     return (
       <Item
         qa="Row"
@@ -695,10 +613,9 @@ describe('Item actions that take the suffix’s place', () => {
             qa="RowAction"
             icon={<span>C</span>}
             aria-label="Copy name"
-            onPress={onPress}
           />
         }
-        {...rest}
+        {...props}
       >
         {LONG_NAME}
       </Item>
@@ -831,30 +748,11 @@ describe('Item actions that take the suffix’s place', () => {
     expect(await hoveredLabelWidth('Row')).toBe(collapseWidth);
   });
 
-  describe('on a touch screen', () => {
-    useTouchEmulation();
+  it('leaves the hidden action’s place to the row', async () => {
+    await userEvent.hover(document.body);
+    renderWithRoot(<SuffixRow />);
 
-    it('lets a tap at the hidden action’s place reach the row', async () => {
-      const onPress = vi.fn();
-
-      // The mouse an earlier test left over this spot would hover the new row
-      // and show its action before the tap.
-      await userEvent.hover(document.body);
-      renderWithRoot(<SuffixRow onPress={onPress} />);
-
-      expect(getComputedStyle(slotOf('Row', 'Actions')).opacity).toBe('0');
-
-      const point = centerOf(screen.getByTestId('RowAction'));
-      const hit = document.elementFromPoint(point.x, point.y);
-
-      expect(slotOf('Row', 'Actions').contains(hit)).toBe(false);
-      expect(screen.getByTestId('Row').contains(hit)).toBe(true);
-
-      await tapAt(point);
-      await settle();
-
-      expect(onPress).not.toHaveBeenCalled();
-    });
+    expectOnRow(screen.getByTestId('RowAction'));
   });
 });
 

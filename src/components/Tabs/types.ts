@@ -105,7 +105,7 @@ export interface TabStyleProps extends Omit<CubeItemProps, OmittedItemProps> {
    * mapped to Item button sizes xsmall (24px) and medium (32px).
    */
   size?: TabSize;
-  /** Whether to show actions only on hover. */
+  /** Whether to show actions only on hover. A device without hover always shows them. */
   autoHideActions?: boolean;
 }
 
@@ -160,7 +160,10 @@ export interface CubeTabsProps
   onDelete?: (key: string) => void;
   /** Callback when a tab title is changed. Enables title editing on tabs with isEditable. */
   onTitleChange?: (key: string, newTitle: string) => void;
-  /** Whether to show tab actions only on hover. Can be overridden per-tab. */
+  /**
+   * Whether to show tab actions only on hover. A device without hover always
+   * shows them. Can be overridden per-tab.
+   */
   autoHideActions?: boolean;
   /**
    * Whether tabs are editable by default.

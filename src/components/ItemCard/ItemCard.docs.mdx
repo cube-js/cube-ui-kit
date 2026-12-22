@@ -36,7 +36,7 @@ A card for content with a heading, a body and optional inline actions. It wraps 
 - **`isSelected`** `boolean` (default: `false`) — Whether the card shows as selected with a checkmark
 - **`isLoading`** `boolean` (default: `false`) — Show loading state, replacing an icon slot with a spinner
 - **`actions`** `ReactNode` — Inline action buttons displayed on the right side
-- **`autoHideActions`** `boolean` (default: `false`) — When true, actions are hidden by default and shown on hover or focus
+- **`autoHideActions`** `boolean` (default: `false`) — When true, actions are hidden by default and shown on hover or focus. A device without hover, such as a phone, shows them at rest
 - **`hiddenActionsSpace`** `'collapse' | 'preserve' | 'suffix'` (default: `collapse`) — How auto-hidden actions get their space: no width while hidden, their width kept while hidden, or the suffix's place when shown. See `Item`
 - **`preserveActionsSpace`** `boolean` (default: `false`) — **Deprecated:** use `hiddenActionsSpace="preserve"`. Preserve the actions width when hidden (only changes opacity, not layout)
 - **`actionsPlacement`** `'end' | 'below'` (default: `'end'`) — Where the `actions` sit: at the end, or in a row of their own below the label and description. See [Item](/docs/content-item--docs#actions-below)

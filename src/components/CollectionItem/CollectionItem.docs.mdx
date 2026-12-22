@@ -114,7 +114,7 @@ const items = [{
 - **`isLoading`** `boolean` — Show loading state, replacing the icon slot with a spinner
 - **`actions`** `ReactNode` — Inline action buttons displayed on the right side
 - **`size`** `'xsmall' | 'small' | 'medium' | 'large' | 'xlarge' | 'inline' | number | string` — Size of the item. In a list it defaults to the list's `size`, and an item's own value overrides it for that row; a number or a custom length such as `6x` sets the row height
-- **`autoHideActions`** `boolean` (default: `false`) — When true, actions are hidden by default and shown on hover or focus
+- **`autoHideActions`** `boolean` (default: `false`) — When true, actions are hidden by default and shown on hover or focus. A device without hover, such as a phone, shows them at rest
 - **`hiddenActionsSpace`** `'collapse' | 'preserve' | 'suffix'` (default: `collapse`) — How auto-hidden actions get their space: no width while hidden, their width kept while hidden, or the suffix's place when shown. See `Item`
 - **`preserveActionsSpace`** `boolean` (default: `false`) — **Deprecated:** use `hiddenActionsSpace="preserve"`. Preserve the actions width when hidden (only changes opacity, not layout)
 - **`actionsPlacement`** `'end' | 'below'` (default: `'end'`) — Where the `actions` sit: at the end, or in a row of their own below the label and description. See [Item](/docs/content-item--docs#actions-below)
