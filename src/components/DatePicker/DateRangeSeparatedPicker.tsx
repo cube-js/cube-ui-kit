@@ -1,3 +1,4 @@
+import { isSameDay } from '@internationalized/date';
 import { FocusableRef } from '@react-types/shared';
 import { Styles, tasty } from '@tenphi/tasty';
 import { forwardRef, ReactElement, RefObject, useRef } from 'react';
@@ -129,16 +130,41 @@ function DateRangeSeparatedPicker<T extends DateValue>(
     ...props,
   });
 
+  // Takes a day or a time changed in an end's popover. That end's own state has
+  // already joined the two, so `value` is complete.
+  function changeEnd(part: 'start' | 'end', value: DateValue | null) {
+    const previous = state.value[part];
+    const other = state.value[part === 'start' ? 'end' : 'start'];
+    const isNewDay = value && !(previous && isSameDay(previous, value));
+    const isPastOther =
+      value &&
+      other &&
+      (part === 'start' ? other.compare(value) : value.compare(other)) < 0;
+
+    // A day past the other end takes that end along. An end with no time yet got
+    // a default one, so on the same day it takes the other end's instead. A new
+    // time moves nothing: each typed digit reports one, so the "1" of "18" would
+    // move the other end.
+    if (isNewDay && isPastOther) {
+      const hasTime = !!(part === 'start' ? startState : endState).timeValue;
+      const both = !hasTime && isSameDay(value, other) ? other : value;
+
+      state.setValue({ start: both, end: both });
+    } else {
+      state.setDateTime(part, value);
+    }
+  }
+
   let startDateProps = {
     ...props,
-    onChange: undefined,
+    onChange: (value: DateValue | null) => changeEnd('start', value),
     validate: undefined,
     value: state.value?.start,
     defaultValue: props.defaultValue?.start,
   };
   let endDateProps = {
     ...props,
-    onChange: undefined,
+    onChange: (value: DateValue | null) => changeEnd('end', value),
     validate: undefined,
     value: state.value?.end,
     defaultValue: props.defaultValue?.end,
@@ -191,46 +217,6 @@ function DateRangeSeparatedPicker<T extends DateValue>(
   let showTimeField = !!timeGranularity;
 
   // let visibleMonths = useVisibleMonths(maxVisibleMonths);
-
-  function onChange(value: DateValue, type: 'start' | 'end') {
-    if (type === 'start') {
-      const newRange = { ...state.value, start: value };
-
-      if (
-        newRange.start &&
-        newRange.end &&
-        newRange.end.compare(newRange.start) < 0
-      ) {
-        newRange.end = newRange.start;
-      }
-
-      if (newRange.end) {
-        state.setValue({ start: newRange.start, end: newRange.end });
-      } else {
-        state.setDateTime('start', newRange.start);
-      }
-      startProps.calendarProps.onChange?.(value);
-      startState.setOpen(false);
-    } else {
-      const newRange = { ...state.value, end: value };
-
-      if (
-        newRange.start &&
-        newRange.end &&
-        newRange.end.compare(newRange.start) < 0
-      ) {
-        newRange.start = newRange.end;
-      }
-
-      if (newRange.start) {
-        state.setValue({ start: newRange.start, end: newRange.end });
-      } else {
-        state.setDateTime('end', newRange.end);
-      }
-      endProps.calendarProps.onChange?.(value);
-      endState.setOpen(false);
-    }
-  }
 
   const component = (
     <DatePickerElement
@@ -285,18 +271,20 @@ function DateRangeSeparatedPicker<T extends DateValue>(
                 <Calendar
                   {...startProps.calendarProps}
                   defaultFocusedValue={
-                    state.value?.start || state.value?.end || undefined
+                    state.value?.start ||
+                    state.value?.end ||
+                    startProps.calendarProps.defaultFocusedValue
                   }
                   selectedRange={
                     state.value?.start && state.value?.end
                       ? { start: state.value.start, end: state.value.end }
                       : undefined
                   }
-                  onChange={(value: DateValue) => onChange(value, 'start')}
                 />
                 {showTimeField && (
                   <TimeInput
                     label={t('datePicker.time', 'Time')}
+                    isReadOnly={props.isReadOnly}
                     value={startState.timeValue}
                     placeholderValue={timePlaceholder}
                     granularity={timeGranularity}
@@ -304,6 +292,7 @@ function DateRangeSeparatedPicker<T extends DateValue>(
                     maxValue={timeMaxValue}
                     hourCycle={props.hourCycle}
                     hideTimeZone={props.hideTimeZone}
+                    isDisabled={isDisabled}
                     onChange={startState.setTimeValue}
                   />
                 )}
@@ -351,20 +340,20 @@ function DateRangeSeparatedPicker<T extends DateValue>(
               <Calendar
                 {...endProps.calendarProps}
                 defaultFocusedValue={
-                  state.value?.end || state.value?.start || undefined
+                  state.value?.end ||
+                  state.value?.start ||
+                  endProps.calendarProps.defaultFocusedValue
                 }
                 selectedRange={
                   state.value?.start && state.value?.end
                     ? { start: state.value.start, end: state.value.end }
                     : undefined
                 }
-                onChange={(value: DateValue) => {
-                  onChange(value, 'end');
-                }}
               />
               {showTimeField && (
                 <TimeInput
                   label={t('datePicker.time', 'Time')}
+                  isReadOnly={props.isReadOnly}
                   value={endState.timeValue}
                   placeholderValue={timePlaceholder}
                   granularity={timeGranularity}
@@ -372,6 +361,7 @@ function DateRangeSeparatedPicker<T extends DateValue>(
                   maxValue={timeMaxValue}
                   hourCycle={props.hourCycle}
                   hideTimeZone={props.hideTimeZone}
+                  isDisabled={isDisabled}
                   onChange={endState.setTimeValue}
                 />
               )}

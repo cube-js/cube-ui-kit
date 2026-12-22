@@ -275,6 +275,7 @@ function DateRangePicker<T extends DateValue>(
         maxValue={timeMaxValue}
         hourCycle={props.hourCycle}
         hideTimeZone={props.hideTimeZone}
+        isDisabled={isDisabled}
         onChange={(v) => state.setTime('start', v)}
       />
       <TimeInput
@@ -286,6 +287,7 @@ function DateRangePicker<T extends DateValue>(
         maxValue={timeMaxValue}
         hourCycle={props.hourCycle}
         hideTimeZone={props.hideTimeZone}
+        isDisabled={isDisabled}
         onChange={(v) => state.setTime('end', v)}
       />
     </Space>
