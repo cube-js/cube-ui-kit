@@ -178,11 +178,9 @@ const CELL_STYLES: Styles = {
   // forced colors, which drop every shadow. Twice the selection ring, so it
   // still reads inside a selected range.
   outline: {
-    '': 'none',
-    '@own(:focus-visible)': '(2 * $ring-width) #focus',
+    '': 'none / (-2 * $ring-width)',
+    '@own(:focus-visible)': '(2 * $ring-width) #focus / (-2 * $ring-width)',
   },
-  // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `outlineOffset` in `cellStyles` or `headerCellStyles` must still apply, and Tasty's `/ offset` outranks it (tenphi/tasty#557)
-  outlineOffset: '(-2 * $ring-width)',
   // The frame's rounded corner, mirrored onto the cell that meets it. Without
   // it a selected cell there has its ring sliced off at 45°, since the root
   // clips with a radius. One border-width smaller than the frame's, because the
