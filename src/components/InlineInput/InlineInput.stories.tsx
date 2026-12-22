@@ -134,7 +134,7 @@ const meta = {
     isStyled: {
       control: 'boolean',
       description:
-        'When true, applies a styled wrapper (border, fill, padding, fixed height) so the component visually matches a TextInput.',
+        'When true, applies a styled wrapper (border, inner shadow, fill, padding, fixed height) so the component visually matches a TextInput.',
       table: {
         defaultValue: { summary: 'false' },
         type: { summary: 'boolean' },
