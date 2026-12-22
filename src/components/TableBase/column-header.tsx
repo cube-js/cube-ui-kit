@@ -1,7 +1,7 @@
+import { IconArrowDown, IconArrowUp } from '@tabler/icons-react';
 import { tasty } from '@tenphi/tasty';
 
-import { ArrowNarrowDownIcon } from '../../icons/ArrowNarrowDownIcon';
-import { ArrowNarrowUpIcon } from '../../icons/ArrowNarrowUpIcon';
+import { wrapIcon } from '../../icons/wrap-icon';
 import { ItemActionProvider } from '../../providers/ItemActionContext';
 import { ACTIONS_EVENT_HANDLERS } from '../Item/Item';
 
@@ -13,6 +13,9 @@ import type {
   CubeTableHeaderContext,
   CubeTableSort,
 } from './types';
+
+const ArrowDownIcon = wrapIcon('ArrowDownIcon', <IconArrowDown />);
+const ArrowUpIcon = wrapIcon('ArrowUpIcon', <IconArrowUp />);
 
 /** Where a data column stands in the table's sort. */
 export interface ColumnSortState {
@@ -62,7 +65,7 @@ export function resolveColumnSort<T>(
  * The arrow keeps its slot even when unsorted, so turning a sort on and off
  * never shifts the label.
  *
- * Two glyphs rather than one flipped with `scale`. A narrow arrow flipped
+ * Two glyphs rather than one flipped with `scale`. This arrow flipped
  * vertically does land on its own opposite, but rendering the real icon is
  * what keeps that true — a glyph that is not perfectly symmetric would come
  * out subtly wrong, and nothing would say why.
@@ -88,7 +91,7 @@ function renderSortIndicator(
       data-before={isBeforeTitle ? '' : undefined}
       aria-hidden="true"
     >
-      {direction === 'desc' ? <ArrowNarrowDownIcon /> : <ArrowNarrowUpIcon />}
+      {direction === 'desc' ? <ArrowDownIcon /> : <ArrowUpIcon />}
     </div>
   );
 }
