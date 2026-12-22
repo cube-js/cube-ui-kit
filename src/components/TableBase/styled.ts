@@ -43,23 +43,10 @@ const loadingLineAppear = keyframes({
   '100%': { opacity: 1 },
 });
 
-/** The scroll fades' opacity, over the first and last stretch of the scroll. */
-const scrollFadeIn = keyframes({
-  '0%': { opacity: 0 },
-  '100%': { opacity: 1 },
-});
-const scrollFadeOut = keyframes({
-  '0%': { opacity: 1 },
-  '100%': { opacity: 0 },
-});
-
 /**
  * A fade over the columns at one side of the scroller, shown while there is
- * more to scroll to on that side (`ScrollFadeStart`, `ScrollFadeEnd`).
- *
- * The sideways scroll itself drives its opacity, so nothing listens to the
- * scroll and nothing renders. A browser without scroll-driven animations
- * (Safari before 26) shows no fade.
+ * more to scroll to on that side (`ScrollFadeStart`, `ScrollFadeEnd`). The
+ * `more-start` and `more-end` states come from `useScrollability`.
  *
  * It is the scroller's pseudo-element, in the table's own grid area: as tall as
  * the rows, so it never covers the room below them, and sticky beside the
@@ -70,18 +57,24 @@ const SCROLL_FADE_STYLES: Styles = {
   display: 'block',
   hide: {
     '': true,
-    'scroll-x & @supports(animation-timeline: scroll())': false,
+    'scroll-x': false,
+    // A section caption's or a full-width row's label holds still while the
+    // columns scroll under the fade, so it would stay covered.
+    'spanning-rows': true,
+    // The table dims while it reloads, and a fade at full strength would stand
+    // out from it.
+    stale: true,
     // It would keep the kit's surface color over the system's.
     '@media(forced-colors: active)': true,
   },
   content: '""',
   gridArea: '1 / 1',
   position: 'sticky',
-  width: '$scroll-fade-width',
+  width: `${SCROLL_FADE_WIDTH}px`,
   // Above the sticky header and the pinned rows.
   zIndex: 3,
   pointerEvents: 'none',
-  opacity: 0,
+  transition: 'opacity',
 };
 
 /**
@@ -270,7 +263,6 @@ export const TableElement = tasty({
     // The loading line's width, which `TableView` sets to the header's
     // visible width while the line shows.
     '$loading-line-width': '100%',
-    '$scroll-fade-width': `${SCROLL_FADE_WIDTH}px`,
     // The pinned columns' widths, which `TableView` sets: a scroll fade sits
     // beside them.
     '$pinned-start-width': '0px',
@@ -348,7 +340,6 @@ export const TableElement = tasty({
       // scroll fades to stick within. A plain box is only as wide as the
       // scrollport, and a sticky child stops at its edge.
       display: { '': 'block', 'scroll-x': 'grid' },
-      gridColumns: 'minmax(max-content, 100%)',
       alignContent: 'start',
       /**
        * No focus ring of its own.
@@ -399,24 +390,19 @@ export const TableElement = tasty({
       },
     },
 
-    // `animation` resets the timeline and the range, so it comes first.
     ScrollFadeStart: mergeStyles(SCROLL_FADE_STYLES, {
       $: '> Scroller::before',
       justifySelf: 'start',
       inlineInset: '$pinned-start-width start',
       image: 'linear-gradient(to right, #surface, #surface.0)',
-      animation: `${scrollFadeIn} linear both`,
-      animationTimeline: 'scroll(nearest inline)',
-      animationRange: '0 $scroll-fade-width',
+      opacity: { '': 0, 'more-start': 1 },
     }),
     ScrollFadeEnd: mergeStyles(SCROLL_FADE_STYLES, {
       $: '> Scroller::after',
       justifySelf: 'end',
       inlineInset: '$pinned-end-width end',
       image: 'linear-gradient(to left, #surface, #surface.0)',
-      animation: `${scrollFadeOut} linear both`,
-      animationTimeline: 'scroll(nearest inline)',
-      animationRange: '(100% - $scroll-fade-width) 100%',
+      opacity: { '': 0, 'more-end': 1 },
     }),
 
     Table: {

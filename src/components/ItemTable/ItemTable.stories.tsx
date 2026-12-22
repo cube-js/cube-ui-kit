@@ -1389,6 +1389,8 @@ export const AutoHideRowActions: Story = {
 export const ScrollingAndPinnedColumns: Story = {
   args: {
     shape: 'card',
+    // Narrower than its columns, whatever the canvas.
+    width: '900px',
     height: '360px',
     paginationMode: 'off',
     data: MANY,
@@ -1404,11 +1406,18 @@ export const ScrollingAndPinnedColumns: Story = {
   },
   play: async ({ canvasElement }) => {
     const scroller = canvasElement.querySelector('[data-element="Scroller"]')!;
+    const fadeOpacity = (side: string) =>
+      getComputedStyle(scroller, side).opacity;
 
     await waitFor(() =>
       expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth),
     );
     scroller.scrollLeft = 80;
+
+    await waitFor(() => {
+      expect(fadeOpacity('::before')).toBe('1');
+      expect(fadeOpacity('::after')).toBe('1');
+    });
   },
 };
 

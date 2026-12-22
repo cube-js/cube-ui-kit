@@ -3946,6 +3946,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   }
 
   const bodyContent = renderBodyContent();
+  // Section captions and full-width rows, whose labels stay put while the
+  // columns scroll.
+  const hasSpanningRows = !!(sectionLayout ?? fullWidthRows?.size);
 
   const tableContent = (
     <>
@@ -4008,7 +4011,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       styles={mergedStyles}
       tokens={{
         ...sectionCaptionTokens(
-          !!(sectionLayout ?? fullWidthRows?.size),
+          hasSpanningRows,
           viewportWidth,
           layout.totalWidth,
         ),
@@ -4030,6 +4033,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         'has-footer': footer != null,
         'trailing-space': hasTrailingSpace,
         'bottom-space': hasBottomSpace,
+        'spanning-rows': hasSpanningRows,
         'scroll-x': scrollability.x,
         'scroll-y': scrollability.y,
         stale: isStale,

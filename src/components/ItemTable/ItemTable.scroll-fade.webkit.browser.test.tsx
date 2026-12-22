@@ -6,7 +6,8 @@ import type { CubeItemTableColumn, CubeItemTableProps } from './types';
 
 /**
  * The fade on a side with columns to scroll to. Runs in Chromium and WebKit:
- * the scroll drives it through CSS alone, which each engine does its own way.
+ * its place depends on how each engine sizes a sticky grid item, and where the
+ * scroll ends on the room each gives the scrollbar.
  */
 
 type Row = Record<string, string>;
@@ -68,6 +69,23 @@ describe('ItemTable scroll fade', () => {
     renderTable({ columns: COLUMNS.slice(0, 2) });
 
     await vi.waitFor(() => expect(scroller().clientWidth).toBeGreaterThan(300));
+    expect(fade('start').display).toBe('none');
+    expect(fade('end').display).toBe('none');
+  });
+
+  it('leaves section captions, which hold still while it scrolls, uncovered', async () => {
+    renderTable({
+      sections: [
+        { key: 'a', title: 'First' },
+        { key: 'b', title: 'Second' },
+      ],
+      getSectionKey: (row) => (row.id === 'r0' ? 'a' : 'b'),
+    });
+    await scrollTo(200);
+
+    await vi.waitFor(() =>
+      expect(scroller().parentElement).toHaveAttribute('data-more-start'),
+    );
     expect(fade('start').display).toBe('none');
     expect(fade('end').display).toBe('none');
   });

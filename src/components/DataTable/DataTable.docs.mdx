@@ -372,7 +372,7 @@ Pinned rows stick to the edges of the scroller while the rest scrolls under them
 
 ### Scrolling Sideways
 
-A table wider than its frame scrolls sideways inside it. A side with more columns to scroll to fades, beside the columns pinned there (`column.pin`), and the fade goes away at that end. Safari before 26 shows no fade, and neither does forced colors mode.
+A table wider than its frame scrolls sideways inside it. A side with more columns to scroll to fades, beside the columns pinned there (`column.pin`), and the fade goes away at that end. A table with [group rows](#group-rows) shows no fade, because it would cover their labels, which stay in view while the columns scroll. Neither does forced colors mode.
 
 ### Row Numbers
 

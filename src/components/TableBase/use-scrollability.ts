@@ -13,6 +13,25 @@ export interface CubeScrollability {
 const NONE: CubeScrollability = { x: false, y: false, endsShortY: false };
 
 /**
+ * Marks the table's root while its scroller has more to scroll to on a side:
+ * the `more-start` and `more-end` states of the scroll fades. Set on the
+ * element, not through React, since they change during a scroll, where a render
+ * of the whole table would drop frames.
+ */
+function markScrollEdges(scroller: HTMLElement) {
+  // Runs from 0 down in RTL.
+  const scrolled = Math.abs(scroller.scrollLeft);
+  // `offsetWidth`, so the room a scrollbar takes never counts as more to see:
+  // headless Chromium stops that much short of `scrollWidth - clientWidth`.
+  const left = scroller.scrollWidth - scroller.offsetWidth - scrolled;
+
+  const root = scroller.parentElement;
+
+  root?.toggleAttribute('data-more-start', scrolled > 1);
+  root?.toggleAttribute('data-more-end', left > 1);
+}
+
+/**
  * Whether the scroller can actually scroll, per axis.
  *
  * This exists for `overscroll-behavior`. `contain` is what stops a horizontal
@@ -40,7 +59,10 @@ export function useScrollability(
       return;
     }
 
+    const markEdges = () => markScrollEdges(element);
     const measure = () => {
+      markEdges();
+
       // Read on every pass: a tree toggle swaps the table inside the same
       // scroller, and a detached one measures 0px high.
       const content = element.firstElementChild;
@@ -74,7 +96,12 @@ export function useScrollability(
 
     if (content) observer.observe(content);
 
-    return () => observer.disconnect();
+    element.addEventListener('scroll', markEdges, { passive: true });
+
+    return () => {
+      observer.disconnect();
+      element.removeEventListener('scroll', markEdges);
+    };
   }, [element]);
 
   return state;
