@@ -1,3 +1,4 @@
+import { getCSSTextForNode } from '@tenphi/tasty';
 import { createRef } from 'react';
 
 import {
@@ -35,6 +36,23 @@ describe('<Item />', () => {
     await act(async () => action.focus());
 
     await waitFor(() => expect(action).toBeVisible());
+  });
+
+  // jsdom before 27 drops a rule whose selector has a `:not()` in a list, which
+  // left always-shown actions at the hidden opacity in a consumer's tests. This
+  // repo's jsdom reads such a rule, so the test checks the rules instead.
+  it('shows always-shown actions with a rule of their own', () => {
+    const { container } = renderWithRoot(
+      <Item actions={<Item.Action aria-label="Pin" />}>Name</Item>,
+    );
+
+    const states = [
+      ...getCSSTextForNode(container).matchAll(
+        /:where\(([^{}]*)\) > \[data-element="Actions"\] \{[^}]*\bopacity: (?:1|100%);/g,
+      ),
+    ].map(([, state]) => state);
+
+    expect(states).toContain(':not([data-auto-hide-actions])');
   });
 
   describe('current theme', () => {

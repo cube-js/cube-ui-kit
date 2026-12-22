@@ -1,5 +1,35 @@
 # @cube-dev/ui-kit
 
+## 0.240.0
+
+### Minor Changes
+
+- [#1903](https://github.com/cube-js/cube-ui-kit/pull/1903) [`45fd47c04`](https://github.com/cube-js/cube-ui-kit/commit/45fd47c0474a67a3e1c9c90c66734c5286158d01) Thanks [@tenphi](https://github.com/tenphi)! - **ItemTable, DataTable**: a table wider than its frame now fades on each side that has more columns to scroll to, beside any pinned columns. A cell or a control that takes focus from the keyboard scrolls clear of the fade. There is no fade where it would cover something that should stay readable: in a table with section captions or group rows, or where the pinned columns leave little room between them. Forced colors mode shows none either.
+
+### Patch Changes
+
+- [#1905](https://github.com/cube-js/cube-ui-kit/pull/1905) [`45cd5e879`](https://github.com/cube-js/cube-ui-kit/commit/45cd5e879297a6b0f3424ce148b88caf0cbd7a83) Thanks [@tenphi](https://github.com/tenphi)! - Fix the always-shown `actions` of an `Item` reading as invisible in tests that run on jsdom 26, so `toBeVisible()` passes for them again.
+
+- [#1905](https://github.com/cube-js/cube-ui-kit/pull/1905) [`45cd5e879`](https://github.com/cube-js/cube-ui-kit/commit/45cd5e879297a6b0f3424ce148b88caf0cbd7a83) Thanks [@tenphi](https://github.com/tenphi)! - `Item.Action`, `Banner.Action` and the other `.Action` components show their `tooltip` when they have a label, on hover and on keyboard focus, as `Button` does. A disabled one stays reachable by keyboard, so its tooltip can say why it is disabled. An action with a label is now named by that label instead of its `tooltip`. An action keeps keyboard focus when its `tooltip` appears or goes away.
+
+- [#1906](https://github.com/cube-js/cube-ui-kit/pull/1906) [`e1f47032c`](https://github.com/cube-js/cube-ui-kit/commit/e1f47032c49e2749c21c4e14527bd55ae6293c12) Thanks [@tenphi](https://github.com/tenphi)! - Fix how `DataTable` and `ItemTable` size flexible columns at their limits. When some stop at `minWidth` and others at `maxWidth`, the table no longer comes out wider or narrower than its box, and the rest share the space by `flex`. A column with a `maxWidth` under 150px no longer grows past it when the table scrolls.
+
+- [#1909](https://github.com/cube-js/cube-ui-kit/pull/1909) [`b4cc69e9b`](https://github.com/cube-js/cube-ui-kit/commit/b4cc69e9b27d9fe379e5556f73666f9c2a540e94) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable`: a navigation key pressed while keyboard cell navigation is still scrolling a far cell into view is no longer lost. Focus stays in the table until the cell is on screen, so quick keys, such as `Ctrl+End` then `Home`, land on the right cell instead of reaching the page.
+
+- [#1906](https://github.com/cube-js/cube-ui-kit/pull/1906) [`e1f47032c`](https://github.com/cube-js/cube-ui-kit/commit/e1f47032c49e2749c21c4e14527bd55ae6293c12) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable` and `ItemTable` keep filling their box after a column is resized. The resized column and the columns before it get fixed widths, and the flexible columns after it give way, down to their `minWidth`, and keep following the table's width. `onColumnResize` and storage get only the fixed widths.
+
+- [#1904](https://github.com/cube-js/cube-ui-kit/pull/1904) [`80bc90bb4`](https://github.com/cube-js/cube-ui-kit/commit/80bc90bb4de869ad155059ec7d4452a5a1fda1c5) Thanks [@tenphi](https://github.com/tenphi)! - **ItemTable, DataTable**: rows slide to their new places on a sort again, and now in virtualized tables too. The published package had stopped showing the slide. It takes 200ms instead of 120ms, and only the rows in view move: one that comes from outside the window slides in over the edge it was beyond, and one that goes there slides out and fades, as a copy that can't be focused or read by a screen reader. `isRowMoveAnimated={false}` and `prefers-reduced-motion` still turn it off.
+
+- [#1908](https://github.com/cube-js/cube-ui-kit/pull/1908) [`250688aed`](https://github.com/cube-js/cube-ui-kit/commit/250688aed3a48b23c65a655e78c2a6e1c4ddb7f6) Thanks [@tenphi](https://github.com/tenphi)! - Takes Tasty 3.27.0 and Glaze 3.5.3. No palette color changes. What can change in your own Tasty code:
+
+  - `@parent(Name)` with a capitalized name now matches an ancestor with `data-element="Name"`. To match an ancestor's mod, write it in lower case, `@parent(name)`, or as `@parent([data-name])`.
+  - A single `borderTop`, `borderRight`, `borderBottom` or `borderLeft` wins over a `border` state map in every state, and `outlineOffset` wins over the `/ offset` of an `outline`. So an `outlineOffset` alone in `styles`, `inputStyles` or `cellStyles`, or a `borderTop` alone in a tooltip's `tipStyles`, changes only that part, whatever the component's state. The other way round, `Button`, `Link`, `Item`, `ItemAction`, `ListBox` options and `Slider` thumbs set their own `outlineOffset`, so a `/ offset` in an `outline` you pass them no longer applies: pass `outlineOffset` instead.
+  - A state map without a `''` default keeps the element's other styles outside its states: `{ display: 'grid', hide: { compact: true } }` renders the grid when not `compact`. A state no longer loses to its own `_` fallback, and a state set to `null` keeps that fallback: use `false` to turn it off.
+  - `#color` and `$token` references inside a color function resolve in `color` and in custom colors too, as in `color: 'oklch(from #border l c 257)'`.
+  - `defineHandler()` returns the handler itself instead of a tuple, and a custom handler that replaces `border` must list the four sides too: see 3.26.1 and 3.27.0 in [Tasty's changelog](https://github.com/tenphi/tasty/blob/main/CHANGELOG.md).
+
+  `Checkbox`, `Switch`, `InlineInput` and table cells now set the offset of their focus ring inside `outline`, and the tooltip arrow its color inside `border`. If you set the `outline` of one of the first four, whole or for one state, end each value with `/ $outline-offset` to keep the ring's offset (`/ (-2 * $ring-width)` in a table cell). If you set `border` in a tooltip's `tipStyles`, it now replaces the arrow's color too: add it as `borderTop: '.5x solid #surface'`, with your own color.
+
 ## 0.239.2
 
 ### Patch Changes

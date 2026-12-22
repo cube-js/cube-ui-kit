@@ -9,6 +9,7 @@ import {
   userEvent,
   waitFor,
 } from '../../test';
+import { Banner } from '../Banner/Banner';
 import { Menu } from '../Menu/Menu';
 import { MenuTrigger } from '../Menu/MenuTrigger';
 
@@ -200,6 +201,35 @@ describe('<ItemAction />', () => {
       });
     });
 
+    it('should stay a Tab stop that runs nothing while labelled and disabled with a tooltip', async () => {
+      const onPress = vi.fn();
+
+      renderWithRoot(
+        <ItemAction
+          isDisabled
+          tooltip="Restore Marketing first"
+          onPress={onPress}
+        >
+          Restore
+        </ItemAction>,
+      );
+
+      const action = screen.getByRole('button', { name: 'Restore' });
+
+      expect(action).not.toBeDisabled();
+      expect(action).toHaveAttribute('aria-disabled', 'true');
+
+      await userEvent.tab();
+
+      expect(action).toHaveFocus();
+
+      await userEvent.keyboard('{Enter}');
+      await userEvent.keyboard(' ');
+      await userEvent.click(action);
+
+      expect(onPress).not.toHaveBeenCalled();
+    });
+
     it('should show its focus ring while disabled with a tooltip and once enabled', async () => {
       const { rerender } = renderWithRoot(
         <ItemAction isDisabled icon={<IconEdit />} tooltip="Edit" />,
@@ -308,6 +338,16 @@ describe('<ItemAction />', () => {
       expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
     });
 
+    it('should keep a labelled action with a tooltip natively disabled in a disabled row', () => {
+      render(
+        <ItemActionProvider isDisabled>
+          <ItemAction tooltip="Restore Marketing first">Restore</ItemAction>
+        </ItemActionProvider>,
+      );
+
+      expect(screen.getByRole('button', { name: 'Restore' })).toBeDisabled();
+    });
+
     it('should stay natively disabled when it and its row are both disabled', () => {
       render(
         <ItemActionProvider isDisabled>
@@ -378,6 +418,95 @@ describe('<ItemAction />', () => {
         'tabindex',
         '0',
       );
+    });
+  });
+
+  describe('tooltip of a labelled action', () => {
+    const REASON = 'Restore Marketing first';
+
+    // `Banner.Action` wraps the action, so it stands for the re-exports.
+    const CASES = [
+      ['an enabled ItemAction', ItemAction, false],
+      ['a disabled ItemAction', ItemAction, true],
+      ['an enabled Banner.Action', Banner.Action, false],
+      ['a disabled Banner.Action', Banner.Action, true],
+    ] as const;
+
+    it.each(CASES)(
+      'shows on hover on %s',
+      async (_name, Action, isDisabled) => {
+        renderWithRoot(
+          <Action isDisabled={isDisabled} tooltip={REASON}>
+            Restore
+          </Action>,
+        );
+
+        await hoverWithPointer(screen.getByRole('button'));
+
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(REASON);
+      },
+    );
+
+    it.each(CASES)(
+      'shows on keyboard focus and describes %s',
+      async (_name, Action, isDisabled) => {
+        renderWithRoot(
+          <Action isDisabled={isDisabled} tooltip={REASON}>
+            Restore
+          </Action>,
+        );
+
+        await userEvent.tab();
+
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(REASON);
+
+        const action = screen.getByRole('button', { name: 'Restore' });
+
+        expect(action).toHaveFocus();
+        await waitFor(() => expect(action).toHaveAccessibleDescription(REASON));
+      },
+    );
+
+    it.each([
+      ['appears', false, undefined, false, REASON],
+      ['appears as it gets disabled', false, undefined, true, REASON],
+      ['clears as it gets enabled', true, REASON, false, undefined],
+    ])(
+      'keeps focus when the tooltip %s',
+      async (_name, wasDisabled, before, isDisabled, after) => {
+        const { rerender } = renderWithRoot(
+          <ItemAction isDisabled={wasDisabled} tooltip={before}>
+            Restore
+          </ItemAction>,
+        );
+
+        await userEvent.tab();
+
+        const action = screen.getByRole('button', { name: 'Restore' });
+
+        expect(action).toHaveFocus();
+
+        rerender(
+          <ItemAction isDisabled={isDisabled} tooltip={after}>
+            Restore
+          </ItemAction>,
+        );
+
+        expect(screen.getByRole('button', { name: 'Restore' })).toBe(action);
+        expect(action).toHaveFocus();
+      },
+    );
+
+    it('keeps an explicit aria-label', () => {
+      renderWithRoot(
+        <ItemAction aria-label="Restore Q3 report" tooltip={REASON}>
+          Restore
+        </ItemAction>,
+      );
+
+      expect(
+        screen.getByRole('button', { name: 'Restore Q3 report' }),
+      ).toBeInTheDocument();
     });
   });
 

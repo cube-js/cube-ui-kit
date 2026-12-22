@@ -7,7 +7,7 @@ import {
   IconStar,
   IconTrash,
 } from '@tabler/icons-react';
-import { userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Flow } from '../Flow/Flow';
 import { Item } from '../Item/Item';
@@ -39,7 +39,7 @@ const meta: Meta<typeof ItemAction> = {
     tooltip: {
       control: { type: 'object' },
       description:
-        'Tooltip configuration: string for simple text or object for advanced config (shown for icon-only buttons)',
+        'Tooltip configuration: string for simple text or object for advanced config. Shown on hover and on keyboard focus, with or without a label',
     },
 
     /* Presentation */
@@ -370,6 +370,38 @@ export const States: Story = {
   ),
 };
 
+export const DisabledWithTooltip: Story = {
+  render: () => (
+    <ItemAction
+      qa="DisabledAction"
+      isDisabled
+      // `delay: 0` only so the snapshot does not depend on the open delay
+      tooltip={{ title: 'Restore the Marketing folder first', delay: 0 }}
+    >
+      Restore
+    </ItemAction>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const action = await canvas.findByTestId('DisabledAction');
+
+    // The leading `unhover` supplies the mouse move without which React Aria
+    // ignores the first hover of the page.
+    await userEvent.unhover(action);
+    await userEvent.hover(action);
+
+    await waitFor(() => expect(canvas.getByRole('tooltip')).toBeVisible());
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A disabled action with a label shows its tooltip, which is where the reason for being unavailable goes. It stays a Tab stop and does nothing when pressed.',
+      },
+    },
+  },
+};
+
 export const InsideItemButton: Story = {
   render: (args) => (
     <Flow gap="2x" width="max 600px">
@@ -593,7 +625,7 @@ export const InsideItemButton: Story = {
     docs: {
       description: {
         story:
-          'Demonstrates ItemAction usage inside ItemButton. Actions automatically inherit the type and theme from the parent ItemButton context, but can override them when needed. Actions can be icon-only (with tooltips) or include labels.',
+          'Demonstrates ItemAction usage inside ItemButton. Actions automatically inherit the type and theme from the parent ItemButton context, but can override them when needed. Actions can be icon-only or include labels.',
       },
     },
   },
