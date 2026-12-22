@@ -1592,6 +1592,20 @@ describe('accent color seeds', () => {
     '#111827',
   ];
 
+  /**
+   * Every theme that emits the brand fill ramp, as its token prefix. `purple` is left
+   * out: it is the `primary` theme under another name.
+   */
+  const FILL_THEMES = [
+    '',
+    'primary-',
+    'success-',
+    'danger-',
+    'warning-',
+    'note-',
+    'special-',
+  ];
+
   afterEach(() => {
     resetPaletteConfig();
   });
@@ -1684,27 +1698,51 @@ describe('accent color seeds', () => {
     expect(hexOf(String(dark['#accent-surface']))).not.toBe('#ffd400');
   });
 
-  it('keeps the fill ramp separated in high contrast', () => {
-    // Regression guard, and a latent bug fixed in passing: on the shipped chain all
-    // four fills are solved against white behind the same AAA floor, so in high
-    // contrast `accent-surface` and `accent-surface-2` collapse onto one value and the
-    // hover step disappears. Re-anchoring the ramp onto the fill as a plain tone step
-    // is what keeps them apart.
-    const hc = renderPaletteTokens({
-      ...EXACT,
-      accent: '#0EA5E9',
-      scheme: 'light',
-      highContrast: true,
-    });
+  it('keeps the fill ramp separated in every scheme and theme', () => {
+    // Rest, hover, pressed and `-hover`, each darker than the one before. The label
+    // floor can move the first fill, and in high contrast it always does on the shipped
+    // palette, so a step solved against the same floor lands on the same tone. Each step
+    // has to start from the fill itself.
+    for (const accent of [undefined, '#0EA5E9']) {
+      for (const scheme of ['light', 'dark'] as const) {
+        for (const highContrast of [false, true]) {
+          const tokens = renderPaletteTokens({ accent, scheme, highContrast });
 
-    const ramp = [
-      '#accent-surface',
-      '#accent-surface-2',
-      '#accent-surface-3',
-      '#accent-surface-hover',
-    ].map((name) => String(hc[name]));
+          for (const theme of FILL_THEMES) {
+            const [rest, hovered, pressed, darkest] = [
+              '',
+              '-2',
+              '-3',
+              '-hover',
+            ].map((step) =>
+              toneOf(String(tokens[`#${theme}accent-surface${step}`])),
+            );
+            const label = `${accent ?? 'default'} ${theme || 'default-'}accent-surface @ ${scheme}, hc=${highContrast}`;
 
-    expect(new Set(ramp).size).toBe(ramp.length);
+            expect(rest - hovered, label).toBeGreaterThan(2);
+            expect(hovered - pressed, label).toBeGreaterThan(2);
+            expect(pressed - darkest, label).toBeGreaterThan(2);
+          }
+        }
+      }
+    }
+  });
+
+  it('keeps the white label at AAA on the shipped fills in high contrast', () => {
+    for (const scheme of ['light', 'dark'] as const) {
+      const tokens = renderPaletteTokens({ scheme, highContrast: true });
+
+      for (const theme of FILL_THEMES) {
+        for (const step of ['', '-2', '-3', '-hover']) {
+          const name = `#${theme}accent-surface${step}`;
+
+          expect(
+            contrastOf('#ffffff', String(tokens[name])),
+            `${name} @ ${scheme}`,
+          ).toBeGreaterThanOrEqual(7);
+        }
+      }
+    }
   });
 
   /**
@@ -2000,6 +2038,32 @@ describe('accent color seeds', () => {
     ].map((name) => hueOf(String(tokens[name])));
 
     for (const hue of ramp) expect(hue).toBeCloseTo(seed.hue, 1);
+  });
+
+  it('keeps the brand’s own chroma on the ramp and the border', () => {
+    // A muted brand has to stay muted on hover. Saturation, not chroma, is what the
+    // steps share: chroma follows the tone, which is what they change.
+    const saturationOf = (value: string) =>
+      variantToOkhsl(glaze.color(value).resolve().light).s;
+
+    for (const accent of ['#64748b', '#7A4DBF', '#0EA5E9']) {
+      for (const scheme of ['light', 'dark'] as const) {
+        const tokens = renderPaletteTokens({ ...EXACT, accent, scheme });
+
+        for (const theme of ['', 'primary-', 'special-']) {
+          const fill = saturationOf(String(tokens[`#${theme}accent-surface`]));
+
+          for (const step of ['-2', '-3', '-hover', '-border']) {
+            const name = `#${theme}accent-surface${step}`;
+
+            expect(
+              saturationOf(String(tokens[name])),
+              `${accent} ${name} @ ${scheme}`,
+            ).toBeCloseTo(fill, 1);
+          }
+        }
+      }
+    }
   });
 
   it('keeps a white label readable on the emitted fill, every hue and tier', () => {
