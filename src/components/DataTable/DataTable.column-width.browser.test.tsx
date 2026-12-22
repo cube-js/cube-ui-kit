@@ -472,6 +472,177 @@ describe('DataTable resize handle fit', () => {
   });
 });
 
+describe('DataTable column resize', () => {
+  const KEYS = ['name', 'note', 'count', 'id'];
+  const widths = () => KEYS.map(columnWidth);
+  const tableWidth = () => grid().getBoundingClientRect().width;
+  const box = () => screen.getByTestId('Box');
+  const storedWidths = () =>
+    JSON.parse(localStorage.getItem('cube-ui-kit:table:resize') ?? '{}')
+      .columnWidths;
+
+  beforeEach(() => localStorage.clear());
+
+  async function renderTable(columns?: CubeDataTableColumn<Row>[]) {
+    const onColumnResize = vi.fn();
+    const view = renderWithRoot(
+      <div data-qa="Box" style={{ width: 900 }}>
+        <DataTable
+          isResizable
+          shape="card"
+          data={rows(3)}
+          paginationMode="off"
+          storageKey="resize"
+          columns={
+            columns ??
+            KEYS.map((key) => ({ key, title: key, minWidth: 100 }) as const)
+          }
+          onColumnResize={onColumnResize}
+        />
+      </div>,
+    );
+
+    await vi.waitFor(() => expect(tableWidth()).toBe(scroller().clientWidth));
+
+    return { onColumnResize, unmount: view.unmount };
+  }
+
+  /** Drags the handle by `dx`, calling `during` before the release. */
+  async function drag(key: string, dx: number, during?: () => void) {
+    const handle = resizer(key);
+    const bounds = handle.getBoundingClientRect();
+    const send = (type: string, target: EventTarget, x: number) =>
+      act(async () => {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 1,
+            pointerType: 'mouse',
+            button: 0,
+            clientX: bounds.left + bounds.width / 2 + x,
+            clientY: bounds.top + bounds.height / 2,
+          }),
+        );
+      });
+
+    await send('pointerdown', handle, 0);
+    await send('pointermove', window, dx / 2);
+    await send('pointermove', window, dx);
+    during?.();
+    await send('pointerup', window, dx);
+  }
+
+  it('makes the columns after the handle give way, and none before it', async () => {
+    const { onColumnResize } = await renderTable();
+    const [name, note, count, id] = widths();
+
+    await drag('note', 120, () => {
+      expect(widths()).toEqual([name, note + 120, count - 60, id - 60]);
+      expect(tableWidth()).toBe(scroller().clientWidth);
+    });
+
+    expect(widths()).toEqual([name, note + 120, count - 60, id - 60]);
+    // Only what is fixed is reported and stored.
+    expect(onColumnResize).toHaveBeenCalledTimes(1);
+    expect(onColumnResize).toHaveBeenCalledWith('note', note + 120, {
+      name,
+      note: note + 120,
+    });
+    expect(storedWidths()).toEqual({ name, note: note + 120 });
+
+    await drag('note', -160);
+    expect(widths()).toEqual([name, note - 40, count + 20, id + 20]);
+  });
+
+  it('scrolls only once the columns after the handle are at their minWidth', async () => {
+    await renderTable();
+
+    const [name, note, count, id] = widths();
+    const room = count + id - 200;
+
+    await drag('note', room);
+    expect(widths()).toEqual([name, note + room, 100, 100]);
+    expect(tableWidth()).toBe(scroller().clientWidth);
+
+    await drag('note', 50);
+    expect(widths()).toEqual([name, note + room + 50, 100, 100]);
+    expect(tableWidth()).toBe(scroller().clientWidth + 50);
+  });
+
+  it('keeps filling its box as the box resizes, also after a reload', async () => {
+    const { unmount } = await renderTable();
+    const [name, note, count, id] = widths();
+
+    await drag('note', 40);
+    box().style.width = '1100px';
+    await vi.waitFor(() =>
+      expect(widths()).toEqual([name, note + 40, count + 80, id + 80]),
+    );
+    expect(tableWidth()).toBe(scroller().clientWidth);
+
+    unmount();
+    await renderTable();
+    expect(widths()).toEqual([name, note + 40, count - 20, id - 20]);
+
+    box().style.width = '800px';
+    await vi.waitFor(() =>
+      expect(widths()).toEqual([name, note + 40, count - 70, id - 70]),
+    );
+    expect(tableWidth()).toBe(scroller().clientWidth);
+  });
+
+  it('grows and shrinks the table with no flexible column after the handle', async () => {
+    await renderTable();
+
+    const [name, note, count, id] = widths();
+
+    await drag('id', -60);
+    expect(widths()).toEqual([name, note, count, id - 60]);
+    expect(tableWidth()).toBe(scroller().clientWidth - 60);
+
+    await drag('id', 100);
+    expect(widths()).toEqual([name, note, count, id + 40]);
+    expect(tableWidth()).toBe(scroller().clientWidth + 40);
+  });
+
+  it('counts before and after in visual order, pinned columns included', async () => {
+    // On screen: count, name, id, note.
+    await renderTable([
+      { key: 'note', title: 'note', minWidth: 100, pin: 'end' },
+      { key: 'name', title: 'name', minWidth: 100 },
+      { key: 'id', title: 'id', minWidth: 100 },
+      { key: 'count', title: 'count', minWidth: 100, pin: 'start' },
+    ]);
+
+    const [name, note, count, id] = widths();
+
+    await drag('name', 80);
+    expect(widths()).toEqual([name + 80, note - 40, count, id - 40]);
+    expect(storedWidths()).toEqual({ count, name: name + 80 });
+  });
+
+  it('does the same from the keyboard and for a fit', async () => {
+    await renderTable();
+
+    const [name] = widths();
+
+    for (const key of ['{ArrowRight}', '{Home}', '{Enter}']) {
+      resizer('note').focus();
+      await realInput.keyboard(key);
+      await nextFrame();
+
+      expect(columnWidth('name')).toBe(name);
+      expect(tableWidth()).toBe(scroller().clientWidth);
+      expect(storedWidths()).toEqual({ name, note: columnWidth('note') });
+    }
+
+    // End goes to 1000px, so the columns after it stop at their minWidth.
+    await realInput.keyboard('{End}');
+    await vi.waitFor(() => expect(widths()).toEqual([name, 1000, 100, 100]));
+  });
+});
+
 describe('DataTable trailing column rule', () => {
   const ruleWidth = (element: HTMLElement) =>
     parseFloat(getComputedStyle(element).borderRightWidth);

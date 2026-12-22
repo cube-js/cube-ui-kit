@@ -863,8 +863,11 @@ const ItemElement = tasty({
         // A floor, so the hidden state stays outside `@media`: jsdom skips those
         // rules, and a hidden action must read as invisible there.
         _: 0,
+        // `100%` on purpose: states with the same value share one rule, and
+        // jsdom before 27 drops that one, as it can't read a `:not()` in a
+        // selector list. Always-shown actions would then read as invisible.
         '!auto-hide-actions': 1,
-        'auto-hide-actions & @actions-revealed': 1,
+        'auto-hide-actions & @actions-revealed': '100%',
       },
       transition: {
         '': 'width $transition ease-out, opacity $transition ease-out, padding $transition ease-out',
