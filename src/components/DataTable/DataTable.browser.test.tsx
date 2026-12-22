@@ -447,6 +447,46 @@ describe('row move animation', () => {
     await vi.waitFor(() => expect(layer.isConnected).toBe(false));
   });
 
+  it('drops the old rows of a slide that another sort replaces', async () => {
+    renderWithRoot(
+      <DataTable
+        isVirtualized
+        data={ROWS}
+        columns={ORDERS}
+        paginationMode="off"
+        height="420px"
+      />,
+    );
+    await vi.waitFor(() => expect(rows().length).toBeGreaterThan(5));
+
+    await sortDescending();
+    holdSlidesAt(0);
+    await userEvent.click(grid().querySelector<HTMLElement>('thead th')!);
+    holdSlidesAt(0);
+
+    expect(scroller().querySelectorAll('table[inert]')).toHaveLength(1);
+  });
+
+  it('does not slide the old rows over a skeleton', async () => {
+    const table = (data: Row[], isLoading: boolean) => (
+      <DataTable
+        isVirtualized
+        data={data}
+        columns={ORDERS}
+        isLoading={isLoading}
+        loadingIndicator="skeleton"
+        paginationMode="off"
+        height="420px"
+      />
+    );
+    const { rerender } = renderWithRoot(table(ROWS, false));
+
+    await vi.waitFor(() => expect(rows().length).toBeGreaterThan(5));
+    rerender(table([...ROWS].reverse(), true));
+
+    expect(slides()).toHaveLength(0);
+  });
+
   it('slides rows over the top edge when they come from or go above it', async () => {
     renderWithRoot(
       <DataTable

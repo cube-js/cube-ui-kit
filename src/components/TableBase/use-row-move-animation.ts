@@ -156,19 +156,19 @@ function slideRows<T>(
 
     if (!isInView(from) && !isInView(to)) continue;
 
+    const isLeaving = !after.mounted.has(key);
+
     slides.push({
-      element,
+      element: isLeaving
+        ? (element.cloneNode(true) as HTMLTableRowElement)
+        : element,
       from: clamp(from),
       to: clamp(to),
-      isLeaving: !after.mounted.has(key),
+      isLeaving,
     });
   }
 
   const leaving = slides.filter(({ isLeaving }) => isLeaving);
-
-  for (const slide of leaving)
-    slide.element = slide.element.cloneNode(true) as HTMLTableRowElement;
-
   const layer = leaving.length
     ? mountLeavingRows(
         body,
