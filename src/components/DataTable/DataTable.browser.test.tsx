@@ -969,7 +969,7 @@ describe('DataTable column resize', () => {
       ]),
     );
 
-  it('changes only the dragged column, not its neighbours', async () => {
+  it('moves no column before the dragged one, only those after it', async () => {
     renderWithRoot(
       <DataTable
         data={ROWS.slice(0, 3)}
@@ -1010,11 +1010,11 @@ describe('DataTable column resize', () => {
     // fix: +8 on `channel` took 3px off each of the other three.
     expect(after.region).toBe(before.region);
 
-    // Within a pixel for the columns after it, not equal: the freeze turns
-    // 197.5px columns into whole ones and keeps their edges in place, so one of
-    // them comes out 197.
+    // The columns after it share the room it took, so the table stays in its box.
+    const taken = (after.channel - before.channel) / 2;
+
     for (const key of ['orders', 'revenue']) {
-      expect(Math.abs(after[key] - before[key])).toBeLessThanOrEqual(1);
+      expect(Math.abs(before[key] - taken - after[key])).toBeLessThanOrEqual(1);
     }
   });
 });

@@ -25,7 +25,9 @@ function isContentWidthColumn<T>(column: CubeTableColumn<T>): boolean {
 }
 
 /**
- * Every column's current width, so a resize can change exactly one of them.
+ * The current widths of the columns up to and including `throughKey`, in
+ * visual order, so a resize of that column moves nothing to its left. Without
+ * a key, every column's.
  *
  * A column with no explicit width is `flex: 1` and shares the leftover (see the
  * spec builder below). Making only the DRAGGED column fixed leaves every other
@@ -34,9 +36,9 @@ function isContentWidthColumn<T>(column: CubeTableColumn<T>): boolean {
  * cannot be what dragging a right edge means. Measured before this existed:
  * dragging column B by +8px took 3px off A, C and D each.
  *
- * Freezing first means a drag changes one width. Columns after it are pushed
- * along, which is what being after it means, and the table grows or shrinks
- * rather than the neighbours absorbing the difference.
+ * The columns AFTER the handle stay out of it, as in React Aria's table: the
+ * flexible ones give way to the drag and keep following the container, so the
+ * table keeps filling its box. With none there, the table grows or shrinks.
  *
  * Structural columns are skipped — they are sized by the table, not the user —
  * and so are content columns, which would otherwise stop following their
@@ -51,12 +53,18 @@ function isContentWidthColumn<T>(column: CubeTableColumn<T>): boolean {
 export function freezeColumnWidths<T>(
   layout: CubeTableColumnLayout<T> | null,
   base: Record<string, number>,
+  throughKey?: string,
 ): Record<string, number> {
+  const columns = layout?.columns ?? [];
+  const frozen =
+    throughKey == null
+      ? columns
+      : columns.slice(0, columns.findIndex((c) => c.key === throughKey) + 1);
   const widths = { ...base };
   let exactEdge = 0;
   let roundedEdge = 0;
 
-  for (const column of layout?.columns ?? []) {
+  for (const column of frozen) {
     if (column.isStructural || column.isContentWidth || column.width == null) {
       continue;
     }

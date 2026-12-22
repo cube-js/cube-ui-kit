@@ -541,6 +541,8 @@ Keep `columns` and the pinned rows stable, at module level or memoized: a new `p
 
 Auto layout never shrinks a column below its `minWidth` (150px by default). A drag, the arrow keys, Home or a fit go down to a declared `minWidth`, else 40px or a narrower px `width` the column declares, whatever width the column starts from.
 
+Resizing a column fixes its width and the widths of the flexible columns before it, so nothing to its left moves. Flexible columns after it give way, down to their `minWidth`, and keep following the table's width, so the table keeps filling its box. With none after it, the table grows or shrinks instead. `onColumnResize` and storage get only the fixed widths, so the other columns stay flexible after a reload.
+
 Double-click a resize handle, or press Enter on it, to fit that column to its content the same way. A fit narrows to the content, within the same floor and `maxWidth`. The fit goes through `onColumnResize` and storage exactly as a drag does, so a consumer that stores drags stores the fit too. A width the user set, by dragging or fitting, wins over `width: 'content'`.
 
 <Canvas of={DataTableStories.ContentWidth} />

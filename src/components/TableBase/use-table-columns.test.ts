@@ -132,6 +132,50 @@ describe('useTableColumns', () => {
   });
 
   describe('freezing for a resize', () => {
+    it('stops at the resized column, in visual order', () => {
+      const layout = resolve({
+        columns: [
+          { key: 'end', pin: 'end' },
+          { key: 'a' },
+          { key: 'b' },
+          { key: 'c' },
+          { key: 'start', pin: 'start' },
+        ],
+        containerWidth: 1000,
+      });
+
+      expect(freezeColumnWidths(layout, {}, 'a')).toEqual({
+        start: 200,
+        a: 200,
+      });
+      expect(freezeColumnWidths(layout, {}, 'start')).toEqual({ start: 200 });
+      expect(Object.keys(freezeColumnWidths(layout, {}, 'end'))).toHaveLength(
+        5,
+      );
+    });
+
+    it("stops at a width: 'content' column, which it leaves to its content", () => {
+      const layout = resolve({
+        columns: [{ key: 'a' }, { key: 'b', width: 'content' }, { key: 'c' }],
+        contentWidths: { b: 100 },
+      });
+
+      expect(freezeColumnWidths(layout, {}, 'b')).toEqual({ a: 350 });
+    });
+
+    it('keeps the widths already stored for the columns after it', () => {
+      const base = { b: 220, c: 260 };
+      const layout = resolve({
+        columns: [{ key: 'a' }, { key: 'b' }, { key: 'c' }],
+        columnWidths: base,
+      });
+
+      expect(freezeColumnWidths(layout, base, 'a')).toEqual({
+        a: 320,
+        ...base,
+      });
+    });
+
     it('keeps the total the columns had, in whole pixels', () => {
       // 898 / 3 is 299.33 each: rounded one by one, the three came to 897 and
       // the table ended a pixel short of the frame it had filled.

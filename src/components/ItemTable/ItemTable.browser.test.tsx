@@ -752,6 +752,53 @@ describe('ItemTable layout', () => {
     expect(width()).toBeLessThan(before);
   });
 
+  it('keeps filling its box after a column resize', async () => {
+    const onColumnResize = vi.fn();
+
+    renderWithRoot(
+      <div data-qa="Box" style={{ width: 600 }}>
+        <ItemTable
+          isResizable
+          data={ROWS.slice(0, 3)}
+          columns={COLUMNS}
+          onColumnResize={onColumnResize}
+        />
+      </div>,
+    );
+
+    await nextFrame();
+
+    const width = (key: string) =>
+      headerCell(key).getBoundingClientRect().width;
+    const box = () => grid().closest('[data-element="Scroller"]')!.clientWidth;
+    const tableWidth = () => grid().getBoundingClientRect().width;
+    const name = Math.round(width('name'));
+    const queries = width('queries');
+
+    headerCell('region')
+      .querySelector<HTMLElement>('[data-element="Resizer"]')!
+      .focus();
+    await realInput.keyboard('{ArrowRight}{ArrowRight}');
+
+    await vi.waitFor(() => expect(width('queries')).toBeLessThan(queries - 8));
+    expect(width('name')).toBe(name);
+    expect(tableWidth()).toBeCloseTo(box(), 1);
+
+    const region = width('region');
+
+    expect(onColumnResize).toHaveBeenLastCalledWith('region', region, {
+      name,
+      region,
+    });
+
+    screen.getByTestId('Box').style.width = '800px';
+
+    await vi.waitFor(() => expect(width('queries')).toBeGreaterThan(queries));
+    expect(width('name')).toBe(name);
+    expect(width('region')).toBe(region);
+    expect(tableWidth()).toBeCloseTo(box(), 1);
+  });
+
   it('pins the header and keeps a bounded body scrollable', async () => {
     renderWithRoot(
       <ItemTable
