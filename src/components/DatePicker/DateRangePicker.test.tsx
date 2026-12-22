@@ -1,6 +1,7 @@
-import { CalendarDate } from '@internationalized/date';
+import { CalendarDate, CalendarDateTime } from '@internationalized/date';
 
 import {
+  act,
   fireEvent,
   renderWithRoot,
   userEvent,
@@ -310,5 +311,48 @@ describe('<DateRangePicker hideTrigger />', () => {
     const { field } = renderPicker({ hideTrigger: false });
 
     expect(within(field).getByRole('button')).toBeInTheDocument();
+  });
+});
+
+describe('<DateRangePicker />', () => {
+  it('keeps both times in an open popover once disabled', async () => {
+    const onChange = vi.fn();
+    const props = {
+      label: 'Range',
+      granularity: 'minute',
+      defaultValue: {
+        start: new CalendarDateTime(2025, 6, 10, 9, 0),
+        end: new CalendarDateTime(2025, 6, 20, 18, 0),
+      },
+      onChange,
+    } as const;
+    const { baseElement, rerender } = renderWithRoot(
+      <DateRangePicker {...props} />,
+    );
+
+    await userEvent.click(
+      baseElement.querySelector('[data-popover-trigger]') as HTMLElement,
+    );
+
+    const dialog = await waitFor(() => {
+      const element = baseElement.querySelector('[data-qa="Dialog"]');
+      expect(element).toBeTruthy();
+      return element as HTMLElement;
+    });
+
+    rerender(<DateRangePicker {...props} isDisabled />);
+
+    const hours = within(dialog).getAllByRole('spinbutton', { name: /hour/i });
+
+    expect(hours).toHaveLength(2);
+
+    for (const hour of hours) {
+      act(() => hour.focus());
+      await userEvent.keyboard('{ArrowUp}');
+    }
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(hours[0]).toHaveAttribute('aria-valuenow', '9');
+    expect(hours[1]).toHaveAttribute('aria-valuenow', '18');
   });
 });

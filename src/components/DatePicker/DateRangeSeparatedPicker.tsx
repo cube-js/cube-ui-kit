@@ -134,18 +134,21 @@ function DateRangeSeparatedPicker<T extends DateValue>(
   // already joined the two, so `value` is complete.
   function changeEnd(part: 'start' | 'end', value: DateValue | null) {
     const previous = state.value[part];
-    const range = { ...state.value, [part]: value };
+    const other = state.value[part === 'start' ? 'end' : 'start'];
     const isNewDay = value && !(previous && isSameDay(previous, value));
+    const isPastOther =
+      value &&
+      other &&
+      (part === 'start' ? value.compare(other) > 0 : value.compare(other) < 0);
 
-    // A day past the other end takes that end along. A time doesn't: each typed
-    // digit reports one, so the "1" of "18" would move the other end.
-    if (
-      isNewDay &&
-      range.start &&
-      range.end &&
-      range.end.compare(range.start) < 0
-    ) {
-      state.setValue({ start: value, end: value });
+    // A day past the other end takes that end along. On the same day only the
+    // times are out of order, so the picked end takes the other's time. A new
+    // time moves nothing: each typed digit reports one, so the "1" of "18"
+    // would move the other end.
+    if (isNewDay && isPastOther) {
+      const both = isSameDay(value, other) ? other : value;
+
+      state.setValue({ start: both, end: both });
     } else {
       state.setDateTime(part, value);
     }
@@ -280,7 +283,6 @@ function DateRangeSeparatedPicker<T extends DateValue>(
                 {showTimeField && (
                   <TimeInput
                     label={t('datePicker.time', 'Time')}
-                    isDisabled={isDisabled}
                     isReadOnly={props.isReadOnly}
                     value={startState.timeValue}
                     placeholderValue={timePlaceholder}
@@ -289,6 +291,7 @@ function DateRangeSeparatedPicker<T extends DateValue>(
                     maxValue={timeMaxValue}
                     hourCycle={props.hourCycle}
                     hideTimeZone={props.hideTimeZone}
+                    isDisabled={isDisabled}
                     onChange={startState.setTimeValue}
                   />
                 )}
@@ -349,7 +352,6 @@ function DateRangeSeparatedPicker<T extends DateValue>(
               {showTimeField && (
                 <TimeInput
                   label={t('datePicker.time', 'Time')}
-                  isDisabled={isDisabled}
                   isReadOnly={props.isReadOnly}
                   value={endState.timeValue}
                   placeholderValue={timePlaceholder}
@@ -358,6 +360,7 @@ function DateRangeSeparatedPicker<T extends DateValue>(
                   maxValue={timeMaxValue}
                   hourCycle={props.hourCycle}
                   hideTimeZone={props.hideTimeZone}
+                  isDisabled={isDisabled}
                   onChange={endState.setTimeValue}
                 />
               )}

@@ -55,6 +55,34 @@ describe('<DatePicker />', () => {
     expect(minute).toHaveAttribute('data-placeholder', 'true');
   });
 
+  it('keeps the time in an open popover once disabled', async () => {
+    const onChange = vi.fn();
+    const props = {
+      label: 'Date',
+      granularity: 'minute',
+      defaultValue: new CalendarDateTime(2025, 6, 15, 12, 34),
+      onChange,
+    } as const;
+    const { baseElement, rerender } = renderWithRoot(<DatePicker {...props} />);
+
+    await user.click(
+      baseElement.querySelector('[data-popover-trigger]') as HTMLElement,
+    );
+    await waitFor(() => expect(isCalendarOpen(baseElement)).toBe(true));
+
+    rerender(<DatePicker {...props} isDisabled />);
+
+    const hour = within(
+      baseElement.querySelector('[data-qa="Dialog"]') as HTMLElement,
+    ).getByRole('spinbutton', { name: /hour/i });
+
+    act(() => hour.focus());
+    await user.keyboard('{ArrowUp}');
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(hour).toHaveAttribute('aria-valuenow', '12');
+  });
+
   describe('calendar popover month navigation', () => {
     it('clicking next-month inside a nested popover keeps the parent popover open', async () => {
       const { baseElement } = renderWithRoot(

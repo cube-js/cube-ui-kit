@@ -406,6 +406,47 @@ describe('<DateRangeSeparatedPicker />', () => {
       },
     );
 
+    // An end with no time gets midnight, which is before the start's 09:30.
+    it('keeps the start time when the end is picked on the same day', async () => {
+      const onChange = vi.fn();
+      const { baseElement } = renderPicker({
+        placeholderValue: new CalendarDateTime(2025, 6, 1),
+        onChange,
+      });
+      const dialog = await openCalendar(baseElement, 0);
+
+      await typeInHour(dialog, '0930');
+      await pickDay(dialog, /June 10/);
+      await pickDay(await openCalendar(baseElement, 1), /June 10/);
+
+      const start = new CalendarDateTime(2025, 6, 10, 9, 30);
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(onChange).toHaveBeenCalledWith({ start, end: start });
+    });
+
+    it.each([
+      ['start', 0, /June 20/, RANGE.end.set({ hour: 9 })],
+      ['end', 1, /June 10/, RANGE.start.set({ hour: 18 })],
+    ] as const)(
+      "takes the other end's time for the %s when both are on its day out of order",
+      async (_, index, day, both) => {
+        const onChange = vi.fn();
+        const { baseElement } = renderPicker({
+          defaultValue: {
+            start: RANGE.start.set({ hour: 18 }),
+            end: RANGE.end.set({ hour: 9 }),
+          },
+          onChange,
+        });
+
+        await pickDay(await openCalendar(baseElement, index), day);
+
+        expect(onChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledWith({ start: both, end: both });
+      },
+    );
+
     it.each([
       ['start', 'isReadOnly', 0],
       ['end', 'isReadOnly', 1],
