@@ -845,16 +845,16 @@ export const TableElement = tasty({
       // real makes it solid. `$sort-hint` is the header cell's answer — see
       // there for why this cannot just ask about hover itself.
       //
-      // The preview points the right way for free: `data-dir` is absent while
-      // unsorted, so the `scale` map below leaves the chevron pointing up, and
-      // the first press of an unsorted column sorts ascending. The hint predicts
-      // the press rather than just advertising that one is possible.
+      // The preview points the right way for free: `TableView` renders the up
+      // arrow while unsorted, and the first press of an unsorted column sorts
+      // ascending. The hint predicts the press rather than just advertising that
+      // one is possible.
       opacity: {
         '': '$sort-hint',
         '@own(sorted)': 1,
       },
       // No `scale` flip any more: `TableView` renders the real
-      // `ArrowNarrowDownIcon` for `desc` rather than turning the up arrow over,
+      // `ArrowDownIcon` for `desc` rather than turning the up arrow over,
       // so there is no transform left to animate. `opacity` still is — that is
       // the hover hint fading in.
       transition: 'opacity',

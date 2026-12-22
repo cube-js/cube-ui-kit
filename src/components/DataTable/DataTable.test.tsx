@@ -998,9 +998,9 @@ describe('DataTable sort indicator', () => {
   };
 
   it.each([
-    [null, 'tabler-icon-arrow-narrow-up'],
-    ['asc', 'tabler-icon-arrow-narrow-up'],
-    ['desc', 'tabler-icon-arrow-narrow-down'],
+    [null, 'tabler-icon-arrow-up'],
+    ['asc', 'tabler-icon-arrow-up'],
+    ['desc', 'tabler-icon-arrow-down'],
   ] as const)('renders %s as %s', (direction, expected) => {
     renderWithRoot(
       <DataTable
