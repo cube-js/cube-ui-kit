@@ -4,6 +4,8 @@ import { useLocale, useTree } from 'react-aria';
 
 import { mergeProps } from '../../utils/merge-props';
 
+import { findMountedRow } from './row-reveal';
+
 import type { Key } from '@react-types/shared';
 import type {
   CSSProperties,
@@ -54,7 +56,11 @@ export function TreeGridTable<T>(props: {
   /** The `<tbody>` that holds the tree's rows, once `setBodyRef` got it. */
   bodyRef: RefObject<HTMLTableSectionElement | null>;
   setBodyRef: RefCallback<HTMLTableSectionElement>;
-  /** Drop handling for the `<tbody>`, from `DraggableCollection`. */
+  /**
+   * Drop handling for the `<tbody>`, from `DraggableCollection`. The tree's own
+   * handlers replace its `onKeyDownCapture`, which only reorders, and a tree
+   * can't be reordered.
+   */
   bodyProps?: Record<string, any>;
   /**
    * The body stands in for the rows' tab stop: no row had focus yet, or the
@@ -108,15 +114,7 @@ export function TreeGridTable<T>(props: {
     revealRow(key);
   };
 
-  const mountedRow = (key: Key) =>
-    Array.from(
-      bodyRef.current?.querySelectorAll<HTMLTableRowElement>(ROW_SELECTOR) ??
-        [],
-    ).find(
-      (element) =>
-        element.dataset.key === String(key) &&
-        element.parentElement === bodyRef.current,
-    );
+  const mountedRow = (key: Key) => findMountedRow(bodyRef.current, key);
 
   // The tree's row an event's target is in. The body also holds the error and
   // the empty state, a cell can hold a table with rows of its own, and React
@@ -168,9 +166,7 @@ export function TreeGridTable<T>(props: {
     const nextTarget = event.relatedTarget;
 
     if (pendingKey != null && nextTarget instanceof Element) {
-      const nextRow = nextTarget.closest<HTMLTableRowElement>(ROW_SELECTOR);
-
-      if (nextRow?.dataset.key !== String(pendingKey)) {
+      if (ownRow(nextTarget)?.dataset.key !== String(pendingKey)) {
         pendingFocusKey.current = null;
       }
     }
@@ -194,10 +190,10 @@ export function TreeGridTable<T>(props: {
 
     if (event.target !== body && !ownRow(event.target)) return;
 
-    // Tab reached the body, standing in for a row that left the virtual window
-    // with focus: React Aria still counts itself as focused.
+    // The row that last had focus left the virtual window with it, so React
+    // Aria still counts itself as focused and would leave focus where Tab put
+    // it: on the body, or on another row's control.
     if (
-      event.target === body &&
       !body.contains(event.relatedTarget) &&
       manager.focusedKey != null &&
       !mountedRow(manager.focusedKey)

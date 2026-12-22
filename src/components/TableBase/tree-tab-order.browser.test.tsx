@@ -279,12 +279,13 @@ describe('Tab order of a tree table header', () => {
   });
 
   describe('when the focused row scrolled out of the virtual window', () => {
-    const scrollRowAway = async () => {
+    const scrollRowAway = async (props?: Partial<CubeItemTableProps<Row>>) => {
       renderTree({
         data: MANY,
         height: '260px',
         isVirtualized: true,
         overscan: 2,
+        ...props,
       });
       await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
       await act(() => row('r1').focus());
@@ -318,6 +319,12 @@ describe('Tab order of a tree table header', () => {
         expect(element).toHaveFocus();
       },
     );
+
+    it("goes back to the row, not to another row's control", async () => {
+      await scrollRowAway(WITH_CONTROLS);
+      await tab();
+      await vi.waitFor(() => expect(focused()).toBe('row r1'));
+    });
 
     it('scrolls back to the row on Shift+Tab from after the table', async () => {
       await scrollRowAway();

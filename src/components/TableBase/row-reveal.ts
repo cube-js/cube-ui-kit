@@ -1,3 +1,5 @@
+import type { Key } from '@react-types/shared';
+
 /**
  * Where a focused row or cell comes to rest. Shared by the cell navigation
  * hook and `TableView`'s row focus, so a row reaches the same place whichever
@@ -122,4 +124,19 @@ export function pinnedColumnsRevealOffset(
 export function revealAroundTable(element: HTMLElement) {
   // jsdom, where consumers' tests focus rows and cells too, has none.
   element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
+
+/**
+ * The body row `key` names, while it is mounted. Only a row directly in the
+ * body: a cell can hold a table whose rows have the same keys.
+ */
+export function findMountedRow(body: HTMLElement | null, key: Key) {
+  return Array.from(
+    body?.querySelectorAll<HTMLTableRowElement>(
+      'tr[data-element="Row"][data-key]',
+    ) ?? [],
+  ).find(
+    (element) =>
+      element.dataset.key === String(key) && element.parentElement === body,
+  );
 }

@@ -61,6 +61,7 @@ import {
   ROW_MENU_COLUMN_KEY,
 } from './row-menu';
 import {
+  findMountedRow,
   pinnedColumnsRevealOffset,
   revealAroundTable,
   rowRevealOffset,
@@ -261,15 +262,6 @@ function draggedItemIndexes(
   const index = draggedKey == null ? -1 : rowIndexForKey(draggedKey);
 
   return index < 0 ? [] : [recordIndices?.[index] ?? index];
-}
-
-/** The body row `key` names, while it is mounted. */
-function findMountedRow(body: HTMLElement | null, key: Key) {
-  return Array.from(
-    body?.querySelectorAll<HTMLTableRowElement>(
-      'tr[data-element="Row"][data-key]',
-    ) ?? [],
-  ).find((element) => element.dataset.key === String(key));
 }
 
 /**
