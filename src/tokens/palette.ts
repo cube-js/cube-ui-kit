@@ -280,10 +280,13 @@ const ACCENT_TEXT_CONTRAST: ContrastSpec = { apca: [60, 85] };
 const ACCENT_TEXT_HOVER_CONTRAST: ContrastSpec = { apca: [75, 92] };
 
 /**
- * Tone steps of the brand fill ramp, measured from `accent-surface`.
+ * Tone steps of the brand fill ramp, measured from `accent-surface` in both accent
+ * arrangements.
  *
- * They reproduce the white-anchored `-49 / -52 / -55 / -58` ladder exactly once the
- * fill is pinned, because those four deltas share an anchor and differ by 3 / 6 / 9.
+ * Only the fill itself carries a contrast floor. A step with the label's floor of its
+ * own would land on the fill's tone wherever the floor sets it, as high contrast always
+ * does on the shipped palette, and hover and pressed would look like rest. Each step is
+ * darker than the fill, so the white label only gains contrast on it.
  */
 const ACCENT_RAMP = {
   surface2: '-3',
@@ -879,12 +882,12 @@ export function tintRecipe(config: ResolvedPaletteConfig): ColorMap {
 /**
  * The brand family, in one of two arrangements.
  *
- * **`null`** — the shipped one, verbatim. Every fill hangs off a fixed white
+ * **`null`** — the shipped one. The fill hangs off a fixed white
  * `accent-surface-text` at a relative tone delta behind an `['AA','AAA']` floor, and
  * the text pair hangs off `accent-selected-fill` at `-49`. Those floors are
  * load-bearing rather than decorative: relaxing them moves the shipped `accent-text`
  * light tone from 38.76 to 48.63 and the `accent-surface` high-contrast tone from
- * 36.08 to 51.00. Nothing on this path may change — `palette.test.ts` snapshots it.
+ * 36.08 to 51.00. `palette.test.ts` snapshots the result.
  *
  * **A color** — the caller handed us one, and the job is to render *that*. Glaze's
  * `from` takes the value directly: it supplies the hue, the tone, and an absolute
@@ -896,75 +899,33 @@ export function tintRecipe(config: ResolvedPaletteConfig): ColorMap {
  *
  * Two details worth keeping straight:
  *
- * - **The ramp carries no floor.** Re-anchored onto the fill, an `['AA','AAA']` floor
- *   is measured against the *fill* rather than white and collapses all three steps to
- *   near-black. A plain tone step is what the relationship actually is.
+ * - **The ramp carries no floor**, in either arrangement: see {@link ACCENT_RAMP}.
  * - **The text pair stays `mode: 'auto'`.** Link text has to invert on a dark page, so
  *   exactness belongs to the fill; the text is a brand-toned companion of it.
  */
 function accentFillColors(accent: AccentSeed): ColorMap {
-  if (accent == null) {
-    return {
-      // ---- Accent system (theme-aware, inherited by colored themes) ----
-      // Everything here is anchored to a fixed white "accent-surface-text" via
-      // `mode: 'fixed'` + relative tone deltas, so accent colors stay visually
-      // consistent across light/dark/high-contrast schemes (the brand color does
-      // not flip). The solid fills are white-text-on-brand backgrounds, so they
-      // keep an `['AA','AAA']` contrast floor even though the chosen tone deltas
-      // already exceed it. This leaves room for a future low-contrast scale.
-      'accent-surface-text': { tone: 100, mode: 'fixed' },
-      'accent-surface': {
-        base: 'accent-surface-text',
-        tone: '-49',
-        contrast: ['AA', 'AAA'],
-        mode: 'fixed',
-      },
-      'accent-surface-2': {
-        base: 'accent-surface-text',
-        tone: '-52',
-        contrast: ['AA', 'AAA'],
-        mode: 'fixed',
-      },
-      'accent-surface-3': {
-        base: 'accent-surface-text',
-        tone: '-55',
-        contrast: ['AA', 'AAA'],
-        mode: 'fixed',
-      },
-      // Hover variant of `accent-surface` — a *fixed*-mode darker shade used as
-      // the hover fill for solid PRIMARY-type buttons. Anchored to the same
-      // accent-surface-text so it stays in the same hue family. The relative tone
-      // lands a few steps darker than the pressed state in both schemes.
-      'accent-surface-hover': {
-        base: 'accent-surface-text',
-        tone: '-58',
-        contrast: ['AA', 'AAA'],
-        mode: 'fixed',
-      },
-      // Border for accent surfaces — a small relative tone step away from the
-      // brand fill so it stays in the brand hue family and does not flip in dark
-      // mode. No contrast prop needed; the delta is chosen directly on the tone
-      // scale.
-      'accent-surface-border': {
-        base: 'accent-surface',
-        tone: '+13',
-        mode: 'fixed',
-      },
-    };
-  }
-
+  // Everything here is `mode: 'fixed'`, so the brand color does not flip between
+  // schemes, and every fill is a background for a white label.
   return {
-    // Still a hard white root, and still the PRIMARY label: every `type="primary"`
-    // item in `src/themes/item-themes.ts` writes `#white` directly. That is exactly what
-    // ACCENT_FILL_CONTRAST protects — and in light, where `surface` IS white, the
-    // floor below measures that label pair directly.
+    // A hard white root, and the PRIMARY label: every `type="primary"` item in
+    // `src/themes/item-themes.ts` writes `#white` directly.
     'accent-surface-text': { tone: 100, mode: 'fixed' },
-    'accent-surface': {
-      from: accent.color,
-      base: 'surface',
-      contrast: ACCENT_FILL_CONTRAST,
-      mode: 'fixed',
-    },
+    'accent-surface':
+      accent == null
+        ? {
+            base: 'accent-surface-text',
+            tone: '-49',
+            contrast: ['AA', 'AAA'],
+            mode: 'fixed',
+          }
+        : {
+            // In light, where `surface` IS white, this floor measures the label pair
+            // directly.
+            from: accent.color,
+            base: 'surface',
+            contrast: ACCENT_FILL_CONTRAST,
+            mode: 'fixed',
+          },
     'accent-surface-2': {
       base: 'accent-surface',
       tone: ACCENT_RAMP.surface2,
@@ -975,14 +936,17 @@ function accentFillColors(accent: AccentSeed): ColorMap {
       tone: ACCENT_RAMP.surface3,
       mode: 'fixed',
     },
+    // Hover variant of `accent-surface` for the `#<theme>-hover` aliases, a step
+    // darker than the pressed fill.
     'accent-surface-hover': {
       base: 'accent-surface',
       tone: ACCENT_RAMP.hover,
       mode: 'fixed',
     },
-    // `'+13'` overshoots 100 on a light brand and `autoFlip` mirrors it to `-13`,
-    // which is the right answer either way: a border on a light fill has to be the
-    // darker of the two (`#FFD400` → `#d3af00`).
+    // A border a small step off the fill, so it stays in the brand hue. No floor: the
+    // step is chosen on the tone scale. `'+13'` overshoots 100 on a light brand and
+    // `autoFlip` mirrors it to `-13`, which is the right answer either way: a border on
+    // a light fill has to be the darker of the two (`#FFD400` → `#d3af00`).
     'accent-surface-border': {
       base: 'accent-surface',
       tone: '+13',
@@ -1598,8 +1562,8 @@ function buildPalette(
   //     for explicit references.
   //   - `accent-text` — dark brand foreground readable on white. Used as
   //     CLEAR-variant text on the always-white pill, and as the
-  //     pressed/focused border on the brand primary fill. Matches the
-  //     legacy `#fixed-primary-text` alias (= `#primary-accent-surface-hover`).
+  //     pressed/focused border on the brand primary fill. The legacy
+  //     `#fixed-primary-text` alias points at it.
   //   - `accent-disabled-surface` / `accent-disabled-surface-text` —
   //     brand-tinted disabled chip + label, positioned with relative tone
   //     deltas against the fixed dark `surface` so the disabled state is
