@@ -2939,7 +2939,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   // the pointer, and a second transform fighting it reads as a stutter.
   useRowMoveAnimation({
     isEnabled: isRowMoveAnimated && !dragState?.draggingKeys?.size,
+    rows,
+    getRowKey: bodyRowKey,
     bodyRef: localBodyRef,
+    scrollerRef,
   });
 
   /**

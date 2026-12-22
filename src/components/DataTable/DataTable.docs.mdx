@@ -406,9 +406,11 @@ For a compact result that should participate in normal page flow, set `isAutoHei
 
 ### Sorting Moves Rows
 
-When a sort reorders rows, they slide to their new positions over 120ms rather than jumping. The point is to be able to follow one row to where it went — a table that teleports gives the eye nothing to track.
+When a sort reorders rows, they slide to their new positions over 200ms rather than jumping. The point is to be able to follow one row to where it went — a table that teleports gives the eye nothing to track.
 
-Only rows that were already on screen slide: a row arriving from outside the window, or from another page, has no position to come from. Scrolling is never mistaken for movement, and `prefers-reduced-motion` turns it off. Set `isRowMoveAnimated={false}` to opt out.
+Only the rows in view slide, and it works in a virtualized table too: a row that comes from outside the window slides in over the edge it was beyond, and one that goes there slides out and fades. A row from another page has no position to come from, so it appears in place.
+
+The new order is in the DOM at once, and only the paint lags. The rows on their way out are a copy that can't be focused, clicked or read by a screen reader. Scrolling, filtering and turning a page never slide rows, and `prefers-reduced-motion` turns the slide off. Set `isRowMoveAnimated={false}` to opt out.
 
 ### Cell Selection
 
