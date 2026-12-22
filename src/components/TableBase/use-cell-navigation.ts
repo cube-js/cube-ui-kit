@@ -154,6 +154,9 @@ export function useCellNavigation<T>({
   );
   // A move whose cell was not mounted yet, completed after the windows catch up.
   const pendingRef = useRef<CubeTableNavCell | null>(null);
+  // Set while a move's cell has focus but the row window was picked for another
+  // offset, so the next render can still unmount it.
+  const isSettlingRef = useRef(false);
   // The cell or tree row this hook last focused, to notice a window unmounting
   // it or its row going.
   const ownedRef = useRef<HTMLElement | null>(null);
@@ -230,6 +233,19 @@ export function useCellNavigation<T>({
     )?.[0];
 
     if (offset != null) virtualizer.scrollToOffset(offset);
+  }
+
+  /**
+   * Whether the row window was picked for another offset than the scroller's.
+   * Rows measured as they mount move the scroller at once, but the virtualizer
+   * reads its offset on the scroll event that follows. Until then it can unmount
+   * the very rows on screen.
+   */
+  function isRowWindowBehind() {
+    return (
+      isVirtualized &&
+      virtualizer.scrollOffset !== scrollerRef.current?.scrollTop
+    );
   }
 
   /** The row at a navigation index: -1 is the header row. */
@@ -592,12 +608,17 @@ export function useCellNavigation<T>({
       onFocus: (event: ReactFocusEvent<HTMLElement>) => {
         if (event.target !== event.currentTarget) return;
 
-        pendingRef.current = null;
         ownedRef.current = event.currentTarget;
         activate(rowKey, null);
         revealOnFocus(event);
       },
     };
+  }
+
+  /** Gives up a move under way, leaving focus and the scroll where they are. */
+  function endMove() {
+    pendingRef.current = null;
+    isSettlingRef.current = false;
   }
 
   /** Parks focus on the scroller without scrolling or bouncing it back. */
@@ -621,6 +642,7 @@ export function useCellNavigation<T>({
       // A scroll event's columns render after it. When this move scrolled
       // back before they did, they would unmount the cell just focused.
       resetColumnRange();
+      isSettlingRef.current = isRowWindowBehind();
 
       return;
     }
@@ -948,6 +970,9 @@ export function useCellNavigation<T>({
    * scroller and focus parked there stay put.
    */
   function handleScrollerFocus(event: ReactFocusEvent) {
+    // Focus this hook did not move, on anything in the table, ends its move.
+    if (!isMovingRef.current) endMove();
+
     // Only a scroller that stands in for the tab stop can be reached by Tab;
     // any other focus on it is a park or a caller's own.
     if (!isEnabled || !tabStop || !isScrollerTabStop || isHeld) return;
@@ -980,12 +1005,13 @@ export function useCellNavigation<T>({
     });
   }
 
-  // Complete a move once its cell mounts, and park focus when a window
-  // unmounts the focused cell. Focus that moved outside the table always wins
-  // over the delayed work.
+  // Complete a move once its cell mounts, repeat it while the row window lags
+  // behind the scroller, and park focus when a window unmounts the focused
+  // cell after that. Focus that moved outside the table always wins over the
+  // delayed work.
   useLayoutEffect(() => {
     if (!isEnabled) {
-      pendingRef.current = null;
+      endMove();
       return;
     }
 
@@ -993,11 +1019,16 @@ export function useCellNavigation<T>({
     const active = document.activeElement;
 
     if (active && active !== document.body && !scroller?.contains(active)) {
-      pendingRef.current = null;
+      endMove();
       return;
     }
 
-    const pending = pendingRef.current;
+    // Only a window still behind repeats the move. One in step with the
+    // scroller that dropped the cell followed a scroll of the user's.
+    const isUnsettled = isSettlingRef.current && isRowWindowBehind();
+    const pending = pendingRef.current ?? (isUnsettled ? tabStop : null);
+
+    isSettlingRef.current = false;
 
     if (pending != null) {
       if (isValid(pending)) focusCell(pending);
