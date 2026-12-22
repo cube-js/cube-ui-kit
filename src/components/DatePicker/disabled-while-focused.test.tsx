@@ -20,9 +20,10 @@ describe('a date or time field disabled while focused', () => {
     ['DateRangePicker', DateRangePicker, range, /day/, '11'],
     ['DateRangeSeparatedPicker', DateRangeSeparatedPicker, range, /day/, '11'],
   ] as [string, any, unknown, RegExp, string][])(
-    'keeps showing the edited value in %s',
+    'keeps the edited value in %s',
     async (_name, Field, initialValue, segmentName, edited) => {
       const user = userEvent.setup({ delay: null });
+      const onChange = vi.fn();
 
       function Fixture({ isDisabled }: { isDisabled?: boolean }) {
         const [value, setValue] = useState(initialValue);
@@ -33,7 +34,10 @@ describe('a date or time field disabled while focused', () => {
               aria-label="Field"
               value={value}
               isDisabled={isDisabled}
-              onChange={setValue}
+              onChange={(newValue: unknown) => {
+                onChange(newValue);
+                setValue(newValue);
+              }}
             />
             <button>Next</button>
           </>
@@ -53,6 +57,11 @@ describe('a date or time field disabled while focused', () => {
 
       rerender(<Fixture />);
       expect(segment).toHaveTextContent(edited);
+
+      act(() => segment.focus());
+      act(() => getByText('Next').focus());
+      expect(segment).toHaveTextContent(edited);
+      expect(onChange).toHaveBeenCalledTimes(1);
     },
   );
 });
