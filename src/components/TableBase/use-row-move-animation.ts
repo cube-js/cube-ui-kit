@@ -89,8 +89,9 @@ function placeOf<T>(key: string, { order, mounted }: Snapshot<T>) {
 }
 
 /**
- * Puts rows React has just unmounted back over the table, in a copy of it that
- * only paints: nothing can focus, press or read it.
+ * Lays rows React has just unmounted over the table, in a copy of it that only
+ * paints: nothing can focus, press or read it. The rows are copies too. Focus
+ * recovery looks at whether the row that had focus is still in the document.
  */
 function mountLeavingRows(
   body: HTMLTableSectionElement,
@@ -116,7 +117,10 @@ function mountLeavingRows(
   return layer;
 }
 
-/** Plays every row in view from its place in one snapshot to that in the next. */
+/**
+ * Plays every row in view from its place in one snapshot to that in the next.
+ * Returns the layer the leaving rows are in, if any.
+ */
 function slideRows<T>(
   body: HTMLTableSectionElement,
   scroller: HTMLElement,
@@ -162,33 +166,35 @@ function slideRows<T>(
 
   const leaving = slides.filter(({ isLeaving }) => isLeaving);
 
-  if (leaving.length) {
-    const layer = mountLeavingRows(
-      body,
-      leaving.map(({ element }) => element),
-    );
+  for (const slide of leaving)
+    slide.element = slide.element.cloneNode(true) as HTMLTableRowElement;
 
-    // A timer rather than the animation's end, which a hidden tab holds back.
-    setTimeout(() => layer.remove(), ROW_MOVE_DURATION);
-  }
+  const layer = leaving.length
+    ? mountLeavingRows(
+        body,
+        leaving.map(({ element }) => element),
+      )
+    : null;
 
   // Read together, before the first animation starts, and only now: a leaving
   // row's own place is the one it has in the layer.
   const offsets = slides.map(({ element }) => element.offsetTop);
 
   slides.forEach(({ element, from, to, isLeaving }, index) => {
-    element.animate(
-      [from, to].map((place) => ({
+    const slide = element.animate(
+      [from, to].map((place, step) => ({
         transform: `translateY(${place - offsets[index]}px)`,
+        // The leaving rows are on top, so they clear the way for the others.
+        ...(isLeaving && { opacity: 1 - step }),
       })),
-      {
-        duration: ROW_MOVE_DURATION,
-        easing: 'ease-out',
-        // A leaving row stays past the edge until the timer removes it.
-        fill: isLeaving ? 'forwards' : 'none',
-      },
+      { duration: ROW_MOVE_DURATION, easing: 'ease-out' },
     );
+
+    // They all end together, and before the frame that would paint them back.
+    if (isLeaving) slide.onfinish = () => layer?.remove();
   });
+
+  return layer;
 }
 
 /**
@@ -217,10 +223,7 @@ function slideRows<T>(
  * be gone at once and the new ones would slide over an empty table.
  *
  * Web Animations rather than inline styles: a render while the rows slide
- * leaves them alone, and an animation that ends, in a hidden tab too, leaves
- * nothing behind. The DOM work stays in plain functions, which React Compiler
- * doesn't touch: it dropped the bare `offsetHeight` read that used to flush the
- * first frame here, and the published package never slid a row.
+ * leaves them alone, and an animation that ends leaves nothing behind.
  */
 export function useRowMoveAnimation<T>({
   isEnabled,
@@ -230,6 +233,7 @@ export function useRowMoveAnimation<T>({
   scrollerRef,
 }: UseRowMoveAnimationOptions<T>) {
   const snapshotRef = useRef<Snapshot<T> | null>(null);
+  const layerRef = useRef<HTMLElement | null>(null);
 
   // No dependency array: positions are captured after every enabled commit,
   // because any of them may be the one a reorder starts from.
@@ -258,11 +262,15 @@ export function useRowMoveAnimation<T>({
 
     snapshotRef.current = after;
 
+    // No rows on one side is a load's skeleton or an empty table.
     if (
       before?.mounted.size &&
+      after.mounted.size &&
       before.rows !== rows &&
       isReordered(before.order, after.order)
-    )
-      slideRows(body, scroller, before, after);
+    ) {
+      layerRef.current?.remove();
+      layerRef.current = slideRows(body, scroller, before, after);
+    }
   });
 }

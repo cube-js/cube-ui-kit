@@ -418,7 +418,6 @@ describe('row move animation', () => {
     await vi.waitFor(() => expect(rows().length).toBeGreaterThan(5));
     const before = paintedTops();
     const bottom = scroller().getBoundingClientRect().bottom;
-    const removal = vi.spyOn(window, 'setTimeout');
 
     await sortDescending();
     holdSlidesAt(0);
@@ -436,16 +435,48 @@ describe('row move animation', () => {
     expect(grid()).not.toBe(layer);
     expect(grid().querySelector('[data-key="r0"]')).toBeNull();
 
-    holdSlidesAt(1);
+    holdSlidesAt(0.999);
     const end = paintedTops();
     expect(end.r239).toBe(before.r0);
     expect(end.r0).toBeGreaterThanOrEqual(Math.floor(bottom) - 1);
 
-    expect(removal).toHaveBeenCalledWith(
-      expect.any(Function),
-      ROW_MOVE_DURATION,
-    );
+    // The old rows go when their slide ends, however late it started.
+    await new Promise((resolve) => setTimeout(resolve, 2 * ROW_MOVE_DURATION));
+    expect(layer.isConnected).toBe(true);
+    for (const slide of slides()) slide.finish();
     await vi.waitFor(() => expect(layer.isConnected).toBe(false));
+  });
+
+  it('slides rows over the top edge when they come from or go above it', async () => {
+    renderWithRoot(
+      <DataTable
+        isVirtualized
+        data={ROWS}
+        columns={ORDERS}
+        paginationMode="off"
+        height="420px"
+      />,
+    );
+    await vi.waitFor(() => expect(rows().length).toBeGreaterThan(5));
+    await act(async () => {
+      scroller().scrollTop = 200 * rows()[1].offsetHeight;
+    });
+    await vi.waitFor(() => expect(paintedTops()).toHaveProperty('r205'));
+    const before = paintedTops();
+    const edge = grid().querySelector('thead')!.getBoundingClientRect().bottom;
+
+    await sortDescending();
+    holdSlidesAt(0);
+
+    // r205 was in view; r34 takes its place, from far above.
+    const start = paintedTops();
+    expect(start.r205).toBe(before.r205);
+    expect(start.r34).toBeLessThan(edge);
+
+    holdSlidesAt(0.999);
+    const end = paintedTops();
+    expect(end.r34).toBe(before.r205);
+    expect(end.r205).toBeLessThan(edge);
   });
 
   it('slides only the rows in view of a long table with no height', async () => {
