@@ -118,8 +118,8 @@ configure({
         '': 'border-box',
         '@autofill': 'text',
       },
-      // The browser's light autofill color would show at the edges of light
-      // text. This picks its dark one.
+      // Chromium's light autofill color would show at the edges of light text.
+      // This picks its dark one.
       colorScheme: {
         '@autofill & @dark': 'dark',
       },

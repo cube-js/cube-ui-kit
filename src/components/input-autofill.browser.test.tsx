@@ -63,7 +63,7 @@ async function autofill(input: HTMLElement) {
 
 /** The color painted at the top right of `input`, clear of its text and corners. */
 async function paintedFill(input: HTMLElement) {
-  await Promise.all(
+  await Promise.allSettled(
     document.getAnimations().map((animation) => animation.finished),
   );
 
@@ -131,6 +131,21 @@ describe('Autofilled inputs', () => {
     await autofill(input);
 
     expect(await paintedFill(input)).toBe(fill);
+  });
+
+  // The browser's light color would show at the edges of light text.
+  it("uses the browser's dark autofill color in the dark scheme", async () => {
+    document.documentElement.setAttribute('data-scheme', 'dark');
+    onTestFinished(() =>
+      document.documentElement.removeAttribute('data-scheme'),
+    );
+    renderWithRoot(<TextInput label="Field" value="." />);
+
+    const input = screen.getByRole('textbox');
+
+    await autofill(input);
+
+    expect(getComputedStyle(input).colorScheme).toBe('dark');
   });
 
   it.each<[string, string, ReactElement]>([
