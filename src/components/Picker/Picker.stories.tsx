@@ -508,6 +508,7 @@ export const EmptyLabel: Story = {
     'aria-label': 'Charts',
     icon: <BarChartIcon />,
     rightIcon: null,
+    renderSummary: false,
     emptyLabel: 'No charts are available',
     children: [],
   },
