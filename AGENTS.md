@@ -32,6 +32,7 @@ Project-specific working rules for AI agents. Not published with the package.
 
 - [react-compiler.md](docs/rules/react-compiler.md) — React 19, callbacks, Effect Events, memoization and lifecycle ownership
 - [coding.md](docs/rules/coding.md) — development flow, code style, **file names**, **import rules**, styling that keeps components customizable, inline `style` and Tasty lint rules, Markdown formatting, knowledge maintenance
+- [decisions.md](docs/rules/decisions.md) — product and design questions the maintainers already answered, such as what is out of scope. Read it before you triage or file an issue, plan a change or ask a question it may settle, and add a decision that will apply again
 - [entropy.md](docs/rules/entropy.md) — proportional complexity in code, public APIs, consumer usage and UX; Entropy review and developer exceptions
 - [input-components.md](docs/rules/input-components.md) — form-attachable input components (`useFieldProps`, validation props, `wrapWithField`). Read it before you add or change an input component, its field parts (`FieldWrapper`, `Label`, `ValidationIndicator`) or the field helpers it uses (`utils/field-*.ts`, `utils/wrap-with-field.tsx`)
 - [storybook.md](docs/rules/storybook.md) — `.stories.tsx` and `.docs.mdx` authoring. Read it before you add a feature or add or change a story: every new feature shows in a story (a new one or an extended one), an interaction-only state needs a `play` function, a story must earn its Chromatic snapshot, and a new story must pass axe-core
