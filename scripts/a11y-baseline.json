@@ -8,12 +8,11 @@
     "aria-required-attr": 1,
     "aria-required-children": 14,
     "button-name": 35,
-    "color-contrast": 635,
+    "color-contrast": 629,
     "empty-table-header": 7,
     "heading-order": 8,
-    "label": 24,
-    "label-title-only": 2,
-    "nested-interactive": 9,
+    "label": 22,
+    "nested-interactive": 3,
     "scrollable-region-focusable": 15,
     "target-size": 155
   },
@@ -254,30 +253,6 @@
       "color-contrast": 1
     },
     "forms-fieldwrapper--with-tooltip": { "color-contrast": 1 },
-    "forms-fileinput--default": {
-      "color-contrast": 1,
-      "label": 1,
-      "nested-interactive": 1
-    },
-    "forms-fileinput--extract-text": {
-      "color-contrast": 1,
-      "label-title-only": 1,
-      "nested-interactive": 1
-    },
-    "forms-fileinput--long-file-name-overflow": {
-      "color-contrast": 1,
-      "label-title-only": 1,
-      "nested-interactive": 1
-    },
-    "forms-fileinput--long-file-placeholder-overflow": {
-      "color-contrast": 1,
-      "label": 1,
-      "nested-interactive": 1
-    },
-    "forms-fileinput--validation": {
-      "color-contrast": 2,
-      "nested-interactive": 2
-    },
     "forms-filterlistbox--dynamic-sections": { "color-contrast": 3 },
     "forms-filterlistbox--in-dialog": { "aria-dialog-name": 1 },
     "forms-filterlistbox--in-form": { "color-contrast": 2 },

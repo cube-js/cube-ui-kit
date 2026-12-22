@@ -1,9 +1,14 @@
-import { act, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createRef } from 'react';
 
 import { renderWithRoot } from '../../test/render';
+import { Root } from '../Root/Root';
+import { TooltipProvider } from '../Tooltip/TooltipProvider';
 
 import { FileInput } from './FileInput';
+
+import type { FocusableRefValue } from '@react-types/shared';
 
 describe('FileInput value and selection lifecycle', () => {
   it.each(['file', 'text'] as const)(
@@ -71,6 +76,106 @@ describe('FileInput value and selection lifecycle', () => {
 
     await userEvent.keyboard(key);
     expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the native input out of the button and away from assistive technology', () => {
+    const view = renderWithRoot(<FileInput label="Attachment" />);
+    const input = view.getByTestId('FileInput');
+
+    expect(view.getByRole('button').querySelector('input')).toBeNull();
+    expect(view.getByTestId('FileInputWrapper')).toContainElement(input);
+    expect(input).toHaveAttribute('aria-hidden', 'true');
+    expect(input).toHaveAttribute('tabindex', '-1');
+  });
+
+  // A screen reader clicks the button with no key event before it.
+  it('opens the file dialog on a click of the button itself', () => {
+    const view = renderWithRoot(<FileInput label="Attachment" />);
+    const click = vi.spyOn(
+      view.getByTestId('FileInput') as HTMLInputElement,
+      'click',
+    );
+
+    act(() => view.getByRole('button').click());
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the box as hovered and pressed, and focuses the button, on a press of the native input', async () => {
+    const user = userEvent.setup();
+    const view = renderWithRoot(<FileInput label="Attachment" />);
+    const input = view.getByTestId('FileInput');
+    const box = view.getByTestId('FileInputWrapper');
+
+    await user.hover(input);
+    expect(box).toHaveAttribute('data-hovered');
+
+    await user.pointer({ keys: '[MouseLeft>]', target: input });
+    expect(box).toHaveAttribute('data-pressed');
+    expect(view.getByRole('button')).toHaveFocus();
+
+    await user.pointer({ keys: '[/MouseLeft]', target: input });
+    await waitFor(() => expect(box).not.toHaveAttribute('data-pressed'));
+  });
+
+  it('focuses the button on a press of its label', async () => {
+    const view = renderWithRoot(<FileInput label="Attachment" />);
+
+    await userEvent.click(view.getByText('Attachment'));
+    expect(view.getByRole('button')).toHaveFocus();
+  });
+
+  it('opens a tooltip around it when the pointer is over the native input', async () => {
+    const view = renderWithRoot(
+      <TooltipProvider title="PDF only" delay={0}>
+        <FileInput label="Attachment" />
+      </TooltipProvider>,
+    );
+
+    await userEvent.hover(view.getByTestId('FileInput'));
+    expect(await view.findByRole('tooltip')).toHaveTextContent('PDF only');
+    expect(view.getByRole('button')).toHaveAccessibleDescription('PDF only');
+    // The box takes the tooltip's handlers, not a Tab stop or a description.
+    const box = view.getByTestId('FileInputWrapper');
+    expect(box).not.toHaveAttribute('tabindex');
+    expect(box).not.toHaveAttribute('aria-describedby');
+  });
+
+  it('reports one button press for a pointer, a key and a click of the button', async () => {
+    const event = vi.fn();
+    const view = render(
+      <Root tracking={{ event }}>
+        <FileInput label="Attachment" />
+      </Root>,
+    );
+    const button = view.getByRole('button');
+    const presses = [
+      () => userEvent.click(view.getByTestId('FileInput')),
+      () => userEvent.keyboard('{Enter}'),
+      () => userEvent.keyboard(' '),
+      () => act(() => button.click()),
+    ];
+
+    for (const press of presses) {
+      event.mockClear();
+      await press();
+      expect(event).toHaveBeenCalledTimes(1);
+      expect(event).toHaveBeenCalledWith(
+        'Button Press',
+        { qa: 'FileInputWrapper' },
+        view.getByTestId('FileInputWrapper'),
+      );
+    }
+  });
+
+  it('hands its ref the box, and focuses the button', () => {
+    const ref = createRef<FocusableRefValue<HTMLElement>>();
+    const view = renderWithRoot(<FileInput ref={ref} label="Attachment" />);
+
+    expect(ref.current?.UNSAFE_getDOMNode()).toBe(
+      view.getByTestId('FileInputWrapper'),
+    );
+    act(() => ref.current?.focus());
+    expect(view.getByRole('button')).toHaveFocus();
   });
 
   it('aborts a pending text read when replaced or unmounted', async () => {
