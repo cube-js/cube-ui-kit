@@ -57,6 +57,7 @@ import { useOptionOriginPress } from '../../utils/option-origin-press';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { focusProgrammatically } from '../../utils/programmatic-focus';
 import { generateRandomId } from '../../utils/random';
+import { READ_ONLY_TRIGGER_STYLES } from '../../utils/read-only-trigger';
 import { getValidationMods } from '../../utils/resolve-validation-props';
 import { mergeStyleLayers } from '../../utils/styles';
 import { wrapWithField } from '../../utils/wrap-with-field';
@@ -526,7 +527,9 @@ function Select<T extends object>(
   });
 
   let { isFocused, focusProps } = useFocus(true);
-  let { hoverProps, isHovered } = useHover({ isDisabled });
+  let { hoverProps, isHovered } = useHover({
+    isDisabled: isDisabled || props.isReadOnly,
+  });
 
   // Get props for the button based on the trigger props from useSelect
   let { buttonProps } = useButton({ ...triggerProps, autoFocus }, triggerRef);
@@ -569,6 +572,7 @@ function Select<T extends object>(
     () => ({
       ...getValidationMods({ isInvalid, isValid }),
       disabled: isDisabled,
+      readonly: props.isReadOnly,
       loading: isLoading,
       hovered: isHovered,
       focused: isFocused,
@@ -580,6 +584,7 @@ function Select<T extends object>(
       isInvalid,
       isValid,
       isDisabled,
+      props.isReadOnly,
       isLoading,
       isHovered,
       isFocused,
@@ -710,6 +715,7 @@ function Select<T extends object>(
             skipActionsWidthTransition={skipActionsWidthTransition}
             styles={mergeStyleLayers(
               TRIGGER_STYLES,
+              READ_ONLY_TRIGGER_STYLES,
               inputStyles,
               triggerStyles,
             )}

@@ -202,6 +202,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
     isInvalid,
     isValid,
     isDisabled,
+    isReadOnly,
     isLoading,
     isLoadingItems,
     searchPlaceholder = t('filterListBox.searchPlaceholder', 'Search...'),
@@ -511,8 +512,9 @@ export const FilterListBox = forwardRef(function FilterListBox<
   const enhancedChildren = useMemo(() => {
     let childrenToProcess = mergedChildren;
 
-    // Handle custom values if allowed
-    if (!allowsCustomValue) return childrenToProcess;
+    // Handle custom values if allowed. A read-only list offers no new one: it
+    // could not be picked.
+    if (!allowsCustomValue || isReadOnly) return childrenToProcess;
 
     const term = searchValue.trim();
     if (!term) return childrenToProcess;
@@ -640,6 +642,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
     return customOption;
   }, [
     allowsCustomValue,
+    isReadOnly,
     mergedChildren,
     searchValue,
     customKeys,
@@ -956,6 +959,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
     () => ({
       ...getValidationMods({ isInvalid, isValid }),
       disabled: !!isDisabled,
+      readonly: !!isReadOnly,
       focused: isFocused,
       loading: !!isLoading,
       'loading-items': !!isLoadingItems,
@@ -969,6 +973,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
       isInvalid,
       isValid,
       isDisabled,
+      isReadOnly,
       isFocused,
       isLoading,
       isLoadingItems,
@@ -1007,6 +1012,9 @@ export const FilterListBox = forwardRef(function FilterListBox<
       (externalOnSelectionChange as any)(selection);
     }
   };
+
+  // A search shows a part of the options, and a read-only list keeps its order.
+  const isListReorderable = isReorderable && !isReadOnly && !searchValue.trim();
 
   // Custom option click handler that ensures search input receives focus
   const handleOptionClick = (key: Key) => {
@@ -1111,6 +1119,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
         defaultSelectedKeys={defaultSelectedKeys}
         selectionMode={selectionMode}
         isDisabled={isDisabled}
+        isReadOnly={isReadOnly}
         listRef={listRef}
         stateRef={listStateRef}
         listStyles={listStyles}
@@ -1125,7 +1134,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
         allowDuplicateSelectionEvents={props.allowDuplicateSelectionEvents}
         disabledKeys={props.disabledKeys}
         focusOnHover={focusOnHover}
-        shouldUseVirtualFocus={!(isReorderable && !searchValue.trim())}
+        shouldUseVirtualFocus={!isListReorderable}
         isFocusWithin={isFocusWithin}
         showSelectAll={showSelectAll}
         selectAllLabel={selectAllLabel}
@@ -1144,7 +1153,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
               ? t('filterListBox.noResults', 'No results found')
               : t('filterListBox.noItems', 'No items')
         }
-        isReorderable={isReorderable && !searchValue.trim()}
+        isReorderable={isListReorderable}
         onReorder={onReorder}
         onLoadMore={onLoadMore}
         hasMore={hasMore}

@@ -111,6 +111,11 @@ const TAB_STYLES: Styles = { flexGrow: 1 };
 export interface ColorPanelProps {
   color: ColorValue;
   space: ColorSpace;
+  /**
+   * The field's disabled or read-only state. Only this says whether the panel
+   * takes input, so its controls don't follow a read-only form on their own:
+   * the field may opt out of it.
+   */
   isDisabled?: boolean;
   /** Notation used for the preview caption. */
   previewFormat: ColorFormat;
@@ -156,6 +161,7 @@ function ChannelRow({ channel, color, isDisabled, onChange }: ChannelRowProps) {
           maxValue={max}
           step={channel.step}
           isDisabled={isDisabled}
+          isReadOnly={false}
           trackStyles={TRACK_STYLES}
           thumbStyles={THUMB_STYLES}
           thumbTokens={THUMB_TOKENS}
@@ -203,6 +209,7 @@ export function ColorPanel(props: ColorPanelProps) {
         aria-label={t('colorPicker.colorSpace', 'Color space')}
         value={space}
         isDisabled={isDisabled}
+        isReadOnly={false}
         styles={SPACE_STYLES}
         onChange={handleSpaceChange}
       >

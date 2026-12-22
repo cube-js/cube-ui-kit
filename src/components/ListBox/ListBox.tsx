@@ -46,6 +46,7 @@ import {
   DraggableCollectionState,
   DroppableCollectionState,
   ListProps,
+  ListState,
   useListState,
 } from 'react-stately';
 
@@ -144,6 +145,12 @@ const ListBoxWrapperElement = tasty({
       '[data-shape="plain"]': '0',
       searchable: 'inherit',
     },
+    fill: {
+      '': false,
+      readonly: '#surface-2',
+      // A disabled list has no fill, and FilterListBox fills its own box.
+      'disabled | searchable': false,
+    },
     color: '#dark-02',
     transition: 'theme',
     outline: {
@@ -153,6 +160,8 @@ const ListBoxWrapperElement = tasty({
     },
     border: {
       '': true,
+      readonly: '#border.5',
+      'readonly & @hc': true,
       focused: '#primary-text',
       valid: '#success-text.50',
       invalid: '#danger-text.50',
@@ -252,6 +261,10 @@ const LIST_BOX_ITEM_STYLES: Styles = {
     // AGENTS.md → Styling.
     ':last-child': '0',
     all: '.5x',
+  },
+  // oxlint-disable-next-line tasty/require-default-state -- extends Item's own map (see above)
+  cursor: {
+    'readonly & !disabled': 'default',
   },
   // Inside the option: options sit a hairline apart, so a ring outside one
   // would cover its neighbour, and the scroll box would clip it at the edges.
@@ -407,16 +420,19 @@ const ListBoxCheckbox = tasty({
       'selected | indeterminate': '#primary',
       'invalid & !(selected | indeterminate)': '#surface',
       'invalid & (selected | indeterminate)': '#danger',
+      readonly: '#surface-2',
       disabled: '#dark.12',
     },
     color: {
       '': '#clear',
       'selected | indeterminate': '#white',
+      'readonly & !disabled & (selected | indeterminate)': '#dark-02',
     },
     border: {
       '': '#dark.30',
       invalid: '#danger',
-      'disabled | ((selected | indeterminate) & !invalid)': '#clear',
+      'disabled | ((selected | indeterminate) & !invalid & !readonly)':
+        '#clear',
     },
   },
 });
@@ -427,7 +443,10 @@ const ListBoxCheckboxWrapper = tasty({
     display: 'grid',
     placeItems: 'center',
     placeContent: 'center',
-    cursor: '$pointer',
+    cursor: {
+      '': '$pointer',
+      readonly: 'default',
+    },
     placeSelf: 'stretch',
   },
 });
@@ -435,6 +454,7 @@ const ListBoxCheckboxWrapper = tasty({
 function renderCheckboxIcon({
   isSelected,
   isDisabled,
+  isReadOnly,
   isFocused,
   isHovered,
   isInvalid,
@@ -442,6 +462,7 @@ function renderCheckboxIcon({
 }: {
   isSelected: boolean;
   isDisabled: boolean;
+  isReadOnly?: boolean;
   isFocused: boolean;
   isHovered: boolean;
   isInvalid?: boolean;
@@ -450,6 +471,7 @@ function renderCheckboxIcon({
   const mods = {
     selected: isSelected,
     disabled: isDisabled,
+    readonly: isReadOnly,
     focused: isFocused,
     hovered: isHovered,
     ...getValidationMods({ isInvalid, isValid }),
@@ -823,6 +845,29 @@ const LOADING_ROW_KEY = '__ListBoxLoadingMore__';
 /** The least `loadMoreMargin` defaults to, in pixels, for a short list. */
 const MIN_LOAD_MORE_MARGIN = 200;
 
+const ignore = () => {};
+
+/**
+ * A state whose selection can't change, while its focus still moves. The
+ * selection manager makes every change, a key, a press and "Select All" alike,
+ * through its state's `setSelectedKeys`, so ignoring that one fixes the
+ * selection for every caller of the state, a search input's keys included.
+ *
+ * Both objects inherit rather than copy: the state reads its focus through
+ * getters, which a copy would freeze.
+ */
+function lockSelection<T>(state: ListState<T>): ListState<T> {
+  const manager = state.selectionManager;
+  const selection = Object.create(manager['state'], {
+    setSelectedKeys: { value: ignore },
+  });
+
+  return {
+    ...state,
+    selectionManager: Object.create(manager, { state: { value: selection } }),
+  };
+}
+
 /** A collection with no options, for a list state that isn't needed. */
 const NO_OPTIONS: ListProps<any> = { children: [], selectionMode: 'none' };
 
@@ -838,6 +883,7 @@ const SelectAllOption = ({
   isSelected,
   isIndeterminate,
   isDisabled,
+  isReadOnly,
   isCheckable,
   size = 'medium',
   onClick,
@@ -848,6 +894,7 @@ const SelectAllOption = ({
   isSelected: boolean;
   isIndeterminate: boolean;
   isDisabled?: boolean;
+  isReadOnly?: boolean;
   isCheckable?: boolean;
   size?: 'small' | 'medium' | 'large';
   /** `propagate` is false for a press on the checkbox mark, which only toggles */
@@ -857,7 +904,9 @@ const SelectAllOption = ({
   allValueProps?: Partial<CubeCollectionItemProps<any>>;
 }) => {
   const { t } = useI18n();
-  const { hoverProps, isHovered } = useHover({ isDisabled });
+  const { hoverProps, isHovered } = useHover({
+    isDisabled: isDisabled || isReadOnly,
+  });
   const { focusProps: focusRingProps, isFocusVisible } = useFocusRing();
   const resolvedLabel =
     label === '' || label === undefined || label === null
@@ -875,6 +924,7 @@ const SelectAllOption = ({
   const checkboxMods = {
     selected: isSelected,
     disabled: isDisabled,
+    readonly: isReadOnly,
     hovered: isHovered,
     indeterminate: isIndeterminate,
   };
@@ -912,6 +962,7 @@ const SelectAllOption = ({
         as="div"
         role="checkbox"
         aria-checked={isIndeterminate ? 'mixed' : isSelected}
+        aria-readonly={isReadOnly || undefined}
         data-size={size}
         size={size}
         isDisabled={isDisabled}
@@ -922,6 +973,7 @@ const SelectAllOption = ({
           // `aria-selected` a checkbox does not take.
           selected: isSelected,
           disabled: isDisabled,
+          readonly: isReadOnly,
           checkable: isCheckable,
           hovered: isHovered,
           focused: isFocusVisible,
@@ -1037,6 +1089,35 @@ function toStatelySelection(
 }
 
 /**
+ * The selection props React Stately takes, from the public ones of the mode:
+ * the array props in multiple mode, the scalar key props in single mode. One
+ * the caller left out stays out, so the list knows whether it is controlled.
+ */
+function getStatelySelectionProps<T>(
+  props: CubeListBoxProps<T>,
+  isMultiple: boolean,
+): Pick<ListProps<T>, 'selectedKeys' | 'defaultSelectedKeys'> {
+  const selection = isMultiple ? props.selectedKeys : props.selectedKey;
+  const defaultSelection = isMultiple
+    ? props.defaultSelectedKeys
+    : props.defaultSelectedKey;
+  const selectionProps: ReturnType<typeof getStatelySelectionProps> = {};
+
+  if (selection !== undefined) {
+    selectionProps.selectedKeys = toStatelySelection(selection, isMultiple);
+  }
+
+  if (defaultSelection !== undefined) {
+    selectionProps.defaultSelectedKeys = toStatelySelection(
+      defaultSelection,
+      isMultiple,
+    );
+  }
+
+  return selectionProps;
+}
+
+/**
  * A droppable collection's props without the `id` and the null
  * `aria-describedby` React Aria gives the collection. `mergeProps` would keep
  * both over the listbox's own, so a reorderable list would drop the `id` its
@@ -1091,6 +1172,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     isInvalid,
     isValid,
     isDisabled,
+    isReadOnly,
     listStyles,
     optionStyles,
     optionHighlight,
@@ -1105,9 +1187,6 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     size = 'medium',
     labelSuffix,
     selectedKey,
-    defaultSelectedKey,
-    selectedKeys,
-    defaultSelectedKeys,
     shouldUseVirtualFocus,
     isFocusWithin,
     defaultFocusedKey,
@@ -1129,7 +1208,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     filter,
     emptyLabel = t('listBox.noItems', 'No items'),
     shape = 'card',
-    isReorderable = false,
+    isReorderable: isReorderableProp = false,
     onReorder,
     onLoadMore,
     hasMore = false,
@@ -1137,6 +1216,9 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     loadMoreMargin,
     form,
   } = props;
+
+  // The order of the options is the user's to change only while the list is.
+  const isReorderable = isReorderableProp && !isReadOnly;
 
   const lastSelectedKeyRef = useRef<Key | null>(null);
 
@@ -1199,28 +1281,13 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     filter,
     selectionMode: props.selectionMode || 'single',
     allowDuplicateSelectionEvents,
+    ...getStatelySelectionProps(props, props.selectionMode === 'multiple'),
   };
 
-  // Set selection props based on mode: the array props in multiple mode, the
-  // scalar key props in single mode.
-  const isMultiple = listStateProps.selectionMode === 'multiple';
-  const selection = isMultiple ? selectedKeys : selectedKey;
-  const defaultSelection = isMultiple
-    ? defaultSelectedKeys
-    : defaultSelectedKey;
+  let listState = getValueSelectionState(useListState(listStateProps));
 
-  if (selection !== undefined) {
-    listStateProps.selectedKeys = toStatelySelection(selection, isMultiple);
-  }
+  if (isReadOnly) listState = lockSelection(listState);
 
-  if (defaultSelection !== undefined) {
-    listStateProps.defaultSelectedKeys = toStatelySelection(
-      defaultSelection,
-      isMultiple,
-    );
-  }
-
-  const listState = getValueSelectionState(useListState(listStateProps));
   useDisabledFocusReset(listState);
 
   const hasSelectAll = !!showSelectAll && props.selectionMode === 'multiple';
@@ -1369,7 +1436,8 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
       // Section-based lists keep isVirtualized: true to preserve ARIA attributes.
       isVirtualized: !isReorderable,
       shouldUseVirtualFocus: shouldUseVirtualFocus ?? false,
-      escapeKeyBehavior: onEscape ? 'none' : 'clearSelection',
+      // With nothing to clear, Escape is left to a surrounding overlay.
+      escapeKeyBehavior: onEscape || isReadOnly ? 'none' : 'clearSelection',
       onSelectionChange: wrappedOnSelectionChange,
     },
     listState,
@@ -1695,14 +1763,17 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   // event handlers (e.g. Arrow navigation *and* our Escape handler) are
   // preserved. `defaultFocus` goes first: its `onFocus` runs before React
   // Aria's.
-  // `useListBox` takes no validation state, so the list would look invalid
-  // without a screen reader ever hearing it.
+  // `useListBox` takes no validation or read-only state, so the list would look
+  // invalid or read-only without a screen reader ever hearing it.
   const mergedListBoxProps = mergeProps(
     defaultFocus.focusProps,
     listBoxProps,
     keyboardProps,
     listElementFocusProps,
-    { 'aria-invalid': isInvalid || undefined },
+    {
+      'aria-invalid': isInvalid || undefined,
+      'aria-readonly': isReadOnly || undefined,
+    },
   );
 
   // React Aria keeps a disabled list a Tab stop while no option has focus.
@@ -1748,6 +1819,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     () => ({
       ...getValidationMods({ isInvalid, isValid }),
       disabled: isDisabled,
+      readonly: isReadOnly,
       focused: isCardFocused,
       header: !!header || hasSelectAll,
       footer: !!footer,
@@ -1758,6 +1830,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
       isInvalid,
       isValid,
       isDisabled,
+      isReadOnly,
       isCardFocused,
       header,
       footer,
@@ -1813,6 +1886,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
           isSelected={isAllSelected}
           isIndeterminate={isSomeSelected}
           isDisabled={isDisabled}
+          isReadOnly={isReadOnly}
           isCheckable={isCheckable}
           size={size}
           allValueProps={allValueProps}
@@ -1880,6 +1954,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                       styles={optionStyles}
                       highlight={optionHighlight}
                       isParentDisabled={isDisabled}
+                      isReadOnly={isReadOnly}
                       isInvalid={isInvalid}
                       isValid={isValid}
                       focusOnHover={focusOnHover}
@@ -1949,6 +2024,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                       styles={optionStyles}
                       highlight={optionHighlight}
                       isParentDisabled={isDisabled}
+                      isReadOnly={isReadOnly}
                       isInvalid={isInvalid}
                       isValid={isValid}
                       focusOnHover={focusOnHover}
@@ -1989,6 +2065,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                           headingStyles={headingStyles}
                           sectionStyles={sectionStyles}
                           isParentDisabled={isDisabled}
+                          isReadOnly={isReadOnly}
                           isInvalid={isInvalid}
                           isValid={isValid}
                           focusOnHover={focusOnHover}
@@ -2011,6 +2088,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                           styles={optionStyles}
                           highlight={optionHighlight}
                           isParentDisabled={isDisabled}
+                          isReadOnly={isReadOnly}
                           isInvalid={isInvalid}
                           isValid={isValid}
                           focusOnHover={focusOnHover}
@@ -2068,6 +2146,7 @@ function Option({
   styles,
   highlight,
   isParentDisabled,
+  isReadOnly,
   isInvalid,
   isValid,
   focusOnHover = false,
@@ -2087,6 +2166,7 @@ function Option({
   styles?: Styles;
   highlight?: string;
   isParentDisabled?: boolean;
+  isReadOnly?: boolean;
   isInvalid?: boolean;
   isValid?: boolean;
   focusOnHover?: boolean;
@@ -2143,7 +2223,9 @@ function Option({
   const effectiveDragProps = isDraggable ? dragResult.dragProps : {};
   const isDragging = isDraggable && !!dragState?.isDragging(item.key);
 
-  const { hoverProps, isHovered } = useHover({ isDisabled });
+  const { hoverProps, isHovered } = useHover({
+    isDisabled: isDisabled || isReadOnly,
+  });
 
   // Only a disabled list is disabled for React Aria, which would drop focus
   // from the option. `Item` keeps a disabled option inert, and a pointer does
@@ -2195,6 +2277,7 @@ function Option({
     return renderCheckboxIcon({
       isSelected,
       isDisabled,
+      isReadOnly,
       isFocused,
       isHovered,
       isInvalid,
@@ -2206,6 +2289,7 @@ function Option({
     state.selectionManager.selectionMode,
     isSelected,
     isDisabled,
+    isReadOnly,
     isFocused,
     isHovered,
     isInvalid,
@@ -2323,7 +2407,8 @@ function Option({
     mods: {
       listboxitem: true,
       focused: isFocused,
-      pressed: isPressed,
+      pressed: isPressed && !isReadOnly,
+      readonly: isReadOnly,
       dragging: isDragging,
       draggable: isDraggable,
       gripIcon: isDraggable && (!filteredItemProps.icon || isHovered),
@@ -2545,6 +2630,7 @@ interface ListBoxSectionProps<T> {
   headingStyles?: Styles;
   sectionStyles?: Styles;
   isParentDisabled?: boolean;
+  isReadOnly?: boolean;
   isInvalid?: boolean;
   isValid?: boolean;
   focusOnHover?: boolean;
@@ -2564,6 +2650,7 @@ function ListBoxSection<T>(props: ListBoxSectionProps<T>) {
     headingStyles,
     sectionStyles,
     isParentDisabled,
+    isReadOnly,
     isInvalid,
     isValid,
     focusOnHover,
@@ -2602,6 +2689,7 @@ function ListBoxSection<T>(props: ListBoxSectionProps<T>) {
               styles={optionStyles}
               highlight={optionHighlight}
               isParentDisabled={isParentDisabled}
+              isReadOnly={isReadOnly}
               isInvalid={isInvalid}
               isValid={isValid}
               focusOnHover={focusOnHover}

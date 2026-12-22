@@ -210,6 +210,35 @@ describe('<ColorPicker />', () => {
     await expectPanelRadiosLocked(getByRole);
   }, 10000);
 
+  it('edits in a read-only Form it opts out of', async () => {
+    const { getByRole, getAllByRole, formInstance } = renderWithForm(
+      <ColorPicker
+        isReadOnly={false}
+        aria-label="Brand"
+        name="brand"
+        swatches={['#7a4dbf', '#26fcb2']}
+      />,
+      { formProps: { isReadOnly: true, defaultValues: { brand: '#ff0000' } } },
+    );
+
+    await openPopover(getByRole);
+
+    const [hue] = getAllByRole('slider');
+
+    fireEvent.change(hue, { target: { value: '120' } });
+    expect(formInstance.getValues().brand).not.toBe('#ff0000');
+
+    const spaces = within(getByRole('radiogroup', { name: 'Color space' }));
+
+    await userEvent.click(spaces.getByRole('radio', { name: 'RGB' }));
+    expect(spaces.getByRole('radio', { name: 'RGB' })).toBeChecked();
+
+    const palette = within(getByRole('radiogroup', { name: 'Palette' }));
+
+    await userEvent.click(palette.getAllByRole('radio')[1]);
+    expect(formInstance.getValues().brand).toBe('#26fcb2');
+  });
+
   it('leaves an open panel uneditable while loading', async () => {
     // Loading locks the trigger for the same reason read-only does, and an
     // already-open popover has to follow it down.

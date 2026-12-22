@@ -3,6 +3,7 @@ import { createRef, useState } from 'react';
 import { Picker } from '../../index';
 import {
   act,
+  fireEvent,
   renderWithRoot,
   userEvent,
   wait,
@@ -1071,6 +1072,49 @@ describe('<Picker />', () => {
       } finally {
         document.removeEventListener('keydown', onPageKeyDown);
       }
+    });
+  });
+
+  describe('isReadOnly', () => {
+    it('closes when it turns on while open, and stays closed', async () => {
+      const onOpenChange = vi.fn();
+      const picker = (isReadOnly: boolean) => (
+        <Picker
+          label="Fruit"
+          isReadOnly={isReadOnly}
+          onOpenChange={onOpenChange}
+        >
+          {basicItems}
+        </Picker>
+      );
+      const { rerender, getByRole, queryByRole } = renderWithRoot(
+        picker(false),
+      );
+
+      await userEvent.click(getByRole('button', { name: /Fruit/ }));
+      expect(getByRole('listbox')).toBeInTheDocument();
+
+      rerender(picker(true));
+
+      await waitFor(() => expect(queryByRole('listbox')).toBeNull());
+      expect(onOpenChange).toHaveBeenLastCalledWith(false);
+
+      rerender(picker(false));
+      expect(queryByRole('listbox')).toBeNull();
+    });
+
+    it('leaves the arrow keys to the page', async () => {
+      const { getByRole } = renderWithRoot(
+        <Picker isReadOnly label="Fruit">
+          {basicItems}
+        </Picker>,
+      );
+      const trigger = getByRole('button', { name: /Fruit/ });
+
+      act(() => trigger.focus());
+
+      // `false` when the default is prevented.
+      expect(fireEvent.keyDown(trigger, { key: 'ArrowDown' })).toBe(true);
     });
   });
 

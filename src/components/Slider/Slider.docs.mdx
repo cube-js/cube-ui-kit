@@ -47,6 +47,10 @@ Pass `isValid` or `isInvalid` to tint the track fill and the thumb.
 
 <Canvas of={SliderStories.Disabled} />
 
+### Read-only State
+
+With `isReadOnly`, the thumb and the filled part of the track turn dark instead of the brand color, and take no hover state. The user can focus a thumb and hear its value, but no key, press or drag moves it.
+
 ## Properties
 
 - **`value`** `number | null` — The current value in controlled mode. `null` keeps it controlled with no value: the thumb sits at `minValue`, as does each thumb of a `RangeSlider`
@@ -99,6 +103,7 @@ The Slider component follows WAI-ARIA guidelines:
 - Provides clear focus indicators
 - Associates labels with the input element
 - Includes proper value announcements for screen readers
+- Sets `aria-readonly` on each thumb while `isReadOnly`
 
 ## Best Practices
 

@@ -21,7 +21,7 @@ Each input component lives in its own folder, `src/components/{ComponentName}/`,
   3. form-derived state (field errors, or `showValid` + a valid field status)
 - `isInvalid` wins over `isValid` when both resolve to `true`.
 - Pass `isInvalid` straight through to React Aria hooks — they accept it natively and have deprecated `validationState` themselves.
-- Honour the resolved `isDisabled` **and** `isReadOnly`: a bound field whose input is disabled or read-only is left out of validation and shows none of the form's errors or valid state (`canEditField` in `engine/field-binding.ts`), so an input that still takes edits while read-only would submit them unchecked. `Slider`, `ListBox`, `FilterListBox`, `FileInput`, `Picker` and `FilterPicker` don't honour `isReadOnly` yet: drop each from this list once it does.
+- Honour the resolved `isDisabled` **and** `isReadOnly`: a bound field whose input is disabled or read-only is left out of validation and shows none of the form's errors or valid state (`canEditField` in `engine/field-binding.ts`), so an input that still takes edits while read-only would submit them unchecked. A field context reaches every UI Kit input rendered inside the component, through a popover too. So one that is a control of the component's own rather than the field's value (`TabPicker`'s list, `Pagination`'s selects), or that a field with `isReadOnly={false}` renders, gets `isReadOnly={false}` from it.
 
 ## 2. Hooks
 

@@ -3,6 +3,7 @@ import { createRef, useState } from 'react';
 import { Dialog, DialogTrigger, FilterPicker } from '../../index';
 import {
   act,
+  fireEvent,
   getActiveDescendant,
   renderWithRoot,
   screen,
@@ -1077,6 +1078,49 @@ describe('<FilterPicker />', () => {
 
       const trigger = getByRole('button');
       expect(trigger).toHaveTextContent('Selected: Red Apple, Sweet Cherry');
+    });
+  });
+
+  describe('isReadOnly', () => {
+    it('closes when it turns on while open, and stays closed', async () => {
+      const onOpenChange = vi.fn();
+      const picker = (isReadOnly: boolean) => (
+        <FilterPicker
+          label="Fruit"
+          isReadOnly={isReadOnly}
+          onOpenChange={onOpenChange}
+        >
+          {basicItems}
+        </FilterPicker>
+      );
+      const { rerender, getByRole, queryByRole } = renderWithRoot(
+        picker(false),
+      );
+
+      await userEvent.click(getByRole('button', { name: /Fruit/ }));
+      expect(getByRole('listbox')).toBeInTheDocument();
+
+      rerender(picker(true));
+
+      await waitFor(() => expect(queryByRole('listbox')).toBeNull());
+      expect(onOpenChange).toHaveBeenLastCalledWith(false);
+
+      rerender(picker(false));
+      expect(queryByRole('listbox')).toBeNull();
+    });
+
+    it('leaves the arrow keys to the page', async () => {
+      const { getByRole } = renderWithRoot(
+        <FilterPicker isReadOnly label="Fruit">
+          {basicItems}
+        </FilterPicker>,
+      );
+      const trigger = getByRole('button', { name: /Fruit/ });
+
+      act(() => trigger.focus());
+
+      // `false` when the default is prevented.
+      expect(fireEvent.keyDown(trigger, { key: 'ArrowDown' })).toBe(true);
     });
   });
 

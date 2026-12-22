@@ -42,6 +42,7 @@ function RangeSlider(
         state,
         isInvalid,
         isValid,
+        isReadOnly,
       }: SliderBaseChildArguments) => {
         return (
           <>
@@ -49,6 +50,7 @@ function RangeSlider(
             <SliderTrack
               state={state}
               isDisabled={state.isDisabled}
+              isReadOnly={isReadOnly}
               isInvalid={isInvalid}
               isValid={isValid}
               orientation={props.orientation}
@@ -60,6 +62,7 @@ function RangeSlider(
               inputRef={inputRef}
               trackRef={trackRef}
               isDisabled={state.isDisabled}
+              isReadOnly={isReadOnly}
               isInvalid={isInvalid}
               isValid={isValid}
             />
@@ -70,6 +73,7 @@ function RangeSlider(
               inputRef={maxThumbInputRef}
               trackRef={trackRef}
               isDisabled={state.isDisabled}
+              isReadOnly={isReadOnly}
               isInvalid={isInvalid}
               isValid={isValid}
             />

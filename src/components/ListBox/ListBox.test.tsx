@@ -1514,6 +1514,84 @@ describe('<ListBox />', () => {
     });
   });
 
+  describe('isReadOnly', () => {
+    it('says so on the list and on "Select All"', () => {
+      renderWithRoot(
+        <ListBox
+          isReadOnly
+          showSelectAll
+          label="Fruits"
+          selectionMode="multiple"
+        >
+          {basicItems}
+        </ListBox>,
+      );
+
+      expect(screen.getByRole('listbox')).toHaveAttribute(
+        'aria-readonly',
+        'true',
+      );
+      expect(
+        screen.getByRole('checkbox', { name: 'Select All' }),
+      ).toHaveAttribute('aria-readonly', 'true');
+    });
+
+    // An editable list takes the first Escape to clear its selection.
+    it('leaves Escape to what is around it', async () => {
+      const onKeyDown = vi.fn();
+
+      renderWithRoot(
+        <div onKeyDown={onKeyDown}>
+          <ListBox isReadOnly label="Fruits" defaultSelectedKey="apple">
+            {basicItems}
+          </ListBox>
+        </div>,
+      );
+
+      await userEvent.tab();
+      await userEvent.keyboard('{Escape}');
+
+      expect(onKeyDown).toHaveBeenLastCalledWith(
+        expect.objectContaining({ key: 'Escape', defaultPrevented: false }),
+      );
+    });
+
+    it('keeps the order of its options', () => {
+      const list = (isReadOnly: boolean) => (
+        <ListBox isReorderable label="Fruits" isReadOnly={isReadOnly}>
+          {basicItems}
+        </ListBox>
+      );
+      const { rerender } = renderWithRoot(list(false));
+
+      expect(screen.getByRole('option', { name: 'Apple' })).toHaveAttribute(
+        'draggable',
+        'true',
+      );
+
+      rerender(list(true));
+
+      expect(screen.getByRole('option', { name: 'Apple' })).not.toHaveAttribute(
+        'draggable',
+      );
+    });
+
+    it('still reports a press on an option', async () => {
+      const onOptionClick = vi.fn();
+
+      renderWithRoot(
+        <ListBox isReadOnly label="Fruits" onOptionClick={onOptionClick}>
+          {basicItems}
+        </ListBox>,
+      );
+
+      await userEvent.click(screen.getByRole('option', { name: 'Banana' }));
+
+      expect(onOptionClick).toHaveBeenCalledWith('banana');
+      expect(screen.getByRole('option', { name: 'Banana' })).toHaveFocus();
+    });
+  });
+
   describe('disabled options', () => {
     it('should show the tooltip of a disabled option', async () => {
       renderWithRoot(

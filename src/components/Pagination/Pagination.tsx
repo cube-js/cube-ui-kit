@@ -222,6 +222,8 @@ function Pagination(
       return (
         <Select
           isBare
+          // It turns pages, so a read-only form around it doesn't lock it.
+          isReadOnly={false}
           qa="PaginationPageSelect"
           size={size}
           isDisabled={isDisabled}
@@ -306,6 +308,7 @@ function Pagination(
       {pageSizeOptions && onPageSizeChange ? (
         <Select
           isBare
+          isReadOnly={false}
           qa="PaginationPageSizeSelect"
           size={size}
           isDisabled={isDisabled}

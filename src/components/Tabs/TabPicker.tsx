@@ -81,6 +81,8 @@ export function TabPicker({
   return (
     <FilterPicker
       isBare
+      // It switches tabs, so a read-only form around them doesn't lock it.
+      isReadOnly={false}
       selectedKey={selectedKey}
       renderSummary={false}
       icon={<ListIcon />}

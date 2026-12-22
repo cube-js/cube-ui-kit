@@ -67,12 +67,13 @@ These properties allow direct style application without using the `styles` prop:
 
 The `mods` property accepts the following modifiers you can override:
 
-- **`drag-hover`** `boolean` — Whether files are being dragged over the component (never while disabled)
+- **`drag-hover`** `boolean` — Whether files are being dragged over the component (never while disabled or read-only)
 - **`hovered`** `boolean` — Whether the pointer is over the component
 - **`pressed`** `boolean` — Whether the component is being pressed
 - **`selected`** `boolean` — Whether a file is selected
 - **`size`** `string` — The `size` prop's value
 - **`disabled`** `boolean` — Whether the file input is disabled
+- **`readonly`** `boolean` — Set while `isReadOnly`: a recessed fill and a softer border, except in high contrast, a neutral button, and no hover state
 - **`invalid`** `boolean` — Whether the file input has validation errors
 - **`valid`** `boolean` — Whether the file input is valid
 - **`focused`** `boolean` — Whether the file input has focus
@@ -149,6 +150,8 @@ Pass `isValid` or `isInvalid` to tint the border and show the matching state ico
 
 - `Tab` - Moves focus to the file input button
 - `Space/Enter` - Opens the file selection dialog
+
+With `isReadOnly`, the file input keeps focus and its value, but a press or a key opens no dialog and a dropped file is ignored.
 
 ### Screen Reader Support
 

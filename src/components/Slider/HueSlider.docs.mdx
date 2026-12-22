@@ -84,6 +84,7 @@ The `mods` property accepts the following modifiers you can override:
 
 - **`horizontal`** `boolean` — Whether the slider is horizontal (default) or vertical
 - **`disabled`** `boolean` — Whether the slider is disabled
+- **`readonly`** `boolean` — Set while `isReadOnly`: no hover state. The track and the thumb keep showing the hue
 
 ## Examples
 
@@ -173,6 +174,7 @@ function ColorPicker() {
 - `aria-valuemin` - Set to 0
 - `aria-valuemax` - Set to 359
 - `aria-valuenow` - Current hue value
+- `aria-readonly` - Set while `isReadOnly`: the slider takes focus, but no key, press or drag changes the hue
 
 ## Best Practices
 

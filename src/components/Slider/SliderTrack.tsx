@@ -10,6 +10,7 @@ export type SliderTrackProps = {
   state: SliderState;
   orientation?: 'horizontal' | 'vertical';
   isDisabled?: boolean;
+  isReadOnly?: boolean;
   isInvalid?: boolean;
   isValid?: boolean;
   styles?: Styles;
@@ -18,6 +19,7 @@ export type SliderTrackProps = {
 export function SliderTrack(props: SliderTrackProps) {
   const {
     isDisabled,
+    isReadOnly,
     isInvalid,
     isValid,
     state,
@@ -30,6 +32,7 @@ export function SliderTrack(props: SliderTrackProps) {
 
   const mods = {
     disabled: isDisabled,
+    readonly: isReadOnly,
     horizontal: orientation === 'horizontal',
     range: showRangeTrack,
     ...getValidationMods({ isInvalid, isValid }),

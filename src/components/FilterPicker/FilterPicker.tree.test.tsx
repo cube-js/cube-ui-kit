@@ -944,6 +944,35 @@ describe('<FilterPicker treeData selectionMode="single" />', () => {
     expect(trigger(getByRole)).toHaveTextContent('Susan Kare');
   });
 
+  // The tree has no read-only state of its own, and stays pressable while the
+  // popover plays its exit.
+  it('picks nothing from the tree of a picker that turned read-only', async () => {
+    const onSelectionChange = vi.fn();
+    const picker = (isReadOnly: boolean) => (
+      <FilterPicker
+        label="Person"
+        treeData={GROUPS}
+        selectionMode="single"
+        defaultSelectedKey="support:linus"
+        defaultExpandedKeys={['design']}
+        isReadOnly={isReadOnly}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+    const { getByRole, rerender } = renderWithRoot(picker(false));
+
+    await open(getByRole);
+
+    const leaf = within(row('design:susan')!).getByText('Susan Kare');
+
+    rerender(picker(true));
+    expect(leaf).toBeInTheDocument();
+    await user.click(leaf);
+
+    expect(onSelectionChange).not.toHaveBeenCalled();
+    expect(trigger(getByRole)).toHaveTextContent('Linus Torvalds');
+  });
+
   it('opens on the picked leaf, marked selected and active', async () => {
     const { getByRole } = renderWithRoot(
       <FilterPicker

@@ -8,6 +8,7 @@ import {
   ReactNode,
   RefObject,
   useEffect,
+  useEffectEvent,
   useId,
   useMemo,
   useRef,
@@ -31,6 +32,10 @@ import { isTextOnly } from '../../utils/is-text-only';
 import { TRIGGER_TOOLTIP_WARNING } from '../../utils/legacy-tooltip';
 import { allowTriggerKeysToPropagate } from '../../utils/overlay-key-propagation';
 import { PICKER_POPOVER_WIDTH } from '../../utils/popover-width';
+import {
+  getReadOnlyTriggerMods,
+  READ_ONLY_TRIGGER_STYLES,
+} from '../../utils/read-only-trigger';
 import { getValidationTheme } from '../../utils/resolve-validation-props';
 import { processSelectionArray } from '../../utils/selection';
 import { mergeStyleLayers } from '../../utils/styles';
@@ -262,6 +267,7 @@ export const Picker = forwardRef(function Picker<T extends object>(
     isInvalid,
     isValid,
     isDisabled,
+    isReadOnly,
     isLoading,
     message,
     mods: externalMods,
@@ -533,7 +539,8 @@ export const Picker = forwardRef(function Picker<T extends object>(
   // ---------------------------------------------------------------------------
 
   const handleOpenChange = useEvent((isOpen: boolean) => {
-    if (isOpen === isPopoverOpen) return;
+    // Read-only, the list would only offer changes it can't make.
+    if (isOpen === isPopoverOpen || (isOpen && isReadOnly)) return;
 
     if (isOpen) {
       triggerWidthRef.current =
@@ -545,6 +552,13 @@ export const Picker = forwardRef(function Picker<T extends object>(
     }
     onOpenChange?.(isOpen);
   });
+
+  // A list open when the field turns read-only closes, as `Select`'s does.
+  const closePopover = useEffectEvent(() => handleOpenChange(false));
+
+  useEffect(() => {
+    if (isReadOnly && isPopoverOpen) closePopover();
+  }, [isReadOnly, isPopoverOpen]);
 
   // Popover sync is handled by the inner `DialogTrigger` (type="popover").
 
@@ -559,7 +573,11 @@ export const Picker = forwardRef(function Picker<T extends object>(
     onKeyDown: (e: RAKeyboardEvent) => {
       allowTriggerKeysToPropagate(e, isPopoverOpen);
 
-      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !isPopoverOpen) {
+      if (
+        (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
+        !isPopoverOpen &&
+        !isReadOnly
+      ) {
         e.preventDefault();
         handleOpenChange(true);
 
@@ -635,7 +653,7 @@ export const Picker = forwardRef(function Picker<T extends object>(
   ]);
 
   const showClearButton =
-    isClearable && hasSelection && !isDisabled && !props.isReadOnly;
+    isClearable && hasSelection && !isDisabled && !isReadOnly;
 
   const validationIcon = getValidationIcon({ isInvalid, isValid });
 
@@ -737,6 +755,7 @@ export const Picker = forwardRef(function Picker<T extends object>(
       data-input-type="picker"
       mods={{
         placeholder: !hasSelection,
+        ...getReadOnlyTriggerMods(isReadOnly),
         ...externalMods,
       }}
       icon={icon}
@@ -751,7 +770,7 @@ export const Picker = forwardRef(function Picker<T extends object>(
       tooltip={isPopoverOpen ? false : (tooltip ?? triggerTooltip)}
       description={triggerDescription}
       descriptionPlacement={descriptionPlacement}
-      styles={triggerStyles}
+      styles={mergeStyleLayers(READ_ONLY_TRIGGER_STYLES, triggerStyles)}
       {...keyboardProps}
       {...mergeProps(triggerLabelProps, { id })}
       labelProps={triggerValueId ? { id: triggerValueId } : undefined}
@@ -914,6 +933,7 @@ export const Picker = forwardRef(function Picker<T extends object>(
                 isInvalid={isInvalid}
                 isValid={isValid}
                 isDisabled={isDisabled}
+                isReadOnly={isReadOnly}
                 isLoading={isLoading}
                 stateRef={internalListStateRef}
                 isCheckable={isCheckable}

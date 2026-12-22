@@ -10,11 +10,15 @@ export const SliderThumbElement = tasty({
       '': '(#slider-thumb, #primary)',
       hovered: '(#slider-thumb-hovered, #primary-text)',
       dragged: '(#slider-thumb, #primary)',
+      readonly: '(#slider-thumb, #dark-02)',
       valid: '#success',
       invalid: '#danger',
       disabled: '#disabled-surface-text',
     },
-    cursor: '$pointer',
+    cursor: {
+      '': '$pointer',
+      readonly: 'default',
+    },
     outline: {
       '': '$ring-width #primary-text.0',
       focused: '$ring-width #primary-text',
@@ -64,6 +68,7 @@ export const SliderTrackContainerElement = tasty({
       },
       fill: {
         '': '#primary',
+        readonly: '#dark-02',
         valid: '#success',
         invalid: '#danger',
         disabled: '#disabled-surface-text',

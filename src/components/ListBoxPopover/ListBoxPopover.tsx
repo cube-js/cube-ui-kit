@@ -416,6 +416,8 @@ export const ListBoxPopover = function ListBoxPopover(
             >
               <ListBox
                 isBare
+                // Its field opens it only to pick, whatever the form says.
+                isReadOnly={false}
                 ref={listBoxRef}
                 disableSelectionToggle
                 id={listBoxId}

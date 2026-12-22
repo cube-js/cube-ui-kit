@@ -24,6 +24,7 @@ import {
 import { useFocus } from '../../utils/interactions';
 import { mergeProps } from '../../utils/merge-props';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
+import { getReadOnlyTriggerMods } from '../../utils/read-only-trigger';
 import { getValidationMods } from '../../utils/resolve-validation-props';
 import { wrapWithField } from '../../utils/wrap-with-field';
 import { useFieldProps } from '../Form/use-field/use-field-props';
@@ -34,7 +35,7 @@ import {
 } from '../ValidationIndicator/ValidationIndicator';
 
 import type { AriaLabelingProps } from '@react-types/shared';
-import type { ChangeEvent } from 'react';
+import type { ChangeEvent, DOMAttributes } from 'react';
 import type { AriaTextFieldProps } from 'react-aria';
 import type { Props } from '../../types/props';
 import type { ComponentBaseProps } from '../../utils/component-base-props';
@@ -65,7 +66,7 @@ const FileInputElement = tasty({
     backgroundClip: 'padding-box',
     cursor: {
       '': '$pointer',
-      disabled: 'default',
+      'readonly | disabled': 'default',
     },
     overflow: 'hidden',
     whiteSpace: 'nowrap',
@@ -102,17 +103,19 @@ const FileInputElement = tasty({
       preset: 't3m',
       radius: '(1r - 1bw)',
       // Disabled, the chip drops the brand tint for the grey pair a disabled
-      // primary button wears.
+      // primary button wears. Read-only, it drops it for a neutral one.
       fill: {
         '': '#primary-accent-surface.12',
         'hovered | drag-hover': '#primary-accent-surface.18',
         pressed: '#primary-accent-surface.24',
+        readonly: '#surface-text.06',
         disabled: '#primary-accent-disabled-surface',
       },
       // The accent text token, not the accent fill: it keeps AA contrast on
       // the tinted chip in every scheme.
       color: {
         '': '#primary-accent-text',
+        readonly: '#surface-text-soft',
         disabled: '#primary-accent-disabled-surface-text',
       },
       transition: 'theme',
@@ -159,7 +162,7 @@ const FileInputElement = tasty({
       opacity: 0,
       cursor: {
         '': '$pointer',
-        disabled: 'default',
+        'readonly | disabled': 'default',
       },
       zIndex: 10,
 
@@ -174,6 +177,21 @@ const FileInputElement = tasty({
 const FileTrigger = tasty({ as: 'button', element: 'Trigger' });
 
 const FileControl = tasty({ as: 'input', element: 'Input' });
+
+/**
+ * Keeps the native input from taking a file while read-only. A press on the
+ * box, the label and the keyboard all open the file dialog through a click on
+ * the input. It isn't `disabled` instead, which would keep it out of focus.
+ * Capture handlers, so the ones a caller passes in `inputProps` still run.
+ */
+const REFUSE_FILE: DOMAttributes<HTMLInputElement> = {
+  onClickCapture: (event) => event.preventDefault(),
+  onDragOverCapture: (event) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'none';
+  },
+  onDropCapture: (event) => event.preventDefault(),
+};
 
 export interface CubeFileInputProps
   extends
@@ -228,6 +246,7 @@ function FileInput(allProps: CubeFileInputProps, ref) {
     placeholder,
     inputRef: inputRefProp,
     isDisabled,
+    isReadOnly,
     isInvalid,
     isValid,
     inputStyles,
@@ -378,10 +397,11 @@ function FileInput(allProps: CubeFileInputProps, ref) {
         disabled: isDisabled,
         size,
         selected: !!fileName,
-        // A disabled input takes no drop.
-        'drag-hover': dragHover && !isDisabled,
+        // A disabled or read-only input takes no drop.
+        'drag-hover': dragHover && !isDisabled && !isReadOnly,
         suffix: hasValidationIndicator({ isInvalid, isValid }),
         ...getValidationMods({ isInvalid, isValid }),
+        ...getReadOnlyTriggerMods(isReadOnly),
         ...props.mods,
       }}
       onFocus={(e) => {
@@ -432,6 +452,7 @@ function FileInput(allProps: CubeFileInputProps, ref) {
           setDragHover(false);
         }}
         {...inputProps}
+        {...(isReadOnly ? REFUSE_FILE : undefined)}
       />
       <ValidationIndicator isInvalid={isInvalid} isValid={isValid} />
     </FileInputElement>

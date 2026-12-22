@@ -34,6 +34,8 @@ export interface SliderBaseChildArguments {
   /** Resolved validation state. It is only known here, after `useFieldProps` merged the form state in. */
   isInvalid?: boolean;
   isValid?: boolean;
+  /** Resolved the same way: the slider's own or its form's. */
+  isReadOnly?: boolean;
 }
 
 export interface SliderBaseProps<T = number[]> extends Omit<
@@ -54,6 +56,25 @@ const LabelValueElement = tasty(Text, {
     width: '$slider-value-width $slider-value-width initial',
   },
 });
+
+const ignore = () => {};
+
+/**
+ * A state whose values can't change. The thumbs move them through these
+ * methods, by key, by drag and by a press on the track, so ignoring them fixes
+ * the values while the thumbs stay focusable. A drag never starts either, so
+ * it neither shows nor ends in `onChangeEnd`.
+ */
+function lockSliderState(state: SliderState): SliderState {
+  return {
+    ...state,
+    setThumbValue: ignore,
+    setThumbPercent: ignore,
+    incrementThumb: ignore,
+    decrementThumb: ignore,
+    setThumbDragging: ignore,
+  };
+}
 
 function SliderBase(
   allProps: SliderBaseProps,
@@ -91,6 +112,7 @@ function SliderBase(
     necessityIndicator,
     gradation,
     isDisabled,
+    isReadOnly,
     isInvalid,
     isValid,
     inputStyles,
@@ -132,13 +154,17 @@ function SliderBase(
     value: props.value === null ? emptyValue : props.value,
   };
 
-  const state = useSliderState({
+  let state = useSliderState({
     ...ariaProps,
     orientation,
     numberFormatter: formatter,
     minValue,
     maxValue,
   });
+
+  // Before `useSlider`, which files the slider's data under the state object
+  // its thumbs look it up by.
+  if (isReadOnly) state = lockSliderState(state);
 
   const trackRef = useRef<HTMLElement>(null);
 
@@ -226,9 +252,10 @@ function SliderBase(
     () => ({
       'side-label': labelPosition === 'side',
       horizontal: orientation === 'horizontal',
+      readonly: isReadOnly,
       ...getValidationMods({ isInvalid, isValid }),
     }),
-    [labelPosition, orientation, isInvalid, isValid],
+    [labelPosition, orientation, isReadOnly, isInvalid, isValid],
   );
 
   const fieldLayout = splitFieldLayout(props);
@@ -255,6 +282,7 @@ function SliderBase(
           state,
           isInvalid,
           isValid,
+          isReadOnly,
         })}
       </SliderControlsElement>
     </SliderElement>
