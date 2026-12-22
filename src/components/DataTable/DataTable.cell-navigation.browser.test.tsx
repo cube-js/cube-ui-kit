@@ -1,3 +1,4 @@
+import { setInteractionModality } from '@react-aria/interactions';
 import { cdp, userEvent as realInput } from 'vitest/browser';
 
 import { act, renderWithRoot, screen } from '../../test';
@@ -806,8 +807,6 @@ describe('DataTable keyboard cell navigation over rows of very different heights
       .elementFromPoint(left + 20, top + 200)!
       .closest<HTMLElement>('td')!;
 
-    let target = 0;
-
     await act(() => start.focus({ preventScroll: true }));
     // In one go, a key per frame and then the scroll: the last move scrolls no
     // new row in, so nothing renders between the two.
@@ -816,14 +815,59 @@ describe('DataTable keyboard cell navigation over rows of very different heights
         press({ key: 'ArrowDown' });
         await new Promise(requestAnimationFrame);
       }
-      target = sc.scrollTop - 1800;
-      sc.scrollTop = target;
+      sc.scrollTop -= 1800;
     });
     await waitForScrollEnd();
 
     expect(sc).toHaveFocus();
-    // Rows measured on the way may still shift it, by less than the way back.
-    expect(Math.abs(sc.scrollTop - target)).toBeLessThan(1500);
+    // No mounted cell holds the tab stop: the scroll went where it was sent.
+    expect(grid().querySelector('td[tabindex="0"]')).toBeNull();
+  });
+
+  it('leaves a scroll alone after a move that rendered nothing', async () => {
+    renderWithRoot(<TallTable isTree={false} overscan={0} />);
+    await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+    const sc = scroller();
+    const edge = () => sc.getBoundingClientRect().top + sc.clientHeight;
+
+    // Past rows no one has measured, which a scroll back will measure, to a
+    // row that fits the body.
+    while (!row('r8')) {
+      await act(() => {
+        sc.scrollTop = Math.max(4000, sc.scrollTop + 100);
+      });
+      await waitForScrollEnd();
+    }
+
+    const next = row('r8')!;
+
+    // Cut 12px off its end, once the rows measured on the way have settled.
+    for (let step = 0; step < 4; step++) {
+      await act(() => {
+        sc.scrollTop += next.getBoundingClientRect().bottom - edge() - 12;
+      });
+      await waitForScrollEnd();
+    }
+    expect(next.getBoundingClientRect().bottom - edge()).toBeCloseTo(12, 0);
+
+    // As a pointer press focuses it, which leaves the scroll where it is.
+    setInteractionModality('pointer');
+    await act(() => cell('r7', 'name')!.focus({ preventScroll: true }));
+    await act(async () => {
+      // Already scrolling, so the move's own scroll event renders nothing.
+      sc.scrollTop -= 1;
+      await new Promise(requestAnimationFrame);
+      press({ key: 'ArrowDown' });
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      expect(cell('r8', 'name')).toHaveFocus();
+      sc.scrollTop -= 1800;
+    });
+    await waitForScrollEnd();
+
+    expect(sc).toHaveFocus();
+    expect(grid().querySelector('td[tabindex="0"]')).toBeNull();
   });
 });
 

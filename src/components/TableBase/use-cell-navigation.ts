@@ -155,8 +155,10 @@ export function useCellNavigation<T>({
   // A move whose cell was not mounted yet, completed after the windows catch up.
   const pendingRef = useRef<CubeTableNavCell | null>(null);
   // Set while a move's cell has focus but the row window was picked for another
-  // offset, so the next render can still unmount it.
-  const isSettlingRef = useRef(false);
+  // offset, so the next render can still unmount it: that offset, and the one
+  // the move left the scroller at. Any other offset is a scroll of the user's.
+  const settlingRef =
+    useRef<readonly (number | null | undefined)[]>(NO_INDICES);
   // The cell or tree row this hook last focused, to notice a window unmounting
   // it or its row going.
   const ownedRef = useRef<HTMLElement | null>(null);
@@ -618,7 +620,7 @@ export function useCellNavigation<T>({
   /** Gives up a move under way, leaving focus and the scroll where they are. */
   function endMove() {
     pendingRef.current = null;
-    isSettlingRef.current = false;
+    settlingRef.current = NO_INDICES;
   }
 
   /** Parks focus on the scroller without scrolling or bouncing it back. */
@@ -642,7 +644,9 @@ export function useCellNavigation<T>({
       // A scroll event's columns render after it. When this move scrolled
       // back before they did, they would unmount the cell just focused.
       resetColumnRange();
-      isSettlingRef.current = isRowWindowBehind();
+      settlingRef.current = isRowWindowBehind()
+        ? [virtualizer.scrollOffset, scrollerRef.current?.scrollTop]
+        : NO_INDICES;
 
       return;
     }
@@ -1023,12 +1027,14 @@ export function useCellNavigation<T>({
       return;
     }
 
-    // Only a window still behind repeats the move. One in step with the
-    // scroller that dropped the cell followed a scroll of the user's.
-    const isUnsettled = isSettlingRef.current && isRowWindowBehind();
+    // Rows measured since the move can have moved the scroller on, so a window
+    // still behind repeats it, unless the user has scrolled meanwhile.
+    const isUnsettled =
+      isRowWindowBehind() &&
+      settlingRef.current.includes(virtualizer.scrollOffset);
     const pending = pendingRef.current ?? (isUnsettled ? tabStop : null);
 
-    isSettlingRef.current = false;
+    settlingRef.current = NO_INDICES;
 
     if (pending != null) {
       if (isValid(pending)) focusCell(pending);
