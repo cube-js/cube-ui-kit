@@ -539,7 +539,7 @@ A content column is measured from the rows rendered at the time, when `data` or 
 
 Keep `columns` and the pinned rows stable, at module level or memoized: a new `pinnedTopRows` or `pinnedBottomRows` array, or a new `title`, `header`, `render`, `format`, `getValue` or `cellStyles` on a content column, counts as a change and measures it again, from the page on screen.
 
-Auto layout never shrinks a column below its `minWidth` (150px by default). A drag, the arrow keys, Home or a fit go down to a declared `minWidth`, else 40px or a narrower px `width` the column declares, whatever width the column starts from.
+Auto layout never shrinks a column below its `minWidth` (150px by default, or a smaller `maxWidth`). A drag, the arrow keys, Home or a fit go down to a declared `minWidth`, else 40px or a narrower px `width` the column declares, whatever width the column starts from.
 
 Resizing a column fixes its width and the widths of the flexible columns before it, so nothing to its left moves. Flexible columns after it give way, down to their `minWidth`, and keep following the table's width, so the table keeps filling its box. With none after it, the table grows or shrinks instead. `onColumnResize` and storage get only the fixed widths, so the other columns stay flexible after a reload.
 
