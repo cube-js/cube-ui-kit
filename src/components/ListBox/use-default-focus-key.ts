@@ -12,6 +12,8 @@ interface DefaultFocusKeyOptions {
   autoFocus?: boolean;
   /** The option to focus first, instead of the first selected one. */
   defaultFocusedKey?: Key;
+  /** Whether the row with the empty label shows. */
+  hasEmptyRow: boolean;
   /** The list element. */
   listRef: RefObject<HTMLElement | null>;
   /** Whether DOM focus stays outside the list, which then never takes it. */
@@ -56,13 +58,15 @@ function findDefaultFocusKey<T>(
  * part once React Aria fixes it.
  *
  * Returns the `autoFocus` to hand `useListBox` and the props to merge before
- * its list props, so this `onFocus` runs before React Aria's.
+ * its list props, so this `onFocus` runs before React Aria's, and the props of the
+ * empty row.
  */
 export function useDefaultFocusKey<T>(
   state: ListState<T>,
   {
     autoFocus,
     defaultFocusedKey,
+    hasEmptyRow,
     listRef,
     shouldUseVirtualFocus,
     lastFocusSourceRef,
@@ -105,20 +109,18 @@ export function useDefaultFocusKey<T>(
   }, [isEmptyAtMount]);
 
   // The first options to arrive get the focus React Aria's autofocus would
-  // give them, unless the user has moved it out of the list since. The list's
-  // state is asked too: a reorderable list swaps its element for them, which
-  // drops DOM focus without a blur.
+  // give them, unless the user has moved it out of the list since. A control
+  // in the empty row that had focus as the row went, such as a button that
+  // loads the options, hands its focus to the list too.
   const isAwaitingOptionsRef = useRef(isEmptyAtMount);
+  const isEmptyRowFocusedRef = useRef(false);
 
-  const focusFirstOptions = useEffectEvent(() => {
+  const keepFocusInList = useEffectEvent(() => {
     const { selectionManager } = state;
+    const isFocusRemoved = isEmptyRowFocusedRef.current && !hasEmptyRow;
 
-    if (
-      !selectionManager.isFocused &&
-      document.activeElement !== listRef.current
-    ) {
-      return;
-    }
+    if (isFocusRemoved) isEmptyRowFocusedRef.current = false;
+    else if (!hasOptions || !selectionManager.isFocused) return;
 
     const selectedKey = [...selectionManager.selectedKeys].find((key) =>
       selectionManager.canSelectItem(key),
@@ -129,11 +131,11 @@ export function useDefaultFocusKey<T>(
   });
 
   useEffect(() => {
-    if (!hasOptions || !isAwaitingOptionsRef.current) return;
+    if (!isAwaitingOptionsRef.current) return;
 
-    isAwaitingOptionsRef.current = false;
-    focusFirstOptions();
-  }, [hasOptions]);
+    if (hasOptions) isAwaitingOptionsRef.current = false;
+    keepFocusInList();
+  }, [hasOptions, hasEmptyRow]);
 
   // The render that focuses the option runs ListBox's scroll effect, a layout
   // effect, before this one. The mark comes down then, so a later pointer move
@@ -169,5 +171,15 @@ export function useDefaultFocusKey<T>(
   return {
     autoFocus: autoFocusKey == null && !isEmptyAtMount ? autoFocus : false,
     focusProps: { onFocus },
+    // React sends no blur when it removes a focused element, so the ref still
+    // says so once the row is gone.
+    emptyRowProps: {
+      onFocus: () => {
+        isEmptyRowFocusedRef.current = true;
+      },
+      onBlur: () => {
+        isEmptyRowFocusedRef.current = false;
+      },
+    },
   };
 }

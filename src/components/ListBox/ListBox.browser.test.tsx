@@ -2191,7 +2191,6 @@ describe('ListBox focus with no options', () => {
     );
   });
 
-  // A reorderable list swaps its `ul` when its first options arrive.
   describe.each([
     ['', {}],
     [' in a reorderable list', { isReorderable: true, onReorder: () => {} }],
@@ -2220,12 +2219,52 @@ describe('ListBox focus with no options', () => {
       await waitFor(() => expect(option('Apple')).toHaveFocus());
     });
 
+    it('hands the list the focus of a control in emptyLabel that loads them', async () => {
+      function LoadingList() {
+        const [stage, setStage] = useState<'empty' | 'loading' | 'loaded'>(
+          'empty',
+        );
+
+        return (
+          <>
+            <EmptyList
+              {...props}
+              emptyLabel={
+                <Button onPress={() => setStage('loading')}>Load</Button>
+              }
+              isLoadingMore={stage === 'loading'}
+              items={stage === 'loaded' ? FRUITS : []}
+              selectedKey="Banana"
+            />
+            <Button onPress={() => setStage('loaded')}>Finish</Button>
+          </>
+        );
+      }
+
+      renderWithRoot(<LoadingList />);
+
+      await waitFor(() => expect(screen.getByRole('listbox')).toHaveFocus());
+      await browserUserEvent.tab();
+      expect(button('Load')).toHaveFocus();
+      await browserUserEvent.keyboard('{Enter}');
+      await waitFor(() => expect(screen.getByRole('listbox')).toHaveFocus());
+
+      // Pressed without moving focus, as a load ends by itself.
+      act(() => button('Finish').click());
+      await waitFor(() => expect(option('Banana')).toHaveFocus());
+    });
+
     it('leaves focus where the user moved it', async () => {
       const { rerender } = renderWithRoot(
         <EmptyList {...props} selectedKey="Banana" />,
       );
 
       await waitFor(() => expect(screen.getByRole('listbox')).toHaveFocus());
+
+      rerender(<EmptyList {...props} selectedKey="Banana" isLoadingMore />);
+      await act(() => wait(50));
+      expect(screen.getByRole('listbox')).toHaveFocus();
+
       await browserUserEvent.tab();
       expect(button('Footer')).toHaveFocus();
 

@@ -1418,9 +1418,13 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
 
   const canLoadMore = !!onLoadMore && hasMore;
 
+  const hasNoOptions = listState.collection.size === 0;
+  const isEmpty = hasNoOptions && !isLoadingMore;
+
   const defaultFocus = useDefaultFocusKey(listState, {
     autoFocus: props.autoFocus,
     defaultFocusedKey,
+    hasEmptyRow: isEmpty,
     listRef,
     shouldUseVirtualFocus,
     lastFocusSourceRef,
@@ -1788,8 +1792,6 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   // why it has none through its description: a listbox may hold only options
   // and groups. While it loads, that is its loading row and status instead of
   // the empty label.
-  const hasNoOptions = listState.collection.size === 0;
-  const isEmpty = hasNoOptions && !isLoadingMore;
   const emptyLabelId = `${listBoxProps.id}-empty`;
   const isTextEmptyLabel =
     typeof emptyLabel === 'string' || typeof emptyLabel === 'number';
@@ -1910,7 +1912,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
         tokens={{ '$list-held-width': `${heldWidth}px` }}
         {...focusProps}
       >
-        {isReorderable && !isEmpty ? (
+        {isReorderable ? (
           <DraggableListBox
             state={listState}
             listRef={listRef}
@@ -1929,7 +1931,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                 styles={listStyles}
                 tokens={{ ...listGapTokens, ...customizationProps.tokens }}
                 aria-disabled={isDisabled || undefined}
-                mods={{ sections: false, ...externalMods }}
+                mods={{ sections: false, empty: isEmpty, ...externalMods }}
                 data-shape={shape}
                 data-input-type="listbox"
               >
@@ -2100,6 +2102,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
         {/* After the list, so Tab goes from it to a control in the label. */}
         {isEmpty && (
           <Item
+            {...defaultFocus.emptyRowProps}
             id={emptyLabelId}
             // A text label is read as the listbox's description, so not a
             // second time as text. Any other may hold a control to reach.
