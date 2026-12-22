@@ -3,6 +3,7 @@ import { userEvent as realInput } from 'vitest/browser';
 import { act, renderWithRoot, screen, userEvent } from '../../test';
 import { contrast } from '../../test/contrast';
 import { Menu } from '../Menu';
+import { ROW_MOVE_DURATION } from '../TableBase/use-row-move-animation';
 
 import { DataTable } from './DataTable';
 
@@ -318,94 +319,175 @@ describe('cell selection', () => {
 });
 
 describe('row move animation', () => {
-  const rowTransforms = () =>
+  const ORDERS: CubeDataTableColumn<Row>[] = [
+    { key: 'orders', title: 'Orders', isSortable: true },
+  ];
+  const rows = () =>
     Array.from(
-      grid().querySelectorAll<HTMLElement>('tbody tr[data-element="Row"]'),
-    ).map((row) => row.style.transform);
-
-  it('slides rows from where they were when the sort changes', async () => {
-    renderWithRoot(
-      <DataTable
-        data={ROWS.slice(0, 6)}
-        columns={[{ key: 'orders', title: 'Orders', isSortable: true }]}
-        height="420px"
-      />,
+      scroller().querySelectorAll<HTMLElement>('tr[data-element="Row"]'),
     );
+  const slides = () =>
+    rows().flatMap((row) =>
+      row
+        .getAnimations()
+        .filter((animation) => !(animation instanceof CSSTransition)),
+    );
+  /** Where each row paints, by key: its slide's offset is in the bounds. */
+  const paintedTops = () =>
+    Object.fromEntries(
+      rows().map((row) => [
+        row.dataset.key!,
+        Math.round(row.getBoundingClientRect().top),
+      ]),
+    );
+  const holdSlidesAt = (progress: number) => {
+    for (const slide of slides()) {
+      slide.pause();
+      slide.currentTime = progress * ROW_MOVE_DURATION;
+    }
+  };
 
-    await vi.waitFor(() => expect(grid()).toBeInTheDocument());
-
+  /** `ROWS` is ascending already, so only the second click moves the rows. */
+  async function sortDescending() {
     const header = grid().querySelector<HTMLElement>('thead th')!;
-    const before = Array.from(
-      grid().querySelectorAll('tbody [data-key="orders"]'),
-    ).map((cell) => cell.textContent?.trim());
 
-    let seenTranslate = false;
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        // `oldValue`, not the live style: invert and play happen in one
-        // synchronous block, so by the time this callback runs the transform is
-        // already back to none. The old value is the only trace of the invert.
-        if (record.oldValue?.includes('translateY')) seenTranslate = true;
-
-        const target = record.target as HTMLElement;
-
-        if (target.style?.transform?.includes('translateY')) {
-          seenTranslate = true;
-        }
-      }
-    });
-
-    observer.observe(grid().querySelector('tbody')!, {
-      attributes: true,
-      attributeFilter: ['style'],
-      attributeOldValue: true,
-      subtree: true,
-    });
-
-    // Twice: `ROWS` is already ascending by `orders`, so one click sorts it
-    // into the order it is already in and nothing moves.
     await userEvent.click(header);
     await userEvent.click(header);
+  }
 
-    // The DOM order changes immediately — the animation only lags the paint —
-    // so nothing has to wait for it to read the sorted result.
-    await vi.waitFor(() =>
-      expect(
-        Array.from(grid().querySelectorAll('tbody [data-key="orders"]')).map(
-          (cell) => cell.textContent?.trim(),
-        ),
-      ).not.toEqual(before),
-    );
-
-    // Observed rather than sampled: the invert lasts a single frame, so reading
-    // the style after the fact races the animation and usually loses.
-    observer.disconnect();
-
-    expect(seenTranslate).toBe(true);
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
-  it('settles back to no transform once it has played', async () => {
+  it('slides each row from where it was to its new place', async () => {
+    renderWithRoot(
+      <DataTable data={ROWS.slice(0, 6)} columns={ORDERS} height="420px" />,
+    );
+    const before = paintedTops();
+
+    await sortDescending();
+
+    holdSlidesAt(0);
+    expect(paintedTops()).toEqual(before);
+
+    holdSlidesAt(0.3);
+    const midway = paintedTops();
+
+    for (const slide of slides()) slide.finish();
+    const after = paintedTops();
+
+    expect(after.r0).toBe(before.r5);
+    expect(after.r5).toBe(before.r0);
+    expect(midway.r0).toBeGreaterThan(before.r0);
+    expect(midway.r0).toBeLessThan(after.r0);
+  });
+
+  it('keeps sliding through a render, and leaves nothing behind', async () => {
+    const table = (ariaLabel: string) => (
+      <DataTable
+        ariaLabel={ariaLabel}
+        data={ROWS.slice(0, 6)}
+        columns={ORDERS}
+        height="420px"
+      />
+    );
+    const { rerender } = renderWithRoot(table('Before'));
+
+    await sortDescending();
+    const playing = slides();
+    expect(playing).toHaveLength(6);
+
+    rerender(table('After'));
+    expect(grid()).toHaveAccessibleName('After');
+    expect(slides()).toEqual(playing);
+
+    await vi.waitFor(() => expect(slides()).toHaveLength(0));
+    expect(rows().every((row) => !row.getAttribute('style'))).toBe(true);
+  });
+
+  it('slides rows a virtual window swaps in and out over the edge they cross', async () => {
     renderWithRoot(
       <DataTable
-        data={ROWS.slice(0, 6)}
-        columns={[{ key: 'orders', title: 'Orders', isSortable: true }]}
+        isVirtualized
+        data={ROWS}
+        columns={ORDERS}
+        paginationMode="off"
         height="420px"
       />,
     );
+    await vi.waitFor(() => expect(rows().length).toBeGreaterThan(5));
+    const before = paintedTops();
+    const bottom = scroller().getBoundingClientRect().bottom;
+    const removal = vi.spyOn(window, 'setTimeout');
 
-    await vi.waitFor(() => expect(grid()).toBeInTheDocument());
+    await sortDescending();
+    holdSlidesAt(0);
 
-    const header = grid().querySelector<HTMLElement>('thead th')!;
+    // The new window starts below the edge, and the old one where it was.
+    const start = paintedTops();
+    expect(start.r239).toBeGreaterThanOrEqual(Math.floor(bottom) - 1);
+    expect(start.r0).toBe(before.r0);
+    expect(start.r1).toBe(before.r1);
 
-    await userEvent.click(header);
-    await userEvent.click(header);
+    // The old rows are paint only: out of the grid, of focus and of what a
+    // screen reader hears.
+    const layer = scroller().querySelector<HTMLElement>('table[aria-hidden]')!;
+    expect(layer).toHaveProperty('inert', true);
+    expect(grid()).not.toBe(layer);
+    expect(grid().querySelector('[data-key="r0"]')).toBeNull();
 
-    // Left behind, a stale `transition` would animate transforms this feature
-    // never set — a dragged row, for one.
-    await vi.waitFor(
-      () => expect(rowTransforms().every((t) => t === '')).toBe(true),
-      { timeout: 2000 },
+    holdSlidesAt(1);
+    const end = paintedTops();
+    expect(end.r239).toBe(before.r0);
+    expect(end.r0).toBeGreaterThanOrEqual(Math.floor(bottom) - 1);
+
+    expect(removal).toHaveBeenCalledWith(
+      expect.any(Function),
+      ROW_MOVE_DURATION,
     );
+    await vi.waitFor(() => expect(layer.isConnected).toBe(false));
+  });
+
+  it('slides only the rows in view of a long table with no height', async () => {
+    renderWithRoot(
+      <DataTable
+        isAutoHeight
+        data={ROWS}
+        columns={ORDERS}
+        paginationMode="off"
+      />,
+    );
+    await vi.waitFor(() => expect(rows()).toHaveLength(240));
+
+    await sortDescending();
+
+    const inView = Math.ceil(window.innerHeight / rows()[0].offsetHeight);
+    expect(slides().length).toBeGreaterThan(0);
+    // Those that come into view, and those that leave it.
+    expect(slides().length).toBeLessThanOrEqual(2 * (inView + 1));
+  });
+
+  it('does not slide rows while a virtual window scrolls', async () => {
+    renderWithRoot(
+      <DataTable
+        isVirtualized
+        data={ROWS}
+        columns={ORDERS}
+        paginationMode="off"
+        height="420px"
+      />,
+    );
+    await vi.waitFor(() => expect(rows().length).toBeGreaterThan(5));
+    const animate = vi.spyOn(Element.prototype, 'animate');
+
+    act(() => {
+      scroller().scrollTop = 100 * rows()[1].offsetHeight;
+    });
+    await vi.waitFor(() =>
+      expect(grid().querySelector('[data-key="r100"]')).not.toBeNull(),
+    );
+
+    expect(animate).not.toHaveBeenCalled();
   });
 
   // NOTE: there is deliberately no "does not animate on mount" test here.
@@ -438,38 +520,17 @@ describe('row move animation', () => {
     );
 
     await vi.waitFor(() => expect(grid()).toBeInTheDocument());
-    await new Promise((resolve) => setTimeout(resolve, 300));
-
+    const animate = vi.spyOn(Element.prototype, 'animate');
     const root = grid().closest('[data-qa="DataTable"]') as HTMLElement;
-    const firstRow = grid().querySelector<HTMLElement>(
-      'tbody tr[data-element="Row"]:nth-child(2)',
-    )!;
-    const offsetBefore = firstRow.offsetTop;
-
-    let seenTranslate = false;
-    const observer = new MutationObserver((records) => {
-      for (const record of records) {
-        if (record.oldValue?.includes('translateY')) seenTranslate = true;
-      }
-    });
-
-    observer.observe(grid().querySelector('tbody')!, {
-      attributes: true,
-      attributeFilter: ['style'],
-      attributeOldValue: true,
-      subtree: true,
-    });
+    const second = rows()[1];
+    const offsetBefore = second.offsetTop;
 
     root.style.width = '360px';
 
-    await new Promise((resolve) => setTimeout(resolve, 400));
-
-    observer.disconnect();
-
-    // The premise: offsets really did move. Without this the assertion below
+    // The premise: offsets really do move. Without this the assertion below
     // passes whether or not the guard does anything.
-    expect(firstRow.offsetTop).not.toBe(offsetBefore);
-    expect(seenTranslate).toBe(false);
+    await vi.waitFor(() => expect(second.offsetTop).not.toBe(offsetBefore));
+    expect(animate).not.toHaveBeenCalled();
   });
 
   it('does not animate a page turn, only a reorder', async () => {
@@ -494,12 +555,13 @@ describe('row move animation', () => {
 
       return button!;
     });
+    const animate = vi.spyOn(Element.prototype, 'animate');
 
     await userEvent.click(pageTwo);
 
     // Different rows, not moved ones — sliding them around would read as noise.
-    await vi.waitFor(() => expect(rowTransforms().length).toBeGreaterThan(0));
-    expect(rowTransforms().every((t) => t === '')).toBe(true);
+    await vi.waitFor(() => expect(rows()[0].dataset.key).toBe('r6'));
+    expect(animate).not.toHaveBeenCalled();
   });
 });
 

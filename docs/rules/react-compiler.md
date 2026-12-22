@@ -26,6 +26,10 @@ A memo cache is not a permanent per-mount owner: React can discard it. Persisten
 
 New components accept refs as props with the exact exposed DOM/imperative type. Existing `forwardRef` wrappers remain supported and migrate in focused batches that preserve generic inference, compound statics, merged refs and callback cleanup. Do not use a version branch or new compatibility wrapper.
 
+## DOM reads kept for their side effect
+
+Compiler treats a property read as pure and drops one whose value goes unused, so a bare `void element.offsetHeight` that flushes layout disappears from a compiled component or hook, and only from the compiled one. Don't start an animation that way: use `element.animate()`, or put the DOM work in a module-level function, which Compiler leaves alone. Prove it in the browser suite, which runs compiled.
+
 ## Enforce and verify
 
 - `pnpm diagnostics:hooks --check` scans runtime source with official recommended Hooks rules and rejects growth in the canonical `scripts/hooks-baseline.json`. Tests, stories, fixtures and declarations are excluded. Every Effect Event adopter also passes strict `rules-of-hooks` and `exhaustive-deps` with inline configuration disabled; import policy rejects forms the plugin cannot track. Existing debt cannot conceal a new Effect Event violation.

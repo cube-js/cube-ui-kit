@@ -839,8 +839,8 @@ describe('row move animation vs sticky columns', () => {
 
     const header = grid().querySelector<HTMLElement>('thead th')!;
 
-    header.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    header.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await act(() => realInput.click(header));
+    await act(() => realInput.click(header));
 
     // A transform on the `<tr>` makes it a containing block, which is exactly
     // the kind of thing that quietly breaks `position: sticky` on its cells.
@@ -849,6 +849,11 @@ describe('row move animation vs sticky columns', () => {
       'tbody [data-key="name"]',
     )!;
 
+    for (const slide of pinned.closest('tr')!.getAnimations()) {
+      slide.pause();
+      slide.currentTime = 50;
+    }
+    expect(getComputedStyle(pinned.closest('tr')!).transform).not.toBe('none');
     expect(getComputedStyle(pinned).position).toBe('sticky');
     expect(
       Math.round(

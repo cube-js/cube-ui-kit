@@ -2,15 +2,31 @@ import { useLayoutEffect, useRef } from 'react';
 
 import type { RefObject } from 'react';
 
-/** Matches ag-grid's row animation closely enough to feel familiar. */
-export const ROW_MOVE_DURATION = 120;
+/** How long a slide takes, in ms. */
+export const ROW_MOVE_DURATION = 200;
 
-export interface UseRowMoveAnimationOptions {
+export interface UseRowMoveAnimationOptions<T> {
   isEnabled: boolean;
+  /** Every row of the body in order, the ones a virtual window leaves out too. */
+  rows: readonly T[];
+  getRowKey: (row: T, index: number) => string | number;
   /** The `<tbody>` the rows live in. */
   bodyRef: RefObject<HTMLTableSectionElement | null>;
-  /** @default 120 */
-  duration?: number;
+  scrollerRef: RefObject<HTMLElement | null>;
+}
+
+interface MountedRow {
+  element: HTMLTableRowElement;
+  top: number;
+  height: number;
+}
+
+/** What a commit left on screen, for the next one to slide from. */
+interface Snapshot<T> {
+  rows: readonly T[];
+  /** Each row's index by its key, in row order. */
+  order: Map<string, number>;
+  mounted: Map<string, MountedRow>;
 }
 
 /** Matches `DisplayTransition`'s check, which is the kit's existing precedent. */
@@ -21,154 +37,232 @@ function prefersReducedMotion() {
   );
 }
 
+function readMountedRows(body: HTMLElement) {
+  const mounted = new Map<string, MountedRow>();
+
+  for (const element of body.querySelectorAll<HTMLTableRowElement>(
+    ':scope > tr[data-element="Row"][data-key]',
+  )) {
+    // `offsetTop`, not `getBoundingClientRect()`: it is relative to the
+    // scroller's content, so scrolling does not read as movement, and a slide
+    // that is still playing does not change it.
+    mounted.set(element.dataset.key!, {
+      element,
+      top: element.offsetTop,
+      height: element.offsetHeight,
+    });
+  }
+
+  return mounted;
+}
+
+/** Whether any two rows both orders hold have swapped sides. */
+function isReordered(before: Map<string, number>, after: Map<string, number>) {
+  let last = -1;
+
+  for (const key of after.keys()) {
+    const index = before.get(key);
+
+    if (index === undefined) continue;
+    if (index < last) return true;
+    last = index;
+  }
+
+  return false;
+}
+
 /**
- * Slides rows to their new positions when the order changes.
+ * Where a row is: its offset, or an infinity on the side of the virtual window
+ * it is on. `undefined` for a row the data doesn't hold.
+ */
+function placeOf<T>(key: string, { order, mounted }: Snapshot<T>) {
+  const index = order.get(key);
+
+  if (index === undefined) return undefined;
+
+  const [firstKey] = mounted.keys();
+
+  return (
+    mounted.get(key)?.top ??
+    (index < (order.get(firstKey) ?? 0) ? -Infinity : Infinity)
+  );
+}
+
+/**
+ * Puts rows React has just unmounted back over the table, in a copy of it that
+ * only paints: nothing can focus, press or read it.
+ */
+function mountLeavingRows(
+  body: HTMLTableSectionElement,
+  rows: HTMLTableRowElement[],
+) {
+  const table = body.closest('table')!;
+  const layer = table.cloneNode() as HTMLTableElement;
+  const layerBody = body.cloneNode() as HTMLTableSectionElement;
+
+  for (const columns of table.querySelectorAll(':scope > colgroup'))
+    layer.append(columns.cloneNode(true));
+
+  layer.inert = true;
+  layer.ariaHidden = 'true';
+  layer.style.position = 'absolute';
+  layer.style.top = '0';
+  layer.style.insetInlineStart = '0';
+  layer.style.background = 'none';
+  layerBody.append(...rows);
+  layer.append(layerBody);
+  table.after(layer);
+
+  return layer;
+}
+
+/** Plays every row in view from its place in one snapshot to that in the next. */
+function slideRows<T>(
+  body: HTMLTableSectionElement,
+  scroller: HTMLElement,
+  before: Snapshot<T>,
+  after: Snapshot<T>,
+) {
+  // The part of the scroller the window shows: a table with no height of its
+  // own never scrolls, and all its rows are mounted.
+  const { top } = scroller.getBoundingClientRect();
+  const viewTop = scroller.scrollTop + Math.max(0, -top);
+  const viewBottom =
+    scroller.scrollTop + Math.min(scroller.clientHeight, innerHeight - top);
+  const slides: {
+    element: HTMLTableRowElement;
+    from: number;
+    to: number;
+    isLeaving: boolean;
+  }[] = [];
+
+  for (const [key, { element, height }] of new Map([
+    ...before.mounted,
+    ...after.mounted,
+  ])) {
+    const from = placeOf(key, before);
+    const to = placeOf(key, after);
+
+    if (from === undefined || to === undefined || from === to) continue;
+
+    const clamp = (place: number) =>
+      Math.min(Math.max(place, viewTop - height), viewBottom);
+    const isInView = (place: number) =>
+      place > viewTop - height && place < viewBottom;
+
+    if (!isInView(from) && !isInView(to)) continue;
+
+    slides.push({
+      element,
+      from: clamp(from),
+      to: clamp(to),
+      isLeaving: !after.mounted.has(key),
+    });
+  }
+
+  const leaving = slides.filter(({ isLeaving }) => isLeaving);
+
+  if (leaving.length) {
+    const layer = mountLeavingRows(
+      body,
+      leaving.map(({ element }) => element),
+    );
+
+    // A timer rather than the animation's end, which a hidden tab holds back.
+    setTimeout(() => layer.remove(), ROW_MOVE_DURATION);
+  }
+
+  // Read together, before the first animation starts, and only now: a leaving
+  // row's own place is the one it has in the layer.
+  const offsets = slides.map(({ element }) => element.offsetTop);
+
+  slides.forEach(({ element, from, to, isLeaving }, index) => {
+    element.animate(
+      [from, to].map((place) => ({
+        transform: `translateY(${place - offsets[index]}px)`,
+      })),
+      {
+        duration: ROW_MOVE_DURATION,
+        easing: 'ease-out',
+        // A leaving row stays past the edge until the timer removes it.
+        fill: isLeaving ? 'forwards' : 'none',
+      },
+    );
+  });
+}
+
+/**
+ * Slides rows to their new places when their order changes.
  *
- * FLIP: the previous commit's positions are the First, this commit's are the
- * Last, and each row is Inverted with a `translateY` back to where it was and
- * then Played to zero. The DOM is already correct the whole time — only the
- * paint is behind — so a test or a screen reader sees the new order
- * immediately, and nothing has to be delayed or double-rendered.
+ * FLIP: each row plays from the place the previous commit left it at to its
+ * place in this one. The DOM is already correct the whole time, only the paint
+ * is behind, so a test or a screen reader sees the new order immediately, and
+ * nothing has to be delayed or double-rendered.
  *
  * Sorting a table otherwise teleports every row at once, and the eye has no way
  * to follow a particular one to where it went. The whole value is in tracking
  * one row, which is why this animates positions rather than cross-fading.
  *
- * **Only a reorder**, and only rows that were already on screen. If the rows
- * common to both commits are in the same relative order, nothing animates,
- * however much their positions moved — that is a relayout, not a reorder, and
- * it covers the initial mount (widths resolving, the virtualizer measuring, a
- * scrollbar appearing), a container resize, and a filter that only removes
- * rows.
+ * **Only a reorder.** Positions shift for all sorts of reasons that are not a
+ * row moving: the column widths resolving after the first measure, the
+ * virtualizer measuring, a scrollbar appearing, a filter, a page turn. The rows
+ * that were there before and still are keep their relative order through all of
+ * them, and a sort does not.
  *
- * Scrolling is not movement either, and that falls out of measuring `offsetTop`
- * rather than viewport coordinates: it is relative to the scroller's content,
- * so it does not change as the content scrolls past.
+ * **Only what is in view.** Both places are clamped to just outside the visible
+ * part of the scroller, so a row that comes from further away, or that the
+ * virtual window had not mounted, slides in from the edge it was beyond, and
+ * one that goes there slides out. A virtual window shares few rows with the one
+ * before a sort, often none, so without the rows it unmounts the old ones would
+ * be gone at once and the new ones would slide over an empty table.
+ *
+ * Web Animations rather than inline styles: a render while the rows slide
+ * leaves them alone, and an animation that ends, in a hidden tab too, leaves
+ * nothing behind. The DOM work stays in plain functions, which React Compiler
+ * doesn't touch: it dropped the bare `offsetHeight` read that used to flush the
+ * first frame here, and the published package never slid a row.
  */
-export function useRowMoveAnimation({
+export function useRowMoveAnimation<T>({
   isEnabled,
+  rows,
+  getRowKey,
   bodyRef,
-  duration = ROW_MOVE_DURATION,
-}: UseRowMoveAnimationOptions) {
-  const previousRef = useRef<Map<string, number> | null>(null);
-  const previousOrderRef = useRef<string[]>([]);
+  scrollerRef,
+}: UseRowMoveAnimationOptions<T>) {
+  const snapshotRef = useRef<Snapshot<T> | null>(null);
 
   // No dependency array: positions are captured after every enabled commit,
   // because any of them may be the one a reorder starts from.
   useLayoutEffect(() => {
     const body = bodyRef.current;
+    const scroller = scrollerRef.current;
 
-    if (!body || !isEnabled || prefersReducedMotion()) {
+    // jsdom, where consumers' tests sort tables too, has no `animate`.
+    if (!isEnabled || !body?.animate || !scroller || prefersReducedMotion()) {
       // Enabling starts a fresh snapshot; disabled frames need no geometry.
-      previousRef.current = null;
-      previousOrderRef.current = [];
+      snapshotRef.current = null;
       return;
     }
 
-    const rows = Array.from(
-      body.querySelectorAll<HTMLTableRowElement>(
-        // Pinned rows are excluded by the selector rather than filtered later:
-        // they do not take part in the order, so they never move.
-        'tr[data-element="Row"][data-key]:not([data-pinned])',
-      ),
-    );
-
-    // `offsetTop`, not `getBoundingClientRect()`: it is relative to the
-    // scroller, so scrolling does not read as movement. Otherwise every scroll
-    // tick would look like a reorder of the whole page.
-    const next = new Map<string, number>();
-
-    for (const row of rows) next.set(row.dataset.key!, row.offsetTop);
-
-    const previous = previousRef.current;
-    const previousOrder = previousOrderRef.current;
-    const nextOrder = rows.map((row) => row.dataset.key!);
-
-    previousRef.current = next;
-    previousOrderRef.current = nextOrder;
-
-    if (!previous) return;
-
-    // Animate a REORDER, never a relayout.
-    //
-    // Positions shift for all sorts of reasons that are not a row moving: the
-    // column widths resolving after the first measure, the virtualizer taking
-    // its measurements, a scrollbar appearing, a font landing, the container
-    // being resized. Every one of those happens on the second commit of a
-    // normal mount — so keying off "an offset changed" animated the table into
-    // existence on load, which is exactly what a load should not do.
-    //
-    // Comparing the order of the rows common to both commits answers the real
-    // question. A relayout leaves it identical; a sort does not.
-    const stillHere = new Set(nextOrder);
-    const before = previousOrder.filter((key) => stillHere.has(key));
-    const after = nextOrder.filter((key) => previous.has(key));
-    const isReorder =
-      before.length !== after.length ||
-      before.some((key, index) => key !== after[index]);
-
-    if (!isReorder) return;
-
-    const moved: { row: HTMLTableRowElement; delta: number }[] = [];
-
-    for (const row of rows) {
-      const from = previous.get(row.dataset.key!);
-
-      // A row that was not here before has nowhere to come from. Skipped rather
-      // than bailing on the whole batch: a virtualized window swaps some of its
-      // rows on every re-sort, and refusing to animate unless ALL of them are
-      // familiar means a virtualized grid — most result grids — never animates
-      // at all.
-      if (from === undefined) continue;
-
-      const delta = from - next.get(row.dataset.key!)!;
-
-      if (delta !== 0) moved.push({ row, delta });
-    }
-
-    if (!moved.length) return;
-
-    // Invert: put every moved row back where it was, with transitions off so
-    // this jump is not itself animated.
-    for (const { row, delta } of moved) {
-      row.style.transition = 'none';
-      row.style.transform = `translateY(${delta}px)`;
-    }
-
-    // Flush the inverted state into layout, so the browser has something to
-    // animate FROM. A forced reflow rather than `requestAnimationFrame`,
-    // deliberately: rAF does not fire in a hidden tab, and a sort that lands
-    // while the tab is in the background would leave every row frozen at its
-    // old position until the next reorder. One reflow, once per animation.
-    void body.offsetHeight;
-
-    // Play.
-    for (const { row } of moved) {
-      row.style.transition = `transform ${duration}ms ease-out`;
-      row.style.transform = '';
-    }
-
-    // Clear on arrival. A `transition` left inline would go on to animate
-    // transforms this hook never set — a dragged row, for one.
-    //
-    // A timer rather than `transitionend`, for the same reason the invert does
-    // not use `requestAnimationFrame`: in a hidden tab the transition never
-    // runs, so the event never fires and every animated row keeps its inline
-    // `transition` for the rest of the session. The duration is known exactly,
-    // so there is nothing to wait to be told.
-    const clear = () => {
-      for (const { row } of moved) {
-        row.style.transition = '';
-        row.style.transform = '';
-      }
+    const before = snapshotRef.current;
+    const after: Snapshot<T> = {
+      rows,
+      order:
+        before?.rows === rows
+          ? before.order
+          : new Map(
+              rows.map((row, index) => [String(getRowKey(row, index)), index]),
+            ),
+      mounted: readMountedRows(body),
     };
-    const timer = setTimeout(clear, duration);
 
-    return () => {
-      // A reorder landing mid-animation starts over from wherever the rows are,
-      // so nothing may be left behind.
-      clearTimeout(timer);
-      clear();
-    };
+    snapshotRef.current = after;
+
+    if (
+      before?.mounted.size &&
+      before.rows !== rows &&
+      isReordered(before.order, after.order)
+    )
+      slideRows(body, scroller, before, after);
   });
 }
