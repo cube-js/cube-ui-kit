@@ -78,7 +78,7 @@ import { bodyRowContext, treeRowState } from './table-tree';
 import { TableHeaderCell } from './TableHeaderCell';
 import { TableRow, TableRowDropIndicator } from './TableRow';
 import { TableRowLink } from './TableRowLink';
-import { TableBody, TreeGridTable } from './TreeGridTable';
+import { TreeGridTable } from './TreeGridTable';
 import { selectionRowKey } from './types';
 import { useCellNavigation } from './use-cell-navigation';
 import { toTsv } from './use-cell-selection';
@@ -3968,7 +3968,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         layout.pinnedEndWidth,
     ) > 0;
 
-  const tableContent = (
+  const beforeBody = (
     <>
       {colGroup}
       {isHeaderHidden ? null : (
@@ -3977,22 +3977,24 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         </thead>
       )}
       {renderPinnedGroup(pinnedTopRows, 'top')}
-      <TableBody collectionProps={collectionProps} bodyRef={handleBodyRef}>
-        {bodyContent}
-        {isLoadingMore
-          ? renderSkeletonRows(loadMoreSkeletonCount, 'load-more')
-          : null}
-        {onLoadMore && hasRows ? (
-          <tr data-element="SentinelRow" data-sentinel="" aria-hidden="true">
-            <td data-element="SentinelCell" colSpan={Math.max(columnCount, 1)}>
-              <div ref={sentinelRef} data-element="Sentinel" />
-            </td>
-          </tr>
-        ) : null}
-      </TableBody>
-      {renderPinnedGroup(pinnedBottomRows, 'bottom')}
     </>
   );
+  const bodyRows = (
+    <>
+      {bodyContent}
+      {isLoadingMore
+        ? renderSkeletonRows(loadMoreSkeletonCount, 'load-more')
+        : null}
+      {onLoadMore && hasRows ? (
+        <tr data-element="SentinelRow" data-sentinel="" aria-hidden="true">
+          <td data-element="SentinelCell" colSpan={Math.max(columnCount, 1)}>
+            <div ref={sentinelRef} data-element="Sentinel" />
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+  const afterBody = renderPinnedGroup(pinnedBottomRows, 'bottom');
 
   // Before the first measure there are no columns to lay out yet — show the
   // generic table skeleton rather than an empty frame.
@@ -4264,7 +4266,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             tree={tree}
             tableProps={tableProps}
             cellNavigation={cellNav.treeRows}
+            before={beforeBody}
+            after={afterBody}
             bodyRef={localBodyRef}
+            setBodyRef={handleBodyRef}
+            bodyProps={collectionProps}
             isBodyTabStop={
               hasRows && !isBodyReplaced && !isFocusedTreeRowMounted
             }
@@ -4272,7 +4278,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             // oxlint-disable-next-line tasty/no-style-prop -- the columns' resolved total width sizes the native table
             style={tableStyle}
           >
-            {tableContent}
+            {bodyRows}
           </TreeGridTable>
         ) : (
           <table
@@ -4280,7 +4286,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             // oxlint-disable-next-line tasty/no-style-prop -- the columns' resolved total width sizes the native table
             style={tableStyle}
           >
-            {tableContent}
+            {beforeBody}
+            <tbody data-element="Body" {...collectionProps} ref={handleBodyRef}>
+              {bodyRows}
+            </tbody>
+            {afterBody}
           </table>
         )}
       </div>

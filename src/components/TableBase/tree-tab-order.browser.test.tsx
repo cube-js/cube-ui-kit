@@ -2,7 +2,10 @@ import { userEvent as realInput } from 'vitest/browser';
 
 import { EditIcon } from '../../icons/EditIcon';
 import { act, renderWithRoot, screen, within } from '../../test';
+import { Button } from '../Button/Button';
 import { DataTable } from '../DataTable/DataTable';
+import { Dialog } from '../Dialog/Dialog';
+import { DialogTrigger } from '../Dialog/DialogTrigger';
 import { InfoBadge } from '../InfoBadge/InfoBadge';
 import { ItemTable } from '../ItemTable/ItemTable';
 import { Menu } from '../Menu/Menu';
@@ -275,32 +278,54 @@ describe('Tab order of a tree table header', () => {
     expect(focused()).toBe('header count');
   });
 
-  it('keeps focus on a header when a row that scrolled away mounts again', async () => {
-    renderTree({
-      data: MANY,
-      height: '260px',
-      isVirtualized: true,
-      overscan: 2,
-    });
-    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
-    await act(() => row('r0').focus());
-    await act(() => {
-      scroller().scrollTop = 2000;
-    });
-    await vi.waitFor(() => expect(row('r0')).toBeNull());
+  describe('when the focused row scrolled out of the virtual window', () => {
+    const scrollRowAway = async () => {
+      renderTree({
+        data: MANY,
+        height: '260px',
+        isVirtualized: true,
+        overscan: 2,
+      });
+      await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
+      await act(() => row('r1').focus());
+      await act(() => {
+        scroller().scrollTop = 2000;
+      });
+      await vi.waitFor(() => expect(row('r1')).toBeNull());
+    };
 
-    await act(() =>
-      realInput.click(screen.getByRole('columnheader', { name: 'Count' })),
+    it.each(['header', 'After'])(
+      'leaves focus on the %s when the row mounts again',
+      async (name) => {
+        await scrollRowAway();
+
+        const element =
+          name === 'header'
+            ? screen.getByRole('columnheader', { name: 'Count' })
+            : outside('After');
+
+        await act(() => realInput.click(element));
+        await act(() => {
+          scroller().scrollTop = 0;
+        });
+        await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
+        await act(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => resolve()),
+            ),
+        );
+        expect(element).toHaveFocus();
+      },
     );
-    await act(() => {
-      scroller().scrollTop = 0;
+
+    it('scrolls back to the row on Shift+Tab from after the table', async () => {
+      await scrollRowAway();
+      await act(() => realInput.click(outside('After')));
+      await shiftTab();
+      await vi.waitFor(() => expect(focused()).toBe('row r1'));
+      expect(scroller().scrollTop).toBeLessThan(100);
     });
-    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
-    await act(
-      () =>
-        new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
-    );
-    expect(focused()).toBe('header count');
   });
 
   it('brings the last focused row back from outside the virtual window', async () => {
@@ -406,5 +431,82 @@ describe("Tab order of a tree row's own controls", () => {
     expect(focused()).toBe('row a');
     await key('{End}');
     expect(focused()).toBe('row z');
+  });
+
+  it('does not scroll the page at the first and the last row', async () => {
+    renderWithRoot(
+      <div style={{ padding: '1000px 0' }}>
+        <ItemTable<Row>
+          aria-label="Records"
+          data={ROWS}
+          getRowKey={(item) => item.id}
+          getRowChildren={(item) => item.children}
+          columns={[{ key: 'name', title: 'Name' }]}
+          paginationMode="off"
+        />
+      </div>,
+    );
+
+    for (const [id, arrow] of [
+      ['a', '{ArrowUp}'],
+      ['z', '{ArrowDown}'],
+    ]) {
+      await act(() => row(id).focus());
+
+      const { scrollY } = window;
+
+      expect(scrollY).toBeGreaterThan(0);
+      await key(arrow);
+      await act(() => new Promise<void>((done) => setTimeout(done, 200)));
+      expect(window.scrollY).toBe(scrollY);
+      expect(focused()).toBe(`row ${id}`);
+    }
+  });
+
+  it('leaves a table in a dialog a row opened alone', async () => {
+    renderTree({
+      primaryRowAction: (item) => (
+        <DialogTrigger>
+          <Button aria-label={`Open ${item.name}`}>Open</Button>
+          <Dialog aria-label="Details">
+            <ItemTable<Row>
+              aria-label="Inner"
+              qa="Inner"
+              data={ROWS}
+              getRowKey={(inner) => inner.id}
+              columns={[{ key: 'name', title: 'Name' }]}
+              selectionMode="multiple"
+              onRowAction={() => {}}
+              paginationMode="off"
+            />
+          </Dialog>
+        </DialogTrigger>
+      ),
+    });
+
+    const parent = row('a');
+
+    await act(() => parent.focus());
+    await tab();
+    await key('{Enter}');
+
+    const dialog = await vi.waitFor(() => screen.getByRole('dialog'));
+
+    await vi.waitFor(() =>
+      expect(dialog).toContainElement(document.activeElement as HTMLElement),
+    );
+    expect(dialog.querySelector('tbody')).not.toHaveAttribute('tabindex');
+
+    for (let press = 0; press < 6; press++) {
+      await tab();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    }
+
+    // The inner row has the key of the outer one, which is expanded.
+    await act(() =>
+      dialog.querySelector<HTMLElement>('tr[data-key="a"]')!.focus(),
+    );
+    await key('{ArrowLeft}');
+    expect(parent).toHaveAttribute('aria-expanded', 'true');
   });
 });
