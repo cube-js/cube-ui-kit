@@ -21,6 +21,7 @@ export default {
     // Item and ItemActionsWrapper: the actions run, and the rows
     // ItemWithNativeLinks draws.
     '$actions-width',
+    '$actions-at-rest',
     '$native-row-inset',
     '$native-row-width',
     '$native-row-height',

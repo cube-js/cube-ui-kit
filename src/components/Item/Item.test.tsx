@@ -1,6 +1,7 @@
 import { createRef } from 'react';
 
 import {
+  act,
   hoverWithPointer,
   renderWithRoot,
   screen,
@@ -12,6 +13,30 @@ import { ItemButton } from '../ItemButton/ItemButton';
 import { Item } from './Item';
 
 describe('<Item />', () => {
+  // jsdom skips `@media` rules, so a hidden state that sits only under one makes
+  // a consumer's `not.toBeVisible()` fail.
+  it.each([
+    ['Item', Item],
+    ['ItemButton', ItemButton],
+  ] as const)('hides auto-hidden %s actions until focus', async (_, Row) => {
+    renderWithRoot(
+      <Row
+        autoHideActions
+        actions={<Item.Action qa="Action" aria-label="Pin" />}
+      >
+        Name
+      </Row>,
+    );
+
+    const action = screen.getByTestId('Action');
+
+    expect(action).not.toBeVisible();
+
+    await act(async () => action.focus());
+
+    await waitFor(() => expect(action).toBeVisible());
+  });
+
   describe('current theme', () => {
     it('should render the item shape by default', () => {
       renderWithRoot(

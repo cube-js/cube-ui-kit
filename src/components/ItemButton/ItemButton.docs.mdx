@@ -44,7 +44,7 @@ An interactive button component built on top of `Item` that provides all the lay
 - **`isLoading`** `boolean` — Whether the button shows loading state with disabled interaction
 - **`actions`** `ReactNode` — Inline action buttons displayed on the right side. Use `ItemButton.Action` for consistent styling. Actions automatically inherit the parent button's `type` prop. Pass `null` to keep an empty run, so actions arriving later do not remount the button
 - **`actionsProps`** `HTMLAttributes<HTMLDivElement>` — Props spread on the actions run's container. Only meaningful together with `actions`
-- **`autoHideActions`** `boolean` — When true, actions are hidden by default and fade in on hover
+- **`autoHideActions`** `boolean` — When true, actions are hidden by default and fade in on hover. A device without hover, such as a phone, shows them at rest
 - **`hiddenActionsSpace`** `'collapse' | 'preserve'` (default: `collapse`) — How auto-hidden actions get their space: `collapse` takes no width while they are hidden, `preserve` keeps their width and only changes opacity. `Item`'s `suffix` mode is not offered: the actions sit beside the button and cannot take the suffix's place inside it
 - **`preserveActionsSpace`** `boolean` (default: `false`) — **Deprecated:** use `hiddenActionsSpace="preserve"`. Preserve the actions width when hidden (only changes opacity, not layout)
 - **`disableActionsFocus`** `boolean` (default: `false`) — Disable focus on action buttons by setting tabIndex to -1
