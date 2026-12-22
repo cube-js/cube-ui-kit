@@ -740,6 +740,7 @@ describe('DataTable keyboard cell navigation over rows of very different heights
 
     await key('{PageDown}');
     await waitForScrollEnd();
+    expect(cell(isTree ? 'root' : 'r0', 'name')).not.toHaveFocus();
     expect(document.activeElement).toBe(
       document.activeElement!.closest('td, th'),
     );
@@ -808,8 +809,8 @@ describe('DataTable keyboard cell navigation over rows of very different heights
       .closest<HTMLElement>('td')!;
 
     await act(() => start.focus({ preventScroll: true }));
-    // In one go, a key per frame and then the scroll: the last move scrolls no
-    // new row in, so nothing renders between the two.
+    // In one go, a key per frame and then the scroll, before the virtualizer
+    // has read where the last move left the scroller.
     await act(async () => {
       for (let move = 0; move < 6; move++) {
         press({ key: 'ArrowDown' });
@@ -832,28 +833,44 @@ describe('DataTable keyboard cell navigation over rows of very different heights
     const edge = () => sc.getBoundingClientRect().top + sc.clientHeight;
 
     // Past rows no one has measured, which a scroll back will measure, to a
-    // row that fits the body.
-    while (!row('r8')) {
+    // one-sentence row, which fits the body, with a row before it. Which one
+    // comes up depends on the font.
+    let next: HTMLElement | undefined;
+
+    for (let step = 0; step < 20 && !next; step++) {
       await act(() => {
         sc.scrollTop = Math.max(4000, sc.scrollTop + 100);
       });
       await waitForScrollEnd();
+      next = Array.from(
+        grid().querySelectorAll<HTMLElement>(
+          'tbody tr[data-element="Row"][data-key]',
+        ),
+      ).find(
+        (element, index) =>
+          index > 0 && Number(element.dataset.key!.slice(1)) % 4 === 0,
+      );
     }
 
-    const next = row('r8')!;
+    const nextKey = next!.dataset.key!;
+    const startKey = `r${Number(nextKey.slice(1)) - 1}`;
 
     // Cut 12px off its end, once the rows measured on the way have settled.
     for (let step = 0; step < 4; step++) {
       await act(() => {
-        sc.scrollTop += next.getBoundingClientRect().bottom - edge() - 12;
+        sc.scrollTop +=
+          row(nextKey)!.getBoundingClientRect().bottom - edge() - 12;
       });
       await waitForScrollEnd();
     }
-    expect(next.getBoundingClientRect().bottom - edge()).toBeCloseTo(12, 0);
+    expect(row(nextKey)!.getBoundingClientRect().bottom - edge()).toBeCloseTo(
+      12,
+      0,
+    );
 
     // As a pointer press focuses it, which leaves the scroll where it is.
     setInteractionModality('pointer');
-    await act(() => cell('r7', 'name')!.focus({ preventScroll: true }));
+    await act(() => cell(startKey, 'name')!.focus({ preventScroll: true }));
     await act(async () => {
       // Already scrolling, so the move's own scroll event renders nothing.
       sc.scrollTop -= 1;
@@ -861,7 +878,7 @@ describe('DataTable keyboard cell navigation over rows of very different heights
       press({ key: 'ArrowDown' });
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
-      expect(cell('r8', 'name')).toHaveFocus();
+      expect(cell(nextKey, 'name')).toHaveFocus();
       sc.scrollTop -= 1800;
     });
     await waitForScrollEnd();

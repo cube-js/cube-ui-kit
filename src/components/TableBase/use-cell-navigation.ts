@@ -157,8 +157,9 @@ export function useCellNavigation<T>({
   // Set while a move's cell has focus but the row window was picked for another
   // offset, so the next render can still unmount it: that offset, and the one
   // the move left the scroller at. Any other offset is a scroll of the user's.
-  const settlingRef =
-    useRef<readonly (number | null | undefined)[]>(NO_INDICES);
+  const settlingRef = useRef<readonly (number | null | undefined)[] | null>(
+    null,
+  );
   // The cell or tree row this hook last focused, to notice a window unmounting
   // it or its row going.
   const ownedRef = useRef<HTMLElement | null>(null);
@@ -620,7 +621,7 @@ export function useCellNavigation<T>({
   /** Gives up a move under way, leaving focus and the scroll where they are. */
   function endMove() {
     pendingRef.current = null;
-    settlingRef.current = NO_INDICES;
+    settlingRef.current = null;
   }
 
   /** Parks focus on the scroller without scrolling or bouncing it back. */
@@ -646,7 +647,7 @@ export function useCellNavigation<T>({
       resetColumnRange();
       settlingRef.current = isRowWindowBehind()
         ? [virtualizer.scrollOffset, scrollerRef.current?.scrollTop]
-        : NO_INDICES;
+        : null;
 
       return;
     }
@@ -1031,10 +1032,10 @@ export function useCellNavigation<T>({
     // still behind repeats it, unless the user has scrolled meanwhile.
     const isUnsettled =
       isRowWindowBehind() &&
-      settlingRef.current.includes(virtualizer.scrollOffset);
+      !!settlingRef.current?.includes(virtualizer.scrollOffset);
     const pending = pendingRef.current ?? (isUnsettled ? tabStop : null);
 
-    settlingRef.current = NO_INDICES;
+    settlingRef.current = null;
 
     if (pending != null) {
       if (isValid(pending)) focusCell(pending);
