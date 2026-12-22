@@ -80,7 +80,8 @@ export const DEFAULT_PRIMARY_STYLES: Styles = {
   // The brand ramp `accent-surface` → `-2` → `-3` gets darker step by step in
   // every scheme, high contrast included, so hover and pressed read visibly
   // *darker* than the default state and the white label gains contrast on them
-  // (cr ≈ 4.5 → 5 → 5.5 in light). Disabled drops the brand: a neutral grey
+  // (cr ≈ 4.5 → 5 → 5.5 in light). A nearly black brand gets lighter instead in
+  // light (see `ACCENT_RAMP` in `palette.ts`). Disabled drops the brand: a neutral grey
   // chip (`accent-disabled-surface`, cr ≈ 1.4 against the page) under the grey label
   // every disabled control takes, the same in every theme (see
   // `DISABLED_SATURATION` in `palette.ts`).
