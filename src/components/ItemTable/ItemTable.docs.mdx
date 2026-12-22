@@ -325,7 +325,7 @@ Supplying `getRowChildren` changes the root to `role="treegrid"`. Rows keep thei
 
 Client sorting runs independently within every sibling collection. Client search retains ancestor paths; a matching parent keeps its complete subtree, and required branches open temporarily without changing `expandedKeys`. Client pagination counts and slices roots, keeping each subtree on its parent's page. Server modes treat the supplied nested page as already processed, and `total` counts roots.
 
-The chevron and Right/Left arrows expand or collapse. Up/Down traverse visible rows, typeahead uses the tree column, and Left on a collapsed child moves to its parent. Enter and ordinary row clicks still activate `onRowAction`/`rowLink`; the disclosure does not. With `dropOnRow`, Enter picks the row up for a drag instead, as on a flat draggable row. Select-all includes collapsed descendants. Disabled and unselectable descendants are excluded from cascade.
+The chevron and Right/Left arrows expand or collapse. Up/Down traverse visible rows, typeahead uses the tree column, and Left on a collapsed child moves to its parent. Tab stops on the header's controls, then on one row: the first, or the one that last had focus. From there Tab goes through that row's own controls (its checkbox, a `RowAction`, a button or link in a cell), then leaves the table, and Shift+Tab goes back the same way. The `⋮` stays out of the Tab order: Shift+F10 or the Menu key opens the row menu. Enter and ordinary row clicks still activate `onRowAction`/`rowLink`; the disclosure does not. With `dropOnRow`, Enter picks the row up for a drag instead, as on a flat draggable row. Select-all includes collapsed descendants. Disabled and unselectable descendants are excluded from cascade.
 
 Tree mode ignores `isReorderable`, because a flat reordered array cannot encode parents. `dropOnRow` remains available for folder moves; self/descendant cycles are rejected and selected descendants are collapsed under a dragged ancestor.
 
@@ -785,7 +785,7 @@ A row's most used action can sit in plain sight as an icon button, with the rest
 />
 ```
 
-`ItemTable.RowAction` works in any cell too, through a column's `render`, such as a star right after a row's name that marks a favourite. In a row the arrow keys stop on (one with a link, a `⋮` or `onRowAction`), it is in the tab order only while that row holds the table's tab stop, as the `⋮` is, so Tab from a focused row reaches that row's actions, not every row's. Elsewhere, and in a tree, it keeps the natural tab order of a button in a cell. A disabled row disables it; its own `tabIndex` and `isDisabled` win. A press on it runs its own `onPress`, never the row's link or `onRowAction`.
+`ItemTable.RowAction` works in any cell too, through a column's `render`, such as a star right after a row's name that marks a favourite. In a row the arrow keys stop on (one with a link, a `⋮` or `onRowAction`), it is in the tab order only while that row holds the table's tab stop, as the `⋮` is, so Tab from a focused row reaches that row's actions, not every row's. In a tree, Tab from a focused row reaches that row's actions too, whatever the row (see [Tree Rows](#tree-rows)). Elsewhere, it keeps the natural tab order of a button in a cell. A disabled row disables it; its own `tabIndex` and `isDisabled` win. A press on it runs its own `onPress`, never the row's link or `onRowAction`.
 
 #### Showing Row Actions Only on Hover
 

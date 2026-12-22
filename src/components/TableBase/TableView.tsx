@@ -61,6 +61,7 @@ import {
   ROW_MENU_COLUMN_KEY,
 } from './row-menu';
 import {
+  findMountedRow,
   pinnedColumnsRevealOffset,
   revealAroundTable,
   rowRevealOffset,
@@ -261,15 +262,6 @@ function draggedItemIndexes(
   const index = draggedKey == null ? -1 : rowIndexForKey(draggedKey);
 
   return index < 0 ? [] : [recordIndices?.[index] ?? index];
-}
-
-/** The body row `key` names, while it is mounted. */
-function findMountedRow(body: HTMLElement | null, key: Key) {
-  return Array.from(
-    body?.querySelectorAll<HTMLTableRowElement>(
-      'tr[data-element="Row"][data-key]',
-    ) ?? [],
-  ).find((element) => element.dataset.key === String(key));
 }
 
 /**
@@ -2907,27 +2899,29 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   const focusedTreeKey = tree?.state.selectionManager.focusedKey ?? null;
   const isTreeNavigated = cellNav.treeRows != null;
   const revealedTreeKey = useRef<Key | null>(null);
+  const revealTreeKey = (key: Key) =>
+    revealTreeRow(key, {
+      entries: tree?.entries ?? [],
+      virtualizer: shouldVirtualize ? virtualizer : null,
+      body: localBodyRef.current,
+      scroller: scrollerRef.current,
+      isHeaderSticky,
+    });
   useEffect(() => {
     if (focusedTreeKey === revealedTreeKey.current) return;
     revealedTreeKey.current = focusedTreeKey;
 
-    if (focusedTreeKey != null && tree && !isTreeNavigated) {
-      revealTreeRow(focusedTreeKey, {
-        entries: tree.entries,
-        virtualizer: shouldVirtualize ? virtualizer : null,
-        body: localBodyRef.current,
-        scroller: scrollerRef.current,
-        isHeaderSticky,
-      });
+    if (focusedTreeKey != null && !isTreeNavigated) {
+      revealTreeKey(focusedTreeKey);
     }
-  }, [
-    focusedTreeKey,
-    isTreeNavigated,
-    shouldVirtualize,
-    tree,
-    virtualizer,
-    isHeaderSticky,
-  ]);
+  });
+  // The row that holds the tree's tab stop can be outside the virtual window.
+  const isFocusedTreeRowMounted =
+    focusedTreeKey != null &&
+    (!shouldVirtualize ||
+      virtualItems.some(
+        (item) => tree?.entries[item.index]?.key === focusedTreeKey,
+      ));
 
   /**
    * Roving tabindex over the rows, so a reorderable table can be operated from
@@ -3966,7 +3960,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         layout.pinnedEndWidth,
     ) > 0;
 
-  const tableContent = (
+  const beforeBody = (
     <>
       {colGroup}
       {isHeaderHidden ? null : (
@@ -3975,22 +3969,24 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         </thead>
       )}
       {renderPinnedGroup(pinnedTopRows, 'top')}
-      <tbody data-element="Body" {...collectionProps} ref={handleBodyRef}>
-        {bodyContent}
-        {isLoadingMore
-          ? renderSkeletonRows(loadMoreSkeletonCount, 'load-more')
-          : null}
-        {onLoadMore && hasRows ? (
-          <tr data-element="SentinelRow" data-sentinel="" aria-hidden="true">
-            <td data-element="SentinelCell" colSpan={Math.max(columnCount, 1)}>
-              <div ref={sentinelRef} data-element="Sentinel" />
-            </td>
-          </tr>
-        ) : null}
-      </tbody>
-      {renderPinnedGroup(pinnedBottomRows, 'bottom')}
     </>
   );
+  const bodyRows = (
+    <>
+      {bodyContent}
+      {isLoadingMore
+        ? renderSkeletonRows(loadMoreSkeletonCount, 'load-more')
+        : null}
+      {onLoadMore && hasRows ? (
+        <tr data-element="SentinelRow" data-sentinel="" aria-hidden="true">
+          <td data-element="SentinelCell" colSpan={Math.max(columnCount, 1)}>
+            <div ref={sentinelRef} data-element="Sentinel" />
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+  const afterBody = renderPinnedGroup(pinnedBottomRows, 'bottom');
 
   // Before the first measure there are no columns to lay out yet — show the
   // generic table skeleton rather than an empty frame.
@@ -4262,14 +4258,19 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             tree={tree}
             tableProps={tableProps}
             cellNavigation={cellNav.treeRows}
-            revealRow={(row) => {
-              if (scrollerRef.current)
-                revealFocusedRow(row, scrollerRef.current, isHeaderSticky);
-            }}
+            before={beforeBody}
+            after={afterBody}
+            bodyRef={localBodyRef}
+            setBodyRef={handleBodyRef}
+            bodyProps={collectionProps}
+            isBodyTabStop={
+              hasRows && !isBodyReplaced && !isFocusedTreeRowMounted
+            }
+            revealRow={revealTreeKey}
             // oxlint-disable-next-line tasty/no-style-prop -- the columns' resolved total width sizes the native table
             style={tableStyle}
           >
-            {tableContent}
+            {bodyRows}
           </TreeGridTable>
         ) : (
           <table
@@ -4277,7 +4278,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             // oxlint-disable-next-line tasty/no-style-prop -- the columns' resolved total width sizes the native table
             style={tableStyle}
           >
-            {tableContent}
+            {beforeBody}
+            <tbody data-element="Body" {...collectionProps} ref={handleBodyRef}>
+              {bodyRows}
+            </tbody>
+            {afterBody}
           </table>
         )}
       </div>
