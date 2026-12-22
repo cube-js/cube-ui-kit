@@ -95,7 +95,8 @@ configure({
       fill: '#clear',
     },
     'input-autofill': {
-      '@autofill': ':-webkit-autofill | :autofill',
+      // The input's own state, also where the input is a sub-element.
+      '@autofill': '@own(:-webkit-autofill | :autofill)',
       appearance: {
         '@autofill': 'none',
       },
@@ -106,8 +107,18 @@ configure({
       caretColor: {
         '@autofill': '#primary-text',
       },
-      shadow: {
-        '@autofill': '0 0 0 9999rem #surface inset',
+      // Hides the browser's autofill color, which is `!important`, by clipping
+      // it to the text, which `-webkit-text-fill-color` paints over. A cover
+      // painted on the input would also hide the fill of the box around it.
+      // So the input leaves its fill to that box, and doesn't transition it:
+      // the clip ends at once, and the color would fade out in plain sight.
+      backgroundClip: {
+        '@autofill': 'text',
+      },
+      // Chromium's light autofill color would show at the edges of light text.
+      // This picks its dark one.
+      colorScheme: {
+        '@autofill & @dark': 'dark',
       },
       preset: {
         '@autofill': 'inherit',
