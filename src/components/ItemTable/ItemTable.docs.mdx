@@ -210,6 +210,7 @@ Customizes the root frame. Every internal part of the table is a **sub-element**
 **Sub-elements:**
 
 - `Scroller` — the single scroll container (both axes)
+- `ScrollFadeStart`, `ScrollFadeEnd` — the fade on a side with columns to scroll to
 - `Table` — the `<table>`
 - `Head`, `HeadRow`, `HeaderCell` — the column header
 - `Body`, `Row`, `Cell` — the data rows
@@ -578,6 +579,8 @@ A bounded height turns the body into a scroller and pins the header. Pinned colu
 The checkbox column stays with the columns pinned to the start, joining their block at its outer edge; with nothing pinned to the start, it scrolls with the rest. The actions column, with the `⋮` and the `primaryRowAction`, is always pinned to the end, so a row's actions stay in reach of a row that scrolls sideways.
 
 A pinned block draws an edge on its inner side only while the table scrolls sideways, where content passes under it. A table that fits shows none. Tab to a header or a control that a pinned column covers scrolls it clear.
+
+A side with more columns to scroll to fades, beside the columns pinned there. The fade goes away at that end. A table with `sections` shows no fade, because it would cover their captions, which stay in view while the columns scroll. There is none either while an `overlay` load dims the table, where the pinned columns leave less than 64px between them, or in forced colors mode.
 
 ```jsx
 <ItemTable

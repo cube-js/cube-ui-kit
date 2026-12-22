@@ -3,6 +3,8 @@ import { keyframes, mergeStyles, tasty } from '@tenphi/tasty';
 import { Action } from '../Action/Action';
 import { Item } from '../Item/Item';
 
+import { SCROLL_FADE_WIDTH } from './row-reveal';
+
 import type { Styles } from '@tenphi/tasty';
 
 /**
@@ -40,6 +42,36 @@ const loadingLineAppear = keyframes({
   '0%': { opacity: 0 },
   '100%': { opacity: 1 },
 });
+
+/**
+ * A fade over the columns at one side of the scroller, shown while there is
+ * more to scroll to on that side (`ScrollFadeStart`, `ScrollFadeEnd`). The
+ * `more-start` and `more-end` states come from `useScrollability`.
+ *
+ * It is the scroller's pseudo-element, in the table's own grid area: as tall as
+ * the rows, so it never covers the room below them, and sticky beside the
+ * pinned columns, whose widths `TableView` sets. A layer over the scroller, as
+ * `FocusRing` is, would cover that room and the scrollbar.
+ */
+const SCROLL_FADE_STYLES: Styles = {
+  hide: {
+    '': true,
+    'scroll-x & scroll-fade': false,
+    // The table dims while it reloads, and a fade at full strength would stand
+    // out from it.
+    stale: true,
+    // It would keep the kit's surface color over the system's.
+    '@media(forced-colors: active)': true,
+  },
+  content: '""',
+  gridArea: '1 / 1',
+  position: 'sticky',
+  width: `${SCROLL_FADE_WIDTH}px`,
+  // Above the sticky header and the pinned rows.
+  zIndex: 3,
+  pointerEvents: 'none',
+  transition: 'opacity',
+};
 
 /**
  * Geometry shared by the cells of every row group. They cannot share a
@@ -227,6 +259,10 @@ export const TableElement = tasty({
     // The loading line's width, which `TableView` sets to the header's
     // visible width while the line shows.
     '$loading-line-width': '100%',
+    // The pinned columns' widths, which `TableView` sets: a scroll fade sits
+    // beside them.
+    '$pinned-start-width': '0px',
+    '$pinned-end-width': '0px',
     // 16px. Matches the `cellHorizontalPadding` the Cloud tables ship (ag-grid's
     // own default is 15px, which is off the 8px grid).
     '$cell-padding-x': '2x',
@@ -296,6 +332,11 @@ export const TableElement = tasty({
        */
       zIndex: -1,
       overflow: 'auto',
+      // One grid area as wide as the table and as tall as its rows, for the
+      // scroll fades to stick within. A plain box is only as wide as the
+      // scrollport, and a sticky child stops at its edge.
+      display: { '': 'block', 'scroll-x': 'grid' },
+      alignContent: 'start',
       /**
        * No focus ring of its own.
        *
@@ -345,8 +386,25 @@ export const TableElement = tasty({
       },
     },
 
+    ScrollFadeStart: mergeStyles(SCROLL_FADE_STYLES, {
+      $: '> Scroller::before',
+      justifySelf: 'start',
+      inlineInset: '$pinned-start-width start',
+      image: 'linear-gradient(to right, #surface, #surface.0)',
+      opacity: { '': 0, 'more-start': 1 },
+    }),
+    ScrollFadeEnd: mergeStyles(SCROLL_FADE_STYLES, {
+      $: '> Scroller::after',
+      justifySelf: 'end',
+      inlineInset: '$pinned-end-width end',
+      image: 'linear-gradient(to left, #surface, #surface.0)',
+      opacity: { '': 0, 'more-end': 1 },
+    }),
+
     Table: {
       $: '> Scroller >',
+      // Under the scroll fades, which share its area.
+      gridArea: '1 / 1',
       // The body's surface under the cells, as wide and tall as the columns and
       // rows. A dimmed or dragged row is translucent, and so is a virtual
       // window's spacer, so without it a `plain` table's page would show
