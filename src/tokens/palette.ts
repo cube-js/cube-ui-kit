@@ -283,10 +283,12 @@ const ACCENT_TEXT_HOVER_CONTRAST: ContrastSpec = { apca: [75, 92] };
  * Tone steps of the brand fill ramp, measured from `accent-surface` in both accent
  * arrangements.
  *
- * Only the fill itself carries a contrast floor. A step with the label's floor of its
- * own would land on the fill's tone wherever the floor sets it, as high contrast always
- * does on the shipped palette, and hover and pressed would look like rest. Each step is
- * darker than the fill, so the white label only gains contrast on it.
+ * Only the fill itself carries a contrast floor. A floor on a step fails either way:
+ * solved against the white label it lands on the fill's own tone wherever the floor sets
+ * that tone, as high contrast always does on the shipped palette, and solved against the
+ * fill it pushes the step to near-black or white. A step is darker than the fill, so the
+ * white label only gains contrast on it. The exception is a color seed below tone 9,
+ * where a step that would pass 0 is mirrored to the lighter side (`autoFlip`).
  */
 const ACCENT_RAMP = {
   surface2: '-3',
@@ -904,6 +906,11 @@ export function tintRecipe(config: ResolvedPaletteConfig): ColorMap {
  *   exactness belongs to the fill; the text is a brand-toned companion of it.
  */
 function accentFillColors(accent: AccentSeed): ColorMap {
+  // A color seed brings its own chroma, so everything drawn from it takes `from`. A step
+  // without it falls back to the theme's saturation, and a muted brand turns vivid on
+  // hover.
+  const brand = accent == null ? null : { from: accent.color };
+
   // Everything here is `mode: 'fixed'`, so the brand color does not flip between
   // schemes, and every fill is a background for a white label.
   return {
@@ -911,7 +918,7 @@ function accentFillColors(accent: AccentSeed): ColorMap {
     // `src/themes/item-themes.ts` writes `#white` directly.
     'accent-surface-text': { tone: 100, mode: 'fixed' },
     'accent-surface':
-      accent == null
+      brand == null
         ? {
             base: 'accent-surface-text',
             tone: '-49',
@@ -921,17 +928,19 @@ function accentFillColors(accent: AccentSeed): ColorMap {
         : {
             // In light, where `surface` IS white, this floor measures the label pair
             // directly.
-            from: accent.color,
+            ...brand,
             base: 'surface',
             contrast: ACCENT_FILL_CONTRAST,
             mode: 'fixed',
           },
     'accent-surface-2': {
+      ...brand,
       base: 'accent-surface',
       tone: ACCENT_RAMP.surface2,
       mode: 'fixed',
     },
     'accent-surface-3': {
+      ...brand,
       base: 'accent-surface',
       tone: ACCENT_RAMP.surface3,
       mode: 'fixed',
@@ -939,15 +948,16 @@ function accentFillColors(accent: AccentSeed): ColorMap {
     // Hover variant of `accent-surface` for the `#<theme>-hover` aliases, a step
     // darker than the pressed fill.
     'accent-surface-hover': {
+      ...brand,
       base: 'accent-surface',
       tone: ACCENT_RAMP.hover,
       mode: 'fixed',
     },
     // A border a small step off the fill, so it stays in the brand hue. No floor: the
-    // step is chosen on the tone scale. `'+13'` overshoots 100 on a light brand and
-    // `autoFlip` mirrors it to `-13`, which is the right answer either way: a border on
-    // a light fill has to be the darker of the two (`#FFD400` → `#d3af00`).
+    // step is chosen on the tone scale. It is always lighter than the fill, because the
+    // label cap keeps a fill well below the tone where `'+13'` would pass 100.
     'accent-surface-border': {
+      ...brand,
       base: 'accent-surface',
       tone: '+13',
       mode: 'fixed',

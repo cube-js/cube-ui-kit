@@ -77,10 +77,10 @@ export const DEFAULT_PRIMARY_STYLES: Styles = {
   // form submit, interpolates that one property, so no layer snaps on or off
   // and the surface never flashes through.
   //
-  // The brand ramp `accent-surface` → `-2` → `-3` gives a monotonically
-  // increasing contrast against `#surface` (cr ≈ 4.5 → 4.8 → 5.2 in light,
-  // similar in dark), so hover and pressed read visibly *darker* than the
-  // default state in both schemes. Disabled drops the brand: a neutral grey
+  // The brand ramp `accent-surface` → `-2` → `-3` gets darker step by step in
+  // every scheme, high contrast included, so hover and pressed read visibly
+  // *darker* than the default state and the white label gains contrast on them
+  // (cr ≈ 4.5 → 5 → 5.5 in light). Disabled drops the brand: a neutral grey
   // chip (`accent-disabled-surface`, cr ≈ 1.4 against the page) under the grey label
   // every disabled control takes, the same in every theme (see
   // `DISABLED_SATURATION` in `palette.ts`).

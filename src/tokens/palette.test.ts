@@ -1592,7 +1592,10 @@ describe('accent color seeds', () => {
     '#111827',
   ];
 
-  /** Every theme that emits the brand fill ramp, as its token prefix. */
+  /**
+   * Every theme that emits the brand fill ramp, as its token prefix. `purple` is left
+   * out: it is the `primary` theme under another name.
+   */
   const FILL_THEMES = [
     '',
     'primary-',
@@ -2035,6 +2038,32 @@ describe('accent color seeds', () => {
     ].map((name) => hueOf(String(tokens[name])));
 
     for (const hue of ramp) expect(hue).toBeCloseTo(seed.hue, 1);
+  });
+
+  it('keeps the brand’s own chroma on the ramp and the border', () => {
+    // A muted brand has to stay muted on hover. Saturation, not chroma, is what the
+    // steps share: chroma follows the tone, which is what they change.
+    const saturationOf = (value: string) =>
+      variantToOkhsl(glaze.color(value).resolve().light).s;
+
+    for (const accent of ['#64748b', '#7A4DBF', '#0EA5E9']) {
+      for (const scheme of ['light', 'dark'] as const) {
+        const tokens = renderPaletteTokens({ ...EXACT, accent, scheme });
+
+        for (const theme of ['', 'primary-', 'special-']) {
+          const fill = saturationOf(String(tokens[`#${theme}accent-surface`]));
+
+          for (const step of ['-2', '-3', '-hover', '-border']) {
+            const name = `#${theme}accent-surface${step}`;
+
+            expect(
+              saturationOf(String(tokens[name])),
+              `${accent} ${name} @ ${scheme}`,
+            ).toBeCloseTo(fill, 1);
+          }
+        }
+      }
+    }
   });
 
   it('keeps a white label readable on the emitted fill, every hue and tier', () => {
