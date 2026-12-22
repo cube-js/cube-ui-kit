@@ -2,7 +2,10 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "settings": {
     "tasty": {
-      "typeAwareJSX": { "project": "./tsconfig.json" },
+      "typeAwareJSX": {
+        "project": "./tsconfig.json",
+        "typescript": "typescript-native"
+      },
       "mergeFunctions": ["mergeStyleLayers"]
     }
   },
