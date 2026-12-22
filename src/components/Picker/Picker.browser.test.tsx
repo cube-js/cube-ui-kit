@@ -121,4 +121,39 @@ describe('<Picker /> with no options', () => {
       expect(target).toHaveFocus();
     }
   });
+
+  // Its scope would move focus the button lost to the first control, in the
+  // header.
+  it('focuses the selected option when a load removes the focused button', async () => {
+    const renderPicker = (items: { key: string }[]) => (
+      <Picker
+        label="Organization"
+        items={items}
+        selectedKey="Acme"
+        emptyLabel={<Button>Reload</Button>}
+        header={<Button>Help</Button>}
+      >
+        {(item) => <Picker.Item key={item.key}>{item.key}</Picker.Item>}
+      </Picker>
+    );
+    const { rerender } = renderWithRoot(renderPicker([]));
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /organization/i }),
+    );
+
+    const list = await screen.findByRole('listbox');
+
+    await waitFor(() => expect(list).toHaveFocus());
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Reload' })).toHaveFocus();
+
+    rerender(renderPicker([{ key: 'Other' }, { key: 'Acme' }]));
+
+    await waitFor(() =>
+      expect(screen.getByRole('option', { name: 'Acme' })).toHaveFocus(),
+    );
+    await wait(100);
+    expect(screen.getByRole('option', { name: 'Acme' })).toHaveFocus();
+  });
 });

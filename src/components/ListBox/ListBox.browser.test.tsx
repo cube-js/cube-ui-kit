@@ -2254,6 +2254,33 @@ describe('ListBox focus with no options', () => {
       await waitFor(() => expect(option('Banana')).toHaveFocus());
     });
 
+    // The label drops its focused button while the row stays.
+    it.each([
+      ['leaves focus where the user moved it from', true],
+      ['takes the focus nobody moved from', false],
+    ])('%s a control the label dropped', async (_, isMoved) => {
+      const label = <Button>Load</Button>;
+      const { rerender } = renderWithRoot(
+        <EmptyList {...props} selectedKey="Banana" emptyLabel={label} />,
+      );
+
+      await waitFor(() => expect(screen.getByRole('listbox')).toHaveFocus());
+      await browserUserEvent.tab();
+      expect(button('Load')).toHaveFocus();
+
+      rerender(
+        <EmptyList {...props} selectedKey="Banana" emptyLabel="Loading" />,
+      );
+      await waitFor(() => expect(document.body).toHaveFocus());
+      if (isMoved) await browserUserEvent.click(button('After'));
+
+      rerender(<EmptyList {...props} selectedKey="Banana" items={FRUITS} />);
+      await waitFor(() => expect(option('Banana')).toBeInTheDocument());
+      await act(() => wait(50));
+
+      expect(isMoved ? button('After') : option('Banana')).toHaveFocus();
+    });
+
     it('leaves focus where the user moved it', async () => {
       const { rerender } = renderWithRoot(
         <EmptyList {...props} selectedKey="Banana" />,

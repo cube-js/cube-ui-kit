@@ -1,5 +1,11 @@
 import { focusSafely } from '@react-aria/interactions';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import { isItemDisabled } from '../../utils/disabled-behavior';
 
@@ -111,13 +117,18 @@ export function useDefaultFocusKey<T>(
   // The first options to arrive get the focus React Aria's autofocus would
   // give them, unless the user has moved it out of the list since. A control
   // in the empty row that had focus as the row went, such as a button that
-  // loads the options, hands its focus to the list too.
+  // loads the options, hands its focus to the list too. Focus on the page then
+  // means that nothing took it since. Read in a layout effect: a `FocusScope`
+  // around the list moves lost focus to its first control a frame later.
   const isAwaitingOptionsRef = useRef(isEmptyAtMount);
   const isEmptyRowFocusedRef = useRef(false);
 
   const keepFocusInList = useEffectEvent(() => {
     const { selectionManager } = state;
-    const isFocusRemoved = isEmptyRowFocusedRef.current && !hasEmptyRow;
+    const isFocusRemoved =
+      isEmptyRowFocusedRef.current &&
+      !hasEmptyRow &&
+      document.activeElement === document.body;
 
     if (isFocusRemoved) isEmptyRowFocusedRef.current = false;
     else if (!hasOptions || !selectionManager.isFocused) return;
@@ -130,7 +141,7 @@ export function useDefaultFocusKey<T>(
     else focusList();
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isAwaitingOptionsRef.current) return;
 
     if (hasOptions) isAwaitingOptionsRef.current = false;
