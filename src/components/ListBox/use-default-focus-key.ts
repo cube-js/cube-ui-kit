@@ -1,9 +1,10 @@
+import { focusSafely } from '@react-aria/interactions';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { isItemDisabled } from '../../utils/disabled-behavior';
 
 import type { Key } from '@react-types/shared';
-import type { FocusEvent, MutableRefObject } from 'react';
+import type { FocusEvent, MutableRefObject, RefObject } from 'react';
 import type { ListState } from 'react-stately';
 
 interface DefaultFocusKeyOptions {
@@ -11,6 +12,10 @@ interface DefaultFocusKeyOptions {
   autoFocus?: boolean;
   /** The option to focus first, instead of the first selected one. */
   defaultFocusedKey?: Key;
+  /** The list element. */
+  listRef: RefObject<HTMLElement | null>;
+  /** Whether DOM focus stays outside the list, which then never takes it. */
+  shouldUseVirtualFocus?: boolean;
   /** Marked as keyboard navigation, so the list scrolls to an option it autofocuses. */
   lastFocusSourceRef: MutableRefObject<'keyboard' | 'mouse' | 'other'>;
 }
@@ -45,18 +50,33 @@ function findDefaultFocusKey<T>(
  * itself). While that option is disabled or missing, React Aria's own pick
  * stands.
  *
+ * Also autofocuses a list that is empty when it mounts, once. React Aria
+ * focuses it again after every render until it has an option, so Tab could not
+ * leave it (https://github.com/adobe/react-spectrum/issues/9803). Drop that
+ * part once React Aria fixes it.
+ *
  * Returns the `autoFocus` to hand `useListBox` and the props to merge before
  * its list props, so this `onFocus` runs before React Aria's.
  */
 export function useDefaultFocusKey<T>(
   state: ListState<T>,
-  { autoFocus, defaultFocusedKey, lastFocusSourceRef }: DefaultFocusKeyOptions,
+  {
+    autoFocus,
+    defaultFocusedKey,
+    listRef,
+    shouldUseVirtualFocus,
+    lastFocusSourceRef,
+  }: DefaultFocusKeyOptions,
 ) {
   // React Aria's autofocus focuses the first selected option. When the named
   // option can be selected, the list takes the autofocus over. Decided at
   // mount, as React Aria reads `autoFocus` once.
   const [autoFocusKey] = useState(() =>
     autoFocus ? findDefaultFocusKey(state, defaultFocusedKey) : null,
+  );
+  const hasOptions = state.collection.size > 0;
+  const [isEmptyAtMount] = useState(
+    () => !!autoFocus && !shouldUseVirtualFocus && !hasOptions,
   );
 
   // What React Aria's autofocus does, for the named option. Marked as keyboard
@@ -74,6 +94,46 @@ export function useDefaultFocusKey<T>(
   useEffect(() => {
     if (autoFocusKey != null) focusAutoFocusKey(autoFocusKey);
   }, [autoFocusKey]);
+
+  const focusList = useEffectEvent(() => {
+    state.selectionManager.setFocused(true);
+    if (listRef.current) focusSafely(listRef.current);
+  });
+
+  useEffect(() => {
+    if (isEmptyAtMount) focusList();
+  }, [isEmptyAtMount]);
+
+  // The first options to arrive get the focus React Aria's autofocus would
+  // give them, unless the user has moved it out of the list since. The list's
+  // state is asked too: a reorderable list swaps its element for them, which
+  // drops DOM focus without a blur.
+  const isAwaitingOptionsRef = useRef(isEmptyAtMount);
+
+  const focusFirstOptions = useEffectEvent(() => {
+    const { selectionManager } = state;
+
+    if (
+      !selectionManager.isFocused &&
+      document.activeElement !== listRef.current
+    ) {
+      return;
+    }
+
+    const selectedKey = [...selectionManager.selectedKeys].find((key) =>
+      selectionManager.canSelectItem(key),
+    );
+
+    if (selectedKey != null) focusAutoFocusKey(selectedKey);
+    else focusList();
+  });
+
+  useEffect(() => {
+    if (!hasOptions || !isAwaitingOptionsRef.current) return;
+
+    isAwaitingOptionsRef.current = false;
+    focusFirstOptions();
+  }, [hasOptions]);
 
   // The render that focuses the option runs ListBox's scroll effect, a layout
   // effect, before this one. The mark comes down then, so a later pointer move
@@ -107,7 +167,7 @@ export function useDefaultFocusKey<T>(
   };
 
   return {
-    autoFocus: autoFocusKey == null ? autoFocus : false,
+    autoFocus: autoFocusKey == null && !isEmptyAtMount ? autoFocus : false,
     focusProps: { onFocus },
   };
 }

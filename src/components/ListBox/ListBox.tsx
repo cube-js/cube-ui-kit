@@ -1421,6 +1421,8 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   const defaultFocus = useDefaultFocusKey(listState, {
     autoFocus: props.autoFocus,
     defaultFocusedKey,
+    listRef,
+    shouldUseVirtualFocus,
     lastFocusSourceRef,
   });
 
@@ -1789,6 +1791,8 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   const hasNoOptions = listState.collection.size === 0;
   const isEmpty = hasNoOptions && !isLoadingMore;
   const emptyLabelId = `${listBoxProps.id}-empty`;
+  const isTextEmptyLabel =
+    typeof emptyLabel === 'string' || typeof emptyLabel === 'number';
   const loadingMoreLabelId = `${listBoxProps.id}-loading-more`;
 
   if (hasNoOptions) {
@@ -1906,20 +1910,6 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
         tokens={{ '$list-held-width': `${heldWidth}px` }}
         {...focusProps}
       >
-        {isEmpty && (
-          <Item
-            id={emptyLabelId}
-            // Read as the listbox's description, so not a second time as text.
-            aria-hidden="true"
-            preset="t4"
-            color="#dark-03"
-            size={size}
-            padding="(.5x - 1bw)"
-            styles={EMPTY_ROW_STYLES}
-          >
-            {emptyLabel}
-          </Item>
-        )}
         {isReorderable && !isEmpty ? (
           <DraggableListBox
             state={listState}
@@ -2106,6 +2096,25 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
             {loadingMoreRow}
             {loadMoreSentinel}
           </ListElement>
+        )}
+        {/* After the list, so Tab goes from it to a control in the label. */}
+        {isEmpty && (
+          <Item
+            id={emptyLabelId}
+            // A text label is read as the listbox's description, so not a
+            // second time as text. Any other may hold a control to reach.
+            aria-hidden={isTextEmptyLabel || undefined}
+            preset="t4"
+            color="#dark-03"
+            size={size}
+            padding="(.5x - 1bw)"
+            // Shown above it all the same: the first grid row takes the free
+            // height of a taller list, and centers the label in it.
+            order={-1}
+            styles={EMPTY_ROW_STYLES}
+          >
+            {emptyLabel}
+          </Item>
         )}
       </ListBoxScrollElement>
       {footer ? (

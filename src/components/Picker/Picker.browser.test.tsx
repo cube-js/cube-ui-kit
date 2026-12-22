@@ -78,3 +78,47 @@ describe('<Picker /> trigger tooltip', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 });
+
+/**
+ * The list takes focus as it opens. With no options it took it back on every
+ * Tab, so a control beside it, such as "Add organization", was out of the
+ * keyboard's reach. With the browser's own Tab, as jsdom's can hide that.
+ */
+describe('<Picker /> with no options', () => {
+  it('reaches the controls around the list with Tab and Shift+Tab', async () => {
+    renderWithRoot(
+      <Picker
+        label="Organization"
+        items={[] as { key: string }[]}
+        emptyLabel={
+          <>
+            None yet <Button>Reload</Button>
+          </>
+        }
+        header={<Button>Help</Button>}
+        footer={<Button>Add organization</Button>}
+      >
+        {(item) => <Picker.Item key={item.key}>{item.key}</Picker.Item>}
+      </Picker>,
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: /organization/i }),
+    );
+
+    const list = await screen.findByRole('listbox');
+    const button = (name: string) => screen.getByRole('button', { name });
+
+    await waitFor(() => expect(list).toHaveFocus());
+
+    for (const name of ['Reload', 'Add organization']) {
+      await userEvent.tab();
+      expect(button(name)).toHaveFocus();
+    }
+
+    for (const target of [button('Reload'), list, button('Help')]) {
+      await userEvent.tab({ shift: true });
+      expect(target).toHaveFocus();
+    }
+  });
+});

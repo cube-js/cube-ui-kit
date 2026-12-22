@@ -53,21 +53,23 @@ describe.each(MODES)('<FilterPicker /> %s mode empty state', (_, props) => {
     expect(rect(label).right).toBeLessThanOrEqual(rect(popover).right);
   });
 
-  it('keeps an action in the message inside the popover', async () => {
+  it('keeps an action in the message inside the popover, a Tab away', async () => {
     const popover = await open(
       <>
         {MESSAGE} <Button type="link">Erneut versuchen</Button>
       </>,
       props,
     );
-    // By text: ListBox reads the empty row as the list's description, so it
-    // hides the row itself from the accessibility tree.
-    const retry = (await screen.findByText('Erneut versuchen')).closest(
-      'button',
-    )!;
+    const retry = await screen.findByRole('button', {
+      name: 'Erneut versuchen',
+    });
 
     expect(rect(retry).left).toBeGreaterThanOrEqual(rect(popover).left);
     expect(rect(retry).right).toBeLessThanOrEqual(rect(popover).right);
+
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveFocus());
+    await browserUserEvent.tab();
+    expect(retry).toHaveFocus();
   });
 
   it('keeps a short default on one row', async () => {

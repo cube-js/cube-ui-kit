@@ -5,9 +5,18 @@ import {
   useLayoutEffect,
   useState,
 } from 'react';
+import { userEvent as browserUserEvent } from 'vitest/browser';
 
-import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import {
+  act,
+  renderWithRoot,
+  screen,
+  userEvent,
+  wait,
+  waitFor,
+} from '../../test';
 import { dragDataTransfer, fireDragEvent } from '../../test/drag';
+import { Button } from '../Button/Button';
 import { ComboBox } from '../ComboBox/ComboBox';
 import { FilterListBox } from '../FilterListBox/FilterListBox';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
@@ -2079,5 +2088,152 @@ describe('ListBox header and footer corners', () => {
     );
 
     expect(corners()).toEqual({ header: radius, footer: radius });
+  });
+});
+
+/**
+ * React Aria's autofocus runs after every render until the list has an option,
+ * so an empty list took focus back on each Tab
+ * (https://github.com/adobe/react-spectrum/issues/9803).
+ *
+ * With the browser's own Tab, as jsdom's can hide a focus trap.
+ */
+describe('ListBox focus with no options', () => {
+  type Fruit = { key: string };
+
+  const FRUITS: Fruit[] = [{ key: 'Apple' }, { key: 'Banana' }];
+
+  function EmptyList(props: Partial<CubeListBoxProps<Fruit>>) {
+    return (
+      <>
+        <Button>Before</Button>
+        <ListBox
+          autoFocus
+          aria-label="Fruits"
+          items={[]}
+          header={<Button>Header</Button>}
+          footer={<Button>Footer</Button>}
+          {...props}
+        >
+          {(item: Fruit) => (
+            <ListBox.Item key={item.key}>{item.key}</ListBox.Item>
+          )}
+        </ListBox>
+        <Button>After</Button>
+      </>
+    );
+  }
+
+  const button = (name: string) => screen.getByRole('button', { name });
+  const option = (name: string) => screen.getByRole('option', { name });
+
+  it('takes focus once, and lets Tab and Shift+Tab leave', async () => {
+    renderWithRoot(<EmptyList />);
+
+    const list = screen.getByRole('listbox');
+
+    await waitFor(() => expect(list).toHaveFocus());
+
+    for (const name of ['Footer', 'After']) {
+      await browserUserEvent.tab();
+      expect(button(name)).toHaveFocus();
+    }
+
+    await browserUserEvent.tab({ shift: true });
+    expect(button('Footer')).toHaveFocus();
+    await browserUserEvent.tab({ shift: true });
+    expect(list).toHaveFocus();
+
+    for (const name of ['Header', 'Before']) {
+      await browserUserEvent.tab({ shift: true });
+      expect(button(name)).toHaveFocus();
+    }
+  });
+
+  it('reaches a control in emptyLabel after the list and before the footer', async () => {
+    renderWithRoot(
+      <EmptyList
+        emptyLabel={
+          <>
+            None yet <Button>Create</Button>
+          </>
+        }
+      />,
+    );
+
+    const list = screen.getByRole('listbox');
+
+    await waitFor(() => expect(list).toHaveFocus());
+    await browserUserEvent.tab();
+    expect(button('Create')).toHaveFocus();
+    await browserUserEvent.tab();
+    expect(button('Footer')).toHaveFocus();
+    await browserUserEvent.tab({ shift: true });
+    expect(button('Create')).toHaveFocus();
+    await browserUserEvent.tab({ shift: true });
+    expect(list).toHaveFocus();
+  });
+
+  // The label follows the list in the document, and shows where the options
+  // would.
+  it('centers the label in a list taller than it', () => {
+    renderWithRoot(<EmptyList height="40x" emptyLabel="Nothing here" />);
+
+    const label = screen.getByText('Nothing here').getBoundingClientRect();
+    const area = screen
+      .getByRole('listbox')
+      .parentElement!.getBoundingClientRect();
+
+    expect(area.height).toBeGreaterThan(label.height * 3);
+    expect(label.top + label.height / 2).toBeCloseTo(
+      area.top + area.height / 2,
+      0,
+    );
+  });
+
+  // A reorderable list swaps its `ul` when its first options arrive.
+  describe.each([
+    ['', {}],
+    [' in a reorderable list', { isReorderable: true, onReorder: () => {} }],
+  ])('when options arrive%s', (_, props) => {
+    it('focuses the selected option while the list has focus', async () => {
+      const { rerender } = renderWithRoot(
+        <EmptyList {...props} selectedKey="Banana" />,
+      );
+
+      await waitFor(() => expect(screen.getByRole('listbox')).toHaveFocus());
+      rerender(<EmptyList {...props} selectedKey="Banana" items={FRUITS} />);
+
+      await waitFor(() => expect(option('Banana')).toHaveFocus());
+    });
+
+    it('keeps focus on the list with no option selected', async () => {
+      const { rerender } = renderWithRoot(<EmptyList {...props} />);
+
+      await waitFor(() => expect(screen.getByRole('listbox')).toHaveFocus());
+      rerender(<EmptyList {...props} items={FRUITS} />);
+
+      await waitFor(() => expect(option('Apple')).toBeInTheDocument());
+      await waitFor(() => expect(screen.getByRole('listbox')).toHaveFocus());
+
+      await browserUserEvent.keyboard('{ArrowDown}');
+      await waitFor(() => expect(option('Apple')).toHaveFocus());
+    });
+
+    it('leaves focus where the user moved it', async () => {
+      const { rerender } = renderWithRoot(
+        <EmptyList {...props} selectedKey="Banana" />,
+      );
+
+      await waitFor(() => expect(screen.getByRole('listbox')).toHaveFocus());
+      await browserUserEvent.tab();
+      expect(button('Footer')).toHaveFocus();
+
+      rerender(<EmptyList {...props} selectedKey="Banana" items={FRUITS} />);
+      await waitFor(() => expect(option('Banana')).toBeInTheDocument());
+      await act(() => wait(50));
+
+      expect(button('Footer')).toHaveFocus();
+    });
   });
 });
