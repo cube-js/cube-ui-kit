@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from '../../test';
+import { startScreenReader } from '../../test/screen-reader';
 
 import { ColorPicker } from './ColorPicker';
 
@@ -188,8 +189,87 @@ describe('<ColorPicker />', () => {
     );
   });
 
+  it('says its name and color on focus', async () => {
+    renderWithRoot(<ColorPicker label="Brand" defaultValue="#26fcb2" />);
+
+    const reader = await startScreenReader();
+
+    await reader.press('Tab');
+    expect(await reader.lastSpokenPhrase()).toBe(
+      'button, Brand, #26fcb2, not expanded',
+    );
+  });
+
+  it('says its color once when nothing else names it', () => {
+    const { getByRole } = renderWithRoot(
+      <ColorPicker defaultValue="#26fcb2" />,
+    );
+
+    expect(getByRole('button')).toHaveAccessibleName('#26fcb2');
+    expect(getByRole('button')).not.toHaveAccessibleDescription();
+  });
+
+  it.each([
+    ['a swatch on its own', null],
+    ['a label of its own', 'Accent'],
+  ])('describes %s with its color', (_, children) => {
+    const { getByRole } = renderWithRoot(
+      <ColorPicker aria-label="Brand" defaultValue="#26fcb2">
+        {children}
+      </ColorPicker>,
+    );
+
+    expect(getByRole('button')).toHaveAccessibleName('Brand');
+    expect(getByRole('button')).toHaveAccessibleDescription('#26fcb2');
+  });
+
+  it('describes the trigger with its color and the field description', () => {
+    const { getByRole } = renderWithRoot(
+      <ColorPicker
+        label="Brand"
+        description="Used on buttons"
+        defaultValue="#26fcb2"
+      />,
+    );
+
+    expect(getByRole('button')).toHaveAccessibleDescription(
+      '#26fcb2 Used on buttons',
+    );
+  });
+
+  it('keeps focus but does not open while read-only', async () => {
+    const onOpenChange = vi.fn();
+    const { getByRole } = renderWithRoot(
+      <ColorPicker
+        isReadOnly
+        label="Brand"
+        defaultValue="#26fcb2"
+        onOpenChange={onOpenChange}
+      />,
+    );
+    const reader = await startScreenReader();
+
+    await reader.press('Tab');
+    expect(getByRole('button')).toHaveFocus();
+    expect(await reader.lastSpokenPhrase()).toBe(
+      'button, Brand, #26fcb2, not expanded',
+    );
+
+    await userEvent.keyboard('{Enter} ');
+    await userEvent.click(getByRole('button'));
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('is disabled when both disabled and read-only', () => {
+    const { getByRole } = renderWithRoot(
+      <ColorPicker isDisabled isReadOnly label="Brand" />,
+    );
+
+    expect(getByRole('button')).toBeDisabled();
+  });
+
   it('leaves an open panel uneditable while read-only', async () => {
-    // Disabling the trigger only stops it being opened; a controlled or
+    // The trigger only refuses to open it; a controlled or
     // default-open popover would otherwise stay fully editable.
     const { getByRole, getAllByRole } = renderWithRoot(
       <ColorPicker
@@ -209,6 +289,35 @@ describe('<ColorPicker />', () => {
 
     await expectPanelRadiosLocked(getByRole);
   }, 10000);
+
+  it('edits in a read-only Form it opts out of', async () => {
+    const { getByRole, getAllByRole, formInstance } = renderWithForm(
+      <ColorPicker
+        isReadOnly={false}
+        aria-label="Brand"
+        name="brand"
+        swatches={['#7a4dbf', '#26fcb2']}
+      />,
+      { formProps: { isReadOnly: true, defaultValues: { brand: '#ff0000' } } },
+    );
+
+    await openPopover(getByRole);
+
+    const [hue] = getAllByRole('slider');
+
+    fireEvent.change(hue, { target: { value: '120' } });
+    expect(formInstance.getValues().brand).not.toBe('#ff0000');
+
+    const spaces = within(getByRole('radiogroup', { name: 'Color space' }));
+
+    await userEvent.click(spaces.getByRole('radio', { name: 'RGB' }));
+    expect(spaces.getByRole('radio', { name: 'RGB' })).toBeChecked();
+
+    const palette = within(getByRole('radiogroup', { name: 'Palette' }));
+
+    await userEvent.click(palette.getAllByRole('radio')[1]);
+    expect(formInstance.getValues().brand).toBe('#26fcb2');
+  });
 
   it('leaves an open panel uneditable while loading', async () => {
     // Loading locks the trigger for the same reason read-only does, and an

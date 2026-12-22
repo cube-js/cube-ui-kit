@@ -7,6 +7,7 @@ import {
   ReactNode,
   RefObject,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -29,6 +30,10 @@ import { isTextOnly } from '../../utils/is-text-only';
 import { TRIGGER_TOOLTIP_WARNING } from '../../utils/legacy-tooltip';
 import { allowTriggerKeysToPropagate } from '../../utils/overlay-key-propagation';
 import { PICKER_POPOVER_WIDTH } from '../../utils/popover-width';
+import {
+  getReadOnlyTriggerMods,
+  READ_ONLY_TRIGGER_STYLES,
+} from '../../utils/read-only-trigger';
 import { getValidationTheme } from '../../utils/resolve-validation-props';
 import { processSelectionArray } from '../../utils/selection';
 import { mergeStyleLayers } from '../../utils/styles';
@@ -405,6 +410,7 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
     isInvalid,
     isValid,
     isDisabled,
+    isReadOnly,
     isLoading,
     message,
     mods: externalMods,
@@ -732,7 +738,8 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
   // ---------------------------------------------------------------------------
 
   const handleOpenChange = useEvent((isOpen: boolean) => {
-    if (isOpen === isPopoverOpen) return;
+    // Read-only, the list would only offer changes it can't make.
+    if (isOpen === isPopoverOpen || (isOpen && isReadOnly)) return;
 
     if (isOpen) {
       triggerWidthRef.current =
@@ -763,6 +770,13 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
     onOpenChange?.(isOpen);
   });
 
+  // A list open when the field turns read-only closes, as `Select`'s does.
+  const closePopover = useEffectEvent(() => handleOpenChange(false));
+
+  useEffect(() => {
+    if (isReadOnly && isPopoverOpen) closePopover();
+  }, [isReadOnly, isPopoverOpen]);
+
   // Popover sync is handled by the inner `DialogTrigger` (type="popover").
 
   // Keyboard handler for arrow keys to open popover
@@ -776,7 +790,11 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
     onKeyDown: (e: RAKeyboardEvent) => {
       allowTriggerKeysToPropagate(e, isPopoverOpen);
 
-      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !isPopoverOpen) {
+      if (
+        (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
+        !isPopoverOpen &&
+        !isReadOnly
+      ) {
         e.preventDefault();
         handleOpenChange(true);
 
@@ -926,7 +944,7 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
   ]);
 
   const showClearButton =
-    isClearable && hasSelection && !isDisabled && !props.isReadOnly;
+    isClearable && hasSelection && !isDisabled && !isReadOnly;
 
   const validationIcon = getValidationIcon({ isInvalid, isValid });
 
@@ -1016,6 +1034,7 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
       data-input-type="filterpicker"
       mods={{
         placeholder: !hasSelection,
+        ...getReadOnlyTriggerMods(isReadOnly),
         ...externalMods,
       }}
       icon={icon}
@@ -1030,9 +1049,9 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
       tooltip={isPopoverOpen ? false : (tooltip ?? triggerTooltip)}
       description={triggerDescription}
       descriptionPlacement={descriptionPlacement}
-      styles={triggerStyles}
+      styles={mergeStyleLayers(READ_ONLY_TRIGGER_STYLES, triggerStyles)}
       onPress={(e) => {
-        if (!isPopoverOpen) setOpenPointerType(e.pointerType);
+        if (!isPopoverOpen && !isReadOnly) setOpenPointerType(e.pointerType);
       }}
       {...keyboardProps}
       {...mergeProps(triggerLabelProps, { id })}
@@ -1047,6 +1066,10 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
   // ---------------------------------------------------------------------------
 
   const handleSelectionChange = useEvent((selection: any) => {
+    // The tree has no read-only state of its own, and stays mounted through its
+    // exit after the field turns read-only.
+    if (isReadOnly) return;
+
     if (selectionMode === 'single') {
       // With `disallowEmptySelection`, re-selecting the current item emits a
       // duplicate event (see `allowDuplicateSelectionEvents` below). Close the
@@ -1254,6 +1277,7 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
                   isInvalid={isInvalid}
                   isValid={isValid}
                   isDisabled={isDisabled}
+                  isReadOnly={isReadOnly}
                   isLoading={isLoading}
                   isLoadingItems={isLoadingItems}
                   stateRef={listStateRef}

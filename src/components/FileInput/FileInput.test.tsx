@@ -1,4 +1,4 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 
@@ -176,6 +176,62 @@ describe('FileInput value and selection lifecycle', () => {
     );
     act(() => ref.current?.focus());
     expect(view.getByRole('button')).toHaveFocus();
+  });
+
+  it('refuses a dropped file while read-only, and still takes focus', async () => {
+    const onClick = vi.fn();
+    const view = renderWithRoot(
+      <FileInput isReadOnly label="Attachment" inputProps={{ onClick }} />,
+    );
+    const input = view.getByLabelText('Attachment', { selector: 'input' });
+    const box = view.getByTestId('FileInputWrapper');
+    const dataTransfer = { dropEffect: 'copy' };
+
+    fireEvent.dragEnter(input);
+    expect(box).not.toHaveAttribute('data-drag-hover');
+
+    // `false` when the default, taking the file, is prevented.
+    expect(fireEvent.dragOver(input, { dataTransfer })).toBe(false);
+    expect(dataTransfer.dropEffect).toBe('none');
+    expect(fireEvent.drop(input, { dataTransfer })).toBe(false);
+
+    await userEvent.tab();
+    expect(view.getByRole('button', { name: /Attachment/ })).toHaveFocus();
+
+    // The caller's own handler still runs over the refused click.
+    expect(fireEvent.click(input)).toBe(false);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a file picked in a dialog opened before it turned read-only', () => {
+    const onChange = vi.fn();
+    const input = (isReadOnly: boolean) => (
+      <FileInput
+        label="Attachment"
+        isReadOnly={isReadOnly}
+        onChange={onChange}
+      />
+    );
+    const view = renderWithRoot(input(false));
+
+    view.rerender(input(true));
+
+    const native = view.getByLabelText('Attachment', {
+      selector: 'input',
+    }) as HTMLInputElement;
+
+    // jsdom gives a picked file no path of its own.
+    Object.defineProperty(native, 'value', {
+      value: 'C:\\fakepath\\late.txt',
+      writable: true,
+    });
+    fireEvent.change(native, {
+      target: { files: [new File(['late'], 'late.txt')] },
+    });
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(view.queryByText('late.txt')).toBeNull();
+    expect(native.value).toBe('');
   });
 
   it('aborts a pending text read when replaced or unmounted', async () => {

@@ -163,6 +163,7 @@ The `mods` property accepts the following modifiers you can override:
 - `invalid` `boolean` — Applied when `isInvalid` is set
 - `valid` `boolean` — Applied when `isValid` is set
 - `disabled` `boolean` — Applied when `isDisabled={true}`
+- `readonly` `boolean` — Set while `isReadOnly`: a recessed fill and a softer border, except in high contrast. The search still filters the options, but none can be picked, reordered or added as a custom value
 - `focused` `boolean` — Applied when the FilterListBox has focus
 - `loading` `boolean` — Applied when `isLoading={true}`
 - `loading-items` `boolean` — Applied when `isLoadingItems={true}`
@@ -548,6 +549,7 @@ When the list mounts, it highlights the first selected option, or the first opti
 - `aria-haspopup` - Indicates the search input controls a listbox
 - `aria-activedescendant` - Tracks the focused option
 - `aria-describedby` - Associates help text and descriptions
+- `aria-readonly` - Set on the list while `isReadOnly`. The search input doesn't get it, as it still takes text
 
 ## Best Practices
 

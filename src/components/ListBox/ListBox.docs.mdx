@@ -130,6 +130,7 @@ The `mods` property accepts the following modifiers you can override:
 - **`invalid`** `boolean` — Applied when `isInvalid` is set
 - **`valid`** `boolean` — Applied when `isValid` is set
 - **`disabled`** `boolean` — Applied when `isDisabled={true}`
+- **`readonly`** `boolean` — Set while `isReadOnly`, on the list, its options and "Select All": a recessed fill and a softer border, except in high contrast, dark checkboxes instead of the brand color, and no hover state
 - **`focused`** `boolean` — Applied when the ListBox has focus
 - **`header`** `boolean` — Applied when header prop is provided or `showSelectAll={true}`
 - **`footer`** `boolean` — Applied when footer prop is provided
@@ -818,8 +819,10 @@ const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = useValues();
 - `Space/Enter` - Select/deselect the focused option
 - `Home/End` - Move to first/last option
 - `Page Up/Page Down` - Move up/down by multiple items
-- `Escape` - Deselect all items (if onEscape not provided)
+- `Escape` - Deselect all items (if `onEscape` is not provided and the list is not read-only)
 - `Alt+ArrowUp` / `Alt+ArrowDown` - Reorder the focused item (when `isReorderable`)
+
+With `isReadOnly`, focus still moves, but no key or press changes the selection or the order. `onOptionClick` and an option's own `onAction` still run.
 
 ### Screen Reader Support
 
@@ -836,6 +839,7 @@ const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = useValues();
 - `aria-labelledby` - Associates with external label element
 - `aria-describedby` - Associates with description text
 - `aria-multiselectable` - Indicates multiple selection capability
+- `aria-readonly` - Set while `isReadOnly`, on the list and on "Select All"
 
 Options take DOM focus, so the list sets no `aria-activedescendant`. With `shouldUseVirtualFocus`, DOM focus stays on a control outside the list, and that control must set `aria-activedescendant` to the focused option, as FilterListBox's search input does.
 

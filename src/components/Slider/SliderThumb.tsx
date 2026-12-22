@@ -25,6 +25,7 @@ export const SliderThumbTokensContext = createContext<
 export interface SliderThumbProps extends AriaSliderThumbOptions {
   state: SliderState;
   isDisabled?: boolean;
+  isReadOnly?: boolean;
   isInvalid?: boolean;
   isValid?: boolean;
   trackRef: RefObject<HTMLElement | null>;
@@ -40,6 +41,7 @@ export function SliderThumb(props: SliderThumbProps) {
     index,
     inputRef,
     isDisabled,
+    isReadOnly,
     isInvalid,
     isValid,
     styles,
@@ -60,7 +62,9 @@ export function SliderThumb(props: SliderThumbProps) {
     state,
   );
 
-  const { hoverProps, isHovered } = useHover({ isDisabled });
+  const { hoverProps, isHovered } = useHover({
+    isDisabled: isDisabled || isReadOnly,
+  });
 
   const isCollapsed = state.values[0] === state.values[1];
   const isStuck =
@@ -72,6 +76,7 @@ export function SliderThumb(props: SliderThumbProps) {
     dragged: isDragging,
     focused: !isDragging && isFocused,
     disabled: isDisabled,
+    readonly: isReadOnly,
     collapsed: isCollapsed,
     stuck: isStuck,
     ...getValidationMods({ isInvalid, isValid }),
@@ -88,7 +93,11 @@ export function SliderThumb(props: SliderThumbProps) {
       role="presentation"
     >
       <VisuallyHidden>
-        <input ref={inputRef} {...inputProps} />
+        <input
+          ref={inputRef}
+          {...inputProps}
+          aria-readonly={isReadOnly || undefined}
+        />
       </VisuallyHidden>
     </SliderThumbElement>
   );

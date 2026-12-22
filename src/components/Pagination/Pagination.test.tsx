@@ -1,6 +1,12 @@
 import { createRef } from 'react';
 
-import { renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import {
+  renderWithForm,
+  renderWithRoot,
+  screen,
+  userEvent,
+  waitFor,
+} from '../../test';
 
 import { Pagination } from './Pagination';
 import { getPageInfo, getPaginationRange } from './use-pagination';
@@ -145,6 +151,26 @@ describe('<Pagination />', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Page 3' }));
 
     expect(onPageChange).toHaveBeenCalledWith(3);
+  });
+
+  it('changes the page size inside a read-only Form', async () => {
+    const onPageSizeChange = vi.fn();
+
+    renderWithForm(
+      <Pagination
+        defaultPage={1}
+        pageSize={10}
+        pageSizeOptions={[10, 20]}
+        total={100}
+        onPageSizeChange={onPageSizeChange}
+      />,
+      { formProps: { isReadOnly: true } },
+    );
+
+    await userEvent.click(screen.getByTestId('PaginationPageSizeSelect'));
+    await userEvent.click(await screen.findByRole('option', { name: /20/ }));
+
+    expect(onPageSizeChange).toHaveBeenCalledWith(20);
   });
 
   it('works uncontrolled', async () => {

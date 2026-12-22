@@ -3,18 +3,26 @@ import { parseDate, parseTime } from '@internationalized/date';
 import {
   Checkbox,
   ColorInput,
+  ColorPicker,
   ComboBox,
   CommandTextArea,
   DateInput,
   DatePicker,
   DateRangePicker,
   DateRangeSeparatedPicker,
+  FileInput,
+  FilterListBox,
+  FilterPicker,
+  ListBox,
   NumberInput,
   PasswordInput,
   PeriodPicker,
+  Picker,
   Radio,
   SearchComboBox,
   SearchInput,
+  Select,
+  Slider,
   Switch,
   TagInput,
   TextArea,
@@ -71,6 +79,11 @@ const BOXED_FIELDS: [string, string, (props: Props) => ReactElement][] = [
     (p) => <CommandTextArea label="Field" defaultValue="a" {...p} />,
   ],
   ['ColorInput', 'InputWrapper', (p) => <ColorInput label="Field" {...p} />],
+  [
+    'ColorPicker',
+    'ColorPickerTrigger',
+    (p) => <ColorPicker label="Field" {...p} />,
+  ],
   [
     'TagInput',
     'InputWrapper',
@@ -132,7 +145,66 @@ const BOXED_FIELDS: [string, string, (props: Props) => ReactElement][] = [
     'PeriodPicker',
     (p) => <PeriodPicker label="Field" {...p} />,
   ],
+  ['FileInput', 'FileInputWrapper', (p) => <FileInput label="Field" {...p} />],
+  [
+    'ListBox',
+    'ListBoxWrapper',
+    (p) => (
+      <ListBox label="Field" {...p}>
+        <ListBox.Item key="a">A</ListBox.Item>
+      </ListBox>
+    ),
+  ],
+  [
+    'FilterListBox',
+    'FilterListBoxWrapper',
+    (p) => (
+      <FilterListBox label="Field" {...p}>
+        <FilterListBox.Item key="a">A</FilterListBox.Item>
+      </FilterListBox>
+    ),
+  ],
+  [
+    'Select',
+    'Select',
+    (p) => (
+      <Select label="Field" {...p}>
+        <Select.Item key="a">A</Select.Item>
+      </Select>
+    ),
+  ],
+  [
+    'Picker',
+    'PickerTrigger',
+    (p) => (
+      <Picker label="Field" {...p}>
+        <Picker.Item key="a">A</Picker.Item>
+      </Picker>
+    ),
+  ],
+  [
+    'FilterPicker',
+    'FilterPicker',
+    (p) => (
+      <FilterPicker label="Field" {...p}>
+        <FilterPicker.Item key="a">A</FilterPicker.Item>
+      </FilterPicker>
+    ),
+  ],
+  ['Slider', 'SliderThumb', (p) => <Slider label="Field" {...p} />],
 ];
+
+/** The fields among them whose control takes a hover state, with its role. */
+const HOVERED_FIELDS: Record<string, string> = {
+  ColorPicker: 'button',
+  PeriodPicker: 'button',
+  FileInput: 'button',
+  ListBox: 'option',
+  FilterListBox: 'option',
+  Select: 'button',
+  Picker: 'button',
+  FilterPicker: 'button',
+};
 
 describe('readonly mod', () => {
   describe.each(BOXED_FIELDS)('<%s />', (_, boxQa, render) => {
@@ -151,7 +223,41 @@ describe('readonly mod', () => {
     });
   });
 
-  // Only `TextInputBase` tracks hover; the other boxes take no hover state.
+  it.each(
+    BOXED_FIELDS.filter(([name]) => name in HOVERED_FIELDS).flatMap(
+      ([name, , render]) => [
+        [name, false, render] as const,
+        [name, true, render] as const,
+      ],
+    ),
+  )('<%s isReadOnly={%s} /> shows hover to match', async (name, ro, render) => {
+    renderWithRoot(render({ isReadOnly: ro }));
+
+    const control = screen.getByRole(HOVERED_FIELDS[name]);
+
+    await hoverWithPointer(control);
+
+    // `FileInput` shows it on the box around its button.
+    expect(control.closest('[data-hovered]') !== null).toBe(!ro);
+  });
+
+  it.each([
+    ['editable', false],
+    ['read-only', true],
+  ])('a %s slider thumb shows hover to match', async (_, ro) => {
+    renderWithRoot(<Slider label="Field" isReadOnly={ro} />);
+
+    const thumb = screen.getByTestId('SliderThumb');
+
+    await hoverWithPointer(thumb);
+
+    expect(thumb.hasAttribute('data-hovered')).toBe(!ro);
+    expect(screen.getByRole('slider').getAttribute('aria-readonly')).toBe(
+      ro ? 'true' : null,
+    );
+  });
+
+  // Of the boxes above, only `TextInputBase` tracks hover itself.
   it.each([
     ['editable', false],
     ['read-only', true],

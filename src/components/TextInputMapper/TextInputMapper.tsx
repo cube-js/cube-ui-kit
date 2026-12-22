@@ -13,6 +13,7 @@ import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
 import { CloseIcon } from '../../icons/CloseIcon';
 import { PlusIcon } from '../../icons/PlusIcon';
+import { Provider } from '../../providers/Provider';
 import { FieldBaseProps } from '../../types/form';
 import { mergeProps } from '../../utils/merge-props';
 import { wrapWithField } from '../../utils/wrap-with-field';
@@ -94,10 +95,13 @@ function TextInputMapper(
   });
 
   const counterRef = useRef(0);
+  // Whether a row holds text that isn't in the value yet.
+  const hasDraftRef = useRef(false);
 
   let {
     qa,
     isDisabled,
+    isReadOnly,
     isInvalid,
     isValid,
     actionLabel,
@@ -113,6 +117,9 @@ function TextInputMapper(
     'aria-labelledby': ariaLabelledBy,
     'aria-describedby': ariaDescribedBy,
   } = props as typeof props & AriaLabelingProps;
+
+  // Neither state lets the user add or remove a row.
+  const isLocked = isDisabled || isReadOnly;
 
   // The rows are one field, so they form a group that the label, or the
   // caller's `aria-label`, names and the field's description and message
@@ -151,10 +158,13 @@ function TextInputMapper(
   });
 
   useEffect(() => {
+    hasDraftRef.current = false;
     setMappings(extractLocalValues(value ?? {}, mappings));
   }, [JSON.stringify(value)]);
 
   const onMappingsChange = useEvent((newMappings: Mapping[]) => {
+    hasDraftRef.current = false;
+
     const newValue = newMappings.reduce(
       (acc, { key, value }) => {
         acc[key.trim()] = value.trim();
@@ -206,6 +216,10 @@ function TextInputMapper(
   ValueComponent = ValueComponent ?? TextInputMapperInput;
 
   const onKeyChange = useEvent((id: number, value: string) => {
+    // The rows' own inputs are read-only, but a custom one may not be.
+    if (isReadOnly) return;
+
+    hasDraftRef.current = true;
     mappings.forEach((mapping) => {
       if (mapping.id === id) {
         mapping.key = value;
@@ -216,6 +230,9 @@ function TextInputMapper(
   });
 
   const onValueChange = useEvent((id: number, value: string) => {
+    if (isReadOnly) return;
+
+    hasDraftRef.current = true;
     mappings.forEach((mapping) => {
       if (mapping.id === id) {
         mapping.value = value;
@@ -226,12 +243,21 @@ function TextInputMapper(
   });
 
   const onSubmit = useEvent(() => {
+    // A read-only row still blurs. That changes nothing, unless it holds text
+    // typed before the field turned read-only.
+    if (isReadOnly && !hasDraftRef.current) return;
+
     onMappingsChange(mappings);
   });
 
   const onKeyDown = useEvent((e: KeyboardEvent<HTMLDivElement>) => {
     // if Ctrl+Enter or Cmd+Enter is pressed then add new mapping if that's enabled
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && showNewButton) {
+    if (
+      (e.ctrlKey || e.metaKey) &&
+      e.key === 'Enter' &&
+      showNewButton &&
+      !isLocked
+    ) {
       addNewMapping();
     }
   });
@@ -278,6 +304,7 @@ function TextInputMapper(
             aria-label={t('textInputMapper.removeMapping', 'Remove mapping')}
             theme="danger"
             type="clear"
+            isDisabled={isLocked}
             size={size}
             icon={<CloseIcon />}
             onPress={() => {
@@ -288,7 +315,7 @@ function TextInputMapper(
         </Grid>
       );
     });
-  }, [JSON.stringify(mappings), t, isDisabled, isInvalid, isValid]);
+  }, [JSON.stringify(mappings), t, isDisabled, isLocked, isInvalid, isValid]);
 
   const element = (
     <Flow
@@ -302,13 +329,15 @@ function TextInputMapper(
       data-input-type="textinputmapper"
       onKeyDown={onKeyDown}
     >
-      {[...renderedMappings]}
+      {/* The rows' inputs read the field's own state here, which may opt out of
+          the form's. */}
+      <Provider isReadOnly={isReadOnly}>{[...renderedMappings]}</Provider>
       {showNewButton ? (
         <Space gap={0}>
           {/** Hotfix for inconsistent alignment with the label **/}
           <Block styles={{ overflow: 'clip', width: 'max 0px' }}>&nbsp;</Block>
           <Button
-            isDisabled={isDisabled}
+            isDisabled={isLocked}
             size={size}
             icon={<PlusIcon />}
             onPress={addNewMapping}

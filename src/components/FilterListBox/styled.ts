@@ -27,6 +27,11 @@ export const FilterListBoxWrapperElement = tasty({
       '': '(1r - 1bw)',
       popover: '(1cr - 1bw)',
     },
+    fill: {
+      '': false,
+      readonly: '#surface-2',
+      disabled: false,
+    },
     color: '#dark-02',
     transition: 'theme',
     outline: {
@@ -36,6 +41,8 @@ export const FilterListBoxWrapperElement = tasty({
     },
     border: {
       '': true,
+      readonly: '#border.5',
+      'readonly & @hc': true,
       focused: '#primary-text',
       valid: '#success-text.50',
       invalid: '#danger-text.50',

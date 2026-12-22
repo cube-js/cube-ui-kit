@@ -419,7 +419,8 @@ export const ColorSwatchGroup = forwardRef(function ColorSwatchGroup(
           type="clear"
           size={SWATCH_PX[size] ?? SWATCH_PX.medium}
           value={isCustom ? (currentValue ?? null) : null}
-          isDisabled={isDisabled}
+          // Read-only, it takes focus only to say the color it holds.
+          isDisabled={isDisabled || (props.isReadOnly && !isCustom)}
           isReadOnly={props.isReadOnly}
           triggerStyles={CUSTOM_TRIGGER_STYLES}
           swatchStyles={

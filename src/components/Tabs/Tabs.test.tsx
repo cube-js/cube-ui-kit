@@ -4,6 +4,7 @@ import { createUIKitI18n } from '../../i18n/instance';
 import {
   act,
   hoverWithPointer,
+  renderWithForm,
   renderWithRoot,
   userEvent,
   waitFor,
@@ -1456,6 +1457,24 @@ describe('<Tabs />', () => {
       await hoverWithPointer(await findByRole('option', { name: 'Tab 1' }));
 
       expect(await findByRole('tooltip')).toHaveTextContent('The first tab');
+    });
+
+    it('switches tabs inside a read-only Form', async () => {
+      const { getByRole, findByRole } = renderWithForm(
+        <Tabs showTabPicker defaultActiveKey="tab1">
+          <Tab key="tab1" title="Tab 1" />
+          <Tab key="tab2" title="Tab 2" />
+        </Tabs>,
+        { formProps: { isReadOnly: true } },
+      );
+
+      await userEvent.click(getByRole('button', { name: 'All tabs' }));
+      await userEvent.click(await findByRole('option', { name: 'Tab 2' }));
+
+      expect(getByRole('tab', { name: 'Tab 2' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
     });
 
     it('names the tab picker button in a tooltip', async () => {

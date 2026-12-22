@@ -1,13 +1,23 @@
+import { CalendarDate } from '@internationalized/date';
 import { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { baseProps } from '../../stories/lists/base-props';
 import { Checkbox } from '../Checkbox/Checkbox';
+import { ColorPicker } from '../ColorPicker/ColorPicker';
 import { ComboBox } from '../ComboBox/ComboBox';
+import { MonthPicker } from '../DatePicker/MonthPicker';
+import { FileInput } from '../FileInput/FileInput';
+import { FilterListBox } from '../FilterListBox/FilterListBox';
+import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Input } from '../Input/Input';
+import { ListBox } from '../ListBox/ListBox';
+import { Picker } from '../Picker/Picker';
 import { Radio } from '../RadioGroup/Radio';
 import { RadioGroup } from '../RadioGroup/RadioGroup';
 import { Select } from '../Select/Select';
+import { RangeSlider } from '../Slider/RangeSlider';
+import { Slider } from '../Slider/Slider';
 import { Space } from '../Space/Space';
 import { Switch } from '../Switch/Switch';
 import { TextInput } from '../TextInput/TextInput';
@@ -548,11 +558,11 @@ export const WithDefaultValues: Story = {
 
 /**
  * A read-only form: every field keeps its value at full contrast in a recessed
- * box, checked controls show a dark mark instead of the brand color, and
- * nothing takes a hover state. Each field's `readonly` mod comes from the
- * form's `isReadOnly`. A date field is left out: its two-digit segments fail
- * axe's target size, a DateInput issue its own stories carry in the a11y
- * baseline, and a new story has to come in clean.
+ * box, checked controls and sliders show a dark mark instead of the brand
+ * color, and nothing takes a hover state. Each field's `readonly` mod comes from
+ * the form's `isReadOnly`. A DatePicker is left out: its two-digit segments fail
+ * axe's target size. Its own stories carry that in the a11y baseline, and this
+ * one has to stay clean.
  */
 export const ReadOnly: Story = {
   render: function ReadOnly(args) {
@@ -561,9 +571,19 @@ export const ReadOnly: Story = {
         name: 'Ada Lovelace',
         seats: 3,
         region: 'eu',
+        role: 'admin',
+        team: 'data',
+        tags: ['beta', 'internal'],
+        accent: '#7a4dbf',
+        month: new CalendarDate(2026, 8, 1),
         plan: 'pro',
         newsletter: true,
         alerts: true,
+        quota: 40,
+        hours: [9, 17],
+        days: ['mon', 'tue'],
+        owner: 'ada',
+        contract: 'contract.pdf',
       },
     });
 
@@ -579,12 +599,44 @@ export const ReadOnly: Story = {
           <ComboBox.Item key="eu">Europe</ComboBox.Item>
           <ComboBox.Item key="us">United States</ComboBox.Item>
         </ComboBox>
+        <Select name="role" label="Role">
+          <Select.Item key="admin">Admin</Select.Item>
+          <Select.Item key="viewer">Viewer</Select.Item>
+        </Select>
+        <Picker name="team" label="Team">
+          <Picker.Item key="data">Data</Picker.Item>
+          <Picker.Item key="product">Product</Picker.Item>
+        </Picker>
+        <FilterPicker name="tags" label="Tags" selectionMode="multiple">
+          <FilterPicker.Item key="beta">Beta</FilterPicker.Item>
+          <FilterPicker.Item key="internal">Internal</FilterPicker.Item>
+        </FilterPicker>
+        <ColorPicker name="accent" label="Accent color" />
+        <MonthPicker name="month" label="Billing month" />
         <RadioGroup name="plan" label="Plan" orientation="horizontal">
           <Radio value="free">Free</Radio>
           <Radio value="pro">Pro</Radio>
         </RadioGroup>
         <Checkbox name="newsletter">Send the newsletter</Checkbox>
         <Switch name="alerts">Alerts</Switch>
+        <Slider name="quota" label="Quota" />
+        <RangeSlider name="hours" label="Hours" maxValue={24} />
+        <ListBox
+          isCheckable
+          showSelectAll
+          name="days"
+          label="Days"
+          selectionMode="multiple"
+        >
+          <ListBox.Item key="mon">Monday</ListBox.Item>
+          <ListBox.Item key="tue">Tuesday</ListBox.Item>
+          <ListBox.Item key="wed">Wednesday</ListBox.Item>
+        </ListBox>
+        <FilterListBox name="owner" label="Owner">
+          <FilterListBox.Item key="ada">Ada Lovelace</FilterListBox.Item>
+          <FilterListBox.Item key="alan">Alan Turing</FilterListBox.Item>
+        </FilterListBox>
+        <FileInput name="contract" label="Contract" />
       </Form>
     );
   },

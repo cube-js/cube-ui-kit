@@ -3,7 +3,10 @@ import { useState } from 'react';
 import { userEvent, within } from 'storybook/test';
 
 import { ReloadIcon } from '../../icons/ReloadIcon';
-import { VALIDATION_ARGS } from '../../stories/form-field-args';
+import {
+  IS_READ_ONLY_ARG,
+  VALIDATION_ARGS,
+} from '../../stories/form-field-args';
 import { baseProps } from '../../stories/lists/base-props';
 import { Space } from '../Space/Space';
 import { Text } from '../Text/Text';
@@ -171,6 +174,7 @@ export default {
         defaultValue: { summary: false },
       },
     },
+    ...IS_READ_ONLY_ARG,
     ...VALIDATION_ARGS,
     autoFocus: {
       control: { type: 'boolean' },

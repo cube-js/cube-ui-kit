@@ -189,6 +189,7 @@ function DatePicker<T extends DateValue>(
             {showTimeField && (
               <TimeInput
                 label={t('datePicker.time', 'Time')}
+                isReadOnly={props.isReadOnly}
                 value={state.timeValue}
                 placeholderValue={timePlaceholder}
                 granularity={timeGranularity}

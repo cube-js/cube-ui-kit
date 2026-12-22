@@ -12,7 +12,10 @@ import { RightIcon } from '../../icons/RightIcon';
 import { SettingsIcon } from '../../icons/SettingsIcon';
 import { UserIcon } from '../../icons/UserIcon';
 import { NO_SNAPSHOT } from '../../stories/chromatic';
-import { VALIDATION_ARGS } from '../../stories/form-field-args';
+import {
+  IS_READ_ONLY_ARG,
+  VALIDATION_ARGS,
+} from '../../stories/form-field-args';
 import { waitForOverlay } from '../../stories/interactions';
 import { baseProps } from '../../stories/lists/base-props';
 import { Badge } from '../Badge/Badge';
@@ -196,6 +199,7 @@ const meta: any = {
         defaultValue: { summary: false },
       },
     },
+    ...IS_READ_ONLY_ARG,
     ...VALIDATION_ARGS,
 
     /* Field */

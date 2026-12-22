@@ -704,6 +704,28 @@ describe('<FilterListBox />', () => {
     });
   });
 
+  describe('isReadOnly', () => {
+    it('still searches, and offers no new custom value', async () => {
+      const list = (isReadOnly: boolean) => (
+        <FilterListBox allowsCustomValue label="Fruit" isReadOnly={isReadOnly}>
+          {basicItems}
+        </FilterListBox>
+      );
+      const { rerender, getByRole, getAllByRole } = renderWithRoot(list(true));
+      const options = () =>
+        getAllByRole('option').map((option) => option.textContent);
+
+      expect(getByRole('listbox')).toHaveAttribute('aria-readonly', 'true');
+      expect(getByRole('combobox')).not.toHaveAttribute('aria-readonly');
+
+      await userEvent.type(getByRole('combobox'), 'ban');
+      expect(options()).toEqual(['Banana']);
+
+      rerender(list(false));
+      expect(options()).toEqual(['Banana', 'ban']);
+    });
+  });
+
   describe('Accessibility', () => {
     it('should have proper ARIA attributes', () => {
       const { getByRole, getByPlaceholderText } = render(

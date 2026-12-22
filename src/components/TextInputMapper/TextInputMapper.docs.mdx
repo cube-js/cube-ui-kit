@@ -35,6 +35,14 @@ Supports all [Field properties](/docs/getting-started-field-properties--docs)
 
 <Canvas of={TextInputMapperStories.Validation} />
 
+## Read-only State
+
+With `isReadOnly`, the user can focus and read the mappings, but not edit, add or remove one. A custom `KeyComponent` or `ValueComponent` built from UI Kit inputs turns read-only by itself. Any other reads the state from `useProviderProps`, and what it reports while read-only is ignored:
+
+```jsx
+const { isReadOnly } = useProviderProps({});
+```
+
 ## Identifier Keys
 
 Keys such as claim or attribute names are identifiers. Pass `isIdentifier: true` in `keyProps` (or `valueProps`) to keep a phone keyboard from capitalizing or autocorrecting them and the browser from offering past entries, as [`isIdentifier` on TextInput](/docs/forms-textinput--docs) does. It applies when `inputType` is `input` (the default), `textarea` or `combobox`: a `password` input keeps its own text-service defaults.

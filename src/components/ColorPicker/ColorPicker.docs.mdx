@@ -82,9 +82,10 @@ These properties allow direct style application without using the `styles` prop:
 
 The `mods` property accepts the following modifiers you can override:
 
-| Modifier      | Type      | Description              |
-| ------------- | --------- | ------------------------ |
+| Modifier | Type | Description |
+| --- | --- | --- |
 | `placeholder` | `boolean` | No color is selected yet |
+| `readonly` | `boolean` | Set on the trigger while `isReadOnly`: no shadow and no hover state, and a softer border on an outlined trigger, except in high contrast |
 
 The swatch carries its own `empty` modifier while there is no color to show.
 
@@ -164,16 +165,19 @@ function Example() {
 - `Left` / `Right`, `Home` / `End` on a channel slider — moves that channel
 - `Left` / `Right` on the space switcher — moves between HST, LCH and RGB
 
+With `isReadOnly`, the trigger keeps focus and says its color, but the popover doesn't open.
+
 ### Screen Reader Support
 
 - The trigger announces as a button, named by the field label, `aria-label`, or its own text
 - The popover announces as a dialog named "Color picker"
 - Each channel slider sits in a group named after its axis
-- The swatch is decorative; the color is announced as the trigger's text unless you replace it
+- The swatch is decorative; the color is announced as the trigger's name, or as its description when a label, an `aria-label` or your own `children` name it
 
 ### ARIA Properties
 
 - `aria-label` — names the trigger when there is no visible label or text
+- `aria-describedby` — associates the color, then help text and error messages
 - `aria-expanded` — reflects the popover state
 
 ## Best Practices
@@ -184,7 +188,7 @@ function Example() {
    <ColorPicker aria-label="Series color">{null}</ColorPicker>
    ```
 
-2. **Don't**: leave a swatch-only picker unnamed — the swatch says nothing to a screen reader
+2. **Don't**: leave a swatch-only picker unnamed — a screen reader then says its color, but not what the color is for
 
    ```jsx
    <ColorPicker>{null}</ColorPicker>

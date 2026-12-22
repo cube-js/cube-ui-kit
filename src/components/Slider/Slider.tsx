@@ -71,6 +71,7 @@ function Slider(props: CubeSliderProps, ref: FocusableRef<HTMLDivElement>) {
         state,
         isInvalid,
         isValid,
+        isReadOnly,
       }: SliderBaseChildArguments) => {
         return (
           <>
@@ -78,6 +79,7 @@ function Slider(props: CubeSliderProps, ref: FocusableRef<HTMLDivElement>) {
             <SliderTrack
               state={state}
               isDisabled={state.isDisabled}
+              isReadOnly={isReadOnly}
               isInvalid={isInvalid}
               isValid={isValid}
               orientation={orientation}
@@ -89,6 +91,7 @@ function Slider(props: CubeSliderProps, ref: FocusableRef<HTMLDivElement>) {
               inputRef={inputRef}
               trackRef={trackRef}
               isDisabled={state.isDisabled}
+              isReadOnly={isReadOnly}
               isInvalid={isInvalid}
               isValid={isValid}
               styles={thumbStyles}

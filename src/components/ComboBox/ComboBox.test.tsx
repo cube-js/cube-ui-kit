@@ -2457,6 +2457,20 @@ describe('<ComboBox />', () => {
     });
   });
 
+  it('picks an option in a read-only Form it opts out of', async () => {
+    const { getByRole, formInstance } = renderWithForm(
+      <ComboBox isReadOnly={false} label="Color" name="color">
+        {colorItems}
+      </ComboBox>,
+      { formProps: { isReadOnly: true } },
+    );
+
+    await userEvent.type(getByRole('combobox'), 'red');
+    await userEvent.click(getByRole('option'));
+
+    expect(formInstance.getValues()).toEqual({ color: 'red' });
+  });
+
   describe('custom value commits', () => {
     it('trims the text committed on blur', async () => {
       const onSelectionChange = vi.fn();

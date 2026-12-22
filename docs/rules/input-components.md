@@ -21,7 +21,7 @@ Each input component lives in its own folder, `src/components/{ComponentName}/`,
   3. form-derived state (field errors, or `showValid` + a valid field status)
 - `isInvalid` wins over `isValid` when both resolve to `true`.
 - Pass `isInvalid` straight through to React Aria hooks — they accept it natively and have deprecated `validationState` themselves.
-- Honour the resolved `isDisabled` **and** `isReadOnly`: a bound field whose input is disabled or read-only is left out of validation and shows none of the form's errors or valid state (`canEditField` in `engine/field-binding.ts`), so an input that still takes edits while read-only would submit them unchecked. `Slider`, `ListBox`, `FilterListBox`, `FileInput`, `Picker` and `FilterPicker` don't honour `isReadOnly` yet: drop each from this list once it does.
+- Honour the resolved `isDisabled` **and** `isReadOnly`: a bound field whose input is disabled or read-only is left out of validation and shows none of the form's errors or valid state (`canEditField` in `engine/field-binding.ts`), so an input that still takes edits while read-only would submit them unchecked. A read-only form reaches every UI Kit input rendered inside it, a component's own controls too, and through a popover. So a control that isn't the field's value (`TabPicker`'s list, `Pagination`'s selects, a table's row checkboxes) takes `isReadOnly={false}`, and a field hands its resolved `isReadOnly` to the inputs it is built from, as a prop or through a `<Provider>` ([§2](#2-hooks)): without it, a field that opts out with `isReadOnly={false}` keeps read-only parts.
 
 ## 2. Hooks
 
@@ -124,7 +124,7 @@ Every input component renders **both** states. When you add a new one, copy the 
 - **Track and thumb fill** — `Slider` and `RangeSlider`. The state is resolved inside `SliderBase`, so it reaches `SliderThumb` / `SliderTrack` through `SliderBaseChildArguments`, not through the outer props.
 - **Delegated to inner inputs** — `TextInputMapper` forwards `isInvalid` / `isValid` to its `KeyComponent` and `ValueComponent`.
 
-`HueSlider` is not form-attachable (it never calls `useFieldProps`) and has no validation state.
+`HueSlider` binds to the form and shows its validation state through the `Slider` it renders.
 
 ## 7. DOM conventions
 

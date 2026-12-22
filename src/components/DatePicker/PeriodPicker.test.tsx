@@ -1,10 +1,12 @@
 import { CalendarDate, parseDate } from '@internationalized/date';
 
 import { renderWithRoot, userEvent, waitFor, within } from '../../test';
+import { startScreenReader } from '../../test/screen-reader';
 
 import { MonthPicker } from './MonthPicker';
 import { formatPeriod, getWeekNumber, snapToPeriod } from './period';
 import { QuarterPicker } from './QuarterPicker';
+import { WeekPicker } from './WeekPicker';
 import { YearPicker } from './YearPicker';
 
 vi.mock('../../hooks/use-warn');
@@ -166,4 +168,84 @@ describe('<YearPicker />', () => {
     expect(value.month).toBe(1);
     expect(value.day).toBe(1);
   });
+});
+
+describe('read-only', () => {
+  const PICKERS = [
+    ['WeekPicker', WeekPicker, '2026-W19'],
+    ['MonthPicker', MonthPicker, '2026-05'],
+    ['QuarterPicker', QuarterPicker, '2026-Q2'],
+    ['YearPicker', YearPicker, '2026'],
+  ] as const;
+  const DATE = new CalendarDate(2026, 5, 4);
+
+  it.each(PICKERS)(
+    'a %s keeps focus and says its value, but does not open',
+    async (_, Picker, value) => {
+      const onOpenChange = vi.fn();
+      const { getByRole, getByText } = renderWithRoot(
+        <Picker
+          isReadOnly
+          label="Period"
+          defaultValue={DATE}
+          onOpenChange={onOpenChange}
+        />,
+      );
+      const reader = await startScreenReader();
+
+      await reader.press('Tab');
+      expect(getByRole('button')).toHaveFocus();
+      expect(await reader.lastSpokenPhrase()).toBe(
+        `button, Calendar Period, ${value}, not expanded, has popup dialog`,
+      );
+
+      await userEvent.keyboard(
+        '{Enter} {Alt>}{ArrowDown}{ArrowUp}{/Alt}{ArrowDown}',
+      );
+      await userEvent.click(getByRole('button'));
+      await userEvent.click(getByText(value));
+      expect(onOpenChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(PICKERS)('a %s is disabled when it is disabled too', (_, Picker) => {
+    const { getByRole } = renderWithRoot(
+      <Picker isDisabled isReadOnly label="Period" />,
+    );
+
+    expect(getByRole('button')).toBeDisabled();
+  });
+
+  it.each(PICKERS)(
+    'an open %s takes no change, and closes',
+    async (_, Picker) => {
+      const onChange = vi.fn();
+      const { getByRole, queryByRole } = renderWithRoot(
+        <Picker
+          defaultOpen
+          isReadOnly
+          label="Period"
+          defaultValue={DATE}
+          onChange={onChange}
+        />,
+      );
+      const dialog = await waitFor(() => getByRole('dialog'));
+
+      await waitFor(() =>
+        expect(dialog).toContainElement(document.activeElement as HTMLElement),
+      );
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+
+      for (const cell of within(dialog).getAllByRole('gridcell').slice(0, 8)) {
+        await userEvent.click(cell.querySelector('[role="button"]') ?? cell);
+      }
+
+      expect(onChange).not.toHaveBeenCalled();
+
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+    },
+  );
 });
