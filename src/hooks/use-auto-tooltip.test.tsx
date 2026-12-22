@@ -2,6 +2,7 @@ import { ReactElement, RefObject } from 'react';
 
 import { Button } from '../components/Button/Button';
 import { Checkbox } from '../components/Checkbox/Checkbox';
+import { InlineInput } from '../components/InlineInput/InlineInput';
 import { Item } from '../components/Item/Item';
 import { ItemButton } from '../components/ItemButton/ItemButton';
 import { ListBox } from '../components/ListBox/ListBox';
@@ -100,6 +101,13 @@ describe("a disabled control's own tooltip on touch", () => {
         <NumberInput aria-label="Export" tooltip={REASON} {...props} />
       ),
       () => screen.getByRole('textbox'),
+    ],
+    [
+      'InlineInput',
+      (props) => (
+        <InlineInput defaultValue="Export" tooltip={REASON} {...props} />
+      ),
+      () => screen.getByText('Export'),
     ],
   ];
 
@@ -288,6 +296,50 @@ describe("a disabled control's own tooltip on touch", () => {
 
     expect(tooltips).toHaveLength(1);
     expect(tooltips[0]).toHaveTextContent(REASON);
+  });
+
+  // A tooltip that can't open leaves the tap to the one around the control.
+  it.each([
+    ['disabled', { title: REASON, isDisabled: true }],
+    ['focus-only', { title: REASON, trigger: 'focus' as const }],
+  ])(
+    'leaves the tap to a TooltipProvider while its own tooltip is %s',
+    async (_, tooltip) => {
+      renderWithRoot(
+        <TooltipProvider title="Around">
+          {(triggerProps, ref) => (
+            <div {...triggerProps} ref={ref as RefObject<HTMLDivElement>}>
+              <Button isDisabled tooltip={tooltip}>
+                Export
+              </Button>
+            </div>
+          )}
+        </TooltipProvider>,
+      );
+
+      await tap(screen.getByRole('button'));
+
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Around');
+    },
+  );
+
+  // The nearest control decides, not the row around it, which is enabled.
+  it('opens in a row that takes focus', async () => {
+    renderWithRoot(
+      <div role="grid" aria-label="Exports">
+        <div role="row" tabIndex={0}>
+          <div role="gridcell">
+            <Button isDisabled tooltip={REASON}>
+              Export
+            </Button>
+          </div>
+        </div>
+      </div>,
+    );
+
+    await tap(screen.getByRole('button'));
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(REASON);
   });
 
   // It only repeats the label, as on a `Tag`, whose tap leaves it closed too.

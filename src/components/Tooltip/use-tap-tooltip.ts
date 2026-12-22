@@ -4,7 +4,10 @@ import { MouseEvent, PointerEvent, RefObject, useRef, useState } from 'react';
 import { useInteractOutside } from 'react-aria';
 
 import { useFrameFocusDismiss } from '../../hooks/use-frame-focus-dismiss';
-import { CONTROL_SELECTOR } from '../../utils/control-selector';
+import {
+  CONTROL_SELECTOR,
+  DISABLED_SELECTOR,
+} from '../../utils/control-selector';
 
 import type { CubeTooltipProviderProps } from './TooltipProvider';
 
@@ -151,8 +154,7 @@ export function useTapTooltip({
   const decideTap = (event: PointerEvent) =>
     event.pointerType === 'mouse' ||
     isDisabled ||
-    (yieldToControls &&
-      getControl(event)?.matches(':not(:disabled):not([aria-disabled="true"])'))
+    (yieldToControls && getControl(event)?.matches(DISABLED_SELECTOR) === false)
       ? null
       : !isOpen;
 

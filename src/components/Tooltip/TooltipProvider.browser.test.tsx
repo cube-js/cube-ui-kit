@@ -2,7 +2,6 @@ import { RefObject } from 'react';
 
 import { renderWithRoot, screen, waitFor } from '../../test';
 import { centerOf, tapAt, useTouchEmulation } from '../../test/touch';
-import { Button } from '../Button/Button';
 import { Radio } from '../RadioGroup/Radio';
 
 import { TooltipProvider } from './TooltipProvider';
@@ -83,30 +82,6 @@ describe('<TooltipProvider /> render function on a touch screen', () => {
     });
 
     await tapAt(centerOf(screen.getByText('Columns')));
-
-    await waitFor(() =>
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
-    );
-  });
-
-  it("toggles a disabled control's own tooltip", async () => {
-    renderWithRoot(
-      <div style={{ padding: 40 }}>
-        <Button isDisabled tooltip="Nothing to export yet">
-          Export
-        </Button>
-      </div>,
-    );
-
-    const button = screen.getByRole('button');
-
-    await tapAt(centerOf(button));
-
-    expect(await screen.findByRole('tooltip')).toHaveTextContent(
-      'Nothing to export yet',
-    );
-
-    await tapAt(centerOf(button));
 
     await waitFor(() =>
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),

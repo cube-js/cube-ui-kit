@@ -53,9 +53,10 @@ export interface UseAutoTooltipOptions {
   /** The caller's own ref to the description element, as `labelRef`. */
   descriptionRef?: Ref<HTMLElement>;
   /**
-   * Whether the element is a control that is disabled. A tap on it has no
-   * action to run, so it toggles the tooltip the caller set, which usually says
-   * why the control is disabled. The automatic tooltip stays on hover.
+   * Whether the element is a control that is disabled, or loading and so can't
+   * be pressed. A tap on it has no action to run, so it toggles the tooltip the
+   * caller set, which usually says why the control is disabled. The automatic
+   * tooltip stays on hover.
    */
   isControlDisabled?: boolean;
 }
@@ -716,8 +717,8 @@ export function useAutoTooltip({
     // would read the label twice. A title the caller set does describe it.
     const forwardedProps: Record<string, unknown> = {
       'aria-describedby': hasOwnTitle(tooltip) ? describedBy : undefined,
-      // `useTapTooltip`'s mark, which keeps a tooltip trigger around the element
-      // from taking the same tap.
+      // The mark `useTapTooltip` looks for: a tap goes to the nearest marked
+      // element, so without it a tooltip trigger around this one takes the tap.
       ...(takesTap ? { 'data-tap-tooltip': '' } : null),
     };
 
