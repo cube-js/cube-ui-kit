@@ -860,8 +860,10 @@ const ItemElement = tasty({
           'max calc-size(max-content, size)',
       },
       opacity: {
-        '': 1,
-        'auto-hide-actions': 0,
+        // A floor, so the hidden state stays outside `@media`: jsdom skips those
+        // rules, and a hidden action must read as invisible there.
+        _: 0,
+        '!auto-hide-actions': 1,
         'auto-hide-actions & @actions-revealed': 1,
       },
       transition: {

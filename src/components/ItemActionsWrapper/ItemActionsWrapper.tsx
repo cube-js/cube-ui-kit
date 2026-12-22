@@ -131,8 +131,11 @@ const ItemActionsWrapperElement = tasty({
         '@block-description': 'min ($size - 2bw)',
       },
       opacity: {
-        '': 1,
-        '@actions-hidden': 0,
+        // The hidden and shown states stay outside `@media`, whose rules jsdom
+        // skips, so a test there sees both.
+        _: 0,
+        '!actions-shown & @media(hover: none)': 1,
+        'actions-shown': 1,
       },
       // The run slides in as it fades, but only where it was taking no space to
       // begin with. Where the space is reserved the run has a fixed place in the

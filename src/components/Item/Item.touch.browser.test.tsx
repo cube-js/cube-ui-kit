@@ -164,18 +164,23 @@ describe('Auto-hidden actions on a touch screen', () => {
       const onPress = vi.fn();
 
       renderWithRoot(
-        <ItemButton
-          qa="Row"
-          width="240px"
-          autoHideActions
-          hiddenActionsSpace={hiddenActionsSpace}
-          actions={
-            <ItemButton.Action qa="Action" aria-label="Pin" onPress={onPress} />
-          }
-          onPress={onRowPress}
-        >
-          A row label long enough to run under its actions
-        </ItemButton>,
+        <div style={{ width: 240 }}>
+          <ItemButton
+            qa="Row"
+            autoHideActions
+            hiddenActionsSpace={hiddenActionsSpace}
+            actions={
+              <ItemButton.Action
+                qa="Action"
+                aria-label="Pin"
+                onPress={onPress}
+              />
+            }
+            onPress={onRowPress}
+          >
+            A row label long enough to run under its actions
+          </ItemButton>
+        </div>,
       );
 
       const row = screen.getByTestId('Row');
