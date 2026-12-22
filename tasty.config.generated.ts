@@ -332,6 +332,7 @@ export const runtimeNames = {
     '$input-font-size',
     '$input-letter-spacing',
     '$input-line-height',
+    '$input-shadow',
     '$item-gap',
     '$item-shadow',
     '$large-radius',

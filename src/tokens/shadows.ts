@@ -36,6 +36,11 @@ export const SHADOW_TOKENS: Styles = {
    */
   '$banner-action-shadow':
     '0 1px 2px -.5px #accent-surface-shadow, 0 2px 4px -1px #accent-surface-shadow',
+  /**
+   * Recessed input: `$button-shadow` turned inward, so a field reads as deep as
+   * an outline button reads raised.
+   */
+  '$input-shadow': 'inset 0 1px 2px -.5px #shadow-sm',
   /** Standard card shadow */
   '$card-shadow': '0 .5x 2x #shadow-md',
   /** Standard elevation */

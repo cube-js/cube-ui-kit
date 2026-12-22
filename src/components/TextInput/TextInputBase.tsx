@@ -101,6 +101,11 @@ export const INPUT_WRAPPER_STYLES: Styles = {
     // and only from the keyboard: the pointer can't focus it.
     'disabled & focused': '#primary-text',
   },
+  // Recessed while it can be typed in.
+  shadow: {
+    '': '$input-shadow',
+    'readonly | disabled | shape=plain': false,
+  },
   preset: 't3',
   radius: INPUT_RADIUS,
   cursor: 'text',
@@ -169,7 +174,9 @@ export const DEFAULT_INPUT_STYLES: Styles = {
   recipe: 'reset input / input-autofill',
   placeSelf: 'stretch',
   width: 'initial 100% 100%',
-  transition: 'theme',
+  // Not the fill: the browser's autofill color would fade out in plain sight
+  // once the value is edited, since its clip to the text ends at once.
+  transition: 'color',
   radius: INPUT_RADIUS,
   padding: '$vertical-padding $right-padding $vertical-padding $left-padding',
   textAlign: 'left',
@@ -325,11 +332,11 @@ export interface CubeTextInputBaseProps
   size?: 'small' | 'medium' | 'large' | (string & {});
   /**
    * The shape of the field box.
-   * - `default` - rounded, with a border.
-   * - `plain` - square, with no border at rest, for a field set flush in a
-   *   container that draws its edges, such as a toolbar or a panel header. The
-   *   border keeps its width, and shows on focus and in a valid or invalid
-   *   state.
+   * - `default` - rounded, with a border and an inner shadow.
+   * - `plain` - square, with no shadow and no border at rest, for a field set
+   *   flush in a container that draws its edges, such as a toolbar or a panel
+   *   header. The border keeps its width, and shows on focus and in a valid or
+   *   invalid state.
    * @default "default"
    */
   shape?: 'default' | 'plain';

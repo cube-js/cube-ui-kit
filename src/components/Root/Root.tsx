@@ -106,8 +106,14 @@ configure({
       caretColor: {
         '@autofill': '#primary-text',
       },
-      shadow: {
-        '@autofill': '0 0 0 9999rem #surface inset',
+      // Hides the browser's autofill color, which is `!important`, by clipping
+      // it to the text, which `-webkit-text-fill-color` paints over. Painting a
+      // mask instead would cover the fill and the inner shadow of a field box.
+      // Tasty before 3.26.3 needs the default: without it, `fill` is dropped in
+      // every other state, and the input turns the browser's white.
+      backgroundClip: {
+        '': 'border-box',
+        '@autofill': 'text',
       },
       preset: {
         '@autofill': 'inherit',
