@@ -60,7 +60,7 @@ export default {
       options: ['default', 'plain'],
       control: { type: 'radio' },
       description:
-        'Shape of the field box. `plain` is square with no border at rest, for a field set flush in a container that draws its edges',
+        'Shape of the field box. `plain` is square with no shadow and no border at rest, for a field set flush in a container that draws its edges',
       table: {
         defaultValue: { summary: 'default' },
       },

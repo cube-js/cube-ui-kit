@@ -53,6 +53,8 @@ export const SearchWrapperElement = tasty({
     // header's (`searchRowStyles`).
     radius: 0,
     fill: '#clear',
+    // A row of the list, not a field of its own.
+    shadow: false,
     height: '($size + 1x)',
     $size: {
       '': '$size-md',

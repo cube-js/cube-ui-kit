@@ -45,7 +45,8 @@ export const StyledSearchInput = tasty({
     width: '100%',
     color: '#dark',
     border: '#border bottom',
-    transition: 'theme',
+    // Not the fill (the `input-autofill` recipe says why).
+    transition: 'color',
     radius: 0,
     textAlign: 'left',
     preset: 't3',

@@ -104,10 +104,10 @@ export interface CubeInlineInputProps
   isReadOnly?: boolean;
 
   /**
-   * When true, applies a styled wrapper to the component (border, fill, padding,
-   * fixed height) so it visually matches a `TextInput`. Useful when swapping a
-   * field component (e.g. `Select`) for an `InlineInput` to rename / edit the
-   * current value without a visual jump.
+   * When true, applies a styled wrapper to the component (border, inner shadow,
+   * fill, padding, fixed height) so it visually matches a `TextInput`. Useful
+   * when swapping a field component (e.g. `Select`) for an `InlineInput` to
+   * rename / edit the current value without a visual jump.
    *
    * @default false
    */
@@ -203,6 +203,11 @@ const InlineInputRoot = tasty({
       styled: true,
       'styled & focused': '#primary-text',
       'styled & disabled': true,
+    },
+    shadow: {
+      '': false,
+      styled: '$input-shadow',
+      'styled & (disabled | read-only)': false,
     },
     // Focus ring. Shown when the display element is keyboard-focused
     // (driven on the React side by `isFocusVisible`) and *always* while

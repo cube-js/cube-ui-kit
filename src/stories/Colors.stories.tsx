@@ -426,6 +426,7 @@ const shadowSamples = [
     '$button-primary-shadow',
     '0 1px 2px -.5px #shadow-accent, 0 2px 4px -1px #shadow-accent',
   ],
+  ['$input-shadow', 'inset 0 1px 2px -.5px #shadow-sm'],
   ['$card-shadow', '0 .5x 2x #shadow-md'],
   ['$dialog-shadow', '0 1x 4x #shadow-lg'],
 ] as const;
