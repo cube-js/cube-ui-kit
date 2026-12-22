@@ -97,12 +97,17 @@ configure({
     'input-autofill': {
       // The input's own state, also where the input is a sub-element.
       '@autofill': '@own(:-webkit-autofill | :autofill)',
+      // One kept focusable for its tooltip is disabled only through ARIA.
+      '@autofill-disabled':
+        '@autofill & @own(:disabled | [aria-disabled="true"])',
       appearance: {
         '@autofill': 'none',
       },
       '-webkit-text-fill-color': {
         '': 'currentColor',
         '@autofill': '#primary-text',
+        // The box's own. Not `#current`: the browser forces the input's `color`.
+        '@autofill-disabled': '$current-color',
       },
       caretColor: {
         '@autofill': '#primary-text',
@@ -114,6 +119,11 @@ configure({
       // the clip ends at once, and the color would fade out in plain sight.
       backgroundClip: {
         '@autofill': 'text',
+        // The disabled color is translucent, so the browser's would show
+        // through it. This clips that to the border, which the input doesn't
+        // have. Firefox supports it since 162.
+        '@autofill-disabled & @supports(background-clip: border-area)':
+          'border-area',
       },
       // Chromium's light autofill color would show at the edges of light text.
       // This picks its dark one.
