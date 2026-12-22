@@ -1,5 +1,21 @@
 # @cube-dev/ui-kit
 
+## 0.241.0
+
+### Minor Changes
+
+- [#1915](https://github.com/cube-js/cube-ui-kit/pull/1915) [`70cccabdc`](https://github.com/cube-js/cube-ui-kit/commit/70cccabdcb17849499c6dd547c5ccad5cfe3294b) Thanks [@tenphi](https://github.com/tenphi)! - `Picker` takes `emptyLabel`, the label its list shows when it has no options, as `FilterPicker` and `ComboBox` do. Without it, the list still says "No items". Use it instead of a disabled option that says there is nothing to choose, which the arrow keys stop on and screen readers read as an unavailable choice.
+
+### Patch Changes
+
+- [#1914](https://github.com/cube-js/cube-ui-kit/pull/1914) [`570e81d23`](https://github.com/cube-js/cube-ui-kit/commit/570e81d2348abebc4b03b954c0b9f96dba037218) Thanks [@tenphi](https://github.com/tenphi)! - A plain `InfoBadge` in a column header that isn't sortable, has no menu and can't be dragged is now a Tab stop, so its tooltip opens from the keyboard: in an `ItemTable`, and in a `DataTable` with `cellSelectionMode="none"` and no `cellMenu`. Tree tables (`getRowChildren`) don't get this yet: Tab still skips their headers. On a touch screen, a tap in such a header now opens the tooltip of an `ItemBadge` or a `TooltipProvider` too.
+
+- [#1913](https://github.com/cube-js/cube-ui-kit/pull/1913) [`92998b161`](https://github.com/cube-js/cube-ui-kit/commit/92998b1617a3944d5c1896477f1285a450af89b6) Thanks [@tenphi](https://github.com/tenphi)! - An autofilled disabled field keeps its disabled text color instead of turning `#primary-text`, as an enabled one does.
+
+- [#1911](https://github.com/cube-js/cube-ui-kit/pull/1911) [`b25957c36`](https://github.com/cube-js/cube-ui-kit/commit/b25957c369eeec69d6d6aeaba30e9e11a4f11c9b) Thanks [@tenphi](https://github.com/tenphi)! - An autofilled field keeps the fill of its box: a disabled or read-only one no longer turns white, and a `fill` you set on the field with `styles` still shows. An autofilled `InlineInput` no longer shows the browser's autofill color, and its text turns `#primary-text`, as in the other fields. If you use the `input-autofill` recipe on your own input, paint the `fill` on the box around it and keep `fill` out of the input's `transition`: the recipe now clips the browser's color to the text instead of covering the input with `#surface`. A field's inner input now transitions only its `color`, so set `transition` too if your `inputStyles` animate another property.
+
+- [#1910](https://github.com/cube-js/cube-ui-kit/pull/1910) [`4ee11f41d`](https://github.com/cube-js/cube-ui-kit/commit/4ee11f41dddaf0c73071ec94e8a6d1aebcf3c516) Thanks [@tenphi](https://github.com/tenphi)! - **Palette**: with a nearly black brand color, such as `#111827`, solid buttons in light mode now get lighter on hover and lighter still when pressed. Before, some of these colors got darker on hover and lighter when pressed, and others got darker on both. Dark mode and the default palette look the same as before.
+
 ## 0.240.0
 
 ### Minor Changes
