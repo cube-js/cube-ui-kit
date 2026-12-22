@@ -106,7 +106,8 @@ configure({
       '-webkit-text-fill-color': {
         '': 'currentColor',
         '@autofill': '#primary-text',
-        // The box's own. Not `#current`: the browser forces the input's `color`.
+        // The nearest color set through Tasty, usually the box's. Not
+        // `#current`: the browser forces the input's `color`.
         '@autofill-disabled': '$current-color',
       },
       caretColor: {
@@ -120,8 +121,8 @@ configure({
       backgroundClip: {
         '@autofill': 'text',
         // The disabled color is translucent, so the browser's would show
-        // through it. This clips that to the border, which the input doesn't
-        // have. Firefox supports it since 162.
+        // through it. This clips that to the input's border, which is absent or
+        // opaque. Firefox supports it since 162.
         '@autofill-disabled & @supports(background-clip: border-area)':
           'border-area',
       },
