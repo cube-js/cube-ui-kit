@@ -280,19 +280,27 @@ const ACCENT_TEXT_CONTRAST: ContrastSpec = { apca: [60, 85] };
 const ACCENT_TEXT_HOVER_CONTRAST: ContrastSpec = { apca: [75, 92] };
 
 /**
- * Tone steps of the brand fill ramp, measured from `accent-surface` in both accent
- * arrangements.
+ * The brand fill ramp, in both accent arrangements: `hover` is the farthest step, in tone
+ * from `accent-surface`, and the other two sit part of the way to it, in percent.
+ *
+ * Only `hover` picks a side. A step that would pass tone 0 is mirrored to the lighter
+ * side (`autoFlip`), so steps that each picked their own sent a color seed below tone 9
+ * darker on hover and lighter when pressed. Mixing toward one end keeps every step on
+ * its side: lighter below tone 9 in light, darker everywhere else.
+ *
+ * The percents land 3 and 6 tones down from the fill at any tone when mixed in linear
+ * light (`space: 'srgb'`), and 2.5 to 3.6 tones apart when the ramp goes up.
  *
  * Only the fill itself carries a contrast floor. A floor on a step fails either way:
  * solved against the white label it lands on the fill's own tone wherever the floor sets
  * that tone, as high contrast always does on the shipped palette, and solved against the
- * fill it pushes the step to near-black or white. A step is darker than the fill, so the
- * white label only gains contrast on it. The exception is a color seed below tone 9,
- * where a step that would pass 0 is mirrored to the lighter side (`autoFlip`).
+ * fill it pushes the step to near-black or white. A darker step only gains contrast with
+ * the white label, and a lighter one starts from a fill so dark that the label has
+ * contrast to spare.
  */
 const ACCENT_RAMP = {
-  surface2: '-3',
-  surface3: '-6',
+  surface2: 36.6,
+  surface3: 69.7,
   hover: '-9',
 } as const;
 
@@ -911,8 +919,8 @@ function accentFillColors(accent: AccentSeed): ColorMap {
   // hover.
   const brand = accent == null ? null : { from: accent.color };
 
-  // Everything here is `mode: 'fixed'`, so the brand color does not flip between
-  // schemes, and every fill is a background for a white label.
+  // Everything here is `mode: 'fixed'`, or a mix of two colors that are, so the brand
+  // color does not flip between schemes, and every fill is a background for a white label.
   return {
     // A hard white root, and the PRIMARY label: every `type="primary"` item in
     // `src/themes/item-themes.ts` writes `#white` directly.
@@ -934,19 +942,21 @@ function accentFillColors(accent: AccentSeed): ColorMap {
             mode: 'fixed',
           },
     'accent-surface-2': {
-      ...brand,
+      type: 'mix',
       base: 'accent-surface',
-      tone: ACCENT_RAMP.surface2,
-      mode: 'fixed',
+      target: 'accent-surface-hover',
+      value: ACCENT_RAMP.surface2,
+      space: 'srgb',
     },
     'accent-surface-3': {
-      ...brand,
+      type: 'mix',
       base: 'accent-surface',
-      tone: ACCENT_RAMP.surface3,
-      mode: 'fixed',
+      target: 'accent-surface-hover',
+      value: ACCENT_RAMP.surface3,
+      space: 'srgb',
     },
-    // Hover variant of `accent-surface` for the `#<theme>-hover` aliases, a step
-    // darker than the pressed fill.
+    // Hover variant of `accent-surface` for the `#<theme>-hover` aliases, a step past
+    // the pressed fill.
     'accent-surface-hover': {
       ...brand,
       base: 'accent-surface',
