@@ -38,7 +38,7 @@ A text input component that allows users to input custom text entries with a key
 - **`rows`** `number` — Number of visible rows for multiline input
 - **`resize`** `string` — CSS resize value for multiline input (e.g. `'vertical'`, `'none'`)
 - **`size`** `'small' | 'medium' | 'large'` (default: `medium`) — Input size
-- **`shape`** `'default' | 'plain'` (default: `default`) — Shape of the field box. `plain` is square with no border at rest, for a field set flush in a container that draws its edges, such as a toolbar or a panel header. Its border keeps its width and shows on focus and in a valid or invalid state, so nothing shifts
+- **`shape`** `'default' | 'plain'` (default: `default`) — Shape of the field box. `plain` is square with no shadow and no border at rest, for a field set flush in a container that draws its edges, such as a toolbar or a panel header. Its border keeps its width and shows on focus and in a valid or invalid state, so nothing shifts
 - **`autoComplete`** `string` — HTML [`autocomplete`](https://developer.mozilla.org/en-US/docs/Web/HTML/Attributes/autocomplete) token that tells the browser what to autofill (`email`, `username`, `off`, …). The lowercase `autocomplete` alias is deprecated.
 - **`isIdentifier`** `boolean` (default: `false`) — Whether the field holds an identifier, such as a name, key, token or attribute name, rather than prose. Turns off the browser's text services: `autocapitalize="none"`, `autocorrect="off"`, `spellcheck="false"` and `autocomplete="off"`, so a phone keyboard neither starts the value with a capital nor rewrites it, and the browser offers no past entries. An explicit `autoComplete`, `autoCorrect` or `spellCheck` prop, or any of the four attributes in `inputProps`, still wins. iOS still offers contact AutoFill above the keyboard: no attribute turns that off
 - **`ignorePasswordManagers`** `boolean` (default: `false`) — Whether password manager extensions should leave the field alone: for the text field paired with a secret that is not the user's own login, such as a key ID or a client ID. See [PasswordInput](/docs/forms-passwordinput--docs#a-secret-that-is-not-a-login)
@@ -132,7 +132,7 @@ The `mods` prop accepts the following modifiers you can override:
 - **`multiline`** `boolean` — Set for a multiline input.
 - **`prefix`** `boolean` — Indicates presence of prefix content.
 - **`suffix`** `boolean` — Indicates presence of suffix content.
-- **`shape`** `'default' | 'plain'` — Set from `shape`: `plain` drops the radius, and the border colour at rest.
+- **`shape`** `'default' | 'plain'` — Set from `shape`: `plain` drops the radius and the shadow, and the border colour at rest.
 
 ## Variants
 

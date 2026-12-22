@@ -95,7 +95,8 @@ configure({
       fill: '#clear',
     },
     'input-autofill': {
-      '@autofill': ':-webkit-autofill | :autofill',
+      // The input's own state, also where the input is a sub-element.
+      '@autofill': '@own(:-webkit-autofill | :autofill)',
       appearance: {
         '@autofill': 'none',
       },
@@ -109,11 +110,18 @@ configure({
       // Hides the browser's autofill color, which is `!important`, by clipping
       // it to the text, which `-webkit-text-fill-color` paints over. Painting a
       // mask instead would cover the fill and the inner shadow of a field box.
+      // So the input must leave its fill to the box around it, and must not
+      // transition it: the clip ends at once, and the color would fade in sight.
       // Tasty before 3.26.3 needs the default: without it, `fill` is dropped in
       // every other state, and the input turns the browser's white.
       backgroundClip: {
         '': 'border-box',
         '@autofill': 'text',
+      },
+      // The browser's light autofill color would thicken light text at its
+      // edges. This picks its dark one.
+      colorScheme: {
+        '@autofill & @dark': 'dark',
       },
       preset: {
         '@autofill': 'inherit',

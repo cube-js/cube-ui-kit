@@ -174,8 +174,7 @@ export const DEFAULT_INPUT_STYLES: Styles = {
   recipe: 'reset input / input-autofill',
   placeSelf: 'stretch',
   width: 'initial 100% 100%',
-  // Not the fill: the browser's autofill color would fade out in plain sight
-  // once the value is edited, since its clip to the text ends at once.
+  // Not the fill (the `input-autofill` recipe says why).
   transition: 'color',
   radius: INPUT_RADIUS,
   padding: '$vertical-padding $right-padding $vertical-padding $left-padding',

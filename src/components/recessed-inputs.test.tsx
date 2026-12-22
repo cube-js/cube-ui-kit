@@ -65,20 +65,52 @@ describe('Recessed inputs', () => {
       />,
     ],
     ['FileInput', 'FileInputWrapper', <FileInput key="a" label="Field" />],
+    [
+      'a styled InlineInput',
+      'InlineInput',
+      <InlineInput key="a" isStyled aria-label="Field" value="a" />,
+    ],
   ])('recesses %s', (_, boxQa, field) => {
     renderWithRoot(field);
 
     expect(shadowOf(screen.getByTestId(boxQa))).toBe(RECESSED);
   });
 
-  it.each<[string, ReactElement]>([
-    ['a disabled', <TextInput key="a" isDisabled label="Field" />],
-    ['a read-only', <TextInput key="a" isReadOnly label="Field" />],
-    ['a plain', <TextInput key="a" label="Field" shape="plain" />],
-  ])('leaves %s field flat', (_, field) => {
+  it.each<[string, string, ReactElement]>([
+    [
+      'a disabled field',
+      'InputWrapper',
+      <TextInput key="a" isDisabled label="Field" />,
+    ],
+    [
+      'a read-only field',
+      'InputWrapper',
+      <TextInput key="a" isReadOnly label="Field" />,
+    ],
+    [
+      'a plain field',
+      'InputWrapper',
+      <TextInput key="a" label="Field" shape="plain" />,
+    ],
+    [
+      'an InlineInput',
+      'InlineInput',
+      <InlineInput key="a" aria-label="Field" value="a" />,
+    ],
+    [
+      'a disabled styled InlineInput',
+      'InlineInput',
+      <InlineInput key="a" isDisabled isStyled aria-label="Field" value="a" />,
+    ],
+    [
+      'a read-only styled InlineInput',
+      'InlineInput',
+      <InlineInput key="a" isReadOnly isStyled aria-label="Field" value="a" />,
+    ],
+  ])('leaves %s flat', (_, boxQa, field) => {
     renderWithRoot(field);
 
-    expect(shadowOf(screen.getByTestId('InputWrapper'))).not.toBe(RECESSED);
+    expect(shadowOf(screen.getByTestId(boxQa))).not.toBe(RECESSED);
   });
 
   it("leaves a list's search row flat", () => {
@@ -102,17 +134,27 @@ describe('Recessed inputs', () => {
   /**
    * The browser's autofill color is hidden by clipping it to the text: a mask
    * painted over it would cover the box's shadow. jsdom can't autofill, so the
-   * test reads the rule.
+   * test reads the rules that name the state, and checks that they describe the
+   * `<input>` itself.
    */
   it.each<[string, ReactElement]>([
     ['TextInput', <TextInput key="a" label="Field" />],
-    ['InlineInput', <InlineInput key="a" aria-label="Field" value="a" />],
+    [
+      'InlineInput',
+      <InlineInput key="a" isEditing aria-label="Field" value="a" />,
+    ],
   ])('does not cover the box of an autofilled %s', (_, field) => {
     const { container } = renderWithRoot(field);
-    const css = getCSSTextForNode(container);
+    const input = screen.getByRole('textbox');
+    const autofillRules = [
+      ...getCSSTextForNode(container).matchAll(
+        /([^{}]+):where\(:is\(:-webkit-autofill, :autofill\)\)\s*\{([^}]*)\}/g,
+      ),
+    ].filter(([, selector]) => input.matches(selector.trim()));
+    const styles = autofillRules.map(([, , declarations]) => declarations);
 
-    expect(css).toMatch(/:autofill\)[^{]*\{[^}]*background-clip:\s*text/);
-    expect(css).not.toMatch(/:autofill\)[^{]*\{[^}]*box-shadow/);
+    expect(styles.join()).toMatch(/background-clip:\s*text/);
+    expect(styles.join()).not.toMatch(/box-shadow/);
   });
 
   // The autofill clip must not cost the input its transparent `fill` in the
@@ -122,7 +164,7 @@ describe('Recessed inputs', () => {
     const { container } = renderWithRoot(<TextInput label="Field" />);
 
     expect(getCSSTextForNode(container)).toMatch(
-      /:not\(:autofill\)\)[^{]*\{[^}]*background-color:\s*transparent/,
+      /:not\(:-webkit-autofill, :autofill\)[^{]*\{[^}]*background-color:\s*transparent/,
     );
   });
 });
