@@ -14,7 +14,7 @@ import { mergeProps } from '../../utils/merge-props';
 
 import { DatePickerSegment } from './DatePickerSegment';
 import { DateFieldBase, Granularity } from './types';
-import { formatSegments } from './utils';
+import { formatSegments, useLatestConfirmPlaceholder } from './utils';
 
 const DateInputElement = tasty({
   role: 'presentation',
@@ -46,14 +46,16 @@ export function DatePickerInput<T extends DateValue>(
   let { isDisabled, isReadOnly, isRequired, useLocale: useLocaleProp } = props;
   let ref = useRef(null);
   let { locale } = useLocale();
-  let state = useDateFieldState({
-    ...props,
-    minValue: props.minValue ?? undefined,
-    maxValue: props.maxValue ?? undefined,
-    placeholderValue: props.placeholderValue ?? undefined,
-    locale: useLocaleProp ? locale : 'en-US',
-    createCalendar,
-  });
+  let state = useLatestConfirmPlaceholder(
+    useDateFieldState({
+      ...props,
+      minValue: props.minValue ?? undefined,
+      maxValue: props.maxValue ?? undefined,
+      placeholderValue: props.placeholderValue ?? undefined,
+      locale: useLocaleProp ? locale : 'en-US',
+      createCalendar,
+    }),
+  );
 
   if (useLocaleProp == null) {
     state.segments = formatSegments(state.segments);
