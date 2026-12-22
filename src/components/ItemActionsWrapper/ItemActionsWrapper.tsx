@@ -69,6 +69,12 @@ const ItemActionsWrapperElement = tasty({
     // height. Read off the row rather than plumbed through as a prop, because
     // `Item` is what decides the placement and it defaults by type.
     '@block-description': ':has(> [data-description="block"])',
+    // Auto-hidden actions while they are hidden. Never on a device without
+    // hover, which shows them at rest: nothing could reveal them there, since a
+    // tap runs the row.
+    '@actions-hidden': '!actions-shown & !@media(hover: none)',
+    // Read by `$actions-width`: whether hidden actions keep their width.
+    '$actions-at-rest': { '': 0, '@media(hover: none)': 1 },
 
     display: 'grid',
     position: 'relative',
@@ -126,7 +132,7 @@ const ItemActionsWrapperElement = tasty({
       },
       opacity: {
         '': 1,
-        '!actions-shown': 0,
+        '@actions-hidden': 0,
       },
       // The run slides in as it fades, but only where it was taking no space to
       // begin with. Where the space is reserved the run has a fixed place in the
@@ -134,8 +140,8 @@ const ItemActionsWrapperElement = tasty({
       // appearing.
       translate: {
         '': '0 0',
-        '!actions-shown & !preserve-actions-space': '.5x 0',
-        '!actions-shown & !preserve-actions-space & :dir(rtl)': '-.5x 0',
+        '@actions-hidden & !preserve-actions-space': '.5x 0',
+        '@actions-hidden & !preserve-actions-space & :dir(rtl)': '-.5x 0',
       },
       transition: 'theme, translate',
 
@@ -155,8 +161,12 @@ const ItemActionsWrapperElement = tasty({
     ActionsChild: {
       $: '>Actions>*',
       pointerEvents: {
-        '': 'auto',
-        '@own(pointer-transparent) | !actions-shown': 'none',
+        '': 'none',
+        // Apart from the shown state below, so that one stays outside `@media`:
+        // jsdom skips those rules, and a shown action must take a click there.
+        '!@own(pointer-transparent) & !actions-shown & @media(hover: none)':
+          'auto',
+        '!@own(pointer-transparent) & actions-shown': 'auto',
       },
     },
 
@@ -319,7 +329,7 @@ export interface ItemActionsWrapperProps {
   disableActionsFocus?: boolean;
   /**
    * Hide the actions until the row is hovered, focused, or holds a pressed
-   * control.
+   * control. A device without hover shows them at rest.
    * @default false
    */
   autoHideActions?: boolean;
@@ -492,7 +502,7 @@ export function ItemActionsWrapper(props: ItemActionsWrapperProps) {
         '$actions-width':
           areActionsVisible || !autoHideActions || preserveActionsSpace
             ? `${actionsWidth}px`
-            : '0px',
+            : `($actions-at-rest * ${actionsWidth}px)`,
         ...(typeof size === 'number' && { $size: `${size}px` }),
       }}
     >

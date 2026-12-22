@@ -162,6 +162,7 @@ export interface CubeItemProps extends BaseProps, ContainerStyleProps {
   pinnedActions?: ReactNode;
   /**
    * When true, actions are hidden by default and shown only on hover, focus, or focus-within.
+   * A device without hover (a touch screen) shows them at rest.
    * `hiddenActionsSpace` decides how the row makes room for them.
    */
   autoHideActions?: boolean;
@@ -171,8 +172,8 @@ export interface CubeItemProps extends BaseProps, ContainerStyleProps {
    * - `preserve`: hidden actions keep their width; only their opacity changes.
    * - `suffix`: hidden actions take no width; shown, they take the suffix's place
    *   and the suffix fades out. The suffix slot also holds the `hotkeys` hint and a
-   *   loading icon in it; with the slot empty, it works as `collapse`. Plain `Item`
-   *   only: `ItemButton` does not support it.
+   *   loading icon in it; with the slot empty, or on a device without hover, it
+   *   works as `collapse`. Plain `Item` only: `ItemButton` does not support it.
    * @default "collapse"
    */
   hiddenActionsSpace?: 'collapse' | 'preserve' | 'suffix';
@@ -428,9 +429,13 @@ const ItemElement = tasty({
     '@native-row': 'menu-native-row',
     '@interacted':
       'active | :hover | :focus | :focus-within | :has([data-pressed])',
+    // When auto-hidden actions show. A device without hover shows them at rest:
+    // nothing could reveal them there, since a tap runs the row.
+    '@actions-revealed':
+      '(@interacted & !inside-wrapper) | (inside-wrapper & actions-shown) | @media(hover: none)',
     // A plain Item's auto-hidden actions while they are hidden.
     '@actions-collapsed':
-      'auto-hide-actions & !preserve-actions-space & !inside-wrapper & !@interacted',
+      'auto-hide-actions & !preserve-actions-space & !inside-wrapper & !@actions-revealed',
     // The `actions` run on a row of its own below the label and description
     // (only when there is a run: pinned controls alone never move).
     // `actionsBelowState` widens it with a condition of the caller's, which can
@@ -441,7 +446,10 @@ const ItemElement = tasty({
     // Shown auto-hidden actions that take the suffix's place
     // (`hiddenActionsSpace="suffix"`). Hidden, they collapse as above. Never
     // with `@actions-below`, which auto-hidden actions don't take.
-    '@actions-in-suffix': 'actions-replace-suffix & @interacted',
+    // Nor on a device without hover: actions always on show would hide the
+    // suffix for good, so there they sit beside it.
+    '@actions-replace-suffix': 'actions-replace-suffix & !@media(hover: none)',
+    '@actions-in-suffix': '@actions-replace-suffix & @interacted',
     // An `after-label` suffix on the label's line, above an inline description
     // that runs under both (see `gridTemplate`).
     '@suffix-on-label-line':
@@ -609,7 +617,7 @@ const ItemElement = tasty({
       // Restore padding when actions are hidden AND no other visible end content
       '@actions-collapsed & !has-suffix & !has-right-icon & !has-pinned-actions':
         '$inline-padding',
-      'inside-wrapper & !has-suffix & !has-right-icon & !has-pinned-actions & !preserve-actions-space & !actions-shown':
+      'inside-wrapper & !has-suffix & !has-right-icon & !has-pinned-actions & !preserve-actions-space & !@actions-revealed':
         '$inline-padding',
     },
     '$label-padding-bottom': {
@@ -630,7 +638,7 @@ const ItemElement = tasty({
     // then, as the label does (`$label-padding-right`).
     '$suffix-padding-right': {
       '': '$inline-padding',
-      'has-right-icon | (has-actions & inside-wrapper & (actions-shown | preserve-actions-space))': 0,
+      'has-right-icon | (has-actions & inside-wrapper & (@actions-revealed | preserve-actions-space))': 0,
     },
     '$description-padding-right': {
       '': '$inline-padding',
@@ -791,14 +799,14 @@ const ItemElement = tasty({
         // no hit area, and hiding them never sends them back to a column of
         // their own, which would narrow the label for the length of their
         // width transition.
-        'actions-replace-suffix': 'suffix',
+        '@actions-replace-suffix': 'suffix',
         // Below, the run takes a row of its own under every other slot, from
         // the label's column (the description's, when that spans the row) to
         // the end.
         '@actions-below': '3 / 3 / auto / -1',
         '@actions-below & description=block': '3 / 1 / auto / -1',
       },
-      placeSelf: { '': 'stretch', 'actions-replace-suffix': 'stretch end' },
+      placeSelf: { '': 'stretch', '@actions-replace-suffix': 'stretch end' },
       // Below, the run starts where the text does and wraps onto more lines.
       placeContent: { _: 'end', '@actions-below': 'center start' },
       flow: { '': undefined, '@actions-below': 'row wrap' },
@@ -810,7 +818,7 @@ const ItemElement = tasty({
         '@actions-below': 'min 0',
         // Actions in the suffix's cell on the label's line alone take that
         // line's height: a row's would stretch the line, and the row, taller.
-        'actions-replace-suffix & @suffix-on-label-line': 'auto',
+        '@actions-replace-suffix & @suffix-on-label-line': 'auto',
       },
       padding: {
         _: '0 $side-padding',
@@ -846,7 +854,7 @@ const ItemElement = tasty({
           'max calc-size(max-content, size)',
         'has-actions-content & auto-hide-actions & !preserve-actions-space':
           'max 0px',
-        'has-actions-content & auto-hide-actions & (!preserve-actions-space & ((@interacted & !inside-wrapper) | (inside-wrapper & actions-shown)))':
+        'has-actions-content & auto-hide-actions & !preserve-actions-space & @actions-revealed':
           'max calc-size(max-content, size)',
         'has-actions-content & auto-hide-actions & preserve-actions-space':
           'max calc-size(max-content, size)',
@@ -854,7 +862,7 @@ const ItemElement = tasty({
       opacity: {
         '': 1,
         'auto-hide-actions': 0,
-        'auto-hide-actions & ((@interacted & !inside-wrapper) | (inside-wrapper & actions-shown))': 1,
+        'auto-hide-actions & @actions-revealed': 1,
       },
       transition: {
         '': 'width $transition ease-out, opacity $transition ease-out, padding $transition ease-out',
@@ -885,7 +893,7 @@ const ItemElement = tasty({
         '@actions-collapsed': '0 $side-padding',
         // Actions that take the suffix's place are never at the end, shown or
         // hidden: keeping both paddings keeps the row still as they show.
-        'actions-replace-suffix': '0 $side-padding',
+        '@actions-replace-suffix': '0 $side-padding',
         '@actions-below': '$block-padding top, $side-padding left right',
       },
     }),
