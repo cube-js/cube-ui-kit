@@ -62,10 +62,12 @@ import {
 } from './row-menu';
 import {
   findMountedRow,
+  isMoveUnsettled,
   pinnedColumnsRevealOffset,
   revealAroundTable,
   rowRevealOffset,
   scrollFadeWidth,
+  settlingOffsets,
 } from './row-reveal';
 import { RowAction, RowActionContext } from './RowAction';
 import {
@@ -118,6 +120,7 @@ import type { NavigateArg } from '../../providers/navigation.types';
 import type { ColorThemeConfig } from '../../tokens/color-theme';
 import type { CubeMenuTriggerProps } from '../Menu/MenuTrigger';
 import type { ColumnSortState } from './column-header';
+import type { SettlingOffsets } from './row-reveal';
 import type { TableBodyItem, TableBodySections } from './table-body-sections';
 import type { TableTreeNode } from './table-tree';
 import type {
@@ -3009,6 +3012,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     index: number;
   }>({ key: null, index: 0 });
   const pendingRowFocus = useRef<Key | null>(null);
+  // Set while a move's row has focus but the next render can still unmount it.
+  const settlingRow = useRef<SettlingOffsets | null>(null);
   const ownedRow = useRef<HTMLTableRowElement | null>(null);
   const menuOrigin = useRef<{
     key: Key;
@@ -3086,6 +3091,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     return findMountedRow(localBodyRef.current, key);
   }
 
+  /** Gives up a row move under way, leaving focus and the scroll as they are. */
+  function endRowMove() {
+    pendingRowFocus.current = null;
+    settlingRow.current = null;
+  }
+
   function focusFlatRow(next: FlatRowFocus | null) {
     if (!next) return;
     pendingRowFocus.current = next.key;
@@ -3112,10 +3123,14 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       target.focus({ preventScroll: true });
       if (scrollerRef.current)
         revealFocusedRow(target, scrollerRef.current, isHeaderSticky);
+      settlingRow.current = shouldVirtualize
+        ? settlingOffsets(virtualizer, scrollerRef.current)
+        : null;
     }
   }
 
-  // Complete a virtual move after the destination mounts. A removed focused
+  // Complete a virtual move after the destination mounts, and repeat it while
+  // the rows measured on the way can still unmount it. A removed focused
   // row uses its last DOM position to choose the closest surviving neighbor.
   // Concrete focus outside the table always wins over this delayed work.
   useLayoutEffect(() => {
@@ -3127,9 +3142,15 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       active !== document.body &&
       !scrollerRef.current?.contains(active)
     ) {
-      pendingRowFocus.current = null;
+      endRowMove();
       return;
     }
+    if (
+      pendingRowFocus.current == null &&
+      isMoveUnsettled(settlingRow.current, virtualizer, scrollerRef.current)
+    )
+      pendingRowFocus.current = focusedRow.key;
+    settlingRow.current = null;
     const wasUnmounted =
       pendingRowFocus.current == null && previous && !previous.isConnected;
     if (wasUnmounted && focusedRowIndex >= 0) {
@@ -3151,9 +3172,19 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       : restingRow;
     // Recompute only the current pending destination as row measurements
     // settle; no asynchronous requests remain for superseded row keys.
-    if (next) focusFlatRow(next);
-    else {
-      pendingRowFocus.current = null;
+    if (next) {
+      focusFlatRow(next);
+      // The row with focus unmounted before the destination mounts: wait on the
+      // scroller, where keys still count from the destination.
+      if (
+        pendingRowFocus.current != null &&
+        document.activeElement === document.body
+      ) {
+        scrollerRef.current?.focus({ preventScroll: true });
+        pendingRowFocus.current = next.key;
+      }
+    } else {
+      endRowMove();
       ownedRow.current = null;
       scrollerRef.current?.focus({ preventScroll: true });
     }
@@ -3671,7 +3702,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       return false;
 
     const target = event.target as HTMLElement;
-    if (target === event.currentTarget) {
+    if (target === event.currentTarget && pendingRowFocus.current != null) {
+      moveRowFocus(restingRow?.index ?? 0, event.key);
+    } else if (target === event.currentTarget) {
       switch (event.key) {
         case 'Home':
           focusFlatRow(focusableRowFrom(0, 1));
@@ -4077,6 +4110,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             layout.pinnedEndWidth,
           );
           if (!hasFlatRowNavigation) return;
+          // Any focus ends a move still settling. The move's own starts it anew.
+          settlingRow.current = null;
           const found = rowFromEvent(event.target);
           if (!found || focusableRowFrom(found.index, 1)?.key !== found.key) {
             pendingRowFocus.current = null;
@@ -4112,7 +4147,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             target instanceof Element &&
             !event.currentTarget.contains(target)
           ) {
-            pendingRowFocus.current = null;
+            endRowMove();
             // A row menu lives in a portal, but still owns the row's focus.
             if (!target.closest('[role="menu"]')) ownedRow.current = null;
             return;
@@ -4133,7 +4168,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
               owned.isConnected &&
               !scrollerRef.current?.contains(document.activeElement)
             ) {
-              pendingRowFocus.current = null;
+              endRowMove();
               ownedRow.current = null;
             }
           });

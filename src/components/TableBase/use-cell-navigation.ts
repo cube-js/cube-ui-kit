@@ -5,10 +5,12 @@ import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 
 import {
   heightOf,
+  isMoveUnsettled,
   pinnedColumnsRevealOffset,
   pinnedRowsBeside,
   revealAroundTable,
   rowRevealOffset,
+  settlingOffsets,
 } from './row-reveal';
 
 import type { Key } from '@react-types/shared';
@@ -18,6 +20,7 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   RefObject,
 } from 'react';
+import type { SettlingOffsets } from './row-reveal';
 import type { CubeTableColumnLayout } from './types';
 import type { useCellSelection } from './use-cell-selection';
 
@@ -154,12 +157,8 @@ export function useCellNavigation<T>({
   );
   // A move whose cell was not mounted yet, completed after the windows catch up.
   const pendingRef = useRef<CubeTableNavCell | null>(null);
-  // Set while a move's cell has focus but the row window was picked for another
-  // offset, so the next render can still unmount it: that offset, and the one
-  // the move left the scroller at. Any other offset is a scroll of the user's.
-  const settlingRef = useRef<readonly (number | null | undefined)[] | null>(
-    null,
-  );
+  // Set while a move's cell has focus but the next render can still unmount it.
+  const settlingRef = useRef<SettlingOffsets | null>(null);
   // The cell or tree row this hook last focused, to notice a window unmounting
   // it or its row going.
   const ownedRef = useRef<HTMLElement | null>(null);
@@ -236,19 +235,6 @@ export function useCellNavigation<T>({
     )?.[0];
 
     if (offset != null) virtualizer.scrollToOffset(offset);
-  }
-
-  /**
-   * Whether the row window was picked for another offset than the scroller's.
-   * Rows measured as they mount move the scroller at once, but the virtualizer
-   * reads its offset on the scroll event that follows. Until then it can unmount
-   * the very rows on screen.
-   */
-  function isRowWindowBehind() {
-    return (
-      isVirtualized &&
-      virtualizer.scrollOffset !== scrollerRef.current?.scrollTop
-    );
   }
 
   /** The row at a navigation index: -1 is the header row. */
@@ -645,8 +631,8 @@ export function useCellNavigation<T>({
       // A scroll event's columns render after it. When this move scrolled
       // back before they did, they would unmount the cell just focused.
       resetColumnRange();
-      settlingRef.current = isRowWindowBehind()
-        ? [virtualizer.scrollOffset, scrollerRef.current?.scrollTop]
+      settlingRef.current = isVirtualized
+        ? settlingOffsets(virtualizer, scrollerRef.current)
         : null;
 
       return;
@@ -1028,11 +1014,11 @@ export function useCellNavigation<T>({
       return;
     }
 
-    // Rows measured since the move can have moved the scroller on, so a window
-    // still behind repeats it, unless the user has scrolled meanwhile.
-    const isUnsettled =
-      isRowWindowBehind() &&
-      !!settlingRef.current?.includes(virtualizer.scrollOffset);
+    const isUnsettled = isMoveUnsettled(
+      settlingRef.current,
+      virtualizer,
+      scroller,
+    );
     const pending = pendingRef.current ?? (isUnsettled ? tabStop : null);
 
     settlingRef.current = null;
