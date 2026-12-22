@@ -1699,17 +1699,25 @@ describe('accent color seeds', () => {
   });
 
   it('keeps the fill ramp separated in every scheme and theme', () => {
-    // Rest, hover, pressed and `-hover`, each darker than the one before. The label
-    // floor can move the first fill, and in high contrast it always does on the shipped
-    // palette, so a step solved against the same floor lands on the same tone. Each step
-    // has to start from the fill itself.
-    for (const accent of [undefined, '#0EA5E9']) {
+    // Rest, hover, pressed and `-hover`, each further from the fill on one side: darker,
+    // or lighter for a brand below tone 9 in light, which has no room to darken. Only the
+    // themes whose light fill is the brand get lighter: a status theme keeps its own fill,
+    // and `special` raises a near-black one off its dark surface.
+    //
+    // The label floor can move the first fill, and in high contrast it always does on the
+    // shipped palette, so a step solved against the same floor lands on the same tone.
+    // Each step has to start from the fill itself.
+    const BRAND_THEMES = ['', 'primary-'];
+    // On each side of tone 9: `#1f2937` is at 11.8, `#1a1a1a` at 6.2, `#111827` at 5.6.
+    const NEAR_BLACK = ['#1a1a1a', '#111827'];
+
+    for (const accent of [undefined, '#0EA5E9', '#1f2937', ...NEAR_BLACK]) {
       for (const scheme of ['light', 'dark'] as const) {
         for (const highContrast of [false, true]) {
           const tokens = renderPaletteTokens({ accent, scheme, highContrast });
 
           for (const theme of FILL_THEMES) {
-            const [rest, hovered, pressed, darkest] = [
+            const [rest, hovered, pressed, farthest] = [
               '',
               '-2',
               '-3',
@@ -1719,9 +1727,16 @@ describe('accent color seeds', () => {
             );
             const label = `${accent ?? 'default'} ${theme || 'default-'}accent-surface @ ${scheme}, hc=${highContrast}`;
 
-            expect(rest - hovered, label).toBeGreaterThan(2);
-            expect(hovered - pressed, label).toBeGreaterThan(2);
-            expect(pressed - darkest, label).toBeGreaterThan(2);
+            const isLighter =
+              scheme === 'light' &&
+              accent != null &&
+              NEAR_BLACK.includes(accent) &&
+              BRAND_THEMES.includes(theme);
+            const side = isLighter ? 1 : -1;
+
+            expect(side * (hovered - rest), label).toBeGreaterThan(2);
+            expect(side * (pressed - hovered), label).toBeGreaterThan(2);
+            expect(side * (farthest - pressed), label).toBeGreaterThan(2);
           }
         }
       }
