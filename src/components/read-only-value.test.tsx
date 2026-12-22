@@ -390,19 +390,21 @@ describe.each(CASES)('read-only <%s />', (_, testCase) => {
     await waitFor(() => expect(read()).not.toEqual(shown));
   });
 
-  // `false` is the field's own word against the form's. One edit is enough: the
-  // two states are resolved once, before any of them.
-  it('changes when it opts out of a read-only Form', async () => {
-    const { formInstance } = renderWithForm(
-      field({ name: 'field', isReadOnly: false }),
-      { formProps: { isReadOnly: true, defaultValues: { field: value } } },
-    );
-    const [[, edit]] = edits;
+  // `false` is the field's own word against the form's. Every edit: a part of
+  // the field may read the form's state on its own.
+  it.each(edits)(
+    'changes on %s when it opts out of a read-only Form',
+    async (_, edit) => {
+      const { formInstance } = renderWithForm(
+        field({ name: 'field', isReadOnly: false }),
+        { formProps: { isReadOnly: true, defaultValues: { field: value } } },
+      );
 
-    await edit();
+      await edit();
 
-    await waitFor(() =>
-      expect(formInstance.getValues()).not.toEqual({ field: value }),
-    );
-  });
+      await waitFor(() =>
+        expect(formInstance.getValues()).not.toEqual({ field: value }),
+      );
+    },
+  );
 });

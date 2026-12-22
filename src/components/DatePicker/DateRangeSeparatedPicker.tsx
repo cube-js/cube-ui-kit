@@ -297,6 +297,7 @@ function DateRangeSeparatedPicker<T extends DateValue>(
                 {showTimeField && (
                   <TimeInput
                     label={t('datePicker.time', 'Time')}
+                    isReadOnly={props.isReadOnly}
                     value={startState.timeValue}
                     placeholderValue={timePlaceholder}
                     granularity={timeGranularity}
@@ -365,6 +366,7 @@ function DateRangeSeparatedPicker<T extends DateValue>(
               {showTimeField && (
                 <TimeInput
                   label={t('datePicker.time', 'Time')}
+                  isReadOnly={props.isReadOnly}
                   value={endState.timeValue}
                   placeholderValue={timePlaceholder}
                   granularity={timeGranularity}

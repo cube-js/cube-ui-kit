@@ -268,6 +268,7 @@ function DateRangePicker<T extends DateValue>(
     <Space>
       <TimeInput
         label={t('datePicker.startTime', 'Start time')}
+        isReadOnly={props.isReadOnly}
         value={state.timeRange?.start || null}
         placeholderValue={timePlaceholder}
         granularity={timeGranularity}
@@ -279,6 +280,7 @@ function DateRangePicker<T extends DateValue>(
       />
       <TimeInput
         label={t('datePicker.endTime', 'End time')}
+        isReadOnly={props.isReadOnly}
         value={state.timeRange?.end || null}
         placeholderValue={timePlaceholder}
         granularity={timeGranularity}

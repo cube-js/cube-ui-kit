@@ -95,6 +95,8 @@ function TextInputMapper(
   });
 
   const counterRef = useRef(0);
+  // Whether a row holds text that isn't in the value yet.
+  const hasDraftRef = useRef(false);
 
   let {
     qa,
@@ -160,9 +162,6 @@ function TextInputMapper(
   }, [JSON.stringify(value)]);
 
   const onMappingsChange = useEvent((newMappings: Mapping[]) => {
-    // A row submits on blur too, which a read-only field still gets.
-    if (isLocked) return;
-
     const newValue = newMappings.reduce(
       (acc, { key, value }) => {
         acc[key.trim()] = value.trim();
@@ -214,6 +213,10 @@ function TextInputMapper(
   ValueComponent = ValueComponent ?? TextInputMapperInput;
 
   const onKeyChange = useEvent((id: number, value: string) => {
+    // The rows' own inputs are read-only, but a custom one may not be.
+    if (isReadOnly) return;
+
+    hasDraftRef.current = true;
     mappings.forEach((mapping) => {
       if (mapping.id === id) {
         mapping.key = value;
@@ -224,6 +227,9 @@ function TextInputMapper(
   });
 
   const onValueChange = useEvent((id: number, value: string) => {
+    if (isReadOnly) return;
+
+    hasDraftRef.current = true;
     mappings.forEach((mapping) => {
       if (mapping.id === id) {
         mapping.value = value;
@@ -234,6 +240,11 @@ function TextInputMapper(
   });
 
   const onSubmit = useEvent(() => {
+    // A read-only row still blurs. That changes nothing, unless it holds text
+    // typed before the field turned read-only.
+    if (isReadOnly && !hasDraftRef.current) return;
+
+    hasDraftRef.current = false;
     onMappingsChange(mappings);
   });
 

@@ -1,10 +1,19 @@
 import { CalendarDate, CalendarDateTime } from '@internationalized/date';
 
-import { act, renderWithRoot, userEvent, waitFor, within } from '../../test';
+import {
+  act,
+  renderWithForm,
+  renderWithRoot,
+  userEvent,
+  waitFor,
+  within,
+} from '../../test';
 import { Button } from '../Button';
 import { Dialog, DialogTrigger } from '../Dialog';
 
 import { DatePicker } from './DatePicker';
+import { DateRangePicker } from './DateRangePicker';
+import { DateRangeSeparatedPicker } from './DateRangeSeparatedPicker';
 
 vi.mock('../../hooks/use-warn');
 
@@ -283,3 +292,41 @@ describe('<DatePicker />', () => {
     await waitFor(() => expect(selectedDate()).toHaveFocus());
   });
 });
+
+it.each([
+  ['DatePicker', DatePicker],
+  ['DateRangePicker', DateRangePicker],
+  ['DateRangeSeparatedPicker', DateRangeSeparatedPicker],
+])(
+  '%s that opts out of a read-only Form has editable times in its popover',
+  async (_, Picker) => {
+    const { baseElement } = renderWithForm(
+      <Picker isReadOnly={false} label="Date" granularity="minute" />,
+      { formProps: { isReadOnly: true } },
+    );
+    const triggers = baseElement.querySelectorAll('[data-popover-trigger]');
+
+    for (const trigger of triggers) {
+      await userEvent.click(trigger);
+
+      const dialog = await waitFor(() => {
+        const element =
+          baseElement.querySelector<HTMLElement>('[data-qa="Dialog"]');
+        expect(element).toBeTruthy();
+        return element!;
+      });
+      const hours = within(dialog).getAllByRole('spinbutton', {
+        name: /hour/i,
+      });
+
+      hours.forEach((hour) =>
+        expect(hour).not.toHaveAttribute('aria-readonly'),
+      );
+
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    }
+
+    expect(triggers.length).toBeGreaterThan(0);
+  },
+);

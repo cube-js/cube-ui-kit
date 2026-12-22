@@ -216,9 +216,9 @@ describe('FileInput value and selection lifecycle', () => {
 
     view.rerender(input(true));
 
-    const native = view.getByLabelText<HTMLInputElement>('Attachment', {
+    const native = view.getByLabelText('Attachment', {
       selector: 'input',
-    });
+    }) as HTMLInputElement;
 
     // jsdom gives a picked file no path of its own.
     Object.defineProperty(native, 'value', {
