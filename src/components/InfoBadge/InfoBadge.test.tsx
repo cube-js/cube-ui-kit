@@ -2,10 +2,12 @@ import { createRef, ReactNode, useState } from 'react';
 
 import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
 import { Button } from '../Button/Button';
+import { DataTable } from '../DataTable/DataTable';
 import { Dialog } from '../Dialog/Dialog';
 import { DialogTrigger } from '../Dialog/DialogTrigger';
 import { ItemButton } from '../ItemButton/ItemButton';
 import { ItemTable } from '../ItemTable/ItemTable';
+import { Menu } from '../Menu/Menu';
 import { Switch } from '../Switch/Switch';
 import { TextInput } from '../TextInput/TextInput';
 
@@ -547,6 +549,135 @@ describe('<InfoBadge />', () => {
 
       await userEvent.click(toggle);
       await waitFor(() => expect(badge).toHaveAttribute('tabindex', '0'));
+    });
+
+    /**
+     * With cell navigation off, a header that isn't sortable, has no menu and
+     * can't be dragged takes focus from a click only, so its badge keeps its
+     * own Tab stop.
+     */
+    describe('in a table header', () => {
+      const badgeTitle = (
+        <>
+          Orders <InfoBadge tooltip="Some details" />
+        </>
+      );
+      const data = [{ id: 'r0', name: 'Paid', orders: 1 }];
+      const columns = [
+        { key: 'name', title: 'Name', isRowHeader: true },
+        { key: 'orders', title: badgeTitle },
+      ];
+
+      it('is a Tab stop when only a click focuses the header', async () => {
+        renderWithRoot(
+          <ItemTable aria-label="Rows" data={data} columns={columns} />,
+        );
+
+        const badge = screen.getByTestId('InfoBadge');
+
+        expect(badge.closest('th')).toHaveAttribute('tabindex', '-1');
+
+        await userEvent.tab();
+
+        expect(badge).toHaveFocus();
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(
+          'Some details',
+        );
+      });
+
+      it('is a Tab stop in the header of a column group', () => {
+        renderWithRoot(
+          <DataTable
+            aria-label="Rows"
+            data={data}
+            cellSelectionMode="none"
+            columns={[
+              { key: 'name', title: 'Name' },
+              { key: 'group', title: badgeTitle, children: [columns[1]] },
+            ]}
+          />,
+        );
+
+        const badges = screen.getAllByTestId('InfoBadge');
+
+        expect(badges).toHaveLength(2);
+
+        for (const badge of badges) {
+          expect(badge).toHaveAttribute('tabindex', '0');
+        }
+      });
+
+      it.each([
+        ['sortable', { isSortable: true }],
+        [
+          'one with a menu',
+          { header: { menu: <Menu.Item key="hide">Hide</Menu.Item> } },
+        ],
+      ])('gives its Tab stop up once the header turns %s', async (_, extra) => {
+        const table = (props: object) => (
+          <ItemTable
+            aria-label="Rows"
+            data={data}
+            columns={[columns[0], { ...columns[1], ...props }]}
+          />
+        );
+        const { rerender } = renderWithRoot(table({}));
+        const badge = () => screen.getByTestId('InfoBadge');
+
+        expect(badge()).toHaveAttribute('tabindex', '0');
+
+        rerender(table(extra));
+
+        expect(badge().closest('th')).toHaveAttribute('tabindex', '0');
+        await waitFor(() => expect(badge()).not.toHaveAttribute('tabindex'));
+      });
+
+      it('gives its Tab stop up once the header can be dragged', async () => {
+        const table = (isColumnReorderable: boolean) => (
+          <DataTable
+            aria-label="Rows"
+            data={data}
+            columns={columns}
+            cellSelectionMode="none"
+            isColumnReorderable={isColumnReorderable}
+          />
+        );
+        const { rerender } = renderWithRoot(table(false));
+        const badge = () => screen.getByTestId('InfoBadge');
+
+        expect(badge()).toHaveAttribute('tabindex', '0');
+
+        rerender(table(true));
+
+        expect(badge().closest('th')).toHaveAttribute('tabindex', '0');
+        await waitFor(() => expect(badge()).not.toHaveAttribute('tabindex'));
+      });
+
+      it('takes no focus while cell navigation is on', async () => {
+        const table = (cellSelectionMode: 'none' | 'range') => (
+          <DataTable
+            aria-label="Rows"
+            data={data}
+            columns={columns}
+            cellSelectionMode={cellSelectionMode}
+          />
+        );
+        const { rerender } = renderWithRoot(table('range'));
+        const badge = () => screen.getByTestId('InfoBadge');
+
+        // The header renders the same `tabindex` in both modes.
+        expect(badge().closest('th')).toHaveAttribute('tabindex', '-1');
+        expect(badge()).not.toHaveAttribute('tabindex');
+
+        rerender(table('none'));
+
+        expect(badge().closest('th')).toHaveAttribute('tabindex', '-1');
+        await waitFor(() => expect(badge()).toHaveAttribute('tabindex', '0'));
+
+        rerender(table('range'));
+
+        await waitFor(() => expect(badge()).not.toHaveAttribute('tabindex'));
+      });
     });
 
     it('becomes a Tab stop beside a control, not inside it', () => {
