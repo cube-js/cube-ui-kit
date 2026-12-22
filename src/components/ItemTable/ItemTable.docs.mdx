@@ -975,7 +975,7 @@ It is built on React Aria's `useMove` — the same hook behind `ResizablePanel` 
 
 Resizing a column fixes its width and the widths of the flexible columns before it, so nothing to its left moves. Flexible columns after it give way, down to their `minWidth`, and keep following the table's width, so the table keeps filling its box. With none after it, the table grows or shrinks instead.
 
-`onColumnResize` fires once the gesture ends rather than on every pixel, a fit included, with only the fixed widths, and `columnWidths` is in the default `persist` list, so pairing `isResizable` with `storageKey` makes a resized table come back the way the user left it.
+`onColumnResize` fires once the gesture ends, a fit included, not on every pixel. It and storage get only the fixed widths, so the other columns stay flexible after a reload. `columnWidths` is in the default `persist` list, so pairing `isResizable` with `storageKey` makes a resized table come back the way the user left it.
 
 <Canvas of={ItemTableStories.ColumnResize} />
 

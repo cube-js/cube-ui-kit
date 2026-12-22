@@ -2,4 +2,4 @@
 "@cube-dev/ui-kit": patch
 ---
 
-Fix `DataTable` and `ItemTable` coming out wider or narrower than their box when some flexible columns stop at their `minWidth` while others stop at their `maxWidth`.
+Fix how `DataTable` and `ItemTable` size flexible columns at their limits. When some stop at `minWidth` and others at `maxWidth`, the table no longer comes out wider or narrower than its box, and the rest share the space by `flex`. A column with a `maxWidth` under 150px no longer grows past it when the table scrolls.

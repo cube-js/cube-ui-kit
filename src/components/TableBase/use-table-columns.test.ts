@@ -129,10 +129,32 @@ describe('useTableColumns', () => {
 
       expect(layout.columns.map((c) => c.width)).toEqual([150, 350]);
     });
+
+    it('keeps a maxWidth under 150 before the table scrolls', () => {
+      // The default 150px floor counted for `c` too: at 301 it jumped from 100
+      // to 150, and the table scrolled with 50px to spare.
+      const layout = resolve({
+        columns: [{ key: 'a' }, { key: 'b' }, { key: 'c', maxWidth: 100 }],
+        containerWidth: 600,
+        columnWidths: { a: 301 },
+      });
+
+      expect(layout.columns.map((c) => c.width)).toEqual([301, 199, 100]);
+      expect(layout.isOverflowing).toBe(false);
+    });
+
+    it('ends on a stored width that is not a number', () => {
+      const layout = resolve({
+        columns: [{ key: 'a' }, { key: 'b' }],
+        columnWidths: { a: NaN },
+      });
+
+      expect(layout.columns).toHaveLength(2);
+    });
   });
 
   describe('freezing for a resize', () => {
-    it('stops at the resized column, in visual order', () => {
+    it('stops before the resized column, in visual order', () => {
       const layout = resolve({
         columns: [
           { key: 'end', pin: 'end' },
@@ -144,33 +166,27 @@ describe('useTableColumns', () => {
         containerWidth: 1000,
       });
 
-      expect(freezeColumnWidths(layout, {}, 'a')).toEqual({
+      expect(freezeColumnWidths(layout, {}, 'start')).toEqual({});
+      expect(freezeColumnWidths(layout, {}, 'b')).toEqual({
         start: 200,
         a: 200,
       });
-      expect(freezeColumnWidths(layout, {}, 'start')).toEqual({ start: 200 });
-      expect(Object.keys(freezeColumnWidths(layout, {}, 'end'))).toHaveLength(
-        5,
-      );
-    });
-
-    it("stops at a width: 'content' column, which it leaves to its content", () => {
-      const layout = resolve({
-        columns: [{ key: 'a' }, { key: 'b', width: 'content' }, { key: 'c' }],
-        contentWidths: { b: 100 },
+      expect(freezeColumnWidths(layout, {}, 'end')).toEqual({
+        start: 200,
+        a: 200,
+        b: 200,
+        c: 200,
       });
-
-      expect(freezeColumnWidths(layout, {}, 'b')).toEqual({ a: 350 });
     });
 
-    it('keeps the widths already stored for the columns after it', () => {
+    it('keeps the widths already stored for the columns from it on', () => {
       const base = { b: 220, c: 260 };
       const layout = resolve({
         columns: [{ key: 'a' }, { key: 'b' }, { key: 'c' }],
         columnWidths: base,
       });
 
-      expect(freezeColumnWidths(layout, base, 'a')).toEqual({
+      expect(freezeColumnWidths(layout, base, 'b')).toEqual({
         a: 320,
         ...base,
       });
