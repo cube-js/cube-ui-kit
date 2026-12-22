@@ -147,7 +147,7 @@ interface CubeItemTableColumn<T> {
 
   width?: number | 'content'; // fixed px, or as wide as its content; not with `flex`
   flex?: number;            // weight for the leftover space (default 1)
-  minWidth?: number;        // auto-layout floor (default 150); resizing stops here, else at 40px, or a narrower declared `width`
+  minWidth?: number;        // auto-layout floor (default 150, or a smaller `maxWidth`); resizing stops here, else at 40px, or a narrower declared `width`
   maxWidth?: number;
   pin?: 'start' | 'end';    // sticky to an edge during horizontal scroll
   isHidden?: boolean;
@@ -210,6 +210,7 @@ Customizes the root frame. Every internal part of the table is a **sub-element**
 **Sub-elements:**
 
 - `Scroller` — the single scroll container (both axes)
+- `ScrollFadeStart`, `ScrollFadeEnd` — the fade on a side with columns to scroll to
 - `Table` — the `<table>`
 - `Head`, `HeadRow`, `HeaderCell` — the column header
 - `Body`, `Row`, `Cell` — the data rows
@@ -578,6 +579,8 @@ A bounded height turns the body into a scroller and pins the header. Pinned colu
 The checkbox column stays with the columns pinned to the start, joining their block at its outer edge; with nothing pinned to the start, it scrolls with the rest. The actions column, with the `⋮` and the `primaryRowAction`, is always pinned to the end, so a row's actions stay in reach of a row that scrolls sideways.
 
 A pinned block draws an edge on its inner side only while the table scrolls sideways, where content passes under it. A table that fits shows none. Tab to a header or a control that a pinned column covers scrolls it clear.
+
+A side with more columns to scroll to fades, beside the columns pinned there. The fade goes away at that end. A table with `sections` shows no fade, because it would cover their captions, which stay in view while the columns scroll. There is none either while an `overlay` load dims the table, where the pinned columns leave less than 64px between them, or in forced colors mode.
 
 ```jsx
 <ItemTable
@@ -973,7 +976,9 @@ It enables dragging on its own, so rows that are only ever dragged out need noth
 
 It is built on React Aria's `useMove` — the same hook behind `ResizablePanel` — so the handle takes **keyboard** input for free: focus it and use the arrow keys, or Home/End to jump to the column's minimum and maximum. A double-click, or Enter, fits the column to its header and its widest rendered cell. Every gesture, the fit included, stops at a declared `minWidth`, else 40px or a narrower px `width` the column declares, and at `maxWidth`; auto layout alone keeps an undeclared column at 150px. A column opts out with `isResizable: false`.
 
-`onColumnResize` fires once the gesture ends rather than on every pixel, a fit included, and `columnWidths` is in the default `persist` list, so pairing `isResizable` with `storageKey` makes a resized table come back the way the user left it.
+Resizing a column fixes its width and the widths of the flexible columns before it, so nothing to its left moves. Flexible columns after it give way, down to their `minWidth`, and keep following the table's width, so the table keeps filling its box. With none after it, the table grows or shrinks instead.
+
+`onColumnResize` fires once the gesture ends, a fit included, not on every pixel. It and storage get only the fixed widths, so the other columns stay flexible after a reload. `columnWidths` is in the default `persist` list, so pairing `isResizable` with `storageKey` makes a resized table come back the way the user left it.
 
 <Canvas of={ItemTableStories.ColumnResize} />
 

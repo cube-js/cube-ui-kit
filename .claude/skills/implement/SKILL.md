@@ -3,7 +3,7 @@ name: implement
 description: "Take a UI Kit task from its issue to a merged PR, stage by stage: understand, Entropy gate, ask, build, review rounds, PR, merge, finish. Use when asked to implement, fix or build a UI Kit task end to end from a Linear issue, a Slack thread, a GitHub issue or a description."
 argument-hint: "[Linear issue, Slack thread, GitHub issue or description]"
 metadata:
-  version: "1.6.0"
+  version: "1.6.1"
 ---
 
 # Implement a UI Kit task
@@ -20,7 +20,7 @@ Start with [Before You Start](../../../AGENTS.md#before-you-start). Then read ev
 
 - **Linear**, through its MCP or CLI: the description, every comment, every image, the attachments, the documents with their comments, and the parent and related issues ([Reading an issue](../../../docs/rules/linear.md)). What you find or design while the task runs goes into the issue's documents, not its comments ([Tracking a task](../../../docs/rules/linear.md)).
 - **Linked sources:** the Slack thread and its files, the Cloud call sites, the designs. A link you cannot open becomes a question in stage 3; never guess at a design you could not see.
-- **Earlier attempts:** `gh pr list --search "<issue ID>" --state all`, and a closed PR's threads.
+- **Earlier attempts:** the PRs that name the issue, closed ones included ([GitHub](../../../docs/rules/commands.md#github)), and a closed PR's threads.
 
 Then the code:
 
@@ -79,7 +79,7 @@ Reviewers are for what you could not check yourself. A change that adds nothing 
 
 ## 6. PR
 
-Push the branch: its pre-push hook runs the full suite unless `pnpm test:once` already passed this tree. Open the PR with `gh pr create`, filling in [the template](../../../.github/PULL_REQUEST_TEMPLATE.md):
+Push the branch: its pre-push hook runs the full suite unless `pnpm test:once` already passed this tree. Open the PR with the command in [GitHub](../../../docs/rules/commands.md#github), filling in [the template](../../../.github/PULL_REQUEST_TEMPLATE.md), and put [nothing private](../../../AGENTS.md#this-repository-is-public) in it:
 
 - **Title:** a Conventional Commit with no issue ID. It becomes the squash commit on `main`, and an ID there closes the issue.
 - **Body:** what changed and why, what you verified and how, and each Linear issue on a line of its own as `Part of <issue ID>` where the template's comment sits ([Linear Issues](../../../docs/rules/linear.md)). For a visible change, name the stories that show it.
@@ -88,10 +88,12 @@ Push the branch: its pre-push hook runs the full suite unless `pnpm test:once` a
 
 ## 7. Merge
 
-- **CI:** follow it with `gh pr checks <PR> --required`, and read a failed job with `gh run view <run> --log-failed`. Fix real failures, and rerun a flake once. The run summary says why each job ran or was skipped ([CI](../../../docs/rules/ci.md#ci-run-what-a-change-can-affect)). A visible change also needs its Chromatic changes accepted, which the required `UI Review` check reports: that is a person's call, so name it in the ready report.
+The commands for each step are in [GitHub](../../../docs/rules/commands.md#github).
+
+- **CI:** follow the required checks, and read a failed job's log. Fix real failures, and rerun a flake once. The run summary says why each job ran or was skipped ([CI](../../../docs/rules/ci.md#ci-run-what-a-change-can-affect)). A visible change also needs its Chromatic changes accepted, which the required `UI Review` check reports: that is a person's call, so name it in the ready report.
 - **Review threads:** answer each one, a bot's or a person's: fix it, or rebut it with evidence. After a push that changes what the PR does, update its body.
 - **Approval:** once the required checks are green and every thread is answered, report the PR ready and ask the user who approves it: the user's go-ahead in this conversation, or the GitHub approval of the person they name. Never merge without that approval.
-- **Merge:** after the approval, squash-merge once every required check is green on the head: `gh pr merge <PR> --squash --match-head-commit <head sha>`. `main` requires the branch to be up to date: when it is behind, rebase onto `origin/main`, push with `--force-with-lease`, and wait for the checks again. A rebase that changes the PR's own diff needs the approval again.
+- **Merge:** after the approval, squash-merge once every required check is green on the head, and pass that head's SHA. `main` requires the branch to be up to date: when it is behind, rebase onto `origin/main`, push with `--force-with-lease`, and wait for the checks again. A rebase that changes the PR's own diff needs the approval again.
 
 **Done when** the PR is merged.
 
@@ -118,4 +120,4 @@ Before each branch's review round, check that its diff holds none of the other b
 
 ## Resuming
 
-Read the plan, `sources.md`, `git log`, `gh pr view`, and the comments and document changes since. Continue at the first stage whose **Done when** does not hold.
+Read the plan, `sources.md`, `git log`, the PR ([GitHub](../../../docs/rules/commands.md#github)), and the comments and document changes since. Continue at the first stage whose **Done when** does not hold.

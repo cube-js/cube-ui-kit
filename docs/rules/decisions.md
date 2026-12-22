@@ -4,7 +4,7 @@ Product and design questions a maintainer already answered, so nobody asks them 
 
 - **What goes here:** an answer that settles later cases too, given by a maintainer in an issue, a PR or a session. An agent records a decision; it never makes one here.
 - **What doesn't:** a choice that matters for one issue only (it stays in that issue), and a rule another file already holds. That file stays the source: link it below instead of repeating it.
-- **One line per decision:** the rule, why, then the date and the issue or PR it came from. A decision that changes is rewritten in place, with the new date.
+- **One line per decision:** the rule, why, then the date and the issue or PR it came from. [This repository is public](../../AGENTS.md#this-repository-is-public), so quote no private context. A decision that changes is rewritten in place, with the new date.
 
 ## Scope and support
 

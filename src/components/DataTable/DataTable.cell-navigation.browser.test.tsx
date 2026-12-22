@@ -4,6 +4,7 @@ import { act, renderWithRoot, screen } from '../../test';
 import { colorDistance, rgbOf, screenshotPixels } from '../../test/pixels';
 import { nativePosition } from '../../test/touch';
 import { Menu } from '../Menu/Menu';
+import { SCROLL_FADE_WIDTH } from '../TableBase/row-reveal';
 
 import { DataTable } from './DataTable';
 
@@ -98,9 +99,9 @@ async function wheelOver(element: HTMLElement, deltaY: number) {
 
 /**
  * The cell is fully inside the scrolling area: below the sticky header and
- * pinned top rows, above pinned bottom rows, and clear of pinned columns. A
- * tree row and a full-width cell span the table, so only their top and
- * bottom are checked.
+ * pinned top rows, above pinned bottom rows, and clear of pinned columns and
+ * of the fade on a side with more to scroll to. A tree row and a full-width
+ * cell span the table, so only their top and bottom are checked.
  */
 function expectClear(element: HTMLElement) {
   const sc = scroller();
@@ -122,11 +123,23 @@ function expectClear(element: HTMLElement) {
   expect(bounds.bottom).toBeLessThanOrEqual(bottom + 1);
   if (element.tagName === 'TR' || element.hasAttribute('data-full-width'))
     return;
-  if (!element.hasAttribute('data-pin')) {
-    expect(bounds.left).toBeGreaterThanOrEqual(left - 1);
+
+  const right = viewport.left + sc.clientLeft + sc.clientWidth;
+
+  if (element.hasAttribute('data-pin')) {
+    expect(bounds.right).toBeLessThanOrEqual(right + 1);
+    return;
   }
+
+  const isAtStart = sc.scrollLeft === 0;
+  // The border box, as in the scroll to the last column below.
+  const isAtEnd = sc.scrollLeft >= sc.scrollWidth - sc.offsetWidth;
+
+  expect(bounds.left).toBeGreaterThanOrEqual(
+    left + (isAtStart ? 0 : SCROLL_FADE_WIDTH) - 1,
+  );
   expect(bounds.right).toBeLessThanOrEqual(
-    viewport.left + sc.clientLeft + sc.clientWidth + 1,
+    right - (isAtEnd ? 0 : SCROLL_FADE_WIDTH) + 1,
   );
 }
 
@@ -158,6 +171,63 @@ async function expectParkedRing(isShown: boolean) {
     if (isShown) expect(colorDistance(pixel(x, y), focus)).toBeLessThan(16);
     else expect(colorDistance(pixel(x, y), focus)).toBeGreaterThan(48);
   }
+}
+
+/**
+ * Presses a key within the current task, which real input can't time. Returns
+ * whether the grid took it.
+ */
+function press(init: KeyboardEventInit) {
+  const event = new KeyboardEvent('keydown', {
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+
+  document.activeElement!.dispatchEvent(event);
+
+  return event.defaultPrevented;
+}
+
+/**
+ * Moves from `from` to the last column of the row above the last, and presses
+ * Home after `from` has left the page but before the far cell takes focus: the
+ * moment a quick key falls into. The columns render first when the move starts
+ * at rest, and the rows when the table is still scrolling. Returns whether the
+ * grid took the Home key.
+ */
+async function pressHomeWhileFarCellMounts(
+  from: HTMLElement,
+  isScrolling: boolean,
+) {
+  await waitForScrollRest();
+
+  const isHomeTaken = new Promise<boolean>((resolve) => {
+    const pressHome = () => resolve(press({ key: 'Home' }));
+    const observer = new MutationObserver(() => {
+      if (from.isConnected) return;
+      observer.disconnect();
+      // The rows render inside the scroll event. A frame callback runs once
+      // that event is over, and before any render it left for later.
+      if (isScrolling) requestAnimationFrame(pressHome);
+      else pressHome();
+    });
+
+    observer.observe(grid(), { childList: true, subtree: true });
+  });
+
+  if (isScrolling) scroller().dispatchEvent(new Event('scroll'));
+  press({ key: 'End', ctrlKey: true });
+  // React renders a key's move in a microtask.
+  await Promise.resolve();
+  press({ key: 'ArrowUp' });
+
+  return isHomeTaken;
+}
+
+/** Past the 150ms the virtualizer counts as scrolling after the last event. */
+function waitForScrollRest() {
+  return act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
 }
 
 function Table(props: Partial<CubeDataTableProps<Row>>) {
@@ -236,6 +306,31 @@ describe('DataTable keyboard cell navigation', () => {
     expectClear(cell('r1', 'name')!);
   });
 
+  it.each([
+    ['at rest', false],
+    ['mid-scroll', true],
+  ])(
+    'takes a key pressed while a far cell scrolls in, %s',
+    async (_, isScrolling) => {
+      renderWithRoot(<Table isVirtualized />);
+      await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+      await enterTable();
+      await key('{ArrowRight}');
+      expect(cell('r0', 'c1')).toHaveFocus();
+
+      expect(
+        await pressHomeWhileFarCellMounts(cell('r0', 'c1')!, isScrolling),
+      ).toBe(true);
+
+      // Settled there: no late render takes the cell away again.
+      await vi.waitFor(() => expect(cell('r198', 'name')).toHaveFocus());
+      await waitForScrollRest();
+      expect(cell('r198', 'name')).toHaveFocus();
+      expectClear(cell('r198', 'name')!);
+    },
+  );
+
   it('reaches a column the column window has not mounted', async () => {
     renderWithRoot(<Table />);
     await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
@@ -300,27 +395,36 @@ describe('DataTable keyboard cell navigation', () => {
     expectClear(cell('r0', 'c1')!);
   });
 
-  it('starts a cell wider than the room beside a pinned column at its edge', async () => {
+  it.each([
+    ['wider than the room, clear of the fade', 410, 320],
+    ['too wide to clear both fades, in the middle', 410, 200],
+    ['at the pinned column where no fade has room', 200, 320],
+  ])('starts a cell %s', async (_, width, cellWidth) => {
     renderWithRoot(
       <Table
-        width="410px"
+        width={`${width}px`}
         columns={[
           { ...COLUMNS[0], width: 150, pin: 'start' },
-          { ...COLUMNS[1], width: 320 },
-          ...COLUMNS.slice(2),
+          COLUMNS[1],
+          { ...COLUMNS[2], width: cellWidth },
+          ...COLUMNS.slice(3),
         ]}
       />,
     );
     await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
 
     await enterTable();
-    await key('{ArrowRight}');
-    expect(cell('r0', 'c1')).toHaveFocus();
+    await key('{ArrowRight}{ArrowRight}');
+    expect(cell('r0', 'c2')).toHaveFocus();
 
     // Its start, where its text begins, comes out from under the pinned
-    // column; its end runs past the scroller's.
-    expect(cell('r0', 'c1')!.getBoundingClientRect().left).toBeCloseTo(
-      cell('r0', 'name')!.getBoundingClientRect().right,
+    // column, and from under the fade beside it as far as it can.
+    const room = scroller().clientWidth - 150;
+    const fade = room < 2 * SCROLL_FADE_WIDTH ? 0 : SCROLL_FADE_WIDTH;
+    const clearance = room < cellWidth ? fade : (room - cellWidth) / 2;
+
+    expect(cell('r0', 'c2')!.getBoundingClientRect().left).toBeCloseTo(
+      cell('r0', 'name')!.getBoundingClientRect().right + clearance,
       0,
     );
   });
@@ -851,6 +955,28 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
     await vi.waitFor(() => expect(cell('g19-2', 'name')).toHaveFocus());
     await expectSettledOn(cell('g19-2', 'name')!);
   });
+
+  it.each([
+    ['at rest', false],
+    ['mid-scroll', true],
+  ])(
+    'takes a key pressed while a far cell scrolls in, %s',
+    async (_, isScrolling) => {
+      renderWithRoot(<TreeTable columns={COLUMNS} />);
+      await vi.waitFor(() => expect(row('big')).toBeInTheDocument());
+
+      await enterTable();
+      await key('{ArrowRight}{ArrowRight}');
+      expect(cell('big', 'c1')).toHaveFocus();
+
+      expect(
+        await pressHomeWhileFarCellMounts(cell('big', 'c1')!, isScrolling),
+      ).toBe(true);
+      await vi.waitFor(() => expect(cell('g19-1', 'name')).toHaveFocus());
+      await waitForScrollRest();
+      await expectSettledOn(cell('g19-1', 'name')!);
+    },
+  );
 
   it('parks a row’s focus when the window unmounts it, and takes none back once it left', async () => {
     renderWithRoot(<TreeTable />);

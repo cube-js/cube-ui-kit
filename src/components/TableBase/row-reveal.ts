@@ -4,6 +4,13 @@
  * of them owns focus.
  */
 
+/**
+ * The width, in px, of the fade on a side the table can scroll to
+ * (`ScrollFadeStart` and `ScrollFadeEnd` in `styled.ts`). Focus comes to rest
+ * clear of it.
+ */
+export const SCROLL_FADE_WIDTH = 32;
+
 export function heightOf(elements: Iterable<Element>) {
   let height = 0;
 
@@ -63,10 +70,24 @@ export function rowRevealOffset(
 }
 
 /**
+ * A scroll fade's width beside the pinned columns: none where the room between
+ * them can't hold the fades of both sides, which would then cover all of it,
+ * and the pinned columns too in less than one fade's width.
+ */
+export function scrollFadeWidth(room: number) {
+  return room < 2 * SCROLL_FADE_WIDTH ? 0 : SCROLL_FADE_WIDTH;
+}
+
+/**
  * How far to scroll `scroller` along the inline axis (as a `scrollLeft` delta)
  * to bring `element`, in a column that scrolls, clear of the columns pinned to
- * either side: by the least distance, or, when it is wider than the room
- * between them, with its left edge at the room's left edge.
+ * either side and of the scroll fades beside them. It moves by the least
+ * distance. An element too wide to clear both fades gets an even share of the
+ * room that is left, and one wider than the room has its left edge clear.
+ *
+ * An end of the scroll has no fade, and the scroller stops there by itself. A
+ * table that hides its fades for another reason, such as group rows, keeps the
+ * same clearance.
  */
 export function pinnedColumnsRevealOffset(
   element: Element,
@@ -76,13 +97,15 @@ export function pinnedColumnsRevealOffset(
 ) {
   const rtl = getComputedStyle(scroller).direction === 'rtl';
   const left = scroller.getBoundingClientRect().left + scroller.clientLeft;
-  const start = left + (rtl ? pinnedEndWidth : pinnedStartWidth);
-  const end =
-    left + scroller.clientWidth - (rtl ? pinnedStartWidth : pinnedEndWidth);
   const bounds = element.getBoundingClientRect();
+  const room = scroller.clientWidth - pinnedStartWidth - pinnedEndWidth;
+  const spare = room - bounds.width;
+  const fade = scrollFadeWidth(room);
+  const clearance = spare < 0 ? fade : Math.min(fade, spare / 2);
+  const start = left + (rtl ? pinnedEndWidth : pinnedStartWidth) + clearance;
+  const end = start + room - 2 * clearance;
 
-  if (bounds.left < start || bounds.width > end - start)
-    return bounds.left - start;
+  if (spare < 0 || bounds.left < start) return bounds.left - start;
 
   return bounds.right > end ? bounds.right - end : 0;
 }

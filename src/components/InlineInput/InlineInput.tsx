@@ -210,14 +210,12 @@ const InlineInputRoot = tasty({
     // indicator regardless of how the user activated it (click vs keyboard).
     // In `styled` mode the border colour transition is enough to indicate
     // focus (matching `TextInput`'s visual), so the outline is suppressed.
-    // Outline doesn't take layout space and respects rounded corners via
-    // `outlineOffset`.
+    // Outline doesn't take layout space and respects rounded corners via its
+    // offset.
     outline: {
-      '': '$ring-width #primary.0',
-      'focused & !styled': '$ring-width #primary',
+      '': '$ring-width #primary.0 / $outline-offset',
+      'focused & !styled': '$ring-width #primary / $outline-offset',
     },
-    // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `outlineOffset` in `styles` must still apply, and Tasty's `/ offset` outranks it (tenphi/tasty#557)
-    outlineOffset: '$outline-offset',
     radius: {
       '': 0,
       focused: true,

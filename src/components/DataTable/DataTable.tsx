@@ -569,11 +569,12 @@ function DataTable<T = any>(
   const layoutRef = useRef<CubeTableColumnLayout<T> | null>(null);
 
   const handleColumnResize = useEvent((key: string, width: number) => {
-    // First move of a drag freezes every column, so this changes exactly one
-    // width instead of re-splitting the flex pool. See `freezeColumnWidths`.
+    // First move of a drag freezes the columns up to this one, so none to its
+    // left moves, and the flexible ones after it give way. See
+    // `freezeColumnWidths`.
     const base =
       draftRef.current ??
-      freezeColumnWidths(layoutRef.current, baseColumnWidths);
+      freezeColumnWidths(layoutRef.current, baseColumnWidths, key);
 
     draftRef.current = { ...base, [key]: Math.round(width) };
     setDraftColumnWidths(draftRef.current);
