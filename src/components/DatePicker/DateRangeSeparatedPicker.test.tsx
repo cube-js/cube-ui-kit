@@ -200,6 +200,30 @@ describe('<DateRangeSeparatedPicker />', () => {
     ).toBeInTheDocument();
   });
 
+  // Clearing an end and picking it again leaves it a plain date beside one with
+  // a time. Compared from the start, that time would put it past the end.
+  it('leaves a plain end date alone when the start moves to its day', async () => {
+    const onChange = vi.fn();
+    const start = new CalendarDateTime(2025, 6, 10, 18, 0);
+    const end = new CalendarDate(2025, 6, 20);
+    const { baseElement } = renderWithRoot(
+      <DateRangeSeparatedPicker<CalendarDate | CalendarDateTime>
+        aria-label="Range"
+        defaultValue={{ start, end }}
+        onChange={onChange}
+      />,
+    );
+    const dialog = await openCalendar(baseElement, 0);
+
+    await user.click(within(dialog).getByRole('button', { name: /June 20/ }));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({
+      start: start.set({ day: 20 }),
+      end,
+    });
+  });
+
   describe('with a time', () => {
     const RANGE = {
       start: new CalendarDateTime(2025, 6, 10, 9, 0),

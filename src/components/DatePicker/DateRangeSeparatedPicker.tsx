@@ -139,7 +139,7 @@ function DateRangeSeparatedPicker<T extends DateValue>(
     const isPastOther =
       value &&
       other &&
-      (part === 'start' ? value.compare(other) > 0 : value.compare(other) < 0);
+      (part === 'start' ? other.compare(value) : value.compare(other)) < 0;
 
     // A day past the other end takes that end along. An end with no time yet got
     // a default one, so on the same day it takes the other end's instead. A new
