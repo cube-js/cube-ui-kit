@@ -343,8 +343,8 @@ function FileInput(allProps: CubeFileInputProps, ref) {
   } = focusableProps;
   const { pressProps, isPressed } = usePress({
     isDisabled,
-    // Every way to open the dialog clicks the native input, inside the box, so
-    // this runs once for each.
+    // The keyboard and a screen reader click the native input too, inside the
+    // box, so this runs once for each press of the field.
     onPress: (e) =>
       tracking.event?.(
         'Button Press',

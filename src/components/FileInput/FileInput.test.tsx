@@ -140,7 +140,7 @@ describe('FileInput value and selection lifecycle', () => {
     expect(box).not.toHaveAttribute('aria-describedby');
   });
 
-  it('reports one button press for each way to open the file dialog', async () => {
+  it('reports one button press for a pointer, a key and a click of the button', async () => {
     const event = vi.fn();
     const view = render(
       <Root tracking={{ event }}>
