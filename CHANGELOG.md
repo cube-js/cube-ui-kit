@@ -1,5 +1,15 @@
 # @cube-dev/ui-kit
 
+## 0.239.1
+
+### Patch Changes
+
+- [#1887](https://github.com/cube-js/cube-ui-kit/pull/1887) [`b04e75f55`](https://github.com/cube-js/cube-ui-kit/commit/b04e75f55c5d505ae0e14de4e6d8eff51a0060a7) Thanks [@tenphi](https://github.com/tenphi)! - `Form`: a disabled or read-only field, set on the input or inherited from its `Form` or `DialogForm`, is now left out of validation, as HTML leaves it. Its rules no longer block `submit()` or `form.validate()`, it no longer counts toward `isValid` and `isInvalid` (a form whose fields are all disabled is valid), and it shows no errors, those set with `setFieldErrors` included. A required, empty disabled field used to stop the form from submitting with no visible reason. Its value still submits as before. A field that becomes disabled or read-only keeps its errors, and they show and count again once it is editable. A submit that disables its own form while it runs, such as `isDisabled={isSubmitting}`, still stops on a field it found invalid. A form that drops a disabled field's rules itself, such as `rules={isDisabled ? [] : rules}`, can drop that workaround. A field whose own `isDisabled` or `isReadOnly` is derived from `isValid` or `isInvalid` now flips on every render, since those leave it out while it is uneditable: derive it from the other fields' state instead. A submit made during a check while a form-wide lock such as `isReadOnly={isValidating}` is on now ends `stale` when that lock frees inputs it didn't check: show `Form.Submit` as loading during the check (`isLoading={isValidating}`) instead of locking the inputs.
+
+- [#1885](https://github.com/cube-js/cube-ui-kit/pull/1885) [`db1a4a0f5`](https://github.com/cube-js/cube-ui-kit/commit/db1a4a0f5d960cbea81cb09c1ba1f47f64290f8d) Thanks [@tenphi](https://github.com/tenphi)! - `Menu`: a hover on a menu that is closing no longer moves focus to its items or closes the popover a menu item opened. The dialog or popover a menu item opened keeps focus and stays open, so the first `Escape` closes it.
+
+- [#1888](https://github.com/cube-js/cube-ui-kit/pull/1888) [`fc51e9f87`](https://github.com/cube-js/cube-ui-kit/commit/fc51e9f87a42c6633249f705ac0aaf47da6e2bd7) Thanks [@tenphi](https://github.com/tenphi)! - `Item`, `ItemButton` and the components built on them, such as `Tabs`: on a device without hover, such as a phone, `autoHideActions` now shows the actions at rest, so a tap can reach them. With `hiddenActionsSpace="suffix"`, they sit beside the suffix there instead of replacing it.
+
 ## 0.239.0
 
 ### Minor Changes
