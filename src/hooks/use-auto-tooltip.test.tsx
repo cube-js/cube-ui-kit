@@ -4,6 +4,7 @@ import { Button } from '../components/Button/Button';
 import { Checkbox } from '../components/Checkbox/Checkbox';
 import { InlineInput } from '../components/InlineInput/InlineInput';
 import { Item } from '../components/Item/Item';
+import { ItemAction } from '../components/ItemAction/ItemAction';
 import { ItemButton } from '../components/ItemButton/ItemButton';
 import { ListBox } from '../components/ListBox/ListBox';
 import { Menu } from '../components/Menu/Menu';
@@ -47,6 +48,15 @@ describe("a disabled control's own tooltip on touch", () => {
         <ItemButton tooltip={REASON} {...props}>
           Export
         </ItemButton>
+      ),
+      () => screen.getByRole('button'),
+    ],
+    [
+      'labelled ItemAction',
+      (props) => (
+        <ItemAction tooltip={REASON} {...props}>
+          Export
+        </ItemAction>
       ),
       () => screen.getByRole('button'),
     ],

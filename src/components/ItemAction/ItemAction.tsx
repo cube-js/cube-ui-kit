@@ -243,16 +243,27 @@ export const ItemAction = forwardRef(function ItemAction(
     ...mods,
   };
 
-  // An explicit label always wins; a tooltip only fills in the accessible name
-  // when there isn't one. Rich tooltip content can't serve as a name, so only
-  // plain strings are used here.
+  // Extract tooltip content and props
+  const tooltipContent =
+    typeof tooltip === 'string'
+      ? tooltip
+      : typeof tooltip === 'object' && tooltip.title
+        ? tooltip.title
+        : undefined;
+
+  const { title: _title, ...tooltipProps } =
+    typeof tooltip === 'object' ? tooltip : {};
+
+  const hasTooltip = !!tooltipContent;
+
+  // An explicit `aria-label` always wins, then the visible label: a tooltip only
+  // names an icon-only action. Rich tooltip content can't serve as a name, so
+  // only plain strings are used here.
   const ariaLabel =
     rest['aria-label'] ||
-    (typeof tooltip === 'string'
-      ? tooltip
-      : typeof tooltip === 'object' && typeof tooltip.title === 'string'
-        ? tooltip.title
-        : undefined);
+    (!children && typeof tooltipContent === 'string'
+      ? tooltipContent
+      : undefined);
 
   // `isDisabled` is dropped from the element: tasty would turn it into the
   // native `disabled` attribute, which `getDisabledElementProps` decides below.
@@ -277,24 +288,11 @@ export const ItemAction = forwardRef(function ItemAction(
       ? -1
       : (rest.tabIndex ?? (rest.excludeFromTabOrder ? -1 : undefined));
 
-  // Extract tooltip content and props
-  const tooltipContent =
-    typeof tooltip === 'string'
-      ? tooltip
-      : typeof tooltip === 'object' && tooltip.title
-        ? tooltip.title
-        : undefined;
-
-  const { title: _title, ...tooltipProps } =
-    typeof tooltip === 'object' ? tooltip : {};
-
-  // Only icon-only actions show their tooltip.
-  const hasTooltip = !children && !!tooltipContent;
-
   // Native `disabled` drops focus. A loading action keeps it, so a keyboard
-  // press doesn't lose its place. So does an action that disables itself while
-  // showing a tooltip, often its only label, which keyboard users reach and read
-  // as on `Button`. One whose host is disabled too stays native.
+  // press doesn't lose its place. So does an action that disables itself and has
+  // a tooltip, often its only label or the reason it is disabled, which keyboard
+  // users reach and read as on `Button`. One whose host is disabled too stays
+  // native.
   //
   // `useAction` already gives a disabled action no activation handlers, a
   // `MenuTrigger`'s `onKeyDown` included.

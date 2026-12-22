@@ -265,7 +265,7 @@ Use `Menu.Item.Action` in the `actions` slot for an independent action associate
 </Menu>
 ```
 
-Up/Down and Home/End include inline actions in DOM order. A disabled action that keeps focus, an icon-only one whose tooltip is its name or a loading one, is reached and does nothing. A natively disabled one, such as every action of a disabled row, is skipped. Tab and Shift+Tab leave the menu rather than visiting each action. Give every action an accessible name that identifies its context, such as “Delete saved workbook”; an icon or a repeated “Delete” label alone does not identify the affected row.
+Up/Down and Home/End include inline actions in DOM order. A disabled action that keeps focus, one with a tooltip or a loading one, is reached and does nothing. A natively disabled one, such as every action of a disabled row, is skipped. Tab and Shift+Tab leave the menu rather than visiting each action. Give every action an accessible name that identifies its context, such as “Delete saved workbook”; an icon or a repeated “Delete” label alone does not identify the affected row.
 
 Keep the label and description non-interactive: text, icons and decorative badges are suitable, but buttons, links and inputs belong outside those content slots. `Menu.Item.Action` supplies the menu-item contract automatically. A custom control in `actions` must provide the same contract, including an appropriate menu-item role, accessible name, `tabIndex={-1}`, disabled behavior and keyboard activation; a generic button is not sufficient. Inline actions support the default DOM-focus mode; combining them with virtual focus is unsupported.
 

@@ -29,7 +29,7 @@ Each host re-exports it as its own `.Action` — `Item.Action`, `ItemButton.Acti
 - **`isLoading`** `boolean` (default: `false`) — Shows a loading spinner in the icon slot and disables the action, like `Button`, so a second press does not run it again. `isDisabled={false}` does not re-enable a loading action.
 - **`isSelected`** `boolean` (default: `false`) — Selected state (works with `icon="checkmark"`)
 - **`isDisabled`** `boolean` (default: `false`) — Disables the action. Inherits from parent; use `isDisabled={false}` to override. Which disabled actions keyboard users can still reach is covered under Accessibility.
-- **`tooltip`** `string | object` — Tooltip content (shown for icon-only buttons)
+- **`tooltip`** `string | object` — Tooltip content, shown on hover and on keyboard focus, with or without a label. A plain-text one also names an icon-only action
 - **`onPress`** `() => void` — Press event handler
 
 ### Base Properties
@@ -44,6 +44,18 @@ Supports [Base properties](/docs/getting-started-base-properties--docs).
 <ItemAction icon={<IconEdit />} tooltip="Edit" onPress={() => edit()} />
 <ItemAction icon={<IconTrash />} tooltip="Delete" theme="danger" />
 ```
+
+### Disabled action with a reason
+
+Give a disabled action its own `tooltip` to say why it is unavailable, as on `Button`. It stays reachable by keyboard and does nothing when pressed. On a touch screen, a tap shows the tooltip.
+
+```jsx
+<ItemAction isDisabled tooltip="Restore the Marketing folder first">
+  Restore
+</ItemAction>
+```
+
+<Story of={ItemActionStories.DisabledWithTooltip} />
 
 ### Loading action
 
@@ -85,7 +97,7 @@ Supports [Base properties](/docs/getting-started-base-properties--docs).
 
 A disabled or loading action stays reachable only where keyboard users need it:
 
-- As on `Button`, a disabled action leaves the tab order, unless it is an icon-only action with a tooltip that disables itself. That one stays a Tab stop and shows its focus ring, so keyboard users can read the tooltip.
+- As on `Button`, a disabled action leaves the tab order, unless it has a tooltip and disables itself. That one stays a Tab stop and shows its focus ring, so keyboard users can read the tooltip.
 - Inside a disabled parent, every disabled button action leaves the tab order.
 - A disabled link action (`to`) stays a Tab stop, even inside a disabled parent.
 - A loading action keeps focus it already has, and its focus ring, so a keyboard press keeps its place, but Tab skips it until loading ends.
@@ -93,5 +105,5 @@ A disabled or loading action stays reachable only where keyboard users need it:
 
 ### ARIA Properties
 
-- `aria-label` – Taken from a plain-text `tooltip` when none is passed.
-- `aria-disabled` – Announces the disabled state where the native `disabled` attribute would drop focus or hover: on a loading action, an icon-only action with a tooltip that disables itself, and a link action. The action is kept inert: activation handlers are dropped and clicks do nothing.
+- `aria-label` – Taken from a plain-text `tooltip` on an icon-only action when none is passed. An action with a label is named by it.
+- `aria-disabled` – Announces the disabled state where the native `disabled` attribute would drop focus or hover: on a loading action, an action with a tooltip that disables itself, and a link action. The action is kept inert: activation handlers are dropped and clicks do nothing.
