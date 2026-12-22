@@ -112,10 +112,7 @@ configure({
       // painted on the input would also hide the fill of the box around it.
       // So the input leaves its fill to that box, and doesn't transition it:
       // the clip ends at once, and the color would fade out in plain sight.
-      // The default value is for Tasty 3.25, which drops the input's `fill`
-      // outside autofill without it: the input turns the browser's white.
       backgroundClip: {
-        '': 'border-box',
         '@autofill': 'text',
       },
       // Chromium's light autofill color would show at the edges of light text.
