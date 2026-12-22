@@ -1,3 +1,4 @@
+import { useDescription } from '@react-aria/utils';
 import { Styles, tasty } from '@tenphi/tasty';
 import {
   ForwardedRef,
@@ -146,7 +147,7 @@ export interface CubeColorPickerProps
   /** Styles of the color swatch. */
   swatchStyles?: Styles;
   'aria-label'?: string;
-  /** Ids of elements that also describe the trigger, beside the field's own description and message. */
+  /** Ids of elements that also describe the trigger, beside its color and the field's own description and message. */
   'aria-describedby'?: string;
 }
 
@@ -274,13 +275,18 @@ export const ColorPicker = forwardRef(function ColorPicker(
       <Text.Placeholder>{placeholder}</Text.Placeholder>
     );
 
-  // A label takes the place of the trigger's text as its name, so the color in
-  // that text becomes the description, as on `Picker`.
-  const colorId = useId();
-  const isDescribedByColor =
+  // The color describes the trigger, unless its own text already names it so.
+  // Custom `children` replace that text, so the color then gets a hidden copy.
+  // The trigger's own text is referenced by id instead: with a copy of it, a
+  // search for that text would find two elements.
+  const shownColorId = useId();
+  const isDescribedByShownColor =
     children === undefined && !!color && !!(props.label || ariaLabel);
+  const { 'aria-describedby': hiddenColorId } = useDescription(
+    children !== undefined && colorText ? colorText : undefined,
+  );
   const triggerDescribedBy =
-    [isDescribedByColor && colorId, ariaDescribedBy]
+    [isDescribedByShownColor ? shownColorId : hiddenColorId, ariaDescribedBy]
       .filter(Boolean)
       .join(' ') || undefined;
 
@@ -319,7 +325,9 @@ export const ColorPicker = forwardRef(function ColorPicker(
           isDisabled={isEditingDisabled}
           autoFocus={autoFocus}
           aria-label={ariaLabel}
-          labelProps={isDescribedByColor ? { id: colorId } : undefined}
+          labelProps={
+            isDescribedByShownColor ? { id: shownColorId } : undefined
+          }
           // The trigger is the control, so the field's description and
           // message describe it too.
           aria-describedby={triggerDescribedBy}

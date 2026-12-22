@@ -209,6 +209,20 @@ describe('<ColorPicker />', () => {
     expect(getByRole('button')).not.toHaveAccessibleDescription();
   });
 
+  it.each([
+    ['a swatch on its own', null],
+    ['a label of its own', 'Accent'],
+  ])('describes %s with its color', (_, children) => {
+    const { getByRole } = renderWithRoot(
+      <ColorPicker aria-label="Brand" defaultValue="#26fcb2">
+        {children}
+      </ColorPicker>,
+    );
+
+    expect(getByRole('button')).toHaveAccessibleName('Brand');
+    expect(getByRole('button')).toHaveAccessibleDescription('#26fcb2');
+  });
+
   it('describes the trigger with its color and the field description', () => {
     const { getByRole } = renderWithRoot(
       <ColorPicker

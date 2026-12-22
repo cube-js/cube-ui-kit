@@ -123,7 +123,7 @@ Drop the label for a compact button — a toolbar, or a cell in a table.
 </ColorPicker>
 ```
 
-Give it an `aria-label` when you do: with no visible text, that is the only thing naming the control. Put the color in it too when a screen reader user needs to know it.
+Give it an `aria-label` when you do: with no visible text, that is the only thing naming the control.
 
 ### A label of your own
 
@@ -172,11 +172,12 @@ With `isReadOnly`, the trigger keeps focus and says its color, but the popover d
 - The trigger announces as a button, named by the field label, `aria-label`, or its own text
 - The popover announces as a dialog named "Color picker"
 - Each channel slider sits in a group named after its axis
-- The swatch is decorative; the color is announced as the trigger's text unless you replace it. When a label or an `aria-label` names the trigger, that text is its description, so both are announced
+- The swatch is decorative; the color is announced as the trigger's name, or as its description when a label, an `aria-label` or your own `children` name it
 
 ### ARIA Properties
 
 - `aria-label` — names the trigger when there is no visible label or text
+- `aria-describedby` — associates the color, then help text and error messages
 - `aria-expanded` — reflects the popover state
 
 ## Best Practices
@@ -187,7 +188,7 @@ With `isReadOnly`, the trigger keeps focus and says its color, but the popover d
    <ColorPicker aria-label="Series color">{null}</ColorPicker>
    ```
 
-2. **Don't**: leave a swatch-only picker unnamed — the swatch says nothing to a screen reader
+2. **Don't**: leave a swatch-only picker unnamed — a screen reader then says its color, but not what the color is for
 
    ```jsx
    <ColorPicker>{null}</ColorPicker>

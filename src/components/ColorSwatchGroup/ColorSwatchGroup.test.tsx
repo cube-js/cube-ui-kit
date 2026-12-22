@@ -232,9 +232,11 @@ describe('<ColorSwatchGroup />', () => {
       );
       const custom = getByTestId('ColorSwatchGroupCustom');
 
-      act(() => custom.focus());
+      // Backwards: it is the last stop, after the swatches.
+      await userEvent.tab({ shift: true });
       expect(custom).toHaveFocus();
-      expect(custom).toHaveAccessibleName('Custom color #123456');
+      expect(custom).toHaveAccessibleName('Custom color');
+      expect(custom).toHaveAccessibleDescription('#123456');
 
       await userEvent.keyboard('{Enter}');
       expect(queryByRole('dialog')).not.toBeInTheDocument();
