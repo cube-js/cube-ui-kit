@@ -9,7 +9,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useHover, usePress } from 'react-aria';
 
+import { useAction } from '../../hooks/use-action';
 import { useCombinedRefs } from '../../hooks/use-combined-refs';
 import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
@@ -22,7 +24,6 @@ import { mergeProps } from '../../utils/merge-props';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { getValidationMods } from '../../utils/resolve-validation-props';
 import { wrapWithField } from '../../utils/wrap-with-field';
-import { Action } from '../Action/Action';
 import { useFieldProps } from '../Form/use-field/use-field-props';
 import { INPUT_WRAPPER_STYLES } from '../TextInput/TextInputBase';
 import {
@@ -38,17 +39,17 @@ import type { ComponentBaseProps } from '../../utils/component-base-props';
 
 // The input box is the one every text field draws (`INPUT_WRAPPER_STYLES`):
 // its fill, border, radius and `$size` height per `size`, so the field lines
-// up with the inputs around it. The box itself is the button that opens the
-// file dialog, so it holds a "Choose file" chip, the file name and the state.
-const FileInputElement = tasty(Action, {
+// up with the inputs around it. It holds the button that opens the file dialog
+// and, beside it, the native input that covers the whole box and takes presses
+// and drops. HTML allows no input inside a button.
+const FileInputElement = tasty({
   qa: 'FileInputWrapper',
   styles: mergeStyles(INPUT_WRAPPER_STYLES, {
+    recipe: 'reset button',
     display: 'flex',
     flow: 'row',
     placeItems: 'center start',
     gap: '1x',
-    // A button sizes to its content even as a flex box, so it is told to
-    // fill the field, as the other inputs do.
     width: '100%',
     textAlign: 'start',
     // The chip sits as far from the left edge as from the top and bottom. The
@@ -70,6 +71,22 @@ const FileInputElement = tasty(Action, {
     // validation color.
     border: {
       'drag-hover': '#primary-accent-text',
+    },
+
+    // Lays its content out as the box does, so `styles` reaches both.
+    Trigger: {
+      $: '>',
+      recipe: 'reset button',
+      display: 'flex',
+      flow: 'inherit',
+      placeItems: 'inherit',
+      gap: 'inherit',
+      placeSelf: 'stretch',
+      flexGrow: 1,
+      width: 'min 0',
+      preset: 'inherit',
+      textAlign: 'inherit',
+      cursor: 'inherit',
     },
 
     Button: {
@@ -137,7 +154,7 @@ const FileInputElement = tasty(Action, {
       $: '> input',
       position: 'absolute',
       inset: 0,
-      opacity: 0.01,
+      opacity: 0,
       cursor: {
         '': '$pointer',
         disabled: 'default',
@@ -151,6 +168,8 @@ const FileInputElement = tasty(Action, {
     },
   }),
 });
+
+const FileTrigger = tasty({ as: 'button', element: 'Trigger' });
 
 const FileControl = tasty({ as: 'input', element: 'Input' });
 
@@ -234,8 +253,9 @@ function FileInput(allProps: CubeFileInputProps, ref) {
         : undefined;
   const reader = useRef<FileReader | null>(null);
 
-  // `Action` hands its ref a focusable handle, not the element.
-  const actionRef = useRef<FocusableRefValue<HTMLElement>>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  // `useAction` hands its ref a focusable handle, not the element.
+  const triggerRef = useRef<FocusableRefValue<HTMLElement>>(null);
 
   const inputRef = useCombinedRefs(inputRefProp);
 
@@ -268,16 +288,17 @@ function FileInput(allProps: CubeFileInputProps, ref) {
     }
   });
 
-  // The button is the root, so `inputStyles` styles the same element and wins
+  // The box is the root, so `inputStyles` styles the same element and wins
   // over `styles`, as `wrapperStyles` does on the date pickers.
   const { styles, field } = splitFieldLayout(props, {
     overStyles: inputStyles,
   });
 
-  // The button is the control: the label points at the hidden native input so
-  // that clicking it opens the file dialog, but the button is what takes focus.
-  // So it names itself — the label, or its own `aria-label`, then what it says
-  // — and takes the field's description and message.
+  // The button is the control and takes focus. The label points at the native
+  // input, so that clicking it opens the file dialog, but the input is hidden
+  // from assistive technology. So the button names itself — the label, or its
+  // own `aria-label`, then what it says — and takes the field's description and
+  // message.
   const {
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
@@ -291,9 +312,30 @@ function FileInput(allProps: CubeFileInputProps, ref) {
   const nameSource =
     ariaLabelledBy ?? (props.label ? labelId : ariaLabel ? triggerId : null);
 
+  const { actionProps, isPressed: isTriggerPressed } = useAction(
+    {
+      id: triggerId,
+      'aria-label': ariaLabel,
+      'aria-labelledby': [nameSource, chooseFileId, fileNameId]
+        .filter(Boolean)
+        .join(' '),
+      'aria-describedby': ariaDescribedBy,
+      isDisabled,
+      // The keyboard's press, or a screen reader's: the pointer's lands on the
+      // native input.
+      onPress: () => inputRef.current?.click(),
+    },
+    triggerRef,
+  );
+  const { mods: triggerMods, ...triggerProps } = actionProps;
+
+  // The native input covers the button, so the box tracks the pointer.
+  const { hoverProps, isHovered } = useHover({ isDisabled });
+  const { pressProps, isPressed } = usePress({ isDisabled });
+
   // Expose imperative interface for ref
   useImperativeHandle(ref, () => ({
-    ...createFocusableRef(unwrapDOMRef(actionRef), inputRef),
+    ...createFocusableRef(boxRef, unwrapDOMRef(triggerRef)),
     select() {
       if (inputRef?.current) {
         inputRef.current.select();
@@ -306,16 +348,13 @@ function FileInput(allProps: CubeFileInputProps, ref) {
 
   const fileInput = (
     <FileInputElement
-      ref={actionRef}
-      id={triggerId}
-      aria-label={ariaLabel}
-      aria-labelledby={[nameSource, chooseFileId, fileNameId]
-        .filter(Boolean)
-        .join(' ')}
-      aria-describedby={ariaDescribedBy}
+      {...mergeProps(hoverProps, pressProps)}
+      ref={boxRef}
       styles={styles}
-      isDisabled={isDisabled}
       mods={{
+        ...triggerMods,
+        hovered: isHovered,
+        pressed: isPressed || isTriggerPressed,
         size,
         selected: !!fileName,
         // A disabled input takes no drop.
@@ -324,14 +363,23 @@ function FileInput(allProps: CubeFileInputProps, ref) {
         ...getValidationMods({ isInvalid, isValid }),
         ...props.mods,
       }}
-      onKeyDown={(e) => {
-        // The button's own click doesn't reach the input inside it. A held
-        // key opens the dialog once.
-        if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) {
-          inputRef?.current?.click();
+      onFocus={(e) => {
+        // A press on the native input, or on the label, focuses the input.
+        if (e.target === inputRef.current) {
+          triggerRef.current?.focus();
         }
       }}
     >
+      <FileTrigger {...triggerProps}>
+        <div id={chooseFileId} data-element="Button">
+          {t('fileInput.chooseFile', 'Choose file')}
+        </div>
+        <div id={fileNameId} data-element={fileName ? 'Value' : 'Placeholder'}>
+          {fileName ||
+            placeholder ||
+            t('fileInput.noFileSelected', 'No file selected')}
+        </div>
+      </FileTrigger>
       <FileControl
         {...pickBaseCustomizationProps(props)}
         mods={props.mods}
@@ -345,6 +393,7 @@ function FileInput(allProps: CubeFileInputProps, ref) {
         type="file"
         multiple={false}
         tabIndex={-1}
+        aria-hidden="true"
         onChange={onLocalChange}
         onDragEnter={() => {
           setDragHover(true);
@@ -357,14 +406,6 @@ function FileInput(allProps: CubeFileInputProps, ref) {
         }}
         {...inputProps}
       />
-      <div id={chooseFileId} data-element="Button">
-        {t('fileInput.chooseFile', 'Choose file')}
-      </div>
-      <div id={fileNameId} data-element={fileName ? 'Value' : 'Placeholder'}>
-        {fileName ||
-          placeholder ||
-          t('fileInput.noFileSelected', 'No file selected')}
-      </div>
       <ValidationIndicator isInvalid={isInvalid} isValid={isValid} />
     </FileInputElement>
   );

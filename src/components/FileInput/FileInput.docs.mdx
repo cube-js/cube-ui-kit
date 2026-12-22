@@ -50,10 +50,11 @@ Styles the input element, the box that opens the file dialog. It is drawn like t
 
 **Sub-elements:**
 
+- `Trigger` - The button that takes focus and opens the file dialog. It holds the chip and the text
 - `Button` - The "Choose file" chip at the start of the box
 - `Placeholder` - Text shown when no file is selected
 - `Value` - Text showing the selected file name(s)
-- `Input` - The hidden native file input element
+- `Input` - The transparent native file input that covers the box
 
 ### Style Properties
 
@@ -148,11 +149,10 @@ Pass `isValid` or `isInvalid` to tint the border and show the matching state ico
 
 - `Tab` - Moves focus to the file input button
 - `Space/Enter` - Opens the file selection dialog
-- Screen readers can access the hidden file input directly
 
 ### Screen Reader Support
 
-- Component announces as "button" for file selection
+- Component announces as "button" for file selection. The native file input is hidden from screen readers
 - Selected file names are announced when changed
 - File type restrictions and requirements are communicated
 - Validation errors are announced when present

@@ -33,7 +33,7 @@ describe('FileInput box', () => {
     expect(input).toHaveAttribute('data-element', 'Input');
     expect(input).toHaveAttribute('data-input-type', 'upload');
     expect(getComputedStyle(input).position).toBe('absolute');
-    expect(getComputedStyle(input).opacity).toBe('0.01');
+    expect(getComputedStyle(input).opacity).toBe('0');
   });
 
   it.each([
