@@ -102,11 +102,9 @@ const SwitchElement = tasty({
     },
     height: '$switch-height $switch-height',
     outline: {
-      '': '#primary-text.0',
-      focused: '$ring-width #primary-text',
+      '': '#primary-text.0 / $outline-offset',
+      focused: '$ring-width #primary-text / $outline-offset',
     },
-    // oxlint-disable-next-line tasty/prefer-shorthand-property -- a consumer's `outlineOffset` in `inputStyles` must still apply, and Tasty's `/ offset` outranks it (tenphi/tasty#557)
-    outlineOffset: '$outline-offset',
     transition: 'theme',
     cursor: '$pointer',
 

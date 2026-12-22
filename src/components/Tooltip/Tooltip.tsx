@@ -124,14 +124,11 @@ const TooltipTipElement = tasty({
     '$tip-size': '1px',
     width: '$tip-size',
     height: '$tip-size',
-    border: '.5x #clear top left right',
-    // The arrow's color is its top border, and `tipStyles` recolors it here. In
-    // a `border` state map, a `borderTop` from `tipStyles` would lose to the
-    // `light` state.
-    // oxlint-disable-next-line tasty/prefer-shorthand-property -- `tipStyles` recolors the arrow through `borderTop`; see above
-    borderTop: {
-      '': '.5x solid #surface-inverse.85',
-      light: '.5x solid #surface',
+    // The arrow's color is its top border: `tipStyles` recolors it with a
+    // `borderTop`.
+    border: {
+      '': '.5x #clear left right, .5x #surface-inverse.85 top',
+      light: '.5x #clear left right, .5x #surface top',
     },
     inset: {
       '': 'auto',

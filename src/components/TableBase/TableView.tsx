@@ -64,6 +64,7 @@ import {
   pinnedColumnsRevealOffset,
   revealAroundTable,
   rowRevealOffset,
+  scrollFadeWidth,
 } from './row-reveal';
 import { RowAction, RowActionContext } from './RowAction';
 import {
@@ -2938,7 +2939,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   // the pointer, and a second transform fighting it reads as a stutter.
   useRowMoveAnimation({
     isEnabled: isRowMoveAnimated && !dragState?.draggingKeys?.size,
+    rows,
+    getRowKey: bodyRowKey,
     bodyRef: localBodyRef,
+    scrollerRef,
   });
 
   /**
@@ -3946,6 +3950,16 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   }
 
   const bodyContent = renderBodyContent();
+  const hasSpanningRows = !!(sectionLayout ?? fullWidthRows?.size);
+  // A section caption's or a full-width row's label holds still while the
+  // columns scroll, so a fade over it would keep it covered.
+  const hasScrollFade =
+    !hasSpanningRows &&
+    scrollFadeWidth(
+      (viewportWidth ?? Infinity) -
+        layout.pinnedStartWidth -
+        layout.pinnedEndWidth,
+    ) > 0;
 
   const tableContent = (
     <>
@@ -4008,12 +4022,14 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       styles={mergedStyles}
       tokens={{
         ...sectionCaptionTokens(
-          !!(sectionLayout ?? fullWidthRows?.size),
+          hasSpanningRows,
           viewportWidth,
           layout.totalWidth,
         ),
         ...headHeightToken,
         ...loadingLineTokens(showLoadingLine, viewportWidth, layout.totalWidth),
+        '$pinned-start-width': `${layout.pinnedStartWidth}px`,
+        '$pinned-end-width': `${layout.pinnedEndWidth}px`,
         ...props.customizationProps?.tokens,
       }}
       mods={{
@@ -4029,6 +4045,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         'trailing-space': hasTrailingSpace,
         'bottom-space': hasBottomSpace,
         'scroll-x': scrollability.x,
+        'scroll-fade': hasScrollFade,
         'scroll-y': scrollability.y,
         stale: isStale,
         ...mods,

@@ -21,12 +21,12 @@ TSX
 
 ## The modes
 
-**`styles '<json>'`** — the CSS one tasty styles object produces, rendered against `.probe-target`. This is the arbiter for a style rewrite, and it is the only one: the tasty docs are wrong in at least one place (`padding` / `inset` claim unnamed sides go to `0`), so check rather than trust. At-rules are printed nested around the rule, because a `@media` or `@container` condition is usually the whole point of the question.
+**`styles '<json>'`** — the CSS one tasty styles object produces, rendered against `.probe-target`. This is the arbiter for a style rewrite, and it is the only one: check the CSS rather than trust the docs or your memory of them. At-rules are printed nested around the rule, because a `@media` or `@container` condition is usually the whole point of the question.
 
 **`tokens`** — two shapes of the same palette, labelled rather than merged:
 
 - `resolved` is `renderColorTokens()`: flat literal values for **one** variant, chosen with `--scheme light|dark` and `--hc`. The legacy aliases come back **by reference** (`'#dark': '#surface-text'`) rather than resolved — deliberately, so a region preview re-resolves them against its own tokens — and the probe labels them so you cannot read one as a color.
-- `palette` is `getPaletteTokens()`: one tasty state map per token, keyed by scheme (`''` / `'@dark'` / `'@hc'` / `'@dark & @hc'`). This is the **four-variant view**, and it is the one a palette change has to be diffed across — see Glaze's ["Light, dark, and high contrast"](../../node_modules/.harnesspm/pkgs/@tenphi/glaze/harness/docs/schemes.md) on why light mode alone is misleading.
+- `palette` is `getPaletteTokens()`: one tasty state map per token, keyed by scheme (`''` / `'@dark'` / `'@hc'` / `'@dark & @hc'`). This is the **four-variant view**, and it is the one a palette change has to be diffed across — light alone is misleading, since Glaze solves the other three by rules of their own ([dark mode](../../node_modules/.harnesspm/pkgs/@tenphi/glaze/docs/agent/dark.md), [high contrast](../../node_modules/.harnesspm/pkgs/@tenphi/glaze/docs/agent/contrast.md)).
 
 ```bash
 pnpm probe tokens --json > /tmp/tokens-before.json

@@ -6,34 +6,34 @@
       "project": true
     },
     "@harnesspm/cli": {
-      "version": "0.24.0",
+      "version": "0.25.2",
       "plugin": "harnesspm",
-      "integrity": "sha512-9ZbOKkTsXekCzg+ADBU2SbcYh394PU881sJ0QTVlKZ9MW915mQVhrp/NJL1M71wX54nrVJcCBRf8IejvCADzEg=="
+      "integrity": "sha512-eTKFNJKWFBTaMyRa8guM7vc3VmhWi67CsY9XdqACEMq6juhyXMOtbWpo4CIwTw5JQf3VB9EwD6nato76yuXNPA=="
     },
     "@tenphi/eslint-plugin-tasty": {
-      "version": "1.27.1",
+      "version": "1.27.2",
       "plugin": "tasty-lint",
-      "integrity": "sha512-/CI4jhYh3pSPuosOhnnZDW87b3bXN0lcKNWhSFpeBARMosZ9XPNfY3yADUkKCYUDCw1TJv/qGAUquwEBBs6Z5w=="
+      "integrity": "sha512-vYMjjN7wx5zfD+H/bRBMZBFEJq2+SR5cNc73hDftqJbyjPtrfYchLZnt8a0Q6ve7fl+ULUZYS6Qttzl3d00YkQ=="
     },
     "@tenphi/glaze": {
-      "version": "3.5.2",
+      "version": "3.5.3",
       "plugin": "glaze",
-      "integrity": "sha512-O+EvUJp9qE7jIAQ7LLXeBUqaer4mKvbKTtFe0fmByEGpZD3YEA4j3GvhK8V77bzYaCz5PnzRLO+wm1CumoDiiA=="
+      "integrity": "sha512-ehmx1DJL66F1gBASt/hDCsOvUHHGJGkBUqgpWnbOwBYZ53gzw0syCbF/p7wxL/uDi3gb6OIyzKgc0KkfwmWvQw=="
     },
     "@tenphi/tasty": {
-      "version": "3.25.0",
+      "version": "3.27.0",
       "plugin": "tasty",
-      "integrity": "sha512-+NzX/zFYi5q1Vthohh17bvFWfACe0iFQtAgUlI/zXVQ4WMEVd4n8vs3ZB6N2A/4zFNmu4E9x1/sbSc3vmqmq2Q=="
+      "integrity": "sha512-3mpsV2cNoC8wzbiBO5kknz+QZrN//lFULsiLOer7hWzAUsNsOJyydK0pjg9iT3iHQGKnQdc1d1LujHKPQ16Yjw=="
     }
   },
   "units": {
     "glaze:docs": {
       "kind": "docs",
-      "hash": "a4be17e936eb7d89"
+      "hash": "62c3943650eedde2"
     },
     "glaze:rules/colors": {
       "kind": "rules",
-      "hash": "73a97352327612b4"
+      "hash": "d55e53b9b84b7bc2"
     },
     "glaze:scripts/audit": {
       "kind": "scripts",
@@ -53,11 +53,11 @@
     },
     "glaze:skills/glaze-theme": {
       "kind": "skills",
-      "hash": "a7ffa57387a8d387"
+      "hash": "e445e7f8a59ab3a9"
     },
     "harnesspm:docs": {
       "kind": "docs",
-      "hash": "a959dd7a19528c0c"
+      "hash": "1b9e695333fde1c7"
     },
     "harnesspm:rules/generated-files": {
       "kind": "rules",
@@ -69,7 +69,7 @@
     },
     "harnesspm:skills/harnesspm-export": {
       "kind": "skills",
-      "hash": "1ae8e35300e45e8d"
+      "hash": "eb89f2cc928fd2c8"
     },
     "harnesspm:skills/harnesspm-import": {
       "kind": "skills",
@@ -81,7 +81,7 @@
     },
     "tasty-lint:docs": {
       "kind": "docs",
-      "hash": "3de661f075533166"
+      "hash": "6f4570cc3ad343de"
     },
     "tasty-lint:hooks/check-edit": {
       "kind": "hooks",
@@ -101,11 +101,11 @@
     },
     "tasty:docs": {
       "kind": "docs",
-      "hash": "81792d3ed823b8a7"
+      "hash": "882d91a54bb94b7b"
     },
     "tasty:rules/usage": {
       "kind": "rules",
-      "hash": "5d73717dc57fa052"
+      "hash": "d5253b6735e6f4c1"
     },
     "tasty:scripts/config": {
       "kind": "scripts",
@@ -131,10 +131,10 @@
   "patches": {
     "glaze:rules/colors": {
       "harness/dev.harnesspm/patches/glaze-colors.patch.md": {
-        "Where colors come from": "ce40127f100138c6"
+        "Where colors come from": "549e437cb1baf643"
       },
       "harnesspm/patches/glaze-colors.patch.md": {
-        "Checking a theme": "caf25f3b5adae6a8",
+        "Checking a theme": "d85c02265ff4a304",
         "Where colors come from": "4697f675ff182dda"
       }
     },
@@ -145,7 +145,7 @@
     },
     "tasty:rules/usage": {
       "harness/dev.harnesspm/patches/tasty-usage.patch.md": {
-        "Checking styles": "6a0aea6a533c6cda"
+        "Checking styles": "e1d5c4345e09f230"
       },
       "harnesspm/patches/tasty-usage.patch.md": {
         "Checking styles": "09c0bd6b7f876bda"

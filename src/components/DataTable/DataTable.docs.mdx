@@ -370,6 +370,10 @@ A newly sorted column is **appended**, so it is the least significant — the or
 
 Pinned rows stick to the edges of the scroller while the rest scrolls under them. Several on one edge stack in order, each as tall as it renders: the top ones under the header, or at the top edge when the header is hidden or scrolls away, and the bottom ones at the bottom edge. They are excluded from sorting and paging — a total is not a row competing for a position.
 
+### Scrolling Sideways
+
+A table wider than its frame scrolls sideways inside it. A side with more columns to scroll to fades, beside the columns pinned there (`column.pin`), and the fade goes away at that end. A table with [group rows](#group-rows) shows no fade, because it would cover their labels, which stay in view while the columns scroll. There is none either while an `overlay` load dims the table, where the pinned columns leave less than 64px between them, or in forced colors mode. See it in [ItemTable's example](/docs/data-itemtable--docs#bounded-height-sticky-header-and-pinned-columns).
+
 ### Row Numbers
 
 `showRowNumbers` counts the data rows: a [group row](#group-rows) and a pinned row show no number, and the count runs on past them. It is continuous across pages:
@@ -402,9 +406,11 @@ For a compact result that should participate in normal page flow, set `isAutoHei
 
 ### Sorting Moves Rows
 
-When a sort reorders rows, they slide to their new positions over 120ms rather than jumping. The point is to be able to follow one row to where it went — a table that teleports gives the eye nothing to track.
+When a sort reorders rows, they slide to their new positions over 200ms rather than jumping. The point is to be able to follow one row to where it went — a table that teleports gives the eye nothing to track.
 
-Only rows that were already on screen slide: a row arriving from outside the window, or from another page, has no position to come from. Scrolling is never mistaken for movement, and `prefers-reduced-motion` turns it off. Set `isRowMoveAnimated={false}` to opt out.
+Only the rows in view slide, and it works in a virtualized table too: a row that comes from outside the window slides in over the edge it was beyond, and one that goes there slides out and fades. A row from another page has no position to come from, so it appears in place.
+
+The new order is in the DOM at once, and only the paint lags. The rows on their way out are a copy that can't be focused, clicked or read by a screen reader. Scrolling, filtering and turning a page never slide rows, and `prefers-reduced-motion` turns the slide off. Set `isRowMoveAnimated={false}` to opt out.
 
 ### Cell Selection
 

@@ -13,6 +13,25 @@ export interface CubeScrollability {
 const NONE: CubeScrollability = { x: false, y: false, endsShortY: false };
 
 /**
+ * Marks the table's root while its scroller has more to scroll to on a side:
+ * the `more-start` and `more-end` states of the scroll fades. Set on the
+ * element, not through React, since they change during a scroll, where a render
+ * of the whole table would drop frames.
+ */
+function markScrollEdges(scroller: HTMLElement) {
+  // Runs from 0 down in RTL.
+  const scrolled = Math.abs(scroller.scrollLeft);
+  // `offsetWidth`, so the room a scrollbar takes never counts as more to see:
+  // headless Chromium stops that much short of `scrollWidth - clientWidth`.
+  const left = scroller.scrollWidth - scroller.offsetWidth - scrolled;
+
+  const root = scroller.parentElement;
+
+  root?.toggleAttribute('data-more-start', scrolled > 1);
+  root?.toggleAttribute('data-more-end', left > 1);
+}
+
+/**
  * Whether the scroller can actually scroll, per axis.
  *
  * This exists for `overscroll-behavior`. `contain` is what stops a horizontal
@@ -25,6 +44,9 @@ const NONE: CubeScrollability = { x: false, y: false, endsShortY: false };
  * Both the scroller and its content are observed: the scroller's own box does
  * not change when rows are added, so observing it alone would miss a table that
  * grew past its container.
+ *
+ * It also marks the table's root with the sides that have more to scroll to
+ * (`markScrollEdges`).
  */
 export function useScrollability(
   element: HTMLElement | null,
@@ -40,10 +62,24 @@ export function useScrollability(
       return;
     }
 
+    let observed: Element | null = null;
+    const markEdges = () => markScrollEdges(element);
     const measure = () => {
-      // Read on every pass: a tree toggle swaps the table inside the same
-      // scroller, and a detached one measures 0px high.
+      markEdges();
+
+      // Read on every pass: a tree toggle and the first columns after a
+      // skeleton swap the content inside the same scroller. The one that goes
+      // resizes to nothing, which brings the observer here (unless it had no
+      // size to lose).
       const content = element.firstElementChild;
+
+      if (content !== observed) {
+        if (observed) observer.unobserve(observed);
+        // Set first: a test's `ResizeObserver` stub may call back at once.
+        observed = content;
+        if (content) observer.observe(content);
+      }
+
       // A 1px tolerance: sub-pixel layout regularly leaves `scrollHeight` a
       // fraction above `clientHeight` on a table that visibly does not scroll,
       // and trapping the wheel over that fraction is the exact bug this avoids.
@@ -64,17 +100,17 @@ export function useScrollability(
       );
     };
 
-    measure();
-
     const observer = new ResizeObserver(measure);
 
     observer.observe(element);
+    measure();
 
-    const content = element.firstElementChild;
+    element.addEventListener('scroll', markEdges, { passive: true });
 
-    if (content) observer.observe(content);
-
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      element.removeEventListener('scroll', markEdges);
+    };
   }, [element]);
 
   return state;
