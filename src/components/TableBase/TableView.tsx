@@ -63,6 +63,7 @@ import {
 import {
   findMountedRow,
   isMoveUnsettled,
+  moveOffsets,
   pinnedColumnsRevealOffset,
   revealAroundTable,
   rowRevealOffset,
@@ -279,6 +280,9 @@ function draggedItemIndexes(
  * A row `TreeGridTable`'s own keys focused is already revealed (`revealRow`),
  * so this finds it clear and leaves it: it is the backstop for the rows React
  * Aria focuses by itself, and for a row that mounts after its key press.
+ *
+ * Returns the offsets to reveal it at again, while it is still to mount or rows
+ * measured on the way can still move it, or `null` once it is in place.
  */
 function revealTreeRow(
   key: Key,
@@ -289,16 +293,16 @@ function revealTreeRow(
     scroller: HTMLDivElement | null;
     isHeaderSticky: boolean;
   },
-) {
+): SettlingOffsets | null {
   const { entries, virtualizer, body, scroller, isHeaderSticky } = target;
   const row = findMountedRow(body, key);
 
   if (row) {
-    if (scroller && getInteractionModality() !== 'pointer') {
-      revealFocusedRow(row, scroller, isHeaderSticky);
-    }
+    if (!scroller || getInteractionModality() === 'pointer') return null;
 
-    return;
+    revealFocusedRow(row, scroller, isHeaderSticky);
+
+    return virtualizer && settlingOffsets(virtualizer, scroller);
   }
 
   const index = entries.findIndex((entry) => entry.key === key);
@@ -307,7 +311,11 @@ function revealTreeRow(
       ? virtualizer.getOffsetForIndex(index, 'auto')?.[0]
       : null;
 
-  if (offset != null) virtualizer?.scrollToOffset(offset);
+  if (!virtualizer || offset == null) return null;
+
+  virtualizer.scrollToOffset(offset);
+
+  return moveOffsets(virtualizer, scroller);
 }
 
 /**
@@ -2897,11 +2905,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
   // A tree's row keys move React Aria's focused row, which is brought on
   // screen here unless cell navigation, which focuses tree rows itself, is
-  // on. Only a new focused row is, so a render for anything else never pulls
-  // the table back to it.
+  // on. Only a new focused row is, and again until it is in place, so a render
+  // for anything else, or a scroll of the user's, never pulls the table back.
   const focusedTreeKey = tree?.state.selectionManager.focusedKey ?? null;
   const isTreeNavigated = cellNav.treeRows != null;
   const revealedTreeKey = useRef<Key | null>(null);
+  const settlingTreeRow = useRef<SettlingOffsets | null>(null);
   const revealTreeKey = (key: Key) =>
     revealTreeRow(key, {
       entries: tree?.entries ?? [],
@@ -2911,11 +2920,17 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       isHeaderSticky,
     });
   useEffect(() => {
-    if (focusedTreeKey === revealedTreeKey.current) return;
+    const isInPlace = !settlingTreeRow.current?.includes(
+      virtualizer.scrollOffset,
+    );
+
+    settlingTreeRow.current = null;
+
+    if (focusedTreeKey === revealedTreeKey.current && isInPlace) return;
     revealedTreeKey.current = focusedTreeKey;
 
     if (focusedTreeKey != null && !isTreeNavigated) {
-      revealTreeKey(focusedTreeKey);
+      settlingTreeRow.current = revealTreeKey(focusedTreeKey);
     }
   });
   // The row that holds the tree's tab stop can be outside the virtual window.
@@ -4160,6 +4175,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           // that one must still park.
           const owned = ownedRow.current;
 
+          // Focus waiting on the scroller for a move's row left with it.
+          if (!target && event.target === event.currentTarget) endRowMove();
           if (target || !owned?.contains(event.target)) return;
 
           queueMicrotask(() => {

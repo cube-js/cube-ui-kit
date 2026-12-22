@@ -26,7 +26,7 @@ const COLUMNS: CubeItemTableColumn<Row>[] = [
 ];
 const LONG_TEXT =
   'A complete description that is much too long to fit inside this narrow table cell';
-const grid = () => screen.getByRole('grid');
+const grid = () => screen.queryByRole('grid') ?? screen.getByRole('treegrid');
 const row = (key: string) =>
   grid().querySelector<HTMLTableRowElement>(
     `tbody tr[data-element="Row"][data-key="${key}"]`,
@@ -973,6 +973,95 @@ describe('ItemTable flat virtual focus over rows of very different heights', () 
     await vi.waitFor(() => expect(isPressed).toBe(true));
     observer.disconnect();
     await expectEndsOn('r198');
+  });
+
+  it('gives up the row when focus leaves the table while it is unmounted', async () => {
+    renderTallTable();
+    await enterTable();
+
+    let isBlurred = false;
+    const observer = new MutationObserver(() => {
+      if (isBlurred || row('r0') || row('r199')) return;
+      isBlurred = true;
+      // As a press on text outside the table: focus goes to no element.
+      (document.activeElement as HTMLElement).blur();
+    });
+
+    observer.observe(grid(), { childList: true, subtree: true });
+    await key('{End}');
+    await vi.waitFor(() => expect(isBlurred).toBe(true));
+    observer.disconnect();
+    await waitForScrollEnd();
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  describe('in a tree without cell navigation', () => {
+    const TREE = { getRowChildren: () => undefined };
+    // The last row is one sentence, which fits under the header.
+    const FITTING = { ...TREE, data: TALL_ROWS.slice(0, 197) };
+
+    it('ends every jump with its row in view', async () => {
+      renderTallTable(FITTING);
+      await enterTable();
+
+      await key('{End}');
+      await expectEndsOn('r196');
+      await key('{Home}');
+      await expectEndsOn('r0');
+      await key('{End}');
+      await expectEndsOn('r196');
+    });
+
+    it('ends Page Down and Page Up with their row in view', async () => {
+      renderTallTable(FITTING);
+      await enterTable();
+
+      for (const name of ['PageDown', 'PageUp']) {
+        const from = (document.activeElement as HTMLElement).dataset.key;
+
+        await key(`{${name}}`);
+        await waitForScrollEnd();
+
+        const to = (document.activeElement as HTMLElement).dataset.key!;
+
+        expect(to).not.toBe(from);
+        await expectEndsOn(to);
+      }
+    });
+
+    it('shows the start of a last row taller than the table', async () => {
+      renderTallTable(TREE);
+      await enterTable();
+
+      await key('{End}');
+      await waitForScrollEnd();
+      expect(row('r199')).toHaveFocus();
+
+      const view = scroller().getBoundingClientRect();
+      const { top, height } = row('r199').getBoundingClientRect();
+
+      expect(height).toBeGreaterThan(view.height);
+      // React Aria's own scroll can leave it under the sticky header.
+      expect(top).toBeGreaterThanOrEqual(view.top - 1);
+      expect(top).toBeLessThan(view.top + view.height / 2);
+    });
+
+    it.each([1, 2, 4])(
+      'leaves a scroll made %s frames after a jump alone',
+      async (frames) => {
+        renderTallTable(TREE);
+        await enterTable();
+
+        press('End');
+        for (let frame = 0; frame < frames; frame++) await nextFrame();
+        scroller().scrollTop = 3000;
+        await waitForScrollEnd();
+
+        // Rows measured there may still shift it.
+        expect(scroller().scrollTop).toBeLessThan(5000);
+      },
+    );
   });
 
   it('leaves a pointer scroll alone after a move', async () => {

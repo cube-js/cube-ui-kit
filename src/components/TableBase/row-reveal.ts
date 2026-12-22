@@ -143,9 +143,9 @@ export function findMountedRow(body: HTMLElement | null, key: Key) {
 }
 
 /**
- * The two offsets a move that has focused its row or cell went through while
- * the row window lags behind the scroller: the one the window was picked for,
- * and the one the move left the scroller at.
+ * The two offsets a move to a row or cell goes through while the row window
+ * lags behind the scroller: the one the window was picked for, and the one the
+ * move left the scroller at.
  */
 export type SettlingOffsets = readonly (number | null | undefined)[];
 
@@ -162,6 +162,14 @@ function isRowWindowBehind(
   return virtualizer.scrollOffset !== scroller?.scrollTop;
 }
 
+/** The offsets of a move that leaves the scroller where it stands now. */
+export function moveOffsets(
+  virtualizer: Virtualizer<HTMLDivElement, Element>,
+  scroller: HTMLElement | null,
+): SettlingOffsets {
+  return [virtualizer.scrollOffset, scroller?.scrollTop];
+}
+
 /**
  * What to keep of a move once its row or cell has focus: the offsets it went
  * through while a render can still unmount it, or `null` when it is over.
@@ -171,7 +179,7 @@ export function settlingOffsets(
   scroller: HTMLElement | null,
 ): SettlingOffsets | null {
   return isRowWindowBehind(virtualizer, scroller)
-    ? [virtualizer.scrollOffset, scroller?.scrollTop]
+    ? moveOffsets(virtualizer, scroller)
     : null;
 }
 
