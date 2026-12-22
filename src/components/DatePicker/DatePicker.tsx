@@ -197,6 +197,7 @@ function DatePicker<T extends DateValue>(
                 maxValue={timeMaxValue}
                 hourCycle={props.hourCycle}
                 hideTimeZone={props.hideTimeZone}
+                isDisabled={isDisabled}
                 onChange={state.setTimeValue}
               />
             )}
