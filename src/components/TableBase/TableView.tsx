@@ -1719,6 +1719,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
               }
               isSelected={selection.selectAllState === 'all'}
               isIndeterminate={selection.selectAllState === 'some'}
+              // It picks rows, so a read-only form around the table doesn't
+              // lock it.
+              isReadOnly={false}
               onChange={selection.toggleSelectAll}
             />
           </div>
@@ -1748,6 +1751,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         isSelected={selection!.isSelected(rowKey)}
         isIndeterminate={selection!.isIndeterminate(rowKey)}
         isDisabled={!canSelect}
+        isReadOnly={false}
         // The checkbox's own tooltip: a `TooltipProvider` around a disabled
         // control never opens, as it takes neither hover nor focus.
         tooltip={canSelect ? undefined : tooltip}

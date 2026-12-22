@@ -9,9 +9,6 @@ export function getReadOnlyTriggerMods(isReadOnly: boolean | undefined): Mods {
   return isReadOnly ? { readonly: true, hovered: false, pressed: false } : {};
 }
 
-const OUTLINE =
-  'readonly & !disabled & !invalid & !valid & theme=default & (type=outline | type=outline-2)';
-
 /**
  * How a `Select`, `Picker` or `FilterPicker` trigger looks read-only: flat, and
  * the neutral outline one in the softer border of a read-only text input. Its
@@ -20,14 +17,16 @@ const OUTLINE =
  * trigger's own.
  */
 export const READ_ONLY_TRIGGER_STYLES: Styles = {
+  '@readonly-outline':
+    'readonly & !disabled & !invalid & !valid & theme=default & (type=outline | type=outline-2)',
   // oxlint-disable-next-line tasty/require-default-state -- extends the trigger's own map (see above)
   shadow: {
     readonly: false,
   },
   // oxlint-disable-next-line tasty/require-default-state -- extends the trigger's own map (see above)
   border: {
-    [OUTLINE]: '#border.5',
-    [`${OUTLINE} & @hc`]: true,
+    '@readonly-outline': '#border.5',
+    '@readonly-outline & @hc': true,
   },
   // oxlint-disable-next-line tasty/require-default-state -- extends the trigger's own map (see above)
   cursor: {

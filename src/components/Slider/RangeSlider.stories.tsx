@@ -1,6 +1,9 @@
 import { Meta, StoryFn } from '@storybook/react-vite';
 
-import { VALIDATION_ARGS } from '../../stories/form-field-args';
+import {
+  IS_READ_ONLY_ARG,
+  VALIDATION_ARGS,
+} from '../../stories/form-field-args';
 import { baseProps } from '../../stories/lists/base-props';
 import { Space } from '../Space/Space';
 
@@ -18,7 +21,7 @@ export default {
     step: 2,
   },
   parameters: { controls: { exclude: baseProps } },
-  argTypes: { ...VALIDATION_ARGS },
+  argTypes: { ...IS_READ_ONLY_ARG, ...VALIDATION_ARGS },
 } as Meta<CubeRangeSliderProps>;
 
 const Template: StoryFn<CubeRangeSliderProps> = (args) => (

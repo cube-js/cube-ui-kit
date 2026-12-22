@@ -14,7 +14,10 @@ import { SearchIcon } from '../../icons/SearchIcon';
 import { SettingsIcon } from '../../icons/SettingsIcon';
 import { UserIcon } from '../../icons/UserIcon';
 import { NO_SNAPSHOT } from '../../stories/chromatic';
-import { VALIDATION_ARGS } from '../../stories/form-field-args';
+import {
+  IS_READ_ONLY_ARG,
+  VALIDATION_ARGS,
+} from '../../stories/form-field-args';
 import { waitForOverlay, waitForTransitions } from '../../stories/interactions';
 import { Badge } from '../Badge/Badge';
 import { Button } from '../Button/Button';
@@ -279,6 +282,7 @@ const meta: Meta<typeof FilterPicker> = {
         defaultValue: { summary: false },
       },
     },
+    ...IS_READ_ONLY_ARG,
     ...VALIDATION_ARGS,
 
     /* Field */

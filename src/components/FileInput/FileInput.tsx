@@ -290,6 +290,13 @@ function FileInput(allProps: CubeFileInputProps, ref) {
   useEffect(() => () => reader.current?.abort(), [type]);
 
   const onLocalChange = useEvent((event: ChangeEvent<HTMLInputElement>) => {
+    // A dialog opened before the field turned read-only can still pick a file.
+    if (isReadOnly) {
+      event.target.value = '';
+
+      return;
+    }
+
     reader.current?.abort();
     const file = event.target.files?.[0];
     const name = file?.name ?? '';

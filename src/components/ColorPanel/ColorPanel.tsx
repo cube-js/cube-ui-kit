@@ -3,6 +3,7 @@ import { ReactNode } from 'react';
 
 import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
+import { Provider } from '../../providers/Provider';
 import {
   CHANNELS,
   COLOR_SPACE_HINTS,
@@ -111,11 +112,7 @@ const TAB_STYLES: Styles = { flexGrow: 1 };
 export interface ColorPanelProps {
   color: ColorValue;
   space: ColorSpace;
-  /**
-   * The field's disabled or read-only state. Only this says whether the panel
-   * takes input, so its controls don't follow a read-only form on their own:
-   * the field may opt out of it.
-   */
+  /** The field's disabled or read-only state. */
   isDisabled?: boolean;
   /** Notation used for the preview caption. */
   previewFormat: ColorFormat;
@@ -161,7 +158,6 @@ function ChannelRow({ channel, color, isDisabled, onChange }: ChannelRowProps) {
           maxValue={max}
           step={channel.step}
           isDisabled={isDisabled}
-          isReadOnly={false}
           trackStyles={TRACK_STYLES}
           thumbStyles={THUMB_STYLES}
           thumbTokens={THUMB_TOKENS}
@@ -201,42 +197,45 @@ export function ColorPanel(props: ColorPanelProps) {
   });
 
   return (
-    <PanelElement tokens={colorTokens}>
-      {input}
-      <PreviewElement>{formatColor(color, previewFormat)}</PreviewElement>
-      <Radio.Tabs
-        isBare
-        aria-label={t('colorPicker.colorSpace', 'Color space')}
-        value={space}
-        isDisabled={isDisabled}
-        isReadOnly={false}
-        styles={SPACE_STYLES}
-        onChange={handleSpaceChange}
-      >
-        {COLOR_SPACES.map((item) => (
-          <Radio
-            key={item}
-            value={item}
-            aria-label={COLOR_SPACE_LABELS[item]}
-            tooltip={COLOR_SPACE_HINTS[item]}
-            styles={TAB_STYLES}
-          >
-            {COLOR_SPACE_LABELS[item]}
-          </Radio>
-        ))}
-      </Radio.Tabs>
-      <ChannelsElement>
-        {CHANNELS[space].map((channel) => (
-          <ChannelRow
-            key={`${space}-${channel.label}`}
-            channel={channel}
-            color={color}
-            isDisabled={isDisabled}
-            onChange={onChange}
-          />
-        ))}
-      </ChannelsElement>
-      {swatches}
-    </PanelElement>
+    // `isDisabled` alone says whether the panel takes input. Its controls don't
+    // follow a read-only form on their own: the field may opt out of it.
+    <Provider isReadOnly={false}>
+      <PanelElement tokens={colorTokens}>
+        {input}
+        <PreviewElement>{formatColor(color, previewFormat)}</PreviewElement>
+        <Radio.Tabs
+          isBare
+          aria-label={t('colorPicker.colorSpace', 'Color space')}
+          value={space}
+          isDisabled={isDisabled}
+          styles={SPACE_STYLES}
+          onChange={handleSpaceChange}
+        >
+          {COLOR_SPACES.map((item) => (
+            <Radio
+              key={item}
+              value={item}
+              aria-label={COLOR_SPACE_LABELS[item]}
+              tooltip={COLOR_SPACE_HINTS[item]}
+              styles={TAB_STYLES}
+            >
+              {COLOR_SPACE_LABELS[item]}
+            </Radio>
+          ))}
+        </Radio.Tabs>
+        <ChannelsElement>
+          {CHANNELS[space].map((channel) => (
+            <ChannelRow
+              key={`${space}-${channel.label}`}
+              channel={channel}
+              color={color}
+              isDisabled={isDisabled}
+              onChange={onChange}
+            />
+          ))}
+        </ChannelsElement>
+        {swatches}
+      </PanelElement>
+    </Provider>
   );
 }

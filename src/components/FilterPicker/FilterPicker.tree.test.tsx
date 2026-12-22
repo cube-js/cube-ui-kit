@@ -73,6 +73,27 @@ const search = () =>
 describe('<FilterPicker treeData />', () => {
   const user = userEvent.setup({ delay: null });
 
+  it('checks by its checkboxes in a read-only Form it opts out of', async () => {
+    const { getByRole, formInstance } = renderWithForm(
+      <FilterPicker
+        isReadOnly={false}
+        name="people"
+        label="People"
+        treeData={GROUPS}
+        selectionMode="multiple"
+      />,
+      { formProps: { isReadOnly: true } },
+    );
+
+    await user.click(getByRole('button', { name: /People/ }));
+
+    const checkbox = within(row('contractors')!).getByRole('checkbox');
+
+    expect(checkbox).not.toHaveAttribute('aria-readonly');
+    await user.click(checkbox);
+    expect(formInstance.getValues()).toEqual({ people: ['contractors'] });
+  });
+
   const open = async (getByRole: (role: string, options?: any) => any) => {
     await user.click(getByRole('button', { name: /Groups/ }));
     await waitFor(() => expect(search()).toHaveFocus());

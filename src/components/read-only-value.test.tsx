@@ -7,6 +7,7 @@ import {
   Picker,
   RangeSlider,
   Slider,
+  TextInputMapper,
 } from '../index';
 import {
   act,
@@ -298,6 +299,39 @@ const CASES: [string, ReadOnlyCase][] = [
       edits: PICKER_EDITS,
     },
   ],
+  [
+    'TextInputMapper',
+    {
+      field: (p) => <TextInputMapper label="Field" {...p} />,
+      defaultProp: 'value',
+      changeProp: 'onChange',
+      value: { a: '1', b: '2' },
+      nextValue: { a: '1' },
+      read: () =>
+        screen
+          .getAllByRole<HTMLInputElement>('textbox')
+          .map((input) => input.value),
+      edits: [
+        [
+          'a press on "Remove mapping"',
+          () =>
+            userEvent.click(
+              screen.getAllByRole('button', { name: 'Remove mapping' })[0],
+            ),
+        ],
+        [
+          'typing',
+          async () => {
+            await userEvent.type(
+              screen.getAllByRole('textbox', { name: 'Value' })[0],
+              '0',
+            );
+            await userEvent.tab();
+          },
+        ],
+      ],
+    },
+  ],
 ];
 
 describe.each(CASES)('read-only <%s />', (_, testCase) => {
@@ -356,20 +390,19 @@ describe.each(CASES)('read-only <%s />', (_, testCase) => {
     await waitFor(() => expect(read()).not.toEqual(shown));
   });
 
-  // `false` is the field's own word against the form's.
-  it.each(edits)(
-    'changes on %s when it opts out of a read-only Form',
-    async (_, edit) => {
-      const { formInstance } = renderWithForm(
-        field({ name: 'field', isReadOnly: false }),
-        { formProps: { isReadOnly: true, defaultValues: { field: value } } },
-      );
+  // `false` is the field's own word against the form's. One edit is enough: the
+  // two states are resolved once, before any of them.
+  it('changes when it opts out of a read-only Form', async () => {
+    const { formInstance } = renderWithForm(
+      field({ name: 'field', isReadOnly: false }),
+      { formProps: { isReadOnly: true, defaultValues: { field: value } } },
+    );
+    const [[, edit]] = edits;
 
-      await edit();
+    await edit();
 
-      await waitFor(() =>
-        expect(formInstance.getValues()).not.toEqual({ field: value }),
-      );
-    },
-  );
+    await waitFor(() =>
+      expect(formInstance.getValues()).not.toEqual({ field: value }),
+    );
+  });
 });

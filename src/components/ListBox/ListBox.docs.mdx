@@ -187,11 +187,6 @@ The `mods` property accepts the following modifiers you can override:
 - Array of keys for items that should be disabled
 - Disabled items cannot be selected and are visually distinguished
 
-**isReadOnly** (`boolean`)
-
-- The user can focus and read the options, but not change the selection or the order, with "Select All" and `isReorderable` too
-- `onOptionClick` and an option's own `onAction` still run
-
 ### Visual Styling
 
 **shape** (`'card' | 'plain' | 'popover'`, default: `'card'`)
@@ -826,6 +821,8 @@ const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = useValues();
 - `Page Up/Page Down` - Move up/down by multiple items
 - `Escape` - Deselect all items (if `onEscape` is not provided and the list is not read-only)
 - `Alt+ArrowUp` / `Alt+ArrowDown` - Reorder the focused item (when `isReorderable`)
+
+With `isReadOnly`, focus still moves, but no key or press changes the selection or the order. `onOptionClick` and an option's own `onAction` still run.
 
 ### Screen Reader Support
 

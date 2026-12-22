@@ -203,6 +203,37 @@ describe('FileInput value and selection lifecycle', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('refuses a file picked in a dialog opened before it turned read-only', () => {
+    const onChange = vi.fn();
+    const input = (isReadOnly: boolean) => (
+      <FileInput
+        label="Attachment"
+        isReadOnly={isReadOnly}
+        onChange={onChange}
+      />
+    );
+    const view = renderWithRoot(input(false));
+
+    view.rerender(input(true));
+
+    const native = view.getByLabelText<HTMLInputElement>('Attachment', {
+      selector: 'input',
+    });
+
+    // jsdom gives a picked file no path of its own.
+    Object.defineProperty(native, 'value', {
+      value: 'C:\\fakepath\\late.txt',
+      writable: true,
+    });
+    fireEvent.change(native, {
+      target: { files: [new File(['late'], 'late.txt')] },
+    });
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(view.queryByText('late.txt')).toBeNull();
+    expect(native.value).toBe('');
+  });
+
   it('aborts a pending text read when replaced or unmounted', async () => {
     const readers: FileReader[] = [];
     const original = globalThis.FileReader;

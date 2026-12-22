@@ -1,6 +1,12 @@
 import { getCSSTextForNode } from '@tenphi/tasty';
 
-import { renderWithRoot, screen, within } from '../../test';
+import {
+  renderWithForm,
+  renderWithRoot,
+  screen,
+  userEvent,
+  within,
+} from '../../test';
 import { getColumnText, readPath } from '../TableBase/use-table-columns';
 
 import { ItemTable } from './ItemTable';
@@ -450,4 +456,28 @@ describe('<ItemTable />', () => {
     expect(screen.getByRole('grid')).toBeInTheDocument();
     expect(screen.getByText('alpha')).toBeInTheDocument();
   });
+});
+
+it('selects rows inside a read-only Form', async () => {
+  const onSelectionChange = vi.fn();
+
+  renderWithForm(
+    <ItemTable
+      aria-label="Rows"
+      columns={COLUMNS}
+      data={ROWS}
+      rowKey="id"
+      selectionMode="multiple"
+      onSelectionChange={onSelectionChange}
+    />,
+    { formProps: { isReadOnly: true } },
+  );
+
+  await userEvent.click(
+    screen.getAllByRole('checkbox', { name: 'Select row' })[1],
+  );
+  expect(onSelectionChange).toHaveBeenCalledTimes(1);
+
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Select all' }));
+  expect(onSelectionChange).toHaveBeenCalledTimes(2);
 });

@@ -343,8 +343,6 @@ export const ColorPicker = forwardRef(function ColorPicker(
                     format={format}
                     value={colorText}
                     isDisabled={isEditingDisabled || isReadOnly}
-                    // As the panel's own controls: see `ColorPanelProps`.
-                    isReadOnly={false}
                     onChange={handleValueChange}
                   />
                 ) : null

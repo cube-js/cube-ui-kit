@@ -157,6 +157,12 @@ A thrown/rejected save error appears through `Form.SubmitError`. Validation erro
 
 <Canvas of={FormStories.WithValidationError} />
 
+### Read-only form
+
+`isReadOnly` on the form lets the user focus and read every field, but not change it. Your code still can, through `form.setValue` and the other commands. A field with `isReadOnly={false}` stays editable.
+
+<Canvas of={FormStories.ReadOnly} />
+
 ### Dialog forms
 
 [DialogForm](/docs/overlays-dialogform--docs) accepts the same controller and handles closing after success.

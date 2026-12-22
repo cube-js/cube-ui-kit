@@ -13,6 +13,7 @@ import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
 import { CloseIcon } from '../../icons/CloseIcon';
 import { PlusIcon } from '../../icons/PlusIcon';
+import { Provider } from '../../providers/Provider';
 import { FieldBaseProps } from '../../types/form';
 import { mergeProps } from '../../utils/merge-props';
 import { wrapWithField } from '../../utils/wrap-with-field';
@@ -98,6 +99,7 @@ function TextInputMapper(
   let {
     qa,
     isDisabled,
+    isReadOnly,
     isInvalid,
     isValid,
     actionLabel,
@@ -113,6 +115,9 @@ function TextInputMapper(
     'aria-labelledby': ariaLabelledBy,
     'aria-describedby': ariaDescribedBy,
   } = props as typeof props & AriaLabelingProps;
+
+  // Neither state lets the user add or remove a row.
+  const isLocked = isDisabled || isReadOnly;
 
   // The rows are one field, so they form a group that the label, or the
   // caller's `aria-label`, names and the field's description and message
@@ -155,6 +160,9 @@ function TextInputMapper(
   }, [JSON.stringify(value)]);
 
   const onMappingsChange = useEvent((newMappings: Mapping[]) => {
+    // A row submits on blur too, which a read-only field still gets.
+    if (isLocked) return;
+
     const newValue = newMappings.reduce(
       (acc, { key, value }) => {
         acc[key.trim()] = value.trim();
@@ -231,7 +239,12 @@ function TextInputMapper(
 
   const onKeyDown = useEvent((e: KeyboardEvent<HTMLDivElement>) => {
     // if Ctrl+Enter or Cmd+Enter is pressed then add new mapping if that's enabled
-    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && showNewButton) {
+    if (
+      (e.ctrlKey || e.metaKey) &&
+      e.key === 'Enter' &&
+      showNewButton &&
+      !isLocked
+    ) {
       addNewMapping();
     }
   });
@@ -278,6 +291,7 @@ function TextInputMapper(
             aria-label={t('textInputMapper.removeMapping', 'Remove mapping')}
             theme="danger"
             type="clear"
+            isDisabled={isLocked}
             size={size}
             icon={<CloseIcon />}
             onPress={() => {
@@ -288,7 +302,7 @@ function TextInputMapper(
         </Grid>
       );
     });
-  }, [JSON.stringify(mappings), t, isDisabled, isInvalid, isValid]);
+  }, [JSON.stringify(mappings), t, isDisabled, isLocked, isInvalid, isValid]);
 
   const element = (
     <Flow
@@ -302,13 +316,15 @@ function TextInputMapper(
       data-input-type="textinputmapper"
       onKeyDown={onKeyDown}
     >
-      {[...renderedMappings]}
+      {/* The rows' inputs read the field's own state here, which may opt out of
+          the form's. */}
+      <Provider isReadOnly={isReadOnly}>{[...renderedMappings]}</Provider>
       {showNewButton ? (
         <Space gap={0}>
           {/** Hotfix for inconsistent alignment with the label **/}
           <Block styles={{ overflow: 'clip', width: 'max 0px' }}>&nbsp;</Block>
           <Button
-            isDisabled={isDisabled}
+            isDisabled={isLocked}
             size={size}
             icon={<PlusIcon />}
             onPress={addNewMapping}

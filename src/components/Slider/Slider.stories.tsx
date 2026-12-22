@@ -1,6 +1,9 @@
 import { Meta, StoryFn } from '@storybook/react-vite';
 
-import { VALIDATION_ARGS } from '../../stories/form-field-args';
+import {
+  IS_READ_ONLY_ARG,
+  VALIDATION_ARGS,
+} from '../../stories/form-field-args';
 import { baseProps } from '../../stories/lists/base-props';
 import { Space } from '../Space/Space';
 
@@ -92,6 +95,7 @@ export default {
         defaultValue: { summary: false },
       },
     },
+    ...IS_READ_ONLY_ARG,
     ...VALIDATION_ARGS,
     autoFocus: {
       control: { type: 'boolean' },

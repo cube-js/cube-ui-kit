@@ -1,6 +1,6 @@
 import { userEvent } from 'vitest/browser';
 
-import { renderWithRoot, screen } from '../../test';
+import { act, renderWithRoot, screen } from '../../test';
 
 import { Slider } from './Slider';
 
@@ -67,5 +67,53 @@ describe('Slider and the pointer', () => {
     expect(slider.input).toHaveFocus();
     expect(slider.onChange).not.toHaveBeenCalled();
     expect(slider.onChangeEnd).not.toHaveBeenCalled();
+  });
+
+  it('ends a drag that a read-only state interrupts', async () => {
+    const onChangeEnd = vi.fn();
+    const slider = (isReadOnly: boolean) => (
+      <div style={{ width: 300, padding: 20 }}>
+        <Slider
+          label="Volume"
+          defaultValue={50}
+          isReadOnly={isReadOnly}
+          onChangeEnd={onChangeEnd}
+        />
+      </div>
+    );
+    const { rerender } = renderWithRoot(slider(false));
+    const thumb = screen.getByTestId('SliderThumb');
+    const { left, top, width, height } = thumb.getBoundingClientRect();
+    const mouse = (type: string, target: EventTarget, dx: number) =>
+      act(async () => {
+        target.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            pointerId: 1,
+            pointerType: 'mouse',
+            button: 0,
+            buttons: type === 'pointerup' ? 0 : 1,
+            clientX: left + width / 2 + dx,
+            clientY: top + height / 2,
+          }),
+        );
+      });
+
+    await mouse('pointerdown', thumb, 0);
+    await mouse('pointermove', window, -40);
+
+    const { value } = screen.getByRole<HTMLInputElement>('slider');
+
+    expect(Number(value)).toBeLessThan(50);
+    expect(thumb).toHaveAttribute('data-dragged');
+
+    rerender(slider(true));
+    await mouse('pointermove', window, -80);
+    await mouse('pointerup', window, -80);
+
+    expect(screen.getByRole('slider')).toHaveValue(value);
+    expect(thumb).not.toHaveAttribute('data-dragged');
+    expect(onChangeEnd).toHaveBeenCalledExactlyOnceWith(Number(value));
   });
 });

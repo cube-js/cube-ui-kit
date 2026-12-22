@@ -407,6 +407,9 @@ function TreeNodeInner(props: TreeNodeProps) {
         isSelected={isChecked}
         isIndeterminate={isIndeterminate}
         isDisabled={isDisabled || data.isCheckboxDisabled}
+        // The tree has no read-only state, so a read-only form around it would
+        // lock the checkbox alone, and not the row's press and Space.
+        isReadOnly={false}
         aria-label={getTreeNodeText(data)}
         // Under an outside control the tree has no tab stops at all, so Tab
         // moves on from that control instead of into a row.

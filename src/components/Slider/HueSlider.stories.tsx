@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { IS_READ_ONLY_ARG } from '../../stories/form-field-args';
 import { baseProps } from '../../stories/lists/base-props';
 
 import { CubeHueSliderProps, HueSlider } from './HueSlider';
@@ -50,6 +51,7 @@ export default {
     },
 
     /* State */
+    ...IS_READ_ONLY_ARG,
     isDisabled: {
       control: { type: 'boolean' },
       description: 'Whether the slider is disabled',
