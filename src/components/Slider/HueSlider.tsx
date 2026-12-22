@@ -1,9 +1,10 @@
 import { Styles, Tokens } from '@tenphi/tasty';
-import { forwardRef, useState } from 'react';
+import { forwardRef } from 'react';
 
 import { mergeStyleLayers } from '../../utils/styles';
 
 import { CubeSliderProps, Slider } from './Slider';
+import { SliderThumbTokensContext } from './SliderThumb';
 
 import type { FocusableRef } from '@react-types/shared';
 
@@ -39,6 +40,13 @@ const verticalTrackStyles: Styles = {
   Fill: false,
 };
 
+function getHueThumbTokens(hue: number): Tokens {
+  return {
+    '#slider-thumb': `okhsl(${hue} ${HUE_SATURATION}% ${HUE_LIGHTNESS}%)`,
+    '#slider-thumb-hovered': `okhsl(${hue} ${HUE_SATURATION}% ${HUE_LIGHTNESS - 10}%)`,
+  };
+}
+
 export interface CubeHueSliderProps extends Omit<
   CubeSliderProps,
   'minValue' | 'maxValue' | 'step'
@@ -54,37 +62,14 @@ function HueSlider(
   ref: FocusableRef<HTMLDivElement>,
 ) {
   const {
-    value,
     defaultValue = 0,
-    onChange,
     orientation = 'horizontal',
     formatOptions = HUE_FORMAT_OPTIONS,
-    thumbTokens: userThumbTokens,
     thumbStyles: userThumbStyles,
     trackStyles: userTrackStyles,
     ...rest
   } = props;
 
-  // Track internal value for uncontrolled mode
-  const [internalValue, setInternalValue] = useState(defaultValue);
-
-  // Use controlled value if provided, otherwise use internal state
-  const currentHue = value ?? internalValue;
-
-  // Handle onChange to update internal state in uncontrolled mode
-  const handleChange = (newValue: number) => {
-    if (value === undefined) {
-      setInternalValue(newValue);
-    }
-    onChange?.(newValue);
-  };
-
-  // Create dynamic thumb tokens with the current hue color
-  const thumbTokens: Tokens = {
-    '#slider-thumb': `okhsl(${currentHue} ${HUE_SATURATION}% ${HUE_LIGHTNESS}%)`,
-    '#slider-thumb-hovered': `okhsl(${currentHue} ${HUE_SATURATION}% ${HUE_LIGHTNESS - 10}%)`,
-    ...userThumbTokens,
-  };
   const thumbStyles = mergeStyleLayers(
     {
       outline: {
@@ -101,19 +86,18 @@ function HueSlider(
   );
 
   return (
-    <Slider
-      ref={ref}
-      value={value}
-      defaultValue={defaultValue}
-      orientation={orientation}
-      maxValue={359}
-      formatOptions={formatOptions}
-      thumbStyles={thumbStyles}
-      trackStyles={trackStyles}
-      thumbTokens={thumbTokens}
-      onChange={handleChange}
-      {...rest}
-    />
+    <SliderThumbTokensContext value={getHueThumbTokens}>
+      <Slider
+        ref={ref}
+        defaultValue={defaultValue}
+        orientation={orientation}
+        maxValue={359}
+        formatOptions={formatOptions}
+        thumbStyles={thumbStyles}
+        trackStyles={trackStyles}
+        {...rest}
+      />
+    </SliderThumbTokensContext>
   );
 }
 
