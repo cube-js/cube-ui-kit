@@ -78,6 +78,8 @@ interface UseCellNavigationOptions<T> {
   recordIndices?: readonly number[];
   /** The column window's body segments: a column, or a spacer for omitted ones. */
   columnSegments: readonly { column?: { key: string } }[];
+  /** Sets the column window to where the scroller stands now. */
+  resetColumnRange: () => void;
   scrollerRef: RefObject<HTMLDivElement | null>;
   bodyRef: RefObject<HTMLTableSectionElement | null>;
 }
@@ -141,6 +143,7 @@ export function useCellNavigation<T>({
   isVirtualized,
   recordIndices,
   columnSegments,
+  resetColumnRange,
   scrollerRef,
   bodyRef,
 }: UseCellNavigationOptions<T>) {
@@ -615,6 +618,9 @@ export function useCellNavigation<T>({
       element.focus({ preventScroll: true });
       isMovingRef.current = false;
       reveal(element);
+      // A scroll event's columns render after it. When this move scrolled
+      // back before they did, they would unmount the cell just focused.
+      resetColumnRange();
 
       return;
     }
@@ -993,25 +999,20 @@ export function useCellNavigation<T>({
 
     const pending = pendingRef.current;
 
-    if (pending == null) {
-      const owned = ownedRef.current;
-
-      // The focused cell or tree row left the DOM and took focus with it. A
-      // window that unmounted it parks focus where keys still reach the grid,
-      // leaving a pointer scroll where it is; a removed row hands focus on to
-      // the cell, or the row, now in its place.
-      if (owned && !owned.isConnected && (!active || active === document.body))
-        restore();
-
-      return;
+    if (pending != null) {
+      if (isValid(pending)) focusCell(pending);
+      else pendingRef.current = null;
     }
 
-    if (!isValid(pending)) {
-      pendingRef.current = null;
-      return;
-    }
+    const owned = ownedRef.current;
 
-    focusCell(pending);
+    // The focused cell or tree row left the DOM and took focus with it. A
+    // window that unmounted it parks focus where keys still reach the grid,
+    // leaving a pointer scroll where it is, also while a move's cell is still
+    // to mount; a removed row hands focus on to the cell, or the row, now in
+    // its place.
+    if (owned && !owned.isConnected && (!active || active === document.body))
+      restore();
   });
 
   return {

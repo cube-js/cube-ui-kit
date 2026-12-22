@@ -160,6 +160,63 @@ async function expectParkedRing(isShown: boolean) {
   }
 }
 
+/**
+ * Presses a key within the current task, which real input can't time. Returns
+ * whether the grid took it.
+ */
+function press(init: KeyboardEventInit) {
+  const event = new KeyboardEvent('keydown', {
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+
+  document.activeElement!.dispatchEvent(event);
+
+  return event.defaultPrevented;
+}
+
+/**
+ * Moves from `from` to the last column of the row above the last, and presses
+ * Home after `from` has left the page but before the far cell takes focus: the
+ * moment a quick key falls into. The columns render first when the move starts
+ * at rest, and the rows when the table is still scrolling. Returns whether the
+ * grid took the Home key.
+ */
+async function pressHomeWhileFarCellMounts(
+  from: HTMLElement,
+  isScrolling: boolean,
+) {
+  await waitForScrollRest();
+
+  const isHomeTaken = new Promise<boolean>((resolve) => {
+    const pressHome = () => resolve(press({ key: 'Home' }));
+    const observer = new MutationObserver(() => {
+      if (from.isConnected) return;
+      observer.disconnect();
+      // The rows render inside the scroll event. A frame callback runs once
+      // that event is over, and before any render it left for later.
+      if (isScrolling) requestAnimationFrame(pressHome);
+      else pressHome();
+    });
+
+    observer.observe(grid(), { childList: true, subtree: true });
+  });
+
+  if (isScrolling) scroller().dispatchEvent(new Event('scroll'));
+  press({ key: 'End', ctrlKey: true });
+  // React renders a key's move in a microtask.
+  await Promise.resolve();
+  press({ key: 'ArrowUp' });
+
+  return isHomeTaken;
+}
+
+/** Past the 150ms the virtualizer counts as scrolling after the last event. */
+function waitForScrollRest() {
+  return act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
+}
+
 function Table(props: Partial<CubeDataTableProps<Row>>) {
   return (
     <>
@@ -235,6 +292,31 @@ describe('DataTable keyboard cell navigation', () => {
     await vi.waitFor(() => expect(cell('r1', 'name')).toHaveFocus());
     expectClear(cell('r1', 'name')!);
   });
+
+  it.each([
+    ['at rest', false],
+    ['mid-scroll', true],
+  ])(
+    'takes a key pressed while a far cell scrolls in, %s',
+    async (_, isScrolling) => {
+      renderWithRoot(<Table isVirtualized />);
+      await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
+
+      await enterTable();
+      await key('{ArrowRight}');
+      expect(cell('r0', 'c1')).toHaveFocus();
+
+      expect(
+        await pressHomeWhileFarCellMounts(cell('r0', 'c1')!, isScrolling),
+      ).toBe(true);
+
+      // Settled there: no late render takes the cell away again.
+      await vi.waitFor(() => expect(cell('r198', 'name')).toHaveFocus());
+      await waitForScrollRest();
+      expect(cell('r198', 'name')).toHaveFocus();
+      expectClear(cell('r198', 'name')!);
+    },
+  );
 
   it('reaches a column the column window has not mounted', async () => {
     renderWithRoot(<Table />);
@@ -851,6 +933,28 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
     await vi.waitFor(() => expect(cell('g19-2', 'name')).toHaveFocus());
     await expectSettledOn(cell('g19-2', 'name')!);
   });
+
+  it.each([
+    ['at rest', false],
+    ['mid-scroll', true],
+  ])(
+    'takes a key pressed while a far cell scrolls in, %s',
+    async (_, isScrolling) => {
+      renderWithRoot(<TreeTable columns={COLUMNS} />);
+      await vi.waitFor(() => expect(row('big')).toBeInTheDocument());
+
+      await enterTable();
+      await key('{ArrowRight}{ArrowRight}');
+      expect(cell('big', 'c1')).toHaveFocus();
+
+      expect(
+        await pressHomeWhileFarCellMounts(cell('big', 'c1')!, isScrolling),
+      ).toBe(true);
+      await vi.waitFor(() => expect(cell('g19-1', 'name')).toHaveFocus());
+      await waitForScrollRest();
+      await expectSettledOn(cell('g19-1', 'name')!);
+    },
+  );
 
   it('parks a row’s focus when the window unmounts it, and takes none back once it left', async () => {
     renderWithRoot(<TreeTable />);
