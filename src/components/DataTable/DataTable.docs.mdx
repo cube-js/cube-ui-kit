@@ -370,6 +370,10 @@ A newly sorted column is **appended**, so it is the least significant — the or
 
 Pinned rows stick to the edges of the scroller while the rest scrolls under them. Several on one edge stack in order, each as tall as it renders: the top ones under the header, or at the top edge when the header is hidden or scrolls away, and the bottom ones at the bottom edge. They are excluded from sorting and paging — a total is not a row competing for a position.
 
+### Scrolling Sideways
+
+A table wider than its frame scrolls sideways inside it. A side with more columns to scroll to fades, beside the columns pinned there (`column.pin`), and the fade goes away at that end. Safari before 26 shows no fade, and neither does forced colors mode.
+
 ### Row Numbers
 
 `showRowNumbers` counts the data rows: a [group row](#group-rows) and a pinned row show no number, and the count runs on past them. It is continuous across pages:

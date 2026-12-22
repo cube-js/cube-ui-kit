@@ -4014,6 +4014,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         ),
         ...headHeightToken,
         ...loadingLineTokens(showLoadingLine, viewportWidth, layout.totalWidth),
+        '$pinned-start-width': `${layout.pinnedStartWidth}px`,
+        '$pinned-end-width': `${layout.pinnedEndWidth}px`,
         ...props.customizationProps?.tokens,
       }}
       mods={{

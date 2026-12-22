@@ -1382,6 +1382,9 @@ export const AutoHideRowActions: Story = {
  * A bounded height turns the body into a scroller and pins the header. Pinned
  * columns are sticky `<th>`/`<td>` — one scroller, no lanes, no scroll sync —
  * and are moved to the edges in DOM order so `aria-colindex` stays truthful.
+ *
+ * Each side with columns to scroll to fades, beside its pinned columns. The
+ * `play` scrolls sideways a little, so the snapshot shows both fades.
  */
 export const ScrollingAndPinnedColumns: Story = {
   args: {
@@ -1398,6 +1401,14 @@ export const ScrollingAndPinnedColumns: Story = {
       { key: 'id', title: 'ID', width: 200 },
       { ...COLUMNS[1], pin: 'end', width: 140 },
     ] as CubeItemTableColumn<Deployment>[],
+  },
+  play: async ({ canvasElement }) => {
+    const scroller = canvasElement.querySelector('[data-element="Scroller"]')!;
+
+    await waitFor(() =>
+      expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth),
+    );
+    scroller.scrollLeft = 80;
   },
 };
 

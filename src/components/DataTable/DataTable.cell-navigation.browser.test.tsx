@@ -4,6 +4,7 @@ import { act, renderWithRoot, screen } from '../../test';
 import { colorDistance, rgbOf, screenshotPixels } from '../../test/pixels';
 import { nativePosition } from '../../test/touch';
 import { Menu } from '../Menu/Menu';
+import { SCROLL_FADE_WIDTH } from '../TableBase/row-reveal';
 
 import { DataTable } from './DataTable';
 
@@ -98,9 +99,9 @@ async function wheelOver(element: HTMLElement, deltaY: number) {
 
 /**
  * The cell is fully inside the scrolling area: below the sticky header and
- * pinned top rows, above pinned bottom rows, and clear of pinned columns. A
- * tree row and a full-width cell span the table, so only their top and
- * bottom are checked.
+ * pinned top rows, above pinned bottom rows, and clear of pinned columns and
+ * of the fade on a side with more to scroll to. A tree row and a full-width
+ * cell span the table, so only their top and bottom are checked.
  */
 function expectClear(element: HTMLElement) {
   const sc = scroller();
@@ -122,11 +123,23 @@ function expectClear(element: HTMLElement) {
   expect(bounds.bottom).toBeLessThanOrEqual(bottom + 1);
   if (element.tagName === 'TR' || element.hasAttribute('data-full-width'))
     return;
-  if (!element.hasAttribute('data-pin')) {
-    expect(bounds.left).toBeGreaterThanOrEqual(left - 1);
+
+  const right = viewport.left + sc.clientLeft + sc.clientWidth;
+
+  if (element.hasAttribute('data-pin')) {
+    expect(bounds.right).toBeLessThanOrEqual(right + 1);
+    return;
   }
+
+  const isAtStart = sc.scrollLeft === 0;
+  // The border box, as in the scroll to the last column below.
+  const isAtEnd = sc.scrollLeft >= sc.scrollWidth - sc.offsetWidth;
+
+  expect(bounds.left).toBeGreaterThanOrEqual(
+    left + (isAtStart ? 0 : SCROLL_FADE_WIDTH) - 1,
+  );
   expect(bounds.right).toBeLessThanOrEqual(
-    viewport.left + sc.clientLeft + sc.clientWidth + 1,
+    right - (isAtEnd ? 0 : SCROLL_FADE_WIDTH) + 1,
   );
 }
 
@@ -300,27 +313,28 @@ describe('DataTable keyboard cell navigation', () => {
     expectClear(cell('r0', 'c1')!);
   });
 
-  it('starts a cell wider than the room beside a pinned column at its edge', async () => {
+  it('starts a cell wider than the room beside a pinned column clear of the fade', async () => {
     renderWithRoot(
       <Table
         width="410px"
         columns={[
           { ...COLUMNS[0], width: 150, pin: 'start' },
-          { ...COLUMNS[1], width: 320 },
-          ...COLUMNS.slice(2),
+          COLUMNS[1],
+          { ...COLUMNS[2], width: 320 },
+          ...COLUMNS.slice(3),
         ]}
       />,
     );
     await vi.waitFor(() => expect(cell('r0', 'name')).toBeInTheDocument());
 
     await enterTable();
-    await key('{ArrowRight}');
-    expect(cell('r0', 'c1')).toHaveFocus();
+    await key('{ArrowRight}{ArrowRight}');
+    expect(cell('r0', 'c2')).toHaveFocus();
 
     // Its start, where its text begins, comes out from under the pinned
-    // column; its end runs past the scroller's.
-    expect(cell('r0', 'c1')!.getBoundingClientRect().left).toBeCloseTo(
-      cell('r0', 'name')!.getBoundingClientRect().right,
+    // column and the fade beside it; its end runs past the scroller's.
+    expect(cell('r0', 'c2')!.getBoundingClientRect().left).toBeCloseTo(
+      cell('r0', 'name')!.getBoundingClientRect().right + SCROLL_FADE_WIDTH,
       0,
     );
   });
