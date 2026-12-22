@@ -1,5 +1,5 @@
 import { Styles, Tokens } from '@tenphi/tasty';
-import { RefObject, useRef } from 'react';
+import { createContext, RefObject, useContext, useRef } from 'react';
 import {
   AriaSliderThumbOptions,
   useHover,
@@ -13,6 +13,14 @@ import { getValidationMods } from '../../utils/resolve-validation-props';
 import { SliderThumbElement } from './elements';
 
 import type { SliderState } from 'react-stately';
+
+/**
+ * Tokens that follow the value a thumb shows. Only the slider state knows that
+ * value: a form's arrives inside `SliderBase`. The thumb's own `tokens` win.
+ */
+export const SliderThumbTokensContext = createContext<
+  ((value: number) => Tokens) | undefined
+>(undefined);
 
 export interface SliderThumbProps extends AriaSliderThumbOptions {
   state: SliderState;
@@ -37,6 +45,8 @@ export function SliderThumb(props: SliderThumbProps) {
     styles,
     tokens,
   } = props;
+
+  const getTokens = useContext(SliderThumbTokensContext);
 
   const backupRef = useRef<HTMLInputElement>(null);
 
@@ -71,7 +81,9 @@ export function SliderThumb(props: SliderThumbProps) {
     <SliderThumbElement
       mods={mods}
       styles={styles}
-      tokens={tokens}
+      tokens={
+        getTokens ? { ...getTokens(state.values[index]), ...tokens } : tokens
+      }
       {...mergeProps(thumbProps, hoverProps)}
       role="presentation"
     >
