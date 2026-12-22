@@ -2855,6 +2855,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isVirtualized: shouldVirtualize,
     recordIndices: bodyItems?.recordIndices,
     columnSegments: bodyColumns,
+    resetColumnRange: resetRange,
     scrollerRef,
     bodyRef: localBodyRef,
   });
