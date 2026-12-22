@@ -31,10 +31,13 @@ const OWN_EVENT_HANDLERS = ['onKeyDown', 'onKeyDownCapture'];
 
 /**
  * React Aria's row key handlers, limited to keys pressed on the row itself.
- * Left alone, they move a cell's focus across the row with the arrow keys,
- * re-dispatch Up and Down to the row, and press the row on Enter and Space.
+ * Left alone under cell navigation, they move a cell's focus across the row
+ * with the arrow keys, re-dispatch Up and Down to the row, and press the row
+ * on Enter and Space. Without it, they stop every key a row's control doesn't
+ * take, so the table would miss Escape and the menu keys there; Tab stays
+ * theirs (`keepsTab`), as they walk it through the row's controls.
  */
-function ownEventsOnly(props: Record<string, any>) {
+function ownEventsOnly(props: Record<string, any>, keepsTab: boolean) {
   const next = { ...props };
 
   for (const name of OWN_EVENT_HANDLERS) {
@@ -42,10 +45,15 @@ function ownEventsOnly(props: Record<string, any>) {
 
     if (handler) {
       next[name] = (event: {
+        key: string;
         target: EventTarget;
         currentTarget: EventTarget;
       }) => {
-        if (event.target === event.currentTarget) handler(event);
+        if (
+          event.target === event.currentTarget ||
+          (keepsTab && event.key === 'Tab')
+        )
+          handler(event);
       };
     }
   }
@@ -227,9 +235,7 @@ function TreeRow<T>(props: TableRowProps<T>) {
     : ownTreeItemAria;
 
   const rowProps = mergeProps(
-    withoutEnter(
-      focusRow ? ownEventsOnly(treeItemAria.rowProps) : treeItemAria.rowProps,
-    ),
+    withoutEnter(ownEventsOnly(treeItemAria.rowProps, !focusRow)),
     props.rowProps,
   );
 

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { getInteractionModality } from '@react-aria/interactions';
+import { createContext, useContext, useEffect, useRef } from 'react';
 import { useLocale, useTree } from 'react-aria';
 
 import { mergeProps } from '../../utils/merge-props';
@@ -9,6 +10,8 @@ import type {
   FocusEvent as ReactFocusEvent,
   KeyboardEvent as ReactKeyboardEvent,
   ReactNode,
+  Ref,
+  RefObject,
 } from 'react';
 import type { TableTreeNode } from './table-tree';
 import type { TableViewProps } from './TableView';
@@ -27,6 +30,35 @@ const NAVIGATION_KEYS = new Set([
   'PageDown',
 ]);
 
+/** What `TreeGridTable` puts on the `<tbody>` of the tree's rows. */
+const TreeBodyContext = createContext<Record<string, any> | undefined>(
+  undefined,
+);
+
+/**
+ * The `<tbody>` of the table's rows. In a tree without cell navigation it is
+ * React Aria's collection.
+ */
+export function TableBody(props: {
+  /** Drop handling, from `DraggableCollection`. */
+  collectionProps?: Record<string, any>;
+  bodyRef: Ref<HTMLTableSectionElement>;
+  children: ReactNode;
+}) {
+  const { collectionProps, bodyRef, children } = props;
+  const treeBodyProps = useContext(TreeBodyContext);
+
+  return (
+    <tbody
+      data-element="Body"
+      {...mergeProps(collectionProps, treeBodyProps)}
+      ref={bodyRef}
+    >
+      {children}
+    </tbody>
+  );
+}
+
 /**
  * Hook boundary for the native table. Flat tables deliberately avoid this
  * component so their DOM and keyboard behaviour remain exactly as before.
@@ -37,31 +69,67 @@ const NAVIGATION_KEYS = new Set([
  * row or a leaf enters its first cell, and the navigation hook moves focus,
  * onto rows as onto cells. React Aria's collection then never counts as
  * focused, so it neither restores focus to a row nor answers a cell's keys.
+ *
+ * Without cell navigation, React Aria's collection is the `<tbody>` of the
+ * rows, not the whole table: the header and the pinned rows are not in the
+ * collection, so their focus, keys and tab stops stay the browser's, as in a
+ * flat table. Tab from a row goes through the row's own controls, then out.
  */
 export function TreeGridTable<T>(props: {
   tree: NonNullable<TableViewProps<T>['tree']>;
   tableProps: Record<string, any>;
   /** Keyboard cell navigation's part in the tree, while it is on. */
   cellNavigation?: ReturnType<typeof useCellNavigation>['treeRows'];
-  /** Brings a row the keys focused clear of the sticky header and edges. */
-  revealRow: (row: HTMLTableRowElement) => void;
+  /** The `<tbody>` that holds the tree's rows. */
+  bodyRef: RefObject<HTMLTableSectionElement | null>;
+  /**
+   * The body stands in for the rows' tab stop: no row had focus yet, or the
+   * last one that did is outside the virtual window.
+   */
+  isBodyTabStop: boolean;
+  /**
+   * Brings a row the keys focused clear of the sticky header and edges, or
+   * scrolls to it when it is outside the virtual window.
+   */
+  revealRow: (key: Key) => void;
   style?: CSSProperties;
   children: ReactNode;
 }) {
-  const { tree, tableProps, cellNavigation, revealRow, style, children } =
-    props;
+  const {
+    tree,
+    tableProps,
+    cellNavigation,
+    bodyRef,
+    isBodyTabStop,
+    revealRow,
+    style,
+    children,
+  } = props;
   const ref = useRef<HTMLTableElement>(null);
   const pendingFocusKey = useRef<Key | null>(null);
-  const { gridProps } = useTree(tree.ariaProps as any, tree.state, ref);
+  const { gridProps } = useTree(
+    {
+      ...(tree.ariaProps as any),
+      keyboardNavigationBehavior: cellNavigation ? 'arrow' : 'tab',
+    },
+    tree.state,
+    cellNavigation ? ref : bodyRef,
+  );
   // React Aria reads a row's keys by the locale's direction.
   const { direction: localeDirection } = useLocale();
 
   // The browser's own focus scroll centres a row below the edge, and leaves
   // one under the sticky header; the reveal scrolls the least distance.
-  const focusRow = (target: HTMLTableRowElement) => {
+  const focusRow = (key: Key, target: HTMLTableRowElement) => {
     target.focus({ preventScroll: true });
-    revealRow(target);
+    revealRow(key);
   };
+
+  const mountedRow = (key: Key) =>
+    Array.from(
+      bodyRef.current?.querySelectorAll<HTMLTableRowElement>(ROW_SELECTOR) ??
+        [],
+    ).find((element) => element.dataset.key === String(key));
 
   // A virtualized destination may not exist until the focused key makes the
   // parent virtualizer scroll and render another window. Retry after each
@@ -77,23 +145,21 @@ export function TreeGridTable<T>(props: {
     if (
       activeElement &&
       activeElement !== document.body &&
-      !ref.current?.contains(activeElement)
+      !bodyRef.current?.contains(activeElement)
     ) {
       pendingFocusKey.current = null;
       return;
     }
 
-    const target = Array.from(
-      ref.current?.querySelectorAll<HTMLTableRowElement>(ROW_SELECTOR) ?? [],
-    ).find((element) => element.dataset.key === String(key));
+    const target = mountedRow(key);
 
     if (target) {
       pendingFocusKey.current = null;
-      focusRow(target);
+      focusRow(key, target);
     }
   });
 
-  const handleBlurCapture = (event: ReactFocusEvent<HTMLTableElement>) => {
+  const handleBlurCapture = (event: ReactFocusEvent<HTMLElement>) => {
     const pendingKey = pendingFocusKey.current;
     const nextTarget = event.relatedTarget;
 
@@ -108,24 +174,57 @@ export function TreeGridTable<T>(props: {
     (gridProps as any).onBlurCapture?.(event);
   };
 
-  /** Whether an event's target is a body row itself, or the table. */
-  const isRowOrTable = (target: EventTarget, table: Element) =>
-    target === table ||
+  // The body also holds the error and the empty state, and React bubbles
+  // events here from a menu or dialog a row opened: neither is in a row.
+  const isInRow = (target: EventTarget) =>
+    target instanceof Element && !!target.closest(ROW_SELECTOR);
+
+  /** Whether an event's target is a body row itself, or the collection. */
+  const isRowOrCollection = (target: EventTarget, collection: Element) =>
+    target === collection ||
     (target instanceof Element && target.matches(ROW_SELECTOR));
 
   // Under cell navigation, focus is the navigation hook's. A focused
   // collection would move focus from a cell to the row it last focused, have
   // a row that remounts take focus back, and focus the treegrid itself when
   // its focused row is removed.
-  const handleFocus = (event: ReactFocusEvent<HTMLTableElement>) => {
-    if (cellNavigation) tree.state.selectionManager.setFocused(false);
-    else (gridProps as any).onFocus?.(event);
+  const handleFocus = (event: ReactFocusEvent<HTMLElement>) => {
+    const manager = tree.state.selectionManager;
+
+    if (cellNavigation) {
+      manager.setFocused(false);
+      return;
+    }
+
+    if (event.target !== event.currentTarget && !isInRow(event.target)) return;
+
+    const isEntry = !manager.isFocused;
+
+    (gridProps as any).onFocus?.(event);
+
+    // React Aria moves focus that enters the body to the row that had it last,
+    // when that row is mounted. One outside the virtual window is scrolled to,
+    // and takes focus once it mounts.
+    if (
+      isEntry &&
+      manager.focusedKey != null &&
+      getInteractionModality() === 'keyboard'
+    ) {
+      if (!mountedRow(manager.focusedKey)) {
+        pendingFocusKey.current = manager.focusedKey;
+      }
+      revealRow(manager.focusedKey);
+    }
   };
 
-  // React Aria's row keys answer any key inside the collection; a cell's keys
-  // are cell navigation's.
-  const handleKeyDown = (event: ReactKeyboardEvent<HTMLTableElement>) => {
-    if (cellNavigation && !isRowOrTable(event.target, event.currentTarget))
+  // React Aria's row keys answer any key inside the collection. A cell's keys
+  // are cell navigation's, and without it a row's control keeps its own, all
+  // but Tab, which leaves the collection.
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (
+      !isRowOrCollection(event.target, event.currentTarget) &&
+      (cellNavigation || event.key !== 'Tab' || !isInRow(event.target))
+    )
       return;
 
     const typedFrom = tree.state.selectionManager.focusedKey;
@@ -141,20 +240,14 @@ export function TreeGridTable<T>(props: {
     }
   };
 
-  const handleKeyDownCapture = (
-    event: ReactKeyboardEvent<HTMLTableElement>,
-  ) => {
+  const handleKeyDownCapture = (event: ReactKeyboardEvent<HTMLElement>) => {
     const row = (event.target as HTMLElement).closest<HTMLTableRowElement>(
       ROW_SELECTOR,
     );
 
-    // Inputs, links and menus embedded in a row retain their own shortcuts.
-    // Under cell navigation, so do the cells, and typing on one jumps to no
-    // row.
-    if (!row || event.target !== row) {
-      if (!cellNavigation) (gridProps as any).onKeyDownCapture?.(event);
-      return;
-    }
+    // Inputs, links and menus embedded in a row retain their own shortcuts, as
+    // do the cells under cell navigation, and typing on one jumps to no row.
+    if (!row || event.target !== row) return;
 
     // Under cell navigation, a move into a cell that is still mounting has
     // left focus on its row; the keys wait for it rather than acting on the
@@ -187,12 +280,10 @@ export function TreeGridTable<T>(props: {
         cellNavigation.focusRow(next.key);
         return true;
       }
-      const target = Array.from(
-        ref.current?.querySelectorAll<HTMLTableRowElement>(ROW_SELECTOR) ?? [],
-      ).find((element) => element.dataset.key === String(next.key));
+      const target = mountedRow(next.key);
       if (target) {
         pendingFocusKey.current = null;
-        focusRow(target);
+        focusRow(next.key, target);
       } else pendingFocusKey.current = next.key;
       return true;
     };
@@ -273,24 +364,74 @@ export function TreeGridTable<T>(props: {
     (gridProps as any).onKeyDownCapture?.(event);
   };
 
-  const attributes = mergeProps(gridProps, tableProps);
+  // Down from a column header goes to the rows' tab stop, as in a flat table:
+  // the body takes focus and hands it to the row, as when Tab enters it.
+  const handleHeaderKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (
+      event.key !== 'ArrowDown' ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      !(event.target as HTMLElement).matches('th[data-element="HeaderCell"]') ||
+      // An error or the loading skeleton can stand in for the rows.
+      !bodyRef.current?.querySelector(ROW_SELECTOR)
+    )
+      return;
+
+    event.preventDefault();
+    bodyRef.current.focus({ preventScroll: true });
+  };
+
+  // A row can leave the virtual window without a blur, which leaves React Aria's
+  // collection focused: the row would take focus back from the header when it
+  // mounts again.
+  const handleFocusOutsideBody = (event: ReactFocusEvent<HTMLElement>) => {
+    if (!bodyRef.current?.contains(event.target)) {
+      tree.state.selectionManager.setFocused(false);
+    }
+  };
+
+  // The name and role belong to the treegrid, wherever its rows' focus and keys
+  // are handled.
+  const {
+    id,
+    role,
+    'aria-label': ariaLabel,
+    ...ownCollectionProps
+  } = gridProps;
+  const collectionProps = {
+    ...ownCollectionProps,
+    onBlurCapture: handleBlurCapture,
+    onFocus: handleFocus,
+    onKeyDown: handleKeyDown,
+    onKeyDownCapture: handleKeyDownCapture,
+  };
+  const attributes = mergeProps({ id, 'aria-label': ariaLabel }, tableProps);
+  // Under cell navigation a row or a cell always holds the tab stop, so React
+  // Aria's stand-in on the treegrid takes none.
+  const tableFocusProps = cellNavigation
+    ? { ...collectionProps, tabIndex: -1 }
+    : { onFocus: handleFocusOutsideBody, onKeyDown: handleHeaderKeyDown };
 
   return (
     <table
       {...attributes}
+      {...tableFocusProps}
       ref={ref}
-      // Under cell navigation a row or a cell always holds the tab stop, so
-      // React Aria's stand-in on the treegrid takes none.
-      tabIndex={cellNavigation ? -1 : attributes.tabIndex}
       role="treegrid"
       // oxlint-disable-next-line tasty/no-style-prop -- the columns' resolved total width sizes the native table
       style={style}
-      onBlurCapture={handleBlurCapture}
-      onFocus={handleFocus}
-      onKeyDown={handleKeyDown}
-      onKeyDownCapture={handleKeyDownCapture}
     >
-      {children}
+      <TreeBodyContext.Provider
+        value={
+          cellNavigation
+            ? undefined
+            : { ...collectionProps, tabIndex: isBodyTabStop ? 0 : -1 }
+        }
+      >
+        {children}
+      </TreeBodyContext.Provider>
     </table>
   );
 }

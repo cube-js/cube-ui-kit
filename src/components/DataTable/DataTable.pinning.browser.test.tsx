@@ -199,6 +199,8 @@ describe('DataTable pinned rows', () => {
     renderWithRoot(
       <Table
         height="320px"
+        // No resize handles, so Tab goes straight to the first row.
+        columns={COLUMNS.map((column) => ({ ...column, isResizable: false }))}
         cellSelectionMode="none"
         getRowChildren={() => undefined}
         pinnedTopRows={TOP}

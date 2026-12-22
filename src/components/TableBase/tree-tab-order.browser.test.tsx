@@ -1,0 +1,410 @@
+import { userEvent as realInput } from 'vitest/browser';
+
+import { EditIcon } from '../../icons/EditIcon';
+import { act, renderWithRoot, screen, within } from '../../test';
+import { DataTable } from '../DataTable/DataTable';
+import { InfoBadge } from '../InfoBadge/InfoBadge';
+import { ItemTable } from '../ItemTable/ItemTable';
+import { Menu } from '../Menu/Menu';
+
+import type { ReactElement } from 'react';
+import type { CubeItemTableProps } from '../ItemTable/types';
+
+/**
+ * The Tab order of a tree table without cell navigation, with real keys: React
+ * Aria moves focus on `keydown`, which jsdom's `userEvent.tab()` ignores, so a
+ * jsdom spec passes with the header and the rows' controls skipped.
+ */
+
+interface Row {
+  id: string;
+  name: string;
+  count: number;
+  children?: Row[];
+}
+
+const ROWS: Row[] = [
+  {
+    id: 'a',
+    name: 'Alpha',
+    count: 1,
+    children: [
+      {
+        id: 'p',
+        name: 'Parent',
+        count: 2,
+        children: [{ id: 'q', name: 'Leaf', count: 3 }],
+      },
+    ],
+  },
+  { id: 'z', name: 'Zeta', count: 4 },
+];
+
+const MANY: Row[] = Array.from({ length: 100 }, (_, index) => ({
+  id: `r${index}`,
+  name: `Record ${index}`,
+  count: index,
+}));
+
+const treegrid = () => screen.getByRole('treegrid');
+const row = (key: string) =>
+  treegrid().querySelector<HTMLTableRowElement>(`tbody tr[data-key="${key}"]`)!;
+const scroller = () => treegrid().parentElement!;
+const outside = (name: 'Before' | 'After') =>
+  screen.getByRole('button', { name });
+
+async function key(input: string) {
+  await act(() => realInput.keyboard(input));
+}
+
+const tab = () => key('{Tab}');
+const shiftTab = () => key('{Shift>}{Tab}{/Shift}');
+
+/** What holds focus, by the row, control or header a user would name. */
+function focused() {
+  const element = document.activeElement as HTMLElement;
+
+  if (element.matches('tr[data-key]')) return `row ${element.dataset.key}`;
+
+  const header = element.closest<HTMLElement>('thead th');
+  const name =
+    element.getAttribute('aria-label') ??
+    (element.matches('input') ? 'checkbox' : element.textContent);
+
+  if (header) {
+    return element === header
+      ? `header ${header.dataset.key}`
+      : `header: ${element.matches('input') ? 'checkbox' : (element.dataset.element ?? name)}`;
+  }
+
+  const owner = element.closest<HTMLElement>('tr[data-key]');
+
+  return owner ? `${owner.dataset.key}: ${name}` : name;
+}
+
+/** The stops `press` makes, from the one after the current focus. */
+async function stops(press: () => Promise<void>, count: number) {
+  const seen: (string | null)[] = [];
+
+  for (let index = 0; index < count; index++) {
+    await press();
+    seen.push(focused());
+  }
+
+  return seen;
+}
+
+function renderBetweenButtons(table: ReactElement) {
+  return renderWithRoot(
+    <>
+      <button type="button">Before</button>
+      {table}
+      <button type="button">After</button>
+    </>,
+  );
+}
+
+function renderTree(props: Partial<CubeItemTableProps<Row>> = {}) {
+  return renderBetweenButtons(
+    <ItemTable<Row>
+      aria-label="Records"
+      data={ROWS}
+      getRowKey={(item) => item.id}
+      getRowChildren={(item) => item.children}
+      defaultExpandedKeys={['a']}
+      columns={[
+        { key: 'name', title: 'Name', isRowHeader: true },
+        { key: 'count', title: 'Count', isSortable: true },
+      ]}
+      paginationMode="off"
+      {...props}
+    />,
+  );
+}
+
+const WITH_CONTROLS: Partial<CubeItemTableProps<Row>> = {
+  selectionMode: 'multiple',
+  primaryRowAction: (item) => (
+    <ItemTable.RowAction icon={<EditIcon />} tooltip={`Edit ${item.name}`} />
+  ),
+};
+
+describe('Tab order of a tree table header', () => {
+  const HEADER: Partial<CubeItemTableProps<Row>> = {
+    selectionMode: 'multiple',
+    columns: [
+      {
+        key: 'name',
+        title: (
+          <>
+            Name <InfoBadge aria-label="About names" tooltip="Unique." />
+          </>
+        ),
+        isRowHeader: true,
+      },
+      { key: 'count', title: 'Count', isSortable: true, isResizable: true },
+    ],
+  };
+
+  it('stops on the header controls a flat table stops on, then on a row', async () => {
+    const { unmount } = renderBetweenButtons(
+      <ItemTable<Row>
+        aria-label="Records"
+        data={ROWS}
+        getRowKey={(item) => item.id}
+        columns={HEADER.columns!}
+        selectionMode="multiple"
+        paginationMode="off"
+      />,
+    );
+
+    await act(() => outside('Before').focus());
+    // The select-all checkbox, the badge, the sortable header, its resizer.
+    const flat = await stops(tab, 4);
+
+    unmount();
+    renderTree(HEADER);
+    await act(() => outside('Before').focus());
+
+    expect(await stops(tab, 4)).toEqual(flat);
+    expect(flat).toContain('header count');
+    expect(await stops(tab, 1)).toEqual(['row a']);
+    expect(await stops(shiftTab, 5)).toEqual([...flat.reverse(), 'Before']);
+  });
+
+  it('returns to the last focused row from either side', async () => {
+    renderTree();
+    await act(() => outside('Before').focus());
+
+    expect(await stops(tab, 2)).toEqual(['header count', 'row a']);
+    await key('{ArrowDown}');
+    expect(await stops(tab, 1)).toEqual(['After']);
+    expect(await stops(shiftTab, 3)).toEqual([
+      'row p',
+      'header count',
+      'Before',
+    ]);
+    expect(await stops(tab, 3)).toEqual(['header count', 'row p', 'After']);
+  });
+
+  it('keeps focus on a header a click sorts, and its keys', async () => {
+    renderTree();
+
+    const header = screen.getByRole('columnheader', { name: 'Count' });
+
+    await act(() => realInput.click(header));
+    expect(focused()).toBe('header count');
+    expect(header).toHaveAttribute('aria-sort', 'ascending');
+
+    await key('{Enter}');
+    expect(focused()).toBe('header count');
+    expect(header).toHaveAttribute('aria-sort', 'descending');
+
+    // Typeahead is the rows'.
+    await key('p');
+    expect(focused()).toBe('header count');
+
+    await key('{ArrowDown}');
+    expect(focused()).toBe('row z');
+    await key('{ArrowDown}');
+    await shiftTab();
+    await key('{ArrowDown}');
+    expect(focused()).toBe('row a');
+  });
+
+  it('works in a DataTable that takes no cell focus', async () => {
+    renderBetweenButtons(
+      <DataTable<Row>
+        aria-label="Records"
+        data={ROWS}
+        getRowKey={(item) => item.id}
+        getRowChildren={(item) => item.children}
+        cellSelectionMode="none"
+        columns={[
+          { key: 'name', title: 'Name' },
+          {
+            key: 'count',
+            title: 'Count',
+            isSortable: true,
+            isResizable: false,
+          },
+        ]}
+      />,
+    );
+    await act(() => outside('Before').focus());
+
+    const forward = await stops(tab, 4);
+
+    expect(forward.slice(-3)).toEqual(['header count', 'row a', 'After']);
+    expect(await stops(shiftTab, 2)).toEqual(['row a', 'header count']);
+  });
+
+  it.each([
+    ['no rows', { data: [] }],
+    ['an error', { error: 'Failed' }],
+    ['the skeleton', { isLoading: true, data: [] }],
+  ])('adds no stop in the body with %s', async (_, props) => {
+    renderTree(props as Partial<CubeItemTableProps<Row>>);
+    await act(() => outside('Before').focus());
+
+    expect(await stops(tab, 2)).toEqual(['header count', 'After']);
+    expect(await stops(shiftTab, 2)).toEqual(['header count', 'Before']);
+  });
+
+  it('leaves the controls of an error to the browser', async () => {
+    renderTree({
+      error: (
+        <>
+          <button type="button">Retry</button>
+          <button type="button">Details</button>
+        </>
+      ),
+    });
+    await act(() => outside('Before').focus());
+
+    expect(await stops(tab, 4)).toEqual([
+      'header count',
+      'Retry',
+      'Details',
+      'After',
+    ]);
+
+    // With no row to go to, Down stays on the header.
+    await stops(shiftTab, 3);
+    await key('{ArrowDown}');
+    expect(focused()).toBe('header count');
+  });
+
+  it('keeps focus on a header when a row that scrolled away mounts again', async () => {
+    renderTree({
+      data: MANY,
+      height: '260px',
+      isVirtualized: true,
+      overscan: 2,
+    });
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await act(() => row('r0').focus());
+    await act(() => {
+      scroller().scrollTop = 2000;
+    });
+    await vi.waitFor(() => expect(row('r0')).toBeNull());
+
+    await act(() =>
+      realInput.click(screen.getByRole('columnheader', { name: 'Count' })),
+    );
+    await act(() => {
+      scroller().scrollTop = 0;
+    });
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await act(
+      () =>
+        new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+    );
+    expect(focused()).toBe('header count');
+  });
+
+  it('brings the last focused row back from outside the virtual window', async () => {
+    renderTree({
+      data: MANY,
+      height: '260px',
+      isVirtualized: true,
+      overscan: 2,
+    });
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await act(() => outside('Before').focus());
+    await stops(tab, 2);
+    await key('{ArrowDown}');
+    expect(focused()).toBe('row r1');
+
+    const leaveAndScroll = async () => {
+      await act(() => outside('Before').focus());
+      await act(() => {
+        scroller().scrollTop = 2000;
+      });
+      await vi.waitFor(() => expect(row('r1')).toBeNull());
+    };
+
+    await leaveAndScroll();
+    await tab();
+    expect(focused()).toBe('header count');
+    await tab();
+    await vi.waitFor(() => expect(focused()).toBe('row r1'));
+
+    await leaveAndScroll();
+    await tab();
+    await key('{ArrowDown}');
+    await vi.waitFor(() => expect(focused()).toBe('row r1'));
+  });
+});
+
+describe("Tab order of a tree row's own controls", () => {
+  it.each(['a', 'p', 'z'])(
+    'goes through the controls of row %s, then out, and back',
+    async (id) => {
+      renderTree(WITH_CONTROLS);
+      await act(() => row(id).focus());
+
+      const name = { a: 'Alpha', p: 'Parent', z: 'Zeta' }[id];
+      const controls = await stops(tab, 2);
+
+      expect(controls[0]).toMatch(new RegExp(`^${id}: `));
+      expect(row(id).querySelector('input')).not.toHaveFocus();
+      expect(controls[1]).toBe(`${id}: Edit ${name}`);
+      expect(await stops(shiftTab, 2)).toEqual([controls[0], `row ${id}`]);
+      expect(await stops(tab, 3)).toEqual([...controls, 'After']);
+    },
+  );
+
+  it('selects the row with Space on its checkbox', async () => {
+    renderTree(WITH_CONTROLS);
+    await act(() => row('p').focus());
+    // Typing on the row starts a search, which must not take the Space.
+    await key('p');
+    await tab();
+    await key(' ');
+
+    expect(row('p')).toHaveAttribute('aria-selected', 'true');
+
+    // The table's own keys still work on a control.
+    await key('{Escape}');
+    expect(row('p')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('opens the row menu from a control, and leaves the ⋮ out', async () => {
+    renderTree({
+      ...WITH_CONTROLS,
+      rowContextMenu: true,
+      rowMenu: () => <Menu.Item key="open">Open</Menu.Item>,
+    });
+    await act(() => row('p').focus());
+    expect((await stops(tab, 3)).pop()).toBe('After');
+
+    await act(() => row('p').focus());
+    await stops(tab, 2);
+    await key('{Shift>}{F10}{/Shift}');
+    await vi.waitFor(() => expect(screen.getByRole('menu')).toBeVisible());
+    expect(within(screen.getByRole('menu')).getByText('Open')).toBeVisible();
+  });
+
+  it('keeps the arrow keys on the rows', async () => {
+    renderTree(WITH_CONTROLS);
+    await act(() => row('z').focus());
+
+    // A leaf has nothing to expand, and Right no longer enters its controls.
+    await key('{ArrowRight}');
+    expect(focused()).toBe('row z');
+
+    await key('{ArrowUp}');
+    expect(focused()).toBe('row p');
+    await key('{ArrowRight}');
+    await key('{ArrowRight}');
+    expect(focused()).toBe('row q');
+    await key('{ArrowLeft}');
+    expect(focused()).toBe('row p');
+    await key('{ArrowLeft}');
+    await key('{ArrowLeft}');
+    expect(focused()).toBe('row a');
+    await key('{End}');
+    expect(focused()).toBe('row z');
+  });
+});

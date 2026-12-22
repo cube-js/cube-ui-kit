@@ -78,7 +78,7 @@ import { bodyRowContext, treeRowState } from './table-tree';
 import { TableHeaderCell } from './TableHeaderCell';
 import { TableRow, TableRowDropIndicator } from './TableRow';
 import { TableRowLink } from './TableRowLink';
-import { TreeGridTable } from './TreeGridTable';
+import { TableBody, TreeGridTable } from './TreeGridTable';
 import { selectionRowKey } from './types';
 import { useCellNavigation } from './use-cell-navigation';
 import { toTsv } from './use-cell-selection';
@@ -2907,27 +2907,29 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   const focusedTreeKey = tree?.state.selectionManager.focusedKey ?? null;
   const isTreeNavigated = cellNav.treeRows != null;
   const revealedTreeKey = useRef<Key | null>(null);
+  const revealTreeKey = (key: Key) =>
+    revealTreeRow(key, {
+      entries: tree?.entries ?? [],
+      virtualizer: shouldVirtualize ? virtualizer : null,
+      body: localBodyRef.current,
+      scroller: scrollerRef.current,
+      isHeaderSticky,
+    });
   useEffect(() => {
     if (focusedTreeKey === revealedTreeKey.current) return;
     revealedTreeKey.current = focusedTreeKey;
 
-    if (focusedTreeKey != null && tree && !isTreeNavigated) {
-      revealTreeRow(focusedTreeKey, {
-        entries: tree.entries,
-        virtualizer: shouldVirtualize ? virtualizer : null,
-        body: localBodyRef.current,
-        scroller: scrollerRef.current,
-        isHeaderSticky,
-      });
+    if (focusedTreeKey != null && !isTreeNavigated) {
+      revealTreeKey(focusedTreeKey);
     }
-  }, [
-    focusedTreeKey,
-    isTreeNavigated,
-    shouldVirtualize,
-    tree,
-    virtualizer,
-    isHeaderSticky,
-  ]);
+  });
+  // The row that holds the tree's tab stop can be outside the virtual window.
+  const isFocusedTreeRowMounted =
+    focusedTreeKey != null &&
+    (!shouldVirtualize ||
+      virtualItems.some(
+        (item) => tree?.entries[item.index]?.key === focusedTreeKey,
+      ));
 
   /**
    * Roving tabindex over the rows, so a reorderable table can be operated from
@@ -3975,7 +3977,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         </thead>
       )}
       {renderPinnedGroup(pinnedTopRows, 'top')}
-      <tbody data-element="Body" {...collectionProps} ref={handleBodyRef}>
+      <TableBody collectionProps={collectionProps} bodyRef={handleBodyRef}>
         {bodyContent}
         {isLoadingMore
           ? renderSkeletonRows(loadMoreSkeletonCount, 'load-more')
@@ -3987,7 +3989,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             </td>
           </tr>
         ) : null}
-      </tbody>
+      </TableBody>
       {renderPinnedGroup(pinnedBottomRows, 'bottom')}
     </>
   );
@@ -4262,10 +4264,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             tree={tree}
             tableProps={tableProps}
             cellNavigation={cellNav.treeRows}
-            revealRow={(row) => {
-              if (scrollerRef.current)
-                revealFocusedRow(row, scrollerRef.current, isHeaderSticky);
-            }}
+            bodyRef={localBodyRef}
+            isBodyTabStop={
+              hasRows && !isBodyReplaced && !isFocusedTreeRowMounted
+            }
+            revealRow={revealTreeKey}
             // oxlint-disable-next-line tasty/no-style-prop -- the columns' resolved total width sizes the native table
             style={tableStyle}
           >
