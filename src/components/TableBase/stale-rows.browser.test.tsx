@@ -379,6 +379,26 @@ describe('ItemTable rows after a change', () => {
     await act(async () => fireDragEvent(source, 'dragend', data, 0));
   });
 
+  it('drag by their own names once a tree turns into a longer list', async () => {
+    const getRowDragData = () => ({ kind: 'row' });
+    const { rerender } = renderWithRoot(
+      itemTable({ ...IS_TREE, data: [TREE[0]], getRowDragData }),
+    );
+
+    await settle();
+    rerender(itemTable({ data: ITEMS.toReversed(), getRowDragData }));
+    await settle();
+
+    for (const { id, name } of ITEMS) {
+      const source = document.querySelector(`tr[data-key="${id}"]`)!;
+      const data = dragDataTransfer();
+
+      await act(async () => fireDragEvent(source, 'dragstart', data, 0));
+      expect(data.getData('text/plain')).toBe(name);
+      await act(async () => fireDragEvent(source, 'dragend', data, 0));
+    }
+  });
+
   it('show the row a drop would land on', async () => {
     const isTarget: boolean[][] = [];
     const render = (_: unknown, row: Item, index: number, ctx: any) => {

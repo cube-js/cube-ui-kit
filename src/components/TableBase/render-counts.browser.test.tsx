@@ -285,6 +285,14 @@ describe('ItemTable renders', () => {
       // Typing reads on from the focused row, up to the one it finds.
       expect((await namedBy(press('r'))).names).toEqual(['g1-0']);
       expect(row('g1-0')).toHaveFocus();
+      // Past the first search's end, or `z` would lengthen it.
+      await act(() => wait(1100));
+      // No row matches, so every visible one is read, once.
+      const missed = (await namedBy(press('z'))).names;
+
+      expect(new Set(missed).size).toBe(missed.length);
+      expect(missed).toHaveLength(TREE.length * 4);
+      expect(row('g1-0')).toHaveFocus();
     },
   );
 

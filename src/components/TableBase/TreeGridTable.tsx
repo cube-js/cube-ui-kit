@@ -1,7 +1,7 @@
 import { getInteractionModality } from '@react-aria/interactions';
+import { useTypeSelect } from '@react-aria/selection';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { useCollator, useLocale, useTree } from 'react-aria';
-import { useTypeSelect } from 'react-aria/private/selection/useTypeSelect';
 
 import { mergeProps } from '../../utils/merge-props';
 
@@ -115,14 +115,19 @@ export function TreeGridTable<T>(props: {
   );
   const collator = useCollator({ usage: 'search', sensitivity: 'base' });
   // React Aria's own typeahead, over the rows' current names: its collection
-  // keeps the text each row was built with.
+  // holds only their keys.
   const { typeSelectProps } = useTypeSelect({
     selectionManager: tree.state.selectionManager,
     keyboardDelegate: {
       getKeyForSearch: (search, fromKey) => {
-        const start =
-          tree.entries.findIndex((entry) => entry.key === fromKey) + 1;
-        const found = tree.entries.slice(start).find((entry) => {
+        // React Aria asks again without a key when it found nothing. The first
+        // search wraps around instead, so a miss reads each name once.
+        if (fromKey === undefined) return null;
+
+        const { entries } = tree;
+        const start = entries.findIndex((entry) => entry.key === fromKey) + 1;
+        const ordered = [...entries.slice(start), ...entries.slice(0, start)];
+        const found = ordered.find((entry) => {
           const text = treeRowText(columns, tree.columnKey, entry);
 
           return (
