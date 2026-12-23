@@ -704,13 +704,12 @@ describe('Tab order of a flat table with checkboxes', () => {
 });
 
 describe.each([
-  ['flat table', () => renderFlat],
-  ['tree', () => renderTree],
-])('Space on a focused row of a %s', (name, getRender) => {
-  const [first, second, third] =
-    name === 'tree' ? ['a', 'p', 'z'] : ['r0', 'r1', 'r2'];
+  { name: 'flat table', render: renderFlat, ids: ['r0', 'r1', 'r2'] },
+  { name: 'tree', render: renderTree, ids: ['a', 'p', 'z'] },
+])('Space on a focused row of a $name', ({ render, ids }) => {
+  const [first, second, third] = ids;
   const renderRows = (props: Partial<CubeItemTableProps<Row>> = {}) =>
-    getRender()({
+    render({
       selectionMode: 'multiple',
       treeSelectionBehavior: 'independent',
       ...props,
@@ -817,12 +816,34 @@ describe('Space on a row, where another key or control has it', () => {
     ['flat table', renderFlat],
     ['tree', renderTree],
   ])('never selects the row a virtual move left in a %s', async (_, render) => {
-    render({ selectionMode: 'multiple', ...VIRTUAL });
+    const onSelectionChange = vi.fn();
+
+    render({ selectionMode: 'multiple', onSelectionChange, ...VIRTUAL });
     await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
     await act(() => row('r0').focus());
-    // One gesture, so Space can land before the last row mounts.
-    await key('{End} ');
+
+    const left = row('r0');
+
+    // Both keys in one task: the last row has not mounted when Space arrives,
+    // which real key presses can't time.
+    await act(async () => {
+      for (const name of ['End', ' ']) {
+        left.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: name,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }
+    });
     await vi.waitFor(() => expect(focused()).toBe('row r99'));
-    expect(selected()).not.toContain('r0');
+    expect(onSelectionChange).not.toHaveBeenCalled();
+
+    await key(' ');
+    expect(onSelectionChange).toHaveBeenLastCalledWith(
+      ['r99'],
+      [expect.objectContaining({ id: 'r99' })],
+    );
   });
 });
