@@ -422,16 +422,6 @@ function ItemTable<T = any>(
   const selection = useItemTableSelection<T>({
     rows: visibleRows,
     rowKeys: visibleRowKeys,
-    getRowText: (row, index) => {
-      const entry = visibleTreeEntries[index];
-
-      // The first render of a flat list that was a tree still reads its rows'
-      // names through the tree's callback, so the entry can be another row's.
-      return entry?.row === row
-        ? treeRowText(columns, resolvedTreeColumnKey, entry)
-        : (getFlatRowText(row, index) ??
-            String(visibleRowKeys?.[index] ?? resolvedGetRowKey(row, index)));
-    },
     sortedRows: orderedRows,
     sortedRowKeys: sectionModel?.keys,
     isTree: treeModel != null,
@@ -449,6 +439,14 @@ function ItemTable<T = any>(
     disabledKeys,
     treeSelectionBehavior,
   });
+
+  // Follows the columns, while the collection above keeps its identity.
+  const namedRows = selection.collection.withText((row, index) =>
+    treeModel
+      ? treeRowText(columns, resolvedTreeColumnKey, visibleTreeEntries[index])
+      : (getFlatRowText(row, index) ??
+        String(visibleRowKeys?.[index] ?? resolvedGetRowKey(row, index))),
+  );
 
   // A `ReactNode` menu applies to every row; a function decides per row. The
   // renderer only ever sees the function form.
@@ -753,6 +751,7 @@ function ItemTable<T = any>(
     <DraggableCollection
       state={{
         collection: selection.collection,
+        namedItems: namedRows,
         selectionManager: treeModel
           ? withTreeRowFocus(
               selection.selectionManager as any,

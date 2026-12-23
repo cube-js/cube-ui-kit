@@ -1,3 +1,4 @@
+import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 import { userEvent as realInput } from 'vitest/browser';
 
 import { getI18n } from '../../i18n/instance';
@@ -334,6 +335,12 @@ const itemTable = (props: Partial<CubeItemTableProps<Item>>) => (
   />
 );
 
+// A keyboard drag is global: one a failed test leaves running would take the
+// keys of every test after it.
+afterEach(async () => {
+  if (isVirtualDragging()) await act(() => realInput.keyboard('{Escape}'));
+});
+
 describe('ItemTable rows after a change', () => {
   it.each(ITEM_CASES)('show %s', async (_, after, before = {}) => {
     await expectFreshRows(
@@ -378,6 +385,74 @@ describe('ItemTable rows after a change', () => {
     expect(data.getData('text/plain')).toBe('South');
     await act(async () => fireDragEvent(source, 'dragend', data, 0));
   });
+
+  it('drag by the text of another format', async () => {
+    const list = { isReorderable: true, onReorder: noop };
+    const format = (value: string) => `X ${value}`;
+    const { rerender } = renderWithRoot(itemTable(list));
+
+    await settle();
+    rerender(itemTable({ ...list, columns: withColumn(0, { format }) }));
+    await settle();
+
+    const source = document.querySelector('tr[data-key="c"]')!;
+    const data = dragDataTransfer();
+
+    await act(async () => fireDragEvent(source, 'dragstart', data, 0));
+    expect(data.getData('text/plain')).toBe('X Name c');
+    await act(async () => fireDragEvent(source, 'dragend', data, 0));
+  });
+
+  it.each([
+    ['a list', { isReorderable: true }, ['b', 'a', 'c', 'd']],
+    ['a tree', IS_TREE, ['a', 'c']],
+  ])(
+    'keep the drag of %s running under another format',
+    async (_, props, expected) => {
+      const result = vi.fn();
+      const withPrefix = (prefix: string) =>
+        itemTable({
+          ...props,
+          onReorder: (keys) => result(keys),
+          dropOnRow:
+            props === IS_TREE
+              ? {
+                  isTarget: () => true,
+                  onDrop: ([dragged], target) =>
+                    result([dragged.id, target.id]),
+                }
+              : undefined,
+          columns: withColumn(0, {
+            format: (value: string) => `${prefix}${value}`,
+          }),
+        });
+      const { rerender } = renderWithRoot(withPrefix(''));
+
+      await settle();
+      await act(() =>
+        document.querySelector<HTMLElement>('tr[data-key="a"]')!.focus(),
+      );
+      // A key first, or React Aria starts the drag for a pointer.
+      await act(() => realInput.keyboard('{ArrowDown}{ArrowUp}{Enter}'));
+      await settle();
+      expect(isVirtualDragging()).toBe(true);
+
+      await act(() => realInput.keyboard('{ArrowDown}'));
+      rerender(withPrefix('X '));
+      await settle();
+      expect(isVirtualDragging()).toBe(true);
+      if (props !== IS_TREE) {
+        expect(document.activeElement?.getAttribute('aria-label')).toBe(
+          'Insert between X Name b and X Name c',
+        );
+      }
+
+      await act(() => realInput.keyboard('{Enter}'));
+      await settle();
+      expect(isVirtualDragging()).toBe(false);
+      expect(result).toHaveBeenCalledExactlyOnceWith(expected);
+    },
+  );
 
   it('drag by their own names once a tree turns into a longer list', async () => {
     const getRowDragData = () => ({ kind: 'row' });

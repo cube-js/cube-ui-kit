@@ -50,6 +50,18 @@ export class RowCollection<T> implements Collection<Node<T>> {
     });
   }
 
+  /**
+   * The same rows, each named by `getItemText`, which is read once per row. For
+   * names that change more often than the rows, as selection and drag and drop
+   * rebuild their state from a new collection.
+   */
+  withText(getItemText: (row: T, index: number) => string): RowCollection<T> {
+    return Object.assign(Object.create(this) as RowCollection<T>, {
+      getItemText,
+      nodeCache: new Map(),
+    });
+  }
+
   get size() {
     return this.rows.length;
   }

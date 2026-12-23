@@ -46,11 +46,6 @@ export interface UseTableSelectionOptions<T> {
   /** Stable keys parallel to `filteredRows`. */
   filteredRowKeys?: readonly Key[];
   getRowKey: (row: T, index: number) => Key;
-  /**
-   * A row's name, the collection's text value: drag and drop announces rows
-   * by it and drags it as `text/plain`.
-   */
-  getRowText?: (row: T, index: number) => string;
   selectionMode: CubeTableSelectionMode;
   selectedKeys?: Key[] | 'all';
   defaultSelectedKeys?: Key[] | 'all';
@@ -149,7 +144,6 @@ export function useTableSelection<T>(options: UseTableSelectionOptions<T>) {
     filteredRows,
     filteredRowKeys,
     getRowKey,
-    getRowText,
     selectionMode,
     selectedKeys: selectedKeysProp,
     defaultSelectedKeys,
@@ -207,20 +201,9 @@ export function useTableSelection<T>(options: UseTableSelectionOptions<T>) {
     [rowKeys, getRowKey],
   );
 
-  // The collection keeps its identity while only the text callback changes:
-  // drag and drop and selection rebuild their state from a new collection.
-  // Each node reads its text once, from the latest committed callback, and
-  // keeps it until the rows or their keys change. A tree's follows the callback
-  // instead, so that a drag carries the name its row shows.
-  const readRowText = useEvent(
-    (row: T, index: number) => getRowText?.(row, index) ?? '',
-  );
-  const readItemText = tree || !getRowText ? getRowText : readRowText;
-
   const collection = useMemo(
-    () =>
-      new RowCollection(rows, visibleGetRowKey, unselectableKeys, readItemText),
-    [rows, visibleGetRowKey, unselectableKeys, readItemText],
+    () => new RowCollection(rows, visibleGetRowKey, unselectableKeys),
+    [rows, visibleGetRowKey, unselectableKeys],
   );
 
   const rowByKey = useMemo(() => {

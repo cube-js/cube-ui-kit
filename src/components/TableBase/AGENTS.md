@@ -65,6 +65,8 @@ There is a regression test asserting a `selected + hovered` row computes a diffe
 
 **A tree row's name** is `treeRowText`: its tree column's text, read where the `<tr>` renders and when a key is typed. Never read it from React Stately's nodes, which keep the text they were built with while the columns change. `render-counts.browser.test.tsx` holds which rows a step names, so what a tree's collections are built from (`visibleRows`, `visibleRowKeys`) keeps its identity while the rows on screen stay the same.
 
+**The name a drag says**, a flat row's and a tree row's alike, comes from `RowCollection.withText`: a view of the selection's collection that `ItemTable` makes again when its columns change, and `DraggableCollection` takes as `namedItems`. Keep names out of the selection's own collection, or a new inline `format` rebuilds the selection and drag state. React Aria reads the names of every mounted row's drop indicators on each render, drag or not, so the view keeps each name it read.
+
 **When a row needs something new,** add a field to one of the first two (or to `TableBodyRowProps`, taken out before the cells, when only the `<tr>` reads it, as `ariaRowIndex` is) and a case to `stale-rows.browser.test.tsx`, which changes one input at a time and compares the rows with a fresh mount's. `render-counts.browser.test.tsx` holds which rows each step renders. Both are browser specs because that suite runs compiled: uncompiled, the hooks above the rows return new arrays on every render, so every row renders and neither spec would check anything. No custom comparison: it costs as much as it saves, and hides a missing prop.
 
 ## Cell selection skips full-width rows; keyboard navigation stops on them

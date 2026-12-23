@@ -90,6 +90,11 @@ export interface DragSelection {
 export interface DraggableCollectionProps {
   state: {
     collection: Collection<Node<any>>;
+    /**
+     * The same items with their current names, which drop indicators, a drag's
+     * `text/plain` and move announcements read. The collection by default.
+     */
+    namedItems?: Collection<Node<any>>;
     selectionManager: MultipleSelectionManager;
     disabledKeys: Set<Key>;
   };
@@ -230,6 +235,7 @@ export function DraggableCollection({
   children,
 }: DraggableCollectionProps) {
   const { t } = useI18n();
+  const namedItems = state.namedItems ?? state.collection;
 
   const handleReorder = useEvent((e: DroppableCollectionReorderEvent) => {
     if (!onReorder) return;
@@ -260,14 +266,14 @@ export function DraggableCollection({
       dragKeysRef.current = [...keys];
 
       return [...keys].map((key) => {
-        const item = state.collection.getItem(key);
+        const item = namedItems.getItem(key);
         return {
           'text/plain': item?.textValue || String(key),
           ...getItemData?.(key),
         };
       });
     },
-    [state.collection, getItemData],
+    [namedItems, getItemData],
   );
 
   const [currentDrag] = useState(createDragRecord);
@@ -369,6 +375,7 @@ export function DraggableCollection({
   // pointer and the keyboard drag both ask.
   const dropState: DroppableCollectionState = {
     ...baseDropState,
+    collection: namedItems,
     getDropOperation(e) {
       const { target } = e;
 
@@ -551,7 +558,7 @@ export function DraggableCollection({
     onReorder(newKeys);
 
     const nameOf = (key: string) =>
-      getItemByText(state.collection, key)?.textValue || key;
+      getItemByText(namedItems, key)?.textValue || key;
     const names = {
       item: nameOf(orderedKeys[idx]),
       target: nameOf(orderedKeys[targetIdx]),
