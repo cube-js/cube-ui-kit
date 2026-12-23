@@ -155,6 +155,14 @@ async function openLabels(isFolded: boolean) {
   await vi.waitFor(() => expect(search()).toHaveFocus());
 }
 
+/**
+ * Waits for the trigger to say its menu is closed. The menu's content can't
+ * tell: it stays in the page until its exit ends, and in a file's first test
+ * WebKit can take seconds to play that.
+ */
+const menuClosed = (trigger: () => HTMLElement) =>
+  vi.waitFor(() => expect(trigger()).toHaveAttribute('aria-expanded', 'false'));
+
 const FORMS = [
   ['wide', false],
   ['folded', true],
@@ -170,6 +178,7 @@ describe('ItemTable bulk action with a menu', () => {
     const props = isFolded
       ? { width: PHONE, others: [DELETE] }
       : { width: WIDE, others: [DELETE] };
+    const labelTrigger = () => (isFolded ? labelItem() : button('Label'));
 
     it('stays open while items are ticked, and renders no table cell', async () => {
       await mount(<LabelTable {...props} closeOnSelect={false} />);
@@ -195,11 +204,11 @@ describe('ItemTable bulk action with a menu', () => {
         ).toBeChecked(),
       );
       await act(() => wait(50));
-      expect(search()).toBeVisible();
+      expect(labelTrigger()).toHaveAttribute('aria-expanded', 'true');
 
       act(() => search()!.focus());
       await userEvent.keyboard('{Escape}');
-      await vi.waitFor(() => expect(search()).toBeNull());
+      await menuClosed(labelTrigger);
 
       expect(bar()).toHaveTextContent('2 selected');
       expect(renderCell).toHaveBeenCalledTimes(0);
@@ -210,7 +219,7 @@ describe('ItemTable bulk action with a menu', () => {
       await openLabels(isFolded);
       await userEvent.keyboard('sal{Enter}');
 
-      await vi.waitFor(() => expect(search()).toBeNull());
+      await menuClosed(isFolded ? actionsTrigger : labelTrigger);
       await vi.waitFor(() =>
         expect(isFolded ? actionsTrigger() : button('Label')).toHaveFocus(),
       );
@@ -227,14 +236,12 @@ describe('ItemTable bulk action with a menu', () => {
       expect(search()).toHaveFocus();
 
       await userEvent.keyboard('{Escape}');
-      await vi.waitFor(() => expect(search()).toBeNull());
+      await menuClosed(labelTrigger);
 
       if (isFolded) {
         expect(labelItem()).toHaveFocus();
         await userEvent.keyboard('{Escape}');
-        await vi.waitFor(() =>
-          expect(screen.queryByRole('menuitem')).toBeNull(),
-        );
+        await menuClosed(actionsTrigger);
         await vi.waitFor(() => expect(actionsTrigger()).toHaveFocus());
       } else {
         await vi.waitFor(() => expect(button('Label')).toHaveFocus());
@@ -329,7 +336,7 @@ describe('ItemTable bulk action with a menu', () => {
       ).toBeGreaterThanOrEqual(4),
     );
     await userEvent.keyboard('{Escape}');
-    await vi.waitFor(() => expect(search()).toBeNull());
+    await menuClosed(() => button('Label'));
 
     rerender(<LabelTable bulkBarPlacement="toolbar" />);
     await openLabels(false);
