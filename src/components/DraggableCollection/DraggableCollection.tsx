@@ -33,6 +33,8 @@ import {
 import { useEvent } from '../../hooks/use-event';
 import { isItemDisabled } from '../../utils/disabled-behavior';
 
+import { useHeldObject } from './use-held-object';
+
 import type { Collection, DropOperation, Key, Node } from '@react-types/shared';
 
 const getAllowedDropOperations = (): DropOperation[] => ['move'];
@@ -221,13 +223,23 @@ export function DraggableCollection({
 
   const previewRef = useRef<DragPreviewRenderer>(null);
 
-  const dragState = useDraggableCollectionState({
+  const currentDragState = useDraggableCollectionState({
     collection: state.collection,
     selectionManager: dragSelectionManager,
     getItems,
     getAllowedDropOperations,
     preview: renderPreview ? previewRef : undefined,
   });
+
+  // React Stately returns a new object on every render. Its data lives in refs
+  // behind getters, so one object serves until the drag itself changes, and a
+  // memoized item skips the renders between.
+  const dragState = useHeldObject(currentDragState, [
+    currentDragState.draggingKeys,
+    state.collection,
+    dragSelectionManager,
+    getItems,
+  ]);
 
   useDraggableCollection(
     {
@@ -264,7 +276,7 @@ export function DraggableCollection({
   // nothing. React Aria's `shouldAcceptItemDrop` sees neither whether the drag
   // is internal nor its keys, so the check wraps `getDropOperation`, which the
   // pointer and the keyboard drag both ask.
-  const dropState: DroppableCollectionState = {
+  const currentDropState: DroppableCollectionState = {
     ...baseDropState,
     getDropOperation(e) {
       const { target } = e;
@@ -283,6 +295,14 @@ export function DraggableCollection({
       return baseDropState.getDropOperation(e);
     },
   };
+  const dropState = useHeldObject(currentDropState, [
+    baseDropState.target,
+    state.collection,
+    state.selectionManager,
+    shouldAcceptItemDrop,
+    !onReorder,
+    !onItemDrop,
+  ]);
 
   const keyboardDelegate = useMemo(
     () =>
@@ -321,7 +341,7 @@ export function DraggableCollection({
   // here first would unmount from a virtual window.
   const isDragActive = dragState.draggingKeys.size > 0;
   const cancelNativeDrag = useEffectEvent(() => {
-    dragState.endDrag({
+    currentDragState.endDrag({
       type: 'dragend',
       keys: new Set(dragKeysRef.current),
       x: 0,

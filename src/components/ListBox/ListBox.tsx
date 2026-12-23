@@ -14,15 +14,18 @@ import {
   DOMAttributes,
   ForwardedRef,
   forwardRef,
+  memo,
   MutableRefObject,
   ReactElement,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
   ReactNode,
   RefObject,
+  useCallback,
   useContext,
   useEffect,
   useEffectEvent,
+  useInsertionEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -51,6 +54,7 @@ import {
 } from 'react-stately';
 
 import { useCombinedRefs } from '../../hooks/use-combined-refs';
+import { useEvent } from '../../hooks/use-event';
 import { useWarn } from '../../hooks/use-warn';
 import { useI18n } from '../../i18n/use-i18n';
 import { CheckIcon } from '../../icons/CheckIcon';
@@ -88,7 +92,6 @@ import {
   filterSelectionItemProps,
   getValueSelectionState,
 } from '../CollectionItem/CollectionItem';
-import { createMockDragState } from '../DraggableCollection/DraggableCollection';
 import { useFieldProps } from '../Form/use-field/use-field-props';
 import { Item } from '../Item/Item';
 import {
@@ -112,6 +115,7 @@ import { EMPTY_ROW_STYLES } from './empty-row';
 import { ListBoxLinksContext } from './ListBoxLinksContext';
 import { useDefaultFocusKey } from './use-default-focus-key';
 import { useDisabledFocusReset } from './use-disabled-focus-reset';
+import { ListStoreState, useListStore, useOptionState } from './use-list-store';
 
 import type { SelectionManager } from '@react-stately/selection';
 import type {
@@ -856,7 +860,7 @@ const ignore = () => {};
  * Both objects inherit rather than copy: the state reads its focus through
  * getters, which a copy would freeze.
  */
-function lockSelection<T>(state: ListState<T>): ListState<T> {
+function lockSelection<T>(state: ListStoreState<T>): ListStoreState<T> {
   const manager = state.selectionManager;
   const selection = Object.create(manager['state'], {
     setSelectedKeys: { value: ignore },
@@ -867,6 +871,12 @@ function lockSelection<T>(state: ListState<T>): ListState<T> {
     selectionManager: Object.create(manager, { state: { value: selection } }),
   };
 }
+
+const getOptionsState = (state: ListStoreState<any>) =>
+  getValueSelectionState(state);
+
+const getReadOnlyState = (state: ListStoreState<any>) =>
+  lockSelection(getValueSelectionState(state));
 
 /** A collection with no options, for a list state that isn't needed. */
 const NO_OPTIONS: ListProps<any> = { children: [], selectionMode: 'none' };
@@ -1284,9 +1294,10 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     ...getStatelySelectionProps(props, props.selectionMode === 'multiple'),
   };
 
-  let listState = getValueSelectionState(useListState(listStateProps));
-
-  if (isReadOnly) listState = lockSelection(listState);
+  const listState = useListStore(
+    listStateProps as ListProps<any>,
+    isReadOnly ? getReadOnlyState : getOptionsState,
+  ) as ListStoreState<T>;
 
   useDisabledFocusReset(listState);
 
@@ -1344,6 +1355,10 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
       onOptionClick?.('__ALL__');
     }
   };
+
+  // One identity for the options, whatever the caller passes.
+  const callOptionClick = useEvent((key: Key) => onOptionClick?.(key));
+  const handleOptionClick = onOptionClick ? callOptionClick : undefined;
 
   // Track whether the last focus change was due to keyboard navigation
   const lastFocusSourceRef = useRef<'keyboard' | 'mouse' | 'other'>('other');
@@ -1496,6 +1511,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   const [resizes, setResizes] = useState(0);
   const rowMeasure = useRef({
     isMeasuring: false,
+    resizes: 0,
     committedResizes: 0,
     measured: new WeakSet<Element>(),
   });
@@ -1566,26 +1582,35 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     rowMeasure.current.committedResizes = resizes;
   });
 
-  // Measures a row in the commit, before paint (see `rowMeasure`). Null lets
-  // the virtualizer drop rows that left the DOM.
-  const measureRow = (element: HTMLElement | null) => {
-    const measure = rowMeasure.current;
+  // Before the rows' layout effects, which read it.
+  useInsertionEffect(() => {
+    rowMeasure.current.resizes = resizes;
+  });
 
-    if (element) {
-      if (
-        resizes !== measure.committedResizes &&
-        measure.measured.has(element)
-      ) {
-        return;
+  // Measures a row in the commit, before paint (see `rowMeasure`). Null lets
+  // the virtualizer drop rows that left the DOM. It keeps its identity, so a
+  // memoized option skips a render of the list.
+  const measureRow = useCallback(
+    (element: HTMLElement | null) => {
+      const measure = rowMeasure.current;
+
+      if (element) {
+        if (
+          measure.resizes !== measure.committedResizes &&
+          measure.measured.has(element)
+        ) {
+          return;
+        }
+
+        measure.measured.add(element);
       }
 
-      measure.measured.add(element);
-    }
-
-    measure.isMeasuring = true;
-    rowVirtualizer.measureElement(element);
-    measure.isMeasuring = false;
-  };
+      measure.isMeasuring = true;
+      rowVirtualizer.measureElement(element);
+      measure.isMeasuring = false;
+    },
+    [rowVirtualizer],
+  );
 
   // The virtualizer caches positions without the gap, so re-measure when it
   // changes. Not when the items do: their positions follow `getItemKey`, and
@@ -1938,7 +1963,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                 {itemsArray
                   .filter((item) => item.type === 'item')
                   .map((item) => (
-                    <Option
+                    <DraggableOption
                       key={item.key}
                       size={size}
                       item={item}
@@ -1955,7 +1980,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                       lastFocusSourceRef={lastFocusSourceRef}
                       dragState={dragState}
                       dropState={dropState}
-                      onClick={onOptionClick}
+                      onClick={handleOptionClick}
                     />
                   ))}
                 {loadingMoreRow}
@@ -2027,7 +2052,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                       virtualOffset={virtualItem.start}
                       virtualIndex={virtualItem.index}
                       lastFocusSourceRef={lastFocusSourceRef}
-                      onClick={onOptionClick}
+                      onClick={handleOptionClick}
                     />
                   );
                 })
@@ -2065,7 +2090,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                           isCheckable={isCheckable}
                           size={size}
                           lastFocusSourceRef={lastFocusSourceRef}
-                          onClick={onOptionClick}
+                          onClick={handleOptionClick}
                         />,
                       );
 
@@ -2087,7 +2112,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
                           isListFocused={isListFocused}
                           isCheckable={isCheckable}
                           lastFocusSourceRef={lastFocusSourceRef}
-                          onClick={onOptionClick}
+                          onClick={handleOptionClick}
                         />,
                       );
                     }
@@ -2151,30 +2176,10 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   Section: typeof BaseSection;
 };
 
-function Option({
-  size = 'medium',
-  item,
-  state,
-  styles,
-  highlight,
-  isParentDisabled,
-  isReadOnly,
-  isInvalid,
-  isValid,
-  focusOnHover = false,
-  isListFocused = false,
-  isCheckable,
-  onClick: onOptionClick,
-  virtualOffset,
-  virtualRef,
-  virtualIndex,
-  lastFocusSourceRef,
-  dragState,
-  dropState,
-}: {
+interface OptionProps {
   size?: 'small' | 'medium' | 'large';
   item: any;
-  state: any;
+  state: ListStoreState<any>;
   styles?: Styles;
   highlight?: string;
   isParentDisabled?: boolean;
@@ -2194,11 +2199,35 @@ function Option({
   virtualIndex?: number;
   /** Ref to track the source of focus changes */
   lastFocusSourceRef?: MutableRefObject<'keyboard' | 'mouse' | 'other'>;
-  /** Drag state from DraggableCollection. When provided, enables drag-and-drop. */
-  dragState?: DraggableCollectionState;
+  /** From `DraggableOption`. When provided, enables drag-and-drop. */
+  dragProps?: DOMAttributes<HTMLElement>;
+  isDragging?: boolean;
   /** Drop state from DraggableCollection. When provided, renders drop indicators. */
   dropState?: DroppableCollectionState;
-}) {
+}
+
+const Option = memo(function Option({
+  size = 'medium',
+  item,
+  state,
+  styles,
+  highlight,
+  isParentDisabled,
+  isReadOnly,
+  isInvalid,
+  isValid,
+  focusOnHover = false,
+  isListFocused = false,
+  isCheckable,
+  onClick: onOptionClick,
+  virtualOffset,
+  virtualRef,
+  virtualIndex,
+  lastFocusSourceRef,
+  dragProps,
+  isDragging = false,
+  dropState,
+}: OptionProps) {
   const localRef = useRef<HTMLLIElement>(null);
   // Only SearchComboBox's list follows a `SearchComboBox.Item`'s destination:
   // in a list that holds a value, it stays an ordinary option.
@@ -2216,24 +2245,9 @@ function Option({
   // The list keeps a disabled option focusable, so the selection manager no
   // longer reports it as disabled.
   const isDisabled = isParentDisabled || isItemDisabled(state, item.key);
-  const isSelected = state.selectionManager.isSelected(item.key);
+  const { isFocusedKey, isSelected } = useOptionState(state, item.key);
 
-  // Drag-and-drop support — only enable when both states are provided
-  const isDraggable = !!dragState && !!dropState;
-
-  // useDraggableItem must be called unconditionally (Rules of Hooks).
-  // When dragState is undefined, we pass a minimal mock state to satisfy the hook.
-  const mockDragState = useMemo(
-    () => createMockDragState(state.collection, state.selectionManager),
-    [state.collection, state.selectionManager],
-  );
-
-  const dragResult = useDraggableItem(
-    { key: item.key },
-    dragState ?? mockDragState,
-  );
-  const effectiveDragProps = isDraggable ? dragResult.dragProps : {};
-  const isDragging = isDraggable && !!dragState?.isDragging(item.key);
+  const isDraggable = !!dragProps && !!dropState;
 
   const { hoverProps, isHovered } = useHover({
     isDisabled: isDisabled || isReadOnly,
@@ -2254,10 +2268,7 @@ function Option({
     localRef,
   );
 
-  const isFocused =
-    !isParentDisabled &&
-    isListFocused &&
-    state.selectionManager.focusedKey === item.key;
+  const isFocused = !isParentDisabled && isListFocused && isFocusedKey;
 
   // Filter out service props - all remaining props can be passed to Item
   // An option takes no inline `style` from its item.
@@ -2395,7 +2406,7 @@ function Option({
         'aria-disabled': isDisabled || ariaDisabled,
         role,
       },
-      effectiveDragProps,
+      dragProps,
     ),
     theme,
     tokens: {
@@ -2456,7 +2467,30 @@ function Option({
       />
     </>
   );
-}
+});
+
+/**
+ * An option of a list that reorders. Apart, so the options of any other list
+ * don't call `useDraggableItem`: it subscribes its caller to the page's input
+ * modality, which sets state in every option on every key.
+ */
+const DraggableOption = memo(function DraggableOption({
+  dragState,
+  ...props
+}: Omit<OptionProps, 'dragProps' | 'isDragging'> & {
+  dragState: DraggableCollectionState;
+}) {
+  const { key } = props.item;
+  const { dragProps } = useDraggableItem({ key }, dragState);
+
+  return (
+    <Option
+      {...props}
+      dragProps={dragProps as DOMAttributes<HTMLElement>}
+      isDragging={dragState.isDragging(key)}
+    />
+  );
+});
 
 /**
  * A `SearchComboBox` suggestion with a destination. Its row is an anchor, so
