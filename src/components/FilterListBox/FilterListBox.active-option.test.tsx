@@ -299,6 +299,26 @@ describe('FilterListBox active option', () => {
     expect(activeOption()).toBe('Apple');
   });
 
+  it('focuses the first match to arrive in a section that was empty', async () => {
+    const getList = (names: string[]) =>
+      list({
+        allowsCustomValue: true,
+        filter: false,
+        children: (
+          <FilterListBox.Section key="fruit" title="Fruit">
+            {names.map((name) => renderOption({ name }))}
+          </FilterListBox.Section>
+        ) as any,
+      });
+    const { rerender } = renderWithRoot(getList([]));
+
+    await userEvent.type(input(), 'kiwi');
+    expect(activeOption()).toBe('kiwi');
+    rerender(getList(['Kiwi, gold', 'Kiwi, green']));
+
+    expect(activeOption()).toBe('Kiwi, gold');
+  });
+
   it('scrolls to no option as focus enters and leaves the field', async () => {
     renderWithRoot(list(asItems(NAMES)));
     await userEvent.type(input(), '{ArrowDown}');

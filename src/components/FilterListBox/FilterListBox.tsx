@@ -187,6 +187,17 @@ function renderItems(
   }
 }
 
+/** Whether no other option is in view. An empty section may be. */
+function isOnlyOption(collection: Collection<Node<unknown>>, key: Key) {
+  for (const otherKey of collection.getKeys()) {
+    if (otherKey !== key && collection.getItem(otherKey)?.type === 'item') {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 /** Key of the section that sets the typed custom value apart from its matches. */
 const CUSTOM_VALUE_SECTION_KEY = '__custom_value__';
 
@@ -716,7 +727,10 @@ export const FilterListBox = forwardRef(function FilterListBox<
         : null;
     const lastTyped = lastTypedRef.current;
 
-    lastTypedRef.current = { key: typedKey, isAlone: collection.size === 1 };
+    lastTypedRef.current = {
+      key: typedKey,
+      isAlone: typedKey != null && isOnlyOption(collection, typedKey),
+    };
 
     // Text that names another option moves focus to it. Focus also leaves the
     // custom value once, when its first matches arrive. One that others were in
