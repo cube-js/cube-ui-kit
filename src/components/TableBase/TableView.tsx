@@ -1760,6 +1760,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         // The checkbox's own tooltip: a `TooltipProvider` around a disabled
         // control never opens, as it takes neither hover nor focus.
         tooltip={canSelect ? undefined : tooltip}
+        // Its tab stop follows the row's, as a `RowAction`'s does: a stop in
+        // each row above would come before the row Tab should land on.
+        excludeFromTabOrder={hasFlatRowNavigation && tabStopRow?.key !== rowKey}
         onChange={() => selection!.toggleRow(rowKey)}
       />
     );
@@ -3040,11 +3043,13 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isCell?: boolean;
   } | null>(null);
 
-  // Whether flat row navigation stops on the row. A disabled row is focusable,
-  // as WAI-ARIA keeps a disabled row reachable; the row action, link and menu
-  // guards keep it inert.
+  // Whether flat row navigation stops on the row: every row of a table that
+  // selects, or the keys could not reach a row's checkbox. A disabled row is
+  // focusable, as WAI-ARIA keeps a disabled row reachable; the row action,
+  // link, menu and selection guards keep it inert.
   function isFocusableRow(row: T, index: number, key: Key) {
     return (
+      selection?.isEnabled ||
       isReorderable ||
       onRowAction != null ||
       (hasRowLinkColumn && rowLink?.(row, index) !== undefined) ||
@@ -3743,6 +3748,39 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     return true;
   }
 
+  /** Space on a row itself selects it; Shift+Space extends the selection. */
+  function handleRowSelectionKey(
+    event: ReactKeyboardEvent<HTMLDivElement>,
+    found: ReturnType<typeof rowFromEvent>,
+  ) {
+    if (
+      event.key !== ' ' ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.target !== found?.element ||
+      // Space keeps scrolling a flat table that doesn't select. A tree's rows
+      // never let it through.
+      !(selection?.isEnabled || tree)
+    )
+      return false;
+
+    event.preventDefault();
+
+    // Until a virtual destination mounts, the row the move left still gets the
+    // keys. It must never be selected in the destination's place.
+    const focusedKey = tree
+      ? tree.state.selectionManager.focusedKey
+      : (pendingRowFocus.current ?? found.key);
+
+    // Holding the key toggles once, as a press does.
+    if (!event.repeat && focusedKey === found.key) {
+      selection?.captureShift(event);
+      selection?.toggleRow(found.key);
+    }
+    return true;
+  }
+
   const paddingTop = virtualItems.length ? virtualItems[0].start : 0;
   const paddingBottom = virtualItems.length
     ? virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1].end
@@ -4210,6 +4248,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           }
           if (handleFlatRowNavigation(event, found)) return;
           if (cellNav.handleKeyDown(event)) return;
+          if (handleRowSelectionKey(event, found)) return;
           // Shift+F10 and the Menu key are the standard way to reach a context
           // menu from the keyboard, and the only way when there is no `⋮`
           // trigger.

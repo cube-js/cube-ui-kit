@@ -56,7 +56,10 @@ import type { FieldBaseProps } from '../../types';
 
 export interface CubePickerProps<T>
   extends
-    Omit<CubeListBoxProps<T>, 'size' | 'shape' | 'isFocusWithin'>,
+    Omit<
+      CubeListBoxProps<T>,
+      'size' | 'shape' | 'isFocusWithin' | 'onFocusedKeyChange'
+    >,
     // `tooltip` is declared below, for the trigger; the label's info badge is
     // `labelTooltip`. Of the item's style props, only the field layout ones
     // apply, through `FieldLayoutStyleProps`. The trigger is an `ItemButton`,

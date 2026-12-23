@@ -138,6 +138,14 @@ const meta: any = {
         type: { summary: 'boolean' },
       },
     },
+    onFocusedKeyChange: {
+      action: 'focused-key-change',
+      description:
+        'Callback when the focused option changes, whatever moved it',
+      table: {
+        type: { summary: '(key: Key | null) => void' },
+      },
+    },
     isCheckable: {
       control: { type: 'boolean' },
       description: 'Whether to show checkboxes for multiple selection mode',
