@@ -315,6 +315,12 @@ function isUnderHoveringPointer(element: HTMLElement): boolean {
 }
 
 /**
+ * The returns from a nested trigger that a trigger has answered. The event
+ * bubbles on, and one further out must not take the tooltip over.
+ */
+const answeredReturns = new WeakSet<Event>();
+
+/**
  * Whether the pointer goes from a trigger nested in this one, whose tooltip is
  * open, to the rest of this one. An open tooltip describes its trigger. One the
  * user dismissed doesn't, and then nothing comes back.
@@ -474,11 +480,15 @@ export function useTooltipTriggerBinding(
       !isTooltipDisabled &&
       triggerAction !== 'focus' &&
       event.pointerType !== 'touch' &&
-      isLeavingNestedTooltip(event)
+      isLeavingNestedTooltip(event) &&
+      !answeredReturns.has(event.nativeEvent)
     ) {
-      // At once, as between any two tooltips. A scheduled open would be
-      // cancelled by the nested trigger, which closes its own right after this.
-      state.open(true);
+      answeredReturns.add(event.nativeEvent);
+      // At once, as between any two tooltips, but after the nested trigger has
+      // closed its own, which it does right after this. Its close would cancel
+      // a scheduled open, and end the time tooltips stay instant while this one
+      // is open.
+      queueMicrotask(() => state.open(true));
     }
   };
 

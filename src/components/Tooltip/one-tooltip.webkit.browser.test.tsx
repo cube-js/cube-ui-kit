@@ -257,6 +257,55 @@ describe('the pointer back on an item from a badge inside it', () => {
     await expectTips(ROW);
   });
 
+  /** The first return left tooltips no longer instant for the second one. */
+  it('keeps it when the pointer brushes past the badge again', async () => {
+    const [, role, list] = LISTS[0];
+
+    await openList(role, list);
+    await hoverLabel(role);
+    await expectTips(ROW);
+    await hoverBadge();
+    await expectTips(BADGE);
+    await hoverLabel(role);
+    await expectTips(ROW);
+    await settle();
+
+    await hoverBadge();
+    await hoverLabel(role);
+    await settle();
+    expect(getTips()).toEqual([ROW]);
+  });
+
+  it('opens the innermost of the tooltips around the badge', async () => {
+    renderWithRoot(
+      <div style={{ padding: 100 }}>
+        <p>Outside</p>
+        <TooltipProvider title="Card">
+          {(props, ref) => (
+            <div {...props} ref={ref as RefObject<HTMLDivElement>}>
+              <TooltipProvider title="Row">
+                {(rowProps, rowRef) => (
+                  <div {...rowProps} ref={rowRef as RefObject<HTMLDivElement>}>
+                    <span>Label</span> {badge}
+                  </div>
+                )}
+              </TooltipProvider>
+            </div>
+          )}
+        </TooltipProvider>
+      </div>,
+    );
+    await pointer.hover(screen.getByText('Outside'));
+    await settle();
+    await pointer.hover(screen.getByText('Label'));
+    await expectTips('Row');
+    await hoverBadge();
+    await expectTips(BADGE);
+    await pointer.hover(screen.getByText('Label'));
+    await settle();
+    expect(getTips()).toEqual(['Row']);
+  });
+
   it.each<[string, () => Promise<void>]>([
     ['Escape', () => pointer.keyboard('{Escape}')],
     [
