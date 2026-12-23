@@ -156,6 +156,8 @@ Control where the tooltip appears relative to its trigger:
 
 ### Long Content
 
+The tooltip of a `Menu.Item` or a list option (`ListBox`, `Select` and the other pickers), the automatic one of a cut-off label included, opens on the side of its item. On mobile (a viewport narrower than 920px), or when neither side has room, it opens below the item, or above it when there is no room below. Leave `placement` out to get this: one you pass in the item's `tooltip` always wins.
+
 The tooltip is capped at `36x` wide (or the viewport minus `4x`, whichever is smaller) and wraps its content to stay inside that cap. Runs with no spaces — URLs, tokens, identifiers, error strings — are broken mid-word rather than allowed to overflow the bubble.
 
 ```jsx

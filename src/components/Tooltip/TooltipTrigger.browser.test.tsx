@@ -403,6 +403,120 @@ describe('tooltip of an item in an opening list', () => {
   });
 });
 
+describe('tooltip of a list item, by the room around the item', () => {
+  afterEach(async () => page.viewport(1000, 800));
+
+  const LONG = 'Agent 987654321 no longer exists. Viewers get the default one';
+  const lists = {
+    Menu: (tooltip: string | object, width: string) => (
+      <Menu aria-label="Agents" width={width}>
+        <Menu.Item key="one" tooltip={tooltip}>
+          One
+        </Menu.Item>
+        <Menu.Item key="two">Two</Menu.Item>
+      </Menu>
+    ),
+    ListBox: (tooltip: string | object, width: string) => (
+      <ListBox aria-label="Agents" width={width}>
+        <ListBox.Item key="one" tooltip={tooltip}>
+          One
+        </ListBox.Item>
+        <ListBox.Item key="two">Two</ListBox.Item>
+      </ListBox>
+    ),
+  };
+
+  async function openTooltip(
+    list: keyof typeof lists,
+    {
+      viewport,
+      width,
+      tooltip = LONG,
+      isAtBottom,
+    }: {
+      viewport: number;
+      width: number;
+      tooltip?: string | object;
+      isAtBottom?: boolean;
+    },
+  ) {
+    await page.viewport(viewport, 800);
+    renderWithRoot(
+      <div
+        style={{
+          position: 'fixed',
+          left: 20,
+          ...(isAtBottom ? { bottom: 0 } : { top: 200 }),
+        }}
+      >
+        {lists[list](tooltip, `${width}px`)}
+      </div>,
+    );
+    await userEvent.keyboard('{Tab}');
+    // The last item has the least room below it.
+    await screen.findByRole('tooltip');
+    await settle();
+
+    return screen.getByRole('tooltip');
+  }
+
+  function expectWholeOnScreen(tooltip: Element) {
+    const box = tooltip.getBoundingClientRect();
+
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+  }
+
+  describe.each(['Menu', 'ListBox'] as const)('%s', (list) => {
+    it.each([
+      ['below, on a phone', { viewport: 390, width: 350 }, 'bottom'],
+      [
+        'below, on mobile with room on a side',
+        { viewport: 900, width: 200 },
+        'bottom',
+      ],
+      [
+        'below, on a wide screen with no room on a side',
+        { viewport: 1000, width: 960 },
+        'bottom',
+      ],
+      [
+        'on the side, on a wide screen with room there',
+        { viewport: 1000, width: 200 },
+        'right',
+      ],
+    ])('opens %s', async (_, options, placement) => {
+      const tooltip = await openTooltip(list, options);
+
+      expect(tooltip).toHaveAttribute('data-placement', placement);
+      expectWholeOnScreen(tooltip);
+    });
+
+    it('opens above with no room below', async () => {
+      const tooltip = await openTooltip(list, {
+        viewport: 390,
+        width: 350,
+        isAtBottom: true,
+      });
+
+      expect(tooltip).toHaveAttribute('data-placement', 'top');
+      expectWholeOnScreen(tooltip);
+    });
+
+    it('keeps the placement a consumer passes', async () => {
+      const tooltip = await openTooltip(list, {
+        viewport: 390,
+        width: 100,
+        tooltip: { title: 'Gone', placement: 'right' },
+      });
+
+      expect(tooltip).toHaveAttribute('data-placement', 'right');
+    });
+  });
+});
+
 describe('tooltip scrolling', () => {
   // The enter animation moves the tooltip after `entered`; offsets are
   // compared exactly.

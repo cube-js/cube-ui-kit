@@ -282,7 +282,8 @@ export interface CubeItemProps extends BaseProps, ContainerStyleProps {
   shape?: 'card' | 'button' | 'sharp' | 'pill';
   /**
    * @private
-   * Default tooltip placement for the item.
+   * Default tooltip placement for the item. `right` is for an item of a list:
+   * its tooltip opens below the item on mobile, or when neither side has room.
    * @default "top"
    */
   defaultTooltipPlacement?: PositionProps['placement'];
@@ -1727,7 +1728,11 @@ const Item = <T extends HTMLElement = HTMLDivElement>(
     );
   };
 
-  return renderWithTooltip(renderItemElement, defaultTooltipPlacement);
+  return renderWithTooltip(
+    renderItemElement,
+    defaultTooltipPlacement,
+    defaultTooltipPlacement === 'right',
+  );
 };
 
 const _Item = Object.assign(forwardRef<HTMLElement, CubeItemProps>(Item), {

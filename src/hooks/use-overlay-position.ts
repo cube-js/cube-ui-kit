@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 // oxlint-disable-next-line no-restricted-imports -- this is the wrapper the restriction points to
 import { useOverlayPosition as useAriaOverlayPosition } from 'react-aria';
 
+import { useLayoutEffect } from './use-layout-effect';
+
 import type { CSSProperties, RefObject } from 'react';
 import type { AriaPositionProps, PositionAria } from 'react-aria';
 
@@ -22,15 +24,23 @@ export interface OverlayPositionProps extends AriaPositionProps {
    * arrow points at the trigger.
    */
   isTooltip?: boolean;
+  /**
+   * Where the overlay goes when it fits on neither side of its trigger, for a
+   * `placement` on the left or the right.
+   */
+  fallback?: Pick<AriaPositionProps, 'placement' | 'offset' | 'crossOffset'>;
 }
+
+/** React Aria's default space between an overlay and the viewport's edges. */
+export const DEFAULT_CONTAINER_PADDING = 12;
 
 /** Transitions that move a box without changing the layout around it. */
 const MOVING_PROPERTY = /^(transform|translate|scale|rotate)$/;
 
 /**
  * React Aria's `useOverlayPosition`, with a fix for an overlay opened again,
- * and three for an overlay that stays open while something changes size or
- * moves.
+ * three for an overlay that stays open while something changes size or moves,
+ * and a place to go when neither side has room.
  *
  * **The overlay opens again.** It starts every opening unplaced, as React Aria
  * starts the first one: pinned to the corner of the screen until React Aria
@@ -68,12 +78,17 @@ const MOVING_PROPERTY = /^(transform|translate|scale|rotate)$/;
  * trigger, anchored to the trigger as it is then: a trigger that scaled with
  * the surface also changed width.
  *
- * **A tooltip** (`isTooltip`) needs the last fix, and not the two before it. It
- * mounts with its overlay, so React Aria's own size observer attaches. A second
- * observer on the same element reports a ResizeObserver loop: React Aria lifts
- * the overlay's `max-height` to measure it, and the browser notes that height
- * for the second observer. And its arrow points at its trigger, so it follows
- * a trigger that changes width.
+ * **Neither side has room.** React Aria flips an overlay only to the opposite
+ * side, so on a narrow screen one placed beside its trigger was cut by the
+ * screen's edge. With a `fallback`, it goes there instead, and stays there
+ * until it closes. A size change after that moves nothing.
+ *
+ * **A tooltip** (`isTooltip`) goes without two of these. For an overlay that
+ * grows, React Aria's own size observer attaches, since a tooltip's caller
+ * mounts with its overlay. A second one on the same element reports a
+ * ResizeObserver loop: React Aria lifts the overlay's `max-height` to measure
+ * it, and the browser notes that height for the second observer. And when the
+ * trigger changes width, a tooltip follows it, since its arrow points at it.
  *
  * It also writes React Aria's `triggerAnchorPoint`, where the trigger meets
  * the overlay in the overlay's own coordinates, into the overlay's style as
@@ -84,13 +99,21 @@ const MOVING_PROPERTY = /^(transform|translate|scale|rotate)$/;
  */
 export function useOverlayPosition({
   isTooltip = false,
-  ...props
+  fallback,
+  isOpen = true,
+  ...ownProps
 }: OverlayPositionProps): PositionAria {
+  const [isFallenBack, setIsFallenBack] = useState(false);
+
+  if (isFallenBack && !isOpen) setIsFallenBack(false);
+
+  const props = { ...ownProps, isOpen, ...(isFallenBack ? fallback : null) };
   const {
     overlayRef,
     targetRef,
-    isOpen = true,
     placement = 'bottom',
+    offset = 0,
+    containerPadding = DEFAULT_CONTAINER_PADDING,
     getTargetRect,
   } = props;
   const anchorRef = useRef<HorizontalAnchor | null>(null);
@@ -119,6 +142,31 @@ export function useOverlayPosition({
     position.updatePosition();
   });
 
+  const checkRoomBeside = useEffectEvent(() => {
+    if (!isOpen || !fallback || isFallenBack) return;
+
+    const trigger = targetRef.current;
+    // The layout width, as React Aria sizes the overlay: the rect is scaled
+    // down while the overlay scales in, and read then it fit an overlay up to a
+    // tenth too wide for the room.
+    const width = (overlayRef.current as HTMLElement | null)?.offsetWidth;
+
+    // An overlay that mounts hidden for its enter transition has no width yet.
+    if (!trigger || !width) return;
+
+    const { left, right } = trigger.getBoundingClientRect();
+    const viewport = trigger.ownerDocument.documentElement.clientWidth;
+    const room = Math.max(viewport - right, left) - offset - containerPadding;
+
+    if (width > room) setIsFallenBack(true);
+  });
+
+  // After every placement, which covers a trigger that moved or an overlay that
+  // grew, and before paint, so the overlay is never seen beside its trigger.
+  useLayoutEffect(() => {
+    checkRoomBeside();
+  }, [isOpen, position.triggerAnchorPoint]);
+
   // Forget the place on close, so the next opening anchors afresh.
   useEffect(() => {
     if (!isOpen) anchorRef.current = null;
@@ -145,6 +193,7 @@ export function useOverlayPosition({
     // size inside the observer's callback reports a ResizeObserver loop as a
     // window error. So re-place on the next frame, once per frame.
     const observer = new ResizeObserver(() => {
+      checkRoomBeside();
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const current = overlayRef.current;

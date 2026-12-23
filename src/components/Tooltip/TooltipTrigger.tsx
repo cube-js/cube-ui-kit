@@ -25,6 +25,7 @@ import { useEvent } from '../../hooks/use-event';
 import { useLayoutEffect } from '../../hooks/use-layout-effect';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
 import { isDevEnv } from '../../utils/is-dev-env';
+import { isMobileViewport } from '../../utils/mobile-viewport';
 import { isFocusRestoration } from '../../utils/programmatic-focus';
 import { ActiveZone } from '../ActiveZone/ActiveZone';
 import { Block } from '../Block/Block';
@@ -49,6 +50,7 @@ type TooltipPositionOptions = Pick<
   | 'shouldFlip'
 > & {
   onClose: () => void;
+  fallsBelow: boolean | undefined;
 };
 
 // DisplayTransition preserves its last shown render prop during exit. Position
@@ -67,6 +69,9 @@ function TooltipTransition(
 
   return <DisplayTransition {...props} />;
 }
+
+/** Where a list item's tooltip goes with no room on either side of the item. */
+const BELOW = { placement: 'bottom' } as const;
 
 type Box = Pick<DOMRect, 'top' | 'right' | 'bottom' | 'left'>;
 
@@ -103,9 +108,19 @@ function PositionedTooltip({
   tooltip: ReactElement;
   contextValue: ContextType<typeof TooltipContext>;
 }) {
-  const { onClose, ...options } = useContext(TooltipPositionContext);
+  const { onClose, fallsBelow, ...ownOptions } = useContext(
+    TooltipPositionContext,
+  );
+  // Read as the tooltip opens: this mounts with it.
+  const [isMobile] = useState(isMobileViewport);
+  const options =
+    fallsBelow && isMobile ? { ...ownOptions, ...BELOW } : ownOptions;
   const { overlayProps, arrowProps, placement, updatePosition } =
-    useOverlayPosition({ ...options, isTooltip: true });
+    useOverlayPosition({
+      ...options,
+      isTooltip: true,
+      fallback: fallsBelow && !isMobile ? BELOW : undefined,
+    });
 
   // A scroll of the page or of an element that contains the trigger moves the
   // trigger. The tooltip follows it while it stays in view, and closes once it
@@ -242,7 +257,14 @@ export interface CubeTooltipTriggerProps extends TooltipTriggerProps {
 export type TooltipTriggerBindingProps = Omit<
   CubeTooltipTriggerProps,
   'children' | 'activeWrap' | 'disableFocusableProvider'
->;
+> & {
+  /**
+   * The tooltip is a list item's, on its default side: on mobile, or when
+   * neither side of the item has room, it opens below the item instead, and
+   * above it when there is no room below.
+   */
+  fallsBelow?: boolean;
+};
 
 export interface TooltipTriggerBinding {
   /** Spread on the trigger element. */
@@ -315,6 +337,7 @@ export function useTooltipTriggerBinding(
     isOpen,
     onOpenChange,
     defaultOpen,
+    fallsBelow,
   } = props;
 
   let internalRef = useRef<HTMLElement>(null!);
@@ -397,6 +420,7 @@ export function useTooltipTriggerBinding(
       shouldFlip: tooltip.props.shouldFlip,
       // Called once a scroll carries the trigger out of view.
       onClose: () => state.close(true),
+      fallsBelow,
     };
 
     return (

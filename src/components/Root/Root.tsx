@@ -21,6 +21,7 @@ import {
   TrackingProvider,
 } from '../../providers/TrackingProvider';
 import { PaletteConfig, setPaletteConfig } from '../../tokens/palette-config';
+import { MOBILE_STATE } from '../../utils/mobile-viewport';
 import { extractStyles } from '../../utils/styles';
 import { TASTY_VERSION, VERSION } from '../../version';
 import { AlertDialogApiProvider } from '../AlertDialog/AlertDialogApiProvider';
@@ -45,7 +46,7 @@ setGlobalPredefinedStates({
   ...AMBIENT_PREDEFINED_STATES,
   // A viewport too narrow for the desktop layout. `<Button collapseState>`
   // collapses there. Cube Cloud defines the same value.
-  '@mobile': '@media(w < 920px)',
+  '@mobile': MOBILE_STATE,
 });
 
 configure({
