@@ -248,6 +248,25 @@ describe('<SubMenuTrigger />', () => {
       ).not.toBeInTheDocument();
     });
 
+    // A finger or a pen leaves as it lifts, before the click, which read as a
+    // hover that ended and closed the submenu 300ms later.
+    it.each(['touch', 'pen'])(
+      'keeps a submenu opened by a %s press open after it lifts',
+      async (pointerType) => {
+        const { getByText } = renderWithRoot(basicSubmenu);
+        const trigger = getByText('Share');
+
+        fireEvent.pointerOver(trigger, { pointerType });
+        fireEvent.pointerOut(trigger, { pointerType });
+        fireEvent.mouseOver(trigger);
+        fireEvent.click(trigger);
+        fireEvent.mouseOut(trigger);
+        await act(() => wait(400));
+
+        expect(getByText('Copy link')).toBeInTheDocument();
+      },
+    );
+
     // A menu can scroll its own list as the submenu takes focus, a few pixels
     // right after a click. React Aria's submenus ignore it, as this one must.
     it('keeps a submenu open when the parent menu list scrolls', async () => {

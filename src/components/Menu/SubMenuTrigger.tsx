@@ -421,9 +421,11 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     }
   };
 
-  // Handle mouse interactions on trigger
-  const handleMouseEnter = () => {
-    if (isDisabled) return;
+  // Only a mouse hovers: a finger or a pen leaves as it lifts, right before
+  // the click that opens the submenu. Pointer events, as the mouse events that
+  // Chromium sends after a touch don't say that they come from one.
+  const handlePointerEnter = (e: React.PointerEvent) => {
+    if (isDisabled || e.pointerType !== 'mouse') return;
 
     isHoveringRef.current = true;
 
@@ -443,7 +445,9 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     }
   };
 
-  const handleMouseLeave = () => {
+  const handlePointerLeave = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+
     isHoveringRef.current = false;
     cancelHoverOpen();
 
@@ -471,8 +475,10 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     }
   };
 
-  // Handle mouse events on the submenu popover
-  const handlePopoverMouseEnter = () => {
+  // The same on the submenu popover
+  const handlePopoverPointerEnter = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+
     isHoveringSubmenuRef.current = true;
 
     // Clear any pending close timer when entering submenu
@@ -482,7 +488,9 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     }
   };
 
-  const handlePopoverMouseLeave = () => {
+  const handlePopoverPointerLeave = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+
     isHoveringSubmenuRef.current = false;
 
     // Check if we should close
@@ -562,8 +570,8 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       triggerProps: menuTriggerProps,
       isOpen: state.isOpen,
       isDisabled,
-      onMouseEnter: handleMouseEnter,
-      onMouseLeave: handleMouseLeave,
+      onPointerEnter: handlePointerEnter,
+      onPointerLeave: handlePointerLeave,
       onBlur: handleBlur,
       onKeyDown: handleKeyDown,
       onAction: isDisabled
@@ -577,8 +585,8 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     [
       state,
       isDisabled,
-      handleMouseEnter,
-      handleMouseLeave,
+      handlePointerEnter,
+      handlePointerLeave,
       handleBlur,
       handleKeyDown,
       menuTriggerProps,
@@ -610,10 +618,10 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
               count as the menu's, so `isSubmenu` keeps its list and items
               out of the Tab order. */}
           <FocusScope>
-            {/* Wrap content in a div to capture mouse events */}
+            {/* Wrap content in a div to capture pointer events */}
             <PointerAreaElement
-              onMouseEnter={handlePopoverMouseEnter}
-              onMouseLeave={handlePopoverMouseLeave}
+              onPointerEnter={handlePopoverPointerEnter}
+              onPointerLeave={handlePopoverPointerLeave}
             >
               {/* Dismiss buttons for screen reader / keyboard support */}
               <DismissButton onDismiss={state.close} />

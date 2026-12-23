@@ -451,8 +451,8 @@ function MenuItemContent<T>(
             keyboardShortcutProps,
             'data-has-submenu': submenuContext ? true : undefined,
             // Chained after the item's own hover handlers.
-            onMouseEnter: submenuContext?.onMouseEnter,
-            onMouseLeave: submenuContext?.onMouseLeave,
+            onPointerEnter: submenuContext?.onPointerEnter,
+            onPointerLeave: submenuContext?.onPointerLeave,
             onBlur: submenuContext?.onBlur,
           },
         )}
