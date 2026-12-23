@@ -193,10 +193,16 @@
     "close": "閉じる",
     "editTabTitle": "タブのタイトルを編集",
     "label": "タブ",
+    "moveHintHorizontal": "Alt+左矢印キーまたは右矢印キーでこのタブを移動します。",
+    "moveHintVertical": "Alt+上矢印キーまたは下矢印キーでこのタブを移動します。",
     "scrollDown": "タブを下にスクロール",
     "scrollLeft": "タブを左にスクロール",
     "scrollRight": "タブを右にスクロール",
     "scrollUp": "タブを上にスクロール"
+  },
+  "draggableCollection": {
+    "movedAfter": "{{item}} を {{target}} の後に移動しました",
+    "movedBefore": "{{item}} を {{target}} の前に移動しました"
   },
   "contextMenu": {
     "openContextMenu": "コンテキストメニューを開く",

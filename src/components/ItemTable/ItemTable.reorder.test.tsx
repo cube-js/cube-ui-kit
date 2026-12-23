@@ -178,6 +178,37 @@ describe('ItemTable row reordering', () => {
     );
   });
 
+  // Turning `isReorderable` off replaces the table, so the docs name this way to
+  // pause it.
+  it('keeps its grid and focus while `isRowDraggable` refuses every row', async () => {
+    const onReorder = vi.fn();
+    const table = (isSaving: boolean) => (
+      <ItemTable
+        isReorderable
+        data={ROWS}
+        columns={COLUMNS}
+        isRowDraggable={() => !isSaving}
+        onReorder={onReorder}
+      />
+    );
+    const { rerender } = renderWithRoot(table(false));
+    const grid = screen.getByRole('grid');
+
+    act(() => rows()[1].focus());
+    rerender(table(true));
+    expect(screen.getByRole('grid')).toBe(grid);
+    expect(rows()[1]).toHaveFocus();
+    expect(rows()[1]).not.toHaveAttribute('draggable');
+
+    await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    expect(onReorder).not.toHaveBeenCalled();
+
+    rerender(table(false));
+    expect(rows()[1]).toHaveFocus();
+    await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    expect(onReorder).toHaveBeenCalledTimes(1);
+  });
+
   it('reports the whole order, not just the moved row', () => {
     // `onReorder` is driven by React Aria's drop machinery, which needs real
     // drag events. What is asserted here is the contract the adapter builds:

@@ -117,7 +117,7 @@ React Aria starts a keyboard drag before it looks for a target, and can't refuse
 
 React Aria's `ListDropTargetDelegate` searches the list it is given by measuring each item's element, and stops at the first one that isn't mounted. So `DraggableCollection` gives it the mounted items only (`pointer-drag.ts`), which also keeps the lookups of a pointer move independent of the row count: `ItemTable.drag-window.browser.test.tsx` counts them. A flat draggable table marks its `<tbody>` and rows with its own `data-collection`, or the cells, which carry their column's `data-key`, would count as items. A tree's rows carry React Aria's own mark: leave it.
 
-The same file hands React Aria a point measured from the scroller for its own scrolling, which runs only in WebKit on a Mac, and keeps the real point for the search. Check both when `react-aria` is upgraded: `DraggableCollection.webkit.browser.test.tsx` runs in WebKit in CI, and in Chromium with Safari's user agent.
+The same file hands React Aria a point measured from the scroller for its own scrolling, which runs only in WebKit on a Mac, and keeps the real point for the search. React Aria scrolls only while the drop would land, so over a row that takes none the file scrolls a step per `dragover` itself, in the same browser only. Check all of it when `react-aria` is upgraded: `DraggableCollection.webkit.browser.test.tsx` runs in WebKit in CI, and in Chromium with Safari's user agent.
 
 ## Layout bugs need a real browser
 

@@ -193,10 +193,16 @@
     "close": "Lukk",
     "editTabTitle": "Rediger fanetittel",
     "label": "Faner",
+    "moveHintHorizontal": "Trykk på Alt + Pil venstre eller Pil høyre for å flytte denne fanen.",
+    "moveHintVertical": "Trykk på Alt + Pil opp eller Pil ned for å flytte denne fanen.",
     "scrollDown": "Rull faner ned",
     "scrollLeft": "Rull faner til venstre",
     "scrollRight": "Rull faner til høyre",
     "scrollUp": "Rull faner opp"
+  },
+  "draggableCollection": {
+    "movedAfter": "Flyttet {{item}} etter {{target}}",
+    "movedBefore": "Flyttet {{item}} før {{target}}"
   },
   "contextMenu": {
     "openContextMenu": "Åpne kontekstmeny",

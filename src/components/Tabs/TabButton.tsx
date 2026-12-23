@@ -1,3 +1,4 @@
+import { useDescription } from '@react-aria/utils';
 import {
   Children,
   cloneElement,
@@ -192,6 +193,35 @@ function disableTooltip(tooltip: ParsedTab['tooltip']): ParsedTab['tooltip'] {
   return tooltip;
 }
 
+/**
+ * What describes a tab: its own description, then the keys that move it, while
+ * it can move.
+ */
+function useTabDescription(
+  ownDescribedBy: string | undefined,
+  canDrag: boolean,
+  tabCount: number,
+  placement: TabPlacement,
+) {
+  const { t } = useI18n();
+  const hint =
+    placement === 'left' || placement === 'right'
+      ? t(
+          'tabs.moveHintVertical',
+          'Press Alt + Up Arrow or Down Arrow to move this tab.',
+        )
+      : t(
+          'tabs.moveHintHorizontal',
+          'Press Alt + Left Arrow or Right Arrow to move this tab.',
+        );
+
+  const { 'aria-describedby': hintId } = useDescription(
+    canDrag && tabCount > 1 ? hint : undefined,
+  );
+
+  return [ownDescribedBy, hintId].filter(Boolean).join(' ') || undefined;
+}
+
 // =============================================================================
 // TabButton Component
 // =============================================================================
@@ -263,7 +293,11 @@ export function TabButton({
     { key: item.key },
     dragState ?? mockDragState,
   );
-  const effectiveDragProps = isDraggable ? dragResult.dragProps : {};
+  // React Aria describes the tab's container, which never has focus, by a key
+  // that starts no drag there. The tab itself is described below instead.
+  const { 'aria-describedby': _dragDescription, ...dragProps } =
+    dragResult.dragProps;
+  const effectiveDragProps: typeof dragProps = isDraggable ? dragProps : {};
   const isDragging = isDraggable && dragState.isDragging(item.key);
 
   // Controlled state for menu trigger (enables keyboard opening with Shift+F10)
@@ -282,6 +316,12 @@ export function TabButton({
   const isActive = state.selectedKey === item.key;
   const isDisabled = state.disabledKeys.has(item.key);
   const isDeletable = !!onDelete;
+  const describedBy = useTabDescription(
+    tabData['aria-describedby'],
+    !!effectiveDragProps.draggable,
+    state.collection.size,
+    placement,
+  );
   const isEditing = editingKey === item.key;
 
   // Spring-load: when a `BoardDragActiveProvider` reports a widget drag,
@@ -706,6 +746,7 @@ export function TabButton({
             })}
             {...ariaProps}
             {...omitComponentOwnedProps(itemStyleProps)}
+            aria-describedby={describedBy}
             ref={ref}
             qa={qa ?? `Tab-${String(item.key)}`}
             qaVal={qaVal}

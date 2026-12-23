@@ -115,7 +115,7 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`footerCenter`** `ReactNode` — Center footer slot.
 - **`footerEnd`** `ReactNode` — End footer slot, before the pagination control.
 - **`footerStyles`** `Styles` — Styles for the footer row.
-- **`isReorderable`** `boolean` (default: `false`) — Lets rows be dragged into a new order.
+- **`isReorderable`** `boolean` (default: `false`) — Lets rows be dragged into a new order. To pause it, refuse every row with `isRowDraggable` instead of switching it off: see [Rows That Don't Drag](#rows-that-dont-drag).
 - **`onReorder`** `(keys: Key[], rows: T[]) => void` — The **whole** new order, not just the moved row, so it can be persisted directly.
 - **`dropOnRow`** `{ isTarget, isAllowed?, onDrop }` — Dropping rows _onto_ a row, e.g. a workbook into a folder. Enables dragging on its own, and composes with `isReorderable`.
 - **`getItemDragInfo`** `(row: T) => { label, icon? }` — What the cursor drags. One row shows its icon and label; several show a count. Without it the browser drags a screenshot of the row.
@@ -1044,6 +1044,8 @@ A row the user can't move shouldn't look as if it could. `isRowDraggable` says w
 ```
 
 A row it refuses has no grab cursor, no drag hint for a screen reader, and stays where it is on Enter, Alt+Enter and Alt+Arrow. Its link, action, menu and checkbox work as before, other rows still move past it, and it still takes a drop. A drag of a selection leaves it behind and doesn't count it. In the story above, the folders take deployments but don't move themselves.
+
+It is also the way to pause dragging, such as while a new order is saved: `isRowDraggable={() => !isSaving}`. A drag already under way can still land. Don't switch `isReorderable`, `dropOnRow` or `getRowDragData` for that: when the last of them goes off, or the first comes on, React replaces the table, which loses focus and its scroll position.
 
 Use it for what depends on the dragged row alone, and `dropOnRow.isAllowed` for what depends on the pair, such as a folder dropped into itself. The table asks it about each row it renders, and about the selected rows, which a drag would take together, so keep it cheap.
 

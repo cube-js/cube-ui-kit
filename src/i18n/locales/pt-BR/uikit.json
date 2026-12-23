@@ -193,10 +193,16 @@
     "close": "Fechar",
     "editTabTitle": "Editar o título da aba",
     "label": "Abas",
+    "moveHintHorizontal": "Pressione Alt + Seta para a esquerda ou Seta para a direita para mover esta aba.",
+    "moveHintVertical": "Pressione Alt + Seta para cima ou Seta para baixo para mover esta aba.",
     "scrollDown": "Rolar abas para baixo",
     "scrollLeft": "Rolar abas para a esquerda",
     "scrollRight": "Rolar abas para a direita",
     "scrollUp": "Rolar abas para cima"
+  },
+  "draggableCollection": {
+    "movedAfter": "{{item}} movido para depois de {{target}}",
+    "movedBefore": "{{item}} movido para antes de {{target}}"
   },
   "contextMenu": {
     "openContextMenu": "Abrir o menu de contexto",

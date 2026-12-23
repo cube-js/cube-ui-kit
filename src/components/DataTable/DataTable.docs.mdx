@@ -571,6 +571,8 @@ With wrapped headers, a `width: 'content'` column's header asks for at most 150p
 
 Structural and pinned columns stay put — `pin` is already the ordering authority for a pinned column — and a single column opts out with `isReorderable: false`. `columnOrder` works on its own too, so a column manager elsewhere in the page can drive the order without any dragging.
 
+To pause reordering, such as while a new order is saved, keep `isColumnReorderable` on, control `columnOrder` and ignore `onColumnOrderChange`; a screen reader still announces a move you ignore. Switching the prop replaces the table, which loses focus and its scroll position.
+
 A stale order is safe: keys for columns that no longer exist are ignored, and a column missing from the list lands after the neighbour it had in `columns` rather than being swept to the end.
 
 <Canvas of={DataTableStories.ColumnReordering} />

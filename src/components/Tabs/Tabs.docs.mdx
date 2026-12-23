@@ -1021,6 +1021,7 @@ A board of draggable widgets (Cube Cloud owns one) can wrap the subtree it rende
 - Individual tabs announce as "tab" with selected state
 - Panels announce as "tabpanel" linked to their tab
 - Disabled tabs are announced as such
+- With `isReorderable`, a tab that can move is described by the keys that move it, and a move with them is announced: "Moved Billing after Usage". Give a tab whose title isn't a string an `aria-label`: the announcement and the tab picker's search use it, and its key without one
 
 ### ARIA Properties
 
