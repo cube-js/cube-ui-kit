@@ -493,6 +493,10 @@ describe('ListBox virtualized option heights', () => {
     },
   ];
 
+  const OPTIONS = METRICS.map((metric) => (
+    <ListBox.Item key={metric.key}>{metric.label}</ListBox.Item>
+  ));
+
   // Labels wrap rather than truncate, as in Cube Cloud's question card.
   const WRAPPING = { Label: { whiteSpace: 'normal' } };
 
@@ -636,6 +640,26 @@ describe('ListBox virtualized option heights', () => {
 
     expect(overlapping).toEqual([]);
     expect(gaps()).toEqual(Array(next(METRICS).length - 1).fill(1));
+  });
+
+  // The first option stays at the list's top whatever the gap, so it doesn't
+  // render again: its measured height has to outlive the change.
+  it('keeps the options apart when listGap changes', async () => {
+    const list = (listGap?: number) => (
+      <div style={{ width: 180 }}>
+        <ListBox aria-label="Metrics" optionStyles={WRAPPING} listGap={listGap}>
+          {OPTIONS}
+        </ListBox>
+      </div>
+    );
+    const { rerender } = renderWithRoot(list());
+
+    await vi.waitFor(() => expect(gaps()).toEqual([1, 1, 1]));
+    await settled(screen.getByRole('listbox'));
+    rerender(list(9));
+    await settled(screen.getByRole('listbox'));
+
+    expect(gaps()).toEqual([9, 9, 9]);
   });
 
   // Cube Cloud saw a height that never settled (CUB-10898): each measure

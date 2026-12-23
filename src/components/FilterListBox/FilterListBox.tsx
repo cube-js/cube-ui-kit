@@ -159,6 +159,9 @@ export interface CubeFilterListBoxProps<T>
   _internalCollection?: Collection<Node<any>>;
 }
 
+/** The selection of a form field without a value: one array for all renders. */
+const NO_KEYS: Key[] = [];
+
 export const FilterListBox = forwardRef(function FilterListBox<
   T extends object,
 >(props: CubeFilterListBoxProps<T>, ref: ForwardedRef<HTMLDivElement>) {
@@ -167,7 +170,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
       const fieldProps: any = {};
 
       if (props.selectionMode === 'multiple') {
-        fieldProps.selectedKeys = value || [];
+        fieldProps.selectedKeys = value || NO_KEYS;
       } else {
         fieldProps.selectedKey = value ?? null;
       }
