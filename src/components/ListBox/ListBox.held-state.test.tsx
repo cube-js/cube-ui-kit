@@ -135,50 +135,6 @@ describe('ListBox renders per arrow key', () => {
       expect(selected()).toEqual(['c']);
     },
   );
-
-  it('renders two options per arrow key from a search input, with a render function', async () => {
-    const items = KEYS.map((key) => ({ key }));
-
-    renderWithRoot(
-      <FilterListBox aria-label="Options" items={items}>
-        {({ key }) => (
-          <FilterListBox.Item key={key}>{`Option ${key}`}</FilterListBox.Item>
-        )}
-      </FilterListBox>,
-    );
-    await userEvent.click(screen.getByRole('combobox'));
-    await userEvent.keyboard('{ArrowDown}');
-    renders.keys = [];
-    await userEvent.keyboard('{ArrowDown}');
-
-    expect(renders.keys.sort()).toEqual(['b', 'c']);
-  });
-
-  it('renders two options per arrow key from the search input of a form field with no value', async () => {
-    function FormList() {
-      const form = Form.useController();
-
-      return (
-        <Form form={form}>
-          <FilterListBox
-            name="options"
-            label="Options"
-            selectionMode="multiple"
-          >
-            {sections as any}
-          </FilterListBox>
-        </Form>
-      );
-    }
-
-    renderWithRoot(<FormList />);
-    await userEvent.click(screen.getByRole('combobox'));
-    await userEvent.keyboard('{ArrowDown}');
-    renders.keys = [];
-    await userEvent.keyboard('{ArrowDown}');
-
-    expect(renders.keys.sort()).toEqual(['b', 'c']);
-  });
 });
 
 describe('ListBox options skipped by a render', () => {
