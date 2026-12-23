@@ -7,6 +7,7 @@ import { renderWithRoot, screen, wait, waitFor } from '../../test';
 import { AlertDialog } from '../AlertDialog';
 import { Button } from '../Button/Button';
 import { Content } from '../Content/Content';
+import { Footer } from '../Footer/Footer';
 import { Header } from '../Header/Header';
 import { Menu, MenuTrigger } from '../Menu';
 import { Paragraph } from '../Paragraph/Paragraph';
@@ -259,6 +260,99 @@ describe('Dialog width limits', () => {
 
     expect(box.width).toBe(390);
     expect(box.left).toBe(0);
+  });
+});
+
+/**
+ * A tray stands on the bottom edge of the screen, no taller than `90dvh`. Its
+ * dialog overflows it once its own cap is larger, and the end of the content
+ * lands below the screen, where no scrolling reaches it.
+ */
+describe('Dialog height in a tray', () => {
+  afterEach(async () => {
+    await page.viewport(414, 896);
+  });
+
+  async function renderTray(
+    rows: number,
+    dialogProps?: Parameters<typeof Dialog>[0],
+  ) {
+    renderWithRoot(
+      <DialogContainer isOpen type="tray" onDismiss={() => {}}>
+        <Dialog aria-label="Tray dialog" {...dialogProps}>
+          <Content qa="TrayContent">
+            {Array.from({ length: rows }, (_, index) => (
+              <div key={index} style={{ height: 40, flexShrink: 0 }}>
+                Row {index + 1}
+              </div>
+            ))}
+          </Content>
+          <Footer>
+            <Button>Apply</Button>
+          </Footer>
+        </Dialog>
+      </DialogContainer>,
+    );
+
+    const dialog = await screen.findByTestId('Dialog');
+
+    // The tray slides up as it opens, and has no translate once in place.
+    await waitFor(() =>
+      expect(getComputedStyle(screen.getByTestId('Tray')).translate).toBe(
+        'none',
+      ),
+    );
+
+    return dialog;
+  }
+
+  it.each([
+    [390, 844],
+    [844, 390],
+  ])('ends at the bottom of a %ix%i screen', async (width, height) => {
+    await page.viewport(width, height);
+
+    const dialog = await renderTray(40);
+    const box = dialog.getBoundingClientRect();
+
+    expect(box.bottom).toBeCloseTo(height, 0);
+    expect(box.height).toBeCloseTo(height * 0.9, 0);
+
+    const content = screen.getByTestId('TrayContent');
+
+    content.scrollTop = content.scrollHeight;
+
+    const lastRow = screen.getByText('Row 40').getBoundingClientRect();
+    const button = screen
+      .getByRole('button', { name: 'Apply' })
+      .getBoundingClientRect();
+
+    // Scrolled to the end, the last row and the footer show whole.
+    expect(lastRow.bottom).toBeLessThanOrEqual(
+      content.getBoundingClientRect().bottom,
+    );
+    expect(button.top).toBeGreaterThanOrEqual(lastRow.bottom);
+    expect(button.bottom).toBeLessThanOrEqual(height);
+  });
+
+  it('keeps the height of content that fits', async () => {
+    await page.viewport(390, 844);
+
+    const dialog = await renderTray(3);
+
+    expect(dialog.getBoundingClientRect().height).toBeLessThan(300);
+    expect(dialog.getBoundingClientRect().bottom).toBeCloseTo(844, 0);
+  });
+
+  it.each([
+    ['prop', { height: 'max 50dvh' }],
+    ['styles', { styles: { height: 'max 50dvh' } }],
+  ])('lets a consumer height replace the cap (%s)', async (_, dialogProps) => {
+    await page.viewport(390, 844);
+
+    const dialog = await renderTray(40, dialogProps);
+
+    expect(dialog.getBoundingClientRect().height).toBeCloseTo(422, 0);
   });
 });
 
