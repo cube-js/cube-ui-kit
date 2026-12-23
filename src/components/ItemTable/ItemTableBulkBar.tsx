@@ -129,13 +129,18 @@ function useFocusAfterBar(
   const onBarGone = useEffectEvent(() => {
     const root = rootRef.current;
     const hadFocus = hasFocusRef.current;
-    const dialog = dialogRef.current;
+    const lastDialog = dialogRef.current;
 
     // A focused element removed with the bar fires no `blur`.
     hasFocusRef.current = false;
     dialogRef.current = null;
 
     if (!root || !isKeyPressRef.current) return;
+
+    // With no `blur`, a dialog that took focus as the bar went has it now.
+    const dialog = hadFocus
+      ? findDialog(root.ownerDocument.activeElement, root)
+      : lastDialog;
 
     const focusTable = () => {
       const table = root.querySelector('table');
@@ -150,8 +155,8 @@ function useFocusAfterBar(
       const control = walker.nextNode() as HTMLElement | null;
 
       control?.focus();
-      // An action that clears the selection as it opens a dialog takes the bar
-      // away before the dialog has focus. The dialog takes it from here, and
+      // When an action clears the selection as it opens a dialog, the bar can
+      // go before the dialog has focus. The dialog then takes it from here, and
       // still returns it to the bar's button.
       control?.addEventListener(
         'blur',
@@ -164,8 +169,8 @@ function useFocusAfterBar(
       );
     };
 
-    if (hadFocus) focusTable();
-    else if (dialog) onDialogGone(dialog, root, focusTable);
+    if (dialog) onDialogGone(dialog, root, focusTable);
+    else if (hadFocus) focusTable();
   });
 
   useEffect(() => {

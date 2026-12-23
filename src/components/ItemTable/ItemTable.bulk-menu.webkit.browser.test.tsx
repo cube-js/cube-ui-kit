@@ -8,6 +8,7 @@ import { CommandMenu } from '../CommandMenu/CommandMenu';
 import { Dialog } from '../Dialog/Dialog';
 import { DialogContainer } from '../Dialog/DialogContainer';
 import { Menu } from '../Menu/Menu';
+import { TextInput } from '../TextInput/TextInput';
 
 import { ItemTable } from './ItemTable';
 
@@ -532,9 +533,16 @@ function ConfirmTable({
 
 /**
  * A table whose Delete opens the page's own dialog and clears the selection at
- * once. The dialog's button closes it and opens another.
+ * once. The dialog's button closes it and opens another. With `hasField`, a text
+ * field takes focus instead, in the commit that removes the bar.
  */
-function TwoDialogsTable(props: { width?: number }) {
+function TwoDialogsTable({
+  hasField,
+  ...props
+}: {
+  width?: number;
+  hasField?: boolean;
+}) {
   const [keys, setKeys] = useState<Key[] | 'all'>(['r0', 'r1']);
   const [step, setStep] = useState<'confirm' | 'done' | null>(null);
   const close = () => setStep(null);
@@ -554,7 +562,8 @@ function TwoDialogsTable(props: { width?: number }) {
       />
       <DialogContainer isOpen={step === 'confirm'} onDismiss={close}>
         <Dialog role="alertdialog" aria-label="Delete the items?">
-          <Button autoFocus onPress={() => setStep('done')}>
+          {hasField && <TextInput autoFocus aria-label="Reason" />}
+          <Button autoFocus={!hasField} onPress={() => setStep('done')}>
             Confirm
           </Button>
         </Dialog>
@@ -632,6 +641,18 @@ describe('ItemTable focus after a bulk action that opened a dialog', () => {
 
     it('moves to Select all when the selection clears as the dialog opens', async () => {
       await openConfirm(<TwoDialogsTable width={width} />);
+      await userEvent.keyboard('{Escape}');
+
+      await dialogGone();
+      expect(selectAll()).toHaveFocus();
+    });
+
+    it('moves to Select all when a field takes focus as the bar goes', async () => {
+      await mount(<TwoDialogsTable hasField width={width} />);
+      await pressKey(isFolded ? await focusFolded('Delete') : button('Delete'));
+      await vi.waitFor(() =>
+        expect(screen.getByLabelText('Reason')).toHaveFocus(),
+      );
       await userEvent.keyboard('{Escape}');
 
       await dialogGone();
