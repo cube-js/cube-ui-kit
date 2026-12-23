@@ -72,6 +72,8 @@ export function TreeGridTable<T>(props: {
    * scrolls to it when it is outside the virtual window.
    */
   revealRow: (key: Key) => void;
+  /** How many rows a page moves from `row`. */
+  pageSize: (row: HTMLElement) => number;
   style?: CSSProperties;
   /** The columns, the header and the rows pinned above the body. */
   before: ReactNode;
@@ -89,6 +91,7 @@ export function TreeGridTable<T>(props: {
     bodyProps,
     isBodyTabStop,
     revealRow,
+    pageSize,
     style,
     before,
     after,
@@ -325,18 +328,19 @@ export function TreeGridTable<T>(props: {
       handled = focusEntry(tree.entries[index + 1]);
     } else if (event.key === 'ArrowUp') {
       handled = focusEntry(tree.entries[index - 1]);
+    } else if (event.key === 'PageDown') {
+      // React Aria pages by the collection's own scroll, and here the table's
+      // wrapper scrolls: it would go to the last row, or the first.
+      handled = focusEntry(
+        tree.entries[Math.min(index + pageSize(row), lastIndex)],
+      );
+    } else if (event.key === 'PageUp') {
+      handled = focusEntry(tree.entries[Math.max(index - pageSize(row), 0)]);
     } else if (cellNavigation) {
-      // React Aria's own Home, End and page keys stop at the rows it can
-      // measure, and a virtualized tree has not mounted the rest.
-      const page = () => cellNavigation.pageSize(row);
-
+      // Without it, Home and End are React Aria's.
       if (event.key === 'Home') handled = focusEntry(tree.entries[0]);
       else if (event.key === 'End')
         handled = focusEntry(tree.entries[lastIndex]);
-      else if (event.key === 'PageDown')
-        handled = focusEntry(tree.entries[Math.min(index + page(), lastIndex)]);
-      else if (event.key === 'PageUp')
-        handled = focusEntry(tree.entries[Math.max(index - page(), 0)]);
     }
 
     if (handled) {

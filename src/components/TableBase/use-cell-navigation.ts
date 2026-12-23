@@ -1054,8 +1054,8 @@ export function useCellNavigation<T>({
     rowProps,
     /**
      * What a tree's row keys need, while the tab stop can rest on a row: the
-     * row that holds it (`null` while a cell does), the moves onto a row and
-     * from a row into its cells, and how many rows a page moves.
+     * row that holds it (`null` while a cell does), and the moves onto a row
+     * and from a row into its cells.
      */
     treeRows:
       isEnabled && isTree && tabStop
@@ -1063,9 +1063,10 @@ export function useCellNavigation<T>({
             activeRowKey: tabStop.columnKey == null ? tabStop.rowKey : null,
             focusRow,
             enterRow,
-            pageSize,
           }
         : undefined,
+    /** Also a tree's page keys without cell navigation. */
+    pageSize,
     handleKeyDown,
     restore,
     refocus,
