@@ -366,7 +366,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
   const isMultiple = selectionMode === 'multiple';
 
   // The list holds the selection the caller doesn't. This copy follows it only
-  // to list its custom values, so only while they are allowed.
+  // to list its custom values, and is dropped on a pick while none is allowed.
   const [ownSelection, setOwnSelection] = useState(
     isMultiple ? defaultSelectedKeys : defaultSelectedKey,
   );
@@ -925,8 +925,9 @@ export const FilterListBox = forwardRef(function FilterListBox<
 
   // Handler must be defined before we render ListBox so we can pass it.
   const handleSelectionChange = (selection: any) => {
+    setOwnSelection(allowsCustomValue ? selection : undefined);
+
     if (allowsCustomValue) {
-      setOwnSelection(selection);
       // Select All takes no custom value out of the list.
       setKnownCustomKeys(
         isMultiple && selection === 'all'

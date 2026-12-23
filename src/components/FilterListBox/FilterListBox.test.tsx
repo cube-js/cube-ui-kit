@@ -1428,6 +1428,17 @@ describe('<FilterListBox />', () => {
         expect(texts().sort()).toEqual(['Apple', 'Banana', 'kiwi']);
       });
 
+      it('lists no custom value deselected before custom values were allowed', async () => {
+        const getDefault = (allowsCustomValue: boolean) =>
+          getList({ allowsCustomValue, defaultSelectedKey: 'kiwi' });
+        const { rerender } = renderWithRoot(getDefault(false));
+
+        await userEvent.click(screen.getByRole('option', { name: 'Apple' }));
+        rerender(getDefault(true));
+
+        expect(texts()).toEqual(['Banana', 'Apple']);
+      });
+
       it('lists "all" as a custom value when it is typed', async () => {
         renderWithRoot(getList({}));
         await userEvent.type(screen.getByRole('combobox'), 'all{Enter}');
