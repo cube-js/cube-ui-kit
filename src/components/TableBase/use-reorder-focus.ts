@@ -10,7 +10,7 @@ import type {
   DroppableCollectionState,
 } from 'react-stately';
 
-export interface UseReorderFocusOptions {
+export interface UseReorderFocusOptions<E extends HTMLElement> {
   /** The rows' or the columns' drag, while they can be dragged. */
   dragState: DraggableCollectionState | undefined;
   dropState: DroppableCollectionState | undefined;
@@ -18,9 +18,11 @@ export interface UseReorderFocusOptions {
   /** The item's place in the order, or -1. */
   indexOf: (key: Key) => number;
   /** The item's row or header cell, while it is mounted. */
-  findElement: (key: Key) => HTMLElement | null | undefined;
+  findElement: (key: Key) => E | null | undefined;
   /** Moves focus to the item, and brings it into view. */
   focusItem: (key: Key, index: number) => void;
+  /** Brings into view the item that has focus, rendering nothing for it. */
+  revealItem: (element: E) => void;
   /** Scrolls to an item the virtual window hasn't mounted. */
   scrollToItem?: (index: number) => void;
 }
@@ -53,15 +55,16 @@ function scrolledBy(scroller: HTMLElement | null) {
  * A pointer drag leaves focus alone, a drop onto an item leaves it on that
  * item, and on Escape React Aria puts it back on the dragged one.
  */
-export function useReorderFocus({
+export function useReorderFocus<E extends HTMLElement>({
   dragState,
   dropState,
   scrollerRef,
   indexOf,
   findElement,
   focusItem,
+  revealItem,
   scrollToItem,
-}: UseReorderFocusOptions) {
+}: UseReorderFocusOptions<E>) {
   const draggedKey = dragState?.draggedKey ?? null;
   const target = dropState?.target;
   const lineKey =
@@ -109,8 +112,12 @@ export function useReorderFocus({
     if (!isOurs || index < 0) return;
 
     if (index !== oldIndex) {
-      if (element) finishRowSlide(element);
-      focusItem(key, index);
+      if (scrolled != null && element) {
+        finishRowSlide(element);
+        revealItem(element);
+      } else {
+        focusItem(key, index);
+      }
     } else if (element) {
       if (scrolled == null) focusItem(key, index);
       reordered.current = {

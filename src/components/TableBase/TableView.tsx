@@ -3174,12 +3174,16 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       // The browser's focus scroll centres a row below the edge; the reveal
       // scrolls the least distance.
       target.focus({ preventScroll: true });
-      if (scrollerRef.current)
-        revealFocusedRow(target, scrollerRef.current, isHeaderSticky);
-      settlingRow.current = shouldVirtualize
-        ? settlingOffsets(virtualizer, scrollerRef.current)
-        : null;
+      revealFlatRow(target);
     }
+  }
+
+  function revealFlatRow(row: HTMLTableRowElement) {
+    if (scrollerRef.current)
+      revealFocusedRow(row, scrollerRef.current, isHeaderSticky);
+    settlingRow.current = shouldVirtualize
+      ? settlingOffsets(virtualizer, scrollerRef.current)
+      : null;
   }
 
   // Complete a virtual move after the destination mounts, and repeat it while
@@ -3280,6 +3284,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     indexOf: rowIndexForKey,
     findElement: mountedRow,
     focusItem: (key, index) => focusFlatRow({ key, index }),
+    revealItem: revealFlatRow,
     scrollToItem: scrollToRow,
   });
   useReorderFocus({
@@ -3288,19 +3293,14 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     scrollerRef,
     indexOf: (key) => columns.findIndex((column) => column.key === key),
     findElement: findHeaderCell,
-    focusItem: (key) => {
-      const cell = findHeaderCell(key);
-
-      if (!cell) return;
-      cell.focus();
-      // Focus that is there already scrolls nothing.
+    focusItem: (key) => findHeaderCell(key)?.focus(),
+    revealItem: (cell) =>
       revealFocusedControl(
         cell,
         scrollerRef.current,
         layout.pinnedStartWidth,
         layout.pinnedEndWidth,
-      );
-    },
+      ),
   });
   // Only used to suppress text selection during the gesture; the range itself
   // lives in a ref so growing it does not re-render on every cell crossed.
