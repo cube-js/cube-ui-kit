@@ -11,3 +11,7 @@ Product and design questions a maintainer already answered, so nobody asks them 
 - **Browsers:** the latest 3 major versions of Chrome, Firefox and Safari, iOS Safari included. An issue that needs an older browser is out of scope. Source: [Browser Support](../../AGENTS.md#browser-support-and-web-platform-guidance).
 - **Accessibility and overlay behavior follow React Aria.** Departing from it takes a maintainer's decision in its own issue. Source: [Browser Support and Web Platform Guidance](../../AGENTS.md#browser-support-and-web-platform-guidance).
 - **Right-to-left is not widely supported yet.** A gap that shows only in right-to-left text is not a defect: don't fix it in another task, file an issue or report it as a review finding. Keep the direction handling that exists working. (2026-12-11)
+
+## Performance
+
+- **A big change to a complex component must not make it slower.** For a change to what renders, state, context, measuring or listeners in a table, a list, a picker, a menu, a tree, a form or anything virtualized or draggable, the PR gives render or call counts per step (scroll, select, an arrow key, a drag step, a parent render with the same props) before and after. A step that renders or computes more items than before is a defect. Where a slowdown could come back unnoticed, a spec holds the counts, and never measures time. (2026-12-23)

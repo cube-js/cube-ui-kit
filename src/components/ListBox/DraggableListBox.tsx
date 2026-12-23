@@ -7,6 +7,8 @@ import {
 
 import { DraggableCollection } from '../DraggableCollection/DraggableCollection';
 
+import { useHeldObject } from './use-held-object';
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -36,6 +38,42 @@ export interface DraggableListBoxProps {
 // =============================================================================
 
 /**
+ * Hands the drag states on as objects that change only with the drag. React
+ * Stately returns new ones on every render, a move of focus included, and
+ * keeps their data in refs behind getters. One object serves until then, so a
+ * memoized option skips the renders between.
+ */
+function HeldDragStates({
+  dragState,
+  dropState,
+  isReorderHandled,
+  children,
+}: {
+  dragState: DraggableCollectionState;
+  dropState: DroppableCollectionState;
+  /** Whether the list has `onReorder`, without which no drop lands */
+  isReorderHandled: boolean;
+  children: (
+    dragState: DraggableCollectionState,
+    dropState: DroppableCollectionState,
+  ) => ReactNode;
+}) {
+  const heldDragState = useHeldObject(dragState, [
+    dragState.draggingKeys,
+    dragState.collection,
+    dragState.selectionManager,
+  ]);
+  const heldDropState = useHeldObject(dropState, [
+    dropState.target,
+    dropState.collection,
+    dropState.selectionManager,
+    isReorderHandled,
+  ]);
+
+  return <>{children(heldDragState, heldDropState)}</>;
+}
+
+/**
  * Wrapper that enables drag-and-drop reordering for a vertical ListBox.
  *
  * Thin wrapper around DraggableCollection with vertical orientation.
@@ -55,7 +93,17 @@ export function DraggableListBox({
       orientation="vertical"
       onReorder={onReorder}
     >
-      {children}
+      {(dragState, dropState, collectionProps) => (
+        <HeldDragStates
+          dragState={dragState}
+          dropState={dropState}
+          isReorderHandled={!!onReorder}
+        >
+          {(heldDragState, heldDropState) =>
+            children(heldDragState, heldDropState, collectionProps)
+          }
+        </HeldDragStates>
+      )}
     </DraggableCollection>
   );
 }
