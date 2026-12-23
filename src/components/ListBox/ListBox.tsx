@@ -606,6 +606,13 @@ export interface CubeListBoxProps<T>
   isFocusWithin?: boolean;
 
   /**
+   * Callback fired when the focused option changes, whatever moved it: a key, a
+   * pointer, or the list itself as the option goes. `null` when none is focused.
+   * An input outside the list names the option from it (`aria-activedescendant`).
+   */
+  onFocusedKeyChange?: (key: Key | null) => void;
+
+  /**
    * Callback fired when the user presses Escape key.
    * When provided, this prevents React Aria's default Escape behavior (selection reset).
    */
@@ -1260,6 +1267,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     selectedKey,
     shouldUseVirtualFocus,
     isFocusWithin,
+    onFocusedKeyChange,
     defaultFocusedKey,
     onSelectionChange,
     disableSelectionToggle = false,
@@ -1760,6 +1768,10 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   const lastItemsRef = useRef<typeof itemsArray>([]);
   const loadsPagesRef = useRef(false);
 
+  const reportFocusedKey = useEffectEvent(() =>
+    onFocusedKeyChange?.(focusedKey),
+  );
+
   // Keep the focused option visible. One the virtualizer hasn't rendered is
   // scrolled to by index, which renders it, when focus moves to it (End,
   // typeahead, the selected option on autofocus or Tab); new items alone
@@ -1780,6 +1792,8 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
 
     lastFocusedKeyRef.current = focusedKey;
     lastItemsRef.current = itemsArray;
+
+    if (hasFocusMoved) reportFocusedKey();
 
     if (focusedKey == null) return;
 

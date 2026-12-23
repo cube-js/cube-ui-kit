@@ -109,6 +109,7 @@ interface BehaviorProps {
   focusOnHover?: boolean;           // DOM focus follows pointer (default: false)
   shouldUseVirtualFocus?: boolean;  // Keep DOM focus external (default: false)
   isFocusWithin?: boolean;          // An outside input's component has focus (FilterListBox)
+  onFocusedKeyChange?: (key: Key | null) => void; // The focused option changed, whatever moved it
   isCheckable?: boolean;            // Show checkboxes in multiple mode
   onEscape?: () => void;            // Custom escape key handling
   onOptionClick?: (key: Key) => void; // Click handler for option content
