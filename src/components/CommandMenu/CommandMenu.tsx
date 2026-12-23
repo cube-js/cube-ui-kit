@@ -569,9 +569,15 @@ function CommandMenu<T extends object>(
       handleArrowKey(e);
     } else if (e.key === 'Enter' || (e.key === ' ' && !searchValue.trim())) {
       handleActionKey(e);
-    } else if (e.key === 'Escape' && searchValue) {
-      e.preventDefault();
-      handleSearchChange('');
+    } else if (e.key === 'Escape') {
+      if (searchValue) {
+        e.preventDefault();
+        handleSearchChange('');
+      } else {
+        // Focus stays in the search, outside the list that has this handler,
+        // and a sub-menu closes on it.
+        completeProps.onKeyDown?.(e);
+      }
     }
   };
 

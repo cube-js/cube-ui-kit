@@ -1,6 +1,6 @@
 import type { Key } from '@react-types/shared';
 import type { ContainerStyleProps, Styles } from '@tenphi/tasty';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import type { NavigateArg } from '../../providers/navigation.types';
 import type { SizeName } from '../../tokens';
 import type { ComponentBaseProps } from '../../utils/component-base-props';
@@ -456,10 +456,18 @@ export interface CubeItemTableProps<T = any>
   mods?: Record<string, boolean | undefined>;
 }
 
-export interface CubeTableBulkAction<T = any> {
+interface CubeTableBulkActionBase<T> {
   key: string;
   label: ReactNode;
   icon?: ReactNode;
+  isDisabled?: (rows: T[]) => boolean;
+  disabledTooltip?: string;
+  type?: 'primary' | 'outline' | 'clear';
+  theme?: 'default' | 'danger';
+}
+
+/** A bulk action that runs something over the selected rows. */
+interface CubeTableBulkRunAction<T> extends CubeTableBulkActionBase<T> {
   /**
    * `rows` holds the loaded rows for the selection. `setLoading` drives this
    * action's own spinner, so one slow request does not freeze the others.
@@ -470,14 +478,35 @@ export interface CubeTableBulkAction<T = any> {
     rows: T[],
     ctx: { setLoading: (isLoading: boolean) => void },
   ) => void | Promise<void>;
-  isDisabled?: (rows: T[]) => boolean;
-  disabledTooltip?: string;
-  type?: 'primary' | 'outline' | 'clear';
-  theme?: 'default' | 'danger';
   /**
    * Clears the selection once the action resolves. On by default — the rows an
    * action just deleted or moved are usually gone.
    * @default true
    */
   deselectAfter?: boolean;
+  menu?: never;
+  closeOnSelect?: never;
 }
+
+/** A bulk action that opens a menu over the selected rows. */
+interface CubeTableBulkMenuAction<T> extends CubeTableBulkActionBase<T> {
+  /**
+   * Returns the `Menu` or `CommandMenu` the action opens, which handles its own
+   * picks. `rows` holds the loaded rows for the selection. The bar never clears
+   * the selection for it: a pick that should does so through `selectedKeys`.
+   * On a narrow table it is a sub-menu of the folded actions, so a component of
+   * your own must pass the props and the ref it gets on to its menu.
+   */
+  menu: (rows: T[]) => ReactElement;
+  /**
+   * Whether a pick closes the menu. Pass `false` to keep it open while the user
+   * ticks several items.
+   * @default true
+   */
+  closeOnSelect?: boolean;
+  onAction?: never;
+  deselectAfter?: never;
+}
+
+export type CubeTableBulkAction<T = any> =
+  CubeTableBulkRunAction<T> | CubeTableBulkMenuAction<T>;

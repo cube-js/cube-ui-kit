@@ -58,7 +58,9 @@ function isCut(element: Element) {
 const nextFrame = () =>
   new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
 
-const BULK_ACTIONS: CubeTableBulkAction<Row>[] = [
+type RunAction = Extract<CubeTableBulkAction<Row>, { onAction: unknown }>;
+
+const BULK_ACTIONS: RunAction[] = [
   { key: 'suspend', label: 'Suspend', onAction: () => {} },
   {
     key: 'resume',

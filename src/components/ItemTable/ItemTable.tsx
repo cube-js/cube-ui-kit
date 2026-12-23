@@ -800,6 +800,7 @@ function ItemTable<T = any>(
         clearSelection: selection.clearSelection,
         isNarrow,
         toolbarSize,
+        rootRef: localRef,
       }}
     >
       {table}

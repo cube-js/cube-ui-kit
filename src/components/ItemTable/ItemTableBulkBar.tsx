@@ -1,5 +1,7 @@
+import { getFocusableTreeWalker } from '@react-aria/focus';
+import { getInteractionModality } from '@react-aria/interactions';
 import { tasty } from '@tenphi/tasty';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
@@ -8,11 +10,13 @@ import { DirectionIcon } from '../../icons/DirectionIcon';
 import { Button } from '../Button/Button';
 import { Menu } from '../Menu/Menu';
 import { MenuTrigger } from '../Menu/MenuTrigger';
+import { SubMenuTrigger } from '../Menu/SubMenuTrigger';
 import { Text } from '../Text/Text';
 
 import { useItemTableChrome } from './ItemTableToolbar';
 
 import type { Styles } from '@tenphi/tasty';
+import type { RefObject } from 'react';
 import type { CubeTableBulkAction } from './types';
 
 const BarElement = tasty({
@@ -60,6 +64,64 @@ export interface ItemTableBulkBarProps<T = any> {
 }
 
 /**
+ * Moves focus into the table when a key press takes the bar away, which would
+ * otherwise drop it to the page. The first control is the header's "Select all"
+ * checkbox, when the table has one. A mouse or touch press moves nothing, and
+ * neither does an action that moved focus itself.
+ *
+ * Returns the bar's event handlers. React bubbles the events of a menu's portal
+ * through them, so a press in a bulk action's menu counts as one in the bar.
+ */
+function useFocusAfterBar(
+  isShown: boolean,
+  rootRef: RefObject<HTMLElement | null>,
+) {
+  const hasFocusRef = useRef(false);
+  // Read at the press, not as the bar goes: a slow action can outlast it, and
+  // moving the mouse meanwhile changes the modality.
+  const isKeyPressRef = useRef(false);
+
+  const onBarGone = useEffectEvent(() => {
+    const hadFocus = hasFocusRef.current;
+
+    // A focused element removed with the bar fires no `blur`.
+    hasFocusRef.current = false;
+
+    const table = rootRef.current?.querySelector('table');
+
+    if (!table || !hadFocus || !isKeyPressRef.current) return;
+    if (table.ownerDocument.activeElement !== table.ownerDocument.body) return;
+
+    const walker = getFocusableTreeWalker(table, { tabbable: true });
+
+    (walker.nextNode() as HTMLElement | null)?.focus();
+  });
+
+  useEffect(() => {
+    if (!isShown) return;
+
+    return () => onBarGone();
+  }, [isShown]);
+
+  const onPress = () => {
+    // A screen reader's click is "virtual", and counts as a key press.
+    isKeyPressRef.current = getInteractionModality() !== 'pointer';
+  };
+
+  return {
+    onKeyDownCapture: onPress,
+    onPointerDownCapture: onPress,
+    onClickCapture: onPress,
+    onFocus: () => {
+      hasFocusRef.current = true;
+    },
+    onBlur: () => {
+      hasFocusRef.current = false;
+    },
+  };
+}
+
+/**
  * The action bar shown while rows are selected.
  *
  * Reads the selection from context rather than props, so a consumer rebuilding
@@ -79,7 +141,11 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
   // into a menu on a narrow table, they share one trigger, and its spinner.
   const [loadingKeys, setLoadingKeys] = useState<Record<string, boolean>>({});
 
+  const focusProps = useFocusAfterBar(selectedCount > 0, chrome.rootRef);
+
   const run = useEvent(async (action: CubeTableBulkAction<T>) => {
+    if (!action.onAction) return;
+
     const setLoading = (value: boolean) =>
       setLoadingKeys((current) => ({ ...current, [action.key]: value }));
 
@@ -103,7 +169,13 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
   // A narrow table has no room for a row of labelled buttons: two or more
   // actions fold into one menu, opening away from the edge the bar sits on.
   const isFolded = isNarrow && actions.length > 1;
-  const menuPlacement = placement === 'floating' ? 'top' : 'bottom';
+  const menuPosition = {
+    placement: placement === 'floating' ? 'top' : 'bottom',
+    // Measured from the trigger, which sits inside the floating bar: its 1x
+    // padding (8px) and border (1px), then Menu's own 8px gap. Without them the
+    // menu sits flush on the bar. Change it with the bar's padding.
+    offset: placement === 'floating' ? 17 : undefined,
+  } as const;
 
   return (
     <BarElement
@@ -111,6 +183,7 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
       aria-label={t('itemTable.bulkActions', 'Bulk actions')}
       styles={styles}
       mods={{ floating: placement === 'floating' }}
+      {...focusProps}
     >
       <Text nowrap>
         {t('itemTable.selectedCount', '{{count}} selected', {
@@ -119,14 +192,7 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
       </Text>
 
       {isFolded ? (
-        <MenuTrigger
-          placement={menuPlacement}
-          // Measured from the trigger, which sits inside the floating bar:
-          // its 1x padding (8px) and border (1px), then Menu's own 8px gap.
-          // Without them the menu sits flush on the bar. Change it with the
-          // bar's padding.
-          offset={placement === 'floating' ? 17 : undefined}
-        >
+        <MenuTrigger {...menuPosition}>
           {({ isOpen }) => (
             <Button
               qa="ItemTableBulkActionsMenu"
@@ -150,7 +216,7 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
             {actions.map((action) => {
               const isDisabled = isDisabledFor(action);
 
-              return (
+              const item = (
                 <Menu.Item
                   key={action.key}
                   icon={action.icon}
@@ -169,6 +235,19 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
                   {action.label}
                 </Menu.Item>
               );
+
+              return action.menu ? (
+                <SubMenuTrigger
+                  key={action.key}
+                  isDisabled={isDisabled}
+                  closeOnSelect={action.closeOnSelect}
+                >
+                  {item}
+                  {action.menu(selectedRows as T[])}
+                </SubMenuTrigger>
+              ) : (
+                item
+              );
             })}
           </Menu>
         </MenuTrigger>
@@ -176,7 +255,7 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
         actions.map((action) => {
           const isDisabled = isDisabledFor(action);
 
-          return (
+          const button = (
             <Button
               key={action.key}
               size={size}
@@ -197,6 +276,21 @@ export function ItemTableBulkBar<T = any>(props: ItemTableBulkBarProps<T>) {
             >
               {action.label}
             </Button>
+          );
+
+          return action.menu ? (
+            <MenuTrigger
+              key={action.key}
+              {...menuPosition}
+              isDisabled={isDisabled}
+              // `MenuTrigger`'s own default keeps a multiple selection open.
+              closeOnSelect={action.closeOnSelect ?? true}
+            >
+              {button}
+              {action.menu(selectedRows as T[])}
+            </MenuTrigger>
+          ) : (
+            button
           );
         })
       )}

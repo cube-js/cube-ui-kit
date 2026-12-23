@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '../../test';
+import { Menu } from '../Menu/Menu';
 
 import { ItemTable } from './ItemTable';
 
@@ -34,7 +35,9 @@ const rowBoxes = () =>
   ) as HTMLInputElement[];
 
 function actions(
-  overrides: Partial<CubeTableBulkAction<Row>> = {},
+  overrides: Partial<
+    Extract<CubeTableBulkAction<Row>, { onAction: unknown }>
+  > = {},
 ): CubeTableBulkAction<Row>[] {
   return [{ key: 'go', label: 'Go', onAction: vi.fn(), ...overrides }];
 }
@@ -218,6 +221,25 @@ describe('ItemTable bulk actions', () => {
     await userEvent.keyboard('{Escape}');
 
     await waitFor(() => expect(bar()).toBeNull());
+  });
+
+  it('takes a menu or an onAction, never both', () => {
+    const menu = () => <Menu>{[]}</Menu>;
+    const base = { key: 'a', label: 'A' };
+    const actions: CubeTableBulkAction<Row>[] = [
+      { ...base, menu, closeOnSelect: false },
+      { ...base, onAction: () => {}, deselectAfter: false },
+      // @ts-expect-error -- one or the other
+      { ...base, menu, onAction: () => {} },
+      // @ts-expect-error -- a menu never clears the selection
+      { ...base, menu, deselectAfter: false },
+      // @ts-expect-error -- there is no menu to close
+      { ...base, onAction: () => {}, closeOnSelect: false },
+      // @ts-expect-error -- it has to do something
+      base,
+    ];
+
+    expect(actions).toHaveLength(6);
   });
 
   describe('checkbox visibility', () => {

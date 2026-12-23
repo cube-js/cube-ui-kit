@@ -3,7 +3,11 @@ import userEvent from '@testing-library/user-event';
 import React, { useState } from 'react';
 
 import { act, hoverWithPointer, renderWithRoot } from '../../test';
+import { Button } from '../Button/Button';
+import { Menu } from '../Menu/Menu';
 import { MenuContext } from '../Menu/MenuContext';
+import { MenuTrigger } from '../Menu/MenuTrigger';
+import { SubMenuTrigger } from '../Menu/SubMenuTrigger';
 import { Root } from '../Root/Root';
 
 import { CommandMenu } from './CommandMenu';
@@ -623,6 +627,45 @@ describe('CommandMenu', () => {
 
     await user.keyboard('{Escape}');
     expect(searchInput).toHaveValue('');
+  });
+
+  it('closes as a sub-menu on Escape once there is no search to clear', async () => {
+    const user = userEvent.setup();
+
+    renderWithRoot(
+      <MenuTrigger>
+        <Button>Actions</Button>
+        <Menu>
+          <SubMenuTrigger>
+            <Menu.Item key="label">Label</Menu.Item>
+            <CommandMenu>
+              <CommandMenu.Item id="1">Create file</CommandMenu.Item>
+            </CommandMenu>
+          </SubMenuTrigger>
+        </Menu>
+      </MenuTrigger>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    const item = await screen.findByRole('menuitem', { name: 'Label' });
+
+    act(() => item.focus());
+    await user.keyboard('{Enter}');
+
+    const search = await screen.findByRole('searchbox');
+
+    await waitFor(() => expect(search).toHaveFocus());
+    // The arrow keys stay with the search: ArrowLeft closes other sub-menus.
+    await user.keyboard('file{ArrowLeft}{Escape}');
+    expect(search).toHaveValue('');
+    expect(search).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('searchbox')).toBeNull());
+    expect(item).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull());
   });
 
   it.each([
