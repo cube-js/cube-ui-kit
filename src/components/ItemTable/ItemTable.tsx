@@ -170,6 +170,7 @@ function ItemTable<T = any>(
     dropOnRow,
     getItemDragInfo,
     getRowDragData,
+    isRowDraggable,
     isResizable = false,
     columnWidths: columnWidthsProp,
     defaultColumnWidths,
@@ -618,6 +619,7 @@ function ItemTable<T = any>(
     dropOnRow,
     getItemDragInfo,
     getRowDragData,
+    isRowDraggable,
   });
 
   /**
@@ -773,6 +775,7 @@ function ItemTable<T = any>(
       onItemDrop={drag.onItemDrop}
       shouldAcceptItemDrop={drag.shouldAcceptItemDrop}
       dragSelection={drag.dragSelection}
+      isItemDraggable={drag.isItemDraggable}
       renderPreview={drag.renderPreview}
       getItemData={drag.getItemData}
     >
