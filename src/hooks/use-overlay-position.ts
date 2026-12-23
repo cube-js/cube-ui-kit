@@ -16,6 +16,14 @@ interface HorizontalAnchor {
   triggerWidth: number;
 }
 
+export interface OverlayPositionProps extends AriaPositionProps {
+  /**
+   * The overlay is a tooltip: the caller mounts and unmounts with it, and its
+   * arrow points at the trigger.
+   */
+  isTooltip?: boolean;
+}
+
 /** Transitions that move a box without changing the layout around it. */
 const MOVING_PROPERTY = /^(transform|translate|scale|rotate)$/;
 
@@ -60,6 +68,13 @@ const MOVING_PROPERTY = /^(transform|translate|scale|rotate)$/;
  * trigger, anchored to the trigger as it is then: a trigger that scaled with
  * the surface also changed width.
  *
+ * **A tooltip** (`isTooltip`) needs the last fix, and not the two before it. It
+ * mounts with its overlay, so React Aria's own size observer attaches. A second
+ * observer on the same element reports a ResizeObserver loop: React Aria lifts
+ * the overlay's `max-height` to measure it, and the browser notes that height
+ * for the second observer. And its arrow points at its trigger, so it follows
+ * a trigger that changes width.
+ *
  * It also writes React Aria's `triggerAnchorPoint`, where the trigger meets
  * the overlay in the overlay's own coordinates, into the overlay's style as
  * `--trigger-anchor-point`, as React Aria Components do. A popover's
@@ -67,7 +82,10 @@ const MOVING_PROPERTY = /^(transform|translate|scale|rotate)$/;
  * it is aligned to, or from the middle of the side it is centered on. It
  * follows a flip and a shift that keeps the overlay on screen.
  */
-export function useOverlayPosition(props: AriaPositionProps): PositionAria {
+export function useOverlayPosition({
+  isTooltip = false,
+  ...props
+}: OverlayPositionProps): PositionAria {
   const {
     overlayRef,
     targetRef,
@@ -76,11 +94,11 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
     getTargetRect,
   } = props;
   const anchorRef = useRef<HorizontalAnchor | null>(null);
-  const isAboveOrBelow = /^(top|bottom)/.test(placement);
+  const keepsHorizontalPlace = !isTooltip && /^(top|bottom)/.test(placement);
 
   const position = useAriaOverlayPosition({
     ...props,
-    getTargetRect: isAboveOrBelow
+    getTargetRect: keepsHorizontalPlace
       ? (target) => keepHorizontalPlace(target, anchorRef, getTargetRect)
       : getTargetRect,
   });
@@ -111,7 +129,14 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
   useEffect(() => {
     const overlay = overlayRef.current;
 
-    if (!isOpen || !overlay || typeof ResizeObserver === 'undefined') return;
+    if (
+      !isOpen ||
+      isTooltip ||
+      !overlay ||
+      typeof ResizeObserver === 'undefined'
+    ) {
+      return;
+    }
 
     let observed: Element = overlay;
     let frame = 0;
@@ -143,7 +168,7 @@ export function useOverlayPosition(props: AriaPositionProps): PositionAria {
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [isOpen, overlayRef]);
+  }, [isOpen, isTooltip, overlayRef]);
 
   // On the document, in the capture phase, so no handler between the surface
   // and the document can stop it.

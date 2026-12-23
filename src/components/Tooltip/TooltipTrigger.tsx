@@ -18,17 +18,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  Placement,
-  TooltipTriggerProps,
-  // oxlint-disable-next-line no-restricted-imports -- `PositionedTooltip` mounts with the tooltip, so React Aria's own resize observer attaches
-  useOverlayPosition,
-  useTooltipTrigger,
-} from 'react-aria';
+import { Placement, TooltipTriggerProps, useTooltipTrigger } from 'react-aria';
 import { useTooltipTriggerState } from 'react-stately';
 
 import { useEvent } from '../../hooks/use-event';
 import { useLayoutEffect } from '../../hooks/use-layout-effect';
+import { useOverlayPosition } from '../../hooks/use-overlay-position';
 import { isDevEnv } from '../../utils/is-dev-env';
 import { isFocusRestoration } from '../../utils/programmatic-focus';
 import { ActiveZone } from '../ActiveZone/ActiveZone';
@@ -110,7 +105,7 @@ function PositionedTooltip({
 }) {
   const { onClose, ...options } = useContext(TooltipPositionContext);
   const { overlayProps, arrowProps, placement, updatePosition } =
-    useOverlayPosition(options);
+    useOverlayPosition({ ...options, isTooltip: true });
 
   // A scroll of the page or of an element that contains the trigger moves the
   // trigger. The tooltip follows it while it stays in view, and closes once it

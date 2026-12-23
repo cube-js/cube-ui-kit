@@ -2,7 +2,11 @@ import { createRef, StrictMode, useLayoutEffect } from 'react';
 import { page, userEvent } from 'vitest/browser';
 
 import { act, renderWithRoot, screen, waitFor } from '../../test';
+import { Button } from '../Button/Button';
 import { ListBox } from '../ListBox/ListBox';
+import { Menu } from '../Menu/Menu';
+import { MenuTrigger } from '../Menu/MenuTrigger';
+import { Select } from '../Select/Select';
 
 import { Tooltip } from './Tooltip';
 import { TooltipTrigger } from './TooltipTrigger';
@@ -274,6 +278,128 @@ describe('tooltip flipping', () => {
       expect(tooltip).toHaveAttribute('data-phase', 'entered'),
     );
     expect(tooltip).toHaveAttribute('data-placement', 'top');
+  });
+});
+
+/** How far apart two boxes are, or less than 0 for how deep they overlap. */
+function gapBetween(a: Element, b: Element) {
+  const first = a.getBoundingClientRect();
+  const second = b.getBoundingClientRect();
+
+  return Math.max(
+    first.left - second.right,
+    second.left - first.right,
+    first.top - second.bottom,
+    second.top - first.bottom,
+  );
+}
+
+/** Waits for every transition on the page, the entering ones included. */
+async function settle() {
+  await waitFor(() =>
+    expect(screen.getByRole('tooltip')).toHaveAttribute(
+      'data-phase',
+      'entered',
+    ),
+  );
+  await act(async () => {
+    await Promise.all(
+      document.getAnimations().map((animation) => animation.finished),
+    );
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  });
+}
+
+describe('tooltip of an item in an opening list', () => {
+  beforeEach(async () => page.viewport(1000, 800));
+
+  /**
+   * Focus lands on the selected item while its popover still scales in. The
+   * tooltip was placed against the item as it was then, and covered it. Which
+   * side moves depends on where the popover grows from, so both are checked.
+   */
+  it.each([
+    [
+      'Select, on the left',
+      'option',
+      'left',
+      <Select
+        key="select"
+        aria-label="Agent"
+        defaultSelectedKey="one"
+        width="240px"
+      >
+        <Select.Item key="one" tooltip="First agent">
+          One
+        </Select.Item>
+        <Select.Item key="two">Two</Select.Item>
+      </Select>,
+    ],
+    [
+      'Menu, on the right',
+      'menuitem',
+      'right',
+      <MenuTrigger key="menu">
+        <Button>Agent</Button>
+        <Menu aria-label="Agents" width="200px">
+          <Menu.Item key="one" tooltip="First agent">
+            One
+          </Menu.Item>
+          <Menu.Item key="two">Two</Menu.Item>
+        </Menu>
+      </MenuTrigger>,
+    ],
+  ])('keeps its gap in a %s', async (_, role, side, list) => {
+    renderWithRoot(
+      <div
+        style={{ paddingTop: 100, paddingLeft: side === 'left' ? 700 : 300 }}
+      >
+        {list}
+      </div>,
+    );
+
+    await userEvent.keyboard('{Tab}{Enter}');
+    await screen.findByRole('tooltip');
+    await settle();
+
+    const item = screen.getByRole(role, { name: /One/ });
+    const tooltip = screen.getByRole('tooltip');
+    const gap = gapBetween(tooltip, item);
+
+    expect(item).toHaveFocus();
+    expect(tooltip).toHaveAttribute('data-placement', side);
+    expect(Math.abs(gap - 8)).toBeLessThan(1);
+  });
+
+  it('stays centered on a trigger that changes width', async () => {
+    const content = (label: string) => (
+      <div style={{ padding: 150 }}>
+        <TooltipTrigger defaultOpen placement="bottom">
+          {(props, ref) => (
+            <button {...props} ref={ref as never} type="button">
+              {label}
+            </button>
+          )}
+          <Tooltip>Details</Tooltip>
+        </TooltipTrigger>
+      </div>
+    );
+    const { rerender } = renderWithRoot(content('Copy'));
+
+    await settle();
+    rerender(content('Copied to the clipboard'));
+
+    await waitFor(() => {
+      const tooltip = screen.getByRole('tooltip').getBoundingClientRect();
+      const trigger = screen.getByRole('button').getBoundingClientRect();
+
+      expect(
+        Math.abs(
+          tooltip.left + tooltip.width / 2 - trigger.left - trigger.width / 2,
+        ),
+      ).toBeLessThan(1);
+    });
   });
 });
 
