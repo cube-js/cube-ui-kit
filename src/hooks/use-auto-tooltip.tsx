@@ -84,7 +84,12 @@ const FOCUS_TRIGGER_HANDLERS = [
   'onKeyUp',
   'onPointerDown',
 ] as const;
-const POINTER_HOVER_HANDLERS = ['onPointerEnter', 'onPointerLeave'] as const;
+const POINTER_HOVER_HANDLERS = [
+  'onPointerEnter',
+  'onPointerLeave',
+  // UI Kit's own, for the way back from a tooltip nested in the element.
+  'onPointerOut',
+] as const;
 const MOUSE_HOVER_HANDLERS = [
   'onMouseEnter',
   'onMouseLeave',

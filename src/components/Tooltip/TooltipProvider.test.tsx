@@ -265,13 +265,13 @@ describe('<TooltipProvider />', () => {
         <>
           <Tag tooltip="Tapped">Tag</Tag>
           <Button tooltip="Hovered">Save</Button>
+          <p>Elsewhere</p>
         </>,
       );
-      const tag = screen.getByText('Tag');
 
-      await tap(tag);
+      await tap(screen.getByText('Tag'));
       await screen.findByRole('tooltip');
-      await tap(tag);
+      await tap(screen.getByText('Elsewhere'));
       await waitFor(() =>
         expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
       );

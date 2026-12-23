@@ -1,6 +1,13 @@
-import { page } from 'vitest/browser';
+import { page, userEvent as pointer } from 'vitest/browser';
 
-import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import {
+  act,
+  renderWithRoot,
+  screen,
+  userEvent,
+  wait,
+  waitFor,
+} from '../../test';
 import { Button } from '../Button/Button';
 import { InfoBadge } from '../InfoBadge/InfoBadge';
 import { Menu } from '../Menu/Menu';
@@ -150,5 +157,120 @@ describe('a tap that opens a tooltip', () => {
     await expectTips('Opened');
     await tap(screen.getByText('Elsewhere'));
     await expectTips();
+  });
+});
+
+describe('the pointer back on an item from a badge inside it', () => {
+  /** Longer than the open delay and the time tooltips stay instant. */
+  const settle = () => act(() => wait(900));
+
+  async function hoverLabel(role: string) {
+    await pointer.hover(screen.getAllByRole(role)[0], {
+      position: { x: 20, y: 10 },
+    });
+  }
+
+  async function hoverBadge() {
+    await pointer.hover(screen.getAllByTestId('Badge').at(-1)!);
+  }
+
+  async function openList(role: string, list: ReactElement) {
+    // Off the list, so that the first hover is an arrival.
+    renderWithRoot(
+      <div style={{ padding: 100 }}>
+        <p>Outside</p>
+        {list}
+      </div>,
+    );
+    await pointer.hover(screen.getByText('Outside'));
+
+    const trigger = screen.queryByRole('button');
+
+    if (trigger) await pointer.click(trigger);
+
+    await waitFor(() => expect(screen.getAllByRole(role)[0]).toBeVisible());
+    await settle();
+  }
+
+  it.each(LISTS)(
+    'opens the tooltip of the item again, in a %s',
+    async (_, role, list) => {
+      await openList(role, list);
+      await hoverLabel(role);
+      await expectTips(ROW);
+      await hoverBadge();
+      await expectTips(BADGE);
+      await hoverLabel(role);
+      await expectTips(ROW);
+
+      // It closes as any other once the pointer leaves the item.
+      await pointer.hover(screen.getAllByRole(role)[1]);
+      await expectTips();
+    },
+  );
+
+  it.each<[string, () => Promise<void>]>([
+    ['Escape', () => pointer.keyboard('{Escape}')],
+    [
+      'a press',
+      () =>
+        pointer.click(screen.getAllByRole('menuitem')[0], {
+          position: { x: 20, y: 10 },
+        }),
+    ],
+  ])('leaves one dismissed by %s closed', async (_, dismiss) => {
+    const [, role, list] = LISTS[0];
+
+    await openList(role, list);
+    await hoverLabel(role);
+    await expectTips(ROW);
+    await dismiss();
+    await expectTips();
+
+    await pointer.hover(screen.getAllByRole(role)[0], {
+      position: { x: 60, y: 14 },
+    });
+    await settle();
+    expect(getTips()).toEqual([]);
+  });
+
+  it('opens nothing once the one of the badge is dismissed', async () => {
+    const [, role, list] = LISTS[0];
+
+    await openList(role, list);
+    await hoverBadge();
+    await expectTips(BADGE);
+    await pointer.keyboard('{Escape}');
+    await expectTips();
+    await hoverLabel(role);
+    await settle();
+    expect(getTips()).toEqual([]);
+  });
+
+  it('ignores a control inside described by something else', async () => {
+    renderWithRoot(
+      <div style={{ padding: 100 }}>
+        <p>Outside</p>
+        <p id="hint">A hint, not a tooltip</p>
+        <TooltipProvider title="Card">
+          {(props, ref) => (
+            <div {...props} ref={ref as RefObject<HTMLDivElement>}>
+              <p>Label</p>
+              <button type="button" aria-describedby="hint">
+                Action
+              </button>
+            </div>
+          )}
+        </TooltipProvider>
+      </div>,
+    );
+    await pointer.hover(screen.getByText('Outside'));
+    await pointer.hover(screen.getByText('Label'));
+    await expectTips('Card');
+    await pointer.click(screen.getByRole('button'));
+    await expectTips();
+    await pointer.hover(screen.getByText('Label'));
+    await settle();
+    expect(getTips()).toEqual([]);
   });
 });

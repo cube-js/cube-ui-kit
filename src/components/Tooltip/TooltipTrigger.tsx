@@ -12,6 +12,7 @@ import {
   isValidElement,
   ReactElement,
   ReactNode,
+  PointerEvent as ReactPointerEvent,
   RefObject,
   useContext,
   useEffectEvent,
@@ -314,6 +315,44 @@ function isUnderHoveringPointer(element: HTMLElement): boolean {
 }
 
 /**
+ * Whether the pointer goes from a trigger nested in this one, whose tooltip is
+ * open, to the rest of this one. An open tooltip describes its trigger. One the
+ * user dismissed doesn't, and then nothing comes back.
+ */
+function isLeavingNestedTooltip({
+  currentTarget: trigger,
+  target,
+  relatedTarget,
+}: ReactPointerEvent<HTMLElement>): boolean {
+  const to = relatedTarget as Node | null;
+
+  if (!to || !trigger.contains(to)) return false;
+
+  let element = target as Element | null;
+
+  // Up to this trigger, or out of the page from a portal inside it.
+  while (element && element !== trigger) {
+    if (isDescribedByTooltip(element)) {
+      return trigger.contains(element) && !element.contains(to);
+    }
+
+    element = element.parentElement;
+  }
+
+  return false;
+}
+
+function isDescribedByTooltip(element: Element): boolean {
+  const ids = element.getAttribute('aria-describedby')?.split(' ') ?? [];
+
+  return ids.some(
+    (id) =>
+      element.ownerDocument.getElementById(id)?.getAttribute('role') ===
+      'tooltip',
+  );
+}
+
+/**
  * Everything `TooltipTrigger` does except render the trigger: the open state,
  * the trigger's props and ref, and the positioned tooltip.
  *
@@ -408,9 +447,24 @@ export function useTooltipTriggerBinding(
     rawTriggerProps.onFocus?.(event);
   });
 
+  // Back from a trigger nested in this one, such as a badge in an item, whose
+  // tooltip closed this one. The pointer never left this trigger, so React Aria
+  // starts no hover here.
+  const onPointerOut = (event: ReactPointerEvent<HTMLElement>) => {
+    if (
+      !isTooltipDisabled &&
+      triggerAction !== 'focus' &&
+      event.pointerType !== 'touch' &&
+      isLeavingNestedTooltip(event)
+    ) {
+      state.open();
+    }
+  };
+
   const triggerProps = {
     ...rawTriggerProps,
     onFocus,
+    onPointerOut,
     // A controlled `isOpen` still opens a disabled tooltip's state, and nothing
     // is rendered to describe the trigger by.
     'aria-describedby': isTooltipDisabled
