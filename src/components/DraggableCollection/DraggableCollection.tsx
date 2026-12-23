@@ -1,4 +1,8 @@
 import {
+  getInteractionModality,
+  setInteractionModality,
+} from '@react-aria/interactions';
+import {
   KeyboardEvent,
   ReactNode,
   RefObject,
@@ -7,6 +11,7 @@ import {
   useEffectEvent,
   useMemo,
   useRef,
+  useState,
 } from 'react';
 import {
   DragItem,
@@ -112,6 +117,12 @@ export interface DraggableCollectionProps {
    */
   dragSelection?: DragSelection;
   /**
+   * Whether an item may be dragged. Asked once per item and render, so it costs
+   * nothing for the items a virtual window leaves out. `dragSelection` must
+   * leave out the items it refuses. Without it, every enabled item may be.
+   */
+  isItemDraggable?: (key: Key) => boolean;
+  /**
    * The image dragged under the cursor. Receives the keys being dragged rather
    * than React Aria's serialized `DragItem`s, because a caller that wants to
    * render an icon needs the record, not its `text/plain` form.
@@ -165,6 +176,31 @@ function firstOf(keys: Set<Key>): Set<Key> {
   return keys;
 }
 
+/**
+ * What this collection's drag holds, and whether a place in the collection has
+ * accepted it since it started. React Aria asks about both while it renders
+ * and between renders, so neither is state.
+ */
+function createDragRecord() {
+  let heldKeys = NO_KEYS;
+  let isAccepted = false;
+
+  return {
+    start(keys: ReadonlySet<Key>) {
+      heldKeys = keys;
+      isAccepted = false;
+    },
+    end() {
+      heldKeys = NO_KEYS;
+    },
+    holds: (key: Key) => heldKeys.has(key),
+    noteTarget() {
+      isAccepted = true;
+    },
+    hasTarget: () => isAccepted,
+  };
+}
+
 // =============================================================================
 // Component
 // =============================================================================
@@ -185,6 +221,7 @@ export function DraggableCollection({
   onItemDrop,
   shouldAcceptItemDrop,
   dragSelection,
+  isItemDraggable,
   renderPreview,
   getItemData,
   children,
@@ -228,13 +265,18 @@ export function DraggableCollection({
     [state.collection, getItemData],
   );
 
+  const [currentDrag] = useState(createDragRecord);
+
   // Proxy selectionManager to choose the selection react-aria's drag logic
   // sees: `dragSelection`, or none. Without this, react-aria drags ALL selected
   // items when any selected item is grabbed (hardcoded in
   // useDraggableCollectionState → internal getKeys).
-  // The proxy also answers `isDisabled` from the collection: a disabled item
-  // stays focusable (`disabledBehavior: 'selection'`), so the real manager no
-  // longer reports it, and react-aria would let it be dragged.
+  // The proxy also answers `isDisabled`, for a disabled item and for one that
+  // `isItemDraggable` refuses: react-aria gives such an item no drag props and
+  // no drag description. It reads the collection, as a disabled item stays
+  // focusable (`disabledBehavior: 'selection'`) and the real manager no longer
+  // reports it. An item being dragged keeps its drag props whatever changes, or
+  // the end of its drag would reach nobody.
   // All other methods (setFocusedKey, …) delegate to the real manager.
   // `bind(target)` preserves `this` for methods on the prototype chain.
   const dragSelectionManager = useMemo(
@@ -246,13 +288,15 @@ export function DraggableCollection({
           if (prop === 'isSelected') return dragSelection?.isSelected ?? never;
           if (prop === 'isDisabled') {
             return (key: Key) =>
-              isItemDisabled(
+              !currentDrag.holds(key) &&
+              (isItemDisabled(
                 {
                   collection: state.collection,
                   disabledKeys: state.disabledKeys,
                 },
                 key,
-              );
+              ) ||
+                isItemDraggable?.(key) === false);
           }
           const value = Reflect.get(target, prop);
           return typeof value === 'function' ? value.bind(target) : value;
@@ -263,6 +307,8 @@ export function DraggableCollection({
       state.collection,
       state.disabledKeys,
       dragSelection,
+      isItemDraggable,
+      currentDrag,
     ],
   );
 
@@ -274,6 +320,8 @@ export function DraggableCollection({
     getItems,
     getAllowedDropOperations,
     preview: renderPreview ? previewRef : undefined,
+    onDragStart: ({ keys }) => currentDrag.start(keys),
+    onDragEnd: () => currentDrag.end(),
   });
   const dragState = dragSelection
     ? withSharedDragKeys(baseDragState, dragSelection)
@@ -327,11 +375,15 @@ export function DraggableCollection({
         return 'cancel';
       }
 
-      return baseDropState.getDropOperation(
+      const operation = baseDropState.getDropOperation(
         dragSelection && target.type === 'item' && target.dropPosition !== 'on'
           ? { ...e, draggingKeys: firstOf(e.draggingKeys) }
           : e,
       );
+
+      if (operation !== 'cancel') currentDrag.noteTarget();
+
+      return operation;
     },
   };
 
@@ -393,14 +445,70 @@ export function DraggableCollection({
     return () => document.removeEventListener('keydown', handleEscape, true);
   }, [isDragActive]);
 
+  // React Aria starts a keyboard drag, then looks for its first target, and
+  // with none it holds the item while no key moves it. It can't refuse a drag
+  // or be told to end one, so end it with the Escape it listens for. A target
+  // outside the collection takes focus from the dragged item. A drag that a
+  // screen reader's click starts has no first target on purpose.
+  const endDragWithoutTarget = useEffectEvent(() => {
+    const focused = document.activeElement;
+
+    if (
+      isVirtualDragging() &&
+      getInteractionModality() === 'keyboard' &&
+      !currentDrag.hasTarget() &&
+      focused?.getAttribute('data-key') === String(dragState.draggedKey)
+    ) {
+      focused.dispatchEvent(
+        new globalThis.KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    }
+  });
+
+  useEffect(() => {
+    if (!isDragActive) return;
+
+    // React Aria asked for its frame as the drag started, so it has looked by
+    // the time this one runs.
+    const frame = requestAnimationFrame(() => endDragWithoutTarget());
+
+    return () => cancelAnimationFrame(frame);
+  }, [isDragActive]);
+
   // Alt+Arrow keyboard shortcut for reordering.
   // Uses capture phase so we read focusedKey BEFORE react-aria moves focus.
   // Skip when the event originates from a text input — Alt+Arrow is
   // word-by-word cursor navigation on macOS.
   const handleKeyDownCapture = useEvent((e: KeyboardEvent) => {
-    if (!e.altKey || !onReorder) return;
-
     const target = e.target as HTMLElement;
+    const { focusedKey } = state.selectionManager;
+    const isAltEnter = e.altKey && e.key === 'Enter';
+
+    // Alt+Enter picks up an item that Enter opens. Outside macOS React Aria
+    // doesn't count a key pressed with Alt as keyboard use, and after a click it
+    // would start the drag without its first target.
+    if (isAltEnter) setInteractionModality('keyboard');
+
+    // On an item that doesn't drag it does nothing: past here it would open the
+    // item's link as an Alt+click, which skips the app's router and loads the
+    // whole page.
+    if (
+      isAltEnter &&
+      focusedKey != null &&
+      target.getAttribute('data-key') === String(focusedKey) &&
+      isItemDraggable?.(focusedKey) === false
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+
+      return;
+    }
+
+    if (!e.altKey || !onReorder) return;
 
     if (
       target instanceof HTMLInputElement ||
@@ -423,10 +531,9 @@ export function DraggableCollection({
     e.preventDefault();
     e.stopPropagation();
 
-    const { focusedKey } = state.selectionManager;
     const idx = orderedKeys.indexOf(String(focusedKey));
 
-    // The keyboard reaches a disabled item, which stays where it is.
+    // The keyboard reaches an item that doesn't drag, which stays where it is.
     if (idx === -1 || dragSelectionManager.isDisabled(focusedKey!)) return;
 
     const targetIdx = idx + direction;

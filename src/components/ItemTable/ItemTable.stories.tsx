@@ -334,6 +334,15 @@ const meta = {
         'Drag types a dragged row carries for a drop target outside the table, beside its `text/plain`',
       table: { type: { summary: '(row: T) => Record<string, string>' } },
     },
+    isRowDraggable: {
+      control: { type: null },
+      description:
+        'Which rows can be dragged, by the pointer or the keyboard. Turns no drag on by itself',
+      table: {
+        defaultValue: { summary: 'every enabled row' },
+        type: { summary: '(row: T) => boolean' },
+      },
+    },
 
     /* Events */
     onSortChange: { action: 'sortChange', table: { category: 'Events' } },
@@ -1670,9 +1679,10 @@ function PathFolder({
  * different case from reordering, and the far more common one. Cloud's
  * Workbooks page works exactly this way: drag into folders, never reorder.
  *
- * `isTarget` decides per row which rows can receive a drop, and `isAllowed`
- * adds the pair-specific guard (here: a folder cannot go into a folder). The
- * folder a drag hovers reads `ctx.isDropTarget` and opens.
+ * `isTarget` decides per row which rows can receive a drop, and
+ * `isRowDraggable` which rows a drag can pick up (here: a folder takes
+ * deployments but doesn't move itself, so it has no grab cursor). The folder a
+ * drag hovers reads `ctx.isDropTarget` and opens.
  *
  * `getRowDragData` lets a row leave the table too: the header path's Home is a
  * React Aria `useDrop` target that reads which rows it got.
@@ -1781,9 +1791,9 @@ export const DropOntoRow: Story = {
           // What a target outside the table learns: which rows it got, where
           // two names could match.
           getRowDragData={(row) => ({ [DEPLOYMENT_DRAG_TYPE]: row.id })}
+          isRowDraggable={(row) => !row.isFolder}
           dropOnRow={{
             isTarget: (row) => row.isFolder === true,
-            isAllowed: (dragged) => dragged.every((row) => !row.isFolder),
             onDrop: (dragged, target) => {
               setRows((current) =>
                 current.filter((row) => !dragged.includes(row)),

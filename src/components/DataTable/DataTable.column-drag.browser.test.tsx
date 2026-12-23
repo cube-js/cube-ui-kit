@@ -1,7 +1,7 @@
 import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 import { cdp, userEvent as realInput } from 'vitest/browser';
 
-import { act, renderWithRoot, screen } from '../../test';
+import { act, renderWithRoot, screen, wait } from '../../test';
 import { dragDataTransfer, fireDragEvent } from '../../test/drag';
 
 import { DataTable } from './DataTable';
@@ -147,5 +147,38 @@ describe('DataTable look of a column drag', () => {
     expect(getComputedStyle(owner).boxShadow).toBe('none');
 
     await act(async () => fireDragEvent(owner, 'dragend', data, y));
+  });
+});
+
+describe('DataTable column drag after a mouse click', () => {
+  it('starts Alt+Enter at the first position, and the arrows move it', async () => {
+    renderWithRoot(
+      <DataTable
+        isColumnReorderable
+        cellSelectionMode="none"
+        columns={COLUMNS.map((column) => ({ ...column, isSortable: true }))}
+        data={DATA}
+      />,
+    );
+
+    // A click sorts, so Enter is taken and Alt+Enter picks the header up.
+    await act(() => realInput.click(header('Owner')));
+    await vi.waitFor(() =>
+      expect(header('Owner')).toHaveAttribute('aria-sort', 'ascending'),
+    );
+    await act(() => header('Owner').focus());
+    // Alt let go after the drag started, as a person does it: letting go counts
+    // as keyboard use, so before React Aria's first frame it hides the bug.
+    await key('{Alt>}{Enter}');
+    await act(() => wait(100));
+    await key('{/Alt}');
+    await vi.waitFor(() => expect(visibleLines()).toHaveLength(1));
+
+    const [first] = visibleLines();
+
+    expect(first).toHaveFocus();
+    await key('{ArrowRight}');
+    await vi.waitFor(() => expect(visibleLines()[0]).not.toBe(first));
+    expect(visibleLines()[0]).toHaveFocus();
   });
 });

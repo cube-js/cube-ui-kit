@@ -764,10 +764,8 @@ export const ColumnReordering: Story = {
       await within(canvasElement).findByRole('columnheader', {
         name: 'Orders',
       }),
-      // Enter sorts, so Alt+Enter picks it up. React Aria doesn't count that as
-      // keyboard use by itself, and then shows no drop target, so Tab to the
-      // resize handle and back first, as a person arrives by Tab.
-      '{Tab}{Shift>}{Tab}{/Shift}{Alt>}{Enter}{/Alt}',
+      // Enter sorts, so Alt+Enter picks it up.
+      '{Alt>}{Enter}{/Alt}',
     );
   },
 };

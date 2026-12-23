@@ -393,6 +393,17 @@ export interface CubeItemTableProps<T = any>
    */
   getRowDragData?: (row: T) => Record<string, string>;
 
+  /**
+   * Whether a row can be dragged, by the pointer or the keyboard. Narrows
+   * `isReorderable`, `dropOnRow` and `getRowDragData`, and turns none of them
+   * on. A row it refuses has no grab cursor and no drag hint, and a drag of a
+   * selection leaves it behind. It still opens, selects and takes drops.
+   *
+   * Runs for each row that renders, and for the selected rows, which a drag
+   * would take together: keep it cheap.
+   */
+  isRowDraggable?: (row: T) => boolean;
+
   /* ── column resize ────────────────────────────────────────────────── */
   /** Default for every column; a column overrides with `isResizable`. */
   isResizable?: boolean;

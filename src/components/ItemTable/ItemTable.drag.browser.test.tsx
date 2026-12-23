@@ -910,3 +910,270 @@ describe('ItemTable rows dragged out of the table', () => {
     },
   );
 });
+
+describe('ItemTable keyboard drag that nothing can take', () => {
+  const ROW_TYPE = 'application/x-item-id';
+
+  /** A React Aria drop target outside the table. */
+  function Outside() {
+    const ref = useRef<HTMLButtonElement>(null);
+    const { dropProps, isDropTarget } = useDrop({
+      ref,
+      getDropOperation: (types) => (types.has(ROW_TYPE) ? 'move' : 'cancel'),
+    });
+
+    return (
+      <button
+        {...dropProps}
+        ref={ref}
+        type="button"
+        data-qa="outside"
+        data-target={isDropTarget || undefined}
+      >
+        Home
+      </button>
+    );
+  }
+
+  const NO_TARGET = { isTarget: () => false, onDrop: () => {} };
+  const getRowDragData = (item: Item) => ({ [ROW_TYPE]: item.id });
+
+  function renderTable(
+    props: Partial<CubeItemTableProps<Item>> = {},
+    hasOutside = false,
+  ) {
+    renderWithRoot(
+      <>
+        {hasOutside ? <Outside /> : null}
+        <ItemTable<Item>
+          data={ITEMS}
+          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+          dropOnRow={NO_TARGET}
+          {...props}
+        />
+      </>,
+    );
+  }
+
+  /** Past the frame where React Aria looks for the first target. */
+  const frames = () => act(() => wait(100));
+
+  /** The drag is over, and the keys belong to the table again. */
+  async function expectEnded(from: string, next: string) {
+    await frames();
+    expect(isVirtualDragging()).toBe(false);
+    expect(row(from)).not.toHaveAttribute('data-dragging');
+    expect(row(from)).toHaveFocus();
+
+    await key('{ArrowDown}');
+    expect(row(next)).toHaveFocus();
+  }
+
+  it.each<[string, Partial<CubeItemTableProps<Item>>]>([
+    ['no row is a target', {}],
+    [
+      'isAllowed refuses every target',
+      {
+        dropOnRow: {
+          isTarget: (item) => !!item.isFolder,
+          isAllowed: () => false,
+          onDrop: () => {},
+        },
+      },
+    ],
+    ['rows carry data no target reads', { getRowDragData }],
+    [
+      'rows only drag out, with nothing to take them',
+      { dropOnRow: undefined, getRowDragData },
+    ],
+  ])('ends at once when %s', async (_, props) => {
+    renderTable(props);
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await expectEnded('r0', 'r1');
+    expect(document.body).toHaveTextContent('Drop canceled.');
+  });
+
+  it('ends in a tree too', async () => {
+    renderTable({
+      data: [{ id: 'f0', name: 'Reports' }, ...ITEMS.slice(1)],
+      getRowChildren: () => undefined,
+    });
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await expectEnded('r0', 'r1');
+  });
+
+  it('ends again on the next try, and starts once a row takes it', async () => {
+    let isTarget = false;
+
+    renderTable({
+      dropOnRow: {
+        isTarget: (item) => isTarget && !!item.isFolder,
+        onDrop: () => {},
+      },
+    });
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await expectEnded('r0', 'r1');
+
+    isTarget = true;
+    await key('{Enter}');
+    await vi.waitFor(() => expect(row('f1')).toHaveFocus());
+    await frames();
+    expect(row('r1')).toHaveAttribute('data-dragging');
+    await key('{Escape}');
+
+    isTarget = false;
+    await vi.waitFor(() => expect(row('r1')).toHaveFocus());
+    await key('{Enter}');
+    await expectEnded('r1', 'f1');
+  });
+
+  it('goes to a target outside the table', async () => {
+    renderTable({ getRowDragData }, true);
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('outside')).toHaveAttribute('data-target'),
+    );
+    await frames();
+    expect(row('r0')).toHaveAttribute('data-dragging');
+  });
+
+  it('leaves a pointer drag alone, after a key press too', async () => {
+    renderTable();
+
+    await act(() => row('r0').focus());
+    await key('{ArrowDown}');
+
+    const data = await startDrag('r0');
+
+    await frames();
+    expect(row('r0')).toHaveAttribute('data-dragging');
+    await act(async () =>
+      fireDragEvent(row('r0'), 'dragend', data, middleOf(row('r0'))),
+    );
+    expect(row('r0')).not.toHaveAttribute('data-dragging');
+  });
+
+  it('leaves a drag that a screen reader’s click starts alone', async () => {
+    renderTable();
+
+    await act(async () =>
+      row('r0').dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true }),
+      ),
+    );
+    await frames();
+    expect(isVirtualDragging()).toBe(true);
+    expect(row('r0')).toHaveAttribute('data-dragging');
+  });
+
+  it('asks isTarget once per row to pick a row up', async () => {
+    const isTarget = vi.fn(() => false);
+
+    renderTable({
+      data: Array.from({ length: 300 }, (_, index) => ({
+        id: `r${index}`,
+        name: `Row ${index}`,
+      })),
+      dropOnRow: { isTarget, onDrop: () => {} },
+      height: '300px',
+      isVirtualized: true,
+      paginationMode: 'off',
+    });
+
+    await act(() => row('r0').focus());
+    isTarget.mockClear();
+    await key('{Enter}');
+    await frames();
+    expect(isTarget.mock.calls.length).toBeGreaterThan(0);
+    expect(isTarget.mock.calls.length).toBeLessThanOrEqual(300);
+    expect(isVirtualDragging()).toBe(false);
+  });
+});
+
+/**
+ * React Aria moves a new keyboard drag to its first target only when the last
+ * input was the keyboard, and outside macOS a key pressed with Alt isn't one.
+ */
+describe('ItemTable Alt+Enter after a mouse click', () => {
+  function renderOpenable(
+    kind: 'link' | 'action',
+    isTarget: (item: Item) => boolean,
+  ) {
+    const opened = vi.fn();
+
+    render(
+      <Root navigation={{ useHref: String, useNavigate: () => opened }}>
+        <ItemTable<Item>
+          data={ITEMS}
+          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+          rowLink={kind === 'link' ? (item) => `/items/${item.id}` : undefined}
+          onRowAction={kind === 'action' ? opened : undefined}
+          dropOnRow={{ isTarget, onDrop: () => {} }}
+        />
+      </Root>,
+    );
+
+    return opened;
+  }
+
+  const target = () => body().querySelector('tr[data-drop-target]');
+
+  /**
+   * Alt+Enter as a person presses it, with Alt let go after the drag started.
+   * Letting go of Alt does count as keyboard use, so one that comes before
+   * React Aria's first frame hides the bug.
+   */
+  async function pressAltEnter() {
+    await key('{Alt>}{Enter}');
+    await act(() => wait(100));
+    await key('{/Alt}');
+  }
+
+  /** Clicks the row, which opens it, and leaves focus on it. */
+  async function clickRow(rowKey: string, opened: ReturnType<typeof vi.fn>) {
+    await act(() => realInput.click(row(rowKey)));
+    expect(opened).toHaveBeenCalledOnce();
+    await act(() => row(rowKey).focus());
+  }
+
+  it.each(['link', 'action'] as const)(
+    'starts at the first target, and the arrows move it, on a row with a %s',
+    async (kind) => {
+      const opened = renderOpenable(kind, (item) => !!item.isFolder);
+
+      await clickRow('r0', opened);
+      await pressAltEnter();
+      await vi.waitFor(() => expect(target()).toBe(row('f1')));
+      expect(row('f1')).toHaveFocus();
+
+      await key('{ArrowDown}');
+      await vi.waitFor(() => expect(target()).toBe(row('f0')));
+      expect(opened).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(['link', 'action'] as const)(
+    'ends at once on a row with a %s when nothing takes it',
+    async (kind) => {
+      const opened = renderOpenable(kind, () => false);
+
+      await clickRow('r0', opened);
+      await pressAltEnter();
+      expect(isVirtualDragging()).toBe(false);
+      expect(row('r0')).not.toHaveAttribute('data-dragging');
+      expect(document.body).toHaveTextContent('Drop canceled.');
+
+      await key('{ArrowDown}');
+      expect(row('r1')).toHaveFocus();
+      expect(opened).toHaveBeenCalledOnce();
+    },
+  );
+});
