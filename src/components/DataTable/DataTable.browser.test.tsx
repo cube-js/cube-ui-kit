@@ -922,6 +922,79 @@ describe('DataTable column colors', () => {
  * column's class only wins because its rule is built to outrank that chain —
  * jsdom can show the rule exists, not that it wins.
  */
+/**
+ * The gate for the column window: a number column mounted off screen fails it,
+ * however it came to be kept.
+ */
+describe('DataTable number columns in a wide table', () => {
+  type WideRow = Record<string, number | string>;
+
+  const WIDE_ROWS: WideRow[] = Array.from({ length: 200 }, (_, row) => ({
+    id: `r${row}`,
+    ...Object.fromEntries(
+      Array.from({ length: 50 }, (_, column) => [`c${column}`, row * column]),
+    ),
+  }));
+
+  function renderWide(column: Partial<CubeDataTableColumn<WideRow>>) {
+    renderWithRoot(
+      <div style={{ width: 900 }}>
+        <DataTable<WideRow>
+          data={WIDE_ROWS}
+          columns={Array.from({ length: 50 }, (_, index) => ({
+            key: `c${index}`,
+            title: `Column ${index}`,
+            width: 140,
+            ...column,
+          }))}
+          height="400px"
+          paginationMode="off"
+        />
+      </div>,
+    );
+  }
+
+  const mountedCells = () =>
+    grid().querySelectorAll('tbody tr[data-key="r1"] [data-element="Cell"]');
+
+  it('mounts only the cells near the visible part, as text columns do', async () => {
+    renderWide({ dataType: 'number' });
+
+    // 7 columns of 140px in view, and 3 more within the 300px kept ready.
+    await vi.waitFor(() => expect(mountedCells().length).toBeLessThan(12));
+    expect(mountedCells().length).toBeGreaterThanOrEqual(7);
+
+    const style = getComputedStyle(mountedCells()[3]);
+
+    expect(style.fontVariantNumeric).toBe('tabular-nums');
+    expect(mountedCells()[3]).toHaveAttribute('data-align', 'end');
+
+    // The far end mounts as it scrolls in.
+    scroller().scrollLeft = scroller().scrollWidth;
+    await vi.waitFor(() =>
+      expect(
+        grid().querySelector('tbody tr[data-key="r1"] [data-key="c49"]'),
+      ).toHaveTextContent('49'),
+    );
+    expect(mountedCells().length).toBeLessThan(12);
+  });
+
+  it.each([
+    ['an object', { color: '#purple' }],
+    ['a function', () => undefined],
+  ] as const)(
+    'keeps a number column with cellStyles of its own mounted: %s',
+    async (_, cellStyles) => {
+      renderWide({ dataType: 'number', cellStyles });
+
+      await vi.waitFor(() => expect(mountedCells()).toHaveLength(50));
+      // Past the commits in which a windowed table drops its far cells.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      expect(mountedCells()).toHaveLength(50);
+    },
+  );
+});
+
 describe('DataTable column cellStyles cascade', () => {
   const TOTAL = { ...ROWS[0], id: 'total', region: 'Total' };
 

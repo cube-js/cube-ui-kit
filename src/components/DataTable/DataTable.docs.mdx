@@ -143,7 +143,7 @@ Per column, on `CubeDataTableColumn`: `width` (px or `'content'`), `minWidth`, `
 - **`isVirtualized`** `boolean | 'auto'` (default: `'auto'`) — On when the grid is height-bounded and has more rows than the threshold. Ignored when `isAutoHeight` is enabled.
 - **`virtualizeThreshold`** `number`
 
-Wide bounded tables window default text body cells horizontally while retaining all headers and the complete grouped-column layout. Pinned/structural columns, row headers, tree disclosure, `width: 'content'` columns, wrapping cells, custom renderers and per-column cell styles remain mounted. Custom body/row/cell styles, arbitrary `cellProps` and auto-height or `isVirtualized={false}` retain the complete body layout. Logical cell-range selection and copy include offscreen columns.
+Wide bounded tables window default text body cells, `dataType: 'number'` columns included, horizontally while retaining all headers and the complete grouped-column layout. Pinned/structural columns, row headers, tree disclosure, `width: 'content'` columns, wrapping cells, custom renderers and columns with `cellStyles` of their own remain mounted. Custom body/row/cell styles, arbitrary `cellProps` and auto-height or `isVirtualized={false}` retain the complete body layout. Logical cell-range selection and copy include offscreen columns.
 
 - **`overscan`** `number`
 
