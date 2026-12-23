@@ -685,6 +685,331 @@ describe('ItemTable focus in a drag', () => {
   });
 });
 
+describe('ItemTable focus after a keyboard reorder', () => {
+  const scroller = () =>
+    grid().closest<HTMLElement>('[data-element="Scroller"]')!;
+  const order = () =>
+    Array.from(
+      body().querySelectorAll<HTMLElement>('tr[data-element="Row"]'),
+      (element) => element.dataset.key!,
+    );
+  const reports = (count: number) =>
+    Array.from({ length: count }, (_, i): Item => ({
+      id: `r${i}`,
+      name: `Report ${i}`,
+    }));
+
+  /**
+   * A reorderable table. A `later` order is held back until `applyOrder`, as a
+   * request would hold it, and one for `never` stays unapplied.
+   */
+  function renderReorderable(
+    count: number,
+    apply: 'now' | 'later' | 'never',
+    props: Partial<CubeItemTableProps<Item>> = {},
+  ) {
+    const orders: Item[][] = [];
+    let applyOrder = () => {};
+
+    function Reorderable() {
+      const [data, setData] = useState(() => reports(count));
+
+      return (
+        <ItemTable<Item>
+          isReorderable
+          data={data}
+          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+          paginationMode="off"
+          onReorder={(_keys, next) => {
+            orders.push(next);
+            applyOrder = () => setData(next);
+            if (apply === 'now') applyOrder();
+          }}
+          {...props}
+        />
+      );
+    }
+
+    renderWithRoot(<Reorderable />);
+
+    return { orders, applyOrder: () => act(async () => applyOrder()) };
+  }
+
+  /** Picks `from`'s row up, presses `keys` and drops it. */
+  async function reorder(from: string, keys: string) {
+    await vi.waitFor(() => expect(row(from)).not.toBeNull());
+    await act(() => row(from).focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(focusedLine()).not.toBeNull());
+    await key(keys);
+    await vi.waitFor(() => expect(focusedLine()).not.toBeNull());
+    await key('{Enter}');
+    // Past the focus move React Aria makes 50 ms after a drop.
+    await act(() => wait(100));
+  }
+
+  /** The drop line that has focus, where Enter would drop. */
+  const focusedLine = () =>
+    body().querySelector<HTMLElement>(
+      '[data-element="DropIndicator"][data-drop-target]:focus',
+    );
+
+  /** `element` is inside the scroller, and clear of its sticky header. */
+  function expectInView(element: HTMLElement) {
+    const head = grid().querySelector('thead')!.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+
+    expect(box.top).toBeGreaterThanOrEqual(head.bottom - 2);
+    expect(box.bottom).toBeLessThanOrEqual(
+      scroller().getBoundingClientRect().bottom + 1,
+    );
+  }
+
+  function expectFocused(key: string) {
+    expect(row(key)).toHaveFocus();
+    expect(row(key)).toHaveAttribute('tabindex', '0');
+    expect(row(key).matches(':focus-visible')).toBe(true);
+    expectInView(row(key));
+  }
+
+  it('keeps focus on the row that moved, and the arrows go on from there', async () => {
+    const { orders } = renderReorderable(5, 'now');
+
+    await reorder('r0', '{ArrowDown}');
+    expect(orders).toHaveLength(1);
+    expect(order()).toEqual(['r1', 'r0', 'r2', 'r3', 'r4']);
+    expectFocused('r0');
+
+    await key('{ArrowDown}');
+    expect(row('r2')).toHaveFocus();
+  });
+
+  it('keeps focus on the row in its old place until a later order moves it', async () => {
+    const { applyOrder } = renderReorderable(5, 'later');
+
+    await reorder('r0', '{ArrowDown}');
+    expect(order()[0]).toBe('r0');
+    expectFocused('r0');
+
+    await applyOrder();
+    expect(order()).toEqual(['r1', 'r0', 'r2', 'r3', 'r4']);
+    expectFocused('r0');
+
+    await key('{ArrowDown}');
+    expect(row('r2')).toHaveFocus();
+  });
+
+  it('keeps focus on the row in its old place when the order stays', async () => {
+    const { orders } = renderReorderable(5, 'never');
+
+    await reorder('r1', '{ArrowDown}');
+    expect(orders).toHaveLength(1);
+    expect(order()).toEqual(['r0', 'r1', 'r2', 'r3', 'r4']);
+    expectFocused('r1');
+
+    await key('{ArrowDown}');
+    expect(row('r2')).toHaveFocus();
+  });
+
+  it('focuses the row picked up when the selection moves with it', async () => {
+    renderReorderable(6, 'now', {
+      selectionMode: 'multiple',
+      defaultSelectedKeys: ['r0', 'r2', 'r3'],
+    });
+
+    await reorder('r2', '{End}');
+    expect(order()).toEqual(['r1', 'r4', 'r5', 'r0', 'r2', 'r3']);
+    expectFocused('r2');
+  });
+
+  it.each([
+    { name: 'every row mounted', isVirtualized: false },
+    { name: 'a virtual window', isVirtualized: true },
+  ])(
+    'follows a row whose later order takes it out of view: $name',
+    async ({ isVirtualized }) => {
+      const { applyOrder } = renderReorderable(40, 'later', {
+        height: '240px',
+        isVirtualized,
+      });
+
+      await reorder('r0', '{ArrowDown>9/}');
+      expectFocused('r0');
+
+      await applyOrder();
+      await vi.waitFor(() => expectFocused('r0'));
+      expect(order()[order().indexOf('r0') - 1]).toBe('r9');
+    },
+  );
+
+  it.each([
+    { name: 'every row mounted', isVirtualized: false },
+    { name: 'a virtual window', isVirtualized: true },
+  ])(
+    'leaves the view to a user who scrolled before the later order: $name',
+    async ({ isVirtualized }) => {
+      const { applyOrder } = renderReorderable(40, 'later', {
+        height: '240px',
+        isVirtualized,
+      });
+
+      await reorder('r0', '{ArrowDown}');
+      await act(async () => {
+        scroller().scrollTop = 500;
+      });
+      await act(() => wait(50));
+      await applyOrder();
+      await act(() => wait(50));
+      expect(scroller().scrollTop).toBe(500);
+      expect(row('r0')).toHaveFocus();
+    },
+  );
+
+  it('does not follow a row put back with Escape', async () => {
+    let reverse = () => {};
+
+    function Refreshed() {
+      const [data, setData] = useState(() => reports(40));
+
+      reverse = () => setData((items) => [...items].reverse());
+
+      return (
+        <ItemTable<Item>
+          isReorderable
+          data={data}
+          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+          height="240px"
+          isVirtualized={false}
+          paginationMode="off"
+          onReorder={() => {}}
+        />
+      );
+    }
+
+    renderWithRoot(<Refreshed />);
+    await vi.waitFor(() => expect(row('r0')).not.toBeNull());
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(focusedLine()).not.toBeNull());
+    await key('{Escape}');
+    await vi.waitFor(() => expect(row('r0')).toHaveFocus());
+
+    const { scrollTop } = scroller();
+
+    await act(async () => reverse());
+    await act(() => wait(50));
+    expect(order().at(-1)).toBe('r0');
+    expect(scroller().scrollTop).toBe(scrollTop);
+  });
+
+  it('leaves a consumer’s own animation of the row running', async () => {
+    const { applyOrder } = renderReorderable(5, 'later');
+
+    await reorder('r0', '{ArrowDown}');
+
+    // An endless one can't be finished: trying to throws.
+    const pulse = row('r0').animate([{ opacity: 1 }, { opacity: 0.5 }], {
+      duration: 1000,
+      iterations: Infinity,
+    });
+
+    await applyOrder();
+    expectFocused('r0');
+    expect(pulse.playState).toBe('running');
+  });
+
+  it('shows the drop line a key jumps to in a virtual window', async () => {
+    renderReorderable(500, 'now', { height: '400px' });
+
+    await vi.waitFor(() => expect(row('r5')).not.toBeNull());
+    expect(row('r499')).toBeNull();
+    await act(() => row('r5').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(focusedLine()).not.toBeNull());
+
+    for (const [jump, target] of [
+      ['{End}', 'r499'],
+      ['{Home}', 'r0'],
+      ['{PageDown}', 'r499'],
+      ['{PageUp}', 'r0'],
+    ]) {
+      await key(jump);
+      await vi.waitFor(() => {
+        expect(focusedLine()).not.toBeNull();
+        expectInView(focusedLine()!);
+        expectInView(row(target));
+      });
+    }
+  });
+
+  it('focuses a row dropped far away in a virtual window', async () => {
+    renderReorderable(500, 'now', { height: '400px' });
+
+    await reorder('r0', '{End}');
+    await vi.waitFor(() => expectFocused('r0'));
+    expect(order().at(-1)).toBe('r0');
+
+    await key('{ArrowUp}');
+    expect(row('r499')).toHaveFocus();
+  });
+
+  it('waits on the table for the later order of a row outside the virtual window', async () => {
+    const { applyOrder } = renderReorderable(500, 'later', {
+      height: '400px',
+    });
+
+    await reorder('r0', '{End}');
+
+    const { scrollTop } = scroller();
+
+    expect(scrollTop).toBeGreaterThan(0);
+    expect(row('r0')).toBeNull();
+    expect(scroller()).toHaveFocus();
+    expectInView(row('r499'));
+
+    await applyOrder();
+    expect(scroller().scrollTop).toBe(scrollTop);
+    expect(scroller()).toHaveFocus();
+    expect(order().at(-1)).toBe('r0');
+
+    // The arrows go on from the rows on screen.
+    await key('{ArrowDown}');
+    await vi.waitFor(() =>
+      expect(body().contains(document.activeElement)).toBe(true),
+    );
+    expectInView(document.activeElement as HTMLElement);
+    expect(Math.abs(scroller().scrollTop - scrollTop)).toBeLessThan(400);
+  });
+
+  it('leaves focus alone after a pointer reorder', async () => {
+    const { orders } = renderReorderable(5, 'now');
+
+    async function dragToEnd(from: string) {
+      const data = await startDrag(from);
+      const y = row('r4').getBoundingClientRect().bottom - 1;
+
+      await act(async () => {
+        fireDragEvent(body(), 'dragenter', data, y);
+        fireDragEvent(body(), 'dragover', data, y);
+      });
+      await act(async () => {
+        fireDragEvent(body(), 'drop', data, y);
+        fireDragEvent(row(from), 'dragend', data, y);
+      });
+      await act(() => wait(100));
+    }
+
+    await dragToEnd('r1');
+    expect(orders).toHaveLength(1);
+    expect(document.body).toHaveFocus();
+
+    await act(() => row('r0').focus());
+    await dragToEnd('r2');
+    expect(orders).toHaveLength(2);
+    expect(row('r0')).toHaveFocus();
+  });
+});
+
 describe('ItemTable rows dragged out of the table', () => {
   const ROW_TYPE = 'application/x-item-id';
 

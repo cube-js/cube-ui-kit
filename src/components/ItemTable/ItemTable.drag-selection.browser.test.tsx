@@ -3,7 +3,7 @@ import { isTextDropItem, useDrop } from 'react-aria';
 import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 import { userEvent as realInput } from 'vitest/browser';
 
-import { act, cleanup, renderWithRoot, screen } from '../../test';
+import { act, cleanup, renderWithRoot, screen, wait } from '../../test';
 import { dragDataTransfer, fireDragEvent } from '../../test/drag';
 import { Root } from '../Root/Root';
 import { RowCollection } from '../TableBase/RowCollection';
@@ -573,9 +573,8 @@ describe('ItemTable work with many rows selected', () => {
   const MANY = Array.from({ length: 300 }, (_, index) => report(`r${index}`));
 
   /** Collection lookups of a parent render, and of one keyboard drag step. */
-  async function countLookups(selected: number) {
+  async function countLookups(selectedKeys: Key[]) {
     const columns = [{ key: 'name', title: 'Name', isRowHeader: true }];
-    const selectedKeys = ids(MANY.slice(0, selected));
     const table = (height: string) => (
       <Root>
         <ItemTable<Item>
@@ -598,13 +597,29 @@ describe('ItemTable work with many rows selected', () => {
 
     const lookups = vi.spyOn(RowCollection.prototype, 'getItem');
 
+    /** Waits out a scroll, whose end renders the rows once more. */
+    async function atRest() {
+      let before;
+
+      do {
+        before = lookups.mock.calls.length;
+        await act(() => wait(250));
+      } while (lookups.mock.calls.length !== before);
+    }
+
     rerender(table('301px'));
     const render = lookups.mock.calls.length;
 
     await press('{Enter}');
-    await vi.waitFor(() => expect(draggingRows()).toContain('r1'));
+    // The drag starts after the last selected row, where the window scrolls.
+    await vi.waitFor(() =>
+      expect(document.activeElement).toHaveAttribute('data-drop-target'),
+    );
+    expect(row('r249')).not.toBeNull();
+    await atRest();
     lookups.mockClear();
     await press('{ArrowDown}');
+    await atRest();
     const step = lookups.mock.calls.length;
 
     await press('{Escape}');
@@ -614,9 +629,10 @@ describe('ItemTable work with many rows selected', () => {
     return { render, step };
   }
 
-  it('looks up no more rows than with two selected', async () => {
-    const few = await countLookups(2);
-    const many = await countLookups(250);
+  it('looks up no more rows than with a few selected', async () => {
+    // The same last row, so that both drags have the same rows mounted.
+    const few = await countLookups(['r0', 'r1', 'r249']);
+    const many = await countLookups(ids(MANY.slice(0, 250)));
 
     expect(few.render).toBeGreaterThan(0);
     expect(few.step).toBeGreaterThan(0);
