@@ -109,6 +109,10 @@ What that buys is the thing the delegate actually needs: the draggable set is on
 
 React Aria starts a keyboard drag before it looks for a target, and can't refuse one. So `DraggableCollection` notes whether a place accepted the drag as React Aria asks, and ends a drag nothing took with the Escape React Aria listens for, one frame later. Don't read the drop state for that: in a slow render it lags. Don't ask the rows again either: `ItemTable.drag.browser.test.tsx` counts one `isTarget` call per row.
 
+## A keyboard reorder keeps focus on what moved
+
+Between rows or columns, a keyboard drag has focus on the drop line, which unmounts with the drop, and React Aria then focuses nothing. `useReorderFocus` gives focus to the row or header that was picked up, and follows it when the new order comes later, unless the virtual window has let go of the row: then focus waits on the scroller and the view stays. It also scrolls to a line that a key jumps to past the window. End a row's slide (`useRowMoveAnimation`) before revealing the row, or the reveal measures it on the way and scrolls to its old place.
+
 ## A pointer drag looks for its target among the mounted rows
 
 React Aria's `ListDropTargetDelegate` searches the list it is given by measuring each item's element, and stops at the first one that isn't mounted. So `DraggableCollection` gives it the mounted items only (`pointer-drag.ts`), which also keeps the lookups of a pointer move independent of the row count: `ItemTable.drag-window.browser.test.tsx` counts them. A flat draggable table marks its `<tbody>` and rows with its own `data-collection`, or the cells, which carry their column's `data-key`, would count as items. A tree's rows carry React Aria's own mark: leave it.

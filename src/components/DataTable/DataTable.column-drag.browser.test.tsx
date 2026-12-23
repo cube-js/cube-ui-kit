@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 import { cdp, userEvent as realInput } from 'vitest/browser';
 
@@ -181,4 +182,73 @@ describe('DataTable column drag after a mouse click', () => {
     await vi.waitFor(() => expect(visibleLines()[0]).not.toBe(first));
     expect(visibleLines()[0]).toHaveFocus();
   });
+});
+
+describe('DataTable focus after a keyboard column reorder', () => {
+  const order = () =>
+    screen.getAllByRole('columnheader').map((cell) => cell.dataset.key);
+
+  /** An order `later` is held back until `applyOrder`, as a request would. */
+  function renderReorderable(apply: 'now' | 'later' | 'never') {
+    const orders: string[][] = [];
+    let applyOrder = () => {};
+
+    function Reorderable() {
+      const [columnOrder, setColumnOrder] = useState<string[]>();
+
+      return (
+        <DataTable
+          isColumnReorderable
+          sortMode="off"
+          cellSelectionMode="none"
+          columns={COLUMNS}
+          data={DATA}
+          columnOrder={columnOrder ?? COLUMNS.map((column) => column.key)}
+          onColumnOrderChange={(next) => {
+            orders.push(next);
+            applyOrder = () => setColumnOrder(next);
+            if (apply === 'now') applyOrder();
+          }}
+        />
+      );
+    }
+
+    renderWithRoot(<Reorderable />);
+
+    return { orders, applyOrder: () => act(async () => applyOrder()) };
+  }
+
+  /** Picks the first column up and drops it after the second. */
+  async function reorder() {
+    await pickUp('Name');
+    await key('{ArrowRight}');
+    await key('{Enter}');
+    // Past the focus move React Aria makes 50 ms after a drop.
+    await act(() => wait(100));
+  }
+
+  it.each(['now', 'later', 'never'] as const)(
+    'keeps focus on the header that moved, with the new order applied %s',
+    async (apply) => {
+      const { orders, applyOrder } = renderReorderable(apply);
+
+      await reorder();
+      expect(orders).toHaveLength(1);
+      expect(header('Name')).toHaveFocus();
+      expect(header('Name').matches(':focus-visible')).toBe(true);
+      expect(order()[0]).toBe(apply === 'now' ? orders[0][0] : 'name');
+
+      if (apply === 'later') {
+        await applyOrder();
+        expect(order()).toEqual(orders[0]);
+        expect(header('Name')).toHaveFocus();
+      }
+
+      // The same column can be picked up again.
+      await key('{Enter}');
+      await vi.waitFor(() =>
+        expect(header('Name')).toHaveAttribute('data-dragging'),
+      );
+    },
+  );
 });
