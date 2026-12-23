@@ -1203,8 +1203,8 @@ export const BulkActionMenu: Story = {
 };
 
 /**
- * Tab lands on a row, then goes through that row's checkbox and `⋮`. Space
- * selects the focused row, and Shift+Space extends the selection.
+ * Tab lands on a row, then on that row's checkbox. Space selects the focused
+ * row, and Shift+Space extends the selection.
  */
 export const KeyboardSelection: Story = {
   // The same selected rows, bar and row focus as `BulkActions` and
@@ -1215,8 +1215,6 @@ export const KeyboardSelection: Story = {
       {...args}
       shape="card"
       onRowAction={() => {}}
-      rowMenu={(row) => <Menu.Item key="open">{`Open ${row.name}`}</Menu.Item>}
-      rowContextMenu
       bulkActions={[{ key: 'restart', label: 'Restart', onAction: () => {} }]}
     />
   ),
