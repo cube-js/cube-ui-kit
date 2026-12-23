@@ -872,7 +872,8 @@ An action takes `menu` instead of `onAction` to open a menu over the selected ro
 
 ```jsx
 function LabelMenu({ rows, ...props }) {
-  const [labels, setLabels] = useState([]);
+  // The menu mounts afresh on each opening, so it starts from the rows.
+  const [labels, setLabels] = useState(() => getSharedLabels(rows));
 
   return (
     <CommandMenu

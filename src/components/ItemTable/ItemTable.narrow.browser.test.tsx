@@ -58,7 +58,9 @@ function isCut(element: Element) {
 const nextFrame = () =>
   new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
 
-const BULK_ACTIONS: CubeTableBulkAction<Row>[] = [
+type RunAction = Extract<CubeTableBulkAction<Row>, { onAction: unknown }>;
+
+const BULK_ACTIONS: RunAction[] = [
   { key: 'suspend', label: 'Suspend', onAction: () => {} },
   {
     key: 'resume',
@@ -67,7 +69,7 @@ const BULK_ACTIONS: CubeTableBulkAction<Row>[] = [
     disabledTooltip: 'Already running',
     onAction: () => {},
   },
-  { key: 'delete', label: 'Delete', theme: 'danger', onAction: () => {} },
+  { key: 'delete', label: 'Delete', theme: 'danger', onAction: vi.fn() },
 ];
 
 describe('ItemTable at a narrow width', () => {
@@ -144,15 +146,9 @@ describe('ItemTable at a narrow width', () => {
       table(PHONE, {
         selectionMode: 'multiple',
         defaultSelectedKeys: [1, 2],
-        bulkActions: [
-          ...BULK_ACTIONS.slice(0, 2),
-          {
-            key: 'delete',
-            label: 'Delete',
-            theme: 'danger',
-            onAction: onDelete,
-          },
-        ],
+        bulkActions: BULK_ACTIONS.map((action) =>
+          action.key === 'delete' ? { ...action, onAction: onDelete } : action,
+        ),
       }),
     );
     await act(nextFrame);

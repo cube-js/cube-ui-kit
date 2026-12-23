@@ -1178,6 +1178,8 @@ export const BulkActionMenu: Story = {
     const props = {
       ...args,
       shape: 'card' as const,
+      // Room for the menu above the bar.
+      height: '48x',
       defaultSelectedKeys: ['d1', 'd2'],
       bulkActions,
     };
