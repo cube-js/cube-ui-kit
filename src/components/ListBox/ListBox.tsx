@@ -768,17 +768,58 @@ function getOptionElement(
   return scrollElement.querySelector(`[data-key="${CSS.escape(String(key))}"]`);
 }
 
+/** How often react-virtual scrolls to an index before it gives up. */
+const MAX_INDEX_SCROLLS = 10;
+
+/**
+ * Calls `onSettled` once `scrollToIndex` leaves the list alone. A frame after
+ * its scroll, react-virtual checks where the list is. If the option isn't
+ * there, as when the rows it rendered are taller than estimated, it scrolls
+ * again a frame later. This looks right after each of those checks.
+ */
+function onIndexScrollSettled(
+  virtualizer: Virtualizer<HTMLDivElement, Element>,
+  index: number,
+  align: 'auto' | 'start' | 'center' | 'end',
+  onSettled: () => void,
+  scrolls = 1,
+) {
+  const view = virtualizer.targetWindow ?? window;
+
+  view.requestAnimationFrame(() => {
+    const target = virtualizer.getOffsetForIndex?.(index, align)?.[0];
+    const offset = virtualizer.scrollOffset ?? 0;
+
+    // The tolerance is react-virtual's own.
+    if (
+      target == null ||
+      Math.abs(target - offset) <= 1.01 ||
+      scrolls === MAX_INDEX_SCROLLS
+    ) {
+      onSettled();
+
+      return;
+    }
+
+    view.requestAnimationFrame(() =>
+      onIndexScrollSettled(virtualizer, index, align, onSettled, scrolls + 1),
+    );
+  });
+}
+
 /**
  * Brings the option keyed `key` wholly into view, scrolling as little as it
  * takes. One a virtualized list hasn't rendered is scrolled to by its index,
- * which renders it. Returns whether it was.
+ * which renders it: returns true then, and calls `onSettled` once that scroll
+ * is over.
  */
 function scrollToOption(
   scrollElement: HTMLElement,
   key: Key,
   items: readonly CollectionNode<unknown>[],
   virtualizer: Virtualizer<HTMLDivElement, Element> | null,
-  isKeptForFocus = false,
+  isKeptForFocus: boolean,
+  onSettled: () => void,
 ): boolean {
   const itemElement = getOptionElement(scrollElement, key);
 
@@ -789,7 +830,11 @@ function scrollToOption(
 
     if (!virtualizer || index === -1) return false;
 
+    // Which end `auto` stands for depends on where the list is now.
+    const align = virtualizer.getOffsetForIndex?.(index, 'auto')?.[1] ?? 'auto';
+
     virtualizer.scrollToIndex(index, { align: 'auto' });
+    onIndexScrollSettled(virtualizer, index, align, onSettled);
 
     return true;
   }
@@ -1668,11 +1713,10 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   const isFocusedKeptForFocus = () =>
     isOutOfRange(focusedIndex, longestRows, rowVirtualizer.range);
 
-  // Brings the focused option into view. A frame after a scroll by index,
-  // react-virtual checks where the list is, and scrolls there again if it is
-  // elsewhere. So a key pressed in between (End, then Home) waits for that
-  // check: its scroll would be undone.
-  const indexScrollRef = useRef<'none' | 'checked' | 'awaited'>('none');
+  // Brings the focused option into view. React-virtual repeats a scroll by
+  // index until it lands, which would undo the scroll of a key pressed in
+  // between (End, then Home). So that one waits.
+  const indexScrollRef = useRef<'none' | 'running' | 'awaited'>('none');
   const scrollFocusedIntoView = useEvent(() => {
     const scrollElement = scrollRef.current;
 
@@ -1690,18 +1734,18 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
       itemsArray,
       shouldVirtualize ? rowVirtualizer : null,
       isFocusedKeptForFocus(),
+      () => {
+        const isAwaited = indexScrollRef.current === 'awaited';
+
+        indexScrollRef.current = 'none';
+        // A click since then never moves the list.
+        if (isAwaited && lastFocusSourceRef.current !== 'mouse') {
+          scrollFocusedIntoView();
+        }
+      },
     );
 
-    if (!isByIndex) return;
-
-    indexScrollRef.current = 'checked';
-    // Runs right after the check, which was requested first.
-    requestAnimationFrame(() => {
-      const isAwaited = indexScrollRef.current === 'awaited';
-
-      indexScrollRef.current = 'none';
-      if (isAwaited) scrollFocusedIntoView();
-    });
+    if (isByIndex) indexScrollRef.current = 'running';
   });
 
   // The list never narrows while mounted: not as virtual rows scroll in and

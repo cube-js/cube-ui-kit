@@ -897,23 +897,61 @@ describe('ListBox focus outside the rendered window', () => {
     await expectFocusedInView(name);
   });
 
-  // As on a busy page, which handles the keys it queued in one frame.
-  it('scrolls to where the last of two keys in one frame moves focus', async () => {
-    renderList();
-    await userEvent.click(screen.getByRole('option', { name: 'Item 0' }));
-
-    for (const key of ['End', 'Home']) {
-      document.activeElement!.dispatchEvent(
-        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+  // As quick keys do, or the ones a busy page has queued. Wrapped labels are
+  // taller than estimated, so the scroll to the end takes a few frames.
+  it.each([
+    ['one frame', 0, 'one-line', {}],
+    ['one frame', 0, 'wrapped', { Label: { whiteSpace: 'normal' } }],
+    ['two frames', 1, 'wrapped', { Label: { whiteSpace: 'normal' } }],
+    ['three frames', 2, 'wrapped', { Label: { whiteSpace: 'normal' } }],
+  ])(
+    'scrolls to where the last of two keys within %s moves focus',
+    async (_name, frames, _labels, optionStyles) => {
+      renderWithRoot(
+        <div style={{ width: 180 }}>
+          <ListBox
+            aria-label="Items"
+            height="30x"
+            items={ITEMS}
+            optionStyles={optionStyles}
+          >
+            {(item: (typeof ITEMS)[number]) => (
+              <ListBox.Item key={item.key} textValue={item.label}>
+                {`${item.label} with a label longer than the list is wide`}
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </div>,
       );
-      // React commits in a microtask, well within the frame.
-      await Promise.resolve();
-    }
-    // Long enough for the scroll to the end to be repeated.
-    await wait(100);
 
-    await expectFocusedInView('Item 0');
-  });
+      const press = async (key: string) => {
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        // React commits in a microtask, well within the frame.
+        await Promise.resolve();
+      };
+
+      await userEvent.click(screen.getAllByRole('option')[0]);
+      await press('End');
+      for (let frame = 0; frame < frames; frame++) {
+        await new Promise(requestAnimationFrame);
+      }
+      await press('Home');
+      // Long enough for every repeat of the scroll to the end.
+      await wait(500);
+
+      const [first] = screen.getAllByRole('option');
+
+      expect(first).toHaveFocus();
+      expect(first).toHaveAttribute('data-key', ITEMS[0].key);
+      expect(isInView(first)).toBe(true);
+    },
+  );
 
   it.each([
     ['{End}', 'Item 999'],
