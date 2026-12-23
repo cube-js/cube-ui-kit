@@ -1,9 +1,14 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { page, userEvent } from 'vitest/browser';
 
 import { act, renderWithRoot, screen, wait } from '../../test';
+import { useAlertDialogAPI } from '../AlertDialog/AlertDialogApiProvider';
+import { Button } from '../Button/Button';
 import { CommandMenu } from '../CommandMenu/CommandMenu';
+import { Dialog } from '../Dialog/Dialog';
+import { DialogContainer } from '../Dialog/DialogContainer';
 import { Menu } from '../Menu/Menu';
+import { TextInput } from '../TextInput/TextInput';
 
 import { ItemTable } from './ItemTable';
 
@@ -103,11 +108,11 @@ function LabelTable({
   );
 }
 
-const DELETE: CubeTableBulkAction<Row> = {
+const DELETE = {
   key: 'delete',
   label: 'Delete',
   onAction: () => {},
-};
+} satisfies CubeTableBulkAction<Row>;
 
 const nextFrame = () =>
   new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
@@ -462,5 +467,236 @@ describe('ItemTable focus when the bulk bar goes away', () => {
     await vi.waitFor(() => expect(bar()).toBeNull());
     await act(() => wait(100));
     expect(box).toHaveFocus();
+  });
+});
+
+/** Focuses the page's own field as the dialog that holds it unmounts. */
+function FocusReasonOnClose() {
+  useLayoutEffect(() => () => screen.getByLabelText('Reason').focus(), []);
+
+  return null;
+}
+
+/** A dialog's content, with a button that opens one more dialog. */
+function NestedDialog() {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <>
+      <Button onPress={() => setIsOpen(true)}>Details</Button>
+      <DialogContainer isOpen={isOpen} onDismiss={() => setIsOpen(false)}>
+        <Dialog aria-label="Details">All of it goes</Dialog>
+      </DialogContainer>
+    </>
+  );
+}
+
+/**
+ * A table whose Delete asks for confirmation. It clears the selection `delay`
+ * ms after the confirm, or, with no `delay`, as soon as the dialog opens.
+ */
+function ConfirmTable({
+  delay,
+  content = 'They go for good',
+  ...props
+}: {
+  delay?: number;
+  content?: React.ReactNode;
+  width?: number;
+}) {
+  const { open } = useAlertDialogAPI();
+
+  const onAction: CubeTableBulkAction<Row>['onAction'] = async (
+    _rows,
+    { setLoading },
+  ) => {
+    const answer = open({
+      title: 'Delete the items?',
+      content,
+      actions: { confirm: { children: 'Confirm' }, cancel: true },
+    });
+
+    if (delay == null) return;
+
+    await answer;
+    setLoading(true);
+    await wait(delay);
+  };
+
+  return (
+    <>
+      <input aria-label="Reason" />
+      <LabelTable {...props} others={[{ ...DELETE, onAction }]} />
+    </>
+  );
+}
+
+/**
+ * A table whose Delete opens the page's own dialog and clears the selection at
+ * once. The dialog's button closes it and opens another. With `hasField`, a text
+ * field takes focus instead, in the commit that removes the bar.
+ */
+function TwoDialogsTable({
+  hasField,
+  ...props
+}: {
+  width?: number;
+  hasField?: boolean;
+}) {
+  const [keys, setKeys] = useState<Key[] | 'all'>(['r0', 'r1']);
+  const [step, setStep] = useState<'confirm' | 'done' | null>(null);
+  const close = () => setStep(null);
+
+  const onAction = () => {
+    setKeys([]);
+    setStep('confirm');
+  };
+
+  return (
+    <>
+      <LabelTable
+        {...props}
+        selectedKeys={keys}
+        others={[{ ...DELETE, onAction }]}
+        onSelectionChange={setKeys}
+      />
+      <DialogContainer isOpen={step === 'confirm'} onDismiss={close}>
+        <Dialog role="alertdialog" aria-label="Delete the items?">
+          {hasField && <TextInput autoFocus aria-label="Reason" />}
+          <Button autoFocus={!hasField} onPress={() => setStep('done')}>
+            Confirm
+          </Button>
+        </Dialog>
+      </DialogContainer>
+      <DialogContainer isOpen={step === 'done'} onDismiss={close}>
+        <Dialog aria-label="Deleted">
+          <Button autoFocus>Undo</Button>
+        </Dialog>
+      </DialogContainer>
+    </>
+  );
+}
+
+const dialog = (role = 'alertdialog') => screen.queryByRole(role);
+
+/** Past React Aria's frame, in which it returns focus, and the bar's own. */
+async function dialogGone() {
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  await act(nextFrame);
+  await act(nextFrame);
+  await act(nextFrame);
+}
+
+describe('ItemTable focus after a bulk action that opened a dialog', () => {
+  beforeEach(() => page.viewport(1200, 800));
+
+  describe.each(FORMS)('%s', (_, isFolded) => {
+    const width = isFolded ? PHONE : WIDE;
+
+    async function openConfirm(ui: React.ReactElement) {
+      await mount(ui);
+      await pressKey(isFolded ? await focusFolded('Delete') : button('Delete'));
+      await vi.waitFor(() => expect(button('Confirm')).toHaveFocus());
+    }
+
+    // While the dialog is open or in its exit, and after it.
+    it.each([0, 150, 600])(
+      'moves to Select all when a confirmed request takes %i ms',
+      async (delay) => {
+        await openConfirm(<ConfirmTable width={width} delay={delay} />);
+        await userEvent.keyboard('{Enter}');
+
+        await dialogGone();
+        await vi.waitFor(() => expect(bar()).toBeNull());
+        await vi.waitFor(() => expect(selectAll()).toHaveFocus());
+      },
+    );
+
+    it('moves to Select all when Escape closes the dialog', async () => {
+      await openConfirm(<ConfirmTable width={width} />);
+      expect(screen.queryByText('2 selected')).toBeNull();
+      await userEvent.keyboard('{Escape}');
+
+      await dialogGone();
+      expect(selectAll()).toHaveFocus();
+    });
+
+    it('waits for a dialog opened from that dialog', async () => {
+      await openConfirm(
+        <ConfirmTable width={width} content={<NestedDialog />} />,
+      );
+      await pressKey(button('Details'));
+      await vi.waitFor(() =>
+        expect(dialog('dialog')).toContainElement(
+          document.activeElement as HTMLElement,
+        ),
+      );
+      await userEvent.keyboard('{Escape}');
+      await vi.waitFor(() => expect(button('Details')).toHaveFocus());
+      await userEvent.keyboard('{Escape}');
+
+      await dialogGone();
+      expect(selectAll()).toHaveFocus();
+    });
+
+    it('moves to Select all when the selection clears as the dialog opens', async () => {
+      await openConfirm(<TwoDialogsTable width={width} />);
+      await userEvent.keyboard('{Escape}');
+
+      await dialogGone();
+      expect(selectAll()).toHaveFocus();
+    });
+
+    it('moves to Select all when a field takes focus as the bar goes', async () => {
+      await mount(<TwoDialogsTable hasField width={width} />);
+      await pressKey(isFolded ? await focusFolded('Delete') : button('Delete'));
+      await vi.waitFor(() =>
+        expect(screen.getByLabelText('Reason')).toHaveFocus(),
+      );
+      await userEvent.keyboard('{Escape}');
+
+      await dialogGone();
+      expect(selectAll()).toHaveFocus();
+    });
+
+    it('waits for a dialog that takes over from that dialog', async () => {
+      await openConfirm(<TwoDialogsTable width={width} />);
+      await userEvent.keyboard('{Enter}');
+      await dialogGone();
+      expect(button('Undo')).toHaveFocus();
+      await userEvent.keyboard('{Escape}');
+
+      await vi.waitFor(() => expect(dialog('dialog')).toBeNull());
+      await vi.waitFor(() => expect(selectAll()).toHaveFocus());
+    });
+
+    it('leaves focus where the page put it', async () => {
+      await openConfirm(
+        <ConfirmTable width={width} content={<FocusReasonOnClose />} />,
+      );
+      await userEvent.keyboard('{Enter}');
+
+      await dialogGone();
+      expect(screen.getByLabelText('Reason')).toHaveFocus();
+    });
+
+    it('changes nothing after a mouse press', async () => {
+      await mount(<ConfirmTable width={width} />);
+
+      if (isFolded) {
+        await userEvent.click(actionsTrigger());
+        await userEvent.click(
+          await screen.findByRole('menuitem', { name: 'Delete' }),
+        );
+      } else {
+        await userEvent.click(button('Delete'));
+      }
+
+      await vi.waitFor(() => expect(button('Confirm')).toHaveFocus());
+      await userEvent.keyboard('{Escape}');
+
+      await dialogGone();
+      expect(document.body).toHaveFocus();
+    });
   });
 });

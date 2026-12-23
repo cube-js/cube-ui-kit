@@ -16,7 +16,7 @@ import { Text } from '../Text/Text';
 import { useItemTableChrome } from './ItemTableToolbar';
 
 import type { Styles } from '@tenphi/tasty';
-import type { RefObject } from 'react';
+import type { FocusEvent, RefObject } from 'react';
 import type { CubeTableBulkAction } from './types';
 
 const BarElement = tasty({
@@ -63,11 +63,53 @@ export interface ItemTableBulkBarProps<T = any> {
   styles?: Styles;
 }
 
+/** The dialog `element` sits in, unless `root` sits in that dialog too. */
+function findDialog(element: Element | null, root: Element | null) {
+  const dialog = element?.closest('[role="dialog"], [role="alertdialog"]');
+
+  return dialog && !dialog.contains(root) ? dialog : null;
+}
+
+/**
+ * Calls back once `dialog` has left the page, and any dialog that has focus
+ * then. Never, if `root` leaves the page first.
+ *
+ * It watches the page because nothing tells that a dialog is gone: React Aria
+ * reports a focus restore on the element that gets it, and that one went with
+ * the bar.
+ */
+function onDialogGone(dialog: Element, root: Element, callback: () => void) {
+  const observer = new MutationObserver(check);
+
+  function check() {
+    if (root.isConnected && dialog.isConnected) return;
+
+    observer.disconnect();
+
+    if (!root.isConnected) return;
+
+    // A frame later: React Aria restores focus in the frame it asked for as
+    // the dialog unmounted, ahead of this one.
+    requestAnimationFrame(() => {
+      const next = findDialog(root.ownerDocument.activeElement, root);
+
+      if (next) onDialogGone(next, root, callback);
+      else callback();
+    });
+  }
+
+  observer.observe(root.ownerDocument.body, { childList: true, subtree: true });
+  check();
+}
+
 /**
  * Moves focus into the table when a key press takes the bar away, which would
  * otherwise drop it to the page. The first control is the header's "Select all"
  * checkbox, when the table has one. A mouse or touch press moves nothing, and
  * neither does an action that moved focus itself.
+ *
+ * An action that opened a dialog has focus there as the bar goes, or is about
+ * to get it back. Focus moves once that dialog has gone, if it is lost then.
  *
  * Returns the bar's event handlers. React bubbles the events of a menu's portal
  * through them, so a press in a bulk action's menu counts as one in the bar.
@@ -81,20 +123,54 @@ function useFocusAfterBar(
   // moving the mouse meanwhile changes the modality.
   const isKeyPressRef = useRef(false);
 
+  // The dialog that took focus from the bar.
+  const dialogRef = useRef<Element | null>(null);
+
   const onBarGone = useEffectEvent(() => {
+    const root = rootRef.current;
     const hadFocus = hasFocusRef.current;
+    const lastDialog = dialogRef.current;
 
     // A focused element removed with the bar fires no `blur`.
     hasFocusRef.current = false;
+    dialogRef.current = null;
 
-    const table = rootRef.current?.querySelector('table');
+    if (!root || !isKeyPressRef.current) return;
 
-    if (!table || !hadFocus || !isKeyPressRef.current) return;
-    if (table.ownerDocument.activeElement !== table.ownerDocument.body) return;
+    // With no `blur`, a dialog that took focus as the bar went has it now.
+    const dialog = hadFocus
+      ? findDialog(root.ownerDocument.activeElement, root)
+      : lastDialog;
 
-    const walker = getFocusableTreeWalker(table, { tabbable: true });
+    const focusTable = () => {
+      const table = root.querySelector('table');
 
-    (walker.nextNode() as HTMLElement | null)?.focus();
+      if (!table) return;
+      if (table.ownerDocument.activeElement !== table.ownerDocument.body) {
+        return;
+      }
+
+      const walker = getFocusableTreeWalker(table, { tabbable: true });
+
+      const control = walker.nextNode() as HTMLElement | null;
+
+      control?.focus();
+      // When an action clears the selection as it opens a dialog, the bar can
+      // go before the dialog has focus. The dialog then takes it from here, and
+      // still returns it to the bar's button.
+      control?.addEventListener(
+        'blur',
+        (event) => {
+          const next = findDialog(event.relatedTarget as Element | null, root);
+
+          if (next) onDialogGone(next, root, focusTable);
+        },
+        { once: true },
+      );
+    };
+
+    if (dialog) onDialogGone(dialog, root, focusTable);
+    else if (hadFocus) focusTable();
   });
 
   useEffect(() => {
@@ -114,9 +190,11 @@ function useFocusAfterBar(
     onClickCapture: onPress,
     onFocus: () => {
       hasFocusRef.current = true;
+      dialogRef.current = null;
     },
-    onBlur: () => {
+    onBlur: (event: FocusEvent) => {
       hasFocusRef.current = false;
+      dialogRef.current = findDialog(event.relatedTarget, rootRef.current);
     },
   };
 }
