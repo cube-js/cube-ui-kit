@@ -159,7 +159,10 @@ export interface CubeFilterListBoxProps<T>
   _internalCollection?: Collection<Node<any>>;
 }
 
-/** The selection of a form field without a value: one array for all renders. */
+/**
+ * The selection of a form field without a value. A new array on each render
+ * would rebuild the collection, and so render every option.
+ */
 const NO_KEYS: Key[] = [];
 
 export const FilterListBox = forwardRef(function FilterListBox<

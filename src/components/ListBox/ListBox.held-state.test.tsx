@@ -60,6 +60,7 @@ beforeEach(() => {
 
 describe('ListBox renders per arrow key', () => {
   it.each([
+    ['in a flat list', { children: options }],
     ['with sections', { children: sections }],
     ['reorderable', { children: options, isReorderable: true }],
     ['multiple', { children: sections, selectionMode: 'multiple' as const }],
@@ -340,6 +341,26 @@ describe('ListBox options skipped by a render', () => {
     expect(selected()).toEqual(['b']);
     await userEvent.click(screen.getByText('Clear'));
     expect(selected()).toEqual([]);
+  });
+
+  it('tells every option selected from the option with the key "all"', () => {
+    const list = (selectedKeys: 'all' | string[]) => (
+      <ListBox
+        aria-label="Options"
+        selectionMode="multiple"
+        selectedKeys={selectedKeys}
+      >
+        <ListBox.Item key="all">All</ListBox.Item>
+        <ListBox.Item key="other">Other</ListBox.Item>
+      </ListBox>
+    );
+    const { rerender } = renderWithRoot(list('all'));
+
+    expect(selected()).toEqual(['all', 'other']);
+    rerender(list(['all']));
+    expect(selected()).toEqual(['all']);
+    rerender(list('all'));
+    expect(selected()).toEqual(['all', 'other']);
   });
 
   it('selects all by key again after an option was taken out', async () => {

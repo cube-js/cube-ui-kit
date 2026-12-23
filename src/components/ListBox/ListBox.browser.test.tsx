@@ -642,6 +642,53 @@ describe('ListBox virtualized option heights', () => {
     expect(gaps()).toEqual(Array(next(METRICS).length - 1).fill(1));
   });
 
+  // The options are the same elements, so none of them renders.
+  it('paints no overlap when the list narrows', async () => {
+    let setWidth: (width: number) => void = () => {};
+
+    function Resizable() {
+      const [width, updateWidth] = useState(500);
+
+      useEffect(() => {
+        setWidth = updateWidth;
+      });
+
+      return (
+        <div style={{ width }}>
+          <ListBox aria-label="Metrics" optionStyles={WRAPPING}>
+            {OPTIONS}
+          </ListBox>
+        </div>
+      );
+    }
+
+    renderWithRoot(<Resizable />);
+
+    const list = screen.getByRole('listbox');
+
+    await vi.waitFor(() => expect(gaps()).toEqual([1, 1, 1]));
+    await settled(list);
+
+    // A mutation observer runs right after the commit, before any
+    // ResizeObserver could correct it.
+    const seen: number[][] = [];
+    const observer = new MutationObserver(() => seen.push(gaps()));
+
+    observer.observe(document.body, {
+      attributes: true,
+      subtree: true,
+    });
+    setTimeout(() => setWidth(180));
+    await vi.waitFor(() => expect(seen).not.toEqual([]));
+    await settled(list);
+    observer.disconnect();
+
+    expect(seen.filter((current) => current.some((gap) => gap < 0))).toEqual(
+      [],
+    );
+    expect(gaps()).toEqual([1, 1, 1]);
+  });
+
   // The first option stays at the list's top whatever the gap, so it doesn't
   // render again: its measured height has to outlive the change.
   it('keeps the options apart when listGap changes', async () => {

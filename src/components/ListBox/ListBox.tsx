@@ -55,7 +55,6 @@ import {
 
 import { useCombinedRefs } from '../../hooks/use-combined-refs';
 import { useEvent } from '../../hooks/use-event';
-import { useHeldObject } from '../../hooks/use-held-object';
 import { useWarn } from '../../hooks/use-warn';
 import { useI18n } from '../../i18n/use-i18n';
 import { CheckIcon } from '../../icons/CheckIcon';
@@ -117,6 +116,7 @@ import { ListBoxLinksContext } from './ListBoxLinksContext';
 import { getListBoxOptionId } from './option-id';
 import { useDefaultFocusKey } from './use-default-focus-key';
 import { useDisabledFocusReset } from './use-disabled-focus-reset';
+import { useHeldObject } from './use-held-object';
 
 import type { SelectionManager } from '@react-stately/selection';
 import type {
@@ -1135,6 +1135,8 @@ function useStatelySelectionProps<T>(
 
   return useHeldObject(getStatelySelectionProps(props, isMultiple), [
     isMultiple,
+    // Tells `'all'` from an array with the key `all`.
+    Array.isArray(selection),
     ...(Array.isArray(selection) ? selection : [selection]),
   ]);
 }
@@ -1244,60 +1246,43 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
 
   const lastSelectedKeyRef = useRef<Key | null>(null);
 
-  // Wrap onSelectionChange to prevent selection when disabled and handle React Aria's Set format
   const externalSelectionHandler = onSelectionChange || (props as any).onChange;
 
-  const wrappedOnSelectionChange = useMemo(() => {
-    if (!externalSelectionHandler) return undefined;
+  // The held state and the options keep it, so it has one identity.
+  const handleSelectionChange = useEvent((keys: any) => {
+    if (!externalSelectionHandler || isDisabled) return;
 
-    return (keys: any) => {
-      // Don't allow selection changes when disabled
-      if (isDisabled) {
-        return;
-      }
-
-      // React Aria always passes a Set for selection changes
-      // Handle the special "all" case and convert to our public API format
-      if (keys === 'all') {
-        externalSelectionHandler('all');
-      } else if (keys instanceof Set) {
-        if (keys.size === 0) {
-          // Picking the selected option again keeps it, in single mode
-          // whether set or by default. The controlled key is the one picked.
-          if (disableSelectionToggle && props.selectionMode !== 'multiple') {
-            const prevKey = selectedKey ?? lastSelectedKeyRef.current;
-            if (prevKey != null) {
-              externalSelectionHandler(prevKey);
-              return;
-            }
+    // React Aria always passes a Set for selection changes
+    // Handle the special "all" case and convert to our public API format
+    if (keys === 'all') {
+      externalSelectionHandler('all');
+    } else if (keys instanceof Set) {
+      if (keys.size === 0) {
+        // Picking the selected option again keeps it, in single mode
+        // whether set or by default. The controlled key is the one picked.
+        if (disableSelectionToggle && props.selectionMode !== 'multiple') {
+          const prevKey = selectedKey ?? lastSelectedKeyRef.current;
+          if (prevKey != null) {
+            externalSelectionHandler(prevKey);
+            return;
           }
-          externalSelectionHandler(
-            props.selectionMode === 'multiple' ? [] : null,
-          );
-        } else if (props.selectionMode === 'multiple') {
-          externalSelectionHandler(Array.from(keys));
-        } else {
-          const key = Array.from(keys)[0];
-          lastSelectedKeyRef.current = key ?? null;
-          externalSelectionHandler(key);
         }
+        externalSelectionHandler(
+          props.selectionMode === 'multiple' ? [] : null,
+        );
+      } else if (props.selectionMode === 'multiple') {
+        externalSelectionHandler(Array.from(keys));
       } else {
-        lastSelectedKeyRef.current = keys as Key | null;
-        externalSelectionHandler(keys);
+        const key = Array.from(keys)[0];
+        lastSelectedKeyRef.current = key ?? null;
+        externalSelectionHandler(key);
       }
-    };
-  }, [
-    externalSelectionHandler,
-    isDisabled,
-    props.selectionMode,
-    disableSelectionToggle,
-    selectedKey,
-  ]);
+    } else {
+      lastSelectedKeyRef.current = keys as Key | null;
+      externalSelectionHandler(keys);
+    }
+  });
 
-  // The held state calls it, so it must not keep an old one.
-  const handleSelectionChange = useEvent((keys: any) =>
-    wrappedOnSelectionChange?.(keys),
-  );
   const selectionProps = useStatelySelectionProps(
     props,
     props.selectionMode === 'multiple',
@@ -1323,7 +1308,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   const { selectionManager: currentManager } = currentState;
 
   // Read from the current state: the held one below keeps its identity while
-  // they change.
+  // they change, so a read from it would go stale should ListBox ever compile.
   const { focusedKey, isFocused: isManagerFocused } = currentManager;
 
   // React Stately returns a new state on every render, a move of focus
@@ -1417,8 +1402,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   };
 
   // One identity for the options, whatever the caller passes.
-  const callOptionClick = useEvent((key: Key) => onOptionClick?.(key));
-  const handleOptionClick = onOptionClick ? callOptionClick : undefined;
+  const handleOptionClick = useEvent((key: Key) => onOptionClick?.(key));
 
   // Track whether the last focus change was due to keyboard navigation
   const lastFocusSourceRef = useRef<'keyboard' | 'mouse' | 'other'>('other');
@@ -1519,7 +1503,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
       shouldUseVirtualFocus: shouldUseVirtualFocus ?? false,
       // With nothing to clear, Escape is left to a surrounding overlay.
       escapeKeyBehavior: onEscape || isReadOnly ? 'none' : 'clearSelection',
-      onSelectionChange: wrappedOnSelectionChange,
+      onSelectionChange: handleSelectionChange,
       onAction: onAction ? callAction : undefined,
     },
     listState,
@@ -1555,15 +1539,15 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
 
   const focusedIndex = getRowIndex(itemsArray, focusedKey, shouldVirtualize);
 
-  // Rows measure in the commit that renders them (`measureRow`). A measure that finds a new
-  // height re-renders the list in the same task, and that commit only moves
-  // rows, so it measures only the rows it mounts. Otherwise a row whose height
-  // reads differently each time would re-render the list until React gives up
-  // ("Maximum update depth exceeded"). The virtualizer's ResizeObserver still
-  // sees a later change, and a row whose height changes in that same render,
-  // from another update batched into it, waits for it a frame. `resizes`
-  // counts those re-renders, and a commit whose count differs from the last
-  // committed one is one of them.
+  // Rows measure in each commit (`measureRow`). A measure that
+  // finds a new height re-renders the list in the same task, and that commit
+  // only moves rows, so it measures only the rows it mounts. Otherwise a row
+  // whose height reads differently each time would re-render the list until
+  // React gives up ("Maximum update depth exceeded"). The virtualizer's
+  // ResizeObserver still sees a later change, and a row whose height changes in
+  // that same render, from another update batched into it, waits for it a
+  // frame. `resizes` counts those re-renders, and a commit whose count differs
+  // from the last committed one is one of them.
   const [resizes, setResizes] = useState(0);
   const rowMeasure = useRef({
     isMeasuring: false,
@@ -1633,11 +1617,6 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     },
   });
 
-  // After the rows' layout effects: they compare against the last commit.
-  useLayoutEffect(() => {
-    rowMeasure.current.committedResizes = resizes;
-  });
-
   // Before the rows' layout effects, which read it.
   useInsertionEffect(() => {
     rowMeasure.current.resizes = resizes;
@@ -1667,6 +1646,19 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     },
     [rowVirtualizer],
   );
+
+  // A render of the list can resize a row that doesn't render, as a narrower
+  // list wraps its label, so the list measures every row itself.
+  useLayoutEffect(() => {
+    if (shouldVirtualize) {
+      listRef.current
+        ?.querySelectorAll<HTMLElement>(':scope > [data-index]')
+        .forEach(measureRow);
+    }
+
+    // After every measure: they compare against the last commit.
+    rowMeasure.current.committedResizes = resizes;
+  });
 
   // Whether the focused option is rendered only to keep it focused: out of
   // the range the virtualizer renders, and not one of the longest rows. Such

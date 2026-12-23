@@ -5,8 +5,9 @@ import {
   ListState,
 } from 'react-stately';
 
-import { useHeldObject } from '../../hooks/use-held-object';
 import { DraggableCollection } from '../DraggableCollection/DraggableCollection';
+
+import { useHeldObject } from './use-held-object';
 
 // =============================================================================
 // Types
