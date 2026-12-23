@@ -762,16 +762,17 @@ function pinStyle(column: CubeResolvedColumn): CSSProperties | undefined {
 }
 
 /**
- * The geometry a row-spanning caption keeps its label sticky in: section
- * captions and full-width rows, and only when the table has one. Reuses the
- * adapter's measured scrollport, so they need no width observer of their own.
+ * The geometry a row as wide as the table keeps its content sticky in: section
+ * captions, full-width rows and the empty or error message, and only when the
+ * table has one. Reuses the adapter's measured scrollport, so they need no
+ * width observer of their own.
  */
-function sectionCaptionTokens(
-  hasCaptions: boolean,
+function spanningRowTokens(
+  hasSpanningRow: boolean,
   viewportWidth: number | null | undefined,
   tableWidth: number | null,
 ) {
-  if (!hasCaptions) return null;
+  if (!hasSpanningRow) return null;
 
   return {
     '$section-table-width': tableWidth != null ? `${tableWidth}px` : '100%',
@@ -4070,8 +4071,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       qa={qa || 'Table'}
       styles={mergedStyles}
       tokens={{
-        ...sectionCaptionTokens(
-          hasSpanningRows,
+        ...spanningRowTokens(
+          hasSpanningRows || !hasRows || error != null,
           viewportWidth,
           layout.totalWidth,
         ),

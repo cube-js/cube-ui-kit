@@ -1238,9 +1238,16 @@ export const TableElement = tasty({
      * Empty / no-results / error content. Rendered as a full-span cell inside
      * the table rather than as an absolutely-positioned overlay, so the column
      * header stays visible and nothing has to be excluded from the scroll area.
+     *
+     * Held in the visible part of a table wider than its box. A maximum width,
+     * so a narrower table keeps it centred over its columns.
      */
     StateContent: {
       $: '> Scroller > Table > Body > Row > StateCell >',
+      boxSizing: 'border-box',
+      position: 'sticky',
+      inlineInset: '0 start',
+      width: 'max $section-viewport-width',
       display: 'grid',
       placeItems: 'center',
       placeContent: 'center',
