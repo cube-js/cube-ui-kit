@@ -5,7 +5,8 @@ import {
   useLayoutEffect,
   useState,
 } from 'react';
-import { userEvent as browserUserEvent } from 'vitest/browser';
+import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
+import { userEvent as browserUserEvent, cdp } from 'vitest/browser';
 
 import {
   act,
@@ -305,6 +306,90 @@ describe('ListBox listGap', () => {
         .querySelector('[data-drop-target] > [data-element="Indicator"]')
         ?.getBoundingClientRect();
     }
+
+    describe('by keyboard', () => {
+      const option = (name: string) => screen.getByRole('option', { name });
+
+      async function pickUpGreen() {
+        renderWithRoot(
+          <ListBox isReorderable aria-label="Colors" onReorder={() => {}}>
+            <ListBox.Item key="red">Red</ListBox.Item>
+            <ListBox.Item key="green">Green</ListBox.Item>
+            <ListBox.Item key="blue">Blue</ListBox.Item>
+          </ListBox>,
+        );
+        await act(() => option('Green').focus());
+        await act(() => browserUserEvent.keyboard('{Enter}'));
+        await vi.waitFor(() =>
+          expect(option('Green')).toHaveAttribute('data-dragging'),
+        );
+        // The option's own transition.
+        await vi.waitFor(() =>
+          expect(option('Green').getAnimations()).toHaveLength(0),
+        );
+      }
+
+      // A keyboard drag is global: one a failed test leaves running would take
+      // the keys of every test after it.
+      afterEach(async () => {
+        if (isVirtualDragging())
+          await act(() => browserUserEvent.keyboard('{Escape}'));
+      });
+
+      it('lifts the option picked up, in its place, until Escape', async () => {
+        await pickUpGreen();
+
+        const green = option('Green');
+        const style = getComputedStyle(green);
+
+        expect(style.opacity).toBe('1');
+        expect(style.boxShadow).not.toBe('none');
+        expect(style.borderTopColor).not.toBe(
+          getComputedStyle(option('Blue')).borderTopColor,
+        );
+        expect(style.backgroundColor).not.toBe(
+          getComputedStyle(option('Blue')).backgroundColor,
+        );
+        expect(Number(style.zIndex)).toBeGreaterThan(0);
+        expect(getComputedStyle(option('Blue')).boxShadow).toBe('none');
+        expect(green.offsetHeight).toBe(option('Blue').offsetHeight);
+
+        // An option that skips a render keeps the look while the target moves.
+        await act(() => browserUserEvent.keyboard('{ArrowDown}'));
+        expect(getComputedStyle(green).boxShadow).not.toBe('none');
+
+        await act(() => browserUserEvent.keyboard('{Escape}'));
+        await vi.waitFor(() =>
+          expect(getComputedStyle(green).boxShadow).toBe('none'),
+        );
+      });
+
+      it('marks it in forced colors with an edge thicker than the other options’', async () => {
+        await cdp().send('Emulation.setEmulatedMedia', {
+          features: [{ name: 'forced-colors', value: 'active' }],
+        });
+
+        try {
+          await pickUpGreen();
+
+          const style = getComputedStyle(option('Green'));
+
+          expect(style.outlineStyle).toBe('solid');
+          expect(parseFloat(style.outlineWidth)).toBeGreaterThan(
+            parseFloat(style.borderTopWidth),
+          );
+          // Inside the option, clear of its neighbours.
+          expect(-parseFloat(style.outlineOffset)).toBe(
+            parseFloat(style.outlineWidth),
+          );
+          expect(
+            parseFloat(getComputedStyle(option('Blue')).outlineWidth),
+          ).toBe(0);
+        } finally {
+          await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+        }
+      });
+    });
 
     // The list ends the drag here, not the option, which then has to hear of it.
     it('shows no option as dragged after Escape', async () => {

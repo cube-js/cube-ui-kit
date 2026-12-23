@@ -783,7 +783,7 @@ const [keyOrder, setKeyOrder] = useState([
 **Key features:**
 
 - **Drag-and-drop**: Reorder items by dragging the grip handle
-- **Keyboard reordering**: Use `Alt+ArrowUp` / `Alt+ArrowDown` to move the focused item
+- **Keyboard reordering**: Use `Alt+ArrowUp` / `Alt+ArrowDown` to move the focused item, or `Enter` to pick it up, the arrow keys to choose a place, `Enter` to drop it and `Escape` to cancel. The option held looks lifted
 - **Callback**: `onReorder` is called with the new key order after a drop or keyboard move
 - **Virtualization**: Automatically disabled when reordering is active
 
@@ -822,11 +822,12 @@ const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = useValues();
 - `Tab` - Moves focus to/from the ListBox. The first time, focus goes to the option `defaultFocusedKey` names, if any. A disabled ListBox is not in the Tab order
 - `Tab` / `Shift+Tab` - Reach the "Select All" checkbox (with `showSelectAll`), which `Space` toggles
 - `Arrow Keys` - Navigate between options. A disabled option is reached too, as WAI-ARIA keeps it focusable, so a screen reader says why it is unavailable; it can't be selected. With `selectionBehavior="replace"`, where focus selects, the arrow keys skip it
-- `Space/Enter` - Select/deselect the focused option
+- `Space/Enter` - Select/deselect the focused option. With `isReorderable`, only `Space` selects: `Enter` picks the option up
 - `Home/End` - Move to first/last option
 - `Page Up/Page Down` - Move up/down by multiple items
 - `Escape` - Deselect all items (if `onEscape` is not provided and the list is not read-only)
 - `Alt+ArrowUp` / `Alt+ArrowDown` - Reorder the focused item (when `isReorderable`)
+- `Enter`, then `Arrow Keys` - Pick the focused item up and choose its place (when `isReorderable`). `Enter` drops it, `Escape` cancels
 
 With `isReadOnly`, focus still moves, but no key or press changes the selection or the order. `onOptionClick` and an option's own `onAction` still run.
 

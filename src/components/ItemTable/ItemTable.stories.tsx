@@ -13,7 +13,12 @@ import { PlusIcon } from '../../icons/PlusIcon';
 import { ReloadIcon } from '../../icons/ReloadIcon';
 import { UserIcon } from '../../icons/UserIcon';
 import { NO_SNAPSHOT } from '../../stories/chromatic';
-import { waitForOverlay, waitForTransitions } from '../../stories/interactions';
+import {
+  endKeyboardDragAfterStory,
+  holdWithKeyboard,
+  waitForOverlay,
+  waitForTransitions,
+} from '../../stories/interactions';
 import { Block } from '../Block/Block';
 import { Button } from '../Button/Button';
 import { CommandMenu } from '../CommandMenu/CommandMenu';
@@ -1556,7 +1561,8 @@ export const ScrollingAndPinnedColumns: Story = {
  * That buys keyboard reordering as well as pointer: focus a row and press
  * Enter to pick it up, arrow to a new position, Enter to drop, Escape to
  * cancel. A drop line is drawn on the row itself, because a native table has
- * nowhere to put an element between two `<tr>`s.
+ * nowhere to put an element between two `<tr>`s. The rows held by the keyboard
+ * look lifted, and a selected row takes the whole selection with it.
  *
  * `onReorder` reports the **whole** key order, not just the moved row, so the
  * new order can be persisted directly.
@@ -1578,6 +1584,17 @@ export const Reorderable: Story = {
           {rows.map((row) => row.name.replace('analytics-', '')).join(' · ')}
         </Text>
       </Flow>
+    );
+  },
+  args: { selectionMode: 'multiple', defaultSelectedKeys: ['d1', 'd3'] },
+  beforeEach: endKeyboardDragAfterStory,
+  // The snapshot shows what exists only in a keyboard drag: the two rows held,
+  // and the line where they would land.
+  play: async ({ canvasElement }) => {
+    const table = await within(canvasElement).findByRole('grid');
+
+    await holdWithKeyboard(
+      table.querySelector<HTMLElement>('tbody tr[data-key="d3"]')!,
     );
   },
 };
@@ -1781,12 +1798,7 @@ export const DropOntoRow: Story = {
       </Flow>
     );
   },
-  // React Aria's keyboard drag belongs to the page, not the table, and keeps
-  // everything outside the drag inert until Escape. Leaving the story ends it,
-  // so the next story Chromatic renders in the page doesn't open inert.
-  beforeEach: () => () => {
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-  },
+  beforeEach: endKeyboardDragAfterStory,
   // In Chromatic only, starts a keyboard drag, so the snapshot shows what
   // exists only mid-drag: the folder the drag would drop into, ringed and
   // open. A person opening the story gets it at rest: the drag would take over
@@ -1801,16 +1813,10 @@ export const DropOntoRow: Story = {
       'tbody tr[data-element="Row"][data-row-index="2"]',
     )!;
 
-    deployment.focus();
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() => {
-      const target = table.querySelector('tbody tr[data-drop-target]');
-
-      expect(target?.getAttribute('data-key')).toMatch(/^folder-/);
-      // Focus goes with the target.
-      expect(target).toHaveFocus();
-    });
-    await waitForTransitions(table);
+    await holdWithKeyboard(deployment);
+    expect(document.activeElement?.getAttribute('data-key')).toMatch(
+      /^folder-/,
+    );
   },
 };
 

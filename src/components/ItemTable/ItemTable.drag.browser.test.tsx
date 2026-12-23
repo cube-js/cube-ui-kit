@@ -1,17 +1,18 @@
 import { useRef, useState } from 'react';
 import { isTextDropItem, useDrop } from 'react-aria';
 import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
-import { userEvent as realInput } from 'vitest/browser';
+import { cdp, userEvent as realInput } from 'vitest/browser';
 
 import { act, render, renderWithRoot, screen, wait } from '../../test';
 import { dragDataTransfer, fireDragEvent } from '../../test/drag';
+import { rgbOf } from '../../test/pixels';
 import { Menu } from '../Menu/Menu';
 import { Root } from '../Root/Root';
 
 import { ItemTable } from './ItemTable';
 
 import type { CubeTableCellContext } from '../TableBase/types';
-import type { CubeItemTableColumn } from './types';
+import type { CubeItemTableColumn, CubeItemTableProps } from './types';
 
 /**
  * React Aria's drag and drop, which jsdom cannot run. A pointer drag is a
@@ -222,9 +223,13 @@ describe('ItemTable drop target context', () => {
     expect(ring('f1').outlineStyle).toBe('solid');
     expect(parseFloat(ring('f1').outlineWidth)).toBeGreaterThan(0);
     expect(parseFloat(ring('f0').outlineWidth)).toBe(0);
-    // Focus went to the target with the drag, so the dragged row has no ring.
-    expect(parseFloat(ring('r0').outlineWidth)).toBe(0);
+    // Focus went to the target with the drag, so the dragged row has no ring,
+    // only the thinner border of a lifted row.
+    expect(parseFloat(ring('r0').outlineWidth)).toBeLessThan(
+      parseFloat(ring('f1').outlineWidth),
+    );
     const targetColor = ring('f1').outlineColor;
+    expect(ring('r0').outlineColor).not.toBe(targetColor);
 
     await key('{Escape}');
     await vi.waitFor(() =>
@@ -236,6 +241,201 @@ describe('ItemTable drop target context', () => {
       expect(parseFloat(ring('r0').outlineWidth)).toBeGreaterThan(0),
     );
     expect(ring('r0').outlineColor).not.toBe(targetColor);
+  });
+});
+
+describe('ItemTable look of a keyboard drag', () => {
+  function renderRows(props: Partial<CubeItemTableProps<Item>> = {}) {
+    renderWithRoot(
+      <ItemTable<Item>
+        isReorderable
+        data={ITEMS}
+        columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+        onReorder={() => {}}
+        {...props}
+      />,
+    );
+  }
+
+  const lines = () =>
+    Array.from(
+      body().querySelectorAll<HTMLElement>('[data-element="DropIndicator"]'),
+    );
+  /** The lines a user sees, each by the row under it. */
+  const visibleLines = () =>
+    lines()
+      .filter((line) => getComputedStyle(line).opacity !== '0')
+      .map(
+        (line) =>
+          line.closest('tr')!.nextElementSibling?.getAttribute('data-key') ??
+          'end',
+      );
+  /** The layer that draws a lifted row's border and shadow. */
+  const layer = (key: string) => getComputedStyle(row(key), '::after');
+  const cellFill = (key: string) =>
+    rgbOf(
+      getComputedStyle(row(key).querySelector('[data-element="Cell"]')!)
+        .backgroundColor,
+    );
+
+  function expectLifted(key: string) {
+    expect(getComputedStyle(row(key)).opacity).toBe('1');
+    expect(layer(key).boxShadow).not.toBe('none');
+    expect(layer(key).outlineStyle).toBe('solid');
+    expect(parseFloat(layer(key).outlineWidth)).toBeGreaterThan(0);
+  }
+
+  function expectAtRest(key: string) {
+    expect(getComputedStyle(row(key)).opacity).toBe('1');
+    expect(layer(key).boxShadow).toBe('none');
+    expect(parseFloat(layer(key).outlineWidth)).toBe(0);
+  }
+
+  it('shows one drop line, where Enter would drop, and keeps the rest for a screen reader', async () => {
+    renderRows();
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(visibleLines()).toHaveLength(1));
+    const first = visibleLines();
+
+    await key('{ArrowDown}');
+    await vi.waitFor(() => expect(visibleLines()).not.toEqual(first));
+    expect(visibleLines()).toHaveLength(1);
+
+    // A position before each row, and one after the last.
+    expect(lines()).toHaveLength(ITEMS.length + 1);
+
+    for (const line of lines()) {
+      expect(line.getAttribute('aria-label')).toMatch(/^Insert/);
+      expect(line.closest('[aria-hidden="true"]')).toBeNull();
+      expect(getComputedStyle(line).visibility).toBe('visible');
+    }
+
+    // One line: the focus outline leaves no gap around it.
+    const current = lines().find((line) => line === document.activeElement)!;
+    const style = getComputedStyle(current);
+
+    expect(style.opacity).toBe('1');
+    expect(style.outlineStyle).toBe('solid');
+    expect(style.outlineColor).toBe(style.backgroundColor);
+    expect(parseFloat(style.outlineOffset)).toBeLessThanOrEqual(0);
+  });
+
+  it('keeps the focus outline on the line in forced colors', async () => {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'active' }],
+    });
+
+    try {
+      renderRows();
+      await act(() => row('r0').focus());
+      await key('{Enter}');
+      await vi.waitFor(() => expect(visibleLines()).toHaveLength(1));
+
+      const style = getComputedStyle(document.activeElement!);
+
+      // It covers the line, as in the other schemes.
+      expect(style.outlineStyle).toBe('solid');
+      expect(parseFloat(style.outlineWidth)).toBeGreaterThan(0);
+      expect(-2 * parseFloat(style.outlineOffset)).toBe(
+        parseFloat(style.height),
+      );
+      // The border is what is left of a lifted row, thinner than a target's.
+      expect(parseFloat(layer('r0').outlineWidth)).toBeGreaterThan(0);
+    } finally {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  });
+
+  it('lifts the row picked up, until Escape', async () => {
+    renderRows();
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(row('r0')).toHaveAttribute('data-dragging'));
+    expectLifted('r0');
+    expectAtRest('r1');
+    // Over its neighbours, and under the sticky header.
+    expect(Number(getComputedStyle(row('r0')).zIndex)).toBeGreaterThan(
+      Number(getComputedStyle(row('r1')).zIndex),
+    );
+    expect(Number(getComputedStyle(row('r0')).zIndex)).toBeLessThan(
+      Number(getComputedStyle(grid().querySelector('thead')!).zIndex),
+    );
+
+    // It stays lifted while the target moves.
+    await key('{ArrowDown}');
+    expectLifted('r0');
+
+    await key('{Escape}');
+    await vi.waitFor(() =>
+      expect(row('r0')).not.toHaveAttribute('data-dragging'),
+    );
+    expect(layer('r0').boxShadow).toBe('none');
+  });
+
+  it('takes the look away on a drop', async () => {
+    renderRows();
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(row('r0')).toHaveAttribute('data-dragging'));
+    expectLifted('r0');
+
+    await key('{ArrowDown}{Enter}');
+    await vi.waitFor(() =>
+      expect(row('r0')).not.toHaveAttribute('data-dragging'),
+    );
+    expect(layer('r0').boxShadow).toBe('none');
+  });
+
+  it('lifts every selected row, and paints them as the chip', async () => {
+    renderRows({
+      selectionMode: 'multiple',
+      defaultSelectedKeys: ['r0', 'r1'],
+      // No row at rest has a lifted row's fill, selected or not.
+      styles: { '#row-band': '#purple' },
+    });
+
+    const probe = document.createElement('div');
+
+    probe.style.background = 'var(--surface-color)';
+    grid().parentElement!.append(probe);
+
+    const surface = rgbOf(getComputedStyle(probe).backgroundColor);
+
+    probe.remove();
+    expect(cellFill('r0')).not.toEqual(surface);
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(row('r0')).toHaveAttribute('data-dragging'));
+    expectLifted('r0');
+    expectLifted('r1');
+    expectAtRest('f0');
+    // The cells fade into the fill.
+    await vi.waitFor(() =>
+      expect(body().getAnimations({ subtree: true })).toHaveLength(0),
+    );
+    expect(cellFill('r0')).toEqual(surface);
+    expect(cellFill('r1')).toEqual(surface);
+    expect(cellFill('f0')).not.toEqual(surface);
+  });
+
+  it('keeps a pointer drag faded, with nothing lifted', async () => {
+    renderRows();
+
+    const data = await startDrag('r0');
+
+    await vi.waitFor(() => expect(row('r0')).toHaveAttribute('data-dragging'));
+    expect(getComputedStyle(row('r0')).opacity).toBe('0.4');
+    expect(layer('r0').boxShadow).toBe('none');
+    expect(parseFloat(layer('r0').outlineWidth)).toBe(0);
+
+    await act(async () =>
+      fireDragEvent(row('r0'), 'dragend', data, middleOf(row('r0'))),
+    );
   });
 });
 

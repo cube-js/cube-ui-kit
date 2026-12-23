@@ -92,6 +92,7 @@ import {
   filterSelectionItemProps,
   getValueSelectionState,
 } from '../CollectionItem/CollectionItem';
+import { isItemLifted } from '../DraggableCollection/is-item-lifted';
 import { useFieldProps } from '../Form/use-field/use-field-props';
 import { Item } from '../Item/Item';
 import {
@@ -274,10 +275,27 @@ const LIST_BOX_ITEM_STYLES: Styles = {
   // Inside the option: options sit a hairline apart, so a ring outside one
   // would cover its neighbour, and the scroll box would clip it at the edges.
   // oxlint-disable-next-line tasty/prefer-shorthand-property -- every `Item` variant sets its own whole `outline` and would drop an offset folded into one here
-  outlineOffset: '(-1 * $outline-offset)',
+  outlineOffset: {
+    '': '(-1 * $outline-offset)',
+    'lifted & @media(forced-colors: active)': '(-2 * $ring-width)',
+  },
   // Virtualized, the option shares the list's one grid cell and sits at the
   // offset the virtualizer gives it.
   position: 'relative',
+  // Held by a keyboard drag, the option takes the look of the chip a pointer
+  // drag shows, in its place and over its neighbours.
+  zIndex: { '': false, lifted: 1 },
+  shadow: { '': false, lifted: '0 1x 3x #shadow' },
+  // oxlint-disable-next-line tasty/require-default-state -- extends Item's own map (see above)
+  fill: { lifted: '#surface' },
+  // oxlint-disable-next-line tasty/require-default-state -- extends Item's own map (see above)
+  border: { lifted: true },
+  // Forced colors drop the shadow and give every option a border, so there a
+  // thicker edge marks the lifted one.
+  // oxlint-disable-next-line tasty/require-default-state -- extends Item's own map (see above)
+  outline: {
+    'lifted & @media(forced-colors: active)': '(2 * $ring-width) #border',
+  },
   gridArea: {
     '': false,
     virtual: '1 / 1',
@@ -352,7 +370,8 @@ const ListBoxDropIndicatorElement = tasty({
           '($drop-indicator-size / -2) top, .5x left right',
       },
       height: '$drop-indicator-size',
-      fill: '#primary',
+      // Forced colors keep a system color, and repaint any other with the page's.
+      fill: { '': '#primary', '@media(forced-colors: active)': 'Highlight' },
       radius: 'round',
     },
   },
@@ -2331,6 +2350,8 @@ interface OptionProps {
   /** From `DraggableOption`. When provided, enables drag-and-drop. */
   dragProps?: DOMAttributes<HTMLElement>;
   isDragging?: boolean;
+  /** Whether a keyboard drag holds the option. */
+  isLifted?: boolean;
   /** Drop state from DraggableCollection. When provided, renders drop indicators. */
   dropState?: DroppableCollectionState;
 }
@@ -2357,6 +2378,7 @@ const Option = memo(function Option({
   listId,
   dragProps,
   isDragging = false,
+  isLifted = false,
   dropState,
 }: OptionProps) {
   const localRef = useRef<HTMLLIElement>(null);
@@ -2569,6 +2591,7 @@ const Option = memo(function Option({
       pressed: isPressed && !isReadOnly,
       readonly: isReadOnly,
       dragging: isDragging,
+      lifted: isLifted,
       draggable: isDraggable,
       gripIcon: isDraggable && (!filteredItemProps.icon || isHovered),
       valid: isSelected && !!isValid && !isInvalid,
@@ -2613,7 +2636,7 @@ const Option = memo(function Option({
 const DraggableOption = memo(function DraggableOption({
   dragState,
   ...props
-}: Omit<OptionProps, 'dragProps' | 'isDragging'> & {
+}: Omit<OptionProps, 'dragProps' | 'isDragging' | 'isLifted'> & {
   dragState: DraggableCollectionState;
 }) {
   const { key } = props.item;
@@ -2624,6 +2647,7 @@ const DraggableOption = memo(function DraggableOption({
       {...props}
       dragProps={dragProps as DOMAttributes<HTMLElement>}
       isDragging={dragState.isDragging(key)}
+      isLifted={isItemLifted(dragState, key)}
     />
   );
 });

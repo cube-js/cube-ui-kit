@@ -8,6 +8,10 @@ import { ThumbsDownIcon } from '../../icons/ThumbsDownIcon';
 import { ThumbsUpIcon } from '../../icons/ThumbsUpIcon';
 import { TimeIcon } from '../../icons/TimeIcon';
 import { NO_SNAPSHOT } from '../../stories/chromatic';
+import {
+  endKeyboardDragAfterStory,
+  holdWithKeyboard,
+} from '../../stories/interactions';
 import { Button } from '../Button/Button';
 import { Flow } from '../Flow/Flow';
 import { Menu } from '../Menu/Menu';
@@ -750,6 +754,20 @@ export const ColumnReordering: Story = {
         />
         <Text color="#dark-03">{order?.join(' · ') ?? 'source order'}</Text>
       </Flow>
+    );
+  },
+  beforeEach: endKeyboardDragAfterStory,
+  // The snapshot shows what exists only in a keyboard drag: the header held,
+  // and the line where it would land.
+  play: async ({ canvasElement }) => {
+    await holdWithKeyboard(
+      await within(canvasElement).findByRole('columnheader', {
+        name: 'Orders',
+      }),
+      // Enter sorts, so Alt+Enter picks it up. React Aria doesn't count that as
+      // keyboard use by itself, and then shows no drop target, so Tab to the
+      // resize handle and back first, as a person arrives by Tab.
+      '{Tab}{Shift>}{Tab}{/Shift}{Alt>}{Enter}{/Alt}',
     );
   },
 };

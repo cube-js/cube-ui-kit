@@ -3,6 +3,7 @@ import { useDraggableItem, useDropIndicator, useTreeItem } from 'react-aria';
 
 import { mergeRefs } from '../../hooks/use-combined-refs';
 import { mergeProps } from '../../utils/merge-props';
+import { isItemLifted } from '../DraggableCollection/is-item-lifted';
 
 import type { Key, Node } from '@react-types/shared';
 import type { ReactNode, Ref } from 'react';
@@ -214,6 +215,7 @@ function DraggableRow(props: TableRowProps) {
         }),
         'data-draggable': '',
         'data-dragging': dragState!.isDragging(rowKey) ? '' : undefined,
+        'data-lifted': isItemLifted(dragState!, rowKey) ? '' : undefined,
       }}
     />
   );
@@ -281,6 +283,9 @@ export interface TableRowDropIndicatorProps {
  * between two rows — the same shape `ListBox` uses with `<li>`. It renders
  * nothing at all unless a drag is in flight, so the table's normal structure is
  * untouched the rest of the time.
+ *
+ * A keyboard drag renders one at every position, for a screen reader to reach.
+ * Only the one with `data-drop-target` shows.
  */
 export function TableRowDropIndicator(props: TableRowDropIndicatorProps) {
   const { rowKey, dropPosition, dropState, columnCount } = props;

@@ -1,0 +1,151 @@
+import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
+import { cdp, userEvent as realInput } from 'vitest/browser';
+
+import { act, renderWithRoot, screen } from '../../test';
+import { dragDataTransfer, fireDragEvent } from '../../test/drag';
+
+import { DataTable } from './DataTable';
+
+/**
+ * How a column drag looks. React Aria's drag and drop does not run in jsdom: a
+ * keyboard drag is real key presses, a pointer drag synthetic drag events.
+ */
+
+const COLUMNS = [
+  { key: 'name', title: 'Name' },
+  { key: 'owner', title: 'Owner' },
+  { key: 'region', title: 'Region' },
+];
+const DATA = [{ name: 'Revenue', owner: 'Ada', region: 'eu' }];
+
+const header = (name: string) => screen.getByRole('columnheader', { name });
+const lines = () =>
+  Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[data-element="ColumnDropIndicator"]',
+    ),
+  );
+const visibleLines = () =>
+  lines().filter((line) => getComputedStyle(line).opacity !== '0');
+
+async function key(input: string) {
+  await act(() => realInput.keyboard(input));
+}
+
+function renderTable() {
+  renderWithRoot(
+    <DataTable
+      isColumnReorderable
+      sortMode="off"
+      cellSelectionMode="none"
+      columns={COLUMNS}
+      data={DATA}
+    />,
+  );
+}
+
+async function pickUp(name: string) {
+  await act(() => header(name).focus());
+  await key('{Enter}');
+  await vi.waitFor(() => expect(header(name)).toHaveAttribute('data-dragging'));
+}
+
+// A keyboard drag is global: one a failed test leaves running would take the
+// keys of every test after it.
+afterEach(async () => {
+  if (isVirtualDragging()) await key('{Escape}');
+});
+
+describe('DataTable look of a column drag', () => {
+  it('shows one drop line in a keyboard drag, and keeps the rest for a screen reader', async () => {
+    renderTable();
+    await pickUp('Owner');
+
+    await vi.waitFor(() => expect(visibleLines()).toHaveLength(1));
+    const [first] = visibleLines();
+
+    await key('{ArrowRight}');
+    await vi.waitFor(() => expect(visibleLines()[0]).not.toBe(first));
+    expect(visibleLines()).toHaveLength(1);
+    expect(visibleLines()[0]).toHaveFocus();
+
+    // A position before each column, and one after the last.
+    expect(lines()).toHaveLength(COLUMNS.length + 1);
+
+    for (const line of lines()) {
+      expect(line.getAttribute('aria-label')).toMatch(/^Insert/);
+      expect(line.closest('[aria-hidden="true"]')).toBeNull();
+      expect(getComputedStyle(line).visibility).toBe('visible');
+    }
+
+    // One line, in its own color rather than the browser's focus outline.
+    const style = getComputedStyle(visibleLines()[0]);
+
+    expect(style.outlineStyle).toBe('solid');
+    expect(style.outlineColor).toBe(style.backgroundColor);
+    expect(parseFloat(style.outlineOffset)).toBeLessThanOrEqual(0);
+  });
+
+  it('lifts the header picked up, until Escape', async () => {
+    renderTable();
+
+    const atRest = getComputedStyle(header('Owner')).backgroundColor;
+
+    await pickUp('Owner');
+
+    const style = getComputedStyle(header('Owner'));
+
+    expect(style.opacity).toBe('1');
+    expect(style.boxShadow).not.toBe('none');
+    expect(style.outlineStyle).toBe('solid');
+    expect(parseFloat(style.outlineWidth)).toBeGreaterThan(0);
+    // The cell fades into the fill.
+    await vi.waitFor(() => expect(style.backgroundColor).not.toBe(atRest));
+    expect(getComputedStyle(header('Name')).boxShadow).toBe('none');
+
+    await key('{Escape}');
+    await vi.waitFor(() =>
+      expect(header('Owner')).not.toHaveAttribute('data-dragging'),
+    );
+    expect(getComputedStyle(header('Owner')).boxShadow).toBe('none');
+    await vi.waitFor(() =>
+      expect(getComputedStyle(header('Owner')).backgroundColor).toBe(atRest),
+    );
+  });
+
+  it('marks the lifted header in forced colors with an edge thicker than the grid’s', async () => {
+    await cdp().send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'forced-colors', value: 'active' }],
+    });
+
+    try {
+      renderTable();
+      await pickUp('Owner');
+
+      const style = getComputedStyle(header('Owner'));
+
+      expect(style.outlineStyle).toBe('solid');
+      expect(parseFloat(style.outlineWidth)).toBeGreaterThan(
+        parseFloat(style.borderBottomWidth),
+      );
+      expect(visibleLines()).toHaveLength(1);
+    } finally {
+      await cdp().send('Emulation.setEmulatedMedia', { features: [] });
+    }
+  });
+
+  it('keeps a pointer drag faded', async () => {
+    renderTable();
+
+    const owner = header('Owner');
+    const data = dragDataTransfer();
+    const y = owner.getBoundingClientRect().top + 5;
+
+    await act(async () => fireDragEvent(owner, 'dragstart', data, y));
+    await vi.waitFor(() => expect(owner).toHaveAttribute('data-dragging'));
+    expect(getComputedStyle(owner).opacity).toBe('0.4');
+    expect(getComputedStyle(owner).boxShadow).toBe('none');
+
+    await act(async () => fireDragEvent(owner, 'dragend', data, y));
+  });
+});
