@@ -107,6 +107,13 @@ describe.each([
       },
     );
 
+    it('is none for an empty string', async () => {
+      await open({ selectedKey: '' });
+
+      expect(screen.getAllByRole('option')).toHaveLength(NAMES.length);
+      expect(activeOption()).toBe('Apple');
+    });
+
     it('gives way to `defaultFocusedKey`', async () => {
       await open({ selectedKey: 'kiwi', defaultFocusedKey: 'Banana' });
 

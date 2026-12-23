@@ -347,14 +347,15 @@ export const FilterListBox = forwardRef(function FilterListBox<
     return { originalKeys, originalTexts };
   }, [localCollectionState.collection]);
 
-  // Custom values the caller has selected now.
+  // Custom values the caller has selected now. An empty string, as an empty
+  // form field may hold, is none.
   const selectedCustomKeys = useMemo(() => {
     if (!allowsCustomValue || selectedKeys === 'all') return [];
 
     return Array.from(
       selectedKeys ?? (selectedKey != null ? [selectedKey] : []),
       String,
-    ).filter((key) => !originalKeys.has(key));
+    ).filter((key) => key !== '' && !originalKeys.has(key));
   }, [allowsCustomValue, selectedKeys, selectedKey, originalKeys]);
 
   // Custom values selected so far. One stays listed when the caller selects
