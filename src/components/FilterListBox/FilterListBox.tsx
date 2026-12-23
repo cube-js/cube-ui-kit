@@ -349,9 +349,8 @@ export const FilterListBox = forwardRef(function FilterListBox<
 
     const keysToAdd = currentSelectedKeys.filter((k) => !originalKeys.has(k));
 
-    // Keys already there leave the state as it is. With `items` and a render
-    // function the options, and so this effect, are new on every render, and
-    // a new set each time would render again for good.
+    // Keys already there leave the state as it is, so new options alone don't
+    // render the list again.
     if (keysToAdd.length) {
       setCustomKeys((prev) =>
         keysToAdd.every((key) => prev.has(key))
@@ -864,6 +863,12 @@ export const FilterListBox = forwardRef(function FilterListBox<
   }, [
     searchValue,
     enhancedChildren,
+    // The list's collection and its disabled options come from these too.
+    filterFn,
+    props.disabledKeys,
+    // A pointer or the list's own keys can move the focused option without
+    // this component. Read it again as focus enters or leaves.
+    isFocusWithin,
     selectionMode,
     selectedKey,
     selectedKeys,
