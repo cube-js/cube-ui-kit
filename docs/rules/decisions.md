@@ -12,6 +12,16 @@ Product and design questions a maintainer already answered, so nobody asks them 
 - **Accessibility and overlay behavior follow React Aria.** Departing from it takes a maintainer's decision in its own issue. Source: [Browser Support and Web Platform Guidance](../../AGENTS.md#browser-support-and-web-platform-guidance).
 - **Right-to-left is not widely supported yet.** A gap that shows only in right-to-left text is not a defect: don't fix it in another task, file an issue or report it as a review finding. Keep the direction handling that exists working. (2026-12-11)
 
+## Tooltips
+
+- **A warning icon on a row or a control explains itself in its tooltip,** not in extra visible text under the name: the icon already shows that something is off, and a visible description is too heavy. The tooltip opens on hover, on a tap and on keyboard focus of the row, and screen readers get the same text as an ARIA description. (2026-12-23, CUB-11928)
+- **The tooltip of a menu item or of an option in a picker opens on the side.** On mobile, or when neither side has room, it opens below, so it stays whole on the screen. UI Kit does the placing, so a consumer passes no `placement`. (2026-12-23, CUB-12392)
+
+## Lists, tables and menus
+
+- **An item held in a keyboard drag looks lifted:** surface, border and shadow, never faded, since a faded item reads as disabled. One line shows where it would drop, not one at every position. (2026-12-23, CUB-12362)
+- **An action in the bulk selection bar that opens a menu looks like the other actions,** without an arrow. (2026-12-23, CUB-12351)
+
 ## Performance
 
 - **A big change to a complex component must not make it slower.** For a change to what renders, state, context, measuring or listeners in a table, a list, a picker, a menu, a tree, a form or anything virtualized or draggable, the PR gives render or call counts per step (scroll, select, an arrow key, a drag step, a parent render with the same props) before and after. A step that renders or computes more items than before is a defect. Where a slowdown could come back unnoticed, a spec holds the counts, and never measures time. (2026-12-23)
