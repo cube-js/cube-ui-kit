@@ -1,5 +1,35 @@
 # @cube-dev/ui-kit
 
+## 0.242.0
+
+### Minor Changes
+
+- [#1928](https://github.com/cube-js/cube-ui-kit/pull/1928) [`6fd9b30bb`](https://github.com/cube-js/cube-ui-kit/commit/6fd9b30bbea86e2e8571996a81af3cb848c3e99d) Thanks [@tenphi](https://github.com/tenphi)! - A bulk action of `ItemTable` can open a menu over the selected rows: give it `menu`, which returns a `Menu` or a `CommandMenu`, instead of `onAction`. The menu closes on a pick, or stays open while the user ticks several items with `closeOnSelect: false`, and the selection stays either way. When a key press takes the bulk bar away, focus now moves to the "Select all" checkbox instead of the page.
+
+### Patch Changes
+
+- [#1928](https://github.com/cube-js/cube-ui-kit/pull/1928) [`6fd9b30bb`](https://github.com/cube-js/cube-ui-kit/commit/6fd9b30bbea86e2e8571996a81af3cb848c3e99d) Thanks [@tenphi](https://github.com/tenphi)! - Escape in a `CommandMenu` opened as a sub-menu closes it and returns focus to its item, so the next Escape closes the menu above. Before, focus fell to the page and the menu above stayed open.
+
+- [#1935](https://github.com/cube-js/cube-ui-kit/pull/1935) [`edf377dfd`](https://github.com/cube-js/cube-ui-kit/commit/edf377dfdec54dfe01039da1fe6dec5ab5762e45) Thanks [@tenphi](https://github.com/tenphi)! - Dragging with the pointer now works in long and scrolled lists. In a windowed `ItemTable`, `dropOnRow` and `isReorderable` find the row under the pointer. In any flat `ItemTable`, a row whose id equals a column's key takes a drop too. In Safari, a drag in scrolled `Tabs`, `ListBox`, `ItemTable` rows or `DataTable` columns no longer runs the list to its end. In every browser, the drop follows the list when it scrolls under a still pointer.
+
+- [#1932](https://github.com/cube-js/cube-ui-kit/pull/1932) [`632b51ef2`](https://github.com/cube-js/cube-ui-kit/commit/632b51ef25803a07a1a8866d76f29a4f36e82160) Thanks [@tenphi](https://github.com/tenphi)! - In forced colors (Windows High Contrast), a drag now shows the line where the item would land, in `ListBox`, `Tabs`, `ItemTable` rows and `DataTable` columns. The browser painted it in the page's own color.
+
+- [#1933](https://github.com/cube-js/cube-ui-kit/pull/1933) [`9f1cd6e95`](https://github.com/cube-js/cube-ui-kit/commit/9f1cd6e95591ddd824f3c878bcedf29ad2fc26f7) Thanks [@tenphi](https://github.com/tenphi)! - `FilterListBox` and `FilterPicker` with `allowsCustomValue`: the arrow keys and End now reach the typed custom value while other options match, and Enter picks it. With options passed as `items` and a render function, focus jumped back to the first match. The search input also names the option Enter picks (`aria-activedescendant`) after a click, a hover, a change of `disabledKeys` or `isDisabled`, and loading that hides options. `ListBox` gets `onFocusedKeyChange`, called when its focused option changes.
+
+  `FilterListBox` and `FilterPicker` with options passed as `items` and a render function now render no more than with options passed as elements, as you type, move or pick. Every option used to render on each key.
+
+- [#1932](https://github.com/cube-js/cube-ui-kit/pull/1932) [`632b51ef2`](https://github.com/cube-js/cube-ui-kit/commit/632b51ef25803a07a1a8866d76f29a4f36e82160) Thanks [@tenphi](https://github.com/tenphi)! - In a keyboard drag, the row of an `ItemTable`, the column header of a `DataTable` or the `ListBox` option you picked up now looks lifted, with the surface, border and shadow of the chip a pointer drag shows. Rows and headers used to fade as if disabled, and an option showed nothing.
+
+- [#1932](https://github.com/cube-js/cube-ui-kit/pull/1932) [`632b51ef2`](https://github.com/cube-js/cube-ui-kit/commit/632b51ef25803a07a1a8866d76f29a4f36e82160) Thanks [@tenphi](https://github.com/tenphi)! - A keyboard drag of `ItemTable` rows or `DataTable` columns now shows one drop line, where Enter would drop, instead of a line at every position.
+
+- [#1929](https://github.com/cube-js/cube-ui-kit/pull/1929) [`3e88212c7`](https://github.com/cube-js/cube-ui-kit/commit/3e88212c735ff7705ca8ef018872e2e848295f40) Thanks [@tenphi](https://github.com/tenphi)! - An arrow key in a `ListBox` now renders only the two options it changes instead of every option, so focus keeps up with a held key in long lists with sections and in reorderable lists. `Picker`, `ComboBox`, `SearchComboBox`, `FilterListBox` and `FilterPicker` get the same.
+
+- [#1929](https://github.com/cube-js/cube-ui-kit/pull/1929) [`3e88212c7`](https://github.com/cube-js/cube-ui-kit/commit/3e88212c735ff7705ca8ef018872e2e848295f40) Thanks [@tenphi](https://github.com/tenphi)! - A long `ListBox` now scrolls to the focused option when two keys come in quick succession, as End and then Home on a busy page. It could stay at the end, with the focused option out of view.
+
+- [#1934](https://github.com/cube-js/cube-ui-kit/pull/1934) [`56390aa0e`](https://github.com/cube-js/cube-ui-kit/commit/56390aa0e848a96aeac383d4928d87e3a82fafae) Thanks [@tenphi](https://github.com/tenphi)! - A submenu of `Menu.SubMenuTrigger` that a tap or a pen press opened stays open. On a touch screen in Chromium it closed by itself 300 ms after the tap.
+
+- [#1930](https://github.com/cube-js/cube-ui-kit/pull/1930) [`9b0223a09`](https://github.com/cube-js/cube-ui-kit/commit/9b0223a09d292d34ecf3c06b3028279fb3831aa4) Thanks [@tenphi](https://github.com/tenphi)! - In an `ItemTable` with checkboxes whose rows open, have a menu or drag, Tab always lands on a row, also on a second pass or after a click on a lower row. The row's checkbox comes right after it, as its `ItemTable.RowAction` and `⋮` do, and then Tab leaves the table. Space on a focused row selects it and Shift+Space extends the selection, in a tree table too, and the arrow keys stop on every row of a table that selects.
+
 ## 0.241.2
 
 ### Patch Changes
