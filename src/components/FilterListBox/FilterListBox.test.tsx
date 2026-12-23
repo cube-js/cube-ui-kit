@@ -1,5 +1,5 @@
 import { fireEvent } from '@testing-library/react';
-import { createRef, JSX } from 'react';
+import { createRef, JSX, useState } from 'react';
 
 import { FilterListBox, FilterPicker } from '../../index';
 import {
@@ -1318,6 +1318,122 @@ describe('<FilterListBox />', () => {
         rerender(getMultiple([]));
 
         expect(texts()).toEqual(['Banana', 'Apple']);
+      });
+
+      it.each([
+        ['defaultSelectedKey', { defaultSelectedKey: 'kiwi' }],
+        [
+          'defaultSelectedKeys',
+          { selectionMode: 'multiple', defaultSelectedKeys: ['apple', 'kiwi'] },
+        ],
+      ])(
+        'lists a custom value in `%s` until it is deselected',
+        async (_name, props) => {
+          renderWithRoot(getList(props));
+          expect(texts()).toEqual(['kiwi', 'Banana', 'Apple']);
+          await userEvent.click(screen.getByRole('option', { name: 'kiwi' }));
+
+          expect(texts()).toEqual(['Banana', 'Apple']);
+        },
+      );
+
+      it('lists a picked custom value first with no selection passed', async () => {
+        renderWithRoot(getList({}));
+        await userEvent.type(screen.getByRole('combobox'), 'kiwi{Enter}');
+        await userEvent.clear(screen.getByRole('combobox'));
+
+        expect(texts()).toEqual(['kiwi', 'Banana', 'Apple']);
+      });
+
+      it.each([
+        ['the caller holds', true],
+        ['the list holds', false],
+      ])(
+        'keeps the custom values and adds none with Select All, in a selection %s',
+        async (_name, isControlled) => {
+          const onSelectionChange = vi.fn();
+
+          function List() {
+            const [keys, setKeys] = useState<any>(['kiwi']);
+
+            return getList({
+              showSelectAll: true,
+              selectionMode: 'multiple',
+              ...(isControlled
+                ? { selectedKeys: keys }
+                : { defaultSelectedKeys: ['kiwi'] }),
+              onSelectionChange: (next: any) => {
+                onSelectionChange(next);
+                setKeys(next);
+              },
+            });
+          }
+
+          renderWithRoot(<List />);
+          await userEvent.click(screen.getByText('Select All'));
+          expect(texts().sort()).toEqual(['Apple', 'Banana', 'kiwi']);
+          // Taken out of "all", an option leaves the custom value selected.
+          await userEvent.click(screen.getByRole('option', { name: 'Apple' }));
+
+          expect(texts()).toEqual(['kiwi', 'Banana', 'Apple']);
+          expect(onSelectionChange.mock.calls).toEqual([
+            ['all'],
+            [expect.arrayContaining(['banana', 'kiwi'])],
+          ]);
+        },
+      );
+
+      it('keeps a custom value the caller refused to deselect with Select All', async () => {
+        function List() {
+          const [keys, setKeys] = useState<any>(['kiwi']);
+
+          return getList({
+            showSelectAll: true,
+            selectionMode: 'multiple',
+            selectedKeys: keys,
+            onSelectionChange: (next: any) => {
+              if (next === 'all') setKeys(next);
+            },
+          });
+        }
+
+        renderWithRoot(<List />);
+        await userEvent.click(screen.getByRole('option', { name: 'kiwi' }));
+        await userEvent.click(screen.getByText('Select All'));
+
+        expect(texts().sort()).toEqual(['Apple', 'Banana', 'kiwi']);
+      });
+
+      it('keeps the custom values and adds none with Select All in FilterPicker', async () => {
+        renderWithRoot(
+          <FilterPicker
+            allowsCustomValue
+            isCheckable
+            showSelectAll
+            aria-label="Fruit"
+            selectionMode="multiple"
+            defaultSelectedKeys={['kiwi']}
+          >
+            {fruit}
+          </FilterPicker>,
+        );
+        await userEvent.click(screen.getByRole('button'));
+        // The mark toggles without closing the picker, as the label would.
+        await userEvent.click(
+          screen
+            .getByRole('checkbox', { name: 'All' })
+            .querySelector('[data-element="CheckboxWrapper"]')!,
+        );
+
+        expect(texts().sort()).toEqual(['Apple', 'Banana', 'kiwi']);
+      });
+
+      it('lists "all" as a custom value when it is typed', async () => {
+        renderWithRoot(getList({}));
+        await userEvent.type(screen.getByRole('combobox'), 'all{Enter}');
+        await userEvent.clear(screen.getByRole('combobox'));
+
+        expect(texts()).toEqual(['all', 'Banana', 'Apple']);
       });
     });
 

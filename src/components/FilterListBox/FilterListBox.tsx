@@ -197,6 +197,22 @@ function hasSameKeys(a: string[], b: string[]) {
   return a.length === b.length && a.every((key, index) => key === b[index]);
 }
 
+/**
+ * The selected keys that are none of the caller's options. An empty string, as
+ * an empty form field may hold, is none.
+ */
+function getCustomKeys(
+  selection: Key[] | Key | null | undefined,
+  originalKeys: Set<string>,
+) {
+  if (selection == null) return [];
+
+  return Array.from(
+    typeof selection === 'object' ? selection : [selection],
+    String,
+  ).filter((key) => key !== '' && !originalKeys.has(key));
+}
+
 /** Whether no other option is in view. An empty section may be. */
 function isOnlyOption(collection: Collection<Node<unknown>>, key: Key) {
   for (const otherKey of collection.getKeys()) {
@@ -347,16 +363,25 @@ export const FilterListBox = forwardRef(function FilterListBox<
     return { originalKeys, originalTexts };
   }, [localCollectionState.collection]);
 
-  // Custom values the caller has selected now. An empty string, as an empty
-  // form field may hold, is none.
-  const selectedCustomKeys = useMemo(() => {
-    if (!allowsCustomValue || selectedKeys === 'all') return [];
+  const isMultiple = selectionMode === 'multiple';
 
-    return Array.from(
-      selectedKeys ?? (selectedKey != null ? [selectedKey] : []),
-      String,
-    ).filter((key) => key !== '' && !originalKeys.has(key));
-  }, [allowsCustomValue, selectedKeys, selectedKey, originalKeys]);
+  // The list holds the selection the caller doesn't. This copy follows it only
+  // to list its custom values, so only while they are allowed.
+  const [ownSelection, setOwnSelection] = useState(
+    isMultiple ? defaultSelectedKeys : defaultSelectedKey,
+  );
+  const callerSelection = isMultiple ? selectedKeys : selectedKey;
+  const currentSelection =
+    callerSelection === undefined ? ownSelection : callerSelection;
+
+  // Custom values selected now. "All" names none: it means every option.
+  const selectedCustomKeys = useMemo(
+    () =>
+      !allowsCustomValue || (isMultiple && currentSelection === 'all')
+        ? []
+        : getCustomKeys(currentSelection, originalKeys),
+    [allowsCustomValue, isMultiple, currentSelection, originalKeys],
+  );
 
   // Custom values selected so far. One stays listed when the caller selects
   // another, and goes when the user deselects it.
@@ -416,22 +441,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
         </Item>
       ));
 
-    // Identify which custom keys are currently selected so we can promote them.
-    const selectedKeysSet = new Set<string>();
-
-    if (selectionMode === 'multiple') {
-      if (selectedKeys === 'all') {
-        // When 'all' is selected, no custom items should be treated as selected
-        // since 'all' means all available items, not custom ones
-      } else {
-        Array.from(selectedKeys ?? []).forEach((k) =>
-          selectedKeysSet.add(String(k)),
-        );
-      }
-    } else {
-      if (selectedKey != null) selectedKeysSet.add(String(selectedKey));
-    }
-
+    const selectedKeysSet = new Set(selectedCustomKeys);
     const selectedCustom: ReactNode[] = [];
     const unselectedCustom: ReactNode[] = [];
 
@@ -457,9 +467,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
     children,
     customKeys,
     originalKeys,
-    selectionMode,
-    selectedKey,
-    selectedKeys,
+    selectedCustomKeys,
     searchValue,
     filter,
     contains,
@@ -770,11 +778,13 @@ export const FilterListBox = forwardRef(function FilterListBox<
     const getSelectableKey = (key: Key | null | undefined) =>
       key != null ? selectableKeys.get(String(key)) : undefined;
 
+    // Read from the list, which also holds a selection the caller doesn't.
     const getFirstSelectedKey = () => {
-      if (selectionMode !== 'multiple') return getSelectableKey(selectedKey);
-      if (!selectedKeys || selectedKeys === 'all') return undefined;
+      const { rawSelection } = selectionManager;
 
-      for (const key of selectedKeys) {
+      if (rawSelection === 'all') return undefined;
+
+      for (const key of rawSelection) {
         const selectableKey = getSelectableKey(key);
 
         if (selectableKey != null) return selectableKey;
@@ -916,28 +926,13 @@ export const FilterListBox = forwardRef(function FilterListBox<
   // Handler must be defined before we render ListBox so we can pass it.
   const handleSelectionChange = (selection: any) => {
     if (allowsCustomValue) {
-      // Normalize current selection into an array of string keys
-      let selectedValues: string[] = [];
-
-      if (selection != null) {
-        if (Array.isArray(selection)) {
-          selectedValues = selection.map(String);
-        } else {
-          selectedValues = [String(selection)];
-        }
-      }
-
-      // Build next custom keys set based on selected values
-      const nextSet = new Set<string>();
-
-      selectedValues.forEach((val) => {
-        if (val !== '' && !originalKeys.has(val)) {
-          nextSet.add(val);
-        }
-      });
-
-      // Update internal custom keys state
-      setKnownCustomKeys(nextSet);
+      setOwnSelection(selection);
+      // Select All takes no custom value out of the list.
+      setKnownCustomKeys(
+        isMultiple && selection === 'all'
+          ? customKeys
+          : new Set(getCustomKeys(selection, originalKeys)),
+      );
     }
 
     if (externalOnSelectionChange) {
