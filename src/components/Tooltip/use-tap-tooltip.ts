@@ -14,7 +14,12 @@ import type { CubeTooltipProviderProps } from './TooltipProvider';
 /** The tooltip options a tap reads, from the trigger's tooltip config. */
 export type TapTooltipOptions = Pick<
   CubeTooltipProviderProps,
-  'isOpen' | 'defaultOpen' | 'onOpenChange' | 'isDisabled' | 'isMaterial'
+  | 'isOpen'
+  | 'defaultOpen'
+  | 'onOpenChange'
+  | 'isDisabled'
+  | 'isMaterial'
+  | 'isTapOpen'
 > & {
   /**
    * Leave a tap that lands in a control (`CONTROL_SELECTOR`), the trigger or
@@ -105,6 +110,7 @@ export function useTapTooltip({
   onOpenChange,
   isDisabled,
   isMaterial,
+  isTapOpen,
   yieldToControls,
   guardRef: externalGuardRef,
 }: TapTooltipOptions) {
@@ -239,6 +245,9 @@ export function useTapTooltip({
       // tooltip takes it, so it doesn't reach what it covers, and the portal
       // carries it to the guard, whose tap closes it.
       isMaterial: isMaterial ?? isTapped,
+      // One a tap on an outer guard opened passes through here: an `InfoBadge`
+      // renders a `TooltipProvider`, which runs this hook again.
+      isTapOpen: isTapOpen || isTapped,
     },
   };
 }

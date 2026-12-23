@@ -7,6 +7,7 @@ import {
   renderWithRoot,
   screen,
   userEvent,
+  wait,
   waitFor,
 } from '../../test';
 import { Button } from '../Button/Button';
@@ -230,6 +231,59 @@ describe('<TooltipProvider />', () => {
 
     // A row or a column header that opens, sorts or selects on a click keeps
     // doing so when the tap lands on a tooltip trigger in it.
+    it('tells the consumer of each open and close once, and of no unmount', async () => {
+      const onOpenChange = vi.fn();
+      const { unmount } = renderWithRoot(
+        <TooltipProvider title="Details" onOpenChange={onOpenChange}>
+          {(triggerProps, ref) => (
+            <span {...triggerProps} ref={ref as RefObject<HTMLSpanElement>}>
+              Trigger
+            </span>
+          )}
+        </TooltipProvider>,
+      );
+      const trigger = screen.getByText('Trigger');
+
+      await tap(trigger);
+      await tap(trigger);
+      await waitFor(() =>
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
+      );
+      await tap(trigger);
+
+      expect(onOpenChange.mock.calls).toEqual([[true], [false], [true]]);
+
+      unmount();
+      // Longer than the delayed close of a tooltip that is still mounted.
+      await wait(600);
+
+      expect(onOpenChange).toHaveBeenCalledTimes(3);
+    });
+
+    it('leaves the next hover its delay after it closes', async () => {
+      renderWithRoot(
+        <>
+          <Tag tooltip="Tapped">Tag</Tag>
+          <Button tooltip="Hovered">Save</Button>
+        </>,
+      );
+      const tag = screen.getByText('Tag');
+
+      await tap(tag);
+      await screen.findByRole('tooltip');
+      await tap(tag);
+      await waitFor(() =>
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
+      );
+      // React Stately keeps tooltips instant for a while after one closes.
+      await act(() => wait(600));
+
+      await hoverWithPointer(screen.getByRole('button'));
+
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      expect(await screen.findByRole('tooltip')).toHaveTextContent('Hovered');
+    });
+
     it('lets the tap reach a click handler around it', async () => {
       const onRowClick = vi.fn();
 

@@ -251,6 +251,12 @@ export interface CubeTooltipTriggerProps extends TooltipTriggerProps {
    * Useful when trigger already handles focus or uses render props pattern.
    */
   disableFocusableProvider?: boolean;
+  /**
+   * @private
+   * Whether a tap opened the tooltip. `useTapTooltip` sets it with `isOpen`, so
+   * that React Stately closes any other open tooltip, and this one later.
+   */
+  isTapOpen?: boolean;
 }
 
 /** The `TooltipTrigger` options `useTooltipTriggerBinding` reads. */
@@ -338,6 +344,7 @@ export function useTooltipTriggerBinding(
     onOpenChange,
     defaultOpen,
     fallsBelow,
+    isTapOpen,
   } = props;
 
   let internalRef = useRef<HTMLElement>(null!);
@@ -345,6 +352,23 @@ export function useTooltipTriggerBinding(
   let overlayRef = useRef<HTMLDivElement>(null);
 
   let state = useTooltipTriggerState({ delay, ...props });
+
+  // React Stately keeps one tooltip open at a time, but knows only of those its
+  // own `open()` opened, and a tap sets `isOpen` instead.
+  const claimTap = useEffectEvent(() => state.open(true));
+  // It must hear of the close too, or the next hover would show its tooltip
+  // with no delay. Still open here means the trigger unmounts: the delayed
+  // close is then cancelled with it, so `onOpenChange` isn't called, as for a
+  // tooltip opened by hover.
+  const releaseTap = useEffectEvent(() => state.close(!state.isOpen));
+
+  useLayoutEffect(() => {
+    if (!isTapOpen) return;
+
+    claimTap();
+
+    return () => releaseTap();
+  }, [isTapOpen]);
 
   // A tooltip with nothing to show is a disabled one.
   const isTooltipDisabled = isDisabled || isEmptyTooltip(tooltip);
