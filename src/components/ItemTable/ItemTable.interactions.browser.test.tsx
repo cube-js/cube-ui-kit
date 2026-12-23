@@ -1048,8 +1048,13 @@ describe('ItemTable flat virtual focus over rows of very different heights', () 
       await expectEndsOn(next);
       await key('{Home}');
       await expectEndsOn('r0');
-      await key('{PageDown}{PageUp}');
+
+      // Up from there: how far depends on the height of the row it starts on.
+      await key('{PageDown}');
+      await expectEndsOn(next);
+      await key('{PageUp}');
       await waitForScrollEnd();
+      expect(row(next)).not.toHaveFocus();
       await expectEndsOn((document.activeElement as HTMLElement).dataset.key!);
     });
 
@@ -1087,7 +1092,14 @@ describe('ItemTable flat virtual focus over rows of very different heights', () 
     });
 
     it('leaves a row taller than the table where an arrow key does', async () => {
-      renderTallTable(TREE);
+      // Every row is taller than the table, so a page is one row.
+      renderTallTable({
+        ...TREE,
+        data: TALL_ROWS.map((record) => ({
+          ...record,
+          description: SENTENCE.repeat(3),
+        })),
+      });
       await enterTable();
 
       const offset = () =>
@@ -1100,7 +1112,8 @@ describe('ItemTable flat virtual focus over rows of very different heights', () 
       const byArrow = offset();
 
       await key('{Home}');
-      await expectEndsOn('r0');
+      await waitForScrollEnd();
+      expect(row('r0')).toHaveFocus();
       await key('{PageDown}');
       await waitForScrollEnd();
       expect(row('r1')).toHaveFocus();
