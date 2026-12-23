@@ -34,7 +34,14 @@ describe('CommandMenu height in an overlay', () => {
 
     const menu = await screen.findByTestId('CommandMenu');
 
-    await waitFor(() => expect(document.getAnimations()).toHaveLength(0));
+    await waitFor(() => {
+      const tray = screen.queryByTestId('Tray');
+
+      // A tray slides up as it opens, and has no translate once in place.
+      if (tray) expect(getComputedStyle(tray).translate).toBe('none');
+
+      expect(document.getAnimations()).toHaveLength(0);
+    });
 
     return menu;
   }
