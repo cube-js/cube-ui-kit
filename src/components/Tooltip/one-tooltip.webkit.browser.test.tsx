@@ -35,6 +35,9 @@ const getTips = () =>
 const expectTips = (...tips: string[]) =>
   waitFor(() => expect(getTips()).toEqual(tips), { timeout: 2000 });
 
+/** Longer than the open delay and the time tooltips stay instant. */
+const settle = () => act(() => wait(900));
+
 const badge = <InfoBadge qa="Badge" tooltip={BADGE} />;
 
 const LISTS: [name: string, role: string, list: ReactElement][] = [
@@ -158,12 +161,41 @@ describe('a tap that opens a tooltip', () => {
     await tap(screen.getByText('Elsewhere'));
     await expectTips();
   });
+
+  /**
+   * React Stately has one timer for the open every hover schedules. It runs
+   * once tooltips are no longer instant, which any trigger's close brings on
+   * while the tapped tooltip stays open.
+   */
+  it('closes for one a hover opens after its delay', async () => {
+    renderWithRoot(
+      <div style={{ padding: 100, display: 'grid', gap: 80 }}>
+        <Button tooltip="First">First</Button>
+        <Tag qa="Target" tooltip="Opened">
+          Tag
+        </Tag>
+        <Button tooltip="Second">Second</Button>
+        <p>Elsewhere</p>
+      </div>,
+    );
+
+    // Two moves, so that the last input is the mouse, not an earlier tap.
+    await pointer.hover(screen.getByText('Elsewhere'));
+    await settle();
+    await pointer.hover(screen.getByRole('button', { name: 'First' }));
+    await expectTips('First');
+    await tap(screen.getByTestId('Target'));
+    await expectTips('Opened');
+    await pointer.hover(screen.getByText('Elsewhere'));
+    await settle();
+    await expectTips('Opened');
+
+    await pointer.hover(screen.getByRole('button', { name: 'Second' }));
+    await expectTips('Second');
+  });
 });
 
 describe('the pointer back on an item from a badge inside it', () => {
-  /** Longer than the open delay and the time tooltips stay instant. */
-  const settle = () => act(() => wait(900));
-
   async function hoverLabel(role: string) {
     await pointer.hover(screen.getAllByRole(role)[0], {
       position: { x: 20, y: 10 },
@@ -208,6 +240,22 @@ describe('the pointer back on an item from a badge inside it', () => {
       await expectTips();
     },
   );
+
+  /** A key press closes nothing on the badge, but ends the instant tooltips. */
+  it('opens it after a key press too', async () => {
+    const [, role, list] = LISTS[0];
+
+    await openList(role, list);
+    await hoverLabel(role);
+    await expectTips(ROW);
+    await hoverBadge();
+    await expectTips(BADGE);
+    await pointer.keyboard('{Shift}');
+    await settle();
+    await expectTips(BADGE);
+    await hoverLabel(role);
+    await expectTips(ROW);
+  });
 
   it.each<[string, () => Promise<void>]>([
     ['Escape', () => pointer.keyboard('{Escape}')],

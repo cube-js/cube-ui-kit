@@ -229,8 +229,6 @@ describe('<TooltipProvider />', () => {
       expect(onOpenChange).toHaveBeenLastCalledWith(true);
     });
 
-    // A row or a column header that opens, sorts or selects on a click keeps
-    // doing so when the tap lands on a tooltip trigger in it.
     it('tells the consumer of each open and close once, and of no unmount', async () => {
       const onOpenChange = vi.fn();
       const { unmount } = renderWithRoot(
@@ -284,6 +282,8 @@ describe('<TooltipProvider />', () => {
       expect(await screen.findByRole('tooltip')).toHaveTextContent('Hovered');
     });
 
+    // A row or a column header that opens, sorts or selects on a click keeps
+    // doing so when the tap lands on a tooltip trigger in it.
     it('lets the tap reach a click handler around it', async () => {
       const onRowClick = vi.fn();
 

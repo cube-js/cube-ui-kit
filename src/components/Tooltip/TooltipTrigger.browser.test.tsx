@@ -236,6 +236,36 @@ describe('tooltip positioning', () => {
     );
     unmount();
   });
+
+  it('stays centered on a trigger that changes width', async () => {
+    const content = (label: string) => (
+      <div style={{ padding: 150 }}>
+        <TooltipTrigger defaultOpen placement="bottom">
+          {(props, ref) => (
+            <button {...props} ref={ref as never} type="button">
+              {label}
+            </button>
+          )}
+          <Tooltip>Details</Tooltip>
+        </TooltipTrigger>
+      </div>
+    );
+    const { rerender } = renderWithRoot(content('Copy'));
+
+    await settle();
+    rerender(content('Copied to the clipboard'));
+
+    await waitFor(() => {
+      const tooltip = screen.getByRole('tooltip').getBoundingClientRect();
+      const trigger = screen.getByRole('button').getBoundingClientRect();
+
+      expect(
+        Math.abs(
+          tooltip.left + tooltip.width / 2 - trigger.left - trigger.width / 2,
+        ),
+      ).toBeLessThan(1);
+    });
+  });
 });
 
 describe('tooltip flipping', () => {
@@ -371,36 +401,6 @@ describe('tooltip of an item in an opening list', () => {
     expect(tooltip).toHaveAttribute('data-placement', side);
     expect(Math.abs(gap - 8)).toBeLessThan(1);
   });
-
-  it('stays centered on a trigger that changes width', async () => {
-    const content = (label: string) => (
-      <div style={{ padding: 150 }}>
-        <TooltipTrigger defaultOpen placement="bottom">
-          {(props, ref) => (
-            <button {...props} ref={ref as never} type="button">
-              {label}
-            </button>
-          )}
-          <Tooltip>Details</Tooltip>
-        </TooltipTrigger>
-      </div>
-    );
-    const { rerender } = renderWithRoot(content('Copy'));
-
-    await settle();
-    rerender(content('Copied to the clipboard'));
-
-    await waitFor(() => {
-      const tooltip = screen.getByRole('tooltip').getBoundingClientRect();
-      const trigger = screen.getByRole('button').getBoundingClientRect();
-
-      expect(
-        Math.abs(
-          tooltip.left + tooltip.width / 2 - trigger.left - trigger.width / 2,
-        ),
-      ).toBeLessThan(1);
-    });
-  });
 });
 
 describe('tooltip of a list item, by the room around the item', () => {
@@ -453,7 +453,6 @@ describe('tooltip of a list item, by the room around the item', () => {
       </div>,
     );
     await userEvent.keyboard('{Tab}');
-    // The last item has the least room below it.
     await screen.findByRole('tooltip');
     await settle();
 

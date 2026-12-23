@@ -848,6 +848,51 @@ export const SectionsWithTooltips = (props) => {
   );
 };
 
+/**
+ * The menu leaves no room for a tooltip on either side, so it opens below its
+ * item, as it does on mobile.
+ */
+export const ItemTooltipBelow = () => (
+  <Block padding="2.5x">
+    <Menu aria-label="Agents">
+      <Menu.Item
+        key="missing"
+        qa="MissingAgent"
+        icon={<IconBulb />}
+        // `delay: 0` only so the snapshot does not depend on the open delay
+        tooltip={{
+          title:
+            'This agent no longer exists. Viewers get the default one instead',
+          delay: 0,
+        }}
+      >
+        Finance agent
+      </Menu.Item>
+      <Menu.Item key="default" icon={<IconBook />}>
+        Default agent
+      </Menu.Item>
+      <Menu.Item key="sales" icon={<IconReload />}>
+        Sales agent
+      </Menu.Item>
+    </Menu>
+  </Block>
+);
+
+ItemTooltipBelow.play = async ({ canvasElement }) => {
+  const item = await within(canvasElement).findByTestId('MissingAgent');
+
+  // The leading `unhover` tells React Aria that a pointer is in use.
+  await userEvent.unhover(item);
+  await userEvent.hover(item);
+
+  const tooltip = await waitForOverlay('tooltip');
+
+  await waitFor(() =>
+    expect(tooltip).toHaveAttribute('data-placement', 'bottom'),
+  );
+  await waitForTransitions();
+};
+
 // ItemWithTooltip.play = async ({ canvasElement }) => {
 //   const canvas = within(canvasElement);
 //   const button = (await canvas.getAllByRole('button'))[0];

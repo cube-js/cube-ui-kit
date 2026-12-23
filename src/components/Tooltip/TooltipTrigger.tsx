@@ -390,16 +390,35 @@ export function useTooltipTriggerBinding(
   let tooltipTriggerRef = externalRef ?? internalRef;
   let overlayRef = useRef<HTMLDivElement>(null);
 
-  let state = useTooltipTriggerState({ delay, ...props });
+  // Whether React Stately closed the tooltip, rather than what set `isOpen`.
+  const isClosedByStateRef = useRef(false);
+
+  let state = useTooltipTriggerState({
+    delay,
+    ...props,
+    onOpenChange: (isNowOpen) => {
+      if (!isNowOpen) isClosedByStateRef.current = true;
+
+      onOpenChange?.(isNowOpen);
+    },
+  });
 
   // React Stately keeps one tooltip open at a time, but knows only of those its
   // own `open()` opened, and a tap sets `isOpen` instead.
-  const claimTap = useEffectEvent(() => state.open(true));
+  const claimTap = useEffectEvent(() => {
+    isClosedByStateRef.current = false;
+    state.open(true);
+  });
   // It must hear of the close too, or the next hover would show its tooltip
-  // with no delay. Still open here means the trigger unmounts: the delayed
-  // close is then cancelled with it, so `onOpenChange` isn't called, as for a
-  // tooltip opened by hover.
-  const releaseTap = useEffectEvent(() => state.close(!state.isOpen));
+  // with no delay. Not of its own, though: `close()` cancels the open another
+  // trigger has scheduled, which is what closed this one.
+  //
+  // Still open here means the trigger unmounts: the delayed close is then
+  // cancelled with it, so `onOpenChange` isn't called, as for a tooltip opened
+  // by hover.
+  const releaseTap = useEffectEvent(() => {
+    if (!isClosedByStateRef.current) state.close(!state.isOpen);
+  });
 
   useLayoutEffect(() => {
     if (!isTapOpen) return;
@@ -457,7 +476,9 @@ export function useTooltipTriggerBinding(
       event.pointerType !== 'touch' &&
       isLeavingNestedTooltip(event)
     ) {
-      state.open();
+      // At once, as between any two tooltips. A scheduled open would be
+      // cancelled by the nested trigger, which closes its own right after this.
+      state.open(true);
     }
   };
 

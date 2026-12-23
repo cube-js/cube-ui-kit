@@ -171,6 +171,8 @@ const INTERNAL_PROPS = new Set([
   'shouldUpdate', 'validationDelay', 'message', 'showActions',
   'childItems', 'hasChildItems', 'ping', 'referrerPolicy', 'routerOptions',
   'allValueProps', 'listStateRef', '_internalCollection', '_forceShowDevWarning',
+  // Set by `useTapTooltip` alone, on the tooltips it opens
+  'isTapOpen',
   'descriptionPlacement', 'isDummy', 'activeWrap', 'targetRef',
   'disableFocusableProvider', 'multiLine', 'trigger',
   'resize', 'loadingIndicator', 'customValueProps', 'newCustomValueProps',
