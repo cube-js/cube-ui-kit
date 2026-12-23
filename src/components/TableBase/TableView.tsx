@@ -77,6 +77,7 @@ import { TableHeaderCell } from './TableHeaderCell';
 import { TableRowDropIndicator } from './TableRow';
 import {
   captionColSpans,
+  isOperableRow,
   lastColumnFlag,
   pinStyle,
   renderColumnSpacer,
@@ -2132,6 +2133,77 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       (rowLink != null && hasRowLinkColumn) ||
       onRowAction != null ||
       isMenuEnabled);
+  /* ── the rows' inputs ────────────────────────────────────────────────────
+   * What a row reads of the table, in three parts: `rowSettings`, the same for
+   * all of them, `rowState`, a row's own, and `rowHandlers`, for its events.
+   * See "A row declares what it reads" in `AGENTS.md`.
+   * ──────────────────────────────────────────────────────────────────────── */
+  const treeColumnKey = tree?.columnKey;
+  const isRowSelectionEnabled = !!selection?.isEnabled;
+  const isCellSelectionEnabled = !!cellSelection?.isEnabled;
+  // Without a tab stop there is no data column or row to move between.
+  const hasCellNavigation = cellNav.activeCell != null;
+  const hasCellMenu = cellMenu != null;
+  const hasRowAction = onRowAction != null;
+  // One identity until a field changes, for every row's memo: React Compiler
+  // leaves this component out, and the dependency lint keeps the list complete.
+  const rowSettings = useMemo(
+    (): TableRowSettings<T> => ({
+      tableId,
+      columns,
+      segments: bodyColumns,
+      tints,
+      isStriped,
+      dragCollectionId,
+      treeColumnKey,
+      hasFlatRowNavigation,
+      hasCellNavigation,
+      isReorderable,
+      isRowSelectionEnabled,
+      selectionTooltip,
+      isCellSelectionEnabled,
+      isCellSelectable,
+      hasCellMenu,
+      hasRowAction,
+      rowLink: hasRowLinkColumn ? rowLink : undefined,
+      rowMenu: isMenuEnabled ? rowMenu : undefined,
+      hasMenuTrigger: hasMenuColumn,
+      rowMenuTriggerProps,
+      // Layers keep a consumer's `null` resets (coding.md, Tasty lint rules).
+      rowMenuTriggerStyles: mergeStyleLayers(
+        ROW_MENU_TRIGGER_STYLES,
+        rowMenuTriggerProps?.styles,
+      ),
+      primaryRowAction,
+      getRowProps,
+    }),
+    [
+      tableId,
+      columns,
+      bodyColumns,
+      tints,
+      isStriped,
+      dragCollectionId,
+      treeColumnKey,
+      hasFlatRowNavigation,
+      hasCellNavigation,
+      isReorderable,
+      isRowSelectionEnabled,
+      selectionTooltip,
+      isCellSelectionEnabled,
+      isCellSelectable,
+      hasCellMenu,
+      hasRowAction,
+      hasRowLinkColumn,
+      rowLink,
+      isMenuEnabled,
+      rowMenu,
+      hasMenuColumn,
+      rowMenuTriggerProps,
+      primaryRowAction,
+      getRowProps,
+    ],
+  );
   const [focusedRow, setFocusedRow] = useState<{
     key: Key | null;
     index: number;
@@ -2149,16 +2221,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     isCell?: boolean;
   } | null>(null);
 
-  // Whether flat row navigation stops on the row: every row of a table that
-  // selects, or the keys could not reach a row's checkbox. A disabled row is
-  // focusable, as WAI-ARIA keeps a disabled row reachable; the row action,
-  // link, menu and selection guards keep it inert.
+  // Whether flat row navigation stops on the row. A disabled row is focusable,
+  // as WAI-ARIA keeps a disabled row reachable; the row action, link, menu and
+  // selection guards keep it inert.
   function isFocusableRow(row: T, index: number, key: Key) {
     return (
-      selection?.isEnabled ||
-      isReorderable ||
-      onRowAction != null ||
-      (hasRowLinkColumn && rowLink?.(row, index) !== undefined) ||
+      isOperableRow(rowSettings, row, index) ||
       !isMenuEmpty(rowMenuItems(row, index, key))
     );
   }
@@ -2925,79 +2993,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     return true;
   }
 
-  /* ── the rows' inputs ────────────────────────────────────────────────────
-   * What a row reads of the table, in three parts: `rowSettings`, the same for
-   * all of them, `rowState`, a row's own, and `rowHandlers`, for its events.
-   * See "A row declares what it reads" in `AGENTS.md`.
-   * ──────────────────────────────────────────────────────────────────────── */
-  const treeColumnKey = tree?.columnKey;
-  const isRowSelectionEnabled = !!selection?.isEnabled;
-  const isCellSelectionEnabled = !!cellSelection?.isEnabled;
-  const hasCellNavigation = cellNav.isEnabled;
-  const hasCellTabStop = cellNav.activeCell != null;
-  const hasCellMenu = cellMenu != null;
-  const hasRowAction = onRowAction != null;
-  // One identity until a field changes, for every row's memo: React Compiler
-  // leaves this component out, and the dependency lint keeps the list complete.
-  const rowSettings = useMemo(
-    (): TableRowSettings<T> => ({
-      tableId,
-      columns,
-      segments: bodyColumns,
-      tints,
-      isStriped,
-      dragCollectionId,
-      treeColumnKey,
-      hasFlatRowNavigation,
-      hasCellNavigation,
-      hasCellTabStop,
-      isReorderable,
-      isRowSelectionEnabled,
-      selectionTooltip,
-      isCellSelectionEnabled,
-      isCellSelectable,
-      hasCellMenu,
-      hasRowAction,
-      rowLink: hasRowLinkColumn ? rowLink : undefined,
-      rowMenu: isMenuEnabled ? rowMenu : undefined,
-      hasMenuTrigger: hasMenuColumn,
-      rowMenuTriggerProps,
-      // Layers keep a consumer's `null` resets (coding.md, Tasty lint rules).
-      rowMenuTriggerStyles: mergeStyleLayers(
-        ROW_MENU_TRIGGER_STYLES,
-        rowMenuTriggerProps?.styles,
-      ),
-      primaryRowAction,
-      getRowProps,
-    }),
-    [
-      tableId,
-      columns,
-      bodyColumns,
-      tints,
-      isStriped,
-      dragCollectionId,
-      treeColumnKey,
-      hasFlatRowNavigation,
-      hasCellNavigation,
-      hasCellTabStop,
-      isReorderable,
-      isRowSelectionEnabled,
-      selectionTooltip,
-      isCellSelectionEnabled,
-      isCellSelectable,
-      hasCellMenu,
-      hasRowAction,
-      hasRowLinkColumn,
-      rowLink,
-      isMenuEnabled,
-      rowMenu,
-      hasMenuColumn,
-      rowMenuTriggerProps,
-      primaryRowAction,
-      getRowProps,
-    ],
-  );
   const rowHandlers = useStableHandlers<TableRowHandlers<T>>({
     toggleRow: (rowKey) => selection?.toggleRow(rowKey),
     captureShift: (event) => selection?.captureShift(event),

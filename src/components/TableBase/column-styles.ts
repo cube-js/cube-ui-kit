@@ -4,7 +4,7 @@ import type { Styles } from '@tenphi/tasty';
 
 /**
  * Stamped on a body cell that carries a column's own `cellStyles` class, by
- * `TableView`. The class's rule is anchored on it, see `SELF`.
+ * `TableRowCells`. The class's rule is anchored on it, see `SELF`.
  */
 const COLUMN_STYLES_ATTR = 'data-column-styles';
 

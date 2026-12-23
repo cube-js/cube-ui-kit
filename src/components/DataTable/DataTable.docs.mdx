@@ -143,6 +143,8 @@ Per column, on `CubeDataTableColumn`: `width` (px or `'content'`), `minWidth`, `
 - **`isVirtualized`** `boolean | 'auto'` (default: `'auto'`) — On when the grid is height-bounded and has more rows than the threshold. Ignored when `isAutoHeight` is enabled.
 - **`virtualizeThreshold`** `number`
 
+A row renders again only when something it shows changed, as in [ItemTable](/docs/data-itemtable--docs#virtualization). So keep `columns`, `getRowProps` and `isCellSelectable` at module level or memoized: a new one renders every row. A `render` that reads a value from outside the row needs that value in the dependencies of its `useMemo`, and a changed record needs a new object, not a mutated one.
+
 Wide bounded tables window default text body cells, `dataType: 'number'` columns included, horizontally while retaining all headers and the complete grouped-column layout. Pinned/structural columns, row headers, tree disclosure, `width: 'content'` columns, wrapping cells, custom renderers and columns with `cellStyles` of their own remain mounted. Custom body/row/cell styles, arbitrary `cellProps` and auto-height or `isVirtualized={false}` retain the complete body layout. Logical cell-range selection and copy include offscreen columns.
 
 - **`overscan`** `number`

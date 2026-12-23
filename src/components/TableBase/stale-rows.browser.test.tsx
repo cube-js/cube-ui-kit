@@ -542,6 +542,29 @@ const dataTable = (props: Partial<CubeDataTableProps<Item>>) => (
   />
 );
 
+it('keeps a cell inert when `isCellSelectable` gives no answer', async () => {
+  renderWithRoot(
+    dataTable({ isCellSelectable: () => undefined as unknown as boolean }),
+  );
+  await settle();
+
+  for (const cell of screen.getAllByRole('gridcell'))
+    expect(cell).not.toHaveAttribute('aria-selected');
+});
+
+it('takes a column named like a property of every object', async () => {
+  renderWithRoot(
+    dataTable({
+      columns: [
+        { key: 'constructor', title: 'Class', getValue: () => 'Value' },
+      ],
+    }),
+  );
+  await settle();
+
+  expect(screen.getAllByText('Value')).toHaveLength(ITEMS.length);
+});
+
 describe('DataTable rows after a change', () => {
   it.each(DATA_CASES)('show %s', async (_, after, before = {}) => {
     await expectFreshRows(
@@ -627,6 +650,23 @@ describe('A row that did not render', () => {
       ).toEqual(['a', 'b', 'd']),
     );
     await act(async () => fireDragEvent(row('a'), 'dragend', data, 0));
+  });
+
+  it('opens a cell menu for the latest range', async () => {
+    const cellMenu = vi.fn((_: { range?: object }) => menuOf('Copy'));
+    const cell = (key: string) =>
+      row(key).querySelector<HTMLElement>('[data-key="total"]')!;
+
+    renderWithRoot(dataTable({ cellMenu }));
+    await settle();
+    await userEvent.click(cell('a'));
+    fireEvent.pointerDown(cell('c'), { button: 0, shiftKey: true });
+    fireEvent.pointerUp(cell('c'));
+    fireEvent.contextMenu(cell('b'));
+
+    expect(cellMenu.mock.lastCall![0].range).toEqual(
+      range('a', 'c', ['total', 'total']),
+    );
   });
 
   it('extends the latest cell range', async () => {

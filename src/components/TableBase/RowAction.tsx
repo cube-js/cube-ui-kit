@@ -16,7 +16,7 @@ interface RowActionContextValue {
   isDisabled: boolean;
 }
 
-/** Provided by `TableView` around each body row's cells. */
+/** Provided by `TableRowCells` around each body row's cells. */
 export const RowActionContext = createContext<RowActionContextValue | null>(
   null,
 );

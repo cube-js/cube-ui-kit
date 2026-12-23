@@ -100,6 +100,8 @@ async function expectScrollToRender(distance: number) {
   const to = tabStop();
   const expected = new Set(rowKeys().filter((key) => !mounted.has(key)));
 
+  // Or the scroll brought nothing in, and there is nothing to check.
+  expect(expected.size).toBeGreaterThan(0);
   expect(expected.size).toBeLessThanOrEqual(2);
   if (from !== to) {
     if (from) expected.add(from);
@@ -145,7 +147,29 @@ afterEach(async () => {
   if (isVirtualDragging()) await act(press('{Escape}'));
 });
 
+let renderedRows: string[] = [];
+
+/** Runs as the `<tr>` renders, which has a memo of its own. */
+const getRowProps = ({ row }: { row: Item }) => {
+  renderedRows.push(row.id);
+
+  return undefined;
+};
+
 describe('ItemTable renders', () => {
+  it('no `<tr>` but those of the rows that changed', async () => {
+    renderItems({ getRowProps });
+    await settle();
+    renderedRows = [];
+
+    await expectScrollToRender(41);
+    expect(new Set(renderedRows)).toEqual(new Set(rendered));
+
+    renderedRows = [];
+    await rowsRenderedBy(() => checkbox('r3').click());
+    expect(new Set(renderedRows)).toEqual(new Set(['r3']));
+  });
+
   it('the rows a scroll brings in', async () => {
     renderItems();
 

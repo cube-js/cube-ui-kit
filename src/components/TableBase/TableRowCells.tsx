@@ -76,8 +76,6 @@ export interface TableRowSettings<T> {
   hasFlatRowNavigation: boolean;
   /** The keys move between cells, so each cell takes focus. */
   hasCellNavigation: boolean;
-  /** Cell navigation has a place for the tab stop. */
-  hasCellTabStop: boolean;
   isReorderable: boolean;
 
   /* row selection */
@@ -200,7 +198,7 @@ export interface TableRowState<T> {
   isExpanded: boolean;
 }
 
-export interface TableRowCellsProps<T> extends TableRowState<T> {
+interface TableRowCellsProps<T> extends TableRowState<T> {
   settings: TableRowSettings<T>;
   handlers: TableRowHandlers<T>;
   /**
@@ -328,15 +326,16 @@ export function rowMerges(
   runs: ReadonlyMap<string, readonly number[]> | undefined,
   rowIndex: number,
 ): string | undefined {
-  const merges: Record<string, RowMerge> = {};
+  // Entries, not an object by column key: a key can be `constructor`.
+  const merges: [columnKey: string, merge: RowMerge][] = [];
 
   runs?.forEach((runStarts, columnKey) => {
     const position = mergePosition(runStarts, rowIndex);
 
-    if (position) merges[columnKey] = [position, runStarts[rowIndex]];
+    if (position) merges.push([columnKey, [position, runStarts[rowIndex]]]);
   });
 
-  return Object.keys(merges).length ? JSON.stringify(merges) : undefined;
+  return merges.length ? JSON.stringify(merges) : undefined;
 }
 
 /** Default text keeps its tooltip tree while the virtual window moves. */
@@ -516,6 +515,24 @@ export function resolveRowMenu<T>(
   });
 }
 
+/**
+ * Whether flat row navigation stops on the row for a reason other than its
+ * menu: every row of a table that selects, or the keys could not reach a row's
+ * checkbox.
+ */
+export function isOperableRow<T>(
+  settings: TableRowSettings<T>,
+  row: T,
+  rowIndex: number,
+) {
+  return (
+    settings.isRowSelectionEnabled ||
+    settings.isReorderable ||
+    settings.hasRowAction ||
+    settings.rowLink?.(row, rowIndex) !== undefined
+  );
+}
+
 /** A `RowAction`'s tab stop: see `RowActionContext`. */
 function rowActionTabIndex(holdsTabStop: boolean, isFocusableRow: boolean) {
   if (holdsTabStop) return 0;
@@ -525,7 +542,7 @@ function rowActionTabIndex(holdsTabStop: boolean, isFocusableRow: boolean) {
 /** What a row works out once for all its cells. */
 interface RowParts {
   menu: ReactNode;
-  merges: Record<string, RowMerge | undefined>;
+  merges: ReadonlyMap<string, RowMerge>;
   selectLabel: string;
   menuLabel: string;
 }
@@ -557,7 +574,7 @@ export const TableRowCells = memo(function TableRowCells<T>(
   const hasMenu = !isMenuEmpty(menu);
   const parts: RowParts = {
     menu,
-    merges: props.merges ? JSON.parse(props.merges) : {},
+    merges: new Map(props.merges ? JSON.parse(props.merges) : undefined),
     selectLabel: t('itemTable.selectRow', 'Select row'),
     menuLabel: t('itemTable.rowActions', 'Row actions'),
   };
@@ -592,14 +609,9 @@ export const TableRowCells = memo(function TableRowCells<T>(
 
   if (pinnedEdge) return cells;
 
-  // Whether the arrow keys stop on the row: `isFocusableRow` in `TableView`.
   const isFocusableRow =
     settings.hasFlatRowNavigation &&
-    (settings.isRowSelectionEnabled ||
-      settings.isReorderable ||
-      settings.hasRowAction ||
-      settings.rowLink?.(row, rowIndex) !== undefined ||
-      hasMenu);
+    (isOperableRow(settings, row, rowIndex) || hasMenu);
 
   return (
     // What every `RowAction` in a body row takes from it, the `⋮` included. A
@@ -647,7 +659,7 @@ function renderCell<T>(
       return renderDataCell(
         props,
         column,
-        parts.merges[column.key],
+        parts.merges.get(column.key),
         nativeLinkProps,
       );
   }
@@ -945,13 +957,13 @@ function renderDataCell<T>(
   const isSelectable =
     settings.isCellSelectionEnabled &&
     !column.isStructural &&
-    (settings.isCellSelectable?.({
-      row,
-      rowKey: rangeKey,
-      columnKey,
-      section,
-    }) ??
-      true);
+    (!settings.isCellSelectable ||
+      !!settings.isCellSelectable({
+        row,
+        rowKey: rangeKey,
+        columnKey,
+        section,
+      }));
   const isCellSelected = !!props.selectedColumns?.includes(`,${column.index},`);
 
   const CellTag = column.isRowHeader ? 'th' : 'td';
@@ -1096,7 +1108,7 @@ function renderFullWidthCells<T>(props: TableRowCellsProps<T>) {
         aria-labelledby={valueId}
         // Focusable under cell navigation, so its label is read on the way
         // past; the range, the copy and the cell menu leave it out.
-        {...(settings.hasCellTabStop
+        {...(settings.hasCellNavigation
           ? {
               tabIndex: props.activeColumnKey != null ? 0 : -1,
               onFocus: (event: ReactFocusEvent<HTMLElement>) =>

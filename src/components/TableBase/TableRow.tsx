@@ -189,7 +189,7 @@ function selectingDragState(
  */
 function DraggableRow(props: TableRowProps) {
   const { rowKey, dragState } = props;
-  // `TableView` marks a row that a click or Enter opens: its link or action.
+  // `TableBodyRow` marks a row that a click or Enter opens: its link or action.
   // It keeps both, and Alt+Enter picks it up.
   const hasAction = props.rowProps['data-clickable'] != null;
 

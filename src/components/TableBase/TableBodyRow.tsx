@@ -21,7 +21,7 @@ import type {
   TableRowState,
 } from './TableRowCells';
 
-export interface TableBodyRowProps<T> extends TableRowState<T> {
+interface TableBodyRowProps<T> extends TableRowState<T> {
   settings: TableRowSettings<T>;
   handlers: TableRowHandlers<T>;
   /** 1-based and document-absolute. */
@@ -80,7 +80,7 @@ function rowElementProps<T>(props: TableBodyRowProps<T>): Record<string, any> {
       : undefined,
     // Under cell navigation, a tree row is the position before its cells,
     // with a tab stop of its own while focus rests on it.
-    ...(treeEntry && settings.hasCellTabStop
+    ...(treeEntry && settings.hasCellNavigation
       ? {
           tabIndex: props.isActiveTreeRow ? 0 : -1,
           onFocus: (event: ReactFocusEvent<HTMLElement>) =>
@@ -156,7 +156,7 @@ export const TableBodyRow = memo(function TableBodyRow<T>(
               node: treeNode,
               entry: treeEntry,
               isVirtualized: virtualIndex != null,
-              focusRow: settings.hasCellTabStop
+              focusRow: settings.hasCellNavigation
                 ? handlers.focusTreeRow
                 : undefined,
             }
