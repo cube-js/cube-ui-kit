@@ -19,7 +19,6 @@ import { useFilter, useFocusWithin, useId, useKeyboard } from 'react-aria';
 import { Section as BaseSection, useListState } from 'react-stately';
 
 import { useCombinedRefs } from '../../hooks/use-combined-refs';
-import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
 import { LoadingIcon } from '../../icons/LoadingIcon';
 import { isItemDisabled } from '../../utils/disabled-behavior';
@@ -41,7 +40,6 @@ import {
 } from '../CollectionItem/CollectionItem';
 import { useFieldProps } from '../Form/use-field/use-field-props';
 import { CubeListBoxProps, ListBox } from '../ListBox/ListBox';
-import { getListBoxOptionId } from '../ListBox/option-id';
 import {
   getEdgeVisibleKey,
   getNextVisibleKey,
@@ -49,9 +47,9 @@ import {
 } from '../ListBoxPopover/list-navigation';
 import { searchRowStyles } from '../Menu/styled';
 
+import { FilterListBoxInput } from './FilterListBoxInput';
 import {
   FilterListBoxWrapperElement,
-  SearchInputElement,
   SearchWrapperElement,
   StyledHeaderWithoutBorder,
 } from './styled';
@@ -62,9 +60,12 @@ import type { FieldBaseProps } from '../../types';
 type FilterFn = (textValue: string, inputValue: string) => boolean;
 
 export interface CubeFilterListBoxProps<T>
-  // It sets `isFocusWithin` on its list itself.
+  // It sets `isFocusWithin` and `onFocusedKeyChange` on its list itself.
   extends
-    Omit<CubeListBoxProps<T>, 'filter' | 'isFocusWithin'>,
+    Omit<
+      CubeListBoxProps<T>,
+      'filter' | 'isFocusWithin' | 'onFocusedKeyChange'
+    >,
     FieldBaseProps<
       string | number | readonly (string | number)[] | null | undefined
     > {
@@ -158,6 +159,9 @@ export interface CubeFilterListBoxProps<T>
    */
   _internalCollection?: Collection<Node<any>>;
 }
+
+/** Key of the section that sets the typed custom value apart from its matches. */
+const CUSTOM_VALUE_SECTION_KEY = '__custom_value__';
 
 export const FilterListBox = forwardRef(function FilterListBox<
   T extends object,
@@ -602,7 +606,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
 
       const customValueSection = (
         <BaseSection
-          key="__custom_value__"
+          key={CUSTOM_VALUE_SECTION_KEY}
           aria-label={t('filterListBox.customValue', 'Custom value')}
         >
           {customOption}
@@ -678,193 +682,92 @@ export const FilterListBox = forwardRef(function FilterListBox<
   // Ref to access internal ListBox state (selection manager, etc.)
   const listStateRef = useRef<any>(null);
 
-  // The option under virtual focus, mirrored in state for the search input's
-  // `aria-activedescendant`: the listbox's own state update does not re-render
-  // this component. Every focus move below goes through `setVirtualFocus`.
-  const [activeOptionKey, setActiveOptionKey] = useState<Key | null>(null);
-  const setVirtualFocus = useEvent((key: Key | null) => {
-    listStateRef.current?.selectionManager.setFocusedKey(key);
-    setActiveOptionKey(key);
-  });
+  const setActiveOptionRef = useRef<(key: Key | null) => void>(null);
 
-  // When the search value changes, the visible collection of items may change as well.
-  // If the currently focused item is no longer visible, move virtual focus to the first
-  // available item so that arrow navigation and Enter behaviour continue to work.
-  // If there are no available items, reset the selection so Enter won't select anything.
-  // Priority: the caller's `defaultFocusedKey`, then selected items, then the
-  // first visible item.
+  // The option the typed text named at the last run (see below).
+  const lastTypedKeyRef = useRef<Key | null>(null);
+
+  // Keeps an option focused, so the arrow keys and Enter have one to act on.
+  // It runs after each render, as anything can take the focused option out of
+  // view, and returns at once while that option is in view.
   useLayoutEffect(() => {
     const listState = listStateRef.current;
 
-    if (!listState) return;
+    // A disabled list takes focus off every option, so none is picked.
+    if (!listState || isDisabled) return;
 
     const { selectionManager, collection } = listState;
+    const { focusedKey } = selectionManager;
+    const focusedNode =
+      focusedKey != null ? collection.getItem(focusedKey) : null;
 
-    // Walk the collection and:
-    //   1. Collect the enabled keys of the visible items (supports sections).
-    //   2. Detect the synthetic "new custom value" option — the one generated
-    //      from the current search term when `allowsCustomValue` is true.
-    //
-    // The custom value is rendered in one of two layouts depending on whether
-    // any real item text-matches the search term (`hasVisibleFilteredItems`
-    // in `enhancedChildren`):
-    //   • Some items match → wrapped in a `__custom_value__` section
-    //     (`customValueHasMatches = true`)
-    //   • No items match    → appended at the top level with key === term
-    //     (`customValueHasMatches = false`)
-    //
-    // The layout itself is the signal we use to decide whether the custom
-    // value should be the focus target (no matches) or whether focus should
-    // move to a real item (matches present).
+    // The option the typed text names: the custom value while nothing else
+    // matches, or an option with that key. Once others match, the custom value
+    // moves to a section of its own.
     const term = searchValue.trim();
-    let newCustomValueKey: Key | null = null;
-    let customValueHasMatches = false;
+    const termNode =
+      allowsCustomValue && term ? collection.getItem(term) : null;
+    const typedKey: Key | null =
+      termNode?.type === 'item' && termNode.parentKey == null
+        ? termNode.key
+        : null;
+    const lastTypedKey = lastTypedKeyRef.current;
 
-    // A disabled option is not a focus target this effect picks, but the arrow
-    // keys reach it, so focus already on it stays.
-    const visibleKeys: Key[] = [];
-    const collectOptionKeys = (
-      nodes: Iterable<any>,
-      out: Key[],
-      inCustomSection = false,
-    ) => {
-      for (const node of nodes) {
-        if (node.type === 'item') {
-          visibleKeys.push(node.key);
-          if (!isItemDisabled(listState, node.key)) out.push(node.key);
-          if (inCustomSection) {
-            newCustomValueKey = node.key;
-            customValueHasMatches = true;
-          }
-        } else if (node.childNodes) {
-          const isCustomSection =
-            inCustomSection || node.key === '__custom_value__';
-          collectOptionKeys(node.childNodes, out, isCustomSection);
-        }
+    lastTypedKeyRef.current = typedKey;
+
+    // Text that names another option moves focus to it. Focus also leaves the
+    // custom value once, when its first matches arrive.
+    const isFocusOutdated =
+      typedKey != null
+        ? typedKey !== lastTypedKey && typedKey !== focusedKey
+        : focusedKey === lastTypedKey &&
+          focusedNode?.parentKey === CUSTOM_VALUE_SECTION_KEY;
+
+    if (focusedNode?.type === 'item' && !isFocusOutdated) return;
+
+    // The enabled options in view. Keys are compared as strings, as for the
+    // selection, and the collection's own key is focused.
+    const selectableKeys = new Map<string, Key>();
+
+    for (const key of collection.getKeys()) {
+      if (
+        collection.getItem(key)?.type === 'item' &&
+        !isItemDisabled(listState, key)
+      ) {
+        selectableKeys.set(String(key), key);
+      }
+    }
+
+    const getSelectableKey = (key: Key | null | undefined) =>
+      key != null ? selectableKeys.get(String(key)) : undefined;
+
+    const getFirstSelectedKey = () => {
+      if (selectionMode !== 'multiple') return getSelectableKey(selectedKey);
+      if (!selectedKeys || selectedKeys === 'all') return undefined;
+
+      for (const key of selectedKeys) {
+        const selectableKey = getSelectableKey(key);
+
+        if (selectableKey != null) return selectableKey;
       }
     };
 
-    const selectableKeys: Key[] = [];
-    collectOptionKeys(collection, selectableKeys);
+    // With no option to pick, none is focused, so Enter selects nothing.
+    const keyToFocus =
+      selectableKeys.size === 0
+        ? null
+        : (typedKey ??
+          getSelectableKey(defaultFocusedKey) ??
+          getFirstSelectedKey() ??
+          // The custom value comes last, so this is a match if there is one.
+          selectableKeys.values().next().value);
 
-    // Detect the appended-at-top-level case (no items text-match). The custom
-    // option is added with key === trimmed search term and lives directly in
-    // the top-level collection (not nested in any section).
-    if (newCustomValueKey == null && allowsCustomValue && term) {
-      for (const node of collection) {
-        if (node.type === 'item' && String(node.key) === term) {
-          newCustomValueKey = node.key;
-          customValueHasMatches = false;
-          break;
-        }
-      }
-    }
+    if (keyToFocus === focusedKey) return;
 
-    // With no option to pick, reset the focused key so Enter won't select anything
-    if (selectableKeys.length === 0) {
-      setVirtualFocus(null);
-      return;
-    }
-
-    // The custom value should be the focus target when it exists and there
-    // are no real text-matches — the user's typed value is then the only
-    // actionable option. During an in-flight server fetch (`filter === false`
-    // + `isLoadingItems`) `textFilterFn` falls back to client-side `contains`
-    // so non-matching stale items are hidden, which keeps this signal honest.
-    const customValueShouldBeFocused =
-      newCustomValueKey != null && !customValueHasMatches;
-
-    // Decide whether the current focus is already on the right thing. If yes,
-    // don't disturb it. Otherwise fall through and re-pick a focus target.
-    const currentFocused = selectionManager.focusedKey;
-    if (currentFocused != null && visibleKeys.includes(currentFocused)) {
-      const currentIsNewCustomValue =
-        newCustomValueKey != null && currentFocused === newCustomValueKey;
-      const keepsFocus = customValueShouldBeFocused
-        ? currentIsNewCustomValue
-        : newCustomValueKey != null
-          ? // Custom value exists but isn't the priority (matches available)
-            // — any non-custom focus is fine.
-            !currentIsNewCustomValue
-          : // No custom value involved at all.
-            true;
-
-      if (keepsFocus) {
-        setActiveOptionKey(currentFocused);
-        return;
-      }
-    }
-
-    // Helper to find the first selected item that's visible
-    const findFirstVisibleSelectedKey = (): Key | null => {
-      if (selectionMode === 'single') {
-        // Single selection: check if selectedKey is visible
-        if (selectedKey != null) {
-          const selectedKeyStr = String(selectedKey);
-          if (selectableKeys.some((k) => String(k) === selectedKeyStr)) {
-            return selectedKey;
-          }
-        }
-      } else if (selectionMode === 'multiple') {
-        // Multiple selection: find first selected key that's visible
-        if (selectedKeys && selectedKeys !== 'all') {
-          for (const key of selectedKeys) {
-            const keyStr = String(key);
-            if (selectableKeys.some((k) => String(k) === keyStr)) {
-              return key;
-            }
-          }
-        }
-      }
-      return null;
-    };
-
-    // Determine which key to focus
-    let keyToFocus: Key | null = null;
-
-    if (customValueShouldBeFocused) {
-      // No real matches — promote the custom value over any selected/stale
-      // item so the user can press Enter to add the value they just typed.
-      keyToFocus = newCustomValueKey;
-    } else {
-      // The option the caller named, while it is in view and enabled. Keys are
-      // compared as strings, as for the selection, and the collection's own
-      // key is focused.
-      const namedKey =
-        defaultFocusedKey == null
-          ? undefined
-          : selectableKeys.find((k) => String(k) === String(defaultFocusedKey));
-
-      keyToFocus = namedKey ?? findFirstVisibleSelectedKey();
-
-      // Fallback to first visible item if no selected item found. Prefer the
-      // first real (non-custom-value) item so focus doesn't land on the
-      // bottom-of-list custom-value suggestion when real items are available.
-      if (keyToFocus == null) {
-        const firstRealKey = selectableKeys.find(
-          (k) => k !== newCustomValueKey,
-        );
-        keyToFocus = firstRealKey ?? selectableKeys[0];
-      }
-    }
-
-    // Mark this focus change as keyboard navigation so ListBox will scroll to it
-    if (listState.lastFocusSourceRef) {
-      listState.lastFocusSourceRef.current = 'keyboard';
-    }
-
-    // Set focus to the determined key
-    setVirtualFocus(keyToFocus);
-  }, [
-    searchValue,
-    enhancedChildren,
-    selectionMode,
-    selectedKey,
-    selectedKeys,
-    allowsCustomValue,
-    defaultFocusedKey,
-    setVirtualFocus,
-  ]);
+    // The list scrolls to an option focused as if by a key.
+    markKeyboardFocus(listState);
+    selectionManager.setFocusedKey(keyToFocus);
+  });
 
   // Keyboard navigation handler for search input
   const { keyboardProps } = useKeyboard({
@@ -891,7 +794,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
 
         if (nextKey != null) {
           markKeyboardFocus(listState);
-          setVirtualFocus(nextKey);
+          listState.selectionManager.setFocusedKey(nextKey);
           listState.scrollToFocusedOption?.();
         }
       } else if (
@@ -913,7 +816,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
         if (targetKey == null) return;
 
         markKeyboardFocus(listState);
-        setVirtualFocus(targetKey);
+        listState.selectionManager.setFocusedKey(targetKey);
         listState.scrollToFocusedOption?.();
       } else if (e.key === 'Enter' || (e.key === ' ' && !searchValue)) {
         const listState = listStateRef.current;
@@ -1045,7 +948,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
           </div>
         </div>
       )}
-      <SearchInputElement
+      <FilterListBoxInput
         {...pickBaseCustomizationProps(props)}
         {...mergeProps(SEARCH_TEXT_SERVICES, searchInputProps)}
         ref={searchInputRef}
@@ -1065,12 +968,8 @@ export const FilterListBox = forwardRef(function FilterListBox<
         role="combobox"
         aria-expanded="true"
         aria-haspopup="listbox"
-        aria-controls={listBoxId}
-        aria-activedescendant={
-          activeOptionKey != null
-            ? getListBoxOptionId(listBoxId, activeOptionKey)
-            : undefined
-        }
+        listBoxId={listBoxId}
+        setActiveOptionRef={setActiveOptionRef}
         // The search input is the control the label points at, so it also
         // takes the caller's naming and the field's description and message.
         aria-label={(props as any)['aria-label']}
@@ -1136,6 +1035,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
         focusOnHover={focusOnHover}
         shouldUseVirtualFocus={!isListReorderable}
         isFocusWithin={isFocusWithin}
+        onFocusedKeyChange={(key) => setActiveOptionRef.current?.(key)}
         showSelectAll={showSelectAll}
         selectAllLabel={selectAllLabel}
         footer={footer}
