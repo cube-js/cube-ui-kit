@@ -16,6 +16,7 @@ import { FocusScope, Key, mergeProps, Placement, useLabel } from 'react-aria';
 import { Section as BaseSection, ListState, useListState } from 'react-stately';
 
 import { useEvent } from '../../hooks/use-event';
+import { useTriggerDescription } from '../../hooks/use-trigger-description';
 import { useWarn } from '../../hooks/use-warn';
 import { useI18n } from '../../i18n/use-i18n';
 import { CloseIcon } from '../../icons/CloseIcon';
@@ -1019,6 +1020,17 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
     />
   );
 
+  // The trigger keeps the field label as its name, so queries by name stay
+  // stable, and the value it shows (or the placeholder) is in its description.
+  const triggerDescriptionProps = useTriggerDescription({
+    value: triggerContent,
+    label,
+    'aria-label': triggerLabelProps['aria-label'],
+    'aria-labelledby': props['aria-labelledby'],
+    description: triggerDescription,
+    'aria-describedby': ariaDescribedBy,
+  });
+
   // Trigger element — plain JSX with no hooks.
   // The element type (ItemButton) is stable so React can reconcile efficiently.
   const triggerElement = (
@@ -1055,7 +1067,10 @@ export const FilterPicker = forwardRef(function FilterPicker<T extends object>(
       }}
       {...keyboardProps}
       {...mergeProps(triggerLabelProps, { id })}
-      aria-describedby={ariaDescribedBy}
+      {...triggerDescriptionProps}
+      // `DialogTrigger` leaves `aria-haspopup` out for dialogs; the popup the
+      // trigger controls is the `Dialog` that holds the list.
+      aria-haspopup="dialog"
     >
       {triggerContent}
     </ItemButton>
