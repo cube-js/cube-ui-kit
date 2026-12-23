@@ -40,7 +40,7 @@ export function getFullWidthRows<T>({
           node.key,
           index,
           false,
-          treeRowState(node, expandedKeys),
+          treeRowState(node, expandedKeys.has(node.key)),
         ),
       )
     : rows.map((row, index) =>

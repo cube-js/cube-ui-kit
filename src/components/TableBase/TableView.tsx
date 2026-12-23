@@ -70,18 +70,21 @@ import {
   scrollFadeWidth,
   settlingOffsets,
 } from './row-reveal';
-import { RowAction, RowActionContext } from './RowAction';
-import {
-  TableElement,
-  TableHeaderItem,
-  TableTreeToggle,
-  TableTreeTogglePlaceholder,
-} from './styled';
+import { TableElement, TableHeaderItem } from './styled';
 import { buildTableBodyItems } from './table-body-sections';
-import { bodyRowContext, treeRowState } from './table-tree';
+import { TableBodyRow } from './TableBodyRow';
 import { TableHeaderCell } from './TableHeaderCell';
-import { TableRow, TableRowDropIndicator } from './TableRow';
-import { TableRowLink } from './TableRowLink';
+import { TableRowDropIndicator } from './TableRow';
+import {
+  captionColSpans,
+  lastColumnFlag,
+  pinStyle,
+  renderColumnSpacer,
+  resolveRowMenu,
+  rowMerges,
+  tablePartId,
+  TableRowCells,
+} from './TableRowCells';
 import { TreeGridTable } from './TreeGridTable';
 import { selectionRowKey } from './types';
 import { useCellNavigation } from './use-cell-navigation';
@@ -94,6 +97,7 @@ import { useHeadHeightToken } from './use-head-height';
 import { useReorderFocus } from './use-reorder-focus';
 import { useRowMoveAnimation } from './use-row-move-animation';
 import { useScrollability } from './use-scrollability';
+import { useStableHandlers } from './use-stable-handlers';
 import {
   freezeColumnWidths,
   getColumnText,
@@ -126,6 +130,11 @@ import type { SettlingOffsets } from './row-reveal';
 import type { TableBodyItem, TableBodySections } from './table-body-sections';
 import type { TableTreeNode } from './table-tree';
 import type {
+  TableRowHandlers,
+  TableRowSettings,
+  TableRowState,
+} from './TableRowCells';
+import type {
   CubeResolvedColumn,
   CubeTableCellContext,
   CubeTableCellMenuContext,
@@ -134,7 +143,7 @@ import type {
   CubeTableLayoutProps,
   CubeTableLoadingIndicator,
   CubeTableRowContext,
-  CubeTableRowSection,
+  CubeTableRowRenderProps,
   CubeTableRowSize,
   CubeTableSort,
   CubeTableSortDirection,
@@ -158,12 +167,6 @@ function isCellControl(target: Element, row: Element) {
 }
 
 type FlatRowFocus = { key: Key; index: number };
-
-/** A `RowAction`'s tab stop: see `RowActionContext`. */
-function rowActionTabIndex(holdsTabStop: boolean, isFocusableRow: boolean) {
-  if (holdsTabStop) return 0;
-  return isFocusableRow ? -1 : undefined;
-}
 
 function flatRowTabStop(
   restingRow: FlatRowFocus | null,
@@ -396,16 +399,6 @@ function revealFocusedControl(
   if (offset) scroller.scrollLeft += offset;
 }
 
-/** Visual/behavioural overrides a table adapter may attach to a single row. */
-export interface CubeTableRowRenderProps {
-  isDimmed?: boolean;
-  mods?: Record<string, boolean | undefined>;
-  styles?: Styles;
-  height?: number;
-  qa?: string;
-  tooltip?: string;
-}
-
 export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   customizationProps?: ReturnType<typeof pickBaseCustomizationProps>;
   qa?: string;
@@ -540,6 +533,8 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
    * and the block of figures is the thing the user wants out of it.
    */
   cellSelection?: ReturnType<typeof useCellSelection<T>> | null;
+  /** The consumer's veto of single cells, which `cellSelection` asks too. */
+  isCellSelectable?: TableRowSettings<T>['isCellSelectable'];
   /** A body cell's menu items, or `null` for none. `DataTable` only. */
   cellMenu?: (ctx: CubeTableCellMenuContext<T>) => ReactNode | null;
   onCellMenuAction?: (action: string, ctx: CubeTableCellMenuContext<T>) => void;
@@ -769,12 +764,6 @@ const ESTIMATED_HEADER_HEIGHT = {
   xlarge: 48,
 } as const;
 
-function pinStyle(column: CubeResolvedColumn): CSSProperties | undefined {
-  if (column.pinOffset == null) return undefined;
-
-  return { ['--pin-offset' as any]: `${column.pinOffset}px` };
-}
-
 /**
  * The geometry a row as wide as the table keeps its content sticky in: section
  * captions, full-width rows and the empty or error message, and only when the
@@ -870,184 +859,6 @@ function endsShortOfViewport(
   );
 }
 
-/** Browsers clamp a native `colspan` to this many columns. */
-const MAX_NATIVE_COLSPAN = 1000;
-
-/**
- * The native spans that cover a row-spanning caption's `span` columns, in
- * order: one cell per 1000 columns. A section caption and a full-width row
- * each fill the extra cells with their own element.
- */
-function captionColSpans(span: number) {
-  const spans: number[] = [];
-
-  for (let start = 0; start < span; start += MAX_NATIVE_COLSPAN) {
-    spans.push(Math.min(span - start, MAX_NATIVE_COLSPAN));
-  }
-
-  return spans;
-}
-
-/**
- * Where a cell sits in its merged run: `first` continues below, `middle` both
- * ways, `last` only above. A run of one is not merged at all.
- */
-function mergePosition(
-  runStarts: readonly number[] | undefined,
-  rowIndex: number,
-): 'first' | 'middle' | 'last' | undefined {
-  const start = runStarts?.[rowIndex];
-
-  if (start == null) return undefined;
-
-  const continuesBelow = runStarts![rowIndex + 1] === start;
-
-  if (start !== rowIndex) return continuesBelow ? 'middle' : 'last';
-
-  return continuesBelow ? 'first' : undefined;
-}
-
-/** Default text keeps its tooltip tree while the virtual window moves. */
-function TableCellContent<T>({
-  column,
-  row,
-  rowIndex,
-  nativeLinkProps,
-}: {
-  column: CubeResolvedColumn<T>;
-  row: T;
-  rowIndex: number;
-  nativeLinkProps?: AnchorHTMLAttributes<HTMLAnchorElement>;
-}): ReactNode {
-  const text = getColumnText(column, row, rowIndex);
-  return column.autoHeight || text == null ? (
-    text
-  ) : (
-    <TextItemWithNativeLink nativeLinkProps={nativeLinkProps}>
-      {text}
-    </TextItemWithNativeLink>
-  );
-}
-
-function renderCellValue(
-  rendered: ReactNode,
-  autoHeight?: boolean,
-  nativeLinkProps?: AnchorHTMLAttributes<HTMLAnchorElement>,
-): ReactNode {
-  const isText =
-    typeof rendered === 'string' ||
-    typeof rendered === 'number' ||
-    typeof rendered === 'bigint';
-
-  // TextItem supplies truncation and its tooltip without Item's hotkey hooks.
-  // Wrapping columns render the text directly instead.
-  return isText && !autoHeight ? (
-    <TextItemWithNativeLink nativeLinkProps={nativeLinkProps}>
-      {String(rendered)}
-    </TextItemWithNativeLink>
-  ) : isText ? (
-    String(rendered)
-  ) : rendered != null && typeof rendered !== 'boolean' ? (
-    <div
-      data-element="CellContent"
-      data-native-row-content={nativeLinkProps ? '' : undefined}
-    >
-      {rendered}
-    </div>
-  ) : (
-    rendered
-  );
-}
-
-function renderCellContent<T>(
-  column: CubeResolvedColumn<T>,
-  row: T,
-  rowIndex: number,
-  ctx: CubeTableCellContext<T>,
-  nativeLinkProps?: AnchorHTMLAttributes<HTMLAnchorElement>,
-): ReactNode {
-  if (!column.render) {
-    return column.isStructural ? null : (
-      <TableCellContent
-        column={column}
-        row={row}
-        rowIndex={rowIndex}
-        nativeLinkProps={nativeLinkProps}
-      />
-    );
-  }
-
-  return renderCellValue(
-    column.render(
-      column.isStructural ? undefined : getColumnValue(column, row, rowIndex),
-      row,
-      rowIndex,
-      ctx,
-    ),
-    column.autoHeight,
-    nativeLinkProps,
-  );
-}
-
-/**
- * The id of one of a table's parts, such as a column's title or a tree cell's
- * value, from the table's own id and the keys the part belongs to. Keys rather
- * than a `useId` per cell, so a row or column the virtual window unmounts
- * comes back with the same id. Keys are URI-encoded: a space would split an
- * `aria-labelledby` list, and no encoded key contains the `:` between them.
- */
-function tablePartId(tableId: string, part: string, ...keys: Key[]) {
-  return [
-    tableId,
-    part,
-    ...keys.map((key) => encodeURIComponent(String(key))),
-  ].join(':');
-}
-
-/**
- * A tree column's cell content: indented to the row's level, with the expand
- * toggle — or a placeholder holding its place on a leaf — before the value.
- * The value carries `valueId`, which names the cell.
- */
-function renderTreeCellContent<T>(
-  entry: TableTreeNode<T>,
-  isExpanded: boolean,
-  expandButtonProps:
-    ReturnType<typeof useTreeItem>['expandButtonProps'] | undefined,
-  content: ReactNode,
-  valueId: string,
-) {
-  return (
-    <div
-      data-element="TreeContent"
-      // oxlint-disable-next-line tasty/no-style-prop -- a native table part styled by `TableElement`; carries the row's tree depth
-      style={
-        {
-          '--tree-level': String(entry.level),
-        } as CSSProperties
-      }
-    >
-      {entry.children.length > 0 ? (
-        <TableTreeToggle
-          {...expandButtonProps}
-          data-element="TreeToggle"
-          tabIndex={-1}
-        >
-          <DirectionIcon to={isExpanded ? 'bottom' : 'right'} />
-        </TableTreeToggle>
-      ) : (
-        <TableTreeTogglePlaceholder
-          data-element="TreeToggle"
-          aria-hidden="true"
-        />
-      )}
-      <div data-element="TreeValue" id={valueId}>
-        {content}
-      </div>
-    </div>
-  );
-}
-
 /**
  * The one place table DOM exists. Both `ItemTable` and `DataTable` resolve their
  * props into the shape above and hand it here, so the markup, the ARIA
@@ -1102,6 +913,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     pinnedTopRows,
     pinnedBottomRows,
     cellSelection,
+    isCellSelectable,
     cellMenu,
     onCellMenuAction,
     rowNumbers,
@@ -1273,11 +1085,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     1;
   const bodyRowKey = (row: T, rowIndex: number) =>
     rowKeys?.[rowIndex] ?? getRowKey(row, rowIndex);
-  const rowTreeState = (rowIndex: number) => {
-    const node = tree?.entries[rowIndex];
-
-    return node ? treeRowState(node, tree.state.expandedKeys) : undefined;
-  };
   const isDropTargetRow = (rowKey: Key, pinnedEdge?: 'top' | 'bottom') =>
     isRowDropTarget(isReorderable, dropState, rowKey, pinnedEdge);
   /** 1-based `aria-rowindex` for the i-th pinned row at `edge`. */
@@ -1384,7 +1191,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   );
 
   /**
-   * Whether a cell is inside the current range.
+   * Whether a cell is inside the current range. For events: a row takes its
+   * part of the range as `selectedColumns`.
    *
    * Pinned rows take part: they sit in the range's row order at the position
    * they occupy on screen, so a selection down a column of figures reaches its
@@ -1430,142 +1238,109 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * touch is the exception: it selects on the tap, so a scroll that starts on
    * a cell selects nothing.
    */
-  function cellSelectionProps(
+  function handleCellPointerDown(
+    event: ReactPointerEvent<HTMLElement>,
     rowKey: Key,
     columnKey: string,
-    // `canSelectCell`, asked once by the renderer for this and `aria-selected`.
-    isSelectable: boolean,
-    pinnedEdge?: 'top' | 'bottom',
-    // Opens the cell's menu on a click; returns whether it opened.
-    onSelectedCellClick?: (event: ReactMouseEvent<HTMLElement>) => boolean,
   ) {
-    // A vetoed cell gets no handlers at all, so it is inert rather than merely
-    // unpainted: pressing it neither starts a range nor disturbs the standing
-    // one, which is how ag-grid treats a press on its row-number column.
-    if (!cellSelection || !isSelectable) return undefined;
+    if (!cellSelection) return;
 
+    clearPressedCells();
+    // A secondary click keeps whatever is selected, so a context menu can
+    // act on the range the user has already built: a right-click, and
+    // Ctrl+click on a Mac.
+    if (event.button !== 0 || (event.ctrlKey && isMac())) return;
+
+    // A touch selects on the tap instead, once it is known not to be a
+    // scroll: a scroll cancels the touch, and no click follows.
+    if (event.pointerType === 'touch') {
+      tapCellRef.current = { rowKey, columnKey };
+
+      return;
+    }
+
+    // A plain click on the cell that is already the selection opens its
+    // menu once the click lands.
+    if (
+      !event.shiftKey &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      isSoleSelectedCell(rowKey, columnKey)
+    ) {
+      pressedCellRef.current = { rowKey, columnKey };
+    }
+
+    if (event.shiftKey) {
+      // Otherwise the browser paints a text selection from the anchor to
+      // here, on top of the cell range.
+      event.preventDefault();
+      cellSelection.extendTo(rowKey, columnKey);
+    } else {
+      cellSelection.select(rowKey, columnKey);
+    }
+
+    focusPressedCell(event.currentTarget);
+
+    cellSelection.isDraggingRef.current = true;
+    setIsRangeDragging(true);
+  }
+
+  function clearPressedCells() {
+    tapCellRef.current = null;
+    pressedCellRef.current = null;
+  }
+
+  function handleCellClick(
+    event: ReactMouseEvent<HTMLElement>,
+    ctx: CubeTableCellContext<T>,
+    rowKey: Key,
+  ) {
+    const { columnKey } = ctx;
     const isThisCell = (cell: { rowKey: Key; columnKey: string } | null) =>
       cell?.rowKey === rowKey && cell.columnKey === columnKey;
+    const isTap = isThisCell(tapCellRef.current);
+    const isPressed = isThisCell(pressedCellRef.current);
 
-    return {
-      onPointerDown: (event: ReactPointerEvent<HTMLTableCellElement>) => {
-        tapCellRef.current = null;
-        pressedCellRef.current = null;
-        // A secondary click keeps whatever is selected, so a context menu can
-        // act on the range the user has already built: a right-click, and
-        // Ctrl+click on a Mac.
-        if (event.button !== 0 || (event.ctrlKey && isMac())) return;
+    clearPressedCells();
+    if (isPressed) {
+      openCellMenuFromPointer(event, ctx, rowKey);
 
-        // A touch selects on the tap instead, once it is known not to be a
-        // scroll: a scroll cancels the touch, and no click follows.
-        if (event.pointerType === 'touch') {
-          tapCellRef.current = { rowKey, columnKey };
+      return;
+    }
+    if (!cellSelection || !isTap) return;
 
-          return;
-        }
+    // A tap on the cell that is already the selection opens its menu, as
+    // a click does.
+    if (
+      !event.shiftKey &&
+      isSoleSelectedCell(rowKey, columnKey) &&
+      openCellMenuFromPointer(event, ctx, rowKey)
+    ) {
+      return;
+    }
 
-        // A plain click on the cell that is already the selection opens its
-        // menu once the click lands.
-        if (
-          !event.shiftKey &&
-          !event.metaKey &&
-          !event.ctrlKey &&
-          !event.altKey &&
-          isSoleSelectedCell(rowKey, columnKey)
-        ) {
-          pressedCellRef.current = { rowKey, columnKey };
-        }
-
-        if (event.shiftKey) {
-          // Otherwise the browser paints a text selection from the anchor to
-          // here, on top of the cell range.
-          event.preventDefault();
-          cellSelection.extendTo(rowKey, columnKey);
-        } else {
-          cellSelection.select(rowKey, columnKey);
-        }
-
-        focusPressedCell(event.currentTarget);
-
-        cellSelection.isDraggingRef.current = true;
-        setIsRangeDragging(true);
-      },
-      onPointerCancel: () => {
-        tapCellRef.current = null;
-        pressedCellRef.current = null;
-      },
-      onClick: (event: ReactMouseEvent<HTMLTableCellElement>) => {
-        const tap = tapCellRef.current;
-        const pressed = pressedCellRef.current;
-
-        tapCellRef.current = null;
-        pressedCellRef.current = null;
-        if (isThisCell(pressed)) {
-          onSelectedCellClick?.(event);
-
-          return;
-        }
-        if (!isThisCell(tap)) return;
-
-        // A tap on the cell that is already the selection opens its menu, as
-        // a click does.
-        if (
-          !event.shiftKey &&
-          isSoleSelectedCell(rowKey, columnKey) &&
-          onSelectedCellClick?.(event)
-        ) {
-          return;
-        }
-
-        // Shift with a hardware keyboard grows the range, as on a click.
-        if (event.shiftKey) cellSelection.extendTo(rowKey, columnKey);
-        else cellSelection.select(rowKey, columnKey);
-        focusPressedCell(event.currentTarget);
-      },
-      onPointerEnter: (event: ReactPointerEvent<HTMLTableCellElement>) => {
-        if (!cellSelection.isDraggingRef.current) return;
-
-        // Reachable by press and by shift-click, but never by dragging THROUGH.
-        // A pinned row sits over the scrolling ones, so a downward drag brushes
-        // it long before reaching the end of the data — and being last in the
-        // row order, that would snap the range to the whole rest of the grid.
-        if (pinnedEdge) return;
-
-        cellSelection.extendTo(rowKey, columnKey);
-        // Focus follows the range's far corner, as on a shift-click, so
-        // `Shift` and an arrow grow the range from there.
-        if (cellSelection.mode === 'range') {
-          focusPressedCell(event.currentTarget);
-        }
-      },
-    };
+    // Shift with a hardware keyboard grows the range, as on a click.
+    if (event.shiftKey) cellSelection.extendTo(rowKey, columnKey);
+    else cellSelection.select(rowKey, columnKey);
+    focusPressedCell(event.currentTarget);
   }
 
-  /** The pinned edge a row was rendered at, as the documented section name. */
-  function sectionOf(pinnedEdge?: 'top' | 'bottom'): CubeTableRowSection {
-    if (pinnedEdge === 'top') return 'pinnedTop';
-    if (pinnedEdge === 'bottom') return 'pinnedBottom';
+  function handleCellPointerEnter(
+    event: ReactPointerEvent<HTMLElement>,
+    rowKey: Key,
+    columnKey: string,
+  ) {
+    if (!cellSelection?.isDraggingRef.current) return;
 
-    return 'body';
+    cellSelection.extendTo(rowKey, columnKey);
+    // Focus follows the range's far corner, as on a shift-click, so
+    // `Shift` and an arrow grow the range from there.
+    if (cellSelection.mode === 'range') focusPressedCell(event.currentTarget);
   }
 
   /**
-   * Marks the trailing column.
-   *
-   * Two things hang off it. Its resize handle tucks fully inside rather than
-   * straddling a boundary that is not there — left hanging it puts half its
-   * width past the table, and the scroller gains a few pixels of horizontal
-   * scroll onto blank space. And it draws no vertical rule: that rule would
-   * land flush against the frame and read as a doubled edge. A card table
-   * whose columns end short of the frame (`trailing-space`) draws it, since
-   * there the rule is what closes the grid.
-   */
-  function lastColumnFlag(column: CubeResolvedColumn<T>) {
-    return column.index === columns.length - 1 ? '' : undefined;
-  }
-
-  /**
-   * Which frame corner, if any, this cell sits in.
+   * Which of the frame's corners the row's outer cells sit in, if any.
    *
    * Only the two bottom ones, and only when the card's rounded edge is what the
    * row actually meets — a footer below it means the row ends against a straight
@@ -1578,44 +1353,23 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * `card × no-footer × visually-last-row × outer-column` as a state map is how
    * a border map turns into a combinatorial one.
    */
-  function bottomCornerFlag(
-    column: CubeResolvedColumn<T>,
+  function rowCorners(
     rowIndex: number,
-    isLastRow: boolean,
     pinnedEdge?: 'top' | 'bottom',
-  ) {
+  ): TableRowState<T>['corners'] {
     if (shape !== 'card' || footer != null || hasBottomSpace) return undefined;
 
-    const pinnedBottomCount = pinnedBottomRows?.length ?? 0;
     const isVisualLastRow =
       pinnedEdge === 'bottom'
         ? rowIndex === pinnedBottomCount - 1
-        : pinnedEdge == null && isLastRow && pinnedBottomCount === 0;
+        : pinnedEdge == null &&
+          rowIndex === rows.length - 1 &&
+          pinnedBottomCount === 0;
 
     if (!isVisualLastRow) return undefined;
-    if (column.index === 0) return 'start';
-    // Columns that end short of the frame leave this cell inside it.
-    if (column.index === columns.length - 1 && !hasTrailingSpace) return 'end';
 
-    return undefined;
-  }
-
-  /**
-   * The row band, mirrored from the `<tr>` onto its cells.
-   *
-   * `Row` already carries `data-odd` and publishes `#row-base` from it, which is
-   * all an untinted cell needs. A TINTED cell has to pick its own band, and a
-   * sub-element's state keys resolve against the table root rather than its DOM
-   * parent — so the flag has to be on the cell itself. Same reason `data-pinned`
-   * is mirrored.
-   *
-   * Pinned rows are exempt: they carry no `data-odd` on the `<tr>` either, and
-   * banding a totals row would be wrong.
-   */
-  function cellBandFlag(rowIndex: number, pinnedEdge?: 'top' | 'bottom') {
-    return pinnedEdge == null && isStriped && rowIndex % 2 === 1
-      ? ''
-      : undefined;
+    // Columns that end short of the frame leave the last cell inside it.
+    return hasTrailingSpace ? 'start' : 'both';
   }
 
   /**
@@ -1642,25 +1396,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           <div data-element="StateContent">{content}</div>
         </td>
       </tr>
-    );
-  }
-
-  function renderColumnSpacer(
-    key: string,
-    span: number,
-    pinnedEdge?: 'top' | 'bottom',
-    isLastRow = false,
-  ) {
-    return (
-      <td
-        key={key}
-        data-element="ColumnSpacer"
-        data-pinned={pinnedEdge}
-        data-last-row={isLastRow ? '' : undefined}
-        colSpan={span}
-        aria-hidden="true"
-        role="presentation"
-      />
     );
   }
 
@@ -1719,7 +1454,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         data-kind="selection"
         data-pin={column.pin}
         data-pin-edge={column.isPinEdge ? '' : undefined}
-        data-last-column={lastColumnFlag(column)}
+        data-last-column={lastColumnFlag(column, columnCount)}
         role="columnheader"
         scope="col"
         rowSpan={rowSpan > 1 ? rowSpan : undefined}
@@ -1750,164 +1485,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     );
   }
 
-  function renderSelectionCell(
-    column: CubeResolvedColumn<T>,
-    row: T,
-    rowIndex: number,
-    rowKey: Key,
-    isLastRow: boolean,
-    pinnedEdge?: 'top' | 'bottom',
-  ) {
-    const canSelect = selection!.canSelect(rowKey);
-    const tooltip =
-      typeof selectionTooltip === 'function'
-        ? selectionTooltip(row)
-        : selectionTooltip;
-
-    const checkbox = (
-      <Checkbox
-        isBare
-        aria-label={t('itemTable.selectRow', 'Select row')}
-        isSelected={selection!.isSelected(rowKey)}
-        isIndeterminate={selection!.isIndeterminate(rowKey)}
-        isDisabled={!canSelect}
-        isReadOnly={false}
-        // The checkbox's own tooltip: a `TooltipProvider` around a disabled
-        // control never opens, as it takes neither hover nor focus.
-        tooltip={canSelect ? undefined : tooltip}
-        // Its tab stop follows the row's, as a `RowAction`'s does: a stop in
-        // each row above would come before the row Tab should land on.
-        excludeFromTabOrder={hasFlatRowNavigation && tabStopRow?.key !== rowKey}
-        onChange={() => selection!.toggleRow(rowKey)}
-      />
-    );
-
-    return (
-      <td
-        key={`column-cell:${column.key}`}
-        data-element="Cell"
-        data-key={column.key}
-        data-kind="selection"
-        data-pin={column.pin}
-        data-pin-edge={column.isPinEdge ? '' : undefined}
-        data-last-row={isLastRow ? '' : undefined}
-        data-pinned={pinnedEdge}
-        data-odd={cellBandFlag(rowIndex, pinnedEdge)}
-        data-last-column={lastColumnFlag(column)}
-        data-corner={bottomCornerFlag(column, rowIndex, isLastRow, pinnedEdge)}
-        role="gridcell"
-        aria-colindex={column.ariaColIndex}
-        // oxlint-disable-next-line tasty/no-style-prop -- a native cell styled by `TableElement`; carries its column's measured pin offset
-        style={pinStyle(column)}
-        // `Checkbox` reports only the next value, so the modifier that decides
-        // toggle-vs-extend is read off the event that produced it.
-        //
-        // `click` rather than `pointerdown`: capture on the cell still runs
-        // before the checkbox's own `change` handler, and unlike pointer events
-        // it carries the modifier state in every environment — including
-        // keyboard activation and jsdom.
-        onClickCapture={selection!.captureShift}
-        onKeyDownCapture={selection!.captureShift}
-      >
-        <div data-element="SelectionBox">{checkbox}</div>
-      </td>
-    );
-  }
-
-  function renderRowMenuCell(
-    column: CubeResolvedColumn<T>,
-    row: T,
-    rowIndex: number,
-    rowKey: Key,
-    isLastRow: boolean,
-    pinnedEdge?: 'top' | 'bottom',
-  ) {
-    // The column also holds a `primaryRowAction`, so it can exist without the
-    // `⋮`: with `rowContextMenu="context-only"`, or with no `rowMenu`.
-    const items = hasMenuColumn ? resolveRowMenu(row, rowIndex, rowKey) : null;
-    const primaryAction = primaryRowAction?.(
-      row,
-      bodyRowContext(
-        row,
-        rowKey,
-        rowIndex,
-        !!selection?.isSelected(rowKey),
-        pinnedEdge == null ? rowTreeState(rowIndex) : undefined,
-        isDropTargetRow(rowKey, pinnedEdge),
-      ),
-    );
-    const hasPrimaryAction = primaryAction != null && primaryAction !== false;
-    const menu = isMenuEmpty(items) ? null : (
-      <MenuTrigger
-        isDisabled={selection?.isRowDisabled(rowKey)}
-        shouldRestoreFocus={tree ? undefined : false}
-        onOpenChange={
-          tree
-            ? undefined
-            : (isOpen) => handleRowMenuOpenChange(isOpen, rowKey, rowIndex)
-        }
-      >
-        {/* Its tab stop comes from the row (`rowActionContext`). A tree row
-            reaches its menu with Shift+F10 or the Menu key instead. */}
-        <RowAction
-          icon={<MoreIcon />}
-          aria-label={t('itemTable.rowActions', 'Row actions')}
-          tabIndex={tree ? -1 : undefined}
-          {...rowMenuTriggerProps}
-          styles={rowMenuTriggerStyles}
-          isDisabled={
-            selection?.isRowDisabled(rowKey) || rowMenuTriggerProps?.isDisabled
-          }
-        />
-        <Menu onAction={menuActionHandler(row, rowKey, false)}>{items}</Menu>
-      </MenuTrigger>
-    );
-
-    return (
-      <td
-        key={`column-cell:${column.key}`}
-        data-element="Cell"
-        data-key={column.key}
-        data-kind="actions"
-        data-pin={column.pin}
-        data-pin-edge={column.isPinEdge ? '' : undefined}
-        data-last-row={isLastRow ? '' : undefined}
-        data-pinned={pinnedEdge}
-        data-odd={cellBandFlag(rowIndex, pinnedEdge)}
-        data-last-column={lastColumnFlag(column)}
-        data-corner={bottomCornerFlag(column, rowIndex, isLastRow, pinnedEdge)}
-        role="gridcell"
-        aria-colindex={column.ariaColIndex}
-        // oxlint-disable-next-line tasty/no-style-prop -- a native cell styled by `TableElement`; carries its column's measured pin offset
-        style={pinStyle(column)}
-      >
-        {menu || hasPrimaryAction ? (
-          <div data-element="RowActions">
-            {primaryAction}
-            {menu}
-          </div>
-        ) : null}
-      </td>
-    );
-  }
-
-  /**
-   * What every `RowAction` in a body row takes from it, the `⋮` included. A
-   * row flat navigation stops on puts its actions in the tab order only while
-   * it holds the row tab stop, so Tab from a focused row reaches its own
-   * actions; any other row, and a tree's, leaves them in the natural tab order.
-   * A disabled row disables them.
-   */
-  function rowActionContext(row: T, rowIndex: number, rowKey: Key) {
-    return {
-      tabIndex: rowActionTabIndex(
-        tabStopRow?.key === rowKey,
-        hasFlatRowNavigation && isFocusableRow(row, rowIndex, rowKey),
-      ),
-      isDisabled: !!selection?.isRowDisabled(rowKey),
-    };
-  }
-
   function renderHeaderCell(column: CubeResolvedColumn<T>, rowSpan = 1) {
     if (column.key === SELECTION_COLUMN_KEY) {
       return renderSelectionHeaderCell(column, rowSpan);
@@ -1924,7 +1501,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           data-kind="row-number"
           data-pin={column.pin}
           data-pin-edge={column.isPinEdge ? '' : undefined}
-          data-last-column={lastColumnFlag(column)}
+          data-last-column={lastColumnFlag(column, columnCount)}
           role="columnheader"
           scope="col"
           rowSpan={rowSpan > 1 ? rowSpan : undefined}
@@ -1947,7 +1524,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           data-kind="actions"
           data-pin={column.pin}
           data-pin-edge={column.isPinEdge ? '' : undefined}
-          data-last-column={lastColumnFlag(column)}
+          data-last-column={lastColumnFlag(column, columnCount)}
           role="columnheader"
           scope="col"
           rowSpan={rowSpan > 1 ? rowSpan : undefined}
@@ -2010,7 +1587,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
     const isDraggable = isColumnDraggable(column, isColumnReorderable);
     const isHeaderControl = isSortable || hasMenu || isDraggable;
-    const navProps = cellNav.cellProps(null, column.key);
+    const navProps = cellNav.headerCellProps(column.key);
 
     return (
       <TableHeaderCell
@@ -2030,7 +1607,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           'data-align': column.align,
           'data-sortable': isSortable ? '' : undefined,
           'data-resizable': canResize ? '' : undefined,
-          'data-last-column': lastColumnFlag(column),
+          'data-last-column': lastColumnFlag(column, columnCount),
           'data-sorted': isSorted ? '' : undefined,
           'data-menu-open':
             columnMenu.openMenuColumnKey === column.key ? '' : undefined,
@@ -2131,240 +1708,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     };
   }
 
-  function renderCell(
-    column: CubeResolvedColumn<T>,
-    row: T,
-    rowIndex: number,
-    rowKey: Key,
-    isLastRow: boolean,
-    // The row's pinned edge, mirrored onto its cells. Cells are what draw the
-    // borders and the fill, and a sub-element cannot ask about its DOM parent's
-    // mods — state keys inside `Cell` resolve against the table root.
-    pinnedEdge?: 'top' | 'bottom',
-    treeItemAria?: ReturnType<typeof useTreeItem>,
-    nativeLinkProps?: AnchorHTMLAttributes<HTMLAnchorElement>,
-  ) {
-    // Section-qualified, because the same record is routinely pinned at both
-    // edges. `rowKey` below stays the consumer's own — this identity is the
-    // range's alone.
-    const rangeKey = selectionRowKey(sectionOf(pinnedEdge), rowKey);
-    if (column.key === SELECTION_COLUMN_KEY) {
-      return renderSelectionCell(
-        column,
-        row,
-        rowIndex,
-        rowKey,
-        isLastRow,
-        pinnedEdge,
-      );
-    }
-
-    if (column.key === ROW_NUMBER_COLUMN_KEY) {
-      return (
-        <td
-          key={`column-cell:${column.key}`}
-          data-element="Cell"
-          data-key={column.key}
-          data-kind="row-number"
-          data-pin={column.pin}
-          data-pin-edge={column.isPinEdge ? '' : undefined}
-          data-last-row={isLastRow ? '' : undefined}
-          data-pinned={pinnedEdge}
-          data-odd={cellBandFlag(rowIndex, pinnedEdge)}
-          data-last-column={lastColumnFlag(column)}
-          data-corner={bottomCornerFlag(
-            column,
-            rowIndex,
-            isLastRow,
-            pinnedEdge,
-          )}
-          role="gridcell"
-          aria-colindex={column.ariaColIndex}
-          // oxlint-disable-next-line tasty/no-style-prop -- a native cell styled by `TableElement`; carries its column's measured pin offset
-          style={pinStyle(column)}
-        >
-          {/*
-            A pinned row is not numbered. It sits outside the sequence — a
-            total is not row 1 — and numbering it would repeat a number the
-            scrolling rows already own.
-          */}
-          {pinnedEdge ? null : rowNumbers?.[rowIndex]}
-        </td>
-      );
-    }
-
-    if (column.key === ROW_MENU_COLUMN_KEY) {
-      return renderRowMenuCell(
-        column,
-        row,
-        rowIndex,
-        rowKey,
-        isLastRow,
-        pinnedEdge,
-      );
-    }
-
-    const ctx: CubeTableCellContext<T> = {
-      row,
-      rowKey,
-      rowIndex,
-      columnKey: column.key,
-      columnIndex: column.index,
-      section: sectionOf(pinnedEdge),
-      // The ROW's selection, matching the field's siblings (`isRowFocused`).
-      // Cell-range membership is a different question and has its own answer in
-      // `data-cell-selected`.
-      isSelected: selection?.isSelected(rowKey) ?? false,
-      isDropTarget: isDropTargetRow(rowKey, pinnedEdge),
-      tree: pinnedEdge == null ? rowTreeState(rowIndex) : undefined,
-    };
-
-    // A merged run is drawn, not spanned: every row keeps its own cell, and
-    // the ones that continue the cell above hide their value and take the
-    // run's band. Pinned rows never merge.
-    const runStarts =
-      pinnedEdge == null ? mergedCellRuns?.get(column.key) : undefined;
-    const merge = mergePosition(runStarts, rowIndex);
-    const isMergeContinuation = merge === 'middle' || merge === 'last';
-
-    const content = isMergeContinuation ? (
-      // Off screen, not gone: a row read on its own still names its group.
-      <VisuallyHidden>{getColumnText(column, row, rowIndex)}</VisuallyHidden>
-    ) : (
-      renderCellContent(column, row, rowIndex, ctx, nativeLinkProps)
-    );
-
-    const treeEntry = pinnedEdge == null ? tree?.entries[rowIndex] : undefined;
-    const treeValueId =
-      treeEntry && column.key === tree?.columnKey
-        ? tablePartId(tableId, 'value', rowKey, column.key)
-        : undefined;
-    const displayContent =
-      treeEntry && column.key === tree?.columnKey
-        ? renderTreeCellContent(
-            treeEntry,
-            tree.state.expandedKeys.has(treeEntry.key),
-            treeItemAria?.expandButtonProps,
-            content,
-            treeValueId!,
-          )
-        : content;
-
-    // Resolved through tasty, not spread into `style`: the type is `Styles`, and
-    // an inline style takes none of its tokens, units or state maps — a
-    // `#surface-text-soft-2` there is an invalid value the browser drops.
-    const columnClassName = columnCellClassName(
-      typeof column.cellStyles === 'function'
-        ? column.cellStyles(ctx)
-        : column.cellStyles,
-    );
-    const extraCellProps = column.cellProps?.(ctx);
-    // A tree cell is named by its value, not by the toggle beside it too
-    // ("Collapse EMEA EMEA"). A name from `cellProps` wins: `aria-labelledby`
-    // would outrank its `aria-label`.
-    const treeLabelledBy =
-      extraCellProps?.['aria-label'] == null &&
-      extraCellProps?.['aria-labelledby'] == null
-        ? treeValueId
-        : undefined;
-    // Asked once: with `isCellSelectable`, each answer looks the row up.
-    const isSelectable = !!cellSelection?.canSelectCell(rangeKey, column.key);
-
-    const CellTag = column.isRowHeader ? 'th' : 'td';
-
-    // The link lives in the row-header cell but stretches over the whole row:
-    // a `<tr>` cannot be wrapped in an `<a>`, and this is the one cell whose
-    // text is the row's accessible name. ⌘-click, middle-click and "Open in
-    // new tab" then work natively, which an onClick handler can never give.
-    const isLinkedHeader = column.isRowHeader && nativeLinkProps !== undefined;
-
-    return (
-      <CellTag
-        key={`column-cell:${column.key}`}
-        data-element="Cell"
-        data-key={column.key}
-        data-pin={column.pin}
-        data-pin-edge={column.isPinEdge ? '' : undefined}
-        data-align={column.align}
-        data-wrap={column.autoHeight ? '' : undefined}
-        data-link={isLinkedHeader ? '' : undefined}
-        data-last-row={isLastRow ? '' : undefined}
-        data-pinned={pinnedEdge}
-        // A merged cell bands with its run's first row, so the run reads as
-        // one cell; a tint keys its band on this flag too.
-        data-odd={cellBandFlag(runStarts?.[rowIndex] ?? rowIndex, pinnedEdge)}
-        data-merge={merge}
-        data-tint={tintSlot(
-          tints,
-          column.key,
-          pinnedEdge == null ? 'body' : 'totals',
-        )}
-        data-last-column={lastColumnFlag(column)}
-        data-corner={bottomCornerFlag(column, rowIndex, isLastRow, pinnedEdge)}
-        data-cell-selected={
-          isCellSelected(rangeKey, column.key) ? '' : undefined
-        }
-        // Spoken as well as painted. Only a cell a range can reach says
-        // whether it is selected, so none does with cell selection off.
-        aria-selected={
-          isSelectable ? isCellSelected(rangeKey, column.key) : undefined
-        }
-        {...(column.isRowHeader
-          ? { scope: 'row' as const }
-          : { role: 'gridcell' as const })}
-        aria-colindex={column.ariaColIndex}
-        aria-labelledby={treeLabelledBy}
-        // The anchor the column class's rule is built on (`column-styles.ts`).
-        data-column-styles={columnClassName ? '' : undefined}
-        // oxlint-disable-next-line tasty/no-style-prop -- a native cell styled by `TableElement`; carries its column's measured pin offset
-        style={pinStyle(column)}
-        // Chained, so a cell's own handlers don't replace the selection's.
-        {...mergeProps(
-          cellSelectionProps(
-            rangeKey,
-            column.key,
-            isSelectable,
-            pinnedEdge,
-            cellMenu
-              ? (event) => openCellMenuFromPointer(event, ctx, rangeKey)
-              : undefined,
-          ),
-          cellNav.cellProps(rangeKey, column.key),
-          cellMenu
-            ? {
-                // A touch long press, through `bindTouchContextMenu`. Every
-                // cell is marked, where a row is only when its menu has items:
-                // resolving `cellMenu` per mounted cell on every render would
-                // cost rows × columns calls.
-                [CONTEXT_MENU_TARGET_ATTRIBUTE]: '',
-                onContextMenu: (event: ReactMouseEvent<HTMLElement>) =>
-                  openCellMenuFromPointer(event, ctx, rangeKey),
-                onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) =>
-                  openCellMenuFromKey(event, ctx, rangeKey),
-              }
-            : undefined,
-          extraCellProps,
-        )}
-        // Joined rather than replaced, so a `className` from `cellProps` does
-        // not silently drop the column's styles.
-        className={
-          clsx(columnClassName, extraCellProps?.className) || undefined
-        }
-      >
-        {displayContent}
-        {isLinkedHeader ? (
-          <a
-            {...nativeLinkProps}
-            data-element="RowLink"
-            // The row is the tab stop; the link is reached through it.
-            tabIndex={-1}
-            aria-label={getColumnText(column, row, rowIndex) ?? undefined}
-          />
-        ) : null}
-      </CellTag>
-    );
-  }
-
   /**
    * A pinned row — a total or subtotal.
    *
@@ -2379,9 +1722,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     // and scrolling rows alike, so both have to answer to the same identity.
     const rowKey = getRowKey(row, index);
 
-    const render = (
-      nativeLinkProps?: AnchorHTMLAttributes<HTMLAnchorElement>,
-    ) => (
+    return (
       <tr
         key={`pinned-${edge}-${rowKey}`}
         data-element="Row"
@@ -2389,30 +1730,13 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         role="row"
         aria-rowindex={pinnedRowIndex(index, edge)}
       >
-        {bodyColumns.map((segment) =>
-          segment.column
-            ? renderCell(
-                segment.column,
-                row,
-                index,
-                rowKey,
-                false,
-                edge,
-                undefined,
-                nativeLinkProps,
-              )
-            : renderColumnSpacer(segment.key, segment.span, edge),
-        )}
+        <TableRowCells<T>
+          {...rowState(row, index, rowKey, edge)}
+          settings={rowSettings}
+          handlers={rowHandlers}
+          pinnedEdge={edge}
+        />
       </tr>
-    );
-    const link =
-      !hasRowLinkColumn || selection?.isRowDisabled(rowKey)
-        ? undefined
-        : rowLink?.(row, index);
-    return (
-      <TableRowLink key={`pinned-${edge}-${rowKey}`} to={link}>
-        {render}
-      </TableRowLink>
     );
   }
 
@@ -2430,294 +1754,71 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     );
   }
 
-  /** The cells of one body row. Shared by both render paths. */
-  function renderRowCells(
+  /**
+   * What a row, body or pinned, shows of the table's state: one value for each
+   * question it asks. A row renders when one of them changes, and only then.
+   */
+  function rowState(
     row: T,
     rowIndex: number,
-    treeItemAria?: ReturnType<typeof useTreeItem>,
-    nativeLinkProps?: AnchorHTMLAttributes<HTMLAnchorElement>,
-  ) {
-    const rowKey = bodyRowKey(row, rowIndex);
-
-    return (
-      <RowActionContext.Provider
-        value={rowActionContext(row, rowIndex, rowKey)}
-      >
-        {bodyColumns.map((segment) =>
-          segment.column
-            ? renderCell(
-                segment.column,
-                row,
-                rowIndex,
-                rowKey,
-                rowIndex === rows.length - 1,
-                undefined,
-                treeItemAria,
-                nativeLinkProps,
-              )
-            : renderColumnSpacer(
-                segment.key,
-                segment.span,
-                undefined,
-                rowIndex === rows.length - 1,
-              ),
-        )}
-      </RowActionContext.Provider>
+    rowKey: Key,
+    pinnedEdge?: 'top' | 'bottom',
+  ): TableRowState<T> {
+    const isBody = pinnedEdge == null;
+    const rangeKey = selectionRowKey(
+      isBody ? 'body' : pinnedEdge === 'top' ? 'pinnedTop' : 'pinnedBottom',
+      rowKey,
     );
-  }
-
-  /**
-   * A full-width row's one cell: the tree column's content (or, without a
-   * tree, the first data column's) across every column, the row number and
-   * pinned ones included. Its label stays at the start of the scrollport, in
-   * the section caption's sticky layout. Native spans stop at 1000 columns, so
-   * hidden spacers cover the rest and the label's containing block is widened
-   * across them.
-   *
-   * Not windowed and never selectable: it is one cell, and it holds no values.
-   */
-  function renderFullWidthCells(
-    row: T,
-    rowIndex: number,
-    treeItemAria?: ReturnType<typeof useTreeItem>,
-  ) {
-    const rowKey = bodyRowKey(row, rowIndex);
-    const isLastRow = rowIndex === rows.length - 1;
-    const span = Math.max(columnCount, 1);
-    const column =
-      columns.find((entry) => entry.key === tree?.columnKey) ??
-      columns.find((entry) => !entry.isStructural);
-    const treeEntry = tree?.entries[rowIndex];
-    let content: ReactNode = null;
-    // Names the cell by its value, as a tree cell is.
-    let valueId: string | undefined;
-
-    if (column) {
-      // The row is one line tall whatever the column does, so the label
-      // truncates with an ellipsis and a tooltip rather than wrapping. The
-      // column itself passes through otherwise, so its text can be retained.
-      content = renderCellContent(
-        column.autoHeight ? { ...column, autoHeight: false } : column,
-        row,
-        rowIndex,
-        {
-          row,
-          rowKey,
-          rowIndex,
-          columnKey: column.key,
-          columnIndex: column.index,
-          section: 'body',
-          isSelected: selection?.isSelected(rowKey) ?? false,
-          isDropTarget: isDropTargetRow(rowKey),
-          tree: rowTreeState(rowIndex),
-        },
-      );
-
-      if (treeEntry) {
-        valueId = tablePartId(tableId, 'value', rowKey, column.key);
-        content = renderTreeCellContent(
-          treeEntry,
-          tree!.state.expandedKeys.has(treeEntry.key),
-          treeItemAria?.expandButtonProps,
-          content,
-          valueId,
-        );
-      }
-    }
-
-    const [firstSpan, ...gapSpans] = captionColSpans(span);
-
-    return [
-      <td
-        key="full-width"
-        data-element="Cell"
-        data-full-width=""
-        // It ends at the table's edge, so it takes the last column's rule: none,
-        // unless a card table ends short of its frame.
-        data-last-column=""
-        data-last-row={isLastRow ? '' : undefined}
-        data-odd={cellBandFlag(rowIndex)}
-        role="gridcell"
-        colSpan={firstSpan}
-        aria-colindex={1}
-        aria-colspan={span}
-        aria-labelledby={valueId}
-        // Focusable under cell navigation, so its label is read on the way
-        // past; the range, the copy and the cell menu leave it out.
-        {...cellNav.fullWidthCellProps(rowKey)}
-      >
-        <div data-element="FullWidthContent">
-          <div data-element="FullWidthLabel">{content}</div>
-        </div>
-      </td>,
-      ...gapSpans.map((gapSpan, index) =>
-        renderColumnSpacer(
-          `full-width-gap:${(index + 1) * MAX_NATIVE_COLSPAN}`,
-          gapSpan,
-          undefined,
-          isLastRow,
-        ),
-      ),
-    ];
-  }
-
-  /**
-   * The `<tr>` shell. Virtuoso owns the element in the virtualized path (it
-   * needs its own `style` and measurement attributes), so this returns the
-   * props rather than the element.
-   */
-  function getRowElementProps(row: T, rowIndex: number) {
-    const rowKey = bodyRowKey(row, rowIndex);
-    const isSelected = selection?.isSelected(rowKey) ?? false;
-    const isDisabled = selection?.isRowDisabled(rowKey) ?? false;
-    const isDropTarget = isDropTargetRow(rowKey);
-    const isClickable =
-      !isDisabled &&
-      (onRowAction != null ||
-        (hasRowLinkColumn && rowLink?.(row, rowIndex) !== undefined));
-    const extra = getRowProps?.(
-      bodyRowContext(
-        row,
-        rowKey,
-        rowIndex,
-        isSelected,
-        rowTreeState(rowIndex),
-        isDropTarget,
-      ),
-    );
+    const treeEntry = isBody ? tree?.entries[rowIndex] : undefined;
+    const activeCell = cellNav.mountedTabStop;
 
     return {
-      'data-element': 'Row',
-      'data-key': String(rowKey),
-      'data-collection': dragCollectionId,
-      // Lets a pointer or keyboard event resolve back to its row without a
-      // closure per row.
-      'data-row-index': rowIndex,
-      'data-qa': extra?.qa,
-      'data-odd': isStriped && rowIndex % 2 === 1 ? '' : undefined,
-      'data-full-width': fullWidthRows?.has(rowIndex) ? '' : undefined,
-      'data-dimmed': extra?.isDimmed ? '' : undefined,
-      'data-selected': isSelected ? '' : undefined,
-      'data-disabled': isDisabled ? '' : undefined,
-      'data-drop-target': isDropTarget ? '' : undefined,
-      role: 'row',
-      // Only the resting row takes a tab stop; the rest are reached with the
-      // arrow keys, a disabled one included. Off entirely when nothing on the
-      // row is operable.
-      tabIndex: hasFlatRowNavigation
-        ? rowKey === tabStopRow?.key
-          ? 0
-          : -1
-        : undefined,
-      // Under cell navigation, a tree row is the position before its cells,
-      // with a tab stop of its own while focus rests on it.
-      ...cellNav.rowProps(rowKey),
-      // Only meaningful in a selectable grid; announcing "not selected" on
-      // every row of a plain table is noise.
-      'aria-selected': selection?.isEnabled ? isSelected : undefined,
-      'aria-disabled': isDisabled || undefined,
-      'aria-rowindex': bodyRowIndex(rowIndex),
-      title: extra?.tooltip,
-      height: extra?.height,
-      // A click or Enter opens the row. `TableRow` reads it too: a draggable
-      // row that opens keeps Enter and its click, and drags on Alt+Enter.
-      'data-clickable': isClickable ? '' : undefined,
-      onClick:
-        onRowAction != null
-          ? (event: ReactMouseEvent) => {
-              // A click that landed on a control inside the cell belongs to
-              // that control — the row must not also act on it.
-              if (
-                isDisabled ||
-                isCellControl(event.target as Element, event.currentTarget)
-              ) {
-                return;
-              }
-
-              onRowAction(row, rowKey);
-            }
+      row,
+      rowKey,
+      rowIndex,
+      isLastRow: isBody && rowIndex === rows.length - 1,
+      isFullWidth: isBody && !!fullWidthRows?.has(rowIndex),
+      rowNumber: isBody ? rowNumbers?.[rowIndex] : undefined,
+      merges: isBody ? rowMerges(mergedCellRuns, rowIndex) : undefined,
+      corners: rowCorners(rowIndex, pinnedEdge),
+      isSelected: selection?.isSelected(rowKey) ?? false,
+      isIndeterminate: selection?.isIndeterminate(rowKey) ?? false,
+      isDisabled: selection?.isRowDisabled(rowKey) ?? false,
+      canSelect: selection?.canSelect(rowKey) ?? false,
+      isDropTarget: isDropTargetRow(rowKey, pinnedEdge),
+      holdsTabStop: isBody && tabStopRow?.key === rowKey,
+      selectedColumns: cellSelection?.selectedColumnsOf(rangeKey),
+      activeColumnKey:
+        activeCell?.rowKey === rangeKey
+          ? (activeCell.columnKey ?? undefined)
           : undefined,
-      onContextMenu:
-        isMenuEnabled && !isDisabled
-          ? (event: ReactMouseEvent) =>
-              openContextMenuFor(row, rowIndex, rowKey, event)
-          : undefined,
-      // A touch long press opens it too, through `bindTouchContextMenu`. Only
-      // where a menu opens: a row whose resolver gives none keeps its own long
-      // press (text selection, link callout).
-      [CONTEXT_MENU_TARGET_ATTRIBUTE]:
-        !isDisabled && hasRowMenu(row, rowIndex, rowKey) ? '' : undefined,
-      ...Object.fromEntries(
-        Object.entries(extra?.mods ?? {})
-          .filter(([, active]) => active)
-          .map(([name]) => [`data-${name}`, '']),
-      ),
-    } as Record<string, any>;
+      treeEntry,
+      isExpanded: !!treeEntry && tree!.state.expandedKeys.has(treeEntry.key),
+    };
   }
 
-  function renderRow(
-    row: T,
-    rowIndex: number,
-    isVirtual = false,
-    virtualIndex = rowIndex,
-  ) {
-    const { height, ...rowProps } = getRowElementProps(row, rowIndex);
+  function renderRow(row: T, rowIndex: number, virtualIndex?: number) {
     const rowKey = bodyRowKey(row, rowIndex);
-    const treeNode = tree?.nodes[rowIndex];
-    const treeEntry = tree?.entries[rowIndex];
+    const activeCell = cellNav.mountedTabStop;
 
-    const render = (
-      nativeLinkProps?: AnchorHTMLAttributes<HTMLAnchorElement>,
-    ) => (
-      <TableRow
-        key={rowProps['data-key']}
-        rowKey={rowKey}
-        rowProps={rowProps}
-        height={height}
-        index={isVirtual ? virtualIndex : undefined}
-        measureRef={isVirtual ? virtualizer.measureElement : undefined}
-        dragState={isReorderable ? dragState : undefined}
-        tree={
-          treeNode && treeEntry
-            ? {
-                state: tree.state,
-                node: treeNode,
-                entry: treeEntry,
-                isVirtualized: isVirtual,
-                focusRow: cellNav.treeRows?.focusRow,
-              }
-            : undefined
-        }
-      >
-        {(treeItemAria) =>
-          fullWidthRows?.has(rowIndex)
-            ? renderFullWidthCells(row, rowIndex, treeItemAria)
-            : renderRowCells(
-                row,
-                rowIndex,
-                treeItemAria,
-                // A row with a menu marks its own link as a menu target, so a long
-                // press there opens the row menu; a link a cell renders keeps the
-                // browser's (`isNativeMenuTarget`).
-                nativeLinkProps &&
-                  rowProps[CONTEXT_MENU_TARGET_ATTRIBUTE] !== undefined
-                  ? ({
-                      ...nativeLinkProps,
-                      [CONTEXT_MENU_TARGET_ATTRIBUTE]: '',
-                    } as AnchorHTMLAttributes<HTMLAnchorElement>)
-                  : nativeLinkProps,
-              )
-        }
-      </TableRow>
-    );
-    const link =
-      !hasRowLinkColumn || selection?.isRowDisabled(rowKey)
-        ? undefined
-        : rowLink?.(row, rowIndex);
     return (
-      <TableRowLink key={`record:${rowProps['data-key']}`} to={link}>
-        {render}
-      </TableRowLink>
+      <TableBodyRow<T>
+        key={`record:${String(rowKey)}`}
+        {...rowState(row, rowIndex, rowKey)}
+        settings={rowSettings}
+        handlers={rowHandlers}
+        ariaRowIndex={bodyRowIndex(rowIndex)}
+        virtualIndex={virtualIndex}
+        measureRef={
+          virtualIndex != null ? virtualizer.measureElement : undefined
+        }
+        isActiveTreeRow={
+          activeCell?.rowKey === rowKey && activeCell.columnKey == null
+        }
+        dragState={isReorderable ? dragState : undefined}
+        treeState={tree?.state}
+        treeNode={tree?.nodes[rowIndex]}
+      />
     );
   }
 
@@ -2752,14 +1853,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * The indicators render nothing unless a drag is in flight, so a table that
    * is merely *capable* of dragging keeps its ordinary structure.
    */
-  function withDropIndicators(
-    row: T,
-    index: number,
-    isVirtual = false,
-    virtualIndex = index,
-  ) {
+  function withDropIndicators(row: T, index: number, virtualIndex?: number) {
     const rowKey = bodyRowKey(row, index);
-    const rowNode = renderRow(row, index, isVirtual, virtualIndex);
+    const rowNode = renderRow(row, index, virtualIndex);
 
     if (!isReorderable || !dropState) return rowNode;
 
@@ -3029,12 +2125,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
   const isMenuEnabled = rowMenu != null && rowContextMenu !== false;
   const hasMenuColumn = isMenuEnabled && rowContextMenu !== 'context-only';
-  // Once per render for every row's `⋮`; layers keep a consumer's `null`
-  // resets (coding.md, Tasty lint rules).
-  const rowMenuTriggerStyles = mergeStyleLayers(
-    ROW_MENU_TRIGGER_STYLES,
-    rowMenuTriggerProps?.styles,
-  );
   const hasRowLinkColumn = columns.some((column) => column.isRowHeader);
   const hasFlatRowNavigation =
     !tree &&
@@ -3069,7 +2159,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       isReorderable ||
       onRowAction != null ||
       (hasRowLinkColumn && rowLink?.(row, index) !== undefined) ||
-      hasRowMenu(row, index, key)
+      !isMenuEmpty(rowMenuItems(row, index, key))
     );
   }
 
@@ -3501,23 +2591,16 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     restoreRowMenuFocus();
   }, [contextMenu, restoreRowMenuFocus]);
 
-  function resolveRowMenu(row: T, rowIndex: number, rowKey: Key) {
-    if (!rowMenu) return null;
+  function rowMenuItems(row: T, rowIndex: number, rowKey: Key) {
+    if (!isMenuEnabled) return null;
 
-    return rowMenu(row, {
+    return resolveRowMenu(rowMenu, {
       row,
       rowKey,
       rowIndex,
-      section: 'body',
       isSelected: selection?.isSelected(rowKey) ?? false,
-      isFocused: false,
       isDropTarget: isDropTargetRow(rowKey),
     });
-  }
-
-  /** Whether a right-click or a touch long press on the row opens a menu. */
-  function hasRowMenu(row: T, rowIndex: number, rowKey: Key) {
-    return isMenuEnabled && !isMenuEmpty(resolveRowMenu(row, rowIndex, rowKey));
   }
 
   // The context-menu hook retains its runtime action handler while open.
@@ -3530,18 +2613,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       rowKey,
     );
   });
-
-  function menuActionHandler(row: T, rowKey: Key, closeAfter: boolean) {
-    return (action: Key) => {
-      notifyRowMenuAction(action, row, rowKey);
-
-      // `useContextMenu` leaves its popover open after an action — the same
-      // happens in `Tree`, so it is the hook's behaviour rather than this
-      // table's. Closing here keeps the row menu correct meanwhile; drop this
-      // once the hook closes on select itself.
-      if (closeAfter) contextMenu.close();
-    };
-  }
 
   /**
    * Whether a right-click in a row belongs to the browser, as its long press
@@ -3572,7 +2643,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       rowKey: Key,
       event: ReactMouseEvent | ReactKeyboardEvent,
     ) => {
-      const items = resolveRowMenu(row, rowIndex, rowKey);
+      const items = rowMenuItems(row, rowIndex, rowKey);
 
       // No items means no menu — falling through to the browser's own context
       // menu is more useful than opening an empty popover.
@@ -3587,7 +2658,18 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       else takeMenuKey(event);
       if (!tree) rememberRowMenuOrigin(rowKey, rowIndex, true);
       contextMenu.open(
-        { children: items, onAction: menuActionHandler(row, rowKey, true) },
+        {
+          children: items,
+          onAction: (action: Key) => {
+            notifyRowMenuAction(action, row, rowKey);
+
+            // `useContextMenu` leaves its popover open after an action — the
+            // same happens in `Tree`, so it is the hook's behaviour rather than
+            // this table's. Closing here keeps the row menu correct meanwhile;
+            // drop this once the hook closes on select itself.
+            contextMenu.close();
+          },
+        },
         tree ? undefined : { shouldRestoreFocus: false },
         // The shared context-menu hook has no attached target: a keyboard
         // opening anchors to the row, and closes when it scrolls away.
@@ -3843,6 +2925,110 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     return true;
   }
 
+  /* ── the rows' inputs ────────────────────────────────────────────────────
+   * What a row reads of the table, in three parts: `rowSettings`, the same for
+   * all of them, `rowState`, a row's own, and `rowHandlers`, for its events.
+   * See "A row declares what it reads" in `AGENTS.md`.
+   * ──────────────────────────────────────────────────────────────────────── */
+  const treeColumnKey = tree?.columnKey;
+  const isRowSelectionEnabled = !!selection?.isEnabled;
+  const isCellSelectionEnabled = !!cellSelection?.isEnabled;
+  const hasCellNavigation = cellNav.isEnabled;
+  const hasCellTabStop = cellNav.activeCell != null;
+  const hasCellMenu = cellMenu != null;
+  const hasRowAction = onRowAction != null;
+  // One identity until a field changes, for every row's memo: React Compiler
+  // leaves this component out, and the dependency lint keeps the list complete.
+  const rowSettings = useMemo(
+    (): TableRowSettings<T> => ({
+      tableId,
+      columns,
+      segments: bodyColumns,
+      tints,
+      isStriped,
+      dragCollectionId,
+      treeColumnKey,
+      hasFlatRowNavigation,
+      hasCellNavigation,
+      hasCellTabStop,
+      isReorderable,
+      isRowSelectionEnabled,
+      selectionTooltip,
+      isCellSelectionEnabled,
+      isCellSelectable,
+      hasCellMenu,
+      hasRowAction,
+      rowLink: hasRowLinkColumn ? rowLink : undefined,
+      rowMenu: isMenuEnabled ? rowMenu : undefined,
+      hasMenuTrigger: hasMenuColumn,
+      rowMenuTriggerProps,
+      // Layers keep a consumer's `null` resets (coding.md, Tasty lint rules).
+      rowMenuTriggerStyles: mergeStyleLayers(
+        ROW_MENU_TRIGGER_STYLES,
+        rowMenuTriggerProps?.styles,
+      ),
+      primaryRowAction,
+      getRowProps,
+    }),
+    [
+      tableId,
+      columns,
+      bodyColumns,
+      tints,
+      isStriped,
+      dragCollectionId,
+      treeColumnKey,
+      hasFlatRowNavigation,
+      hasCellNavigation,
+      hasCellTabStop,
+      isReorderable,
+      isRowSelectionEnabled,
+      selectionTooltip,
+      isCellSelectionEnabled,
+      isCellSelectable,
+      hasCellMenu,
+      hasRowAction,
+      hasRowLinkColumn,
+      rowLink,
+      isMenuEnabled,
+      rowMenu,
+      hasMenuColumn,
+      rowMenuTriggerProps,
+      primaryRowAction,
+      getRowProps,
+    ],
+  );
+  const rowHandlers = useStableHandlers<TableRowHandlers<T>>({
+    toggleRow: (rowKey) => selection?.toggleRow(rowKey),
+    captureShift: (event) => selection?.captureShift(event),
+    onRowClick: (event, row, rowKey) => {
+      // A click that landed on a control inside the cell belongs to
+      // that control — the row must not also act on it.
+      if (
+        selection?.isRowDisabled(rowKey) ||
+        isCellControl(event.target as Element, event.currentTarget)
+      ) {
+        return;
+      }
+
+      onRowAction?.(row, rowKey);
+    },
+    onRowContextMenu: (event, row, rowIndex, rowKey) =>
+      openContextMenuFor(row, rowIndex, rowKey, event),
+    onRowMenuOpenChange: handleRowMenuOpenChange,
+    onRowMenuAction: notifyRowMenuAction,
+    focusTreeRow: (rowKey) => cellNav.treeRows?.focusRow(rowKey),
+    onTreeRowFocus: cellNav.handleRowFocus,
+    onFullWidthCellFocus: cellNav.handleFullWidthCellFocus,
+    onCellFocus: cellNav.handleCellFocus,
+    onCellPointerDown: handleCellPointerDown,
+    onCellPointerCancel: clearPressedCells,
+    onCellPointerEnter: handleCellPointerEnter,
+    onCellClick: handleCellClick,
+    onCellContextMenu: openCellMenuFromPointer,
+    onCellMenuKey: openCellMenuFromKey,
+  });
+
   const paddingTop = virtualItems.length ? virtualItems[0].start : 0;
   const paddingBottom = virtualItems.length
     ? virtualizer.getTotalSize() - virtualItems[virtualItems.length - 1].end
@@ -4063,7 +3249,11 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   ) {
     if (item?.kind !== 'section') {
       const rowIndex = item?.rowIndex ?? index;
-      return withDropIndicators(rows[rowIndex], rowIndex, isVirtual, index);
+      return withDropIndicators(
+        rows[rowIndex],
+        rowIndex,
+        isVirtual ? index : undefined,
+      );
     }
     const { section } = item;
     return (

@@ -159,6 +159,16 @@ export interface CubeTableRowContext<T = any> {
   tree?: CubeTableTreeRowState;
 }
 
+/** Visual/behavioural overrides a table adapter may attach to a single row. */
+export interface CubeTableRowRenderProps {
+  isDimmed?: boolean;
+  mods?: Record<string, boolean | undefined>;
+  styles?: Styles;
+  height?: number;
+  qa?: string;
+  tooltip?: string;
+}
+
 export interface CubeTableHeaderContext {
   columnKey: string;
   columnIndex: number;

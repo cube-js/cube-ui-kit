@@ -5,6 +5,8 @@ import { mergeRefs } from '../../hooks/use-combined-refs';
 import { mergeProps } from '../../utils/merge-props';
 import { isItemLifted } from '../DraggableCollection/is-item-lifted';
 
+import { TreeToggleContext } from './TableRowCells';
+
 import type { Key, Node } from '@react-types/shared';
 import type { ReactNode, Ref } from 'react';
 import type {
@@ -125,9 +127,7 @@ export interface TableRowProps<T = any> {
   index?: number;
   dragState?: DraggableCollectionState;
   tree?: TableRowTreeProps<T>;
-  children:
-    | ReactNode
-    | ((treeItemAria: ReturnType<typeof useTreeItem> | undefined) => ReactNode);
+  children: ReactNode;
 }
 
 function Row(
@@ -148,7 +148,7 @@ function Row(
       // oxlint-disable-next-line tasty/no-style-prop -- a native row styled by `TableElement`; carries the virtualizer's measured height
       style={height != null ? { height } : undefined}
     >
-      {typeof children === 'function' ? children(undefined) : children}
+      {children}
     </tr>
   );
 }
@@ -255,10 +255,11 @@ function TreeRow<T>(props: TableRowProps<T>) {
   rowProps['aria-posinset'] = tree!.entry.siblingIndex + 1;
   rowProps['aria-setsize'] = tree!.entry.siblingCount;
 
-  const children =
-    typeof props.children === 'function'
-      ? props.children(treeItemAria)
-      : props.children;
+  const children = (
+    <TreeToggleContext.Provider value={treeItemAria.expandButtonProps}>
+      {props.children}
+    </TreeToggleContext.Provider>
+  );
   const next = { ...props, rowProps, rowRef, children };
 
   return props.dragState ? <DraggableRow {...next} /> : <Row {...next} />;

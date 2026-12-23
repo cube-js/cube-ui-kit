@@ -193,13 +193,13 @@ export function flattenTableTree<T>(
 /** A tree row's state, as its row and cell contexts carry it. */
 export function treeRowState<T>(
   node: TableTreeNode<T>,
-  expandedKeys: ReadonlySet<Key>,
+  isExpanded: boolean,
 ): CubeTableTreeRowState {
   return {
     level: node.level,
     parentKey: node.parentKey,
     hasChildren: node.children.length > 0,
-    isExpanded: expandedKeys.has(node.key),
+    isExpanded,
   };
 }
 
