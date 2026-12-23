@@ -1,0 +1,405 @@
+/**
+ * The cases a focus and selection store can break in ListBox. All but the
+ * render counts hold on `main` too, so the file runs against both.
+ */
+import { act, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { StrictMode, useState } from 'react';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { vi } from 'vitest';
+
+import { renderWithRoot } from '../../test/render';
+import { FilterListBox } from '../FilterListBox/FilterListBox';
+import { Root } from '../Root/Root';
+
+import { ListBox } from './ListBox';
+
+const renders = vi.hoisted(() => ({ keys: [] as string[] }));
+
+vi.mock('react-aria', async (importOriginal) => {
+  const actual: any = await importOriginal();
+
+  return {
+    ...actual,
+    useOption: (props: any, ...rest: any[]) => {
+      renders.keys.push(String(props.key));
+
+      return actual.useOption(props, ...rest);
+    },
+  };
+});
+
+const KEYS = ['a', 'b', 'c', 'd', 'e'];
+const options = KEYS.map((key) => (
+  <ListBox.Item key={key}>{`Option ${key}`}</ListBox.Item>
+));
+const sections = [
+  <ListBox.Section key="one" title="One">
+    {options.slice(0, 2)}
+  </ListBox.Section>,
+  <ListBox.Section key="two" title="Two">
+    {options.slice(2)}
+  </ListBox.Section>,
+];
+
+const option = (key: string) =>
+  screen.getByRole('option', { name: `Option ${key}` });
+const selected = () =>
+  screen
+    .getAllByRole('option')
+    .filter((element) => element.getAttribute('aria-selected') === 'true')
+    .map((element) => element.getAttribute('data-key'));
+
+beforeEach(() => {
+  renders.keys = [];
+});
+
+describe('ListBox store: render counts', () => {
+  it.each([
+    ['with sections', { children: sections }],
+    ['reorderable', { children: options, isReorderable: true }],
+    ['multiple', { children: sections, selectionMode: 'multiple' as const }],
+    ['read-only', { children: sections, isReadOnly: true }],
+    [
+      'with disabled options',
+      { children: sections, disabledKeys: ['c'], defaultSelectedKey: 'b' },
+    ],
+    [
+      'with links',
+      {
+        children: [
+          <ListBox.Section key="one" title="One">
+            {KEYS.map((key) => (
+              <ListBox.Item key={key} {...({ href: `/${key}` } as object)}>
+                {`Option ${key}`}
+              </ListBox.Item>
+            ))}
+          </ListBox.Section>,
+        ],
+      },
+    ],
+  ])('renders two options per arrow key %s', async (_name, props) => {
+    renderWithRoot(<ListBox aria-label="Options" {...(props as any)} />);
+    await userEvent.tab();
+    await userEvent.keyboard('{Home}{ArrowDown}');
+    renders.keys = [];
+    await userEvent.keyboard('{ArrowDown}');
+
+    expect(option('c')).toHaveFocus();
+    expect(renders.keys.sort()).toEqual(['b', 'c']);
+  });
+
+  it('renders two options per arrow key from a search input', async () => {
+    renderWithRoot(
+      <FilterListBox aria-label="Options">{sections as any}</FilterListBox>,
+    );
+    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.keyboard('{ArrowDown}');
+    renders.keys = [];
+    await userEvent.keyboard('{ArrowDown}');
+
+    expect(renders.keys.sort()).toEqual(['b', 'c']);
+  });
+
+  it('renders the options a selection changes', async () => {
+    renderWithRoot(
+      <ListBox aria-label="Options" selectionMode="multiple">
+        {sections}
+      </ListBox>,
+    );
+    await userEvent.tab();
+    renders.keys = [];
+    await userEvent.keyboard(' ');
+
+    expect(new Set(renders.keys)).toEqual(new Set(['a']));
+  });
+});
+
+describe('ListBox store: behavior', () => {
+  it('adds to the current selection from an option that did not render since', async () => {
+    const onSelectionChange = vi.fn();
+
+    renderWithRoot(
+      <ListBox
+        aria-label="Options"
+        selectionMode="multiple"
+        onSelectionChange={onSelectionChange}
+      >
+        {sections}
+      </ListBox>,
+    );
+    await userEvent.click(option('a'));
+    await userEvent.click(option('d'));
+    await userEvent.click(option('b'));
+
+    expect(onSelectionChange).toHaveBeenLastCalledWith(['a', 'd', 'b']);
+    expect(selected()).toEqual(['a', 'b', 'd']);
+  });
+
+  it('calls the latest onSelectionChange and onOptionClick', async () => {
+    const calls: string[] = [];
+    const list = (name: string) => (
+      <ListBox
+        aria-label="Options"
+        onSelectionChange={(key) => calls.push(`${name}:${key}`)}
+        onOptionClick={(key) => calls.push(`${name}:click:${key}`)}
+      >
+        {sections}
+      </ListBox>
+    );
+    const { rerender } = renderWithRoot(list('first'));
+
+    rerender(list('second'));
+    await userEvent.click(option('d'));
+
+    expect(calls).toEqual(['second:d', 'second:click:d']);
+  });
+
+  it('keeps a controlled selection the caller does not change', async () => {
+    const onSelectionChange = vi.fn();
+
+    renderWithRoot(
+      <ListBox
+        aria-label="Options"
+        selectedKey="a"
+        onSelectionChange={onSelectionChange}
+      >
+        {sections}
+      </ListBox>,
+    );
+    await userEvent.click(option('c'));
+    await userEvent.click(option('c'));
+
+    expect(onSelectionChange.mock.calls).toEqual([['c'], ['c']]);
+    expect(selected()).toEqual(['a']);
+  });
+
+  it('follows a controlled selection changed from outside', async () => {
+    function Controlled() {
+      const [key, setKey] = useState<any>('a');
+
+      return (
+        <>
+          <button onClick={() => setKey('e')}>Pick e</button>
+          <button onClick={() => setKey(null)}>Clear</button>
+          <ListBox
+            aria-label="Options"
+            selectedKey={key}
+            onSelectionChange={setKey}
+          >
+            {sections}
+          </ListBox>
+        </>
+      );
+    }
+
+    renderWithRoot(<Controlled />);
+    await userEvent.click(screen.getByText('Pick e'));
+    expect(selected()).toEqual(['e']);
+    await userEvent.click(option('b'));
+    expect(selected()).toEqual(['b']);
+    await userEvent.click(screen.getByText('Clear'));
+    expect(selected()).toEqual([]);
+  });
+
+  it('selects all by key again after an option was taken out', async () => {
+    renderWithRoot(
+      <ListBox aria-label="Options" selectionMode="multiple">
+        {sections}
+      </ListBox>,
+    );
+    await userEvent.tab();
+    await userEvent.keyboard('{Control>}a{/Control}');
+    expect(selected()).toEqual(KEYS);
+    await userEvent.click(option('b'));
+    await userEvent.click(option('b'));
+    expect(selected()).toEqual(KEYS);
+    // Every key is in the selection now, so this one changes nothing, and
+    // must not leave the manager thinking so for good.
+    await userEvent.keyboard('{Control>}a{/Control}');
+    await userEvent.click(option('c'));
+    expect(selected()).toEqual(['a', 'b', 'd', 'e']);
+    await userEvent.keyboard('{Control>}a{/Control}');
+    expect(selected()).toEqual(KEYS);
+  });
+
+  it('checks "Select All" as options are picked one by one', async () => {
+    renderWithRoot(
+      <ListBox showSelectAll aria-label="Options" selectionMode="multiple">
+        {sections}
+      </ListBox>,
+    );
+
+    const selectAll = screen.getByRole('checkbox');
+
+    await userEvent.click(option('a'));
+    expect(selectAll).toHaveAttribute('aria-checked', 'mixed');
+    for (const key of ['b', 'c', 'd', 'e']) await userEvent.click(option(key));
+    expect(selectAll).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(selectAll);
+    expect(selected()).toEqual([]);
+    await userEvent.click(selectAll);
+    expect(selected()).toEqual(KEYS);
+  });
+
+  it('moves focus in a read-only list and keeps its selection', async () => {
+    const onSelectionChange = vi.fn();
+    const list = (isReadOnly: boolean) => (
+      <ListBox
+        aria-label="Options"
+        isReadOnly={isReadOnly}
+        defaultSelectedKey="a"
+        onSelectionChange={onSelectionChange}
+      >
+        {sections}
+      </ListBox>
+    );
+    const { rerender } = renderWithRoot(list(true));
+
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown} ');
+    await userEvent.click(option('d'));
+    expect(onSelectionChange).not.toHaveBeenCalled();
+    expect(selected()).toEqual(['a']);
+
+    rerender(list(false));
+    await userEvent.click(option('d'));
+    expect(selected()).toEqual(['d']);
+  });
+
+  it('follows disabledKeys and selectionMode changed while mounted', async () => {
+    const list = (props: object) => (
+      <ListBox aria-label="Options" {...props}>
+        {sections}
+      </ListBox>
+    );
+    const { rerender } = renderWithRoot(list({ selectionMode: 'single' }));
+
+    rerender(list({ selectionMode: 'single', disabledKeys: ['b'] }));
+    expect(option('b')).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(option('b'));
+    expect(selected()).toEqual([]);
+
+    rerender(list({ selectionMode: 'multiple' }));
+    expect(option('b')).not.toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(option('b'));
+    await userEvent.click(option('c'));
+    expect(selected()).toEqual(['b', 'c']);
+  });
+
+  it('focuses the option under the pointer with focusOnHover', async () => {
+    renderWithRoot(
+      <ListBox focusOnHover aria-label="Options">
+        {sections}
+      </ListBox>,
+    );
+    await userEvent.hover(option('b'));
+    await userEvent.hover(option('d'));
+
+    expect(option('d')).toHaveFocus();
+    expect(option('d')).toHaveAttribute('tabindex', '0');
+    expect(option('b')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('moves focus to the next option when the focused one goes', async () => {
+    const list = (keys: string[]) => (
+      <ListBox aria-label="Options">
+        {keys.map((key) => (
+          <ListBox.Item key={key}>{`Option ${key}`}</ListBox.Item>
+        ))}
+      </ListBox>
+    );
+    const { rerender } = renderWithRoot(list(KEYS));
+
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    expect(option('c')).toHaveFocus();
+    rerender(list(['a', 'b', 'd', 'e']));
+    expect(option('d')).toHaveFocus();
+  });
+
+  it('reorders by key and keeps focus on the moved option', async () => {
+    function Reorderable() {
+      const [keys, setKeys] = useState(KEYS);
+
+      return (
+        <ListBox isReorderable aria-label="Options" onReorder={setKeys}>
+          {keys.map((key) => (
+            <ListBox.Item key={key}>{`Option ${key}`}</ListBox.Item>
+          ))}
+        </ListBox>
+      );
+    }
+
+    renderWithRoot(<Reorderable />);
+    await userEvent.tab();
+    await userEvent.keyboard('{Alt>}{ArrowDown}{ArrowDown}{/Alt}');
+
+    expect(
+      screen
+        .getAllByRole('option')
+        .map((element) => element.getAttribute('data-key')),
+    ).toEqual(['b', 'c', 'a', 'd', 'e']);
+    expect(option('a')).toHaveFocus();
+  });
+
+  it('selects on focus with selectionBehavior="replace"', async () => {
+    renderWithRoot(
+      <ListBox
+        aria-label="Options"
+        selectionMode="multiple"
+        selectionBehavior="replace"
+      >
+        {sections}
+      </ListBox>,
+    );
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(selected()).toEqual(['b']);
+    await userEvent.keyboard('{Shift>}{ArrowDown}{ArrowDown}{/Shift}');
+    expect(selected()).toEqual(['b', 'c', 'd']);
+    await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}');
+    expect(selected()).toEqual(['b', 'c']);
+  });
+
+  it('works in Strict Mode', async () => {
+    renderWithRoot(
+      <StrictMode>
+        <ListBox
+          aria-label="Options"
+          selectionMode="multiple"
+          defaultSelectedKeys={['a']}
+        >
+          {sections}
+        </ListBox>
+      </StrictMode>,
+    );
+    await userEvent.tab();
+    await userEvent.keyboard('{ArrowDown} {ArrowDown}');
+
+    expect(option('c')).toHaveFocus();
+    expect(selected()).toEqual(['a', 'b']);
+  });
+
+  it('renders the selection on the server and hydrates it', async () => {
+    const app = (
+      <Root>
+        <ListBox aria-label="Options" selectedKey="b">
+          {sections}
+        </ListBox>
+      </Root>
+    );
+    const container = document.createElement('div');
+
+    document.body.append(container);
+    container.innerHTML = renderToString(app);
+    expect(selected()).toEqual(['b']);
+
+    const root = await act(async () => hydrateRoot(container, app));
+
+    expect(selected()).toEqual(['b']);
+    await act(async () => root.unmount());
+    container.remove();
+  });
+});
