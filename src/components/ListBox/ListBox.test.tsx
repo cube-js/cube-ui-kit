@@ -13,7 +13,10 @@ import {
   userEvent,
   waitFor,
 } from '../../test';
-import { startScreenReader } from '../../test/screen-reader';
+import {
+  readWithScreenReader,
+  startScreenReader,
+} from '../../test/screen-reader';
 import { FilterListBox } from '../FilterListBox/FilterListBox';
 
 import { getListBoxOptionId } from './option-id';
@@ -1207,6 +1210,35 @@ describe('<ListBox />', () => {
       expect(screen.getByRole('listbox')).toHaveAccessibleDescription(
         expect.stringContaining('Nothing here'),
       );
+    });
+
+    it.each([
+      ['a text label once', 'None yet', ['listbox, Fruits, None yet']],
+      [
+        'a control in the label',
+        <>
+          None yet <button>Create</button>
+        </>,
+        ['listbox, Fruits, None yet Create', 'None yet', 'button, Create'],
+      ],
+    ])('reads %s', async (_, emptyLabel, phrases) => {
+      const { container } = render(
+        <ListBox
+          aria-label="Fruits"
+          emptyLabel={emptyLabel}
+          items={[] as { key: string }[]}
+        >
+          {(item) => <ListBox.Item key={item.key}>{item.key}</ListBox.Item>}
+        </ListBox>,
+      );
+
+      const spoken = await readWithScreenReader(container);
+
+      expect(
+        spoken
+          .filter((phrase) => /None yet|Create/.test(phrase))
+          .map((phrase) => phrase.replace(', orientated vertically', '')),
+      ).toEqual(phrases);
     });
 
     it('keeps the listbox a search input controls when nothing matches', async () => {
