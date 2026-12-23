@@ -1,5 +1,19 @@
 # @cube-dev/ui-kit
 
+## 0.241.1
+
+### Patch Changes
+
+- [#1919](https://github.com/cube-js/cube-ui-kit/pull/1919) [`03ed62c7f`](https://github.com/cube-js/cube-ui-kit/commit/03ed62c7f9c06b247ce37d65ed41e60ede62bd8b) Thanks [@tenphi](https://github.com/tenphi)! - `Picker` with no options, and `ListBox` with `autoFocus` and no options, no longer hold keyboard focus: Tab and Shift+Tab reach the controls around the list, such as a button in `footer`. In `ListBox`, `FilterListBox`, `FilterPicker` and `Picker`, a control in `emptyLabel` comes after the list in the Tab order, and screen readers read it as a control.
+
+- [#1920](https://github.com/cube-js/cube-ui-kit/pull/1920) [`dfe4b2754`](https://github.com/cube-js/cube-ui-kit/commit/dfe4b2754968bab9e45feea30f2cf4b48ff89bc1) Thanks [@tenphi](https://github.com/tenphi)! - `ItemTable` keeps focus on the row a key moved to, such as the last one after End, when a virtualized table's rows are much taller than one line. Arrow keys pressed right after it now count from that row. In a tree table without cell navigation, `DataTable` included, a row reached with End or by typing its name no longer ends partly hidden.
+
+- [#1916](https://github.com/cube-js/cube-ui-kit/pull/1916) [`540d7578f`](https://github.com/cube-js/cube-ui-kit/commit/540d7578ff0b58080bb79a59ce77115df745475d) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable` keeps focus on the cell or tree row a key moved to, such as the last one after Ctrl+End, when a virtualized table's rows are much taller than one line. Focus no longer ends up on the scrolling area.
+
+- [#1921](https://github.com/cube-js/cube-ui-kit/pull/1921) [`f507d3c53`](https://github.com/cube-js/cube-ui-kit/commit/f507d3c53106e5fd61ac13a1332b978c77f21921) Thanks [@tenphi](https://github.com/tenphi)! - In a tree `ItemTable`, and a tree `DataTable` without cell navigation, Page Down and Page Up move one screen of rows instead of going to the last and the first row.
+
+- [#1917](https://github.com/cube-js/cube-ui-kit/pull/1917) [`5dbe89b4e`](https://github.com/cube-js/cube-ui-kit/commit/5dbe89b4ee68fe6ae60a4bdf1eeec8afaf3ae862) Thanks [@tenphi](https://github.com/tenphi)! - In a tree table (`getRowChildren`) whose cells take no focus (an `ItemTable`, or a `DataTable` with `cellSelectionMode="none"` and no `cellMenu`), Tab now stops on the header's controls (select-all, sortable and menu headers, resize handles, an `InfoBadge`), then on a row, then on that row's own checkbox, `RowAction`s, buttons and links. Shift+Tab goes back the same way. The row's `⋮` stays out of the Tab order: Shift+F10 or the Menu key opens it. A click on a sortable header keeps focus there instead of moving it to a row. Right on a row without children no longer walks into its controls: Tab does that. A focused row that scrolled out of a virtualized tree no longer takes focus back from another control.
+
 ## 0.241.0
 
 ### Minor Changes
