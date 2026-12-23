@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useDraggableItem, useDropIndicator } from 'react-aria';
 
 import { mergeProps } from '../../utils/merge-props';
+import { isItemLifted } from '../DraggableCollection/is-item-lifted';
 
 import type { ReactNode } from 'react';
 import type {
@@ -83,6 +84,7 @@ function DraggableHeaderCell(props: TableHeaderCellProps) {
         }),
         'data-draggable': '',
         'data-dragging': isDragging ? '' : undefined,
+        'data-lifted': isItemLifted(dragState!, columnKey) ? '' : undefined,
       }}
     >
       <ColumnDropIndicator
@@ -124,8 +126,10 @@ interface ColumnDropIndicatorProps {
  * to put it. Being absolute also means mounting one cannot shift the layout,
  * which is the bug class the row indicator had to be careful about.
  *
- * `useDropIndicator` reports `isHidden` unless this is the active target, so a
- * table merely capable of reordering keeps its exact DOM until a drag starts.
+ * At rest `useDropIndicator` reports `isHidden`, so a table merely capable of
+ * reordering keeps its exact DOM until a drag starts. A pointer drag then
+ * renders only the active target, a keyboard drag every position, for a screen
+ * reader to reach. Only the one with `data-drop-target` shows.
  */
 function ColumnDropIndicator({
   columnKey,

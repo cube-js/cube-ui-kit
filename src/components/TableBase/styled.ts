@@ -218,6 +218,19 @@ const CELL_STYLES: Styles = {
 };
 
 /**
+ * The keyboard's focus on a drop line, which makes the line thicker. Pulled in
+ * over the line, so the two read as one, and it fills the line in forced
+ * colors, which drop the fill.
+ *
+ * `@own`, not a bare `:focus-visible`: a sub-element's state keys resolve
+ * against the ROOT, so the plain form asks whether the whole table is focused.
+ */
+const DROP_LINE_OUTLINE = {
+  '': 'none / (-1 * $ring-width)',
+  '@own(:focus-visible)': '(2 * $ring-width) #purple / (-1 * $ring-width)',
+};
+
+/**
  * A row-spanning caption's label, held at the start of the scrollport so it
  * stays readable when the row scrolls past its original column. Shared by
  * section captions and full-width rows, through a const as `CELL_STYLES` is.
@@ -523,7 +536,11 @@ export const TableElement = tasty({
       // the fallback for a `TableView` rendered without one.
       preset: 't3m',
       border: '1bw #border bottom, $column-divider #border right',
-      zIndex: { '': 'auto', '@own(pin=start | pin=end)': 3 },
+      zIndex: {
+        '': 'auto',
+        '@own(lifted)': 1,
+        '@own(pin=start | pin=end)': 3,
+      },
       // No fill on hover: a sortable header previews its arrow instead
       // (`$sort-hint`), as Cloud's tables keep their header still. An open
       // column menu marks the column it acts on.
@@ -540,8 +557,19 @@ export const TableElement = tasty({
         '@own(draggable) & !@own(sortable)': 'grab',
         '@own(dragging)': 'grabbing',
       },
-      // Matches the row being dragged.
-      opacity: { '': 1, '@own(dragging)': 0.4 },
+      // As on `Row`: faded under a pointer drag, lifted in a keyboard one.
+      opacity: { '': 1, '@own(dragging) & !@own(lifted)': 0.4 },
+      '#row-base': { '': false, '@own(lifted)': '#surface' },
+      // oxlint-disable-next-line tasty/require-default-state -- extends `CELL_STYLES`' map
+      shadow: { '@own(lifted)': '0 1x 3x #shadow' },
+      // Drawn as an outline, so the cell keeps its size. Forced colors drop the
+      // shadow and draw the grid's lines as strong, so it is thicker there.
+      // oxlint-disable-next-line tasty/require-default-state -- extends `CELL_STYLES`' map
+      outline: {
+        '@own(lifted) & !@own(:focus-visible)': '1bw #border / -1bw',
+        '@own(lifted) & !@own(:focus-visible) & @media(forced-colors: active)':
+          '(2 * $ring-width) #border / (-2 * $ring-width)',
+      },
       userSelect: 'none',
       // The containing block for `Resizer`. Cells are `static` by default, so
       // without this every handle resolves against the scroller instead and
@@ -672,8 +700,10 @@ export const TableElement = tasty({
         '@own(position=before)': '0 start',
         '@own(position=after)': '0 end',
       },
+      opacity: { '': 0, '@own(drop-target)': 1 },
       fill: '#purple',
       radius: '1r',
+      outline: DROP_LINE_OUTLINE,
       // Above the pinned header cell (3) and the resize handle (2).
       zIndex: 4,
     },
@@ -776,16 +806,11 @@ export const TableElement = tasty({
       // Centred on the boundary, so it covers the row divider instead of
       // sitting above or below it.
       translate: '0 -50%',
+      opacity: { '': 0, '@own(drop-target)': 1 },
       fill: '#purple',
       radius: '1r',
       zIndex: 3,
-      outline: {
-        '': 'none / $outline-offset',
-        // `@own`, not a bare `:focus-visible`: a sub-element's state keys
-        // resolve against the ROOT, so the plain form asked whether the whole
-        // table was focused. This is the keyboard drop target and needs its own.
-        '@own(:focus-visible)': '(2 * $ring-width) #purple / $outline-offset',
-      },
+      outline: DROP_LINE_OUTLINE,
     },
 
     /**
@@ -978,11 +1003,18 @@ export const TableElement = tasty({
       // compile. A row a drop would land *on* draws it too, in its own color.
       '$row-ring-width': {
         '': '0px',
+        '@own(lifted)': '1bw',
         '@own(:focus-visible) | @own(drop-target)': '(2 * $ring-width)',
       },
       '#row-ring': {
         '': '#focus',
+        '@own(lifted) & !@own(:focus-visible)': '#border',
         '@own(drop-target)': '#purple',
+      },
+      // `RowFocusRing`'s shadow, a token for the same reason.
+      '$row-shadow': {
+        '': 'none',
+        '@own(lifted)': '0 1x 3x #shadow',
       },
       // `position: relative` (below) is also the containing block for
       // `RowLink`, which stretches over the whole row from inside the
@@ -990,12 +1022,17 @@ export const TableElement = tasty({
       // exception: its `Body` is what sticks.
       position: 'relative',
       // Keep cell/link layers inside their row, below pinned rows and the head.
-      zIndex: 0,
+      // A lifted row casts its shadow over its neighbours.
+      zIndex: { '': 0, '@own(lifted)': 1 },
 
-      // The row being dragged. A row that would receive a drop *on* it is
-      // ringed by `RowFocusRing` and tinted below; landing *between* rows is
-      // drawn by `DropIndicator`.
-      opacity: { '': 1, '@own(dragging)': 0.4 },
+      // The row being dragged. Under a pointer drag it fades, as the chip under
+      // the pointer is what is held. A keyboard drag has no chip, so the row
+      // itself takes the chip's look (`ItemTableDragPreview`): `lifted` gives
+      // it a surface, and `RowFocusRing` the border and the shadow.
+      //
+      // A row that would receive a drop *on* it is ringed by `RowFocusRing` and
+      // tinted below; landing *between* rows is drawn by `DropIndicator`.
+      opacity: { '': 1, '@own(dragging) & !@own(lifted)': 0.4 },
       cursor: {
         '': 'default',
         '@own(clickable)': 'pointer',
@@ -1016,6 +1053,7 @@ export const TableElement = tasty({
         '@own(odd)': '#row-band-odd',
         // Opaque and distinct, because scrolling rows pass underneath it.
         '@own(pinned)': '#surface-3',
+        '@own(lifted)': '#surface',
       },
       // The overlay is an opaque color mixed into the base at a weight, so a
       // cell paints one `background-color` that contrast checkers can read.
@@ -1066,7 +1104,7 @@ export const TableElement = tasty({
     },
     /**
      * A focused row's ring: the active cell's outline, pulled inside the row.
-     * A drop target's ring, too.
+     * A drop target's ring, too, and a lifted row's border and shadow.
      *
      * A layer over the row rather than an outline or inset shadow on the
      * `<tr>`: an outline draws outside the row, over its neighbours, and an
@@ -1084,6 +1122,7 @@ export const TableElement = tasty({
       zIndex: 3,
       pointerEvents: 'none',
       outline: '$row-ring-width #row-ring / (-1 * $row-ring-width)',
+      shadow: '$row-shadow',
     },
     Cell: mergeStyles(CELL_STYLES, {
       $: '> Scroller > Table > Body > Row >',
