@@ -258,4 +258,21 @@ describe('<TextItem /> tooltip contracts', () => {
     unmount();
     expect(after.current).toBeNull();
   });
+
+  it('keeps the pointer handlers of the consumer beside a tooltip', async () => {
+    const onPointerOut = vi.fn();
+
+    renderWithRoot(
+      <TextItem tooltip="Details" onPointerOut={onPointerOut}>
+        Label
+      </TextItem>,
+    );
+
+    const label = screen.getByText('Label');
+
+    await hoverWithPointer(label);
+    await userEvent.unhover(label);
+
+    expect(onPointerOut).toHaveBeenCalled();
+  });
 });

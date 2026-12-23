@@ -323,7 +323,8 @@ const answeredReturns = new WeakSet<Event>();
 /**
  * Whether the pointer goes from a trigger nested in this one, whose tooltip is
  * open, to the rest of this one. An open tooltip describes its trigger. One the
- * user dismissed doesn't, and then nothing comes back.
+ * user dismissed doesn't, and then nothing comes back. Nor does the automatic
+ * one of a cut-off label, so nothing comes back from that either.
  */
 function isLeavingNestedTooltip({
   currentTarget: trigger,
@@ -472,6 +473,34 @@ export function useTooltipTriggerBinding(
     rawTriggerProps.onFocus?.(event);
   });
 
+  // Set while a pointer rests on the trigger that React Aria didn't see arrive.
+  const stopWatchingLeaveRef = useRef<(() => void) | null>(null);
+
+  // Opens the tooltip where React Aria started no hover, or may have started
+  // none: its leave would not close it, so the leave is caught here. On
+  // `pointerout` at the trigger, not `pointerleave`: React handles the next
+  // element's `pointerenter`, from that same `pointerout`, at its root, after
+  // this listener. React Stately keeps one pending open for all tooltips, so a
+  // later close would cancel the one the next element's hover had just
+  // scheduled.
+  const openUntilLeave = (trigger: HTMLElement, isImmediate: boolean) => {
+    const stopWatchingLeave = () => {
+      trigger.removeEventListener('pointerout', onLeave);
+      stopWatchingLeaveRef.current = null;
+    };
+    const onLeave = (event: PointerEvent) => {
+      if (trigger.contains(event.relatedTarget as Node | null)) return;
+
+      stopWatchingLeave();
+      state.close();
+    };
+
+    stopWatchingLeaveRef.current?.();
+    state.open(isImmediate);
+    trigger.addEventListener('pointerout', onLeave);
+    stopWatchingLeaveRef.current = stopWatchingLeave;
+  };
+
   // Back from a trigger nested in this one, such as a badge in an item, whose
   // tooltip closed this one. The pointer never left this trigger, so React Aria
   // starts no hover here.
@@ -483,12 +512,14 @@ export function useTooltipTriggerBinding(
       isLeavingNestedTooltip(event) &&
       !answeredReturns.has(event.nativeEvent)
     ) {
+      const trigger = event.currentTarget;
+
       answeredReturns.add(event.nativeEvent);
       // At once, as between any two tooltips, but after the nested trigger has
       // closed its own, which it does right after this. Its close would cancel
       // a scheduled open, and end the time tooltips stay instant while this one
       // is open.
-      queueMicrotask(() => state.open(true));
+      queueMicrotask(() => openUntilLeave(trigger, true));
     }
   };
 
@@ -578,29 +609,15 @@ export function useTooltipTriggerBinding(
       return undefined;
     }
 
-    // React Aria's hover never started, so its leave would not close it: the
-    // leave is caught here. On `pointerout` at the trigger, not
-    // `pointerleave`: React handles the next element's `pointerenter`, from
-    // that same `pointerout`, at its root, after this listener. React Stately
-    // keeps one pending open for all tooltips, so a later close would cancel
-    // the one the next element's hover had just scheduled.
-    let isPointerOn = true;
-    const onPointerOut = (event: PointerEvent) => {
-      if (trigger.contains(event.relatedTarget as Node | null)) return;
-
-      isPointerOn = false;
-      trigger.removeEventListener('pointerout', onPointerOut);
-      state.close();
-    };
-
-    state.open();
-    trigger.addEventListener('pointerout', onPointerOut);
+    openUntilLeave(trigger, false);
 
     return () => {
-      trigger.removeEventListener('pointerout', onPointerOut);
+      if (!stopWatchingLeaveRef.current) return;
+
+      stopWatchingLeaveRef.current();
       // Gone under the pointer before the delay ran out: the pending open
       // would still warm every tooltip on the page up.
-      if (isPointerOn) state.close(true);
+      state.close(true);
     };
   };
 

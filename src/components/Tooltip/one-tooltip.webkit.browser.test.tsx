@@ -276,6 +276,40 @@ describe('the pointer back on an item from a badge inside it', () => {
     expect(getTips()).toEqual([ROW]);
   });
 
+  /**
+   * React Aria saw no arrival: the tooltip turned on under a resting pointer.
+   * It closes nothing on the leave then.
+   */
+  it('closes on the leave when the tooltip came after the pointer', async () => {
+    const content = (tooltip?: string) => (
+      <div style={{ padding: 100 }}>
+        <p>Outside</p>
+        <Menu aria-label="Agents" width="240px">
+          <Menu.Item key="one" tooltip={tooltip} rightIcon={badge}>
+            One
+          </Menu.Item>
+        </Menu>
+      </div>
+    );
+    const { rerender } = renderWithRoot(content());
+
+    await pointer.hover(screen.getByText('Outside'));
+    await settle();
+    await hoverLabel('menuitem');
+    rerender(content(ROW));
+    await hoverBadge();
+    await expectTips(BADGE);
+    // Twice, since each return watches for the leave.
+    await hoverLabel('menuitem');
+    await expectTips(ROW);
+    await hoverBadge();
+    await expectTips(BADGE);
+    await hoverLabel('menuitem');
+    await expectTips(ROW);
+    await pointer.hover(screen.getByText('Outside'));
+    await expectTips();
+  });
+
   it('opens the innermost of the tooltips around the badge', async () => {
     renderWithRoot(
       <div style={{ padding: 100 }}>
