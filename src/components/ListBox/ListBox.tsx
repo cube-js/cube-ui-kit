@@ -1539,15 +1539,15 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
 
   const focusedIndex = getRowIndex(itemsArray, focusedKey, shouldVirtualize);
 
-  // Rows measure in each commit (`measureRow`). A measure that
-  // finds a new height re-renders the list in the same task, and that commit
-  // only moves rows, so it measures only the rows it mounts. Otherwise a row
-  // whose height reads differently each time would re-render the list until
-  // React gives up ("Maximum update depth exceeded"). The virtualizer's
-  // ResizeObserver still sees a later change, and a row whose height changes in
-  // that same render, from another update batched into it, waits for it a
-  // frame. `resizes` counts those re-renders, and a commit whose count differs
-  // from the last committed one is one of them.
+  // Rows measure in each commit (`measureRow`). A measure that finds a new
+  // height re-renders the list in the same task, and that commit only moves
+  // rows, so it measures only the rows it mounts. Otherwise a row whose height
+  // reads differently each time would re-render the list until React gives up
+  // ("Maximum update depth exceeded"). The virtualizer's ResizeObserver still
+  // sees a later change, and a row whose height changes in that same render,
+  // from another update batched into it, waits for it a frame. `resizes`
+  // counts those re-renders, and a commit whose count differs from the last
+  // committed one is one of them.
   const [resizes, setResizes] = useState(0);
   const rowMeasure = useRef({
     isMeasuring: false,

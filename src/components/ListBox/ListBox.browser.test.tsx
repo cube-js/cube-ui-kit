@@ -306,6 +306,38 @@ describe('ListBox listGap', () => {
         ?.getBoundingClientRect();
     }
 
+    // The list ends the drag here, not the option, which then has to hear of it.
+    it('shows no option as dragged after Escape', async () => {
+      renderWithRoot(
+        <ListBox isReorderable aria-label="Colors" onReorder={() => {}}>
+          <ListBox.Item key="red">Red</ListBox.Item>
+          <ListBox.Item key="green">Green</ListBox.Item>
+        </ListBox>,
+      );
+
+      const red = screen.getByRole('option', { name: 'Red' });
+
+      // From here on, Escape changes no input modality, which would render
+      // every option of a reorderable list by itself.
+      await userEvent.tab();
+      await act(async () => {
+        fireDragEvent(
+          red,
+          'dragstart',
+          dragDataTransfer(),
+          red.getBoundingClientRect().top + 5,
+        );
+      });
+      await vi.waitFor(() => expect(red).toHaveAttribute('data-dragging'));
+      await act(async () => {
+        document.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        );
+      });
+
+      expect(red).not.toHaveAttribute('data-dragging');
+    });
+
     it('centres the drop indicator in the gap, and keeps the list its height', async () => {
       renderWithRoot(
         <div style={{ width: 300 }}>
@@ -689,24 +721,49 @@ describe('ListBox virtualized option heights', () => {
     expect(gaps()).toEqual([1, 1, 1]);
   });
 
-  // The first option stays at the list's top whatever the gap, so it doesn't
-  // render again: its measured height has to outlive the change.
-  it('keeps the options apart when listGap changes', async () => {
-    const list = (listGap?: number) => (
+  // An option out of view isn't measured again, so its height has to outlive
+  // the change.
+  it('keeps the measured heights when listGap changes', async () => {
+    const options = Array.from({ length: 40 }, (_, index) => (
+      <ListBox.Item key={index}>
+        {`${METRICS[index % 4].label}, number ${index}`}
+      </ListBox.Item>
+    ));
+    const list = (listGap: number) => (
       <div style={{ width: 180 }}>
-        <ListBox aria-label="Metrics" optionStyles={WRAPPING} listGap={listGap}>
-          {OPTIONS}
+        <ListBox
+          aria-label="Metrics"
+          height="200px"
+          optionStyles={WRAPPING}
+          listGap={listGap}
+        >
+          {options}
         </ListBox>
       </div>
     );
-    const { rerender } = renderWithRoot(list());
+    const { rerender } = renderWithRoot(list(1));
+    const listElement = screen.getByRole('listbox');
+    const scroller = listElement.parentElement!;
 
-    await vi.waitFor(() => expect(gaps()).toEqual([1, 1, 1]));
-    await settled(screen.getByRole('listbox'));
+    // Measures every option on the way down.
+    await vi.waitFor(async () => {
+      scroller.scrollTop += 150;
+      await settled(listElement);
+      expect(screen.getByText(/number 39$/)).toBeInTheDocument();
+      expect(
+        scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight,
+      ).toBeLessThan(2);
+    }, 10000);
+
+    const { height } = listElement.getBoundingClientRect();
+
     rerender(list(9));
-    await settled(screen.getByRole('listbox'));
+    await settled(listElement);
 
-    expect(gaps()).toEqual([9, 9, 9]);
+    expect(gaps().at(-1)).toBe(9);
+    expect(listElement.getBoundingClientRect().height).toBeCloseTo(
+      height + 8 * (options.length - 1),
+    );
   });
 
   // Cube Cloud saw a height that never settled (CUB-10898): each measure

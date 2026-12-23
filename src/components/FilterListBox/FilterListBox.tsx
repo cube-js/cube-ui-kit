@@ -160,6 +160,32 @@ export interface CubeFilterListBoxProps<T>
 }
 
 /**
+ * The options and sections a `children` render function makes of `items`.
+ * Children that are elements already come back as they are, and so does a
+ * render function that throws, which React Stately then runs itself.
+ */
+function renderItems(
+  items: Iterable<any> | undefined,
+  children: unknown,
+): ReactNode {
+  if (!items || typeof children !== 'function') return children as ReactNode;
+
+  try {
+    return Array.from(items, (item, index) => {
+      const rendered: ReactNode = children(item);
+
+      // React Stately needs a key on each: the item's, or its index, unless
+      // the render function set one.
+      return isValidElement(rendered) && rendered.key == null
+        ? cloneElement(rendered, { key: item?.key ?? index })
+        : rendered;
+    });
+  } catch {
+    return children as unknown as ReactNode;
+  }
+}
+
+/**
  * The selection of a form field without a value. A new array on each render
  * would rebuild the collection, and so render every option.
  */
@@ -267,38 +293,12 @@ export const FilterListBox = forwardRef(function FilterListBox<
     form,
   } = props;
 
-  // Preserve the original `children` (may be a render function) before we
-  // potentially overwrite it.
-  let children: ReactNode = renderChildren as ReactNode;
-
-  const renderFn = renderChildren as unknown;
-
-  if (items && typeof renderFn === 'function') {
-    try {
-      const itemsArray = Array.from(items as Iterable<any>);
-      // Execute the render function for each item to obtain <Item/> / <Section/> nodes.
-      children = itemsArray.map((item, idx) => {
-        const rendered = (renderFn as (it: any) => ReactNode)(item);
-        // Ensure every element has a stable key: rely on the user-provided key
-        // inside the render function, otherwise fall back to the item itself or
-        // the index. This mirrors React Aria examples where the render function
-        // is expected to set keys, but we add a fallback for robustness.
-        if (
-          isValidElement(rendered) &&
-          (rendered as ReactElement).key == null
-        ) {
-          return cloneElement(rendered as ReactElement, {
-            key: (rendered as any)?.key ?? item?.key ?? idx,
-          });
-        }
-
-        return rendered as ReactNode;
-      });
-    } catch {
-      // If conversion fails for some reason, we silently ignore and proceed
-      // with the original children value so we don't break runtime.
-    }
-  }
+  // Made again only for new items or a new render function: new children
+  // rebuild the collection, and so render every option.
+  const children = useMemo(
+    () => renderItems(items as Iterable<any> | undefined, renderChildren),
+    [items, renderChildren],
+  );
 
   // Use provided collection from FilterPicker or create our own
   // Hook call order is stable: _internalCollection is consistent per component instance

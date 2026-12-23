@@ -4,7 +4,7 @@
  * other options then act on what they last rendered with: these cases move
  * focus, or change what an option reads, and then act on a skipped option.
  */
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { StrictMode, useState } from 'react';
 import { hydrateRoot } from 'react-dom/client';
@@ -136,6 +136,24 @@ describe('ListBox renders per arrow key', () => {
     },
   );
 
+  it('renders two options per arrow key from a search input, with a render function', async () => {
+    const items = KEYS.map((key) => ({ key }));
+
+    renderWithRoot(
+      <FilterListBox aria-label="Options" items={items}>
+        {({ key }) => (
+          <FilterListBox.Item key={key}>{`Option ${key}`}</FilterListBox.Item>
+        )}
+      </FilterListBox>,
+    );
+    await userEvent.click(screen.getByRole('combobox'));
+    await userEvent.keyboard('{ArrowDown}');
+    renders.keys = [];
+    await userEvent.keyboard('{ArrowDown}');
+
+    expect(renders.keys.sort()).toEqual(['b', 'c']);
+  });
+
   it('renders two options per arrow key from the search input of a form field with no value', async () => {
     function FormList() {
       const form = Form.useController();
@@ -221,7 +239,8 @@ describe('ListBox options skipped by a render', () => {
     rerender(list('first'));
     await userEvent.click(option('d'));
     rerender(list('second'));
-    await userEvent.click(option('d'));
+    // A screen reader's click has no press before it to render the option.
+    fireEvent.click(option('d'), { detail: 0 });
     rerender(list());
     await userEvent.click(option('d'));
 
@@ -446,6 +465,52 @@ describe('ListBox options skipped by a render', () => {
     await userEvent.click(option('b'));
     await userEvent.click(option('c'));
     expect(selected()).toEqual(['b', 'c']);
+  });
+
+  it('follows each selection setting changed on its own', async () => {
+    const onSelectionChange = vi.fn();
+    const list = (props: object) => (
+      <ListBox
+        aria-label="Options"
+        onSelectionChange={onSelectionChange}
+        {...props}
+      >
+        {sections}
+      </ListBox>
+    );
+    const { rerender } = renderWithRoot(list({}));
+
+    await userEvent.click(option('a'));
+    rerender(list({ disallowEmptySelection: true }));
+    await userEvent.click(option('a'));
+    expect(selected()).toEqual(['a']);
+
+    onSelectionChange.mockClear();
+    await userEvent.click(option('a'));
+    expect(onSelectionChange).not.toHaveBeenCalled();
+    rerender(
+      list({
+        disallowEmptySelection: true,
+        allowDuplicateSelectionEvents: true,
+      }),
+    );
+    await userEvent.click(option('a'));
+    expect(onSelectionChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds to the selection once selectionMode turns multiple', async () => {
+    const list = (selectionMode: 'single' | 'multiple') => (
+      <ListBox aria-label="Options" selectionMode={selectionMode}>
+        {sections}
+      </ListBox>
+    );
+    const { rerender } = renderWithRoot(list('single'));
+
+    await userEvent.click(option('a'));
+    rerender(list('multiple'));
+    await userEvent.click(option('b'));
+
+    expect(selected()).toEqual(['a', 'b']);
   });
 
   it('focuses the option under the pointer with focusOnHover', async () => {
