@@ -91,6 +91,7 @@ import { getDraggableColumnKeys, isColumnDraggable } from './use-column-order';
 import { canWindowColumns, useColumnWindow } from './use-column-window';
 import { useContentWidths } from './use-content-widths';
 import { useHeadHeightToken } from './use-head-height';
+import { useReorderFocus } from './use-reorder-focus';
 import { useRowMoveAnimation } from './use-row-move-animation';
 import { useScrollability } from './use-scrollability';
 import {
@@ -3127,28 +3128,44 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     return findMountedRow(localBodyRef.current, key);
   }
 
+  function findHeaderCell(key: Key) {
+    return Array.from(headRowRef?.current?.cells ?? []).find(
+      (cell) => cell.dataset.key === key,
+    );
+  }
+
   /** Gives up a row move under way, leaving focus and the scroll as they are. */
   function endRowMove() {
     pendingRowFocus.current = null;
     settlingRow.current = null;
   }
 
-  function focusFlatRow(next: FlatRowFocus | null) {
-    if (!next) return;
-    pendingRowFocus.current = next.key;
+  /** One immediate scroll of the virtual window to the row at `index`. */
+  function scrollToRow(index: number) {
+    const offset = virtualizer.getOffsetForIndex(
+      bodyItems?.recordIndices[index] ?? index,
+      'auto',
+    )?.[0];
+    if (offset != null) virtualizer.scrollToOffset(offset);
+  }
+
+  /** Makes the row the resting one, rendering nothing when it is already. */
+  function restOnRow(next: FlatRowFocus) {
     setFocusedRow((current) =>
       current.key === next.key && current.index === next.index ? current : next,
     );
+  }
+
+  function focusFlatRow(next: FlatRowFocus | null) {
+    if (!next) return;
+    pendingRowFocus.current = next.key;
+    restOnRow(next);
     selection?.selectionManager.setFocusedKey(next.key);
     if (shouldVirtualize) {
       // scrollToIndex retains asynchronous retries for each old destination.
       // Rapid row keys need one immediate offset; the pending focus retry
       // completes against the latest mounted window instead.
-      const offset = virtualizer.getOffsetForIndex(
-        bodyItems?.recordIndices[next.index] ?? next.index,
-        'auto',
-      )?.[0];
-      if (offset != null) virtualizer.scrollToOffset(offset);
+      scrollToRow(next.index);
     }
     const target = mountedRow(next.key);
     if (target) {
@@ -3157,12 +3174,16 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       // The browser's focus scroll centres a row below the edge; the reveal
       // scrolls the least distance.
       target.focus({ preventScroll: true });
-      if (scrollerRef.current)
-        revealFocusedRow(target, scrollerRef.current, isHeaderSticky);
-      settlingRow.current = shouldVirtualize
-        ? settlingOffsets(virtualizer, scrollerRef.current)
-        : null;
+      revealFlatRow(target);
     }
+  }
+
+  function revealFlatRow(row: HTMLTableRowElement) {
+    if (scrollerRef.current)
+      revealFocusedRow(row, scrollerRef.current, isHeaderSticky);
+    settlingRow.current = shouldVirtualize
+      ? settlingOffsets(virtualizer, scrollerRef.current)
+      : null;
   }
 
   // Complete a virtual move after the destination mounts, and repeat it while
@@ -3254,6 +3275,32 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       // row on screen.
       tree.state.selectionManager.setFocusedKey(dropTargetKey);
     }
+  });
+  // Only flat rows have an order to change: a tree's drops land on a row.
+  useReorderFocus({
+    dragState,
+    dropState,
+    scrollerRef,
+    indexOf: rowIndexForKey,
+    findElement: mountedRow,
+    focusItem: (key, index) => focusFlatRow({ key, index }),
+    revealItem: revealFlatRow,
+    scrollToItem: scrollToRow,
+  });
+  useReorderFocus({
+    dragState: columnDragState,
+    dropState: columnDropState,
+    scrollerRef,
+    indexOf: (key) => columns.findIndex((column) => column.key === key),
+    findElement: findHeaderCell,
+    focusItem: (key) => findHeaderCell(key)?.focus(),
+    revealItem: (cell) =>
+      revealFocusedControl(
+        cell,
+        scrollerRef.current,
+        layout.pinnedStartWidth,
+        layout.pinnedEndWidth,
+      ),
   });
   // Only used to suppress text selection during the gesture; the range itself
   // lives in a ref so growing it does not re-render on every cell crossed.
@@ -4195,7 +4242,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           else if (pendingRowFocus.current !== found.key)
             pendingRowFocus.current = null;
           ownedRow.current = found.element as HTMLTableRowElement;
-          setFocusedRow({ key: found.key, index: found.index });
+          restOnRow({ key: found.key, index: found.index });
           selection?.selectionManager.setFocusedKey(found.key);
           // Tab must clear the sticky header too. Pointer focus keeps its
           // pressed link stationary until the native click completes.

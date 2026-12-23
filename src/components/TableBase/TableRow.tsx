@@ -213,7 +213,8 @@ function DraggableRow(props: TableRowProps) {
         ...(isDropTarget && {
           'aria-describedby': props.rowProps['aria-describedby'],
         }),
-        'data-draggable': '',
+        // React Aria gives a row that doesn't drag no drag props.
+        'data-draggable': dragProps.draggable ? '' : undefined,
         'data-dragging': dragState!.isDragging(rowKey) ? '' : undefined,
         'data-lifted': isItemLifted(dragState!, rowKey) ? '' : undefined,
       }}

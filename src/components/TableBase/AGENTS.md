@@ -101,7 +101,17 @@ What that buys is the thing the delegate actually needs: the draggable set is on
 
 ## A drag of a selected row takes the selection
 
-`useItemTableDragDrop` works out the selected rows that drag once per selection and row set, and `DraggableCollection` hands that one set to every row (`dragSelection`). React Aria asks for a drag's keys on every render of every row, and looks each one up for every drop indicator of a keyboard drag, so an answer worked out per row costs mounted rows × selected rows and renders nothing that would show it. `ItemTable.drag-selection.browser.test.tsx` counts those lookups.
+`useItemTableDragDrop` works out the selected rows that drag once per selection, row set and `isRowDraggable`, and `DraggableCollection` hands that one set to every row (`dragSelection`). React Aria asks for a drag's keys on every render of every row, and looks each one up for every drop indicator of a keyboard drag, so an answer worked out per row costs mounted rows × selected rows and renders nothing that would show it. `ItemTable.drag-selection.browser.test.tsx` counts those lookups.
+
+## Which rows drag, and a keyboard drag with no target
+
+`isRowDraggable` answers through the `isDisabled` React Aria's drag state reads (the selection manager proxy in `DraggableCollection`), so a refused row gets no drag props, and `TableRow` sets `data-draggable` only when it got them. It is asked per rendered row, plus the selected rows for a drag's count. Never collect the refused rows of the whole list into a set: with an inline function that is a call per row on every parent render. `ItemTable.row-draggable.browser.test.tsx` counts the calls. A row being dragged keeps its drag props even when its drop turns `isRowDraggable` off, since `dragend` fires on it after that render.
+
+React Aria starts a keyboard drag before it looks for a target, and can't refuse one. So `DraggableCollection` notes whether a place accepted the drag as React Aria asks, and ends a drag nothing took with the Escape React Aria listens for, one frame later. Don't read the drop state for that: in a slow render it lags. Don't ask the rows again either: `ItemTable.drag.browser.test.tsx` counts one `isTarget` call per row.
+
+## A keyboard reorder keeps focus on what moved
+
+`useReorderFocus` owns focus after a keyboard reorder of rows or columns: its JSDoc has the cases. End a row's slide (`finishRowSlide`) before revealing the row, or the reveal measures it on the way and scrolls to its old place.
 
 ## A pointer drag looks for its target among the mounted rows
 

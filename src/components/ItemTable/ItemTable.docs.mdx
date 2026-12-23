@@ -120,6 +120,7 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`dropOnRow`** `{ isTarget, isAllowed?, onDrop }` — Dropping rows _onto_ a row, e.g. a workbook into a folder. Enables dragging on its own, and composes with `isReorderable`.
 - **`getItemDragInfo`** `(row: T) => { label, icon? }` — What the cursor drags. One row shows its icon and label; several show a count. Without it the browser drags a screenshot of the row.
 - **`getRowDragData`** `(row: T) => Record<string, string>` — What a dragged row carries for a drop target **outside** the table: drag types keyed by MIME type, added beside the row's `text/plain` (a `text/plain` entry replaces it). Enables dragging on its own. See [Dropping Rows Outside the Table](#dropping-rows-outside-the-table).
+- **`isRowDraggable`** `(row: T) => boolean` — Which rows can be dragged. Narrows `isReorderable`, `dropOnRow` and `getRowDragData`, and turns none of them on. Without it every enabled row drags. See [Rows That Don't Drag](#rows-that-dont-drag).
 - **`isResizable`** `boolean` (default: `false`) — Adds a resize handle to every column; a column overrides with its own `isResizable`.
 - **`columnWidths`** `Record<string, number>` — Controlled widths by column key.
 - **`defaultColumnWidths`** `Record<string, number>` — Initial widths.
@@ -660,15 +661,16 @@ Shift-click a checkbox to extend the range from the last one you clicked plainly
 
 <Canvas of={ItemTableStories.Selection} />
 
-#### Three ways a row can be special
+#### Four ways a row can be special
 
 Deliberately distinct, and not interchangeable:
 
-| Prop | Focusable | Interactive | Selectable |
-| --- | --- | --- | --- |
-| `disabledKeys` | yes, with the arrow keys | no | no |
-| `isRowSelectable` | yes | yes | no |
-| `getRowProps().isDimmed` | yes | yes | **yes** — it is purely visual |
+| Prop | Focusable | Interactive | Selectable | Draggable, where rows drag |
+| --- | --- | --- | --- | --- |
+| `disabledKeys` | yes, with the arrow keys | no | no | no |
+| `isRowSelectable` | yes | yes | no | yes |
+| `isRowDraggable` | yes | yes | yes | no |
+| `getRowProps().isDimmed` | yes | yes | **yes** — it is purely visual | yes |
 
 `selectionTooltip` explains an inert checkbox, which is the difference between "this is broken" and "this row is still deploying". The checkbox stays hoverable and focusable for it, marked `aria-disabled`, so the tooltip opens on hover and on keyboard focus.
 
@@ -866,7 +868,7 @@ Each action drives its own spinner through `setLoading`, so one slow request doe
 
 **Escape** clears the selection from anywhere inside the table.
 
-When a key press takes the bar away, focus moves to the header's **Select all** checkbox, or to the table's first focusable control when it has no header. It stays where it is when the action moved it itself, as one that opens a dialog does, and after a mouse or touch press.
+When a key press takes the bar away, focus moves to the header's **Select all** checkbox, or to the table's first focusable control when it has no header. When the action opened a dialog, such as a confirmation, focus moves once that dialog has closed. It stays where it is when the page or the action put it somewhere else, and after a mouse or touch press.
 
 <Canvas of={ItemTableStories.BulkActions} />
 
@@ -959,11 +961,11 @@ The parts you rebuild yourself follow the same width: `ItemTable.Toolbar`, `Item
 
 It is built on React Aria's collection drag-and-drop, through the same `DraggableCollection` wrapper `Tabs` and `ListBox` use — `RowCollection` and the table's own `SelectionManager` satisfy its contract unchanged.
 
-That buys the keyboard path as well as the pointer one: the grid takes a single tab stop, arrows move between rows, Enter picks a row up and drops it (Alt+Enter picks up a row with a link or action, whose Enter opens it), Escape cancels. A row held by the keyboard looks lifted in its place, as there is no chip under a pointer to show it. The drop line is drawn **on** the row rather than between rows, because a native table has nowhere to put an element between two `<tr>`s.
+That buys the keyboard path as well as the pointer one: the grid takes a single tab stop, arrows move between rows, Enter picks a row up and drops it (Alt+Enter picks up a row with a link or action, whose Enter opens it), Escape cancels. Focus stays on the row that moved. A row held by the keyboard looks lifted in its place, as there is no chip under a pointer to show it. The drop line is drawn **on** the row rather than between rows, because a native table has nowhere to put an element between two `<tr>`s.
 
 `onReorder` reports the whole key order rather than just the moved row, so the result can be persisted without reconstructing it.
 
-Dragging a selected row drags the whole selection, with the pointer or the keyboard: the rows land together at the drop position and keep their order. A row that isn't selected drags alone and leaves the selection as it is, and Alt+Arrow always moves the focused row alone. Only rows on the current page go: a selected row that is disabled, on another page or hidden by a search stays where it is.
+Dragging a selected row drags the whole selection, with the pointer or the keyboard: the rows land together at the drop position and keep their order. A row that isn't selected drags alone and leaves the selection as it is, and Alt+Arrow always moves the focused row alone. Only rows on the current page go: a selected row that is disabled, refused by [`isRowDraggable`](#rows-that-dont-drag), on another page or hidden by a search stays where it is.
 
 <Canvas of={ItemTableStories.Reorderable} />
 
@@ -985,9 +987,9 @@ Some tables move rows _into_ other rows rather than around them — a workbook i
 
 This is a **different case from reordering**, and usually the only one a given table wants: Cloud's Workbooks page drags items into folders and never reorders them. The story below is that shape.
 
-A row is offered as the drop target only when the drop would land: `isTarget` accepts it and `isAllowed` accepts the dragged rows with it. Both run on every pointer move and keyboard step of a drag, so keep them cheap and free of side effects. Only the table's own rows drop onto a row: a drag from elsewhere offers no target. The table rings the target row in purple, and a keyboard drag moves focus with it, scrolling it into view: Enter drops on the focused row, and Escape puts focus back on the row picked up.
+A row is offered as the drop target only when the drop would land: `isTarget` accepts it and `isAllowed` accepts the dragged rows with it. Both run on every pointer move and keyboard step of a drag, so keep them cheap and free of side effects. Only the table's own rows drop onto a row: a drag from elsewhere offers no target. The table rings the target row in purple, and a keyboard drag moves focus with it, scrolling it into view: Enter drops on the focused row, and Escape puts focus back on the row picked up. When nothing can take the row, neither another row nor a target outside the table that can take focus, a keyboard drag ends as soon as it starts, as Escape would end it.
 
-A drag of a selected row takes the selection here too, by the rules in [Reordering Rows](#reordering-rows): `isAllowed` and `onDrop` get every dragged row in the table's order, `getItemDragInfo`'s preview shows their count, and a screen reader hears it before the drag starts. In a tree, a selected row under another selected row goes with it and isn't counted. A parent whose checkbox is checked moves whole, a disabled child included. When a search hides some of its unchecked children, only the checked ones on screen move with the rest of the selection, and dragging the parent itself moves it alone. A folder that is itself selected is no target for its own selection.
+A drag of a selected row takes the selection here too, by the rules in [Reordering Rows](#reordering-rows): `isAllowed` and `onDrop` get every dragged row in the table's order, `getItemDragInfo`'s preview shows their count, and a screen reader hears it before the drag starts. In a tree, a selected row under another selected row goes with it and isn't counted. A parent whose checkbox is checked moves whole, a disabled child or one that doesn't drag included. When a search hides some of its unchecked children, only the checked ones on screen move with the rest of the selection, and dragging the parent itself moves it alone. A folder that is itself selected is no target for its own selection.
 
 They do compose if you need it — set `isReorderable` as well and a row that refuses a drop falls back to reordering — but that combination is rare. Cloud has to treat them as mutually exclusive because ag-grid cannot express both at once; that restriction does not carry over.
 
@@ -1026,7 +1028,24 @@ const { dropProps, isDropTarget } = useDrop({
 });
 ```
 
-It enables dragging on its own, so rows that are only ever dragged out need nothing else, and it composes with `dropOnRow` and `isReorderable`. A drag of a selected row carries one item per selected row. The table reports nothing for a drop outside it: the target's own `onDrop` does. A keyboard drag reaches the target as well, as long as the target can take focus; the story's Home is a button. A row with a link or `onRowAction` still opens on Enter, and Alt+Enter picks it up.
+It enables dragging on its own, so rows that are only ever dragged out need nothing else, and it composes with `dropOnRow` and `isReorderable`. A drag of a selected row carries one item per selected row. The table reports nothing for a drop outside it: the target's own `onDrop` does. A keyboard drag reaches the target as well, as long as the target can take focus: the story's Home is a button. One that can't takes only a pointer drag, and with no other target a keyboard drag ends at once. A row with a link or `onRowAction` still opens on Enter, and Alt+Enter picks it up.
+
+### Rows That Don't Drag
+
+A row the user can't move shouldn't look as if it could. `isRowDraggable` says which rows drag, whichever of the three features turned dragging on:
+
+```jsx
+<ItemTable
+  data={items}
+  columns={columns}
+  isRowDraggable={(row) => row.canManage}
+  dropOnRow={{ isTarget: (row) => row.type === 'folder', onDrop: move }}
+/>
+```
+
+A row it refuses has no grab cursor, no drag hint for a screen reader, and stays where it is on Enter, Alt+Enter and Alt+Arrow. Its link, action, menu and checkbox work as before, other rows still move past it, and it still takes a drop. A drag of a selection leaves it behind and doesn't count it. In the story above, the folders take deployments but don't move themselves.
+
+Use it for what depends on the dragged row alone, and `dropOnRow.isAllowed` for what depends on the pair, such as a folder dropped into itself. The table asks it about each row it renders, and about the selected rows, which a drag would take together, so keep it cheap.
 
 ### Column Resize
 

@@ -567,7 +567,7 @@ With wrapped headers, a `width: 'content'` column's header asks for at most 150p
 
 ### Column Reordering
 
-`isColumnReorderable` lets a user drag a header sideways, or move the focused column with `Alt`+`←` / `→`. `Enter` picks a focused header up too, or `Alt`+`Enter` one that sorts: it looks lifted until `Enter` drops it or `Escape` cancels. Clicking still sorts and the resize handle still resizes.
+`isColumnReorderable` lets a user drag a header sideways, or move the focused column with `Alt`+`←` / `→`. `Enter` picks a focused header up too, or `Alt`+`Enter` one that sorts: it looks lifted until `Enter` drops it or `Escape` cancels. Focus stays on the header that moved. Clicking still sorts and the resize handle still resizes.
 
 Structural and pinned columns stay put — `pin` is already the ordering authority for a pinned column — and a single column opts out with `isReorderable: false`. `columnOrder` works on its own too, so a column manager elsewhere in the page can drive the order without any dragging.
 

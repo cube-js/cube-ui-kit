@@ -2,6 +2,9 @@ import { useLayoutEffect, useRef } from 'react';
 
 import type { RefObject } from 'react';
 
+/** Names a row's slide among the row's other animations. */
+const ROW_MOVE_ID = 'row-move';
+
 /** How long a slide takes, in ms. */
 export const ROW_MOVE_DURATION = 200;
 
@@ -27,6 +30,16 @@ interface Snapshot<T> {
   /** Each row's index by its key, in row order. */
   order: Map<string, number>;
   mounted: Map<string, MountedRow>;
+}
+
+/**
+ * Puts a row that is still sliding at its new place, for a reveal to measure.
+ * Its other animations are left alone: an endless one can't be finished.
+ */
+export function finishRowSlide(row: HTMLElement) {
+  // jsdom has no `getAnimations`.
+  for (const animation of row.getAnimations?.() ?? [])
+    if (animation.id === ROW_MOVE_ID) animation.finish();
 }
 
 /** Matches `DisplayTransition`'s check, which is the kit's existing precedent. */
@@ -187,7 +200,7 @@ function slideRows<T>(
         // The leaving rows are on top, so they clear the way for the others.
         ...(isLeaving && { opacity: 1 - step }),
       })),
-      { duration: ROW_MOVE_DURATION, easing: 'ease-out' },
+      { id: ROW_MOVE_ID, duration: ROW_MOVE_DURATION, easing: 'ease-out' },
     );
 
     // They all end together, and before the frame that would paint them back.

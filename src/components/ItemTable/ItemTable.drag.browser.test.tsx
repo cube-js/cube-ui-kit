@@ -11,6 +11,7 @@ import { Root } from '../Root/Root';
 
 import { ItemTable } from './ItemTable';
 
+import type { ReactNode } from 'react';
 import type { CubeTableCellContext } from '../TableBase/types';
 import type { CubeItemTableColumn, CubeItemTableProps } from './types';
 
@@ -684,6 +685,331 @@ describe('ItemTable focus in a drag', () => {
   });
 });
 
+describe('ItemTable focus after a keyboard reorder', () => {
+  const scroller = () =>
+    grid().closest<HTMLElement>('[data-element="Scroller"]')!;
+  const order = () =>
+    Array.from(
+      body().querySelectorAll<HTMLElement>('tr[data-element="Row"]'),
+      (element) => element.dataset.key!,
+    );
+  const reports = (count: number) =>
+    Array.from({ length: count }, (_, i): Item => ({
+      id: `r${i}`,
+      name: `Report ${i}`,
+    }));
+
+  /**
+   * A reorderable table. A `later` order is held back until `applyOrder`, as a
+   * request would hold it, and one for `never` stays unapplied.
+   */
+  function renderReorderable(
+    count: number,
+    apply: 'now' | 'later' | 'never',
+    props: Partial<CubeItemTableProps<Item>> = {},
+  ) {
+    const orders: Item[][] = [];
+    let applyOrder = () => {};
+
+    function Reorderable() {
+      const [data, setData] = useState(() => reports(count));
+
+      return (
+        <ItemTable<Item>
+          isReorderable
+          data={data}
+          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+          paginationMode="off"
+          onReorder={(_keys, next) => {
+            orders.push(next);
+            applyOrder = () => setData(next);
+            if (apply === 'now') applyOrder();
+          }}
+          {...props}
+        />
+      );
+    }
+
+    renderWithRoot(<Reorderable />);
+
+    return { orders, applyOrder: () => act(async () => applyOrder()) };
+  }
+
+  /** Picks `from`'s row up, presses `keys` and drops it. */
+  async function reorder(from: string, keys: string) {
+    await vi.waitFor(() => expect(row(from)).not.toBeNull());
+    await act(() => row(from).focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(focusedLine()).not.toBeNull());
+    await key(keys);
+    await vi.waitFor(() => expect(focusedLine()).not.toBeNull());
+    await key('{Enter}');
+    // Past the focus move React Aria makes 50 ms after a drop.
+    await act(() => wait(100));
+  }
+
+  /** The drop line that has focus, where Enter would drop. */
+  const focusedLine = () =>
+    body().querySelector<HTMLElement>(
+      '[data-element="DropIndicator"][data-drop-target]:focus',
+    );
+
+  /** `element` is inside the scroller, and clear of its sticky header. */
+  function expectInView(element: HTMLElement) {
+    const head = grid().querySelector('thead')!.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+
+    expect(box.top).toBeGreaterThanOrEqual(head.bottom - 2);
+    expect(box.bottom).toBeLessThanOrEqual(
+      scroller().getBoundingClientRect().bottom + 1,
+    );
+  }
+
+  function expectFocused(key: string) {
+    expect(row(key)).toHaveFocus();
+    expect(row(key)).toHaveAttribute('tabindex', '0');
+    expect(row(key).matches(':focus-visible')).toBe(true);
+    expectInView(row(key));
+  }
+
+  it('keeps focus on the row that moved, and the arrows go on from there', async () => {
+    const { orders } = renderReorderable(5, 'now');
+
+    await reorder('r0', '{ArrowDown}');
+    expect(orders).toHaveLength(1);
+    expect(order()).toEqual(['r1', 'r0', 'r2', 'r3', 'r4']);
+    expectFocused('r0');
+
+    await key('{ArrowDown}');
+    expect(row('r2')).toHaveFocus();
+  });
+
+  it('keeps focus on the row in its old place until a later order moves it', async () => {
+    const { applyOrder } = renderReorderable(5, 'later');
+
+    await reorder('r0', '{ArrowDown}');
+    expect(order()[0]).toBe('r0');
+    expectFocused('r0');
+
+    await applyOrder();
+    expect(order()).toEqual(['r1', 'r0', 'r2', 'r3', 'r4']);
+    expectFocused('r0');
+
+    await key('{ArrowDown}');
+    expect(row('r2')).toHaveFocus();
+  });
+
+  it('keeps focus on the row in its old place when the order stays', async () => {
+    const { orders } = renderReorderable(5, 'never');
+
+    await reorder('r1', '{ArrowDown}');
+    expect(orders).toHaveLength(1);
+    expect(order()).toEqual(['r0', 'r1', 'r2', 'r3', 'r4']);
+    expectFocused('r1');
+
+    await key('{ArrowDown}');
+    expect(row('r2')).toHaveFocus();
+  });
+
+  it('focuses the row picked up when the selection moves with it', async () => {
+    renderReorderable(6, 'now', {
+      selectionMode: 'multiple',
+      defaultSelectedKeys: ['r0', 'r2', 'r3'],
+    });
+
+    await reorder('r2', '{End}');
+    expect(order()).toEqual(['r1', 'r4', 'r5', 'r0', 'r2', 'r3']);
+    expectFocused('r2');
+  });
+
+  it.each([
+    { name: 'every row mounted', isVirtualized: false },
+    { name: 'a virtual window', isVirtualized: true },
+  ])(
+    'follows a row whose later order takes it out of view: $name',
+    async ({ isVirtualized }) => {
+      const { applyOrder } = renderReorderable(40, 'later', {
+        height: '240px',
+        isVirtualized,
+      });
+
+      await reorder('r0', '{ArrowDown>9/}');
+      expectFocused('r0');
+
+      await applyOrder();
+      await vi.waitFor(() => expectFocused('r0'));
+      expect(order()[order().indexOf('r0') - 1]).toBe('r9');
+    },
+  );
+
+  it.each([
+    { name: 'every row mounted', isVirtualized: false },
+    { name: 'a virtual window', isVirtualized: true },
+  ])(
+    'leaves the view to a user who scrolled before the later order: $name',
+    async ({ isVirtualized }) => {
+      const { applyOrder } = renderReorderable(40, 'later', {
+        height: '240px',
+        isVirtualized,
+      });
+
+      await reorder('r0', '{ArrowDown}');
+      await act(async () => {
+        scroller().scrollTop = 500;
+      });
+      await act(() => wait(50));
+      await applyOrder();
+      await act(() => wait(50));
+      expect(scroller().scrollTop).toBe(500);
+      expect(row('r0')).toHaveFocus();
+    },
+  );
+
+  it('does not follow a row put back with Escape', async () => {
+    let reverse = () => {};
+
+    function Refreshed() {
+      const [data, setData] = useState(() => reports(40));
+
+      reverse = () => setData((items) => [...items].reverse());
+
+      return (
+        <ItemTable<Item>
+          isReorderable
+          data={data}
+          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+          height="240px"
+          isVirtualized={false}
+          paginationMode="off"
+          onReorder={() => {}}
+        />
+      );
+    }
+
+    renderWithRoot(<Refreshed />);
+    await vi.waitFor(() => expect(row('r0')).not.toBeNull());
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(focusedLine()).not.toBeNull());
+    await key('{Escape}');
+    await vi.waitFor(() => expect(row('r0')).toHaveFocus());
+
+    const { scrollTop } = scroller();
+
+    await act(async () => reverse());
+    await act(() => wait(50));
+    expect(order().at(-1)).toBe('r0');
+    expect(scroller().scrollTop).toBe(scrollTop);
+  });
+
+  it('leaves a consumer’s own animation of the row running', async () => {
+    const { applyOrder } = renderReorderable(5, 'later');
+
+    await reorder('r0', '{ArrowDown}');
+
+    // An endless one can't be finished: trying to throws.
+    const pulse = row('r0').animate([{ opacity: 1 }, { opacity: 0.5 }], {
+      duration: 1000,
+      iterations: Infinity,
+    });
+
+    await applyOrder();
+    expectFocused('r0');
+    expect(pulse.playState).toBe('running');
+  });
+
+  it('shows the drop line a key jumps to in a virtual window', async () => {
+    renderReorderable(500, 'now', { height: '400px' });
+
+    await vi.waitFor(() => expect(row('r5')).not.toBeNull());
+    expect(row('r499')).toBeNull();
+    await act(() => row('r5').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(focusedLine()).not.toBeNull());
+
+    for (const [jump, target] of [
+      ['{End}', 'r499'],
+      ['{Home}', 'r0'],
+      ['{PageDown}', 'r499'],
+      ['{PageUp}', 'r0'],
+    ]) {
+      await key(jump);
+      await vi.waitFor(() => {
+        expect(focusedLine()).not.toBeNull();
+        expectInView(focusedLine()!);
+        expectInView(row(target));
+      });
+    }
+  });
+
+  it('focuses a row dropped far away in a virtual window', async () => {
+    renderReorderable(500, 'now', { height: '400px' });
+
+    await reorder('r0', '{End}');
+    await vi.waitFor(() => expectFocused('r0'));
+    expect(order().at(-1)).toBe('r0');
+
+    await key('{ArrowUp}');
+    expect(row('r499')).toHaveFocus();
+  });
+
+  it('waits on the table for the later order of a row outside the virtual window', async () => {
+    const { applyOrder } = renderReorderable(500, 'later', {
+      height: '400px',
+    });
+
+    await reorder('r0', '{End}');
+
+    const { scrollTop } = scroller();
+
+    expect(scrollTop).toBeGreaterThan(0);
+    expect(row('r0')).toBeNull();
+    expect(scroller()).toHaveFocus();
+    expectInView(row('r499'));
+
+    await applyOrder();
+    expect(scroller().scrollTop).toBe(scrollTop);
+    expect(scroller()).toHaveFocus();
+    expect(order().at(-1)).toBe('r0');
+
+    // The arrows go on from the rows on screen.
+    await key('{ArrowDown}');
+    await vi.waitFor(() =>
+      expect(body().contains(document.activeElement)).toBe(true),
+    );
+    expectInView(document.activeElement as HTMLElement);
+    expect(Math.abs(scroller().scrollTop - scrollTop)).toBeLessThan(400);
+  });
+
+  it('leaves focus alone after a pointer reorder', async () => {
+    const { orders } = renderReorderable(5, 'now');
+
+    async function dragToEnd(from: string) {
+      const data = await startDrag(from);
+      const y = row('r4').getBoundingClientRect().bottom - 1;
+
+      await act(async () => {
+        fireDragEvent(body(), 'dragenter', data, y);
+        fireDragEvent(body(), 'dragover', data, y);
+      });
+      await act(async () => {
+        fireDragEvent(body(), 'drop', data, y);
+        fireDragEvent(row(from), 'dragend', data, y);
+      });
+      await act(() => wait(100));
+    }
+
+    await dragToEnd('r1');
+    expect(orders).toHaveLength(1);
+    expect(document.body).toHaveFocus();
+
+    await act(() => row('r0').focus());
+    await dragToEnd('r2');
+    expect(orders).toHaveLength(2);
+    expect(row('r0')).toHaveFocus();
+  });
+});
+
 describe('ItemTable rows dragged out of the table', () => {
   const ROW_TYPE = 'application/x-item-id';
 
@@ -907,6 +1233,285 @@ describe('ItemTable rows dragged out of the table', () => {
 
       await key('{Escape}');
       await vi.waitFor(() => expect(path).not.toHaveAttribute('data-target'));
+    },
+  );
+});
+
+describe('ItemTable keyboard drag that nothing can take', () => {
+  const ROW_TYPE = 'application/x-item-id';
+
+  /** A React Aria drop target outside the table. */
+  function Outside({ tabIndex }: { tabIndex?: number }) {
+    const ref = useRef<HTMLDivElement>(null);
+    const { dropProps, isDropTarget } = useDrop({
+      ref,
+      getDropOperation: (types) => (types.has(ROW_TYPE) ? 'move' : 'cancel'),
+    });
+
+    return (
+      <div
+        {...dropProps}
+        ref={ref}
+        role="group"
+        aria-label="Home"
+        tabIndex={tabIndex}
+        data-qa="outside"
+        data-target={isDropTarget || undefined}
+      >
+        Home
+      </div>
+    );
+  }
+
+  const NO_TARGET = { isTarget: () => false, onDrop: () => {} };
+  const getRowDragData = (item: Item) => ({ [ROW_TYPE]: item.id });
+
+  function renderTable(
+    props: Partial<CubeItemTableProps<Item>> = {},
+    outside: ReactNode = null,
+  ) {
+    renderWithRoot(
+      <>
+        {outside}
+        <ItemTable<Item>
+          data={ITEMS}
+          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+          dropOnRow={NO_TARGET}
+          {...props}
+        />
+      </>,
+    );
+  }
+
+  /** Past the frame where React Aria looks for the first target. */
+  const frames = () => act(() => wait(100));
+
+  /** The drag is over, and the keys belong to the table again. */
+  async function expectEnded(from: string, next: string) {
+    await frames();
+    expect(isVirtualDragging()).toBe(false);
+    expect(row(from)).not.toHaveAttribute('data-dragging');
+    expect(row(from)).toHaveFocus();
+
+    await key('{ArrowDown}');
+    expect(row(next)).toHaveFocus();
+  }
+
+  it.each<[string, Partial<CubeItemTableProps<Item>>]>([
+    ['no row is a target', {}],
+    [
+      'isAllowed refuses every target',
+      {
+        dropOnRow: {
+          isTarget: (item) => !!item.isFolder,
+          isAllowed: () => false,
+          onDrop: () => {},
+        },
+      },
+    ],
+    ['rows carry data no target reads', { getRowDragData }],
+    [
+      'rows only drag out, with nothing to take them',
+      { dropOnRow: undefined, getRowDragData },
+    ],
+  ])('ends at once when %s', async (_, props) => {
+    renderTable(props);
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await expectEnded('r0', 'r1');
+    expect(document.body).toHaveTextContent('Drop canceled.');
+  });
+
+  it('ends in a tree too', async () => {
+    renderTable({
+      data: [{ id: 'f0', name: 'Reports' }, ...ITEMS.slice(1)],
+      getRowChildren: () => undefined,
+    });
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await expectEnded('r0', 'r1');
+  });
+
+  it('ends again on the next try, and starts once a row takes it', async () => {
+    let isTarget = false;
+
+    renderTable({
+      dropOnRow: {
+        isTarget: (item) => isTarget && !!item.isFolder,
+        onDrop: () => {},
+      },
+    });
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await expectEnded('r0', 'r1');
+
+    isTarget = true;
+    await key('{Enter}');
+    await vi.waitFor(() => expect(row('f1')).toHaveFocus());
+    await frames();
+    expect(row('r1')).toHaveAttribute('data-dragging');
+    await key('{Escape}');
+
+    isTarget = false;
+    await vi.waitFor(() => expect(row('r1')).toHaveFocus());
+    await key('{Enter}');
+    await expectEnded('r1', 'f1');
+  });
+
+  it('ends when the only target is one that can’t take focus', async () => {
+    renderTable({ getRowDragData }, <Outside />);
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await expectEnded('r0', 'r1');
+  });
+
+  it('goes to a target outside the table', async () => {
+    renderTable({ getRowDragData }, <Outside tabIndex={0} />);
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() =>
+      expect(screen.getByTestId('outside')).toHaveAttribute('data-target'),
+    );
+    await frames();
+    expect(row('r0')).toHaveAttribute('data-dragging');
+  });
+
+  it('leaves a pointer drag alone, after a key press too', async () => {
+    renderTable();
+
+    await act(() => row('r0').focus());
+    await key('{ArrowDown}');
+
+    const data = await startDrag('r1');
+
+    expect(row('r1')).toHaveFocus();
+    await frames();
+    expect(row('r1')).toHaveAttribute('data-dragging');
+    await act(async () =>
+      fireDragEvent(row('r1'), 'dragend', data, middleOf(row('r1'))),
+    );
+    expect(row('r1')).not.toHaveAttribute('data-dragging');
+  });
+
+  it('leaves a drag that a screen reader’s click starts alone', async () => {
+    renderTable();
+
+    await act(() => row('r0').focus());
+    await act(async () =>
+      row('r0').dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true }),
+      ),
+    );
+    await frames();
+    expect(isVirtualDragging()).toBe(true);
+    expect(row('r0')).toHaveAttribute('data-dragging');
+  });
+
+  it('asks isTarget once per row to pick a row up', async () => {
+    const isTarget = vi.fn(() => false);
+
+    renderTable({
+      data: Array.from({ length: 300 }, (_, index) => ({
+        id: `r${index}`,
+        name: `Row ${index}`,
+      })),
+      dropOnRow: { isTarget, onDrop: () => {} },
+      height: '300px',
+      isVirtualized: true,
+      paginationMode: 'off',
+    });
+
+    await act(() => row('r0').focus());
+    isTarget.mockClear();
+    await key('{Enter}');
+    await frames();
+    expect(isTarget.mock.calls.length).toBeGreaterThan(0);
+    expect(isTarget.mock.calls.length).toBeLessThanOrEqual(300);
+    expect(isVirtualDragging()).toBe(false);
+  });
+});
+
+/**
+ * React Aria moves a new keyboard drag to its first target only when the last
+ * input was the keyboard, and outside macOS a key pressed with Alt isn't one.
+ */
+describe('ItemTable Alt+Enter after a mouse click', () => {
+  function renderOpenable(
+    kind: 'link' | 'action',
+    isTarget: (item: Item) => boolean,
+  ) {
+    const opened = vi.fn();
+
+    render(
+      <Root navigation={{ useHref: String, useNavigate: () => opened }}>
+        <ItemTable<Item>
+          data={ITEMS}
+          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+          rowLink={kind === 'link' ? (item) => `/items/${item.id}` : undefined}
+          onRowAction={kind === 'action' ? opened : undefined}
+          dropOnRow={{ isTarget, onDrop: () => {} }}
+        />
+      </Root>,
+    );
+
+    return opened;
+  }
+
+  const target = () => body().querySelector('tr[data-drop-target]');
+
+  /**
+   * Alt+Enter as a person presses it, with Alt let go after the drag started.
+   * Letting go of Alt does count as keyboard use, so one that comes before
+   * React Aria's first frame hides the bug.
+   */
+  async function pressAltEnter() {
+    await key('{Alt>}{Enter}');
+    await act(() => wait(100));
+    await key('{/Alt}');
+  }
+
+  /** Clicks the row, which opens it, and leaves focus on it. */
+  async function clickRow(rowKey: string, opened: ReturnType<typeof vi.fn>) {
+    await act(() => realInput.click(row(rowKey)));
+    expect(opened).toHaveBeenCalledOnce();
+    await act(() => row(rowKey).focus());
+  }
+
+  it.each(['link', 'action'] as const)(
+    'starts at the first target, and the arrows move it, on a row with a %s',
+    async (kind) => {
+      const opened = renderOpenable(kind, (item) => !!item.isFolder);
+
+      await clickRow('r0', opened);
+      await pressAltEnter();
+      await vi.waitFor(() => expect(target()).toBe(row('f1')));
+      expect(row('f1')).toHaveFocus();
+
+      await key('{ArrowDown}');
+      await vi.waitFor(() => expect(target()).toBe(row('f0')));
+      expect(opened).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(['link', 'action'] as const)(
+    'ends at once on a row with a %s when nothing takes it',
+    async (kind) => {
+      const opened = renderOpenable(kind, () => false);
+
+      await clickRow('r0', opened);
+      await pressAltEnter();
+      expect(isVirtualDragging()).toBe(false);
+      expect(row('r0')).not.toHaveAttribute('data-dragging');
+      expect(document.body).toHaveTextContent('Drop canceled.');
+
+      await key('{ArrowDown}');
+      expect(row('r1')).toHaveFocus();
+      expect(opened).toHaveBeenCalledOnce();
     },
   );
 });

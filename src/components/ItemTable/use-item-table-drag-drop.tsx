@@ -14,7 +14,11 @@ import type { CubeItemTableProps } from './types';
 
 export interface UseItemTableDragDropOptions<T> extends Pick<
   CubeItemTableProps<T>,
-  'onReorder' | 'dropOnRow' | 'getItemDragInfo' | 'getRowDragData'
+  | 'onReorder'
+  | 'dropOnRow'
+  | 'getItemDragInfo'
+  | 'getRowDragData'
+  | 'isRowDraggable'
 > {
   /** The rows on screen, in order. */
   rows: readonly T[];
@@ -98,6 +102,7 @@ export function useItemTableDragDrop<T>({
   dropOnRow,
   getItemDragInfo,
   getRowDragData,
+  isRowDraggable,
 }: UseItemTableDragDropOptions<T>) {
   const orderedKeys = useMemo(
     () =>
@@ -191,6 +196,19 @@ export function useItemTableDragDrop<T>({
     return row === undefined ? undefined : getRowDragData?.(row);
   };
 
+  // Its identity follows the consumer's function: the drag state asks again
+  // only when an answer can have changed.
+  const isItemDraggable = useMemo(
+    () =>
+      isRowDraggable &&
+      ((key: Key) => {
+        const row = rowByKeyForDrop.get(String(key));
+
+        return row === undefined || isRowDraggable(row);
+      }),
+    [isRowDraggable, rowByKeyForDrop],
+  );
+
   const canReorder = !treeModel && isReorderable;
   // Reordering, dropping onto a row and dragging rows out of the table all
   // need the drag machinery.
@@ -205,12 +223,11 @@ export function useItemTableDragDrop<T>({
   } = selection;
 
   /**
-   * The rows a drag of a selected row takes: the page's selected rows, in its
-   * order, a tree's without those that go along with a selected ancestor. The
-   * same object until the rows or the selection change, so that rendering a
-   * row or moving a drag never walks the rows again.
+   * The page's selected rows, in its order. Apart from `dragSelection`, so that
+   * an inline `isRowDraggable`, new on every render, asks about these alone and
+   * never has the whole page walked again.
    */
-  const dragSelection = useMemo((): DragSelection | undefined => {
+  const selected = useMemo((): DragSelection | undefined => {
     if (!isEnabled || !isSelectable) return undefined;
 
     const whole =
@@ -224,21 +241,13 @@ export function useItemTableDragDrop<T>({
     const isSelected = (key: Key) =>
       isRowSelected(key) && (whole?.has(key) ?? true);
 
-    const selectedKeys = new Set(
-      collection
-        .getKeys()
-        .filter((key) => isSelected(key) && !isRowDisabled(key)),
-    );
-
     return {
       isSelected,
-      selectedKeys: treeModel
-        ? new Set(
-            [...selectedKeys].filter(
-              (key) => !hasTableTreeAncestorIn(treeModel, key, selectedKeys),
-            ),
-          )
-        : selectedKeys,
+      selectedKeys: new Set(
+        collection
+          .getKeys()
+          .filter((key) => isSelected(key) && !isRowDisabled(key)),
+      ),
     };
   }, [
     isEnabled,
@@ -252,6 +261,31 @@ export function useItemTableDragDrop<T>({
     hasHiddenBranchRows,
   ]);
 
+  /**
+   * The rows a drag of a selected row takes: the selected ones that drag, a
+   * tree's without those that go along with a dragged ancestor. The same object
+   * until the rows, the selection or `isRowDraggable` change, so that rendering
+   * a row or moving a drag never walks the rows again.
+   */
+  const dragSelection = useMemo((): DragSelection | undefined => {
+    if (!selected || (!isItemDraggable && !treeModel)) return selected;
+
+    const draggable = isItemDraggable
+      ? new Set([...selected.selectedKeys].filter(isItemDraggable))
+      : selected.selectedKeys;
+
+    return {
+      isSelected: selected.isSelected,
+      selectedKeys: treeModel
+        ? new Set(
+            [...draggable].filter(
+              (key) => !hasTableTreeAncestorIn(treeModel, key, draggable),
+            ),
+          )
+        : draggable,
+    };
+  }, [selected, isItemDraggable, treeModel]);
+
   return {
     isEnabled,
     orderedKeys,
@@ -259,6 +293,7 @@ export function useItemTableDragDrop<T>({
     onItemDrop: dropOnRow ? handleItemDrop : undefined,
     shouldAcceptItemDrop: dropOnRow ? shouldAcceptItemDrop : undefined,
     dragSelection,
+    isItemDraggable,
     renderPreview: getItemDragInfo ? renderDragPreview : undefined,
     getItemData: getRowDragData ? getItemData : undefined,
   };

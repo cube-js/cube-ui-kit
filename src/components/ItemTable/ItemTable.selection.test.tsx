@@ -330,7 +330,7 @@ describe('ItemTable selection', () => {
     });
   });
 
-  describe('the three ways a row can be special', () => {
+  describe('the ways a row can be special', () => {
     it('isRowSelectable leaves the row interactive but its checkbox inert', () => {
       renderWithRoot(
         <ItemTable
