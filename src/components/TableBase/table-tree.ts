@@ -227,15 +227,16 @@ export function tableTreeDescendantKeys<T>(node: TableTreeNode<T>): Key[] {
   return flattenTableTree(node.children).map((child) => child.key);
 }
 
-export function isTableTreeDescendant<T>(
-  model: Pick<TableTreeModel<T>, 'parentOf'>,
-  possibleDescendant: Key,
-  ancestor: Key,
-) {
-  let parent = model.parentOf.get(possibleDescendant);
+/** Whether one of `keys` is an ancestor of `key`. */
+export function hasTableTreeAncestorIn<T>(
+  model: TableTreeModel<T>,
+  key: Key,
+  keys: ReadonlySet<Key>,
+): boolean {
+  let parent = model.parentOf.get(key);
 
   while (parent != null) {
-    if (parent === ancestor) return true;
+    if (keys.has(parent)) return true;
     parent = model.parentOf.get(parent);
   }
 

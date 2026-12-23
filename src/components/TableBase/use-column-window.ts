@@ -16,6 +16,15 @@ const SAFE_FRAME_STYLES = new Set<string>(
   ),
 );
 
+/**
+ * What `dataType: 'number'` adds to a column's own `cellStyles`. A number
+ * column with none of its own gets this very object, which is how
+ * `retainColumn` tells it from a column a consumer styled.
+ */
+export const NUMERIC_CELL_STYLES: Styles = {
+  fontVariantNumeric: 'tabular-nums',
+};
+
 export interface ColumnWindowRange {
   first: number;
   last: number;
@@ -126,7 +135,8 @@ function retainColumn<T>(
     column.isContentWidth ||
     column.autoHeight ||
     column.render != null ||
-    column.cellStyles != null
+    // A consumer's style may change a cell's height. Tabular digits don't.
+    (column.cellStyles != null && column.cellStyles !== NUMERIC_CELL_STYLES)
   );
 }
 

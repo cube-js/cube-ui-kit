@@ -36,6 +36,8 @@ import { isItemDisabled } from '../../utils/disabled-behavior';
 import type { Collection, DropOperation, Key, Node } from '@react-types/shared';
 
 const getAllowedDropOperations = (): DropOperation[] => ['move'];
+const NO_KEYS: ReadonlySet<Key> = new Set();
+const never = () => false;
 
 /**
  * Creates a no-op mock of DraggableCollectionState.
@@ -65,6 +67,14 @@ export function createMockDragState(
 // Types
 // =============================================================================
 
+/** The selected items that drag together, for a collection that drags them. */
+export interface DragSelection {
+  /** Whether grabbing this item drags the selection rather than it alone. */
+  isSelected: (key: Key) => boolean;
+  /** What the drag takes, in the collection's order. */
+  selectedKeys: Set<Key>;
+}
+
 export interface DraggableCollectionProps {
   state: {
     collection: Collection<Node<any>>;
@@ -86,7 +96,17 @@ export interface DraggableCollectionProps {
    * drag of this collection's own items: no other drag may drop on an item.
    * Without it, none may.
    */
-  shouldAcceptItemDrop?: (targetKey: Key, draggedKeys: Key[]) => boolean;
+  shouldAcceptItemDrop?: (
+    targetKey: Key,
+    draggedKeys: ReadonlySet<Key>,
+  ) => boolean;
+  /**
+   * Makes a drag of a selected item take the whole selection. Without it only
+   * the grabbed item drags, whatever is selected. For a flat collection only:
+   * its items must share one parent. Keep its identity while the selection and
+   * the items stay the same.
+   */
+  dragSelection?: DragSelection;
   /**
    * The image dragged under the cursor. Receives the keys being dragged rather
    * than React Aria's serialized `DragItem`s, because a caller that wants to
@@ -111,6 +131,36 @@ export interface DraggableCollectionProps {
   ) => ReactNode;
 }
 
+/**
+ * The drag state, with the selection's keys handed out as they are. React Aria
+ * asks for a drag's keys on every render of every item, to describe it, and
+ * its own answer walks the whole selection each time.
+ */
+function withSharedDragKeys(
+  state: DraggableCollectionState,
+  { isSelected, selectedKeys }: DragSelection,
+): DraggableCollectionState {
+  // On the prototype, not a copy: `draggedKey` and `draggingKeys` are live
+  // getters.
+  return Object.create(state, {
+    getKeysForDrag: {
+      value: (key: Key) => (isSelected(key) ? selectedKeys : new Set([key])),
+    },
+  });
+}
+
+/**
+ * One of the dragged keys, for a place between two items. All React Aria asks
+ * there is whether each dragged item has the target's parent, once per drop
+ * indicator per step of a keyboard drag. A drag selection's items share one
+ * parent, so one answers for all.
+ */
+function firstOf(keys: Set<Key>): Set<Key> {
+  for (const key of keys) return new Set([key]);
+
+  return keys;
+}
+
 // =============================================================================
 // Component
 // =============================================================================
@@ -130,6 +180,7 @@ export function DraggableCollection({
   onReorder,
   onItemDrop,
   shouldAcceptItemDrop,
+  dragSelection,
   renderPreview,
   getItemData,
   children,
@@ -137,37 +188,23 @@ export function DraggableCollection({
   const handleReorder = useEvent((e: DroppableCollectionReorderEvent) => {
     if (!onReorder) return;
 
-    const { target, keys: movableKeys } = e;
-    const { dropPosition, key: targetKey } = target;
-    const movableKey = [...movableKeys][0] as string;
+    const { dropPosition, key: targetKey } = e.target;
+    // The order is of strings, whatever type the collection's keys are.
+    const moving = new Set(Array.from(e.keys, String));
+    const movedKeys = orderedKeys.filter((key) => moving.has(key));
+    const target = String(targetKey);
 
-    const movableIndex = orderedKeys.indexOf(movableKey);
-    const targetIndex = orderedKeys.indexOf(String(targetKey));
+    if (!movedKeys.length || !orderedKeys.includes(target)) return;
 
-    if (movableIndex === -1 || targetIndex === -1) return;
+    const newKeys = orderedKeys.flatMap((key) => {
+      const kept = moving.has(key) ? [] : [key];
 
-    const newKeys =
-      movableIndex !== targetIndex
-        ? orderedKeys.reduce((arr, key, i) => {
-            if (i === movableIndex) {
-              return arr;
-            }
+      if (key !== target) return kept;
 
-            if (i === targetIndex) {
-              if (dropPosition === 'before') {
-                arr.push(movableKey);
-                arr.push(key);
-              } else {
-                arr.push(key);
-                arr.push(movableKey);
-              }
-            } else {
-              arr.push(key);
-            }
-
-            return arr;
-          }, [] as string[])
-        : orderedKeys;
+      return dropPosition === 'before'
+        ? [...movedKeys, ...kept]
+        : [...kept, ...movedKeys];
+    });
 
     onReorder(newKeys);
   });
@@ -187,21 +224,22 @@ export function DraggableCollection({
     [state.collection, getItemData],
   );
 
-  // Proxy selectionManager to hide selection from react-aria's drag logic.
-  // Without this, react-aria drags ALL selected items when any selected item
-  // is grabbed (hardcoded in useDraggableCollectionState → internal getKeys).
-  // The proxy intercepts `selectedKeys` and `isSelected` so every item looks
-  // unselected for drag. It answers `isDisabled` from the collection: a
-  // disabled item stays focusable (`disabledBehavior: 'selection'`), so the
-  // real manager no longer reports it, and react-aria would let it be dragged.
+  // Proxy selectionManager to choose the selection react-aria's drag logic
+  // sees: `dragSelection`, or none. Without this, react-aria drags ALL selected
+  // items when any selected item is grabbed (hardcoded in
+  // useDraggableCollectionState → internal getKeys).
+  // The proxy also answers `isDisabled` from the collection: a disabled item
+  // stays focusable (`disabledBehavior: 'selection'`), so the real manager no
+  // longer reports it, and react-aria would let it be dragged.
   // All other methods (setFocusedKey, …) delegate to the real manager.
   // `bind(target)` preserves `this` for methods on the prototype chain.
   const dragSelectionManager = useMemo(
     () =>
       new Proxy(state.selectionManager, {
         get(target, prop) {
-          if (prop === 'selectedKeys') return new Set<Key>();
-          if (prop === 'isSelected') return () => false;
+          if (prop === 'selectedKeys')
+            return dragSelection?.selectedKeys ?? NO_KEYS;
+          if (prop === 'isSelected') return dragSelection?.isSelected ?? never;
           if (prop === 'isDisabled') {
             return (key: Key) =>
               isItemDisabled(
@@ -216,18 +254,26 @@ export function DraggableCollection({
           return typeof value === 'function' ? value.bind(target) : value;
         },
       }),
-    [state.selectionManager, state.collection, state.disabledKeys],
+    [
+      state.selectionManager,
+      state.collection,
+      state.disabledKeys,
+      dragSelection,
+    ],
   );
 
   const previewRef = useRef<DragPreviewRenderer>(null);
 
-  const dragState = useDraggableCollectionState({
+  const baseDragState = useDraggableCollectionState({
     collection: state.collection,
     selectionManager: dragSelectionManager,
     getItems,
     getAllowedDropOperations,
     preview: renderPreview ? previewRef : undefined,
   });
+  const dragState = dragSelection
+    ? withSharedDragKeys(baseDragState, dragSelection)
+    : baseDragState;
 
   useDraggableCollection(
     {
@@ -272,15 +318,16 @@ export function DraggableCollection({
       if (
         target.type === 'item' &&
         target.dropPosition === 'on' &&
-        !(
-          e.isInternal &&
-          shouldAcceptItemDrop?.(target.key, [...e.draggingKeys])
-        )
+        !(e.isInternal && shouldAcceptItemDrop?.(target.key, e.draggingKeys))
       ) {
         return 'cancel';
       }
 
-      return baseDropState.getDropOperation(e);
+      return baseDropState.getDropOperation(
+        dragSelection && target.type === 'item' && target.dropPosition !== 'on'
+          ? { ...e, draggingKeys: firstOf(e.draggingKeys) }
+          : e,
+      );
     },
   };
 

@@ -608,6 +608,12 @@ function ItemTable<T = any>(
     getRowKey: resolvedGetRowKey,
     treeModel,
     isReorderable,
+    selection,
+    isRowSelectable,
+    hasHiddenBranchRows:
+      treeSelectionBehavior === 'cascade' &&
+      selection.selectionMode === 'multiple' &&
+      searchedTree?.roots !== treeModel?.roots,
     onReorder,
     dropOnRow,
     getItemDragInfo,
@@ -766,6 +772,7 @@ function ItemTable<T = any>(
       onReorder={drag.onReorder}
       onItemDrop={drag.onItemDrop}
       shouldAcceptItemDrop={drag.shouldAcceptItemDrop}
+      dragSelection={drag.dragSelection}
       renderPreview={drag.renderPreview}
       getItemData={drag.getItemData}
     >
