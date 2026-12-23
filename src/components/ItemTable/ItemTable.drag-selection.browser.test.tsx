@@ -3,7 +3,7 @@ import { isTextDropItem, useDrop } from 'react-aria';
 import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 import { userEvent as realInput } from 'vitest/browser';
 
-import { act, cleanup, renderWithRoot, screen } from '../../test';
+import { act, cleanup, renderWithRoot, screen, wait } from '../../test';
 import { dragDataTransfer, fireDragEvent } from '../../test/drag';
 import { Root } from '../Root/Root';
 import { RowCollection } from '../TableBase/RowCollection';
@@ -597,6 +597,16 @@ describe('ItemTable work with many rows selected', () => {
 
     const lookups = vi.spyOn(RowCollection.prototype, 'getItem');
 
+    /** Waits out a scroll, whose end renders the rows once more. */
+    async function atRest() {
+      let before;
+
+      do {
+        before = lookups.mock.calls.length;
+        await act(() => wait(250));
+      } while (lookups.mock.calls.length !== before);
+    }
+
     rerender(table('301px'));
     const render = lookups.mock.calls.length;
 
@@ -606,8 +616,10 @@ describe('ItemTable work with many rows selected', () => {
       expect(document.activeElement).toHaveAttribute('data-drop-target'),
     );
     expect(row('r249')).not.toBeNull();
+    await atRest();
     lookups.mockClear();
     await press('{ArrowDown}');
+    await atRest();
     const step = lookups.mock.calls.length;
 
     await press('{Escape}');

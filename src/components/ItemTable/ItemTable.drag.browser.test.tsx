@@ -842,6 +842,82 @@ describe('ItemTable focus after a keyboard reorder', () => {
     },
   );
 
+  it.each([
+    { name: 'every row mounted', isVirtualized: false },
+    { name: 'a virtual window', isVirtualized: true },
+  ])(
+    'leaves the view to a user who scrolled before the later order: $name',
+    async ({ isVirtualized }) => {
+      const { applyOrder } = renderReorderable(40, 'later', {
+        height: '240px',
+        isVirtualized,
+      });
+
+      await reorder('r0', '{ArrowDown}');
+      await act(async () => {
+        scroller().scrollTop = 500;
+      });
+      await act(() => wait(50));
+      await applyOrder();
+      await act(() => wait(50));
+      expect(scroller().scrollTop).toBe(500);
+      expect(row('r0')).toHaveFocus();
+    },
+  );
+
+  it('does not follow a row put back with Escape', async () => {
+    let reverse = () => {};
+
+    function Refreshed() {
+      const [data, setData] = useState(() => reports(40));
+
+      reverse = () => setData((items) => [...items].reverse());
+
+      return (
+        <ItemTable<Item>
+          isReorderable
+          data={data}
+          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+          height="240px"
+          isVirtualized={false}
+          paginationMode="off"
+          onReorder={() => {}}
+        />
+      );
+    }
+
+    renderWithRoot(<Refreshed />);
+    await vi.waitFor(() => expect(row('r0')).not.toBeNull());
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await vi.waitFor(() => expect(focusedLine()).not.toBeNull());
+    await key('{Escape}');
+    await vi.waitFor(() => expect(row('r0')).toHaveFocus());
+
+    const { scrollTop } = scroller();
+
+    await act(async () => reverse());
+    await act(() => wait(50));
+    expect(order().at(-1)).toBe('r0');
+    expect(scroller().scrollTop).toBe(scrollTop);
+  });
+
+  it('leaves a consumer’s own animation of the row running', async () => {
+    const { applyOrder } = renderReorderable(5, 'later');
+
+    await reorder('r0', '{ArrowDown}');
+
+    // An endless one can't be finished: trying to throws.
+    const pulse = row('r0').animate([{ opacity: 1 }, { opacity: 0.5 }], {
+      duration: 1000,
+      iterations: Infinity,
+    });
+
+    await applyOrder();
+    expectFocused('r0');
+    expect(pulse.playState).toBe('running');
+  });
+
   it('shows the drop line a key jumps to in a virtual window', async () => {
     renderReorderable(500, 'now', { height: '400px' });
 
@@ -902,7 +978,7 @@ describe('ItemTable focus after a keyboard reorder', () => {
       expect(body().contains(document.activeElement)).toBe(true),
     );
     expectInView(document.activeElement as HTMLElement);
-    expect(scroller().scrollTop).toBeGreaterThan(scrollTop / 2);
+    expect(Math.abs(scroller().scrollTop - scrollTop)).toBeLessThan(400);
   });
 
   it('leaves focus alone after a pointer reorder', async () => {

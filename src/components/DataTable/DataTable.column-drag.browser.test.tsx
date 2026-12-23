@@ -251,4 +251,57 @@ describe('DataTable focus after a keyboard column reorder', () => {
       );
     },
   );
+
+  it('brings a header into view when a later order moves it, clear of the pinned columns', async () => {
+    const wide = Array.from({ length: 12 }, (_, i) => ({
+      key: `c${i}`,
+      title: `Column ${i}`,
+      width: 150,
+      ...(i === 0 && { pin: 'start' as const }),
+    }));
+    let applyOrder = () => {};
+
+    function Wide() {
+      const [columnOrder, setColumnOrder] = useState(
+        wide.map((column) => column.key),
+      );
+
+      return (
+        <div style={{ width: 600 }}>
+          <DataTable
+            isColumnReorderable
+            sortMode="off"
+            cellSelectionMode="none"
+            columns={wide}
+            data={[{ c1: 'a' }]}
+            columnOrder={columnOrder}
+            onColumnOrderChange={(next) => {
+              applyOrder = () => setColumnOrder(next);
+            }}
+          />
+        </div>
+      );
+    }
+
+    renderWithRoot(<Wide />);
+    await pickUp('Column 1');
+    await key('{ArrowRight>7/}{Enter}');
+    await act(() => wait(100));
+    await act(async () => applyOrder());
+
+    const cell = header('Column 1');
+    const pinned = header('Column 0').getBoundingClientRect();
+    const view = cell
+      .closest('[data-element="Scroller"]')!
+      .getBoundingClientRect();
+
+    expect(order().indexOf('c1')).toBeGreaterThan(6);
+    expect(cell).toHaveFocus();
+    expect(cell.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+      pinned.right - 1,
+    );
+    expect(cell.getBoundingClientRect().right).toBeLessThanOrEqual(
+      view.right + 1,
+    );
+  });
 });

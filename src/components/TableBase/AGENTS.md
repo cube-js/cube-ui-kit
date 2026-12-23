@@ -111,7 +111,7 @@ React Aria starts a keyboard drag before it looks for a target, and can't refuse
 
 ## A keyboard reorder keeps focus on what moved
 
-Between rows or columns, a keyboard drag has focus on the drop line, which unmounts with the drop, and React Aria then focuses nothing. `useReorderFocus` gives focus to the row or header that was picked up, and follows it when the new order comes later, unless the virtual window has let go of the row: then focus waits on the scroller and the view stays. It also scrolls to a line that a key jumps to past the window. End a row's slide (`useRowMoveAnimation`) before revealing the row, or the reveal measures it on the way and scrolls to its old place.
+`useReorderFocus` owns focus after a keyboard reorder of rows or columns: its JSDoc has the cases. End a row's slide (`finishRowSlide`) before revealing the row, or the reveal measures it on the way and scrolls to its old place.
 
 ## A pointer drag looks for its target among the mounted rows
 

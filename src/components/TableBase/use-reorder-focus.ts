@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 
+import { finishRowSlide } from './use-row-move-animation';
+
 import type { Key } from '@react-types/shared';
 import type { RefObject } from 'react';
 import type {
@@ -21,8 +23,19 @@ export interface UseReorderFocusOptions {
   focusItem: (key: Key, index: number) => void;
   /** Scrolls to an item the virtual window hasn't mounted. */
   scrollToItem?: (index: number) => void;
-  /** Leaves focus on the scroller for an item that isn't mounted. */
-  parkFocus?: (key: Key, index: number) => void;
+}
+
+/** How far the scroller and all that is around it are scrolled. */
+function scrolledBy(scroller: HTMLElement | null) {
+  let left = 0;
+  let top = 0;
+
+  for (let element = scroller; element; element = element.parentElement) {
+    left += element.scrollLeft;
+    top += element.scrollTop;
+  }
+
+  return `${left},${top}`;
 }
 
 /**
@@ -32,7 +45,8 @@ export interface UseReorderFocusOptions {
  * item that was picked up.
  *
  * The new order can come with the drop or later. Until it does, focus waits on
- * the item in its old place, and follows it from there. An item the virtual
+ * the item in its old place, and the view follows it from there, unless the
+ * user has moved focus or scrolled meanwhile. An item the virtual
  * window let go of with the drop is not followed: focus waits on the scroller,
  * and the view stays where the drop was made.
  *
@@ -47,7 +61,6 @@ export function useReorderFocus({
   findElement,
   focusItem,
   scrollToItem,
-  parkFocus,
 }: UseReorderFocusOptions) {
   const draggedKey = dragState?.draggedKey ?? null;
   const target = dropState?.target;
@@ -57,7 +70,8 @@ export function useReorderFocus({
   const reordered = useRef<{
     key: Key;
     index: number;
-    isDropped: boolean;
+    /** Set once the item waits for a later order: the scroll it waits at. */
+    scrolled?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -72,39 +86,40 @@ export function useReorderFocus({
     if (draggedKey != null) {
       reordered.current =
         lineKey != null && isVirtualDragging()
-          ? { key: draggedKey, index: indexOf(draggedKey), isDropped: false }
+          ? { key: draggedKey, index: indexOf(draggedKey) }
           : null;
       return;
     }
 
     if (!reordered.current) return;
 
-    const { key, index: oldIndex, isDropped } = reordered.current;
+    const { key, index: oldIndex, scrolled } = reordered.current;
     const element = findElement(key);
+    const scroller = scrollerRef.current;
     const active = document.activeElement;
-    const isOnItem = element != null && element === active;
-    // The table can have taken the focus the line lost to its scroller.
-    const isLost =
-      !active || active === document.body || active === scrollerRef.current;
-
-    reordered.current = null;
-
-    // After the drop's own commit, focus elsewhere is the user's.
-    if (!isOnItem && (isDropped || !isLost)) return;
-
+    // The table can have taken the focus the line lost to its scroller. On
+    // Escape, and after the drop, focus that is elsewhere stays there.
+    const isOurs =
+      scrolled == null
+        ? !active || active === document.body || active === scroller
+        : active === element && scrolled === scrolledBy(scroller);
     const index = indexOf(key);
 
-    if (index < 0) return;
+    reordered.current = null;
+    if (!isOurs || index < 0) return;
 
     if (index !== oldIndex) {
-      // One still sliding to its new place would be revealed at the old one.
-      element?.getAnimations?.().forEach((slide) => slide.finish());
+      if (element) finishRowSlide(element);
       focusItem(key, index);
     } else if (element) {
-      reordered.current = { key, index, isDropped: true };
-      if (!isOnItem) focusItem(key, index);
+      if (scrolled == null) focusItem(key, index);
+      reordered.current = {
+        key,
+        index,
+        scrolled: scrolled ?? scrolledBy(scroller),
+      };
     } else {
-      parkFocus?.(key, index);
+      scroller?.focus({ preventScroll: true });
     }
   });
 }

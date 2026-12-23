@@ -3281,10 +3281,6 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     findElement: mountedRow,
     focusItem: (key, index) => focusFlatRow({ key, index }),
     scrollToItem: scrollToRow,
-    parkFocus: (key, index) => {
-      restOnRow({ key, index });
-      scrollerRef.current?.focus({ preventScroll: true });
-    },
   });
   useReorderFocus({
     dragState: columnDragState,
@@ -3292,7 +3288,19 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     scrollerRef,
     indexOf: (key) => columns.findIndex((column) => column.key === key),
     findElement: findHeaderCell,
-    focusItem: (key) => findHeaderCell(key)?.focus(),
+    focusItem: (key) => {
+      const cell = findHeaderCell(key);
+
+      if (!cell) return;
+      cell.focus();
+      // Focus that is there already scrolls nothing.
+      revealFocusedControl(
+        cell,
+        scrollerRef.current,
+        layout.pinnedStartWidth,
+        layout.pinnedEndWidth,
+      );
+    },
   });
   // Only used to suppress text selection during the gesture; the range itself
   // lives in a ref so growing it does not re-render on every cell crossed.
