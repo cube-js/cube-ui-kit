@@ -9,7 +9,6 @@ import {
   RefObject,
   useEffect,
   useEffectEvent,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -18,6 +17,7 @@ import { FocusScope, Key, mergeProps, Placement, useLabel } from 'react-aria';
 import { Section as BaseSection, ListState, useListState } from 'react-stately';
 
 import { useEvent } from '../../hooks/use-event';
+import { useTriggerDescription } from '../../hooks/use-trigger-description';
 import { useWarn } from '../../hooks/use-warn';
 import { useI18n } from '../../i18n/use-i18n';
 import { CloseIcon } from '../../icons/CloseIcon';
@@ -355,7 +355,6 @@ export const Picker = forwardRef(function Picker<T extends object>(
   // Popover state — used as controlled prop for DialogTrigger
   const [isPopoverOpen, setIsPopoverOpen] = useState(false);
   const triggerRef = useRef<FocusableRefValue<HTMLButtonElement>>(null);
-  const valueId = useId();
   const { labelProps, fieldProps: triggerLabelProps } = useLabel({
     id: props.id,
     label,
@@ -734,10 +733,15 @@ export const Picker = forwardRef(function Picker<T extends object>(
   );
 
   // The trigger keeps the field label as its name, so queries by name stay
-  // stable, and the value it shows (or the placeholder) is its description.
-  const triggerValueId = triggerContent ? valueId : undefined;
-  const triggerDescribedBy =
-    [triggerValueId, ariaDescribedBy].filter(Boolean).join(' ') || undefined;
+  // stable, and the value it shows (or the placeholder) is in its description.
+  const triggerDescriptionProps = useTriggerDescription({
+    value: triggerContent,
+    label,
+    'aria-label': triggerLabelProps['aria-label'],
+    'aria-labelledby': props['aria-labelledby'],
+    description: triggerDescription,
+    'aria-describedby': ariaDescribedBy,
+  });
 
   // Trigger element — plain JSX with no hooks.
   const triggerElement = (
@@ -771,11 +775,10 @@ export const Picker = forwardRef(function Picker<T extends object>(
       styles={mergeStyleLayers(READ_ONLY_TRIGGER_STYLES, triggerStyles)}
       {...keyboardProps}
       {...mergeProps(triggerLabelProps, { id })}
-      labelProps={triggerValueId ? { id: triggerValueId } : undefined}
+      {...triggerDescriptionProps}
       // `DialogTrigger` leaves `aria-haspopup` out for dialogs; the popup the
       // trigger controls is the `Dialog` that holds the list.
       aria-haspopup="dialog"
-      aria-describedby={triggerDescribedBy}
     >
       {triggerContent}
     </ItemButton>

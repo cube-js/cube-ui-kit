@@ -1014,6 +1014,99 @@ describe('<Picker />', () => {
       );
     });
 
+    it('describes the trigger in one order: the value, its description, the own hint, then the field', async () => {
+      const { getByRole } = renderWithRoot(
+        <>
+          <span id="own-hint">Own hint</span>
+          <Picker
+            isInvalid
+            label="Status"
+            selectedKey="banana"
+            triggerDescription="In stock"
+            aria-describedby="own-hint"
+            description="Field help"
+            errorMessage="Field error"
+          >
+            {basicItems}
+          </Picker>
+        </>,
+      );
+
+      await waitFor(() =>
+        expect(
+          getByRole('button', { name: 'Status' }),
+        ).toHaveAccessibleDescription(
+          'Banana In stock Own hint Field help Field error',
+        ),
+      );
+    });
+
+    it('reads `triggerDescription` on a trigger that shows no value', () => {
+      const { getByRole } = renderWithRoot(
+        <Picker
+          aria-label="Status"
+          icon={<span />}
+          renderSummary={false}
+          selectedKey="banana"
+          triggerDescription="In stock"
+        >
+          {basicItems}
+        </Picker>,
+      );
+
+      expect(
+        getByRole('button', { name: 'Status' }),
+      ).toHaveAccessibleDescription('In stock');
+    });
+
+    it.each([
+      ['a placeholder', { 'aria-label': 'Banana', placeholder: 'Banana' }],
+      ['a selection', { 'aria-label': 'Banana', selectedKey: 'banana' }],
+      ['a text label', { label: 'Banana', selectedKey: 'banana' }],
+      ['a summary', { 'aria-label': 'Banana', renderSummary: () => 'Banana' }],
+    ])('does not read %s twice when it is the whole name', (_, props) => {
+      const { getByRole } = renderWithRoot(
+        <Picker {...props} triggerDescription="In stock">
+          {basicItems}
+        </Picker>,
+      );
+
+      expect(
+        getByRole('button', { name: 'Banana' }),
+      ).toHaveAccessibleDescription('In stock');
+    });
+
+    it.each([
+      ['a label', { label: 'Is Banana' }, 'Is Banana'],
+      ['`aria-label`', { 'aria-label': 'Is Banana' }, 'Is Banana'],
+      [
+        '`aria-label` with a label',
+        { 'aria-label': 'Banana', label: 'Fruit' },
+        'Banana Fruit',
+      ],
+      [
+        '`aria-labelledby`',
+        { 'aria-label': 'Banana', 'aria-labelledby': 'own-label' },
+        'Banana Fruit',
+      ],
+    ])(
+      'reads a value that is only part of the name from %s',
+      (_, props, name) => {
+        const { getByRole } = renderWithRoot(
+          <>
+            <span id="own-label">Fruit</span>
+            <Picker {...props} selectedKey="banana">
+              {basicItems}
+            </Picker>
+          </>,
+        );
+
+        expect(getByRole('button', { name })).toHaveAccessibleDescription(
+          'Banana',
+        );
+      },
+    );
+
     it('marks the trigger as opening the dialog it controls', async () => {
       const { getByRole } = renderWithRoot(
         <Picker label="Status">{basicItems}</Picker>,
