@@ -112,8 +112,14 @@ if (allowsCustomValue && searchTerm && !termExists) {
 
 ### Custom Value Management
 ```typescript
-// State management for custom values
-const [customKeys, setCustomKeys] = useState<Set<string>>(new Set());
+// Keys and texts of the caller's options, those in sections included:
+// none of them is a custom value
+const { originalKeys, originalTexts } = useMemo(...);
+
+// Selected custom values are added during render, so they are listed, and one
+// is active, from the first render. One stays listed when the caller selects
+// another value, and goes when the user deselects it
+const [knownCustomKeys, setKnownCustomKeys] = useState<Set<string>>(new Set());
 
 // Integration with selection
 const mergedChildren = useMemo(() => {

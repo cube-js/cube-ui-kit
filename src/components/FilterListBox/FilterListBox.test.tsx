@@ -1,7 +1,7 @@
 import { fireEvent } from '@testing-library/react';
 import { createRef, JSX } from 'react';
 
-import { FilterListBox } from '../../index';
+import { FilterListBox, FilterPicker } from '../../index';
 import {
   act,
   getActiveDescendant,
@@ -1203,6 +1203,122 @@ describe('<FilterListBox />', () => {
       expect(
         getAllByRole('option').map((option) => option.textContent),
       ).toEqual(['mango', 'Apple', 'Banana']);
+    });
+
+    describe('told apart from the options', () => {
+      const fruit = [
+        <FilterListBox.Item key="banana">Banana</FilterListBox.Item>,
+        <FilterListBox.Item key="apple">Apple</FilterListBox.Item>,
+      ];
+      const fruitSection = (
+        <FilterListBox.Section key="fruit" title="Fruit">
+          {fruit}
+        </FilterListBox.Section>
+      );
+      const getList = (props: object) => (
+        <FilterListBox
+          allowsCustomValue
+          label="Fruit"
+          {...({ children: fruit, ...props } as any)}
+        />
+      );
+      const texts = () =>
+        screen.queryAllByRole('option').map((option) => option.textContent);
+
+      it.each([
+        ['single', { selectedKey: 'apple' }],
+        ['multiple', { selectionMode: 'multiple', selectedKeys: ['apple'] }],
+      ])(
+        'lists a selected option of a section once, with %s selection',
+        (_mode, props) => {
+          renderWithRoot(getList({ children: fruitSection, ...props }));
+
+          expect(texts()).toEqual(['Banana', 'Apple']);
+        },
+      );
+
+      it('lists an option of a section once after it is picked', async () => {
+        renderWithRoot(getList({ children: fruitSection }));
+        await userEvent.click(screen.getByRole('option', { name: 'Apple' }));
+
+        expect(texts()).toEqual(['Banana', 'Apple']);
+      });
+
+      it.each(['Apple', 'apple'])(
+        'offers no custom value for "%s", an option of a section',
+        async (term) => {
+          renderWithRoot(getList({ children: fruitSection }));
+          await userEvent.type(screen.getByRole('combobox'), term);
+
+          expect(texts()).toEqual(['Apple']);
+        },
+      );
+
+      it('lists a selected value as its option once the options load', () => {
+        const props = { selectedKey: 'apple' };
+        const { rerender } = renderWithRoot(
+          getList({ ...props, children: [] }),
+        );
+
+        expect(texts()).toEqual(['apple']);
+        rerender(getList({ ...props, children: fruitSection }));
+
+        expect(texts()).toEqual(['Banana', 'Apple']);
+      });
+
+      it('lists a value that arrives after the options, and keeps it once another is selected', () => {
+        const { rerender } = renderWithRoot(getList({ selectedKey: null }));
+
+        rerender(getList({ selectedKey: 'kiwi' }));
+        expect(texts()).toEqual(['kiwi', 'Banana', 'Apple']);
+        rerender(getList({ selectedKey: 'mango' }));
+        expect(texts()).toEqual(['mango', 'Banana', 'Apple', 'kiwi']);
+        rerender(getList({ selectedKey: 'apple' }));
+        expect(texts()).toEqual(['Banana', 'Apple', 'kiwi', 'mango']);
+        // The list was open already, so focus stays.
+        expect(
+          getActiveDescendant(screen.getByRole('combobox')),
+        ).toHaveTextContent('Banana');
+      });
+
+      it('lists no empty string, also once another option is picked', async () => {
+        renderWithRoot(
+          <FilterPicker
+            allowsCustomValue
+            aria-label="Fruit"
+            selectionMode="multiple"
+            defaultSelectedKeys={['']}
+          >
+            {fruit}
+          </FilterPicker>,
+        );
+        await userEvent.click(screen.getByRole('button'));
+        expect(texts()).toEqual(['Banana', 'Apple']);
+        await userEvent.click(screen.getByRole('option', { name: 'Apple' }));
+
+        expect(texts()).toEqual(['Banana', 'Apple']);
+      });
+
+      it('drops a deselected value once the caller applies it', async () => {
+        const onSelectionChange = vi.fn();
+        const getMultiple = (selectedKeys: string[]) =>
+          getList({
+            selectionMode: 'multiple',
+            selectedKeys,
+            onSelectionChange,
+          });
+        const { rerender } = renderWithRoot(getMultiple(['kiwi']));
+
+        await userEvent.click(screen.getByRole('option', { name: 'kiwi' }));
+        expect(onSelectionChange.mock.calls).toEqual([[[]]]);
+        // Still selected, so still listed, also as the caller renders again.
+        expect(texts()).toEqual(['kiwi', 'Banana', 'Apple']);
+        rerender(getMultiple(['kiwi']));
+        expect(texts()).toEqual(['kiwi', 'Banana', 'Apple']);
+        rerender(getMultiple([]));
+
+        expect(texts()).toEqual(['Banana', 'Apple']);
+      });
     });
 
     it('should not show custom option when allowsCustomValue is false', async () => {

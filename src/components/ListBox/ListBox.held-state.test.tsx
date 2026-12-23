@@ -237,6 +237,52 @@ describe('FilterListBox renders per step', () => {
     },
   );
 
+  it.each([
+    ['elements', { children: options }],
+    ['elements in sections', { children: sections }],
+  ])(
+    'renders the options no more often for a selected custom value, with %s',
+    (_form, props) => {
+      const list = (selectedKey: string) => (
+        <FilterListBox
+          allowsCustomValue
+          aria-label="Options"
+          selectedKey={selectedKey}
+          {...(props as any)}
+        />
+      );
+      const { rerender } = renderWithRoot(list('custom'));
+
+      // Twice each, as with any list: once more as it focuses the active one.
+      expect(renders.keys.sort()).toEqual(
+        [...KEYS, 'custom'].flatMap((key) => [key, key]).sort(),
+      );
+      expect(renders.lists).toBe(2);
+
+      rerender(list('a'));
+      resetRenders();
+      rerender(list('new'));
+
+      // Each option once, and the selected one again.
+      expect(renders.keys.length).toBeLessThanOrEqual(KEYS.length + 3);
+      expect(renders.lists).toBe(2);
+    },
+  );
+
+  it('renders only the match as the typed text names an option in a section', async () => {
+    renderWithRoot(
+      <FilterListBox allowsCustomValue aria-label="Options">
+        {sections}
+      </FilterListBox>,
+    );
+    await userEvent.type(screen.getByRole('combobox'), 'Option ');
+    resetRenders();
+    await userEvent.keyboard('d');
+
+    expect(new Set(renders.keys)).toEqual(new Set(['d']));
+    expect(renders.lists).toBeLessThanOrEqual(3);
+  });
+
   it.each(cases.filter(([component]) => component !== 'FilterPicker'))(
     'renders the list once as focus enters and leaves %s with %s',
     async (_component, _form, Component, props) => {

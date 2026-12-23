@@ -9,7 +9,6 @@ import {
   ReactNode,
   RefObject,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -187,6 +186,17 @@ function renderItems(
   }
 }
 
+/** The set itself when it has every key: a new one makes the options again. */
+function addKeys(keys: Set<string>, added: string[]) {
+  return added.every((key) => keys.has(key))
+    ? keys
+    : new Set([...keys, ...added]);
+}
+
+function hasSameKeys(a: string[], b: string[]) {
+  return a.length === b.length && a.every((key, index) => key === b[index]);
+}
+
 /** Whether no other option is in view. An empty section may be. */
 function isOnlyOption(collection: Collection<Node<unknown>>, key: Key) {
   for (const otherKey of collection.getKeys()) {
@@ -318,19 +328,57 @@ export const FilterListBox = forwardRef(function FilterListBox<
         selectionMode: 'none' as any,
       });
 
-  // Collect original option keys to avoid duplicating them as custom values.
-  const originalKeys = useMemo(() => {
-    const keys = new Set<string>();
-    for (const item of localCollectionState.collection) {
-      if (item.type === 'item') {
-        keys.add(String(item.key));
+  // The keys and texts of the caller's options, those in sections included, so
+  // that none is listed again as a custom value.
+  const { originalKeys, originalTexts } = useMemo(() => {
+    const collection = localCollectionState.collection;
+    const originalKeys = new Set<string>();
+    const originalTexts = new Set<string>();
+
+    for (const key of collection.getKeys()) {
+      const item = collection.getItem(key);
+
+      if (item?.type === 'item') {
+        originalKeys.add(String(key));
+        originalTexts.add(item.textValue || String(item.rendered || ''));
       }
     }
-    return keys;
+
+    return { originalKeys, originalTexts };
   }, [localCollectionState.collection]);
 
-  // State to keep track of custom (user-entered) items that were selected.
-  const [customKeys, setCustomKeys] = useState<Set<string>>(new Set());
+  // Custom values the caller has selected now. An empty string, as an empty
+  // form field may hold, is none.
+  const selectedCustomKeys = useMemo(() => {
+    if (!allowsCustomValue || selectedKeys === 'all') return [];
+
+    return Array.from(
+      selectedKeys ?? (selectedKey != null ? [selectedKey] : []),
+      String,
+    ).filter((key) => key !== '' && !originalKeys.has(key));
+  }, [allowsCustomValue, selectedKeys, selectedKey, originalKeys]);
+
+  // Custom values selected so far. One stays listed when the caller selects
+  // another, and goes when the user deselects it.
+  const [knownCustomKeys, setKnownCustomKeys] = useState<Set<string>>(
+    new Set(),
+  );
+  const [lastSelectedCustomKeys, setLastSelectedCustomKeys] = useState<
+    string[]
+  >([]);
+
+  // Set during render, so the options are made once and the list opens on a
+  // selected custom value. Only a new selection adds one: the caller may still
+  // hold a value the user just deselected.
+  if (!hasSameKeys(selectedCustomKeys, lastSelectedCustomKeys)) {
+    setLastSelectedCustomKeys(selectedCustomKeys);
+    setKnownCustomKeys(addKeys(knownCustomKeys, selectedCustomKeys));
+  }
+
+  const customKeys = useMemo(
+    () => addKeys(knownCustomKeys, selectedCustomKeys),
+    [knownCustomKeys, selectedCustomKeys],
+  );
 
   // Controlled/uncontrolled search value pattern
   const [internalSearchValue, setInternalSearchValue] = useState('');
@@ -340,34 +388,6 @@ export const FilterListBox = forwardRef(function FilterListBox<
     : internalSearchValue;
 
   const { contains } = useFilter({ sensitivity: 'base' });
-
-  // Initialize custom keys from current selection
-  useEffect(() => {
-    if (!allowsCustomValue) return;
-
-    const currentSelectedKeys = selectedKeys
-      ? selectedKeys === 'all'
-        ? [] // Skip custom key detection when 'all' is selected
-        : Array.from(selectedKeys).map(String)
-      : selectedKey != null
-        ? [String(selectedKey)]
-        : [];
-
-    if (currentSelectedKeys.length === 0) return;
-
-    const keysToAdd = currentSelectedKeys.filter((k) => !originalKeys.has(k));
-
-    // Keys already there leave the state as it is. Options made in the
-    // caller's render, and so this effect, are new each time it renders, and a
-    // new set each time could render again for good.
-    if (keysToAdd.length) {
-      setCustomKeys((prev) =>
-        keysToAdd.every((key) => prev.has(key))
-          ? prev
-          : new Set([...prev, ...keysToAdd]),
-      );
-    }
-  }, [allowsCustomValue, selectedKeys, selectedKey, originalKeys]);
 
   // Merge original children with any custom items so they persist in the list.
   // If there are selected custom values, they should appear on top with other
@@ -533,26 +553,12 @@ export const FilterListBox = forwardRef(function FilterListBox<
     const term = searchValue.trim();
     if (!term) return childrenToProcess;
 
-    // Helper to determine if the term is already present (exact match on rendered textValue or the key).
-    const doesTermExist = (term: string): boolean => {
-      // Check if term exists in custom keys
-      if (customKeys.has(term)) {
-        return true;
-      }
-
-      // Check if term exists in original collection
-      for (const item of localCollectionState.collection) {
-        if (item.type === 'item') {
-          const textValue = item.textValue || String(item.rendered || '');
-          if (term === textValue || String(item.key) === term) {
-            return true;
-          }
-        }
-      }
-      return false;
-    };
-
-    if (doesTermExist(term)) {
+    // The term already names an option, by its key or its exact text.
+    if (
+      customKeys.has(term) ||
+      originalKeys.has(term) ||
+      originalTexts.has(term)
+    ) {
       return childrenToProcess;
     }
 
@@ -660,6 +666,8 @@ export const FilterListBox = forwardRef(function FilterListBox<
     mergedChildren,
     searchValue,
     customKeys,
+    originalKeys,
+    originalTexts,
     localCollectionState.collection,
     customValueProps,
     newCustomValueProps,
@@ -722,7 +730,8 @@ export const FilterListBox = forwardRef(function FilterListBox<
     const termNode =
       allowsCustomValue && term ? collection.getItem(term) : null;
     const typedKey: Key | null =
-      termNode?.type === 'item' && termNode.parentKey == null
+      termNode?.type === 'item' &&
+      termNode.parentKey !== CUSTOM_VALUE_SECTION_KEY
         ? termNode.key
         : null;
     const lastTyped = lastTypedRef.current;
@@ -922,13 +931,13 @@ export const FilterListBox = forwardRef(function FilterListBox<
       const nextSet = new Set<string>();
 
       selectedValues.forEach((val) => {
-        if (!originalKeys.has(val)) {
+        if (val !== '' && !originalKeys.has(val)) {
           nextSet.add(val);
         }
       });
 
       // Update internal custom keys state
-      setCustomKeys(nextSet);
+      setKnownCustomKeys(nextSet);
     }
 
     if (externalOnSelectionChange) {

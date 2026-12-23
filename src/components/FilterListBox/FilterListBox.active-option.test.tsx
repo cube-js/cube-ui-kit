@@ -77,6 +77,51 @@ describe.each([
     });
   });
 
+  describe.each([
+    ['FilterListBox', FilterListBox],
+    ['FilterPicker', FilterPicker],
+  ])('a selected custom value in %s', (name, Component: any) => {
+    const open = async (props: object) => {
+      renderWithRoot(
+        <Component
+          allowsCustomValue
+          aria-label="Fruit"
+          {...options}
+          {...props}
+        />,
+      );
+      await userEvent.click(
+        name === 'FilterPicker' ? screen.getByRole('button') : input(),
+      );
+    };
+
+    it.each([
+      ['single', { selectedKey: 'kiwi' }],
+      ['multiple', { selectionMode: 'multiple', selectedKeys: ['kiwi'] }],
+    ])(
+      'is active as the list opens, with %s selection',
+      async (_mode, props) => {
+        await open(props);
+
+        expect(activeOption()).toBe('kiwi');
+      },
+    );
+
+    it('is none for an empty string', async () => {
+      await open({ selectedKey: '' });
+
+      expect(screen.getAllByRole('option')).toHaveLength(NAMES.length);
+      expect(activeOption()).toBe('Apple');
+    });
+
+    it('gives way to `defaultFocusedKey`', async () => {
+      await open({ selectedKey: 'kiwi', defaultFocusedKey: 'Banana' });
+
+      expect(option('kiwi')).toBeInTheDocument();
+      expect(activeOption()).toBe('Banana');
+    });
+  });
+
   it('keeps focus on the typed value as focus leaves and returns, and for equal `disabledKeys`', async () => {
     const getList = () =>
       list({ ...options, allowsCustomValue: true, disabledKeys: ['Banana'] });
@@ -297,6 +342,23 @@ describe('FilterListBox active option', () => {
     await userEvent.type(input(), 'fruit');
 
     expect(activeOption()).toBe('Apple');
+  });
+
+  it('focuses the option in a section that the typed text names', async () => {
+    renderWithRoot(
+      list({
+        allowsCustomValue: true,
+        children: (
+          <FilterListBox.Section key="branches" title="Branches">
+            {['main-2', 'main'].map((name) => renderOption({ name }))}
+          </FilterListBox.Section>
+        ) as any,
+      }),
+    );
+    await userEvent.type(input(), 'main');
+
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+    expect(activeOption()).toBe('main');
   });
 
   it('focuses the first match to arrive in a section that was empty', async () => {
