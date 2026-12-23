@@ -237,6 +237,37 @@ describe('FilterListBox renders per step', () => {
     },
   );
 
+  it.each(cases.filter(([component]) => component !== 'FilterPicker'))(
+    'renders the list once as focus enters and leaves %s with %s',
+    async (_component, _form, Component, props) => {
+      renderWithRoot(<Component {...props} />);
+      await userEvent.tab();
+      expect(screen.getByRole('combobox')).toHaveFocus();
+      expect(renders.lists).toBeGreaterThan(0);
+      resetRenders();
+      await userEvent.tab();
+      expect(renders.lists).toBe(1);
+      resetRenders();
+      await userEvent.tab({ shift: true });
+
+      expect(renders.lists).toBe(1);
+    },
+  );
+
+  it('renders a disabled list once as its caller renders', () => {
+    const list = () => (
+      <FilterListBox isDisabled aria-label="Options">
+        {options}
+      </FilterListBox>
+    );
+    const { rerender } = renderWithRoot(list());
+
+    resetRenders();
+    rerender(list());
+
+    expect(renders.lists).toBe(1);
+  });
+
   it.each(forms)(
     'renders the list once as a pointer moves focus, with %s',
     async (_form, props) => {

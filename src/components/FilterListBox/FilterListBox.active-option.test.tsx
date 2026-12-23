@@ -115,6 +115,40 @@ describe.each([
     expect(onSelectionChange).toHaveBeenLastCalledWith('kiwi');
   });
 
+  it('keeps focus on the typed value as Enter picks and deselects it', async () => {
+    const onSelectionChange = vi.fn();
+
+    renderWithRoot(
+      list({
+        ...options,
+        allowsCustomValue: true,
+        selectionMode: 'multiple',
+        onSelectionChange,
+      }),
+    );
+    await userEvent.type(input(), 'ap{End}{Enter}{Enter}');
+    expect(activeOption()).toBe('ap');
+    await userEvent.keyboard('{Enter}');
+
+    expect(onSelectionChange.mock.calls).toEqual([[['ap']], [[]], [['ap']]]);
+  });
+
+  it('keeps focus where the arrow keys moved it from the option the typed text names', async () => {
+    const getList = () =>
+      list({
+        ...getOptions(['main', 'main-2', 'main-3', 'other']),
+        allowsCustomValue: true,
+        disabledKeys: ['other'],
+      });
+    const { rerender } = renderWithRoot(getList());
+
+    await userEvent.type(input(), 'main{ArrowDown}');
+    expect(activeOption()).toBe('main-2');
+    rerender(getList());
+
+    expect(activeOption()).toBe('main-2');
+  });
+
   it('keeps focus on the option the typed text names once the search is cleared', async () => {
     renderWithRoot(list({ ...options, allowsCustomValue: true }));
     await userEvent.type(input(), 'Cherry');

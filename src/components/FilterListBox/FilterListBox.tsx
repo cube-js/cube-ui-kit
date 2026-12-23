@@ -683,8 +683,12 @@ export const FilterListBox = forwardRef(function FilterListBox<
 
   const setActiveOptionRef = useRef<(key: Key | null) => void>(null);
 
-  // The option the typed text named at the last run (see below).
-  const lastTypedKeyRef = useRef<Key | null>(null);
+  // The option the typed text named at the last run of the effect below, and
+  // whether it was the only one in view.
+  const lastTypedRef = useRef<{ key: Key | null; isAlone: boolean }>({
+    key: null,
+    isAlone: false,
+  });
 
   // Keeps an option focused, so the arrow keys and Enter have one to act on.
   // It runs after each render, as anything can take the focused option out of
@@ -710,16 +714,18 @@ export const FilterListBox = forwardRef(function FilterListBox<
       termNode?.type === 'item' && termNode.parentKey == null
         ? termNode.key
         : null;
-    const lastTypedKey = lastTypedKeyRef.current;
+    const lastTyped = lastTypedRef.current;
 
-    lastTypedKeyRef.current = typedKey;
+    lastTypedRef.current = { key: typedKey, isAlone: collection.size === 1 };
 
     // Text that names another option moves focus to it. Focus also leaves the
-    // custom value once, when its first matches arrive.
+    // custom value once, when its first matches arrive. One that others were in
+    // view with keeps it, as when it is picked and then deselected.
     const isFocusOutdated =
       typedKey != null
-        ? typedKey !== lastTypedKey && typedKey !== focusedKey
-        : focusedKey === lastTypedKey &&
+        ? typedKey !== lastTyped.key && typedKey !== focusedKey
+        : lastTyped.isAlone &&
+          focusedKey === lastTyped.key &&
           focusedNode?.parentKey === CUSTOM_VALUE_SECTION_KEY;
 
     if (focusedNode?.type === 'item' && !isFocusOutdated) return;
