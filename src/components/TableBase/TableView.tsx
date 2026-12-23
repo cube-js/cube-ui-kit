@@ -252,6 +252,19 @@ function isRowDropTarget(
 }
 
 /**
+ * The `data-collection` that marks a flat table's rows for React Aria's search
+ * for a drop target. Without it the search takes their cells too, which carry
+ * their column's `data-key`. A tree's rows carry React Aria's own mark.
+ */
+function rowDragCollectionId(
+  tableId: string,
+  isDraggable: boolean,
+  tree: object | undefined,
+) {
+  return isDraggable && !tree ? tableId : undefined;
+}
+
+/**
  * The virtualizer's index of the row a drag picked up, as the list
  * `rangeWithRows` takes. The virtual window keeps that row mounted, as React
  * Aria's own virtualizer does: once it unmounts, its part of the drag ends,
@@ -1179,6 +1192,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   const toast = useToast();
   // Prefixes the ids that name header and tree cells (`tablePartId`).
   const tableId = useId();
+  const dragCollectionId = rowDragCollectionId(tableId, isReorderable, tree);
 
   const [scrollerEl, setScrollerEl] = useState<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
@@ -2574,6 +2588,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     return {
       'data-element': 'Row',
       'data-key': String(rowKey),
+      'data-collection': dragCollectionId,
       // Lets a pointer or keyboard event resolve back to its row without a
       // closure per row.
       'data-row-index': rowIndex,
@@ -4372,7 +4387,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
             style={tableStyle}
           >
             {beforeBody}
-            <tbody data-element="Body" {...collectionProps} ref={handleBodyRef}>
+            <tbody
+              data-element="Body"
+              data-collection={dragCollectionId}
+              {...collectionProps}
+              ref={handleBodyRef}
+            >
               {bodyRows}
             </tbody>
             {afterBody}

@@ -103,6 +103,12 @@ What that buys is the thing the delegate actually needs: the draggable set is on
 
 `useItemTableDragDrop` works out the selected rows that drag once per selection and row set, and `DraggableCollection` hands that one set to every row (`dragSelection`). React Aria asks for a drag's keys on every render of every row, and looks each one up for every drop indicator of a keyboard drag, so an answer worked out per row costs mounted rows × selected rows and renders nothing that would show it. `ItemTable.drag-selection.browser.test.tsx` counts those lookups.
 
+## A pointer drag looks for its target among the mounted rows
+
+React Aria's `ListDropTargetDelegate` searches the list it is given by measuring each item's element, and stops at the first one that isn't mounted. So `DraggableCollection` gives it the mounted items only (`pointer-drag.ts`), which also keeps the lookups of a pointer move independent of the row count: `ItemTable.drag-window.browser.test.tsx` counts them. A flat draggable table marks its `<tbody>` and rows with its own `data-collection`, or the cells, which carry their column's `data-key`, would count as items. A tree's rows carry React Aria's own mark: leave it.
+
+The same file hands React Aria a point measured from the scroller for its own scrolling, which runs only in WebKit on a Mac, and keeps the real point for the search. Check both when `react-aria` is upgraded: `DraggableCollection.webkit.browser.test.tsx` runs in WebKit in CI, and in Chromium with Safari's user agent.
+
 ## Layout bugs need a real browser
 
 `pnpm test` runs jsdom, which reports every element as zero-sized. That is fine for logic, ARIA and wiring, and it is why the bulk of the suite lives there — it is much faster. But it cannot see layout at all, and this component's bugs concentrate exactly there. Ones that shipped and were found by hand:

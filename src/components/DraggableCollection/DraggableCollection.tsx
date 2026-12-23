@@ -13,7 +13,6 @@ import {
   DragPreview,
   DragPreviewRenderer,
   DroppableCollectionReorderEvent,
-  ListDropTargetDelegate,
   ListKeyboardDelegate,
   mergeProps,
   useDraggableCollection,
@@ -32,6 +31,11 @@ import {
 
 import { useEvent } from '../../hooks/use-event';
 import { isItemDisabled } from '../../utils/disabled-behavior';
+
+import {
+  createDropTargetDelegate,
+  getScrolledListDropProps,
+} from './pointer-drag';
 
 import type { Collection, DropOperation, Key, Node } from '@react-types/shared';
 
@@ -343,10 +347,7 @@ export function DraggableCollection({
   );
 
   const dropTargetDelegate = useMemo(
-    () =>
-      new ListDropTargetDelegate(state.collection, listRef, {
-        orientation,
-      }),
+    () => createDropTargetDelegate(state.collection, listRef, orientation),
     [state.collection, listRef, orientation],
   );
 
@@ -443,6 +444,7 @@ export function DraggableCollection({
         ...mergeProps(collectionProps, {
           onKeyDownCapture: handleKeyDownCapture,
         }),
+        ...getScrolledListDropProps(collectionProps, orientation),
       })}
       {renderPreview ? (
         // Rendered off-screen by React Aria and snapshotted at drag start. The
