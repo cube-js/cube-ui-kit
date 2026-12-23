@@ -34,7 +34,9 @@ const rowBoxes = () =>
   ) as HTMLInputElement[];
 
 function actions(
-  overrides: Partial<CubeTableBulkAction<Row>> = {},
+  overrides: Partial<
+    Extract<CubeTableBulkAction<Row>, { onAction: unknown }>
+  > = {},
 ): CubeTableBulkAction<Row>[] {
   return [{ key: 'go', label: 'Go', onAction: vi.fn(), ...overrides }];
 }

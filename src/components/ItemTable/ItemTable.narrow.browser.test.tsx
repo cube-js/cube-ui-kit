@@ -67,7 +67,7 @@ const BULK_ACTIONS: CubeTableBulkAction<Row>[] = [
     disabledTooltip: 'Already running',
     onAction: () => {},
   },
-  { key: 'delete', label: 'Delete', theme: 'danger', onAction: vi.fn() },
+  { key: 'delete', label: 'Delete', theme: 'danger', onAction: () => {} },
 ];
 
 describe('ItemTable at a narrow width', () => {
@@ -144,9 +144,15 @@ describe('ItemTable at a narrow width', () => {
       table(PHONE, {
         selectionMode: 'multiple',
         defaultSelectedKeys: [1, 2],
-        bulkActions: BULK_ACTIONS.map((action) =>
-          action.key === 'delete' ? { ...action, onAction: onDelete } : action,
-        ),
+        bulkActions: [
+          ...BULK_ACTIONS.slice(0, 2),
+          {
+            key: 'delete',
+            label: 'Delete',
+            theme: 'danger',
+            onAction: onDelete,
+          },
+        ],
       }),
     );
     await act(nextFrame);

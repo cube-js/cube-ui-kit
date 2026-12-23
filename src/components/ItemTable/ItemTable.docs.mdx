@@ -862,7 +862,54 @@ Each action drives its own spinner through `setLoading`, so one slow request doe
 
 **Escape** clears the selection from anywhere inside the table.
 
+When a key press takes the bar away, focus moves to the header's **Select all** checkbox, or to the table's first focusable control when it has no header. It stays where it is when the action moved it itself, as one that opens a dialog does, and after a mouse or touch press.
+
 <Canvas of={ItemTableStories.BulkActions} />
+
+#### An Action With a Menu
+
+An action takes `menu` instead of `onAction` to open a menu over the selected rows, such as a list of labels to put on them:
+
+```jsx
+function LabelMenu({ rows, ...props }) {
+  const [labels, setLabels] = useState([]);
+
+  return (
+    <CommandMenu
+      {...props}
+      selectionMode="multiple"
+      selectedKeys={labels}
+      onSelectionChange={(next) => {
+        setLabels(next);
+        saveLabels(rows, next);
+      }}
+    >
+      <CommandMenu.Item key="finance" icon="checkmark">Finance</CommandMenu.Item>
+      <CommandMenu.Item key="sales" icon="checkmark">Sales</CommandMenu.Item>
+    </CommandMenu>
+  );
+}
+
+<ItemTable
+  data={deployments}
+  columns={columns}
+  bulkActions={[
+    {
+      key: 'label',
+      label: 'Label',
+      closeOnSelect: false,
+      menu: (rows) => <LabelMenu rows={rows} />,
+    },
+  ]}
+/>
+```
+
+- **`menu`** `(rows: T[]) => ReactElement` — Returns a `Menu` or a `CommandMenu`, which handles its own picks through `onAction` or `onSelectionChange`. The bar never clears the selection for it: when a pick should, control `selectedKeys` and clear them there.
+- **`closeOnSelect`** `boolean` (default: `true`) — Whether a pick closes the menu. Pass `false` to keep it open while the user ticks several items.
+
+A component of your own, as `LabelMenu` above, must pass the props it gets on to its menu, the `ref` included: on a narrow table the menu is a sub-menu, and gets its focus and its keys that way, as with [`SubMenuTrigger`](/docs/actions-submenutrigger--docs). Keep the ticks in that component too: kept above the table, each tick renders the whole table.
+
+<Canvas of={ItemTableStories.BulkActionMenu} />
 
 `ItemTable.BulkBar` is available as a compound member for placing the bar outside the default chrome; it reads the selection from context, so there is still exactly one owner.
 
@@ -871,7 +918,7 @@ Each action drives its own spinner through `setLoading`, so one slow request doe
 The table lays out its chrome by its own width, not the window's, so a table in a narrow side panel gets the same layout as one on a phone. Below 600px of inner width (the scroller's, without its scrollbar gutter) it is **narrow**, and needs no prop for it:
 
 - **Toolbar:** the search shares the row with the buttons while they fit, and takes the room they leave. When they don't fit, the search drops to a full row under the buttons, beside the table it filters. A search with `filters` always takes its own row. At any width the groups wrap rather than squeeze, so a button label is never cut.
-- **Bulk bar:** two or more actions fold into one **Actions** menu, which opens upward from the floating bar. The count and the clear button stay. A disabled action shows its `disabledTooltip` under its label, since a touch screen has no hover. The menu closes when an action starts, so the trigger shows its spinner, and the other actions wait until it settles. A single action stays a button.
+- **Bulk bar:** two or more actions fold into one **Actions** menu, which opens upward from the floating bar. The count and the clear button stay. A disabled action shows its `disabledTooltip` under its label, since a touch screen has no hover. The menu closes when an action starts, so the trigger shows its spinner, and the other actions wait until it settles. An action with a `menu` opens it as a sub-menu, over the **Actions** menu when there is no room beside it. A single action stays a button.
 - **Footer:** the page control is compact, "‹ 3 of 14 ›", with no first and last buttons and no page size picker. Without the picker, a single page has nothing to page, so the footer hides it.
 
 The parts you rebuild yourself follow the same width: `ItemTable.Toolbar`, `ItemTable.Search` and `ItemTable.BulkBar` read it from the table. To restyle the narrow toolbar, use its `narrow` state in `toolbarStyles`:

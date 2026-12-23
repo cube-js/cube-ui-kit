@@ -12,9 +12,10 @@ import { PlayIcon } from '../../icons/PlayIcon';
 import { PlusIcon } from '../../icons/PlusIcon';
 import { ReloadIcon } from '../../icons/ReloadIcon';
 import { UserIcon } from '../../icons/UserIcon';
-import { waitForTransitions } from '../../stories/interactions';
+import { waitForOverlay, waitForTransitions } from '../../stories/interactions';
 import { Block } from '../Block/Block';
 import { Button } from '../Button/Button';
+import { CommandMenu } from '../CommandMenu/CommandMenu';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Flex } from '../Flex/Flex';
 import { Flow } from '../Flow/Flow';
@@ -29,6 +30,7 @@ import { ItemTable } from './ItemTable';
 
 import type { Key } from '@react-types/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { CubeCommandMenuProps } from '../CommandMenu/CommandMenu';
 import type { CubeTableSort } from '../TableBase/types';
 import type { CubeItemTableColumn, CubeTableBulkAction } from './types';
 
@@ -1110,6 +1112,90 @@ export const BulkActions: Story = {
       expect(canvas.getByTestId('ItemTableBulkBar')).toBeVisible(),
     );
     await waitForTransitions(canvasElement);
+  },
+};
+
+const LABELS = ['Finance', 'Marketing', 'Product', 'Sales'];
+
+/**
+ * The labels menu keeps its own ticks, so a tick renders the menu and not the
+ * table, and passes on the props the bar gives it.
+ */
+function LabelMenu(props: Partial<CubeCommandMenuProps<object>>) {
+  const [labels, setLabels] = useState(['Finance']);
+
+  return (
+    <CommandMenu
+      searchPlaceholder="Search labels..."
+      {...props}
+      selectionMode="multiple"
+      selectedKeys={labels}
+      onSelectionChange={setLabels}
+    >
+      {LABELS.map((label) => (
+        <CommandMenu.Item key={label} icon="checkmark">
+          {label}
+        </CommandMenu.Item>
+      ))}
+    </CommandMenu>
+  );
+}
+
+/**
+ * A bulk action with `menu` opens a menu over the selected rows. **Label** has
+ * `closeOnSelect={false}`, so its menu stays open while labels are ticked, and
+ * **Region** closes on a pick. Neither clears the selection.
+ *
+ * In the narrow table, both are sub-menus of **Actions**.
+ */
+export const BulkActionMenu: Story = {
+  render: (args) => {
+    const bulkActions: CubeTableBulkAction<Deployment>[] = [
+      {
+        key: 'label',
+        label: 'Label',
+        closeOnSelect: false,
+        menu: () => <LabelMenu />,
+      },
+      {
+        key: 'region',
+        label: 'Region',
+        menu: () => (
+          <Menu>
+            {REGIONS.map((region) => (
+              <Menu.Item key={region}>{region}</Menu.Item>
+            ))}
+          </Menu>
+        ),
+      },
+      {
+        key: 'delete',
+        label: 'Delete',
+        theme: 'danger',
+        onAction: () => {},
+      },
+    ];
+    const props = {
+      ...args,
+      shape: 'card' as const,
+      defaultSelectedKeys: ['d1', 'd2'],
+      bulkActions,
+    };
+
+    return (
+      <Flow gap="4x">
+        <ItemTable {...props} />
+        {/* oxlint-disable-next-line tasty/consistent-token-usage -- a phone's width, the narrowest Cube Cloud supports */}
+        <ItemTable {...props} width="390px" />
+      </Flow>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(await canvas.findByRole('button', { name: 'Label' }));
+    await waitForOverlay('searchbox');
+    await waitForTransitions();
   },
 };
 

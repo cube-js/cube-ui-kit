@@ -8,7 +8,7 @@ import { SearchInput } from '../SearchInput/SearchInput';
 
 import type { Key } from '@react-types/shared';
 import type { Styles } from '@tenphi/tasty';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 /**
  * Lets `ItemTable.Search` (and future chrome pieces) read the table's state
@@ -34,6 +34,8 @@ export interface CubeItemTableChromeState<T = any> {
   isNarrow: boolean;
   /** The size of the toolbar's own controls: the table's `toolbarSize`. */
   toolbarSize: 'small' | 'medium';
+  /** The table's root element. */
+  rootRef: RefObject<HTMLElement | null>;
 }
 
 const ChromeContext = createContext<CubeItemTableChromeState | null>(null);
