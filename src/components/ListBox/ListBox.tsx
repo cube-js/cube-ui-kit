@@ -275,7 +275,10 @@ const LIST_BOX_ITEM_STYLES: Styles = {
   // Inside the option: options sit a hairline apart, so a ring outside one
   // would cover its neighbour, and the scroll box would clip it at the edges.
   // oxlint-disable-next-line tasty/prefer-shorthand-property -- every `Item` variant sets its own whole `outline` and would drop an offset folded into one here
-  outlineOffset: '(-1 * $outline-offset)',
+  outlineOffset: {
+    '': '(-1 * $outline-offset)',
+    'lifted & @media(forced-colors: active)': '(-2 * $ring-width)',
+  },
   // Virtualized, the option shares the list's one grid cell and sits at the
   // offset the virtualizer gives it.
   position: 'relative',
@@ -291,8 +294,7 @@ const LIST_BOX_ITEM_STYLES: Styles = {
   // thicker edge marks the lifted one.
   // oxlint-disable-next-line tasty/require-default-state -- extends Item's own map (see above)
   outline: {
-    'lifted & @media(forced-colors: active)':
-      '(2 * $ring-width) #border / (-2 * $ring-width)',
+    'lifted & @media(forced-colors: active)': '(2 * $ring-width) #border',
   },
   gridArea: {
     '': false,

@@ -220,7 +220,11 @@ export async function holdWithKeyboard(item: HTMLElement, keys = '{Enter}') {
 
   item.focus();
   await userEvent.keyboard(keys);
-  await waitFor(() => expect(item).toHaveAttribute('data-lifted'));
+  await waitFor(() => {
+    expect(item).toHaveAttribute('data-lifted');
+    // The place a drop would land gets focus a frame after the drag starts.
+    expect(document.activeElement).toHaveAttribute('data-drop-target');
+  });
   await waitForTransitions();
 }
 

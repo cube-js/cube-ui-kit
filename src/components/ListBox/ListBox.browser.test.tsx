@@ -347,6 +347,9 @@ describe('ListBox listGap', () => {
         expect(style.borderTopColor).not.toBe(
           getComputedStyle(option('Blue')).borderTopColor,
         );
+        expect(style.backgroundColor).not.toBe(
+          getComputedStyle(option('Blue')).backgroundColor,
+        );
         expect(Number(style.zIndex)).toBeGreaterThan(0);
         expect(getComputedStyle(option('Blue')).boxShadow).toBe('none');
         expect(green.offsetHeight).toBe(option('Blue').offsetHeight);
@@ -374,6 +377,10 @@ describe('ListBox listGap', () => {
           expect(style.outlineStyle).toBe('solid');
           expect(parseFloat(style.outlineWidth)).toBeGreaterThan(
             parseFloat(style.borderTopWidth),
+          );
+          // Inside the option, clear of its neighbours.
+          expect(-parseFloat(style.outlineOffset)).toBe(
+            parseFloat(style.outlineWidth),
           );
           expect(
             parseFloat(getComputedStyle(option('Blue')).outlineWidth),

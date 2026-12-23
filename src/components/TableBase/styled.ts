@@ -1070,6 +1070,8 @@ export const TableElement = tasty({
         '@own(selected) & (@own(:hover) | @own(focused) | @own(:focus-visible))': 0.12,
         '@own(drop-target)': 0.1,
         '@own(disabled)': 0.02,
+        // A plain surface, as the chip: the checkbox still shows a selected row.
+        '@own(lifted)': 0,
       },
       '#row-text': {
         '': '#surface-text',

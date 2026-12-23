@@ -1576,8 +1576,6 @@ export const Reorderable: Story = {
         <ItemTable
           {...args}
           isReorderable
-          selectionMode="multiple"
-          defaultSelectedKeys={['d1', 'd3']}
           shape="card"
           data={rows}
           onReorder={(_keys, nextRows) => setRows(nextRows as Deployment[])}
@@ -1588,6 +1586,7 @@ export const Reorderable: Story = {
       </Flow>
     );
   },
+  args: { selectionMode: 'multiple', defaultSelectedKeys: ['d1', 'd3'] },
   beforeEach: endKeyboardDragAfterStory,
   // The snapshot shows what exists only in a keyboard drag: the two rows held,
   // and the line where they would land.
@@ -1814,16 +1813,10 @@ export const DropOntoRow: Story = {
       'tbody tr[data-element="Row"][data-row-index="2"]',
     )!;
 
-    deployment.focus();
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() => {
-      const target = table.querySelector('tbody tr[data-drop-target]');
-
-      expect(target?.getAttribute('data-key')).toMatch(/^folder-/);
-      // Focus goes with the target.
-      expect(target).toHaveFocus();
-    });
-    await waitForTransitions(table);
+    await holdWithKeyboard(deployment);
+    expect(document.activeElement?.getAttribute('data-key')).toMatch(
+      /^folder-/,
+    );
   },
 };
 

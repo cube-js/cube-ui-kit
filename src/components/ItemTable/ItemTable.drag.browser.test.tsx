@@ -5,6 +5,7 @@ import { cdp, userEvent as realInput } from 'vitest/browser';
 
 import { act, render, renderWithRoot, screen, wait } from '../../test';
 import { dragDataTransfer, fireDragEvent } from '../../test/drag';
+import { rgbOf } from '../../test/pixels';
 import { Menu } from '../Menu/Menu';
 import { Root } from '../Root/Root';
 
@@ -272,8 +273,10 @@ describe('ItemTable look of a keyboard drag', () => {
   /** The layer that draws a lifted row's border and shadow. */
   const layer = (key: string) => getComputedStyle(row(key), '::after');
   const cellFill = (key: string) =>
-    getComputedStyle(row(key).querySelector('[data-element="Cell"]')!)
-      .backgroundColor;
+    rgbOf(
+      getComputedStyle(row(key).querySelector('[data-element="Cell"]')!)
+        .backgroundColor,
+    );
 
   function expectLifted(key: string) {
     expect(getComputedStyle(row(key)).opacity).toBe('1');
@@ -391,9 +394,19 @@ describe('ItemTable look of a keyboard drag', () => {
     renderRows({
       selectionMode: 'multiple',
       defaultSelectedKeys: ['r0', 'r1'],
-      // Banded, so a lifted row's own fill shows.
+      // No row at rest has a lifted row's fill, selected or not.
       styles: { '#row-band': '#purple' },
     });
+
+    const probe = document.createElement('div');
+
+    probe.style.background = 'var(--surface-color)';
+    grid().parentElement!.append(probe);
+
+    const surface = rgbOf(getComputedStyle(probe).backgroundColor);
+
+    probe.remove();
+    expect(cellFill('r0')).not.toEqual(surface);
 
     await act(() => row('r0').focus());
     await key('{Enter}');
@@ -405,8 +418,9 @@ describe('ItemTable look of a keyboard drag', () => {
     await vi.waitFor(() =>
       expect(body().getAnimations({ subtree: true })).toHaveLength(0),
     );
-    expect(cellFill('r0')).toBe(cellFill('r1'));
-    expect(cellFill('r0')).not.toBe(cellFill('f0'));
+    expect(cellFill('r0')).toEqual(surface);
+    expect(cellFill('r1')).toEqual(surface);
+    expect(cellFill('f0')).not.toEqual(surface);
   });
 
   it('keeps a pointer drag faded, with nothing lifted', async () => {
