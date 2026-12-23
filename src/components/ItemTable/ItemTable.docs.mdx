@@ -327,7 +327,7 @@ Supplying `getRowChildren` changes the root to `role="treegrid"`. Rows keep thei
 
 Client sorting runs independently within every sibling collection. Client search retains ancestor paths; a matching parent keeps its complete subtree, and required branches open temporarily without changing `expandedKeys`. Client pagination counts and slices roots, keeping each subtree on its parent's page. Server modes treat the supplied nested page as already processed, and `total` counts roots.
 
-The chevron and Right/Left arrows expand or collapse. Up/Down traverse visible rows, Page Up/Page Down move a screen of rows and Home/End go to the first and last one, typeahead uses the tree column, and Left on a collapsed child moves to its parent. Tab stops on the header's controls, then on one row: the first, or the one that last had focus. From there Tab goes through that row's own controls (its checkbox, a `RowAction`, a button or link in a cell), then leaves the table, and Shift+Tab goes back the same way. The `⋮` stays out of the Tab order: Shift+F10 or the Menu key opens the row menu. Enter and ordinary row clicks still activate `onRowAction`/`rowLink`; the disclosure does not. With `dropOnRow`, Enter picks the row up for a drag instead, as on a flat draggable row. Select-all includes collapsed descendants. Disabled and unselectable descendants are excluded from cascade.
+The chevron and Right/Left arrows expand or collapse. Up/Down traverse visible rows, Page Up/Page Down move a screen of rows and Home/End go to the first and last one, typeahead uses the tree column, and Left on a collapsed child moves to its parent. Tab stops on the header's controls, then on one row: the first, or the one that last had focus. From there Tab goes through that row's own controls (its checkbox, a `RowAction`, a button or link in a cell), then leaves the table, and Shift+Tab goes back the same way. With `selectionMode` on, Space selects the focused row and Shift+Space extends the selection, as on a flat row; a Space typed inside a search belongs to the search. The `⋮` stays out of the Tab order: Shift+F10 or the Menu key opens the row menu. Enter and ordinary row clicks still activate `onRowAction`/`rowLink`; the disclosure does not. With `dropOnRow`, Enter picks the row up for a drag instead, as on a flat draggable row. Select-all includes collapsed descendants. Disabled and unselectable descendants are excluded from cascade.
 
 Tree mode ignores `isReorderable`, because a flat reordered array cannot encode parents. `dropOnRow` remains available for folder moves; self/descendant cycles are rejected and selected descendants are collapsed under a dragged ancestor.
 
@@ -656,7 +656,7 @@ const [keys, setKeys] = useState([]);
 
 Selection is **keyed, not indexed**, so it survives sorting, searching and paging — the same row stays selected wherever it lands, and a row filtered out by a search keeps its key rather than being silently deselected.
 
-Shift-click a checkbox to extend the range from the last one you clicked plainly. Shift-clicking back toward the anchor shrinks the range rather than leaving the overshoot selected.
+Shift-click a checkbox to extend the range from the last one you clicked plainly. Shift-clicking back toward the anchor shrinks the range rather than leaving the overshoot selected. On a row that takes keyboard focus, Space and Shift+Space do the same (see [Row Links and Row Actions](#row-links-and-row-actions)).
 
 <Canvas of={ItemTableStories.Selection} />
 
@@ -728,7 +728,11 @@ The row-header cell is styled as a link — `#purple-text` at weight 600, matchi
 
 `onRowAction` is the non-navigational alternative — Enter, or a click that did not land on a control inside a cell. Use one or the other, not both.
 
-Flat tables with row links, row actions or exposed row menus have a resting body-row tab stop; tree rows are always focusable (see [Tree Rows](#tree-rows)), and Enter activates them the same way. Up/Down move between rows, Home/End move to the first/last, and Enter activates the focused row's link or action. Down from a focused column header enters the body. Up/Down stop on a disabled row, so a screen reader announces it as disabled, but it stays inert: no link, action, menu, selection, expansion or reordering. Making a row unselectable only disables its checkbox. In-cell controls keep their own keys and Tab behavior, except `ItemTable.RowAction`, which is in the tab order only while its row holds the table's tab stop (see [Row Actions](#row-actions)). A draggable row (`isReorderable`, `dropOnRow` or `getRowDragData`) is picked up with Enter; one with a link or action keeps Enter for it and is picked up with Alt+Enter, as in React Aria.
+Flat tables with row links, row actions, exposed row menus or draggable rows have a resting body-row tab stop, on the row that last had focus, or the first visible one once that row has scrolled out of a virtualized table; tree rows are always focusable (see [Tree Rows](#tree-rows)), and Enter activates them the same way. Up/Down move between rows, Home/End move to the first/last, and Enter activates the focused row's link or action. Down from a focused column header enters the body. Up/Down stop on a disabled row, so a screen reader announces it as disabled, but it stays inert: no link, action, menu, selection, expansion or reordering. In such a table with `selectionMode` on, they stop on every row, one with no link, action or menu included.
+
+Space selects the focused row and Shift+Space extends the selection from the last row selected plainly, as a click and a Shift-click on its checkbox do. Making a row unselectable only disables its checkbox and Space.
+
+Tab into the rows lands on the row with the tab stop, then goes through that row's checkbox and actions, and leaves the table; Shift+Tab goes back the same way. The checkbox and `ItemTable.RowAction` are in the tab order only while their row holds the tab stop (see [Row Actions](#row-actions)). Other in-cell controls keep their own keys and Tab behavior, so one in a row above the tab stop comes before it. A table whose rows only select has no row tab stop, and Tab goes through its checkboxes. A draggable row (`isReorderable`, `dropOnRow` or `getRowDragData`) is picked up with Enter; one with a link or action keeps Enter for it and is picked up with Alt+Enter, as in React Aria.
 
 Keyboard focus emphasizes the row background, including selected rows, matching the kit's list items. Controls inside a row keep their own focus appearance.
 
@@ -787,7 +791,7 @@ A row's most used action can sit in plain sight as an icon button, with the rest
 />
 ```
 
-`ItemTable.RowAction` works in any cell too, through a column's `render`, such as a star right after a row's name that marks a favourite. In a row the arrow keys stop on (one with a link, a `⋮` or `onRowAction`), it is in the tab order only while that row holds the table's tab stop, as the `⋮` is, so Tab from a focused row reaches that row's actions, not every row's. In a tree, Tab from a focused row reaches that row's actions too, whatever the row (see [Tree Rows](#tree-rows)). Elsewhere, it keeps the natural tab order of a button in a cell. A disabled row disables it; its own `tabIndex` and `isDisabled` win. A press on it runs its own `onPress`, never the row's link or `onRowAction`.
+`ItemTable.RowAction` works in any cell too, through a column's `render`, such as a star right after a row's name that marks a favourite. In a row the arrow keys stop on (see [Row Links and Row Actions](#row-links-and-row-actions)), it is in the tab order only while that row holds the table's tab stop, as the `⋮` is, so Tab from a focused row reaches that row's actions, not every row's. In a tree, Tab from a focused row reaches that row's actions too, whatever the row (see [Tree Rows](#tree-rows)). Elsewhere, it keeps the natural tab order of a button in a cell. A disabled row disables it; its own `tabIndex` and `isDisabled` win. A press on it runs its own `onPress`, never the row's link or `onRowAction`.
 
 #### Showing Row Actions Only on Hover
 
@@ -829,7 +833,7 @@ A row's most used action can sit in plain sight as an icon button, with the rest
 
 `bulkActions` implies `selectionMode="multiple"` — a bulk action with no way to select rows is a contradiction, not a configuration.
 
-The checkboxes stay out of sight until they are needed: a row's shows while the row is hovered or holds focus, and the header's while any part of the header is. Once a row is selected, every checkbox shows, so adding the next row takes one click. A device without hover, such as a touch screen, always shows them, and so does a table with `selectionMode="multiple"` and no `bulkActions`, where the checkbox is the only sign that rows select. A hidden checkbox keeps its place, its tab stop and its accessible name.
+The checkboxes stay out of sight until they are needed: a row's shows while the row is hovered or holds focus, and the header's while any part of the header is. Once a row is selected, every checkbox shows, so adding the next row takes one click. A device without hover, such as a touch screen, always shows them, and so does a table with `selectionMode="multiple"` and no `bulkActions`, where the checkbox is the only sign that rows select. A hidden checkbox keeps its place and its accessible name, and Tab from a focused row still reaches that row's (see [Row Links and Row Actions](#row-links-and-row-actions)).
 
 ```jsx
 <ItemTable
@@ -865,6 +869,10 @@ Each action drives its own spinner through `setLoading`, so one slow request doe
 When a key press takes the bar away, focus moves to the header's **Select all** checkbox, or to the table's first focusable control when it has no header. It stays where it is when the action moved it itself, as one that opens a dialog does, and after a mouse or touch press.
 
 <Canvas of={ItemTableStories.BulkActions} />
+
+Where rows take keyboard focus, selecting several takes no Tab between them: Space on a row, then Shift+Space on another.
+
+<Canvas of={ItemTableStories.KeyboardSelection} />
 
 #### An Action With a Menu
 

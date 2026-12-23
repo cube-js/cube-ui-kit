@@ -64,11 +64,12 @@ function ownEventsOnly(props: Record<string, any>, keepsTab: boolean) {
 const PRESS_KEY_HANDLERS = ['onKeyDown', 'onKeyUp'];
 
 /**
- * React Aria's row key handlers, with Enter left to the table. React Aria's
- * press takes Enter for the tree item's action and stops it, but the table
- * opens a row's link or runs `onRowAction` on Enter, as it does a flat row.
+ * React Aria's row key handlers, with Enter and Space left to the table. React
+ * Aria's press takes both for the tree item's action and stops them, but the
+ * table opens a row's link or runs `onRowAction` on Enter and selects the row
+ * on Space, as it does a flat row.
  */
-function withoutEnter(props: Record<string, any>) {
+function withoutPressKeys(props: Record<string, any>) {
   const next = { ...props };
 
   for (const name of PRESS_KEY_HANDLERS) {
@@ -76,7 +77,7 @@ function withoutEnter(props: Record<string, any>) {
 
     if (handler) {
       next[name] = (event: { key: string }) => {
-        if (event.key !== 'Enter') handler(event);
+        if (event.key !== 'Enter' && event.key !== ' ') handler(event);
       };
     }
   }
@@ -235,7 +236,7 @@ function TreeRow<T>(props: TableRowProps<T>) {
     : ownTreeItemAria;
 
   const rowProps = mergeProps(
-    withoutEnter(ownEventsOnly(treeItemAria.rowProps, !focusRow)),
+    withoutPressKeys(ownEventsOnly(treeItemAria.rowProps, !focusRow)),
     props.rowProps,
   );
 

@@ -2,6 +2,7 @@ import { userEvent as realInput } from 'vitest/browser';
 
 import { EditIcon } from '../../icons/EditIcon';
 import { act, renderWithRoot, screen, within } from '../../test';
+import { dragDataTransfer, fireDragEvent } from '../../test/drag';
 import { Button } from '../Button/Button';
 import { DataTable } from '../DataTable/DataTable';
 import { Dialog } from '../Dialog/Dialog';
@@ -14,9 +15,10 @@ import type { ReactElement } from 'react';
 import type { CubeItemTableProps } from '../ItemTable/types';
 
 /**
- * The Tab order of a tree table without cell navigation, with real keys: React
- * Aria moves focus on `keydown`, which jsdom's `userEvent.tab()` ignores, so a
- * jsdom spec passes with the header and the rows' controls skipped.
+ * The Tab order of a table without cell navigation, flat or tree, with real
+ * keys: React Aria moves a tree's focus on `keydown`, which jsdom's
+ * `userEvent.tab()` ignores, so a jsdom spec passes with the header and the
+ * rows' controls skipped.
  */
 
 interface Row {
@@ -49,10 +51,10 @@ const MANY: Row[] = Array.from({ length: 100 }, (_, index) => ({
   count: index,
 }));
 
-const treegrid = () => screen.getByRole('treegrid');
+const table = () => screen.queryByRole('grid') ?? screen.getByRole('treegrid');
 const row = (key: string) =>
-  treegrid().querySelector<HTMLTableRowElement>(`tbody tr[data-key="${key}"]`)!;
-const scroller = () => treegrid().parentElement!;
+  table().querySelector<HTMLTableRowElement>(`tbody tr[data-key="${key}"]`)!;
+const scroller = () => table().parentElement!;
 const outside = (name: 'Before' | 'After') =>
   screen.getByRole('button', { name });
 
@@ -515,5 +517,312 @@ describe("Tab order of a tree row's own controls", () => {
     );
     await key('{ArrowLeft}');
     expect(parent).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+const FLAT: Row[] = MANY.slice(0, 4);
+const MENU = <Menu.Item key="open">Open</Menu.Item>;
+
+function renderFlat(props: Partial<CubeItemTableProps<Row>> = {}) {
+  return renderBetweenButtons(
+    <ItemTable<Row>
+      aria-label="Records"
+      data={FLAT}
+      getRowKey={(item) => item.id}
+      columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+      selectionMode="multiple"
+      paginationMode="off"
+      onRowAction={() => {}}
+      {...props}
+    />,
+  );
+}
+
+const selected = () =>
+  Array.from(
+    table().querySelectorAll<HTMLElement>('tbody tr[aria-selected="true"]'),
+    (element) => element.dataset.key,
+  );
+
+const VIRTUAL: Partial<CubeItemTableProps<Row>> = {
+  data: MANY,
+  height: '260px',
+  isVirtualized: true,
+  overscan: 2,
+};
+
+describe('Tab order of a flat table with checkboxes', () => {
+  /** The stops of the row with the tab stop, and the header's before it. */
+  const through = (id: string) => [
+    'header: checkbox',
+    `row ${id}`,
+    `${id}: Select row`,
+    `${id}: Row actions`,
+  ];
+
+  const WITH_MENU: Partial<CubeItemTableProps<Row>> = {
+    rowMenu: MENU,
+    rowContextMenu: true,
+    bulkActions: [{ key: 'move', label: 'Move', onAction: () => {} }],
+  };
+
+  it('lands on a row on every pass, then on its own controls, and back', async () => {
+    renderFlat(WITH_MENU);
+    await act(() => outside('Before').focus());
+
+    for (let pass = 0; pass < 2; pass++) {
+      expect(await stops(tab, 5)).toEqual([...through('r0'), 'After']);
+      expect(await stops(shiftTab, 5)).toEqual([
+        ...through('r0').reverse(),
+        'Before',
+      ]);
+    }
+  });
+
+  it('lands on the row a click left the tab stop on', async () => {
+    const onRowAction = vi.fn();
+
+    renderFlat({ ...WITH_MENU, onRowAction });
+    await act(() => realInput.click(within(row('r2')).getByText('Record 2')));
+    expect(onRowAction).toHaveBeenCalledTimes(1);
+    await act(() => outside('Before').focus());
+
+    expect(await stops(tab, 5)).toEqual([...through('r2'), 'After']);
+    expect(await stops(shiftTab, 5)).toEqual([
+      ...through('r2').reverse(),
+      'Before',
+    ]);
+    expect(await stops(tab, 2)).toEqual(['header: checkbox', 'row r2']);
+    await key('{Enter}');
+    expect(onRowAction).toHaveBeenCalledTimes(2);
+  });
+
+  it('lands on the row a mouse drag moved', async () => {
+    const onDrop = vi.fn();
+
+    renderFlat({
+      ...WITH_MENU,
+      dropOnRow: { isTarget: (item) => item.id === 'r0', onDrop },
+    });
+    // The press focuses the row; a pointer drag is synthetic events.
+    await act(() => realInput.click(within(row('r2')).getByText('Record 2')));
+
+    const data = dragDataTransfer();
+
+    for (const [type, id] of [
+      ['dragstart', 'r2'],
+      ['dragenter', 'r0'],
+      ['dragover', 'r0'],
+      ['drop', 'r0'],
+      ['dragend', 'r2'],
+    ] as const) {
+      const { top, height } = row(id).getBoundingClientRect();
+
+      await act(async () =>
+        fireDragEvent(row(id), type, data, top + height / 2),
+      );
+    }
+
+    await vi.waitFor(() => expect(onDrop).toHaveBeenCalled());
+    await act(() => outside('Before').focus());
+
+    expect(await stops(tab, 5)).toEqual([...through('r2'), 'After']);
+  });
+
+  it('lands on the row whose checkbox was clicked', async () => {
+    renderFlat();
+    await act(() =>
+      realInput.click(within(row('r2')).getByRole('checkbox'), { force: true }),
+    );
+    expect(selected()).toEqual(['r2']);
+    await act(() => outside('Before').focus());
+
+    expect(await stops(tab, 4)).toEqual([
+      'header: checkbox',
+      'row r2',
+      'r2: Select row',
+      'After',
+    ]);
+  });
+
+  it('lands on the first visible row once the tab stop scrolled out', async () => {
+    renderFlat(VIRTUAL);
+    await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
+    await act(() => row('r1').focus());
+    await act(() => outside('Before').focus());
+    await act(() => {
+      scroller().scrollTop = 2000;
+    });
+    await vi.waitFor(() => expect(row('r1')).toBeNull());
+    await vi.waitFor(() =>
+      expect(table().querySelector('tbody tr[tabindex="0"]')).not.toBeNull(),
+    );
+
+    const [, landed, checkbox] = await stops(tab, 3);
+    const id = landed!.replace('row ', '');
+
+    expect(landed).toMatch(/^row r\d+$/);
+    expect(id).not.toBe('r1');
+    expect(checkbox).toBe(`${id}: Select row`);
+  });
+
+  it('stops the arrow keys on every row, one with nothing to open included', async () => {
+    renderFlat({
+      onRowAction: undefined,
+      rowLink: (item) => (item.id === 'r2' ? '/records/r2' : undefined),
+    });
+    await act(() => outside('Before').focus());
+    await stops(tab, 2);
+    expect(focused()).toBe('row r0');
+    expect(await stops(() => key('{ArrowDown}'), 3)).toEqual([
+      'row r1',
+      'row r2',
+      'row r3',
+    ]);
+    expect(await stops(tab, 2)).toEqual(['r3: Select row', 'After']);
+  });
+
+  it('leaves the order of a table whose rows only select, or do not', async () => {
+    const { unmount } = renderFlat({ onRowAction: undefined });
+
+    await act(() => outside('Before').focus());
+    expect(await stops(tab, 6)).toEqual([
+      'header: checkbox',
+      'r0: Select row',
+      'r1: Select row',
+      'r2: Select row',
+      'r3: Select row',
+      'After',
+    ]);
+
+    unmount();
+    renderFlat({ selectionMode: 'none' });
+    await act(() => row('r2').focus());
+    await act(() => outside('Before').focus());
+    expect(await stops(tab, 2)).toEqual(['row r2', 'After']);
+  });
+});
+
+describe.each([
+  ['flat table', () => renderFlat],
+  ['tree', () => renderTree],
+])('Space on a focused row of a %s', (name, getRender) => {
+  const [first, second, third] =
+    name === 'tree' ? ['a', 'p', 'z'] : ['r0', 'r1', 'r2'];
+  const renderRows = (props: Partial<CubeItemTableProps<Row>> = {}) =>
+    getRender()({
+      selectionMode: 'multiple',
+      treeSelectionBehavior: 'independent',
+      ...props,
+    });
+
+  it('toggles the row, and Shift+Space extends the selection', async () => {
+    const onRowAction = vi.fn();
+
+    renderRows({ onRowAction });
+    await act(() => outside('Before').focus());
+    // The tree has a sortable header too.
+    while (focused() !== `row ${first}`) await tab();
+
+    await key(' ');
+    expect(selected()).toEqual([first]);
+    expect(focused()).toBe(`row ${first}`);
+
+    await key('{ArrowDown}');
+    await key('{ArrowDown}');
+    await key('{Shift>} {/Shift}');
+    expect(selected()).toEqual([first, second, third]);
+
+    // Back toward the first row shrinks the range, as Shift+click does.
+    await key('{ArrowUp}');
+    await key('{Shift>} {/Shift}');
+    expect(selected()).toEqual([first, second]);
+
+    await key(' ');
+    expect(selected()).toEqual([first]);
+    expect(onRowAction).not.toHaveBeenCalled();
+  });
+
+  it('selects one row with single selection', async () => {
+    renderRows({ selectionMode: 'single' });
+    await act(() => row(first).focus());
+    await key(' ');
+    await key('{ArrowDown}');
+    await key(' ');
+    expect(selected()).toEqual([second]);
+  });
+
+  it('does nothing on a row that cannot be selected, and scrolls nothing', async () => {
+    const { container } = renderRows({
+      disabledKeys: [second],
+      isRowSelectable: (item) => item.id !== first,
+    });
+
+    container.style.paddingBottom = '3000px';
+
+    for (const id of [first, second]) {
+      await act(() => row(id).focus());
+      await key(' ');
+      await act(() => new Promise<void>((done) => setTimeout(done, 200)));
+      expect(focused()).toBe(`row ${id}`);
+    }
+
+    expect(selected()).toEqual([]);
+    expect(window.scrollY).toBe(0);
+  });
+
+  it('toggles once while it is held', async () => {
+    renderRows();
+    await act(() => row(first).focus());
+    await key('{ >3/}');
+    expect(selected()).toEqual([first]);
+  });
+});
+
+describe('Space on a row, where another key or control has it', () => {
+  it('belongs to a search under way in a tree', async () => {
+    renderTree({
+      selectionMode: 'multiple',
+      data: [
+        { id: 'x', name: 'Big one', count: 1 },
+        { id: 'y', name: 'Big two', count: 2 },
+      ],
+      getRowChildren: (item) => item.children,
+    });
+    await act(() => row('x').focus());
+    await key('big t');
+    expect(focused()).toBe('row y');
+    expect(selected()).toEqual([]);
+  });
+
+  it('does not scroll the page from a tree that does not select', async () => {
+    const { container } = renderTree();
+
+    container.style.paddingBottom = '3000px';
+    await act(() => row('a').focus());
+    await key(' ');
+    await act(() => new Promise<void>((done) => setTimeout(done, 200)));
+    expect(window.scrollY).toBe(0);
+    expect(row('a')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('selects a draggable row, which Enter picks up', async () => {
+    renderFlat({ onRowAction: undefined, isReorderable: true });
+    await act(() => row('r1').focus());
+    await key(' ');
+    expect(selected()).toEqual(['r1']);
+  });
+
+  it.each([
+    ['flat table', renderFlat],
+    ['tree', renderTree],
+  ])('never selects the row a virtual move left in a %s', async (_, render) => {
+    render({ selectionMode: 'multiple', ...VIRTUAL });
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await act(() => row('r0').focus());
+    // One gesture, so Space can land before the last row mounts.
+    await key('{End} ');
+    await vi.waitFor(() => expect(focused()).toBe('row r99'));
+    expect(selected()).not.toContain('r0');
   });
 });
