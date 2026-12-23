@@ -163,7 +163,7 @@ function getScrollPoint(
   };
 }
 
-/** How far past the edge it scrolls at a place in the box is, or 0. */
+/** How far a place in the box is into the scroll area at an edge, or 0. */
 function getScrollStep(place: number, size: number) {
   if (place < SCROLL_EDGE) return place - SCROLL_EDGE;
 

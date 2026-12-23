@@ -193,6 +193,35 @@ function disableTooltip(tooltip: ParsedTab['tooltip']): ParsedTab['tooltip'] {
   return tooltip;
 }
 
+/**
+ * What describes a tab: its own description, then the keys that move it, while
+ * it can move.
+ */
+function useTabDescription(
+  ownDescribedBy: string | undefined,
+  canDrag: boolean,
+  tabCount: number,
+  placement: TabPlacement,
+) {
+  const { t } = useI18n();
+  const hint =
+    placement === 'left' || placement === 'right'
+      ? t(
+          'tabs.moveHintVertical',
+          'Press Alt + Up Arrow or Down Arrow to move this tab.',
+        )
+      : t(
+          'tabs.moveHintHorizontal',
+          'Press Alt + Left Arrow or Right Arrow to move this tab.',
+        );
+
+  const { 'aria-describedby': hintId } = useDescription(
+    canDrag && tabCount > 1 ? hint : undefined,
+  );
+
+  return [ownDescribedBy, hintId].filter(Boolean).join(' ') || undefined;
+}
+
 // =============================================================================
 // TabButton Component
 // =============================================================================
@@ -268,7 +297,7 @@ export function TabButton({
   // that starts no drag there. The tab itself is described below instead.
   const { 'aria-describedby': _dragDescription, ...dragProps } =
     dragResult.dragProps;
-  const effectiveDragProps = isDraggable ? dragProps : {};
+  const effectiveDragProps: typeof dragProps = isDraggable ? dragProps : {};
   const isDragging = isDraggable && dragState.isDragging(item.key);
 
   // Controlled state for menu trigger (enables keyboard opening with Shift+F10)
@@ -287,18 +316,11 @@ export function TabButton({
   const isActive = state.selectedKey === item.key;
   const isDisabled = state.disabledKeys.has(item.key);
   const isDeletable = !!onDelete;
-  const moveHint =
-    placement === 'left' || placement === 'right'
-      ? t(
-          'tabs.moveHintVertical',
-          'Press Alt + Up Arrow or Down Arrow to move this tab.',
-        )
-      : t(
-          'tabs.moveHintHorizontal',
-          'Press Alt + Left Arrow or Right Arrow to move this tab.',
-        );
-  const moveDescription = useDescription(
-    isDraggable && !isDisabled ? moveHint : undefined,
+  const describedBy = useTabDescription(
+    tabData['aria-describedby'],
+    !!effectiveDragProps.draggable,
+    state.collection.size,
+    placement,
   );
   const isEditing = editingKey === item.key;
 
@@ -665,11 +687,6 @@ export function TabButton({
   // Use the hook's targetRef when context menu is enabled
   const effectiveContainerRef =
     contextMenuEnabled && processedMenu ? contextMenu.targetRef : containerRef;
-
-  const describedBy =
-    [itemStyleProps['aria-describedby'], moveDescription['aria-describedby']]
-      .filter(Boolean)
-      .join(' ') || undefined;
 
   // ARIA: indicate popup menu presence
   const ariaProps = processedMenu ? { 'aria-haspopup': 'menu' as const } : {};

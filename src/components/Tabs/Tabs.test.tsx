@@ -477,6 +477,36 @@ describe('<Tabs />', () => {
       },
     );
 
+    it('describes no keys on a tab with none to pass', () => {
+      const { getByRole } = renderWithRoot(
+        <Tabs isReorderable defaultActiveKey="tab1" onReorder={() => {}}>
+          <Tab key="tab1" title="Tab 1" />
+        </Tabs>,
+      );
+
+      expect(getByRole('tab', { name: 'Tab 1' })).toHaveAccessibleDescription(
+        '',
+      );
+    });
+
+    it('announces a moved icon-only tab by its label', async () => {
+      const { getByRole } = renderWithRoot(
+        <Tabs isReorderable defaultActiveKey="k1" onReorder={() => {}}>
+          <Tab key="k1" icon={<i />} aria-label="Overview" />
+          <Tab key="k2" title="Usage" />
+        </Tabs>,
+      );
+      const reader = await startScreenReader();
+
+      await act(async () => getByRole('tab', { name: 'Overview' }).focus());
+      await userEvent.keyboard('{Alt>}{ArrowRight}{/Alt}');
+      await waitFor(async () =>
+        expect(await reader.spokenPhraseLog()).toContain(
+          'polite: Moved Overview after Usage',
+        ),
+      );
+    });
+
     it('describes no keys on tabs that stay in place', () => {
       const { getByRole } = renderWithRoot(
         <Tabs defaultActiveKey="tab1">

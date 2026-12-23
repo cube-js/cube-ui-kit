@@ -22,7 +22,7 @@ import type { ReactElement } from 'react';
  * move costs, in each component that reorders.
  */
 
-const NAMES: Record<string, string> = { a: 'Alpha', b: 'Beta', c: 'Gamma' };
+const NAMES: Record<string, string> = { 1: 'Alpha', 2: 'Beta', 3: 'Gamma' };
 
 interface Case {
   name: string;
@@ -40,7 +40,7 @@ const CASES: Case[] = [
     ui: (order, onReorder) => (
       <Tabs
         isReorderable
-        defaultActiveKey="a"
+        defaultActiveKey="1"
         keyOrder={order}
         onReorder={onReorder}
       >
@@ -73,7 +73,8 @@ const CASES: Case[] = [
     ui: (order, onReorder) => (
       <ItemTable
         isReorderable
-        data={order.map((id) => ({ id, name: NAMES[id] }))}
+        // A row's key can be a number, while the order is of strings.
+        data={order.map((id) => ({ id: Number(id), name: NAMES[id] }))}
         columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
         onReorder={onReorder}
       />
@@ -158,7 +159,8 @@ describe.each(CASES)('An Alt+Arrow move in $name', (test) => {
     await act(() => wait(50));
     expect(await announced()).toHaveLength(2);
     expect(onReorder).toHaveBeenCalledTimes(2);
-  });
+    // The reader reads the whole table again after each change.
+  }, 20_000);
 
   it('renders no more for the announcement', async () => {
     const { onReorder, commits } = start();
@@ -173,28 +175,4 @@ describe.each(CASES)('An Alt+Arrow move in $name', (test) => {
     expect(onReorder).toHaveBeenCalledTimes(1);
     expect(commits() - before).toBeLessThanOrEqual(test.commits);
   });
-});
-
-it('announces rows with number keys by their names', async () => {
-  renderWithRoot(
-    <ItemTable
-      isReorderable
-      data={[
-        { id: 1, name: 'Alpha' },
-        { id: 2, name: 'Beta' },
-      ]}
-      columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
-      onReorder={() => {}}
-    />,
-  );
-
-  const reader = await startScreenReader();
-
-  await act(async () => screen.getByRole('row', { name: 'Alpha' }).focus());
-  await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}');
-  await waitFor(async () =>
-    expect(await reader.spokenPhraseLog()).toContain(
-      'polite: Moved Alpha after Beta',
-    ),
-  );
 });

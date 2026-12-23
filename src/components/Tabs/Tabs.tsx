@@ -35,6 +35,7 @@ import { useTinyScrollbar } from '../Layout/use-tiny-scrollbar';
 
 import { useBoardDragActive } from './BoardDragActiveProvider';
 import { DraggableTabList } from './DraggableTabList';
+import { getTabText } from './get-tab-text';
 import { TabIndicatorElement, TabsElement } from './styled';
 import { TabButton } from './TabButton';
 import { CachedPanelRenderer, TabPanelRenderer } from './TabPanel';
@@ -399,10 +400,7 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
   // Create collection items for React Stately
   const collectionItems = useMemo(() => {
     return orderedParsedTabs.map((tab) => (
-      <CollectionItem
-        key={tab.key}
-        textValue={typeof tab.title === 'string' ? tab.title : String(tab.key)}
-      >
+      <CollectionItem key={tab.key} textValue={getTabText(tab)}>
         {tab.title}
       </CollectionItem>
     ));

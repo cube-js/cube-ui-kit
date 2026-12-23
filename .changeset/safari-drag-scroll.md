@@ -2,4 +2,4 @@
 "@cube-dev/ui-kit": patch
 ---
 
-In Safari, dragging a row near the edge of an `ItemTable` with `dropOnRow` scrolls it over rows that take no drop too, so a folder out of view can be reached.
+In Safari, a drag near the edge of a scrolled table, list or tab strip scrolls it over items that take no drop too, so a folder out of view in an `ItemTable` with `dropOnRow` can be reached.
