@@ -4319,6 +4319,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
               hasRows && !isBodyReplaced && !isFocusedTreeRowMounted
             }
             revealRow={revealTreeKey}
+            pageSize={cellNav.pageSize}
             // oxlint-disable-next-line tasty/no-style-prop -- the columns' resolved total width sizes the native table
             style={tableStyle}
           >

@@ -1094,6 +1094,45 @@ describe('DataTable keyboard navigation in a virtualized tree', () => {
     expect(cell('big', 'name')).toHaveFocus();
   });
 
+  it('pages its rows alike with and without cell navigation, between pinned rows', async () => {
+    async function pages(props: Partial<CubeDataTableProps<Row>>) {
+      const { unmount } = renderWithRoot(
+        <TreeTable
+          pinnedTopRows={[{ id: 'top', name: 'Top' }]}
+          pinnedBottomRows={[TOTAL]}
+          {...props}
+        />,
+      );
+
+      await vi.waitFor(() => expect(row('big')).toBeInTheDocument());
+      await act(() => row('big')!.focus());
+
+      const reached: (string | undefined)[] = [];
+
+      for (const name of ['{PageDown}', '{PageDown}', '{PageUp}']) {
+        await key(name);
+        await waitForScrollEnd();
+
+        const active = document.activeElement as HTMLElement;
+
+        expect(active.tagName).toBe('TR');
+        expectClear(active);
+        reached.push(active.dataset.key);
+      }
+      unmount();
+
+      return reached;
+    }
+
+    const withCells = await pages({});
+
+    // A page on, another, and back: not the last row, or the first.
+    expect(withCells[0]).toBe(withCells[2]);
+    expect(withCells[0]).not.toBe('big');
+    expect(withCells[1]).not.toBe('g19-2');
+    expect(await pages({ cellSelectionMode: 'none' })).toEqual(withCells);
+  });
+
   it('rings a focused row as it does a cell, over its pinned cells and in forced colors', async () => {
     const ringWidth = (element: HTMLElement) =>
       getComputedStyle(element, '::after').outlineWidth;

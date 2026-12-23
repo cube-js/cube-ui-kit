@@ -897,6 +897,16 @@ describe('ItemTable flat virtual focus over rows of very different heights', () 
     } while (scroller().scrollTop !== top);
   }
 
+  /** How many rows as tall as `from` fit under the header. */
+  function pageOf(from: HTMLElement) {
+    const head = grid().querySelector('thead')!.getBoundingClientRect();
+
+    return Math.floor(
+      (scroller().clientHeight - head.height) /
+        from.getBoundingClientRect().height,
+    );
+  }
+
   /** Presses a key within the current task, which real input can't time. */
   function press(name: string) {
     document.activeElement!.dispatchEvent(
@@ -1013,21 +1023,104 @@ describe('ItemTable flat virtual focus over rows of very different heights', () 
       await expectEndsOn('r196');
     });
 
+    // One-line rows, each followed by three taller ones that fit: a page
+    // counted from a short row goes to one far outside the mounted rows, past
+    // rows measured on the way.
     it('ends Page Down and Page Up with their row in view', async () => {
-      renderTallTable(FITTING);
+      renderTallTable({
+        ...TREE,
+        overscan: 0,
+        data: TALL_ROWS.map((record, index) => ({
+          ...record,
+          description: index % 4 ? SENTENCE : 'Short',
+        })),
+      });
+      await enterTable();
+      await waitForScrollEnd();
+
+      const page = pageOf(row('r0'));
+      const next = `r${page}`;
+
+      expect(page).toBeGreaterThan(4);
+      expect(row(next)).toBeNull();
+
+      await key('{PageDown}');
+      await expectEndsOn(next);
+      await key('{Home}');
+      await expectEndsOn('r0');
+      await key('{PageDown}{PageUp}');
+      await waitForScrollEnd();
+      await expectEndsOn((document.activeElement as HTMLElement).dataset.key!);
+    });
+
+    it.each([
+      ['virtualized', { isVirtualized: true }],
+      ['virtualized with no overscan', { isVirtualized: true, overscan: 0 }],
+      ['not virtualized', { isVirtualized: false }],
+    ])('pages by the rows on screen (%s)', async (_, props) => {
+      renderTallTable({
+        ...TREE,
+        ...props,
+        data: ROWS,
+        columns: COLUMNS,
+      });
       await enterTable();
 
-      for (const name of ['PageDown', 'PageUp']) {
-        const from = (document.activeElement as HTMLElement).dataset.key;
+      const page = pageOf(row('r0'));
 
-        await key(`{${name}}`);
-        await waitForScrollEnd();
+      expect(page).toBeGreaterThan(4);
+      await key('{PageDown}');
+      await expectEndsOn(`r${page}`);
+      await key('{PageDown}');
+      await expectEndsOn(`r${2 * page}`);
+      await key('{PageUp}');
+      await expectEndsOn(`r${page}`);
 
-        const to = (document.activeElement as HTMLElement).dataset.key!;
+      // Quick presses count on from the row each goes to, and stop at the
+      // ends.
+      await key('{PageDown}{PageDown}{PageDown}');
+      await expectEndsOn(`r${4 * page}`);
+      await key('{PageDown}'.repeat(12));
+      await expectEndsOn('r59');
+      await key('{PageUp}'.repeat(12));
+      await expectEndsOn('r0');
+    });
 
-        expect(to).not.toBe(from);
-        await expectEndsOn(to);
-      }
+    it('leaves a row taller than the table where an arrow key does', async () => {
+      renderTallTable(TREE);
+      await enterTable();
+
+      const offset = () =>
+        row('r1').getBoundingClientRect().top -
+        scroller().getBoundingClientRect().top;
+
+      await key('{ArrowDown}');
+      await waitForScrollEnd();
+      expect(row('r1')).toHaveFocus();
+      const byArrow = offset();
+
+      await key('{Home}');
+      await expectEndsOn('r0');
+      await key('{PageDown}');
+      await waitForScrollEnd();
+      expect(row('r1')).toHaveFocus();
+      expect(offset()).toBeCloseTo(byArrow, 0);
+    });
+
+    it('pages to the last and the first row of a table without a height', async () => {
+      renderTallTable({
+        ...TREE,
+        isVirtualized: false,
+        height: undefined,
+        data: ROWS.slice(0, 20),
+        columns: COLUMNS,
+      });
+      await enterTable();
+
+      await key('{PageDown}');
+      expect(row('r19')).toHaveFocus();
+      await key('{PageUp}');
+      expect(row('r0')).toHaveFocus();
     });
 
     it('shows the start of a last row taller than the table', async () => {
