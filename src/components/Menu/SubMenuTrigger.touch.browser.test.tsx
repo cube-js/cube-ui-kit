@@ -85,7 +85,8 @@ describe('Menu.SubMenuTrigger on a touch screen', () => {
   }
 
   async function moveMouse(from: Point, to: Point) {
-    const steps = 6;
+    // Few enough to cross into the submenu well within its 300ms close delay.
+    const steps = 2;
 
     for (let step = 0; step <= steps; step++) {
       const { x, y } = nativePosition(
