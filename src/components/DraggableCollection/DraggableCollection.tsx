@@ -26,6 +26,7 @@ import {
 // Whether a keyboard or screen reader drag runs. The public barrel does not
 // export it; react-aria-components reads it from this path too.
 import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
+import { announce } from 'react-aria/private/live-announcer/LiveAnnouncer';
 import {
   DraggableCollectionState,
   DroppableCollectionState,
@@ -35,10 +36,12 @@ import {
 } from 'react-stately';
 
 import { useEvent } from '../../hooks/use-event';
+import { useI18n } from '../../i18n/use-i18n';
 import { isItemDisabled } from '../../utils/disabled-behavior';
 
 import {
   createDropTargetDelegate,
+  getItemByText,
   getScrolledListDropProps,
 } from './pointer-drag';
 
@@ -226,6 +229,8 @@ export function DraggableCollection({
   getItemData,
   children,
 }: DraggableCollectionProps) {
+  const { t } = useI18n();
+
   const handleReorder = useEvent((e: DroppableCollectionReorderEvent) => {
     if (!onReorder) return;
 
@@ -544,6 +549,29 @@ export function DraggableCollection({
     const newKeys = [...orderedKeys];
     [newKeys[idx], newKeys[targetIdx]] = [newKeys[targetIdx], newKeys[idx]];
     onReorder(newKeys);
+
+    const nameOf = (key: string) =>
+      getItemByText(state.collection, key)?.textValue || key;
+    const names = {
+      item: nameOf(orderedKeys[idx]),
+      target: nameOf(orderedKeys[targetIdx]),
+    };
+
+    // React Aria says where its own keyboard drag goes. This move is ours.
+    announce(
+      direction > 0
+        ? t(
+            'draggableCollection.movedAfter',
+            'Moved {{item}} after {{target}}',
+            names,
+          )
+        : t(
+            'draggableCollection.movedBefore',
+            'Moved {{item}} before {{target}}',
+            names,
+          ),
+      'polite',
+    );
   });
 
   return (

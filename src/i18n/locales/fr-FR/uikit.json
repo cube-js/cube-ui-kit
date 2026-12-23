@@ -193,10 +193,16 @@
     "close": "Fermer",
     "editTabTitle": "Modifier le titre de l’onglet",
     "label": "Onglets",
+    "moveHintHorizontal": "Appuyez sur Alt + Flèche gauche ou Flèche droite pour déplacer cet onglet.",
+    "moveHintVertical": "Appuyez sur Alt + Flèche haut ou Flèche bas pour déplacer cet onglet.",
     "scrollDown": "Faire défiler les onglets vers le bas",
     "scrollLeft": "Faire défiler les onglets vers la gauche",
     "scrollRight": "Faire défiler les onglets vers la droite",
     "scrollUp": "Faire défiler les onglets vers le haut"
+  },
+  "draggableCollection": {
+    "movedAfter": "{{item}} a été déplacé après {{target}}",
+    "movedBefore": "{{item}} a été déplacé avant {{target}}"
   },
   "contextMenu": {
     "openContextMenu": "Ouvrir le menu contextuel",

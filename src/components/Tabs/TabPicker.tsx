@@ -6,6 +6,7 @@ import { wrapIcon } from '../../icons/wrap-icon';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { ItemAction } from '../ItemAction/ItemAction';
 
+import { getTabText } from './get-tab-text';
 import { POPOVER_PLACEMENT_BY_TABS_PLACEMENT } from './popover-placement';
 
 import type { Styles } from '@tenphi/tasty';
@@ -119,9 +120,7 @@ export function TabPicker({
           key={tab.key}
           icon={tab.icon}
           tooltip={tab.tooltip}
-          textValue={
-            typeof tab.title === 'string' ? tab.title : String(tab.key)
-          }
+          textValue={getTabText(tab)}
           autoHideActions={isDeletable}
           actions={
             isDeletable ? (

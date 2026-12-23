@@ -1,5 +1,6 @@
 import { getScrollParent } from '@react-aria/utils';
 import { ListDropTargetDelegate } from 'react-aria';
+import { isIOS, isWebKit } from 'react-aria/private/utils/platform';
 
 import type {
   Collection,
@@ -21,6 +22,14 @@ const SCROLL_EDGE = 20;
  */
 let pointer: { x: number; y: number } | null = null;
 
+/** The item whose key reads `key`: an attribute and an order hold only text. */
+export function getItemByText(
+  collection: Collection<Node<unknown>>,
+  key: string,
+) {
+  return collection.getItem(key) ?? collection.getItem(Number(key));
+}
+
 /** The items on the page, in its order: a virtual window mounts only some. */
 function getMountedItems(
   collection: Collection<Node<unknown>>,
@@ -32,10 +41,9 @@ function getMountedItems(
     id ? `[data-collection="${CSS.escape(id)}"]` : '[data-key]',
   );
 
-  return Array.from(elements, ({ dataset: { key = '' } }) => {
-    // The attribute holds text, whatever type the key is.
-    return collection.getItem(key) ?? collection.getItem(Number(key));
-  }).filter((item) => item != null);
+  return Array.from(elements, ({ dataset: { key = '' } }) =>
+    getItemByText(collection, key),
+  ).filter((item) => item != null);
 }
 
 /**
@@ -155,7 +163,44 @@ function getScrollPoint(
   };
 }
 
-/** Hands React Aria its scroll point, and the drop target search the real one. */
+/** How far a place in the box is into the scroll area at an edge, or 0. */
+function getScrollStep(place: number, size: number) {
+  if (place < SCROLL_EDGE) return place - SCROLL_EDGE;
+
+  return Math.max(place - (size - SCROLL_EDGE), 0);
+}
+
+/**
+ * Scrolls the box one step while the pointer is near its edge, as far as React
+ * Aria does in a frame. For a `dragover` that nothing takes: React Aria stops
+ * scrolling there, and WebKit on a Mac is where the browser doesn't scroll
+ * either.
+ */
+function scrollWhereRefused(
+  list: Element,
+  { clientX, clientY }: { clientX: number; clientY: number },
+  orientation: 'horizontal' | 'vertical',
+) {
+  if (!isWebKit() || isIOS()) return;
+
+  const box = getScrollParent(list);
+  const isRow = orientation === 'horizontal';
+  const { overflowX, overflowY } = getComputedStyle(box);
+
+  // As React Aria: not the page, nor a box that scrolls only the other way.
+  if (!/auto|scroll/.test(isRow ? overflowX : overflowY)) return;
+
+  const { width, height } = box.getBoundingClientRect();
+  const rect = list.getBoundingClientRect();
+
+  if (isRow) box.scrollLeft += getScrollStep(clientX - rect.left, width);
+  else box.scrollTop += getScrollStep(clientY - rect.top, height);
+}
+
+/**
+ * Hands React Aria its scroll point, and the drop target search the real one,
+ * and scrolls where React Aria doesn't.
+ */
 function handleDragOver(
   event: DragEvent<FocusableElement>,
   onDragOver: DOMAttributes['onDragOver'],
@@ -164,7 +209,12 @@ function handleDragOver(
   pointer = { x: event.clientX, y: event.clientY };
 
   try {
-    onDragOver?.(withProps(event, getScrollPoint(event, orientation)));
+    const point = getScrollPoint(event, orientation);
+
+    onDragOver?.(withProps(event, point));
+
+    if (event.dataTransfer.dropEffect === 'none')
+      scrollWhereRefused(event.currentTarget, point, orientation);
   } finally {
     pointer = null;
   }
@@ -176,7 +226,9 @@ function handleDragOver(
  *
  * - In WebKit on a Mac, React Aria scrolls the box around the list, but
  *   compares the box's size with the pointer's place in the list. In a scrolled
- *   list that is past the end, so the list ran there.
+ *   list that is past the end, so the list ran there. And it scrolls only while
+ *   the item under the pointer takes the drop, so a target out of view could
+ *   not be reached.
  * - It skips a `dragover` at the point of the last one, so the drop didn't
  *   follow a scroll under a still pointer.
  * - It counts the elements the pointer is over, and one that a scroll unmounts

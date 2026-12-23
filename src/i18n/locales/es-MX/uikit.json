@@ -193,10 +193,16 @@
     "close": "Cerrar",
     "editTabTitle": "Editar el título de la pestaña",
     "label": "Pestañas",
+    "moveHintHorizontal": "Presiona Alt + Flecha izquierda o Flecha derecha para mover esta pestaña.",
+    "moveHintVertical": "Presiona Alt + Flecha arriba o Flecha abajo para mover esta pestaña.",
     "scrollDown": "Desplazar pestañas hacia abajo",
     "scrollLeft": "Desplazar pestañas a la izquierda",
     "scrollRight": "Desplazar pestañas a la derecha",
     "scrollUp": "Desplazar pestañas hacia arriba"
+  },
+  "draggableCollection": {
+    "movedAfter": "{{item}} se movió después de {{target}}",
+    "movedBefore": "{{item}} se movió antes de {{target}}"
   },
   "contextMenu": {
     "openContextMenu": "Abrir el menú contextual",

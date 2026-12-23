@@ -337,7 +337,14 @@ export interface CubeItemTableProps<T = any>
   footerStyles?: Styles;
 
   /* ── drag & drop ──────────────────────────────────────────────────── */
-  /** Lets rows be dragged into a new order. */
+  /**
+   * Lets rows be dragged into a new order.
+   *
+   * Turning the last of this, `dropOnRow` and `getRowDragData` off, or the first
+   * on, replaces the table, which loses focus and its scroll position. To pause
+   * dragging, such as while an order is saved, keep them on and refuse every row
+   * with `isRowDraggable`.
+   */
   isReorderable?: boolean;
   /**
    * The new order, and the rows in it. Called with every row key, not just the

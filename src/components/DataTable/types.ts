@@ -264,6 +264,10 @@ export interface CubeDataTableProps<T = any>
    * authority for a pinned column, and a sticky `<th>` cannot be hit-tested
    * reliably under horizontal scroll.
    *
+   * Switching it replaces the table, which loses focus and its scroll position.
+   * To pause reordering, such as while an order is saved, keep it on and ignore
+   * `onColumnOrderChange`, with `columnOrder` controlled.
+   *
    * @default false
    */
   isColumnReorderable?: boolean;

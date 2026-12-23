@@ -1,4 +1,6 @@
-import { act, renderWithRoot, screen } from '../../test';
+import { Profiler } from 'react';
+
+import { act, renderWithRoot, screen, wait } from '../../test';
 import { dragDataTransfer, fireDragEvent } from '../../test/drag';
 import { DataTable } from '../DataTable/DataTable';
 import { ItemTable } from '../ItemTable/ItemTable';
@@ -200,21 +202,21 @@ async function frames(count: number) {
   for (let i = 0; i < count; i++) await frame();
 }
 
+beforeEach(() => {
+  if (!/Chrome/.test(navigator.userAgent)) return;
+
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(SAFARI);
+  // Chromium names itself here too, and only where the page is secure.
+  if ('userAgentData' in navigator)
+    vi.spyOn(navigator, 'userAgentData', 'get').mockReturnValue(undefined);
+});
+
+afterEach(() => vi.restoreAllMocks());
+
 describe.each(CASES)('A pointer drag in a scrolled $name', (test) => {
   const { isRow, list, items } = test;
   const axis = isRow ? 'scrollLeft' : 'scrollTop';
   const otherAxis = isRow ? 'scrollTop' : 'scrollLeft';
-
-  beforeEach(() => {
-    if (!/Chrome/.test(navigator.userAgent)) return;
-
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(SAFARI);
-    // Chromium names itself here too, and only where the page is secure.
-    if ('userAgentData' in navigator)
-      vi.spyOn(navigator, 'userAgentData', 'get').mockReturnValue(undefined);
-  });
-
-  afterEach(() => vi.restoreAllMocks());
 
   /** Scrolls, and picks up the item in the middle of the view. */
   async function start() {
@@ -362,5 +364,175 @@ describe.each(CASES)('A pointer drag in a scrolled $name', (test) => {
     const [order] = onReorder.mock.calls[0];
 
     expect(Math.abs(order.indexOf(source) - order.indexOf(target))).toBe(1);
+  });
+});
+
+/**
+ * React Aria scrolls only while the drop would land. Here one row takes it, and
+ * it starts out of view.
+ */
+describe('A pointer drag over rows that take no drop', () => {
+  async function start() {
+    const isTarget = vi.fn(({ id }: { id: string }) => id === 'r0');
+    const onDrop = vi.fn();
+    let commits = 0;
+
+    renderWithRoot(
+      <Profiler id="table" onRender={() => commits++}>
+        <ItemTable
+          data={rows(40)}
+          columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
+          height="400px"
+          paginationMode="off"
+          dropOnRow={{ isTarget, onDrop }}
+        />
+      </Profiler>,
+    );
+
+    const body = screen.getByRole('grid').querySelector('tbody')!;
+    const box = body.closest<HTMLElement>(table.scroller)!;
+
+    box.scrollTop = 600;
+    await vi.waitFor(() => expect(box.scrollTop).toBe(600));
+    await frames(5);
+
+    const view = box.getBoundingClientRect();
+    const top = Math.max(table.header().getBoundingClientRect().bottom, 0);
+    const bottom = Math.min(view.bottom, window.innerHeight);
+    const middle = (top + bottom) / 2;
+    const source = Array.from(
+      body.querySelectorAll<HTMLElement>('tr[data-element="Row"]'),
+    ).findLast((row) => row.getBoundingClientRect().top <= middle)!;
+    const data = dragDataTransfer();
+    const fire = async (type: string, y: number, element: Element = body) => {
+      fireDragEvent(element, type, data, y);
+      await frame();
+    };
+
+    await fire('dragstart', middle, source);
+    await frame();
+    await fire('dragenter', middle);
+
+    return {
+      box,
+      top,
+      bottom,
+      middle,
+      isTarget,
+      onDrop,
+      data,
+      commits: () => commits,
+      targets: () => body.querySelectorAll('tr[data-drop-target]').length,
+      fire,
+      hold: async (y: number, times = 12) => {
+        for (let i = 0; i < times; i++) await fire('dragover', y);
+      },
+      end: () => fire('dragend', middle, source),
+    };
+  }
+
+  it('scrolls the table at its edges, and nowhere else', async () => {
+    const { box, top, bottom, middle, targets, data, fire, hold, end } =
+      await start();
+
+    // Outside the 20px at each edge.
+    await hold(top + 24);
+    await hold(bottom - 24);
+    await hold(middle);
+    expect(box.scrollTop).toBe(600);
+
+    await hold(top + 6, 10);
+
+    const up = box.scrollTop;
+
+    expect(up).toBeLessThan(600);
+    expect(data.dropEffect).toBe('none');
+    expect(targets()).toBe(0);
+
+    await hold(bottom - 6, 5);
+    expect(box.scrollTop).toBeGreaterThan(up);
+
+    // It stops with the pointer away from the edge, out of the table, or let go.
+    const rest = box.scrollTop;
+
+    await hold(middle);
+    expect(box.scrollTop).toBe(rest);
+    await hold(top + 6, 1);
+
+    const left = box.scrollTop;
+
+    await fire('dragleave', top + 6);
+    await frames(5);
+    expect(box.scrollTop).toBe(left);
+    await end();
+    await frames(5);
+    expect(box.scrollTop).toBe(left);
+  });
+
+  it('reaches the row that takes the drop', async () => {
+    const { box, top, targets, onDrop, fire, hold, end } = await start();
+
+    for (let i = 0; i < 60 && box.scrollTop; i++) await hold(top + 6, 1);
+
+    expect(box.scrollTop).toBe(0);
+    // In `act()`: the drop reads the target React has rendered.
+    await act(() => fire('dragover', top + 7));
+    expect(targets()).toBe(1);
+    await fire('drop', top + 7);
+    await end();
+    await vi.waitFor(() => expect(onDrop).toHaveBeenCalledTimes(1));
+    expect(onDrop.mock.calls[0][1]).toMatchObject({ id: 'r0' });
+  });
+
+  it('leaves the page alone, as over an item that takes the drop', async () => {
+    renderWithRoot(
+      <div style={{ height: 3000 }}>
+        <Tabs isReorderable type="radio" placement="left" onReorder={() => {}}>
+          {range(60).map((i) => (
+            <Tab key={`k${i}`} title={`Tab ${i}`} />
+          ))}
+        </Tabs>
+      </div>,
+    );
+
+    const list = screen.getByRole('tablist');
+    const page = document.scrollingElement!;
+    // A drag from elsewhere, which no tab takes.
+    const data = dragDataTransfer();
+
+    data.setData('text/plain', 'elsewhere');
+    expect(page.scrollHeight).toBeGreaterThan(page.clientHeight);
+    expect(list.getBoundingClientRect().bottom).toBeGreaterThan(
+      window.innerHeight,
+    );
+
+    fireDragEvent(list, 'dragenter', data, window.innerHeight / 2);
+
+    for (let i = 0; i < 5; i++) {
+      fireDragEvent(list, 'dragover', data, window.innerHeight - 6);
+      await frame();
+    }
+
+    expect(data.dropEffect).toBe('none');
+    expect(page.scrollTop).toBe(0);
+  });
+
+  it('renders nothing, and asks only for the row under the pointer', async () => {
+    const { middle, isTarget, commits, hold, end } = await start();
+
+    // The table renders once more when the scroll that brought it here ends.
+    await hold(middle + 5, 1);
+    await wait(500);
+
+    const before = commits();
+
+    isTarget.mockClear();
+    await hold(middle + 5, 10);
+    expect(isTarget).not.toHaveBeenCalled();
+
+    for (let i = 0; i < 10; i++) await hold(middle - i * 3, 1);
+    expect(isTarget).toHaveBeenCalledTimes(20);
+    expect(commits()).toBe(before);
+    await end();
   });
 });
