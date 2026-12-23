@@ -193,6 +193,8 @@ The title slots map onto the `Item` rendered inside the header cell, so a header
 }
 ```
 
+To color the whole header cell, not only the title, use the column's `color` with `colorScope: ['header']`. The title gets a text color that stays readable on it in light, dark and high contrast, unless you pass your own `{ fill, text }` pair.
+
 `header.render(ctx)` takes over the cell's content entirely.
 
 The header follows `column.align`: its title lines up with the values below it, at the start, centred or at the end. On a sortable column the sort arrow sits beside the title, on the side away from that edge: after the title, or before it in an end-aligned column (`↑ Orders`), so the title stays flush with the numbers. A centred title is itself centred, with the arrow beside it, unless a `header.description` needs the room beside the actions. The arrow goes after your `header.suffix` (before your `header.prefix` at the end) and stays on the title's line above a `header.description`; `header.rightIcon` follows the title and its arrow. The header's `actions` and its `menu`'s `⋮` take the cell's end, whatever its alignment. The arrow keeps its place, so toggling a sort never shifts the title, and the title truncates before the arrow or the actions give way. Hidden actions keep their place too, except in an end-aligned column, where they would hold the title off the numbers: there the title gives way as they show.
