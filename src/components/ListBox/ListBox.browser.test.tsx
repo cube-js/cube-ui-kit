@@ -897,6 +897,24 @@ describe('ListBox focus outside the rendered window', () => {
     await expectFocusedInView(name);
   });
 
+  // As on a busy page, which handles the keys it queued in one frame.
+  it('scrolls to where the last of two keys in one frame moves focus', async () => {
+    renderList();
+    await userEvent.click(screen.getByRole('option', { name: 'Item 0' }));
+
+    for (const key of ['End', 'Home']) {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+      // React commits in a microtask, well within the frame.
+      await Promise.resolve();
+    }
+    // Long enough for the scroll to the end to be repeated.
+    await wait(100);
+
+    await expectFocusedInView('Item 0');
+  });
+
   it.each([
     ['{End}', 'Item 999'],
     ['{End}{Home}', 'Item 0'],

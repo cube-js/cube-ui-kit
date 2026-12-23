@@ -771,7 +771,7 @@ function getOptionElement(
 /**
  * Brings the option keyed `key` wholly into view, scrolling as little as it
  * takes. One a virtualized list hasn't rendered is scrolled to by its index,
- * which renders it.
+ * which renders it. Returns whether it was.
  */
 function scrollToOption(
   scrollElement: HTMLElement,
@@ -779,7 +779,7 @@ function scrollToOption(
   items: readonly CollectionNode<unknown>[],
   virtualizer: Virtualizer<HTMLDivElement, Element> | null,
   isKeptForFocus = false,
-): void {
+): boolean {
   const itemElement = getOptionElement(scrollElement, key);
 
   // An option rendered only because it has focus is scrolled to by index, as
@@ -787,11 +787,11 @@ function scrollToOption(
   if (!itemElement || isKeptForFocus) {
     const index = items.findIndex((item) => item.key === key);
 
-    if (virtualizer && index !== -1) {
-      virtualizer.scrollToIndex(index, { align: 'auto' });
-    }
+    if (!virtualizer || index === -1) return false;
 
-    return;
+    virtualizer.scrollToIndex(index, { align: 'auto' });
+
+    return true;
   }
 
   const scrollTop = scrollElement.scrollTop;
@@ -806,6 +806,8 @@ function scrollToOption(
   if (itemTop < scrollTop || itemBottom > viewportBottom) {
     itemElement.scrollIntoView({ block: 'nearest', behavior: 'auto' });
   }
+
+  return false;
 }
 
 /** Rows the virtualizer renders past each end of the visible range. */
@@ -1666,6 +1668,42 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   const isFocusedKeptForFocus = () =>
     isOutOfRange(focusedIndex, longestRows, rowVirtualizer.range);
 
+  // Brings the focused option into view. A frame after a scroll by index,
+  // react-virtual checks where the list is, and scrolls there again if it is
+  // elsewhere. So a key pressed in between (End, then Home) waits for that
+  // check: its scroll would be undone.
+  const indexScrollRef = useRef<'none' | 'checked' | 'awaited'>('none');
+  const scrollFocusedIntoView = useEvent(() => {
+    const scrollElement = scrollRef.current;
+
+    if (focusedKey == null || !scrollElement) return;
+
+    if (indexScrollRef.current !== 'none') {
+      indexScrollRef.current = 'awaited';
+
+      return;
+    }
+
+    const isByIndex = scrollToOption(
+      scrollElement,
+      focusedKey,
+      itemsArray,
+      shouldVirtualize ? rowVirtualizer : null,
+      isFocusedKeptForFocus(),
+    );
+
+    if (!isByIndex) return;
+
+    indexScrollRef.current = 'checked';
+    // Runs right after the check, which was requested first.
+    requestAnimationFrame(() => {
+      const isAwaited = indexScrollRef.current === 'awaited';
+
+      indexScrollRef.current = 'none';
+      if (isAwaited) scrollFocusedIntoView();
+    });
+  });
+
   // The list never narrows while mounted: not as virtual rows scroll in and
   // out, nor when a filter leaves only short options.
   const heldWidth = useHeldWidth(scrollRef);
@@ -1719,13 +1757,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
       return;
     }
 
-    scrollToOption(
-      scrollElement,
-      focusedKey,
-      itemsArray,
-      shouldVirtualize ? rowVirtualizer : null,
-      isKeptForFocus,
-    );
+    scrollFocusedIntoView();
   }, [
     focusedKey,
     itemsArray,
@@ -1734,6 +1766,7 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
     canLoadMore,
     focusedIndex,
     longestRows,
+    scrollFocusedIntoView,
   ]);
 
   // Shows the focused option after a navigation key. A key that moves focus
@@ -1742,24 +1775,9 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   // viewer scrolled away, changes nothing, so it scrolls here. The lists that
   // move focus from an input call it through `stateRef`.
   const scrollToFocusedOption = () => {
-    const focusedKey = listState.selectionManager.focusedKey;
-    const scrollElement = scrollRef.current;
-
-    if (
-      focusedKey == null ||
-      focusedKey !== lastFocusedKeyRef.current ||
-      !scrollElement
-    ) {
-      return;
+    if (listState.selectionManager.focusedKey === lastFocusedKeyRef.current) {
+      scrollFocusedIntoView();
     }
-
-    scrollToOption(
-      scrollElement,
-      focusedKey,
-      itemsArray,
-      shouldVirtualize ? rowVirtualizer : null,
-      isFocusedKeptForFocus(),
-    );
   };
 
   // Expose the list state instance via the provided ref (if any)
