@@ -1,5 +1,19 @@
 # @cube-dev/ui-kit
 
+## 0.241.2
+
+### Patch Changes
+
+- [#1926](https://github.com/cube-js/cube-ui-kit/pull/1926) [`dc008fba8`](https://github.com/cube-js/cube-ui-kit/commit/dc008fba8f5a614de2b80b037c9e261a2f8bf308) Thanks [@tenphi](https://github.com/tenphi)! - Dragging a selected row of an `ItemTable` now drags every selected row on the page, with the pointer or the keyboard. `dropOnRow`, `getRowDragData`, the drag preview and `isReorderable` all get the same rows, in the table's order. If your `onDrop` adds the rest of the selection itself, remove that code. `isReorderable` also reorders on a drag when the row keys are numbers.
+
+- [#1925](https://github.com/cube-js/cube-ui-kit/pull/1925) [`ed1c00ce9`](https://github.com/cube-js/cube-ui-kit/commit/ed1c00ce9e9065215085bc831cb2bfbc96417ac0) Thanks [@tenphi](https://github.com/tenphi)! - A `FilterPicker` trigger is now described to screen readers by its value (the selection, the `renderSummary` output or the placeholder) and has `aria-haspopup="dialog"`, as `Picker` does. `triggerDescription` is now part of the accessible description of the `Select`, `Picker` and `FilterPicker` triggers. `Picker` and `FilterPicker` leave out a value that is exactly the trigger's label, so it isn't read twice. Accessible names don't change, but a test that checks a trigger's exact description may need an update.
+
+- [#1927](https://github.com/cube-js/cube-ui-kit/pull/1927) [`e53c212d8`](https://github.com/cube-js/cube-ui-kit/commit/e53c212d889bcfca69cf9a878259a8ee448a0ae4) Thanks [@tenphi](https://github.com/tenphi)! - `ItemTable` and `DataTable` now keep their empty, no-results and error message in the middle of the visible part when the table is wider than its box, such as on a phone. It used to sit in the middle of the whole table, often off screen.
+
+- [#1922](https://github.com/cube-js/cube-ui-kit/pull/1922) [`add0ffd68`](https://github.com/cube-js/cube-ui-kit/commit/add0ffd68e32d58b485ebd670b39e2392190e6ba) Thanks [@tenphi](https://github.com/tenphi)! - A `Dialog` or `CommandMenu` in a bottom tray no longer runs past the bottom of the screen when it has more content than fits. Both now take the tray's own `90dvh` cap, so the last row and the footer show whole. A `height` you set still replaces the cap.
+
+- [#1926](https://github.com/cube-js/cube-ui-kit/pull/1926) [`dc008fba8`](https://github.com/cube-js/cube-ui-kit/commit/dc008fba8f5a614de2b80b037c9e261a2f8bf308) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable` now windows `dataType: 'number'` columns, as it does text columns, so a wide table of numbers mounts only the cells near the visible part. A number column with `cellStyles` of its own stays mounted.
+
 ## 0.241.1
 
 ### Patch Changes
