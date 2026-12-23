@@ -522,6 +522,11 @@ describe("Tab order of a tree row's own controls", () => {
 
 const FLAT: Row[] = MANY.slice(0, 4);
 const MENU = <Menu.Item key="open">Open</Menu.Item>;
+const LABEL_MENU = (
+  <Menu>
+    <Menu.Item key="finance">Finance</Menu.Item>
+  </Menu>
+);
 
 function renderFlat(props: Partial<CubeItemTableProps<Row>> = {}) {
   return renderBetweenButtons(
@@ -768,6 +773,36 @@ describe.each([
 
     expect(selected()).toEqual([]);
     expect(window.scrollY).toBe(0);
+  });
+
+  it('leaves the bulk bar and its menu a Tab away, and focus on the row', async () => {
+    renderRows({
+      bulkActions: [{ key: 'label', label: 'Label', menu: () => LABEL_MENU }],
+    });
+    await act(() => row(second).focus());
+    await key(' ');
+    await screen.findByRole('button', { name: 'Label' });
+    expect(focused()).toBe(`row ${second}`);
+
+    // The row's checkbox, the bar, then out.
+    const forward = await stops(tab, 4);
+
+    expect(forward.slice(0, 2)).toEqual([`${second}: Select row`, 'Label']);
+    expect(forward).toContain('After');
+
+    while (focused() !== 'Label') await shiftTab();
+    await key('{Enter}');
+    await screen.findByRole('menuitem', { name: 'Finance' });
+    await key('{Escape}');
+    await vi.waitFor(() => expect(focused()).toBe('Label'));
+
+    // The bar goes with the selection, and takes no focus from the row.
+    while (focused() !== `row ${second}`) await shiftTab();
+    await key(' ');
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Label' })).toBeNull(),
+    );
+    expect(focused()).toBe(`row ${second}`);
   });
 
   it('toggles once while it is held', async () => {
