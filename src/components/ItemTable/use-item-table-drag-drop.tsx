@@ -1,12 +1,15 @@
 import { useMemo } from 'react';
 
 import { useEvent } from '../../hooks/use-event';
-import { isTableTreeDescendant } from '../TableBase/table-tree';
+import { hasTableTreeAncestorIn } from '../TableBase/table-tree';
+import { deriveTreeSelection } from '../TableBase/use-table-selection';
 
 import { ItemTableDragPreview } from './ItemTableDragPreview';
 
 import type { Key } from '@react-types/shared';
+import type { DragSelection } from '../DraggableCollection/DraggableCollection';
 import type { TableTreeModel } from '../TableBase/table-tree';
+import type { CubeTableSelectionState } from '../TableBase/use-table-selection';
 import type { CubeItemTableProps } from './types';
 
 export interface UseItemTableDragDropOptions<T> extends Pick<
@@ -20,30 +23,67 @@ export interface UseItemTableDragDropOptions<T> extends Pick<
   getRowKey: (row: T, index: number) => Key;
   treeModel: TableTreeModel<T> | null;
   isReorderable: boolean;
-}
-
-/** The dragged keys whose ancestors are not being dragged as well. */
-function getTopmostKeys(
-  keys: Key[],
-  parentOf: ReadonlyMap<Key, Key | null>,
-): Key[] {
-  const keySet = new Set(keys);
-
-  return keys.filter((key) => {
-    let parent = parentOf.get(key);
-    while (parent != null) {
-      if (keySet.has(parent)) return false;
-      parent = parentOf.get(parent);
-    }
-    return true;
-  });
+  selection: Pick<
+    CubeTableSelectionState<T>,
+    'isEnabled' | 'isSelected' | 'canSelect' | 'isRowDisabled' | 'collection'
+  >;
+  isRowSelectable?: (row: T) => boolean;
+  /**
+   * A search hides rows of a tree whose branches reflect their children's
+   * selection, so a branch can read as selected for the ones on screen alone.
+   */
+  hasHiddenBranchRows: boolean;
 }
 
 /**
- * Row drag and drop: reordering flat rows, dropping rows onto a row, the
- * preview under the cursor and what a row carries out of the table. Returns
- * the props `DraggableCollection` takes for them, each handler `undefined`
- * while its feature is off, and whether any feature is on.
+ * The keys selected in the whole tree, where a search doesn't hide the row that
+ * keeps its parent unchecked. Dragging that parent would take the row along.
+ */
+function selectedInWholeTree<T>(
+  treeModel: TableTreeModel<T>,
+  {
+    isSelected,
+    canSelect,
+  }: Pick<CubeTableSelectionState<T>, 'isSelected' | 'canSelect'>,
+  isRowSelectable: ((row: T) => boolean) | undefined,
+): ReadonlySet<Key> {
+  const { roots, byKey, childrenOf } = treeModel;
+
+  return deriveTreeSelection(
+    new Set([...byKey.keys()].filter(isSelected)),
+    roots.map((node) => node.key),
+    childrenOf,
+    (key) => canSelect(key) && (isRowSelectable?.(byKey.get(key)!.row) ?? true),
+  ).checked;
+}
+
+/**
+ * Reads the rows of a drag's keys, once per drag, which keeps its set of keys:
+ * one keyboard step can ask about many targets that `isAllowed` refuses.
+ */
+function draggedRowsReader<T>(rowByKey: ReadonlyMap<string, T>) {
+  const cache = new WeakMap<ReadonlySet<Key>, T[]>();
+
+  return (keys: ReadonlySet<Key>): T[] => {
+    let rows = cache.get(keys);
+
+    if (!rows) {
+      rows = Array.from(keys, (key) => rowByKey.get(String(key))).filter(
+        (row): row is T => row !== undefined,
+      );
+      cache.set(keys, rows);
+    }
+
+    return rows;
+  };
+}
+
+/**
+ * Row drag and drop: reordering flat rows, dropping rows onto a row, which
+ * selected rows a drag of one of them takes, the preview under the cursor and
+ * what a row carries out of the table. Returns the props `DraggableCollection`
+ * takes for them, each handler `undefined` while its feature is off, and
+ * whether any feature is on.
  */
 export function useItemTableDragDrop<T>({
   rows,
@@ -51,6 +91,9 @@ export function useItemTableDragDrop<T>({
   getRowKey,
   treeModel,
   isReorderable,
+  selection,
+  isRowSelectable,
+  hasHiddenBranchRows,
   onReorder,
   dropOnRow,
   getItemDragInfo,
@@ -87,35 +130,32 @@ export function useItemTableDragDrop<T>({
     return map;
   }, [rows, rowKeys, getRowKey]);
 
+  const getDraggedRows = useMemo(
+    () => draggedRowsReader(rowByKeyForDrop),
+    [rowByKeyForDrop],
+  );
+
   /**
    * The rows a drop of `draggedKeys` on `targetKey` hands `onDrop`, or `null`
    * when that drop would do nothing. The hover asks the same question, so a row
    * is offered as the target only when the drop would land.
    */
-  const resolveItemDrop = (targetKey: Key, draggedKeys: Key[]) => {
+  const resolveItemDrop = (targetKey: Key, draggedKeys: ReadonlySet<Key>) => {
     if (!dropOnRow) return null;
 
     const target = rowByKeyForDrop.get(String(targetKey));
 
     if (!target || !dropOnRow.isTarget(target)) return null;
 
-    const topmostDraggedKeys = treeModel
-      ? getTopmostKeys(draggedKeys, treeModel.parentOf)
-      : draggedKeys;
-
+    // Rows cannot be dropped on one of themselves, or inside it.
     if (
-      treeModel &&
-      topmostDraggedKeys.some((key) =>
-        isTableTreeDescendant(treeModel, targetKey, key),
-      )
+      draggedKeys.has(targetKey) ||
+      (treeModel && hasTableTreeAncestorIn(treeModel, targetKey, draggedKeys))
     ) {
       return null;
     }
 
-    const dragged = topmostDraggedKeys
-      .map((key) => rowByKeyForDrop.get(String(key)))
-      // A row cannot be dropped on itself.
-      .filter((row): row is T => row !== undefined && row !== target);
+    const dragged = getDraggedRows(draggedKeys);
 
     if (!dragged.length) return null;
     if (dropOnRow.isAllowed && !dropOnRow.isAllowed(dragged, target)) {
@@ -126,7 +166,7 @@ export function useItemTableDragDrop<T>({
   };
 
   const handleItemDrop = useEvent((targetKey: Key, draggedKeys: Key[]) => {
-    const drop = resolveItemDrop(targetKey, draggedKeys);
+    const drop = resolveItemDrop(targetKey, new Set(draggedKeys));
 
     if (drop) void dropOnRow!.onDrop(drop.dragged, drop.target);
   });
@@ -141,7 +181,7 @@ export function useItemTableDragDrop<T>({
   ));
 
   const shouldAcceptItemDrop = useEvent(
-    (targetKey: Key, draggedKeys: Key[]) =>
+    (targetKey: Key, draggedKeys: ReadonlySet<Key>) =>
       resolveItemDrop(targetKey, draggedKeys) != null,
   );
 
@@ -152,15 +192,73 @@ export function useItemTableDragDrop<T>({
   };
 
   const canReorder = !treeModel && isReorderable;
+  // Reordering, dropping onto a row and dragging rows out of the table all
+  // need the drag machinery.
+  const isEnabled = canReorder || dropOnRow != null || getRowDragData != null;
+
+  const {
+    isEnabled: isSelectable,
+    isSelected: isRowSelected,
+    canSelect,
+    isRowDisabled,
+    collection,
+  } = selection;
+
+  /**
+   * The rows a drag of a selected row takes: the page's selected rows, in its
+   * order, a tree's without those that go along with a selected ancestor. The
+   * same object until the rows or the selection change, so that rendering a
+   * row or moving a drag never walks the rows again.
+   */
+  const dragSelection = useMemo((): DragSelection | undefined => {
+    if (!isEnabled || !isSelectable) return undefined;
+
+    const whole =
+      treeModel && hasHiddenBranchRows
+        ? selectedInWholeTree(
+            treeModel,
+            { isSelected: isRowSelected, canSelect },
+            isRowSelectable,
+          )
+        : null;
+    const isSelected = (key: Key) =>
+      isRowSelected(key) && (whole?.has(key) ?? true);
+
+    const selectedKeys = new Set(
+      collection
+        .getKeys()
+        .filter((key) => isSelected(key) && !isRowDisabled(key)),
+    );
+
+    return {
+      isSelected,
+      selectedKeys: treeModel
+        ? new Set(
+            [...selectedKeys].filter(
+              (key) => !hasTableTreeAncestorIn(treeModel, key, selectedKeys),
+            ),
+          )
+        : selectedKeys,
+    };
+  }, [
+    isEnabled,
+    isSelectable,
+    collection,
+    isRowSelected,
+    canSelect,
+    isRowDisabled,
+    treeModel,
+    isRowSelectable,
+    hasHiddenBranchRows,
+  ]);
 
   return {
-    // Reordering, dropping onto a row and dragging rows out of the table all
-    // need the drag machinery.
-    isEnabled: canReorder || dropOnRow != null || getRowDragData != null,
+    isEnabled,
     orderedKeys,
     onReorder: canReorder ? handleReorder : undefined,
     onItemDrop: dropOnRow ? handleItemDrop : undefined,
     shouldAcceptItemDrop: dropOnRow ? shouldAcceptItemDrop : undefined,
+    dragSelection,
     renderPreview: getItemDragInfo ? renderDragPreview : undefined,
     getItemData: getRowDragData ? getItemData : undefined,
   };

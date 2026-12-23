@@ -306,6 +306,38 @@ describe('ListBox listGap', () => {
         ?.getBoundingClientRect();
     }
 
+    // The list ends the drag here, not the option, which then has to hear of it.
+    it('shows no option as dragged after Escape', async () => {
+      renderWithRoot(
+        <ListBox isReorderable aria-label="Colors" onReorder={() => {}}>
+          <ListBox.Item key="red">Red</ListBox.Item>
+          <ListBox.Item key="green">Green</ListBox.Item>
+        </ListBox>,
+      );
+
+      const red = screen.getByRole('option', { name: 'Red' });
+
+      // From here on, Escape changes no input modality, which would render
+      // every option of a reorderable list by itself.
+      await userEvent.tab();
+      await act(async () => {
+        fireDragEvent(
+          red,
+          'dragstart',
+          dragDataTransfer(),
+          red.getBoundingClientRect().top + 5,
+        );
+      });
+      await vi.waitFor(() => expect(red).toHaveAttribute('data-dragging'));
+      await act(async () => {
+        document.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        );
+      });
+
+      expect(red).not.toHaveAttribute('data-dragging');
+    });
+
     it('centres the drop indicator in the gap, and keeps the list its height', async () => {
       renderWithRoot(
         <div style={{ width: 300 }}>
@@ -493,6 +525,10 @@ describe('ListBox virtualized option heights', () => {
     },
   ];
 
+  const OPTIONS = METRICS.map((metric) => (
+    <ListBox.Item key={metric.key}>{metric.label}</ListBox.Item>
+  ));
+
   // Labels wrap rather than truncate, as in Cube Cloud's question card.
   const WRAPPING = { Label: { whiteSpace: 'normal' } };
 
@@ -638,6 +674,98 @@ describe('ListBox virtualized option heights', () => {
     expect(gaps()).toEqual(Array(next(METRICS).length - 1).fill(1));
   });
 
+  // The options are the same elements, so none of them renders.
+  it('paints no overlap when the list narrows', async () => {
+    let setWidth: (width: number) => void = () => {};
+
+    function Resizable() {
+      const [width, updateWidth] = useState(500);
+
+      useEffect(() => {
+        setWidth = updateWidth;
+      });
+
+      return (
+        <div style={{ width }}>
+          <ListBox aria-label="Metrics" optionStyles={WRAPPING}>
+            {OPTIONS}
+          </ListBox>
+        </div>
+      );
+    }
+
+    renderWithRoot(<Resizable />);
+
+    const list = screen.getByRole('listbox');
+
+    await vi.waitFor(() => expect(gaps()).toEqual([1, 1, 1]));
+    await settled(list);
+
+    // A mutation observer runs right after the commit, before any
+    // ResizeObserver could correct it.
+    const seen: number[][] = [];
+    const observer = new MutationObserver(() => seen.push(gaps()));
+
+    observer.observe(document.body, {
+      attributes: true,
+      subtree: true,
+    });
+    setTimeout(() => setWidth(180));
+    await vi.waitFor(() => expect(seen).not.toEqual([]));
+    await settled(list);
+    observer.disconnect();
+
+    expect(seen.filter((current) => current.some((gap) => gap < 0))).toEqual(
+      [],
+    );
+    expect(gaps()).toEqual([1, 1, 1]);
+  });
+
+  // An option out of view isn't measured again, so its height has to outlive
+  // the change.
+  it('keeps the measured heights when listGap changes', async () => {
+    const options = Array.from({ length: 40 }, (_, index) => (
+      <ListBox.Item key={index}>
+        {`${METRICS[index % 4].label}, number ${index}`}
+      </ListBox.Item>
+    ));
+    const list = (listGap: number) => (
+      <div style={{ width: 180 }}>
+        <ListBox
+          aria-label="Metrics"
+          height="200px"
+          optionStyles={WRAPPING}
+          listGap={listGap}
+        >
+          {options}
+        </ListBox>
+      </div>
+    );
+    const { rerender } = renderWithRoot(list(1));
+    const listElement = screen.getByRole('listbox');
+    const scroller = listElement.parentElement!;
+
+    // Measures every option on the way down.
+    await vi.waitFor(async () => {
+      scroller.scrollTop += 150;
+      await settled(listElement);
+      expect(screen.getByText(/number 39$/)).toBeInTheDocument();
+      expect(
+        scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight,
+      ).toBeLessThan(2);
+    }, 10000);
+
+    const { height } = listElement.getBoundingClientRect();
+
+    rerender(list(9));
+    await settled(listElement);
+
+    expect(gaps().at(-1)).toBe(9);
+    expect(listElement.getBoundingClientRect().height).toBeCloseTo(
+      height + 8 * (options.length - 1),
+    );
+  });
+
   // Cube Cloud saw a height that never settled (CUB-10898): each measure
   // re-rendered the list, which measured again, until React gave up with
   // "Maximum update depth exceeded" and the page went with it. Here one option
@@ -768,6 +896,62 @@ describe('ListBox focus outside the rendered window', () => {
 
     await expectFocusedInView(name);
   });
+
+  // As quick keys do, or the ones a busy page has queued. Wrapped labels are
+  // taller than estimated, so the scroll to the end takes a few frames.
+  it.each([
+    ['one frame', 0, 'one-line', {}],
+    ['one frame', 0, 'wrapped', { Label: { whiteSpace: 'normal' } }],
+    ['two frames', 1, 'wrapped', { Label: { whiteSpace: 'normal' } }],
+    ['three frames', 2, 'wrapped', { Label: { whiteSpace: 'normal' } }],
+  ])(
+    'scrolls to where the last of two keys within %s moves focus',
+    async (_name, frames, _labels, optionStyles) => {
+      renderWithRoot(
+        <div style={{ width: 180 }}>
+          <ListBox
+            aria-label="Items"
+            height="30x"
+            items={ITEMS}
+            optionStyles={optionStyles}
+          >
+            {(item: (typeof ITEMS)[number]) => (
+              <ListBox.Item key={item.key} textValue={item.label}>
+                {`${item.label} with a label longer than the list is wide`}
+              </ListBox.Item>
+            )}
+          </ListBox>
+        </div>,
+      );
+
+      const press = async (key: string) => {
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+        // React commits in a microtask, well within the frame.
+        await Promise.resolve();
+      };
+
+      await userEvent.click(screen.getAllByRole('option')[0]);
+      await press('End');
+      for (let frame = 0; frame < frames; frame++) {
+        await new Promise(requestAnimationFrame);
+      }
+      await press('Home');
+      // Long enough for every repeat of the scroll to the end.
+      await wait(500);
+
+      const [first] = screen.getAllByRole('option');
+
+      expect(first).toHaveFocus();
+      expect(first).toHaveAttribute('data-key', ITEMS[0].key);
+      expect(isInView(first)).toBe(true);
+    },
+  );
 
   it.each([
     ['{End}', 'Item 999'],

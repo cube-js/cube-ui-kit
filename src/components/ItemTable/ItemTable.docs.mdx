@@ -955,6 +955,8 @@ That buys the keyboard path as well as the pointer one: the grid takes a single 
 
 `onReorder` reports the whole key order rather than just the moved row, so the result can be persisted without reconstructing it.
 
+Dragging a selected row drags the whole selection, with the pointer or the keyboard: the rows land together at the drop position and keep their order. A row that isn't selected drags alone and leaves the selection as it is, and Alt+Arrow always moves the focused row alone. Only rows on the current page go: a selected row that is disabled, on another page or hidden by a search stays where it is.
+
 <Canvas of={ItemTableStories.Reorderable} />
 
 ### Dropping Rows onto a Row
@@ -976,6 +978,8 @@ Some tables move rows _into_ other rows rather than around them — a workbook i
 This is a **different case from reordering**, and usually the only one a given table wants: Cloud's Workbooks page drags items into folders and never reorders them. The story below is that shape.
 
 A row is offered as the drop target only when the drop would land: `isTarget` accepts it and `isAllowed` accepts the dragged rows with it. Both run on every pointer move and keyboard step of a drag, so keep them cheap and free of side effects. Only the table's own rows drop onto a row: a drag from elsewhere offers no target. The table rings the target row in purple, and a keyboard drag moves focus with it, scrolling it into view: Enter drops on the focused row, and Escape puts focus back on the row picked up.
+
+A drag of a selected row takes the selection here too, by the rules in [Reordering Rows](#reordering-rows): `isAllowed` and `onDrop` get every dragged row in the table's order, `getItemDragInfo`'s preview shows their count, and a screen reader hears it before the drag starts. In a tree, a selected row under another selected row goes with it and isn't counted. A parent whose checkbox is checked moves whole, a disabled child included. When a search hides some of its unchecked children, only the checked ones on screen move with the rest of the selection, and dragging the parent itself moves it alone. A folder that is itself selected is no target for its own selection.
 
 They do compose if you need it — set `isReorderable` as well and a row that refuses a drop falls back to reordering — but that combination is rare. Cloud has to treat them as mutually exclusive because ag-grid cannot express both at once; that restriction does not carry over.
 
@@ -1014,7 +1018,7 @@ const { dropProps, isDropTarget } = useDrop({
 });
 ```
 
-It enables dragging on its own, so rows that are only ever dragged out need nothing else, and it composes with `dropOnRow` and `isReorderable`. The table reports nothing for a drop outside it: the target's own `onDrop` does. A keyboard drag reaches the target as well, as long as the target can take focus; the story's Home is a button. A row with a link or `onRowAction` still opens on Enter, and Alt+Enter picks it up.
+It enables dragging on its own, so rows that are only ever dragged out need nothing else, and it composes with `dropOnRow` and `isReorderable`. A drag of a selected row carries one item per selected row. The table reports nothing for a drop outside it: the target's own `onDrop` does. A keyboard drag reaches the target as well, as long as the target can take focus; the story's Home is a button. A row with a link or `onRowAction` still opens on Enter, and Alt+Enter picks it up.
 
 ### Column Resize
 

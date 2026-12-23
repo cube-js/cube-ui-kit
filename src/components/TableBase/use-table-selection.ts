@@ -74,7 +74,7 @@ function toSelection(keys: Key[] | 'all' | undefined): Selection | undefined {
   return keys === 'all' ? 'all' : new Set(keys);
 }
 
-function deriveTreeSelection(
+export function deriveTreeSelection(
   source: ReadonlySet<Key>,
   rootKeys: readonly Key[],
   childrenOf: ReadonlyMap<Key, readonly Key[]>,

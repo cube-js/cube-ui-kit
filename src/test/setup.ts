@@ -34,12 +34,17 @@ configure({ testIdAttribute: 'data-qa', asyncUtilTimeout: 15000 });
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 // Mock @tanstack/react-virtual for test environment
-vi.mock('@tanstack/react-virtual', () => ({
-  useVirtualizer: vi
-    .fn()
-    .mockImplementation(({ count = 0, getItemKey }: any) => ({
-      getVirtualItems: () =>
-        Array.from({ length: count }, (_, index) => ({
+vi.mock('@tanstack/react-virtual', async () => {
+  const { useState } = await import('react');
+
+  const createVirtualizer = (initialOptions: any) => {
+    const virtualizer = {
+      options: initialOptions,
+
+      getVirtualItems: () => {
+        const { count = 0, getItemKey } = virtualizer.options;
+
+        return Array.from({ length: count }, (_, index) => ({
           index,
           key: typeof getItemKey === 'function' ? getItemKey(index) : index,
           start: index * 40,
@@ -47,16 +52,32 @@ vi.mock('@tanstack/react-virtual', () => ({
           // A real virtual item always has one. Without it, a table's bottom
           // spacer (`getTotalSize() - last.end`) renders with `height: NaN`.
           end: (index + 1) * 40,
-        })),
-      getTotalSize: () => count * 40,
+        }));
+      },
+      getTotalSize: () => (virtualizer.options.count ?? 0) * 40,
 
       scrollToIndex: vi.fn(),
 
       measure: vi.fn(),
 
       measureElement: vi.fn(),
-    })),
-}));
+    };
+
+    return virtualizer;
+  };
+
+  return {
+    // One instance per component, as the real hook keeps: a new one on each
+    // render would render every memoized row.
+    useVirtualizer: vi.fn().mockImplementation((options: any) => {
+      const [virtualizer] = useState(() => createVirtualizer(options));
+
+      virtualizer.options = options;
+
+      return virtualizer;
+    }),
+  };
+});
 
 /*
  * What the suite drops from the console. `console-guard.ts` fails a test on

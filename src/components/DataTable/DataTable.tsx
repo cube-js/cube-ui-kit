@@ -28,6 +28,7 @@ import {
   isColumnDraggable,
   useColumnOrder,
 } from '../TableBase/use-column-order';
+import { NUMERIC_CELL_STYLES } from '../TableBase/use-column-window';
 import { useContainerWidth } from '../TableBase/use-container-width';
 import {
   freezeColumnWidths,
@@ -106,9 +107,6 @@ function buildColumnModel<T>(
 
   return { columns, headerPaths };
 }
-
-/** What `dataType: 'number'` adds to a column's own `cellStyles`. */
-const NUMERIC_CELL_STYLES: Styles = { fontVariantNumeric: 'tabular-nums' };
 
 /**
  * The merge per consumer object, so a `cellStyles` that returns a shared
