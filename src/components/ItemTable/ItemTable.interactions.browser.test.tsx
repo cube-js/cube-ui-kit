@@ -1,3 +1,4 @@
+import { setInteractionModality } from '@react-aria/interactions';
 import { cdp, userEvent as realInput } from 'vitest/browser';
 
 import { act, render, renderWithRoot, screen, within } from '../../test';
@@ -6,7 +7,7 @@ import { Root } from '../Root/Root';
 
 import { ItemTable } from './ItemTable';
 
-import type { CubeItemTableColumn } from './types';
+import type { CubeItemTableColumn, CubeItemTableProps } from './types';
 
 interface Row {
   id: string;
@@ -25,7 +26,7 @@ const COLUMNS: CubeItemTableColumn<Row>[] = [
 ];
 const LONG_TEXT =
   'A complete description that is much too long to fit inside this narrow table cell';
-const grid = () => screen.getByRole('grid');
+const grid = () => screen.queryByRole('grid') ?? screen.getByRole('treegrid');
 const row = (key: string) =>
   grid().querySelector<HTMLTableRowElement>(
     `tbody tr[data-element="Row"][data-key="${key}"]`,
@@ -846,6 +847,328 @@ describe('ItemTable flat virtual focus', () => {
     await act(() => resting!.focus());
     await key('{ArrowDown}');
     expect(document.activeElement).toBe(resting!.nextElementSibling);
+  });
+});
+
+describe('ItemTable flat virtual focus over rows of very different heights', () => {
+  // From about 145px to 520px tall, against an estimate of one line: the rows
+  // measured on the way move the scroller far past where a move aimed.
+  const SENTENCE =
+    'A long sentence that wraps over many lines in one narrow column. ';
+  const TALL_ROWS: Row[] = Array.from({ length: 200 }, (_, index) => ({
+    id: `r${index}`,
+    name: `Record ${index}`,
+    description: SENTENCE.repeat(1 + (index % 4)),
+  }));
+  const TALL_COLUMNS = [
+    COLUMNS[0],
+    { ...COLUMNS[1], width: 110, autoHeight: true },
+  ];
+
+  function renderTallTable(props: Partial<CubeItemTableProps<Row>> = {}) {
+    renderWithRoot(
+      <>
+        <button type="button">Before</button>
+        <ItemTable
+          isVirtualized
+          data={TALL_ROWS}
+          columns={TALL_COLUMNS}
+          height="320px"
+          // The columns' own width: stretched, their text takes fewer lines.
+          width="300px"
+          paginationMode="off"
+          onRowAction={() => {}}
+          {...props}
+        />
+      </>,
+    );
+  }
+
+  const scroller = () => grid().parentElement!;
+  const nextFrame = () => new Promise(requestAnimationFrame);
+
+  /** Until 200ms pass with no scroll, however long the rows take to measure. */
+  async function waitForScrollEnd() {
+    let top: number;
+
+    do {
+      top = scroller().scrollTop;
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 200)));
+    } while (scroller().scrollTop !== top);
+  }
+
+  /** Presses a key within the current task, which real input can't time. */
+  function press(name: string) {
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: name,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }
+
+  /**
+   * The row has focus once the scroll settles, clear of the header,
+   * or right under it when the row is taller than the room below.
+   */
+  async function expectEndsOn(record: string) {
+    await waitForScrollEnd();
+    expect(row(record)).toHaveFocus();
+
+    const sc = scroller();
+    const top = grid().querySelector('thead')!.getBoundingClientRect().bottom;
+    const bottom =
+      sc.getBoundingClientRect().top + sc.clientTop + sc.clientHeight;
+    const bounds = row(record).getBoundingClientRect();
+
+    if (bounds.height > bottom - top)
+      expect(Math.abs(bounds.top - top)).toBeLessThanOrEqual(1);
+    else {
+      expect(bounds.top).toBeGreaterThanOrEqual(top - 1);
+      expect(bounds.bottom).toBeLessThanOrEqual(bottom + 1);
+    }
+  }
+
+  it('ends every move on its row', async () => {
+    renderTallTable();
+    await enterTable();
+
+    await key('{End}');
+    await expectEndsOn('r199');
+    await key('{ArrowUp}');
+    await expectEndsOn('r198');
+    await key('{ArrowUp}');
+    await expectEndsOn('r197');
+    await key('{ArrowDown}');
+    await expectEndsOn('r198');
+    await key('{Home}');
+    await expectEndsOn('r0');
+    await key('{ArrowDown}');
+    await expectEndsOn('r1');
+  });
+
+  it('counts keys pressed before the scroll settles from the row the move goes to', async () => {
+    renderTallTable();
+    await enterTable();
+
+    await key('{End}{ArrowUp}{ArrowUp}');
+    await expectEndsOn('r197');
+  });
+
+  it('takes a key pressed while the row it goes to is unmounted', async () => {
+    renderTallTable();
+    await enterTable();
+
+    // Neither the row focus left nor the one it goes to is mounted.
+    let isPressed = false;
+    const observer = new MutationObserver(() => {
+      if (isPressed || row('r0') || row('r199')) return;
+      isPressed = true;
+      press('ArrowUp');
+    });
+
+    observer.observe(grid(), { childList: true, subtree: true });
+    await key('{End}');
+    await vi.waitFor(() => expect(isPressed).toBe(true));
+    observer.disconnect();
+    await expectEndsOn('r198');
+  });
+
+  it('gives up the row when focus leaves the table while it is unmounted', async () => {
+    renderTallTable();
+    await enterTable();
+
+    let isBlurred = false;
+    const observer = new MutationObserver(() => {
+      if (isBlurred || row('r0') || row('r199')) return;
+      isBlurred = true;
+      // As a press on text outside the table: focus goes to no element.
+      (document.activeElement as HTMLElement).blur();
+    });
+
+    observer.observe(grid(), { childList: true, subtree: true });
+    await key('{End}');
+    await vi.waitFor(() => expect(isBlurred).toBe(true));
+    observer.disconnect();
+    await waitForScrollEnd();
+
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  describe('in a tree without cell navigation', () => {
+    const TREE = { getRowChildren: () => undefined };
+    // The last row is one sentence, which fits under the header.
+    const FITTING = { ...TREE, data: TALL_ROWS.slice(0, 197) };
+
+    it('ends every jump with its row in view', async () => {
+      renderTallTable(FITTING);
+      await enterTable();
+
+      await key('{End}');
+      await expectEndsOn('r196');
+      await key('{Home}');
+      await expectEndsOn('r0');
+      await key('{End}');
+      await expectEndsOn('r196');
+    });
+
+    it('ends Page Down and Page Up with their row in view', async () => {
+      renderTallTable(FITTING);
+      await enterTable();
+
+      for (const name of ['PageDown', 'PageUp']) {
+        const from = (document.activeElement as HTMLElement).dataset.key;
+
+        await key(`{${name}}`);
+        await waitForScrollEnd();
+
+        const to = (document.activeElement as HTMLElement).dataset.key!;
+
+        expect(to).not.toBe(from);
+        await expectEndsOn(to);
+      }
+    });
+
+    it('shows the start of a last row taller than the table', async () => {
+      renderTallTable(TREE);
+      await enterTable();
+
+      await key('{End}');
+      await waitForScrollEnd();
+      expect(row('r199')).toHaveFocus();
+
+      const view = scroller().getBoundingClientRect();
+      const { top, height } = row('r199').getBoundingClientRect();
+
+      expect(height).toBeGreaterThan(view.height);
+      // React Aria's own scroll can leave it under the sticky header.
+      expect(top).toBeGreaterThanOrEqual(view.top - 1);
+      expect(top).toBeLessThan(view.top + view.height / 2);
+    });
+
+    it.each([1, 2, 4])(
+      'leaves a scroll made %s frames after a jump alone',
+      async (frames) => {
+        renderTallTable(TREE);
+        await enterTable();
+
+        press('End');
+        for (let frame = 0; frame < frames; frame++) await nextFrame();
+        scroller().scrollTop = 3000;
+        await waitForScrollEnd();
+
+        // Rows measured there may still shift it.
+        expect(scroller().scrollTop).toBeLessThan(5000);
+      },
+    );
+  });
+
+  it('leaves a pointer scroll alone after a move', async () => {
+    renderTallTable({ overscan: 0 });
+    await enterTable();
+    await key('{End}');
+    await expectEndsOn('r199');
+
+    await key('{ArrowUp}{ArrowUp}');
+    await wheelOver(scroller(), -3000);
+    await waitForScrollEnd();
+
+    expect(row('r197')).toBeNull();
+    expect(scroller()).toHaveFocus();
+  });
+
+  it('leaves a scroll alone in the frame after quick moves', async () => {
+    renderTallTable({ overscan: 0 });
+    await enterTable();
+    await act(() => {
+      scroller().scrollTop = 4000;
+    });
+    await waitForScrollEnd();
+
+    // From the first row on screen.
+    await act(() => scroller().focus());
+    await key('{ArrowDown}');
+    await waitForScrollEnd();
+
+    let last: string | undefined;
+
+    // In one go, a key per frame and then the scroll, before the virtualizer
+    // has read where the last move left the scroller.
+    await act(async () => {
+      for (let move = 0; move < 6; move++) {
+        press('ArrowDown');
+        await nextFrame();
+      }
+      last = (document.activeElement as HTMLElement).dataset.key;
+      scroller().scrollTop -= 1800;
+    });
+    await waitForScrollEnd();
+
+    expect(last).toBeDefined();
+    expect(row(last!)).toBeNull();
+    expect(scroller()).toHaveFocus();
+  });
+
+  it('leaves a scroll alone after a move that rendered no row', async () => {
+    renderTallTable({ overscan: 0 });
+    await enterTable();
+
+    const sc = scroller();
+    const edge = () => sc.getBoundingClientRect().top + sc.clientHeight;
+    let next: HTMLElement | undefined;
+
+    // Past rows no one has measured, which a scroll back will measure, to a
+    // one-sentence row, which fits the body, with a row before it. Which one
+    // comes up depends on the font.
+    for (let step = 0; step < 20 && !next; step++) {
+      await act(() => {
+        sc.scrollTop = Math.max(2500, sc.scrollTop + 100);
+      });
+      await waitForScrollEnd();
+      next = Array.from(
+        grid().querySelectorAll<HTMLElement>(
+          'tbody tr[data-element="Row"][data-key]',
+        ),
+      ).find(
+        (element, index) =>
+          index > 0 && Number(element.dataset.key!.slice(1)) % 4 === 0,
+      );
+    }
+
+    const nextKey = next!.dataset.key!;
+    const startKey = `r${Number(nextKey.slice(1)) - 1}`;
+
+    // Cut 12px off its end, once the rows measured on the way have settled.
+    for (let step = 0; step < 4; step++) {
+      await act(() => {
+        sc.scrollTop +=
+          row(nextKey).getBoundingClientRect().bottom - edge() - 12;
+      });
+      await waitForScrollEnd();
+    }
+    expect(row(nextKey).getBoundingClientRect().bottom - edge()).toBeCloseTo(
+      12,
+      0,
+    );
+
+    // As a pointer press focuses it, which leaves the scroll where it is.
+    setInteractionModality('pointer');
+    await act(() => row(startKey).focus({ preventScroll: true }));
+    await act(async () => {
+      // Already scrolling, so the move's own scroll event mounts nothing.
+      sc.scrollTop -= 1;
+      await nextFrame();
+      press('ArrowDown');
+      await nextFrame();
+      await nextFrame();
+      expect(row(nextKey)).toHaveFocus();
+      sc.scrollTop -= 1800;
+    });
+    await waitForScrollEnd();
+
+    expect(row(nextKey)).toBeNull();
+    expect(sc).toHaveFocus();
   });
 });
 

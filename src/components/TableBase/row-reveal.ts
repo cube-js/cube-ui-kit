@@ -1,4 +1,5 @@
 import type { Key } from '@react-types/shared';
+import type { Virtualizer } from '@tanstack/react-virtual';
 
 /**
  * Where a focused row or cell comes to rest. Shared by the cell navigation
@@ -138,5 +139,62 @@ export function findMountedRow(body: HTMLElement | null, key: Key) {
   ).find(
     (element) =>
       element.dataset.key === String(key) && element.parentElement === body,
+  );
+}
+
+/**
+ * The two offsets a move to a row or cell goes through while the row window
+ * lags behind the scroller: the one the window was picked for, and the one the
+ * move left the scroller at.
+ */
+export type SettlingOffsets = readonly (number | null | undefined)[];
+
+/**
+ * Whether the row window was picked for another offset than the scroller's.
+ * Rows measured as they mount move the scroller at once, but the virtualizer
+ * reads its offset on the scroll event that follows. Until then it can unmount
+ * the very rows on screen.
+ */
+function isRowWindowBehind(
+  virtualizer: Virtualizer<HTMLDivElement, Element>,
+  scroller: HTMLElement | null,
+) {
+  return virtualizer.scrollOffset !== scroller?.scrollTop;
+}
+
+/** The offsets of a move that leaves the scroller where it stands now. */
+export function moveOffsets(
+  virtualizer: Virtualizer<HTMLDivElement, Element>,
+  scroller: HTMLElement | null,
+): SettlingOffsets {
+  return [virtualizer.scrollOffset, scroller?.scrollTop];
+}
+
+/**
+ * What to keep of a move once its row or cell has focus: the offsets it went
+ * through while a render can still unmount it, or `null` when it is over.
+ */
+export function settlingOffsets(
+  virtualizer: Virtualizer<HTMLDivElement, Element>,
+  scroller: HTMLElement | null,
+): SettlingOffsets | null {
+  return isRowWindowBehind(virtualizer, scroller)
+    ? moveOffsets(virtualizer, scroller)
+    : null;
+}
+
+/**
+ * Whether a move is to be repeated. Rows measured since can have moved the
+ * scroller on, so a window still behind repeats it. At an offset the move did
+ * not go through, the user has scrolled, and the scroll stays.
+ */
+export function isMoveUnsettled(
+  offsets: SettlingOffsets | null,
+  virtualizer: Virtualizer<HTMLDivElement, Element>,
+  scroller: HTMLElement | null,
+) {
+  return (
+    !!offsets?.includes(virtualizer.scrollOffset) &&
+    isRowWindowBehind(virtualizer, scroller)
   );
 }
