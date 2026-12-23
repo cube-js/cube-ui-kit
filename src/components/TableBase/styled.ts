@@ -219,8 +219,7 @@ const CELL_STYLES: Styles = {
 
 /**
  * The keyboard's focus on a drop line, which makes the line thicker. Pulled in
- * over the line, so the two read as one, and it fills the line in forced
- * colors, which drop the fill.
+ * over the line, so the two read as one.
  *
  * `@own`, not a bare `:focus-visible`: a sub-element's state keys resolve
  * against the ROOT, so the plain form asks whether the whole table is focused.
@@ -701,7 +700,8 @@ export const TableElement = tasty({
         '@own(position=after)': '0 end',
       },
       opacity: { '': 0, '@own(drop-target)': 1 },
-      fill: '#purple',
+      // Forced colors keep a system color, and repaint any other with the page's.
+      fill: { '': '#purple', '@media(forced-colors: active)': 'Highlight' },
       radius: '1r',
       outline: DROP_LINE_OUTLINE,
       // Above the pinned header cell (3) and the resize handle (2).
@@ -807,7 +807,8 @@ export const TableElement = tasty({
       // sitting above or below it.
       translate: '0 -50%',
       opacity: { '': 0, '@own(drop-target)': 1 },
-      fill: '#purple',
+      // Forced colors keep a system color, and repaint any other with the page's.
+      fill: { '': '#purple', '@media(forced-colors: active)': 'Highlight' },
       radius: '1r',
       zIndex: 3,
       outline: DROP_LINE_OUTLINE,

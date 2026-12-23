@@ -370,7 +370,8 @@ const ListBoxDropIndicatorElement = tasty({
           '($drop-indicator-size / -2) top, .5x left right',
       },
       height: '$drop-indicator-size',
-      fill: '#primary',
+      // Forced colors keep a system color, and repaint any other with the page's.
+      fill: { '': '#primary', '@media(forced-colors: active)': 'Highlight' },
       radius: 'round',
     },
   },

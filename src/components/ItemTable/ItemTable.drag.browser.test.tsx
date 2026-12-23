@@ -322,7 +322,7 @@ describe('ItemTable look of a keyboard drag', () => {
     expect(parseFloat(style.outlineOffset)).toBeLessThanOrEqual(0);
   });
 
-  it('keeps the line in forced colors, which drop its fill', async () => {
+  it('keeps the focus outline on the line in forced colors', async () => {
     await cdp().send('Emulation.setEmulatedMedia', {
       features: [{ name: 'forced-colors', value: 'active' }],
     });
@@ -335,7 +335,7 @@ describe('ItemTable look of a keyboard drag', () => {
 
       const style = getComputedStyle(document.activeElement!);
 
-      // The outline alone covers the line, without a hole where the fill was.
+      // It covers the line, as in the other schemes.
       expect(style.outlineStyle).toBe('solid');
       expect(parseFloat(style.outlineWidth)).toBeGreaterThan(0);
       expect(-2 * parseFloat(style.outlineOffset)).toBe(
