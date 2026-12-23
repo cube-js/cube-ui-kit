@@ -1,5 +1,23 @@
 # @cube-dev/ui-kit
 
+## 0.243.0
+
+### Minor Changes
+
+- [#1937](https://github.com/cube-js/cube-ui-kit/pull/1937) [`5d38283e9`](https://github.com/cube-js/cube-ui-kit/commit/5d38283e942bdb3c58ac8d67df54eeaa4ab5b900) Thanks [@tenphi](https://github.com/tenphi)! - `ItemTable` gets `isRowDraggable`, which says which rows a drag can pick up. A row it refuses has no grab cursor and no drag hint, and a drag of a selection leaves it behind. It still opens, selects and takes drops. A row in `disabledKeys`, which never dragged, no longer shows the grab cursor either.
+
+### Patch Changes
+
+- [#1937](https://github.com/cube-js/cube-ui-kit/pull/1937) [`5d38283e9`](https://github.com/cube-js/cube-ui-kit/commit/5d38283e942bdb3c58ac8d67df54eeaa4ab5b900) Thanks [@tenphi](https://github.com/tenphi)! - After a mouse click, Alt+Enter on a sortable `DataTable` header or an `ItemTable` row with a link or an action starts the drag at its first drop position, so the arrow keys move it. Outside macOS it started with none.
+
+- [#1936](https://github.com/cube-js/cube-ui-kit/pull/1936) [`52c1c6af6`](https://github.com/cube-js/cube-ui-kit/commit/52c1c6af6de79d16ff0e57767172fdfbfb488a37) Thanks [@tenphi](https://github.com/tenphi)! - After a bulk action of `ItemTable` that opens a dialog, such as a delete confirmation, a keyboard user keeps their place: once the dialog closes and the bulk bar is gone, focus moves to the "Select all" checkbox instead of the page.
+
+- [#1940](https://github.com/cube-js/cube-ui-kit/pull/1940) [`c3e3b7821`](https://github.com/cube-js/cube-ui-kit/commit/c3e3b782110dc19f1c15534a7e3c739ed082b58b) Thanks [@tenphi](https://github.com/tenphi)! - Fix custom values in `FilterListBox` and `FilterPicker` with `allowsCustomValue`. A selected custom value is now the active option when the list opens, so Enter acts on it, as on any selected option, and no longer picks the first option instead. An empty string is not listed as a custom value. An option in a section is no longer listed a second time as a custom value when it is selected or its text is typed.
+
+- [#1937](https://github.com/cube-js/cube-ui-kit/pull/1937) [`5d38283e9`](https://github.com/cube-js/cube-ui-kit/commit/5d38283e942bdb3c58ac8d67df54eeaa4ab5b900) Thanks [@tenphi](https://github.com/tenphi)! - In an `ItemTable` where nothing can take a row, picking it up with the keyboard no longer holds it while no key moves it: the drag ends at once and the arrow keys keep working. A drop target outside the table (`getRowDragData`) counts when it can take focus, as the docs ask: give it a `tabIndex` or make it a button, or it takes only pointer drags.
+
+- [#1939](https://github.com/cube-js/cube-ui-kit/pull/1939) [`d58728a7f`](https://github.com/cube-js/cube-ui-kit/commit/d58728a7fb833d33081c682b742606d0bafd9a1a) Thanks [@tenphi](https://github.com/tenphi)! - `ItemTable` and `DataTable` keep focus on the row or column that moved after a keyboard reorder, instead of losing it to the page. In a virtualized table, Home, End, Page Up and Page Down in a keyboard drag scroll to the place the row would land.
+
 ## 0.242.0
 
 ### Minor Changes
