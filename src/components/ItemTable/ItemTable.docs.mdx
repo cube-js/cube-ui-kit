@@ -866,7 +866,7 @@ Each action drives its own spinner through `setLoading`, so one slow request doe
 
 **Escape** clears the selection from anywhere inside the table.
 
-When a key press takes the bar away, focus moves to the header's **Select all** checkbox, or to the table's first focusable control when it has no header. It stays where it is when the action moved it itself, as one that opens a dialog does, and after a mouse or touch press.
+When a key press takes the bar away, focus moves to the header's **Select all** checkbox, or to the table's first focusable control when it has no header. When the action opened a dialog, such as a confirmation, focus moves once that dialog has closed. It stays where it is when the page or the action put it somewhere else, and after a mouse or touch press.
 
 <Canvas of={ItemTableStories.BulkActions} />
 
