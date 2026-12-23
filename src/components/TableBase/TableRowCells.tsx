@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { createContext, useContext } from 'react';
+import { createContext, memo, useContext } from 'react';
 import { VisuallyHidden } from 'react-aria';
 
 import { useI18n } from '../../i18n/use-i18n';
@@ -532,9 +532,12 @@ interface RowParts {
 
 /**
  * The cells of one row, body or pinned: one per mounted column, or a
- * full-width row's single one.
+ * full-width row's single one. Memoized apart from the row's `<tr>`, which
+ * renders with React Aria's drag and tree state.
  */
-export function TableRowCells<T>(props: TableRowCellsProps<T>) {
+export const TableRowCells = memo(function TableRowCells<T>(
+  props: TableRowCellsProps<T>,
+) {
   const {
     settings,
     row,
@@ -613,7 +616,7 @@ export function TableRowCells<T>(props: TableRowCellsProps<T>) {
       {cells}
     </RowActionContext.Provider>
   );
-}
+}) as <T>(props: TableRowCellsProps<T>) => ReactNode;
 
 function renderCell<T>(
   props: TableRowCellsProps<T>,

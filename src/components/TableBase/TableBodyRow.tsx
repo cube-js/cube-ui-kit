@@ -1,3 +1,5 @@
+import { memo } from 'react';
+
 import { CONTEXT_MENU_TARGET_ATTRIBUTE } from '../Menu/context-menu-target';
 
 import { isMenuEmpty } from './row-menu';
@@ -8,6 +10,7 @@ import type { Key, Node } from '@react-types/shared';
 import type {
   FocusEvent as ReactFocusEvent,
   MouseEvent as ReactMouseEvent,
+  ReactNode,
   Ref,
 } from 'react';
 import type { DraggableCollectionState, TreeState } from 'react-stately';
@@ -122,7 +125,9 @@ function rowElementProps<T>(props: TableBodyRowProps<T>): Record<string, any> {
  * something new gets a prop for it, in `TableRowState` when it differs from row
  * to row and in `TableRowSettings` when it is the table's.
  */
-export function TableBodyRow<T>(props: TableBodyRowProps<T>) {
+export const TableBodyRow = memo(function TableBodyRow<T>(
+  props: TableBodyRowProps<T>,
+) {
   const {
     ariaRowIndex: _ariaRowIndex,
     virtualIndex,
@@ -161,4 +166,4 @@ export function TableBodyRow<T>(props: TableBodyRowProps<T>) {
       <TableRowCells {...cellsProps} />
     </TableRow>
   );
-}
+}) as <T>(props: TableBodyRowProps<T>) => ReactNode;

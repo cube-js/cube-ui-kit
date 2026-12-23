@@ -621,6 +621,8 @@ Overscroll is locked per axis, and only where the table can actually scroll, so 
 
 A native table cannot absolutely position a `<tr>` without breaking the table box, so the offset comes from leading and trailing spacer rows. Those are `aria-hidden`, and `aria-rowcount` / `aria-rowindex` continue to describe the whole dataset rather than the mounted window.
 
+**A row renders again only when something it shows changed**: its record, its state (selected, disabled, focused), or a column or function the table was given. So keep `columns`, `rowMenu`, `primaryRowAction`, `getRowProps`, `rowLink` and `rowMenuTriggerProps` at module level or memoized: a new one renders every row. A `render` that reads a value from outside the row needs that value in the dependencies of its `useMemo`, and a changed record needs a new object, not a mutated one.
+
 Virtualization is skipped for the empty and error states, and turns off entirely with `isVirtualized={false}`. Loading placeholders use the same body-column window as records.
 
 Wide bounded tables also window default text cells horizontally, with a small overscan band. Headers and the complete column layout remain mounted, so header Tab order, menus, resizing, sticky columns and logical ARIA indices remain available. Offscreen body runs become hidden colspan spacers; scrolling mounts their text cells when they approach the viewport.
