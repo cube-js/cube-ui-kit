@@ -25,19 +25,20 @@ export function dragDataTransfer() {
   return data;
 }
 
-/** Dispatches a drag event 20px into `element`, at viewport height `y`. */
+/** Dispatches a drag event on `element` at a viewport point, by default 20px into it. */
 export function fireDragEvent(
   element: Element,
   type: string,
   data: DataTransfer,
   y: number,
+  x = element.getBoundingClientRect().left + 20,
 ) {
   element.dispatchEvent(
     new DragEvent(type, {
       bubbles: true,
       cancelable: true,
       dataTransfer: data,
-      clientX: element.getBoundingClientRect().left + 20,
+      clientX: x,
       clientY: y,
     }),
   );
