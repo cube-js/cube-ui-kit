@@ -553,7 +553,6 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   tree?: {
     state: TreeState<TableTreeNode<T>>;
     ariaProps: Record<string, any>;
-    nodes: Node<TableTreeNode<T>>[];
     entries: TableTreeNode<T>[];
     columnKey: string;
   };
@@ -1807,7 +1806,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         }
         dragState={isReorderable ? dragState : undefined}
         treeState={tree?.state}
-        treeNode={tree?.nodes[rowIndex]}
+        treeNode={tree?.state.collection.getItem(rowKey) ?? undefined}
       />
     );
   }
@@ -3584,6 +3583,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         {tree ? (
           <TreeGridTable
             tree={tree}
+            columns={columns}
             tableProps={tableProps}
             cellNavigation={cellNav.treeRows}
             before={beforeBody}

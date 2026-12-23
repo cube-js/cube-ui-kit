@@ -301,13 +301,12 @@ const ITEM_CASES: ItemCase[] = [
   [
     'another tree column',
     { treeColumnKey: 'region' },
-    {
-      ...IS_TREE,
-      defaultExpandedKeys: ['a'],
-      // Both columns read alike: the row's own name follows the tree column a
-      // render late, which isn't what this case checks.
-      columns: withColumn(1, { getValue: (row: Item) => row.name }),
-    },
+    { ...IS_TREE, defaultExpandedKeys: ['a'] },
+  ],
+  [
+    'a format of the tree column',
+    { columns: withColumn(0, { format: (value: string) => `X ${value}` }) },
+    { ...IS_TREE, defaultExpandedKeys: ['a'] },
   ],
   [
     'a branch selected in part',
@@ -362,6 +361,22 @@ describe('ItemTable rows after a change', () => {
         'New reason',
       ),
     );
+  });
+
+  it('drag by the name of another tree column', async () => {
+    const tree = { ...IS_TREE, getRowDragData: () => ({ kind: 'row' }) };
+    const { rerender } = renderWithRoot(itemTable(tree));
+
+    await settle();
+    rerender(itemTable({ ...tree, treeColumnKey: 'region' }));
+    await settle();
+
+    const source = document.querySelector('tr[data-key="c"]')!;
+    const data = dragDataTransfer();
+
+    await act(async () => fireDragEvent(source, 'dragstart', data, 0));
+    expect(data.getData('text/plain')).toBe('South');
+    await act(async () => fireDragEvent(source, 'dragend', data, 0));
   });
 
   it('show the row a drop would land on', async () => {

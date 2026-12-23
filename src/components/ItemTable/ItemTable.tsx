@@ -396,8 +396,6 @@ function ItemTable<T = any>(
     defaultExpandedKeys,
     forcedExpandedKeys: searchedTree?.forcedExpandedKeys,
     disabledKeys,
-    getTextValue: (node) =>
-      getRowText(node.row, node.sourceIndex) ?? String(node.key),
     onExpand,
     ariaLabel,
   });
@@ -407,9 +405,7 @@ function ItemTable<T = any>(
     paginationMode === 'client'
       ? (pagination.page - 1) * pagination.pageSize
       : 0;
-  const visibleRows = treeModel
-    ? visibleTreeEntries.map((entry) => entry.row)
-    : pagination.pageRows;
+  const visibleRows = treeModel ? treeState.visibleRows : pagination.pageRows;
   const visibleRowCount = visibleRows.length;
   const sectionPage = useMemo(
     () =>
@@ -425,7 +421,7 @@ function ItemTable<T = any>(
     [sectionModel, pageStart, visibleRowCount],
   );
   const visibleRowKeys = treeModel
-    ? visibleTreeEntries.map((entry) => entry.key)
+    ? treeState.visibleRowKeys
     : sectionPage?.keys;
 
   const selection = useItemTableSelection<T>({
@@ -743,7 +739,6 @@ function ItemTable<T = any>(
           ? {
               state: treeState.state,
               ariaProps: treeState.ariaProps,
-              nodes: treeState.visibleNodes,
               entries: visibleTreeEntries,
               columnKey: resolvedTreeColumnKey!,
             }

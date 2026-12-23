@@ -1,5 +1,11 @@
+import { getColumnText } from './use-table-columns';
+
 import type { Key } from '@react-types/shared';
-import type { CubeTableRowContext, CubeTableTreeRowState } from './types';
+import type {
+  CubeResolvedColumn,
+  CubeTableRowContext,
+  CubeTableTreeRowState,
+} from './types';
 
 export interface TableTreeNode<T> {
   key: Key;
@@ -188,6 +194,20 @@ export function flattenTableTree<T>(
 
   visit(nodes);
   return output;
+}
+
+/** A tree row's name, which typeahead searches too: its tree column's text. */
+export function treeRowText<T>(
+  columns: readonly CubeResolvedColumn<T>[],
+  treeColumnKey: string | undefined,
+  node: TableTreeNode<T>,
+): string {
+  const column = columns.find((entry) => entry.key === treeColumnKey);
+
+  return (
+    (column && getColumnText(column, node.row, node.sourceIndex)) ??
+    String(node.key)
+  );
 }
 
 /** A tree row's state, as its row and cell contexts carry it. */

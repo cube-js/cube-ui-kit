@@ -1,10 +1,12 @@
 import { getInteractionModality } from '@react-aria/interactions';
 import { useEffect, useEffectEvent, useRef } from 'react';
-import { useLocale, useTree } from 'react-aria';
+import { useCollator, useLocale, useTree } from 'react-aria';
+import { useTypeSelect } from 'react-aria/private/selection/useTypeSelect';
 
 import { mergeProps } from '../../utils/merge-props';
 
 import { findMountedRow } from './row-reveal';
+import { treeRowText } from './table-tree';
 
 import type { Key } from '@react-types/shared';
 import type {
@@ -17,6 +19,7 @@ import type {
 } from 'react';
 import type { TableTreeNode } from './table-tree';
 import type { TableViewProps } from './TableView';
+import type { CubeResolvedColumn } from './types';
 import type { useCellNavigation } from './use-cell-navigation';
 
 const ROW_SELECTOR = 'tbody tr[data-element="Row"][data-key]';
@@ -50,6 +53,7 @@ const NAVIGATION_KEYS = new Set([
  */
 export function TreeGridTable<T>(props: {
   tree: NonNullable<TableViewProps<T>['tree']>;
+  columns: readonly CubeResolvedColumn<T>[];
   tableProps: Record<string, any>;
   /** Keyboard cell navigation's part in the tree, while it is on. */
   cellNavigation?: ReturnType<typeof useCellNavigation>['treeRows'];
@@ -84,6 +88,7 @@ export function TreeGridTable<T>(props: {
 }) {
   const {
     tree,
+    columns,
     tableProps,
     cellNavigation,
     bodyRef,
@@ -99,14 +104,38 @@ export function TreeGridTable<T>(props: {
   } = props;
   const ref = useRef<HTMLTableElement>(null);
   const pendingFocusKey = useRef<Key | null>(null);
-  const { gridProps } = useTree(
+  const { gridProps: treeProps } = useTree(
     {
       ...(tree.ariaProps as any),
       keyboardNavigationBehavior: cellNavigation ? 'arrow' : 'tab',
+      disallowTypeAhead: true,
     },
     tree.state,
     cellNavigation ? ref : bodyRef,
   );
+  const collator = useCollator({ usage: 'search', sensitivity: 'base' });
+  // React Aria's own typeahead, over the rows' current names: its collection
+  // keeps the text each row was built with.
+  const { typeSelectProps } = useTypeSelect({
+    selectionManager: tree.state.selectionManager,
+    keyboardDelegate: {
+      getKeyForSearch: (search, fromKey) => {
+        const start =
+          tree.entries.findIndex((entry) => entry.key === fromKey) + 1;
+        const found = tree.entries.slice(start).find((entry) => {
+          const text = treeRowText(columns, tree.columnKey, entry);
+
+          return (
+            text !== '' &&
+            collator.compare(text.slice(0, search.length), search) === 0
+          );
+        });
+
+        return found?.key ?? null;
+      },
+    },
+  });
+  const gridProps = mergeProps(typeSelectProps, treeProps);
   // React Aria reads a row's keys by the locale's direction.
   const { direction: localeDirection } = useLocale();
 

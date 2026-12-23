@@ -82,6 +82,17 @@ describe('DataTable tree rows', () => {
     expect(keys()).toEqual(['a-root', 'a-child', 'z-root', 'z-a', 'z-b']);
   });
 
+  it('names a row by the column moved first', () => {
+    const table = (columnOrder: string[]) => (
+      <DataTable {...treeProps} columnOrder={columnOrder} />
+    );
+    const { rerender } = renderWithRoot(table(['name', 'value']));
+
+    expect(row('z-root')).toHaveAttribute('aria-label', 'Zulu');
+    rerender(table(['value', 'name']));
+    expect(row('z-root')).toHaveAttribute('aria-label', '2');
+  });
+
   it('expands and reports rows by numeric keys', async () => {
     const onExpand = vi.fn();
 

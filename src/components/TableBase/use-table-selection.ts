@@ -210,21 +210,17 @@ export function useTableSelection<T>(options: UseTableSelectionOptions<T>) {
   // The collection keeps its identity while only the text callback changes:
   // drag and drop and selection rebuild their state from a new collection.
   // Each node reads its text once, from the latest committed callback, and
-  // keeps it until the rows or their keys change.
+  // keeps it until the rows or their keys change. A tree's follows the callback
+  // instead, so that a drag carries the name its row shows.
   const readRowText = useEvent(
     (row: T, index: number) => getRowText?.(row, index) ?? '',
   );
-  const hasRowText = getRowText != null;
+  const readItemText = tree || !getRowText ? getRowText : readRowText;
 
   const collection = useMemo(
     () =>
-      new RowCollection(
-        rows,
-        visibleGetRowKey,
-        unselectableKeys,
-        hasRowText ? readRowText : undefined,
-      ),
-    [rows, visibleGetRowKey, unselectableKeys, hasRowText, readRowText],
+      new RowCollection(rows, visibleGetRowKey, unselectableKeys, readItemText),
+    [rows, visibleGetRowKey, unselectableKeys, readItemText],
   );
 
   const rowByKey = useMemo(() => {

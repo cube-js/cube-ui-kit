@@ -467,26 +467,13 @@ function DataTable<T = any>(
     allNodesByKey: treeModel?.byKey ?? new Map(),
     expandedKeys,
     defaultExpandedKeys,
-    getTextValue: (node) => {
-      const column = orderedColumns.find(
-        (entry) => entry.key === resolvedTreeColumnKey,
-      );
-      return column
-        ? (getColumnText(column, node.row, node.sourceIndex) ??
-            String(node.key))
-        : String(node.key);
-    },
     onExpand,
     ariaLabel,
   });
 
   const visibleTreeEntries = treeModel ? treeState.visibleEntries : [];
-  const visibleRows = treeModel
-    ? visibleTreeEntries.map((entry) => entry.row)
-    : flatVisibleRows;
-  const visibleRowKeys = treeModel
-    ? visibleTreeEntries.map((entry) => entry.key)
-    : undefined;
+  const visibleRows = treeModel ? treeState.visibleRows : flatVisibleRows;
+  const visibleRowKeys = treeModel ? treeState.visibleRowKeys : undefined;
 
   // Asked once per render, so the rendering, the row numbers, the cell-range
   // skip and the merged runs all agree on which rows span the table.
@@ -897,7 +884,6 @@ function DataTable<T = any>(
           ? {
               state: treeState.state,
               ariaProps: treeState.ariaProps,
-              nodes: treeState.visibleNodes,
               entries: visibleTreeEntries,
               columnKey: resolvedTreeColumnKey!,
             }

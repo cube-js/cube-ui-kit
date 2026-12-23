@@ -236,6 +236,58 @@ describe('ItemTable renders', () => {
     expect(await rowsRenderedBy(() => renderParent())).toEqual(new Set());
   });
 
+  it.each([
+    ['a tree', {}, 1],
+    // What a drag carries reads the name too, once per row.
+    ['a tree whose rows drag', { getRowDragData: () => ({ kind: 'row' }) }, 2],
+  ])(
+    'the names of the rows that come into %s, and no other',
+    async (_, props, reads) => {
+      const named: string[] = [];
+      // `render` shows the cell, so only the row's name runs `format`.
+      const format = (value: string, item: Item) => {
+        named.push(item.id);
+
+        return value;
+      };
+      const namedBy = async (step: () => unknown) => {
+        await settle();
+        named.length = 0;
+        const result = await rowsRenderedBy(step);
+
+        return { result, names: [...named] };
+      };
+
+      renderItems({
+        data: TREE,
+        columns: [{ ...COLUMNS[0], format }, COLUMNS[1]],
+        getRowChildren: getChildren,
+        defaultExpandedKeys: EXPANDED,
+        ...props,
+      });
+      await settle();
+      expect(new Set(named)).toEqual(new Set(rowKeys()));
+
+      expect((await namedBy(() => renderParent())).names).toEqual([]);
+      expect((await namedBy(() => checkbox('g1-0').click())).names).toEqual([]);
+
+      const mounted = new Set(rowKeys());
+      const scroll = await namedBy(() => {
+        scroller().scrollTop += 41;
+      });
+      const added = rowKeys().filter((key) => !mounted.has(key));
+
+      expect(added.length).toBeGreaterThan(0);
+      expect(new Set(scroll.names)).toEqual(new Set(added));
+      expect(scroll.names).toHaveLength(added.length * reads);
+
+      await act(() => row('g1').focus());
+      // Typing reads on from the focused row, up to the one it finds.
+      expect((await namedBy(press('r'))).names).toEqual(['g1-0']);
+      expect(row('g1-0')).toHaveFocus();
+    },
+  );
+
   it('the same rows between section captions', async () => {
     renderItems({
       sections: SECTIONS,

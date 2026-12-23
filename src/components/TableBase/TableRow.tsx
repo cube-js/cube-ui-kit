@@ -20,6 +20,8 @@ export interface TableRowTreeProps<T = any> {
   state: TreeState<TableTreeNode<T>>;
   node: Node<TableTreeNode<T>>;
   entry: TableTreeNode<T>;
+  /** The row's name, from `treeRowText`. */
+  name: string;
   isVirtualized: boolean;
   /**
    * Set while keyboard cell navigation is on, which focuses rows and cells
@@ -251,6 +253,7 @@ function TreeRow<T>(props: TableRowProps<T>) {
   if (props.rowProps['aria-selected'] !== undefined) {
     rowProps['aria-selected'] = props.rowProps['aria-selected'];
   }
+  rowProps['aria-label'] = tree!.name || undefined;
   rowProps['aria-level'] = tree!.entry.level + 1;
   rowProps['aria-posinset'] = tree!.entry.siblingIndex + 1;
   rowProps['aria-setsize'] = tree!.entry.siblingCount;
