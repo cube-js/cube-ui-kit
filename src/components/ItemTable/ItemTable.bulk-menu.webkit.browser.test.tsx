@@ -530,6 +530,44 @@ function ConfirmTable({
   );
 }
 
+/**
+ * A table whose Delete opens the page's own dialog and clears the selection at
+ * once. The dialog's button closes it and opens another.
+ */
+function TwoDialogsTable(props: { width?: number }) {
+  const [keys, setKeys] = useState<Key[] | 'all'>(['r0', 'r1']);
+  const [step, setStep] = useState<'confirm' | 'done' | null>(null);
+  const close = () => setStep(null);
+
+  const onAction = () => {
+    setKeys([]);
+    setStep('confirm');
+  };
+
+  return (
+    <>
+      <LabelTable
+        {...props}
+        selectedKeys={keys}
+        others={[{ ...DELETE, onAction }]}
+        onSelectionChange={setKeys}
+      />
+      <DialogContainer isOpen={step === 'confirm'} onDismiss={close}>
+        <Dialog role="alertdialog" aria-label="Delete the items?">
+          <Button autoFocus onPress={() => setStep('done')}>
+            Confirm
+          </Button>
+        </Dialog>
+      </DialogContainer>
+      <DialogContainer isOpen={step === 'done'} onDismiss={close}>
+        <Dialog aria-label="Deleted">
+          <Button autoFocus>Undo</Button>
+        </Dialog>
+      </DialogContainer>
+    </>
+  );
+}
+
 const dialog = (role = 'alertdialog') => screen.queryByRole(role);
 
 /** Past React Aria's frame, in which it returns focus, and the bar's own. */
@@ -590,6 +628,25 @@ describe('ItemTable focus after a bulk action that opened a dialog', () => {
 
       await dialogGone();
       expect(selectAll()).toHaveFocus();
+    });
+
+    it('moves to Select all when the selection clears as the dialog opens', async () => {
+      await openConfirm(<TwoDialogsTable width={width} />);
+      await userEvent.keyboard('{Escape}');
+
+      await dialogGone();
+      expect(selectAll()).toHaveFocus();
+    });
+
+    it('waits for a dialog that takes over from that dialog', async () => {
+      await openConfirm(<TwoDialogsTable width={width} />);
+      await userEvent.keyboard('{Enter}');
+      await dialogGone();
+      expect(button('Undo')).toHaveFocus();
+      await userEvent.keyboard('{Escape}');
+
+      await vi.waitFor(() => expect(dialog('dialog')).toBeNull());
+      await vi.waitFor(() => expect(selectAll()).toHaveFocus());
     });
 
     it('leaves focus where the page put it', async () => {

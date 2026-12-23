@@ -79,32 +79,27 @@ function findDialog(element: Element | null, root: Element | null) {
  * the bar.
  */
 function onDialogGone(dialog: Element, root: Element, callback: () => void) {
-  // A frame later: React Aria restores focus in the frame it asked for as the
-  // dialog unmounted, ahead of this one.
-  const afterRestore = () =>
+  const observer = new MutationObserver(check);
+
+  function check() {
+    if (root.isConnected && dialog.isConnected) return;
+
+    observer.disconnect();
+
+    if (!root.isConnected) return;
+
+    // A frame later: React Aria restores focus in the frame it asked for as
+    // the dialog unmounted, ahead of this one.
     requestAnimationFrame(() => {
       const next = findDialog(root.ownerDocument.activeElement, root);
 
       if (next) onDialogGone(next, root, callback);
       else callback();
     });
-
-  if (!dialog.isConnected) {
-    afterRestore();
-
-    return;
   }
 
-  const observer = new MutationObserver(() => {
-    if (!root.isConnected) {
-      observer.disconnect();
-    } else if (!dialog.isConnected) {
-      observer.disconnect();
-      afterRestore();
-    }
-  });
-
   observer.observe(root.ownerDocument.body, { childList: true, subtree: true });
+  check();
 }
 
 /**
@@ -152,7 +147,21 @@ function useFocusAfterBar(
 
       const walker = getFocusableTreeWalker(table, { tabbable: true });
 
-      (walker.nextNode() as HTMLElement | null)?.focus();
+      const control = walker.nextNode() as HTMLElement | null;
+
+      control?.focus();
+      // An action that clears the selection as it opens a dialog takes the bar
+      // away before the dialog has focus. The dialog takes it from here, and
+      // still returns it to the bar's button.
+      control?.addEventListener(
+        'blur',
+        (event) => {
+          const next = findDialog(event.relatedTarget as Element | null, root);
+
+          if (next) onDialogGone(next, root, focusTable);
+        },
+        { once: true },
+      );
     };
 
     if (hadFocus) focusTable();
