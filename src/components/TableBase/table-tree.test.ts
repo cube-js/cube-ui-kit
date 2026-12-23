@@ -2,7 +2,7 @@ import {
   buildTableTree,
   filterTableTree,
   flattenTableTree,
-  isTableTreeDescendant,
+  hasTableTreeAncestorIn,
   reindexTableTree,
   sortTableTree,
 } from './table-tree';
@@ -109,8 +109,10 @@ describe('table tree model', () => {
   it('recognizes descendants but not self or ancestors', () => {
     const model = build();
 
-    expect(isTableTreeDescendant(model, 'b21', 'b')).toBe(true);
-    expect(isTableTreeDescendant(model, 'b', 'b')).toBe(false);
-    expect(isTableTreeDescendant(model, 'b', 'b21')).toBe(false);
+    expect(hasTableTreeAncestorIn(model, 'b21', new Set(['a', 'b']))).toBe(
+      true,
+    );
+    expect(hasTableTreeAncestorIn(model, 'b', new Set(['b']))).toBe(false);
+    expect(hasTableTreeAncestorIn(model, 'b', new Set(['b21']))).toBe(false);
   });
 });

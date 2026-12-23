@@ -917,12 +917,6 @@ describe('DataTable column colors', () => {
 });
 
 /**
- * Column `cellStyles` against the table's own cell paint, in the tier that runs
- * the cascade. The table paints cells through a long sub-element chain, so a
- * column's class only wins because its rule is built to outrank that chain —
- * jsdom can show the rule exists, not that it wins.
- */
-/**
  * The gate for the column window: a number column mounted off screen fails it,
  * however it came to be kept.
  */
@@ -995,6 +989,12 @@ describe('DataTable number columns in a wide table', () => {
   );
 });
 
+/**
+ * Column `cellStyles` against the table's own cell paint, in the tier that runs
+ * the cascade. The table paints cells through a long sub-element chain, so a
+ * column's class only wins because its rule is built to outrank that chain —
+ * jsdom can show the rule exists, not that it wins.
+ */
 describe('DataTable column cellStyles cascade', () => {
   const TOTAL = { ...ROWS[0], id: 'total', region: 'Total' };
 
