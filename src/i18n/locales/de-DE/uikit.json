@@ -193,10 +193,16 @@
     "close": "Schließen",
     "editTabTitle": "Tab-Titel bearbeiten",
     "label": "Tabs",
+    "moveHintHorizontal": "Drücken Sie Alt + Pfeil nach links oder Pfeil nach rechts, um diesen Tab zu verschieben.",
+    "moveHintVertical": "Drücken Sie Alt + Pfeil nach oben oder Pfeil nach unten, um diesen Tab zu verschieben.",
     "scrollDown": "Tabs nach unten scrollen",
     "scrollLeft": "Tabs nach links scrollen",
     "scrollRight": "Tabs nach rechts scrollen",
     "scrollUp": "Tabs nach oben scrollen"
+  },
+  "draggableCollection": {
+    "movedAfter": "{{item}} hinter {{target}} verschoben",
+    "movedBefore": "{{item}} vor {{target}} verschoben"
   },
   "contextMenu": {
     "openContextMenu": "Kontextmenü öffnen",

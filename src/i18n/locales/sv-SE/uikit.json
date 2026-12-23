@@ -193,10 +193,16 @@
     "close": "Stäng",
     "editTabTitle": "Redigera fliktitel",
     "label": "Flikar",
+    "moveHintHorizontal": "Tryck på Alt + Vänsterpil eller Högerpil för att flytta den här fliken.",
+    "moveHintVertical": "Tryck på Alt + Uppil eller Nedpil för att flytta den här fliken.",
     "scrollDown": "Rulla flikar nedåt",
     "scrollLeft": "Rulla flikar åt vänster",
     "scrollRight": "Rulla flikar åt höger",
     "scrollUp": "Rulla flikar uppåt"
+  },
+  "draggableCollection": {
+    "movedAfter": "Flyttade {{item}} efter {{target}}",
+    "movedBefore": "Flyttade {{item}} före {{target}}"
   },
   "contextMenu": {
     "openContextMenu": "Öppna snabbmeny",

@@ -193,10 +193,16 @@
     "close": "Đóng",
     "editTabTitle": "Chỉnh sửa tiêu đề tab",
     "label": "Các tab",
+    "moveHintHorizontal": "Nhấn Alt + Mũi tên trái hoặc Mũi tên phải để di chuyển tab này.",
+    "moveHintVertical": "Nhấn Alt + Mũi tên lên hoặc Mũi tên xuống để di chuyển tab này.",
     "scrollDown": "Cuộn tab xuống",
     "scrollLeft": "Cuộn tab sang trái",
     "scrollRight": "Cuộn tab sang phải",
     "scrollUp": "Cuộn tab lên"
+  },
+  "draggableCollection": {
+    "movedAfter": "Đã di chuyển {{item}} đến sau {{target}}",
+    "movedBefore": "Đã di chuyển {{item}} đến trước {{target}}"
   },
   "contextMenu": {
     "openContextMenu": "Mở menu ngữ cảnh",

@@ -193,10 +193,16 @@
     "close": "Fechar",
     "editTabTitle": "Editar o título do separador",
     "label": "Separadores",
+    "moveHintHorizontal": "Prima Alt + Seta para a esquerda ou Seta para a direita para mover este separador.",
+    "moveHintVertical": "Prima Alt + Seta para cima ou Seta para baixo para mover este separador.",
     "scrollDown": "Deslocar separadores para baixo",
     "scrollLeft": "Deslocar separadores para a esquerda",
     "scrollRight": "Deslocar separadores para a direita",
     "scrollUp": "Deslocar separadores para cima"
+  },
+  "draggableCollection": {
+    "movedAfter": "{{item}} movido para depois de {{target}}",
+    "movedBefore": "{{item}} movido para antes de {{target}}"
   },
   "contextMenu": {
     "openContextMenu": "Abrir o menu de contexto",

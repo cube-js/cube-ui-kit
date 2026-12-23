@@ -9,7 +9,10 @@ import {
   userEvent,
   waitFor,
 } from '../../test';
-import { startScreenReader } from '../../test/screen-reader';
+import {
+  readWithScreenReader,
+  startScreenReader,
+} from '../../test/screen-reader';
 import { Menu } from '../Menu';
 import { Root } from '../Root/Root';
 
@@ -438,6 +441,53 @@ describe('<Tabs />', () => {
 
       await userEvent.keyboard('{Alt>}{ArrowRight}{/Alt}');
       expect(onReorder).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['top', 'Left Arrow or Right Arrow'],
+      ['left', 'Up Arrow or Down Arrow'],
+    ] as const)(
+      'says which keys move a tab with placement %s',
+      async (placement, keys) => {
+        const hint = `Press Alt + ${keys} to move this tab.`;
+        const { getByRole } = renderWithRoot(
+          <>
+            <p id="own">Shared</p>
+            <Tabs
+              isReorderable
+              placement={placement}
+              defaultActiveKey="tab1"
+              onReorder={() => {}}
+            >
+              <Tab key="tab1" title="Tab 1" />
+              <Tab key="tab2" title="Tab 2" aria-describedby="own" />
+              <Tab key="tab3" title="Tab 3" isDisabled />
+            </Tabs>
+          </>,
+        );
+        const tab = (name: string) => getByRole('tab', { name });
+
+        expect(tab('Tab 1')).toHaveAccessibleDescription(hint);
+        expect(tab('Tab 2')).toHaveAccessibleDescription(`Shared ${hint}`);
+        expect(tab('Tab 3')).toHaveAccessibleDescription('');
+        // Enter selects a tab, so nothing may say that it drags one.
+        expect((await readWithScreenReader()).join()).not.toContain(
+          'to start dragging',
+        );
+      },
+    );
+
+    it('describes no keys on tabs that stay in place', () => {
+      const { getByRole } = renderWithRoot(
+        <Tabs defaultActiveKey="tab1">
+          <Tab key="tab1" title="Tab 1" />
+          <Tab key="tab2" title="Tab 2" />
+        </Tabs>,
+      );
+
+      expect(getByRole('tab', { name: 'Tab 1' })).toHaveAccessibleDescription(
+        '',
+      );
     });
 
     it('lists a disabled tab as a disabled option in the tab picker', async () => {

@@ -22,6 +22,14 @@ const SCROLL_EDGE = 20;
  */
 let pointer: { x: number; y: number } | null = null;
 
+/** The item whose key reads `key`: an attribute and an order hold only text. */
+export function getItemByText(
+  collection: Collection<Node<unknown>>,
+  key: string,
+) {
+  return collection.getItem(key) ?? collection.getItem(Number(key));
+}
+
 /** The items on the page, in its order: a virtual window mounts only some. */
 function getMountedItems(
   collection: Collection<Node<unknown>>,
@@ -33,10 +41,9 @@ function getMountedItems(
     id ? `[data-collection="${CSS.escape(id)}"]` : '[data-key]',
   );
 
-  return Array.from(elements, ({ dataset: { key = '' } }) => {
-    // The attribute holds text, whatever type the key is.
-    return collection.getItem(key) ?? collection.getItem(Number(key));
-  }).filter((item) => item != null);
+  return Array.from(elements, ({ dataset: { key = '' } }) =>
+    getItemByText(collection, key),
+  ).filter((item) => item != null);
 }
 
 /**

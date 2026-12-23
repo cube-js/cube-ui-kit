@@ -193,10 +193,16 @@
     "close": "Close",
     "editTabTitle": "Edit tab title",
     "label": "Tabs",
+    "moveHintHorizontal": "Press Alt + Left Arrow or Right Arrow to move this tab.",
+    "moveHintVertical": "Press Alt + Up Arrow or Down Arrow to move this tab.",
     "scrollDown": "Scroll tabs down",
     "scrollLeft": "Scroll tabs left",
     "scrollRight": "Scroll tabs right",
     "scrollUp": "Scroll tabs up"
+  },
+  "draggableCollection": {
+    "movedAfter": "Moved {{item}} after {{target}}",
+    "movedBefore": "Moved {{item}} before {{target}}"
   },
   "contextMenu": {
     "openContextMenu": "Open context menu",

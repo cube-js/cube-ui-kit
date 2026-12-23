@@ -193,10 +193,16 @@
     "close": "Chiudi",
     "editTabTitle": "Modifica il titolo della scheda",
     "label": "Schede",
+    "moveHintHorizontal": "Premi Alt + Freccia sinistra o Freccia destra per spostare questa scheda.",
+    "moveHintVertical": "Premi Alt + Freccia su o Freccia giù per spostare questa scheda.",
     "scrollDown": "Scorri le schede in basso",
     "scrollLeft": "Scorri le schede a sinistra",
     "scrollRight": "Scorri le schede a destra",
     "scrollUp": "Scorri le schede in alto"
+  },
+  "draggableCollection": {
+    "movedAfter": "{{item}} spostato dopo {{target}}",
+    "movedBefore": "{{item}} spostato prima di {{target}}"
   },
   "contextMenu": {
     "openContextMenu": "Apri il menu contestuale",

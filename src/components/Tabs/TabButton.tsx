@@ -1,3 +1,4 @@
+import { useDescription } from '@react-aria/utils';
 import {
   Children,
   cloneElement,
@@ -263,7 +264,11 @@ export function TabButton({
     { key: item.key },
     dragState ?? mockDragState,
   );
-  const effectiveDragProps = isDraggable ? dragResult.dragProps : {};
+  // React Aria describes the tab's container, which never has focus, by a key
+  // that starts no drag there. The tab itself is described below instead.
+  const { 'aria-describedby': _dragDescription, ...dragProps } =
+    dragResult.dragProps;
+  const effectiveDragProps = isDraggable ? dragProps : {};
   const isDragging = isDraggable && dragState.isDragging(item.key);
 
   // Controlled state for menu trigger (enables keyboard opening with Shift+F10)
@@ -282,6 +287,19 @@ export function TabButton({
   const isActive = state.selectedKey === item.key;
   const isDisabled = state.disabledKeys.has(item.key);
   const isDeletable = !!onDelete;
+  const moveHint =
+    placement === 'left' || placement === 'right'
+      ? t(
+          'tabs.moveHintVertical',
+          'Press Alt + Up Arrow or Down Arrow to move this tab.',
+        )
+      : t(
+          'tabs.moveHintHorizontal',
+          'Press Alt + Left Arrow or Right Arrow to move this tab.',
+        );
+  const moveDescription = useDescription(
+    isDraggable && !isDisabled ? moveHint : undefined,
+  );
   const isEditing = editingKey === item.key;
 
   // Spring-load: when a `BoardDragActiveProvider` reports a widget drag,
@@ -648,6 +666,11 @@ export function TabButton({
   const effectiveContainerRef =
     contextMenuEnabled && processedMenu ? contextMenu.targetRef : containerRef;
 
+  const describedBy =
+    [itemStyleProps['aria-describedby'], moveDescription['aria-describedby']]
+      .filter(Boolean)
+      .join(' ') || undefined;
+
   // ARIA: indicate popup menu presence
   const ariaProps = processedMenu ? { 'aria-haspopup': 'menu' as const } : {};
 
@@ -706,6 +729,7 @@ export function TabButton({
             })}
             {...ariaProps}
             {...omitComponentOwnedProps(itemStyleProps)}
+            aria-describedby={describedBy}
             ref={ref}
             qa={qa ?? `Tab-${String(item.key)}`}
             qaVal={qaVal}
