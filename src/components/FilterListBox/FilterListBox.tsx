@@ -931,7 +931,7 @@ export const FilterListBox = forwardRef(function FilterListBox<
       const nextSet = new Set<string>();
 
       selectedValues.forEach((val) => {
-        if (!originalKeys.has(val)) {
+        if (val !== '' && !originalKeys.has(val)) {
           nextSet.add(val);
         }
       });

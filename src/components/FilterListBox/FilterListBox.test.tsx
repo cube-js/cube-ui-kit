@@ -1,7 +1,7 @@
 import { fireEvent } from '@testing-library/react';
 import { createRef, JSX } from 'react';
 
-import { FilterListBox } from '../../index';
+import { FilterListBox, FilterPicker } from '../../index';
 import {
   act,
   getActiveDescendant,
@@ -1279,6 +1279,24 @@ describe('<FilterListBox />', () => {
         expect(
           getActiveDescendant(screen.getByRole('combobox')),
         ).toHaveTextContent('Banana');
+      });
+
+      it('lists no empty string, also once another option is picked', async () => {
+        renderWithRoot(
+          <FilterPicker
+            allowsCustomValue
+            aria-label="Fruit"
+            selectionMode="multiple"
+            defaultSelectedKeys={['']}
+          >
+            {fruit}
+          </FilterPicker>,
+        );
+        await userEvent.click(screen.getByRole('button'));
+        expect(texts()).toEqual(['Banana', 'Apple']);
+        await userEvent.click(screen.getByRole('option', { name: 'Apple' }));
+
+        expect(texts()).toEqual(['Banana', 'Apple']);
       });
 
       it('drops a deselected value once the caller applies it', async () => {
