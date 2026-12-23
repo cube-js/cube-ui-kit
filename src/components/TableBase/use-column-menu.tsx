@@ -120,7 +120,7 @@ export function useColumnMenu<T>(options: UseColumnMenuOptions) {
       onColumnMenuAction?.(normalized, column.key);
 
       // `useContextMenu` leaves its popover open after an action; see
-      // `menuActionHandler` in `TableView`.
+      // `openContextMenuFor` in `TableView`.
       if (closeAfter) contextMenu.close();
     };
   }

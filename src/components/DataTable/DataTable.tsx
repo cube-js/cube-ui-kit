@@ -829,6 +829,7 @@ function DataTable<T = any>(
       // `columnBorder` for `DataTable` and not for the list grids.
       hasColumnDividers
       cellSelection={cellSelection}
+      isCellSelectable={isCellSelectable}
       getRowKey={resolvedGetRowKey}
       onScrollerRef={setScrollerEl}
       isLoading={isLoading}

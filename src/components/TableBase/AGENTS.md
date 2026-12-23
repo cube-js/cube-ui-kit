@@ -53,6 +53,18 @@ Tasty preserves authored priority when values repeat; value uniqueness is not a 
 
 There is a regression test asserting a `selected + hovered` row computes a different background than a merely `hovered` one. Keep it.
 
+## A row declares what it reads
+
+`TableView` renders on every scroll step, selection, arrow key and drag step, and its rows don't: `TableBodyRow` (the `<tr>`) and `TableRowCells` (its cells) are both in `memo`. So a row shows only what reaches it as a prop, and a prop it misses shows the old state without any error. It takes three kinds:
+
+- **`TableRowState`: the row's own**, worked out per mounted row in `rowState`, one plain value per question: `isSelected`, `holdsTabStop`, `corners`. A part of something larger comes as text or a number that compares by value: the range's columns in this row are `selectedColumns`, its merged runs `merges`. Never pass a `Map`, a `Set` or an object made for the row: it is new on every render.
+- **`TableRowSettings`: the table's**, one object for all rows, so a change in it renders every one. `TableView` holds it in a `useMemo`, since React Compiler leaves that component out, and `pnpm diagnostics:hooks --check` fails on a missing dependency. The consumer's functions and columns are in it by identity. Pass what one row needs as its own state instead: `shape` and the footer reach only the last row, as `corners`.
+- **`TableRowHandlers`: for events only.** `useStableHandlers` keeps the object's identity and always runs the latest render's code, so a row that didn't render never acts on an old selection. Never read one while rendering, and never make a row show what only a handler knows.
+
+**React Aria's drag and tree states** are new objects on each of their renders, so only the `<tr>` takes them: a selection gives every selected row of a draggable table a new "drag 3 items" description, and the cells inside stay. What a cell needs of them comes through a context around the cells, as the tree toggle's props do (`TreeToggleContext`), or as a value in the row's state, as `isDropTarget` does.
+
+**When a row needs something new,** add a field to one of the first two (or to `TableBodyRowProps`, taken out before the cells, when only the `<tr>` reads it, as `ariaRowIndex` is) and a case to `stale-rows.browser.test.tsx`, which changes one input at a time and compares the rows with a fresh mount's. `render-counts.browser.test.tsx` holds which rows each step renders. Both are browser specs because that suite runs compiled: uncompiled, the hooks above the rows return new arrays on every render, so every row renders and neither spec would check anything. No custom comparison: it costs as much as it saves, and hides a missing prop.
+
 ## Cell selection skips full-width rows; keyboard navigation stops on them
 
 `useCellSelection` takes the display row order, full-width rows included and marked by their positions (`fullWidthRows`), and derives the range's own order from it, which leaves them out: they hold no values. It hands the display order back (`displayRowKeys`, `displayRowIndices`, `fullWidthRows`) for keyboard navigation, so there is one derivation of both. `displayRowIndices` maps each position to its index in the page's `rows`, the `rowIndex` its cells render with (a pinned row's to its index among its pinned rows). That is not TableView's `virtualIndex`, the virtualizer's item index, which ItemTable's section captions shift.
