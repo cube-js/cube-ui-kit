@@ -734,7 +734,7 @@ With `isReadOnly`, the trigger keeps focus and its value, but the popover doesn'
 - The trigger is a button named by the field `label` (or `aria-label`), so its name does not change with the selection
 - The value the trigger shows is its description, announced after the name: the selected item(s), the `renderSummary` output, or the placeholder while empty (for example "Status, button, Open")
 - A long multiple selection is read in full, unless `renderSummary` shortens it
-- A value that is exactly the trigger's name is not read again: with `aria-label="Add filter"` and `placeholder="Add filter"`, an empty Picker reads "Add filter" once
+- A plain-text value that equals the trigger's plain-text `label` or `aria-label` is not read again: with `aria-label="Add filter"` and `placeholder="Add filter"`, an empty Picker reads "Add filter" once
 - With `renderSummary={false}` the trigger shows no value, so it has no value description
 - The `triggerDescription` is read after the value
 - Popover opening/closing is announced to screen readers
