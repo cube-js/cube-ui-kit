@@ -574,7 +574,7 @@ Opened with a pointer, the list focuses the selected option, or the list itself 
 
 ### Screen Reader Support
 
-- The trigger announces as a button with a listbox popup, named by the value it shows and its label, and described by its description and error message
+- The trigger announces as a button with a listbox popup, named by the value it shows and its label, and described by its `triggerDescription`, description and error message
 - Current selection is announced when changed
 - Available options are announced during navigation
 - Dropdown state (open/closed) is communicated
@@ -585,7 +585,7 @@ The trigger button carries:
 
 - `aria-label` - Provides accessible label when no visible label exists
 - `aria-labelledby` - References the selected value, the label and any `aria-labelledby` you pass
-- `aria-describedby` - References the description and the error message, and your own descriptive text
+- `aria-describedby` - References `triggerDescription`, your own `aria-describedby`, the field `description` and the error message, in this order
 - `aria-haspopup="listbox"` - Indicates that the trigger opens a list
 - `aria-expanded` - Indicates if dropdown is open
 - `aria-controls` - References the list while it is open

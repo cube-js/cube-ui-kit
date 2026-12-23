@@ -230,7 +230,8 @@ export interface CubeTableColumnHeader {
   render?: (ctx: CubeTableHeaderContext) => ReactNode;
   /**
    * Styles for the title's `Item`. They don't reach `actions` or the `menu`
-   * trigger, which sit outside it.
+   * trigger, which sit outside it. To color the whole header cell, use the
+   * column's `color` with `colorScope: ['header']`.
    */
   styles?: Styles;
 }

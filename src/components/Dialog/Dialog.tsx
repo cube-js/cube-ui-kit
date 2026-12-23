@@ -88,6 +88,8 @@ const DialogElement = tasty({
     },
     height: {
       '': 'auto (100dvh - 8x)',
+      // The cap `Tray` sets on itself: a larger one ends below the screen.
+      'type=tray': 'max 90dvh',
       'type=fullscreen': '(100dvh - 8x) (100dvh - 8x)',
       'type=fullscreenTakeover | type=panel': '100dvh 100dvh',
       'type=popover': 'initial initial (50dvh - 5x)',

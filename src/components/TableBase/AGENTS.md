@@ -85,7 +85,7 @@ A cell or row that has focus can still be unmounted by the move that brought it 
 
 Skip column-window resources when every column is retained; range changes cannot change those body cells. Reuse a range while it contains the ordinary 300px overscan at both edges. Refill only the uncovered edge up to 600px, retaining at most one surplus column at either edge; scroll endpoints and initial/layout/resize resets use the ordinary 300px band. The existing tooltip rest lifecycle resets the extra buffer separately from appearance/font notifications, so an appearance change during a gesture cannot consume it. Keep DOM reads outside state updaters. Vertical movement uses the ordinary band so newly mounted rows do not multiply the extra refill cells; unchanged bands publish no render.
 
-Keep headers and the complete colgroup/layout mounted: native Tab, menu anchors, grouped spans, resizers and React Aria's reorder delegate require their full DOM. Window only safe default text body cells, with hidden colspan gaps covering the omitted logical columns. Retain pins, structural/row-header/tree columns, `width: 'content'` columns (measured from their mounted cells) and height/state-bearing custom cells. Text-slot overrides, relative row-height tokens, arbitrary cellProps spans, row-height floors below the inherited text line box, or body/descendant typography overrides require full rendering. Do not filter the model used by selection/copy or renumber aria-colindex. Scrolling reads logical inline offset (absolute scrollLeft in modern RTL), and publishes state only when the column band changes.
+Keep headers and the complete colgroup/layout mounted: native Tab, menu anchors, grouped spans, resizers and React Aria's reorder delegate require their full DOM. Window only safe default text body cells, with hidden colspan gaps covering the omitted logical columns. Retain pins, structural/row-header/tree columns, `width: 'content'` columns (measured from their mounted cells) and height/state-bearing custom cells. `dataType: 'number'` alone does not retain a column: its default `cellStyles` is the one `NUMERIC_CELL_STYLES` object, which `retainColumn` knows by identity, so never copy it. Text-slot overrides, relative row-height tokens, arbitrary cellProps spans, row-height floors below the inherited text line box, or body/descendant typography overrides require full rendering. Do not filter the model used by selection/copy or renumber aria-colindex. Scrolling reads logical inline offset (absolute scrollLeft in modern RTL), and publishes state only when the column band changes.
 
 ## Content-width columns
 
@@ -98,6 +98,10 @@ Three independent reasons, all pointing the same way. A pinned `<th>` is `positi
 What that buys is the thing the delegate actually needs: the draggable set is one contiguous, non-sticky run, so every permutation of it stays monotonic.
 
 `isColumnDraggable` is the single predicate both the renderer and the state read. Two derivations of "can this move" drifting apart is exactly how the drop indicator that matched nothing happened.
+
+## A drag of a selected row takes the selection
+
+`useItemTableDragDrop` works out the selected rows that drag once per selection and row set, and `DraggableCollection` hands that one set to every row (`dragSelection`). React Aria asks for a drag's keys on every render of every row, and looks each one up for every drop indicator of a keyboard drag, so an answer worked out per row costs mounted rows × selected rows and renders nothing that would show it. `ItemTable.drag-selection.browser.test.tsx` counts those lookups.
 
 ## Layout bugs need a real browser
 

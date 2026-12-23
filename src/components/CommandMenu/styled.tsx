@@ -31,8 +31,11 @@ export const StyledCommandMenu = tasty({
     height: {
       '': 'initial',
       popover: 'initial max-content (50vh - $size-md)',
-      tray: 'initial max-content (100vh - $size-md)',
+      // The cap `Tray` sets on itself: a larger one ends below the screen.
+      tray: 'initial max-content 90dvh',
     },
+    // The tray's cap includes the border.
+    boxSizing: { '': false, tray: 'border-box' },
   },
 });
 

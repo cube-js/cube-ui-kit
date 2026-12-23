@@ -721,4 +721,62 @@ describe('<Select />', () => {
       );
     });
   });
+
+  describe('trigger description', () => {
+    it('describes the trigger with `triggerDescription`, the own hint, then the field', async () => {
+      const { getByRole } = renderWithRoot(
+        <>
+          <span id="own-hint">Own hint</span>
+          <Select
+            isInvalid
+            label="Status"
+            selectedKey="b"
+            triggerDescription="In stock"
+            aria-describedby="own-hint"
+            description="Field help"
+            errorMessage="Field error"
+          >
+            {letters}
+          </Select>
+        </>,
+      );
+
+      await waitFor(() =>
+        expect(
+          getByRole('button', { name: 'Bravo Status' }),
+        ).toHaveAccessibleDescription(
+          'In stock Own hint Field help Field error',
+        ),
+      );
+    });
+
+    it('keeps an `aria-describedby` from `inputProps`', () => {
+      const { getByRole } = renderWithRoot(
+        <>
+          <span id="own-hint">Own hint</span>
+          <Select
+            label="Status"
+            triggerDescription="In stock"
+            inputProps={{ 'aria-describedby': 'own-hint' }}
+          >
+            {letters}
+          </Select>
+        </>,
+      );
+
+      expect(getByRole('button')).toHaveAccessibleDescription(
+        'In stock Own hint',
+      );
+    });
+
+    it('adds no description without `triggerDescription`', () => {
+      const { getByRole } = renderWithRoot(
+        <Select label="Status" selectedKey="b">
+          {letters}
+        </Select>,
+      );
+
+      expect(getByRole('button')).not.toHaveAttribute('aria-describedby');
+    });
+  });
 });
