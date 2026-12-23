@@ -42,7 +42,7 @@ describe('DialogForm in Chromium', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
       await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
       expect(signal.aborted).toBe(false);
-      expect(screen.getByRole('dialog')).toBeVisible();
+      await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible());
       expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
         'Initial edit',
       );
@@ -211,6 +211,6 @@ describe('DialogForm in Chromium', () => {
     await userEvent.type(input, 'New draft');
     await act(async () => resolve());
     expect(input).toHaveValue('New draft');
-    expect(screen.getByRole('dialog')).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('dialog')).toBeVisible());
   });
 });

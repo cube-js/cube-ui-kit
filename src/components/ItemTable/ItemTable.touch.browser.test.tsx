@@ -1,8 +1,9 @@
-import { renderWithRoot, screen } from '../../test';
+import { renderWithRoot, screen, wait, waitFor } from '../../test';
 import {
   centerOf,
   expectMenuClearOfFinger,
   pointIn,
+  tapAt,
   touchHold,
   useTouchEmulation,
 } from '../../test/touch';
@@ -312,5 +313,51 @@ describe('ItemTable on a touch screen', () => {
 
     expect(boxes).toHaveLength(3);
     for (const box of boxes) expect(getComputedStyle(box).opacity).toBe('1');
+  });
+
+  it('keeps the sub-menu of a folded bulk action open after a tap, until a pick', async () => {
+    const onLabel = vi.fn();
+
+    renderWithRoot(
+      <div style={{ width: 390, paddingTop: 200 }}>
+        <ItemTable
+          data={ROWS}
+          columns={COLUMNS}
+          height="400px"
+          paginationMode="off"
+          defaultSelectedKeys={['r0', 'r1']}
+          bulkActions={[
+            {
+              key: 'label',
+              label: 'Label',
+              menu: () => (
+                <Menu onAction={onLabel}>
+                  <Menu.Item key="finance">Finance</Menu.Item>
+                </Menu>
+              ),
+            },
+            { key: 'delete', label: 'Delete', onAction: () => {} },
+          ]}
+        />
+      </div>,
+    );
+
+    await tapAt(
+      centerOf(await screen.findByTestId('ItemTableBulkActionsMenu')),
+    );
+
+    const label = await screen.findByRole('menuitem', { name: 'Label' });
+
+    await waitFor(() => expect(label).toBeVisible());
+    await tapAt(centerOf(label));
+
+    const finance = await screen.findByRole('menuitem', { name: 'Finance' });
+
+    // Past the 300ms after which a hover that ended closes it.
+    await wait(500);
+    expect(finance).toBeVisible();
+
+    await tapAt(centerOf(finance));
+    await waitFor(() => expect(onLabel).toHaveBeenCalledTimes(1));
   });
 });
