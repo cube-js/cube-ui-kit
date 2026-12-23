@@ -9,7 +9,7 @@
 
 A press or a hover renders the option it lands on, which hides a stale handler, so a spec has to act on an option that nothing else renders. `ListBox.held-state.test.tsx` holds the render counts and these cases. A selection still renders every option.
 
-`FilterListBox` still renders every option with `items` and a render function, and as a multiple form field with no value: it makes its options again on each render, and its virtual focus effect relies on that to notice `disabledKeys`, `isLoadingItems` and `isDisabled`. Don't hold those options without giving that effect its own inputs, or `aria-activedescendant` names one option while Enter picks another.
+`FilterListBox` holds what it passes the list too: the options it makes from `items` and a render function, and the empty selection of a form field with no value. Its search input's `aria-activedescendant` comes from the list (`onFocusedKeyChange`), never from a copy: the list also moves focus by itself, on a press, a hover or an option that goes, and Enter would then pick another option than the one named. The input holds that key in a component of its own. Held in `FilterListBox`, each press and hover would render the list twice.
 
 Only the options of a reorderable list call `useDraggableItem` (`DraggableOption`), since it sets state in each caller when the input modality changes, and `DraggableListBox` holds the drag states the same way.
 

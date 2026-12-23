@@ -157,6 +157,7 @@ gridRows: 'max-content max-content 1sf'
 
 ### Filtering Performance
 - **Memoized Filtering**: Filter results are memoized based on search value and children
+- **Held Options**: `items` go through the render function again only when either changes, so an arrow key renders two options in every form
 - **Recursive Processing**: Efficient recursive filtering for sectioned content
 - **Key Normalization**: Optimized string operations for key comparison
 
@@ -166,7 +167,6 @@ gridRows: 'max-content max-content 1sf'
 
 ### Memory Management
 - **Custom Key Cleanup**: Tracks and cleans up unused custom values
-- **Effect Dependencies**: Carefully managed effect dependencies to prevent unnecessary re-renders
 
 ## Integration Patterns
 

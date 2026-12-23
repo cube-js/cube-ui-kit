@@ -264,4 +264,24 @@ describe('FilterListBox active option', () => {
 
     expect(activeOption()).toBe('Apple');
   });
+
+  it('scrolls to no option as focus enters and leaves the field', async () => {
+    renderWithRoot(list(asItems(NAMES)));
+    await userEvent.type(input(), '{ArrowDown}');
+
+    // Every option reads as out of view, so any scroll to one shows.
+    const scrollIntoView = vi.fn();
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ top: 500, height: 32 } as DOMRect);
+    const original = Element.prototype.scrollIntoView;
+
+    Element.prototype.scrollIntoView = scrollIntoView;
+    await userEvent.tab();
+    await userEvent.tab({ shift: true });
+    Element.prototype.scrollIntoView = original;
+    rect.mockRestore();
+
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
 });
