@@ -447,9 +447,10 @@ export function DraggableCollection({
 
   // React Aria starts a keyboard drag, then looks for its first target, and
   // with none it holds the item while no key moves it. It can't refuse a drag
-  // or be told to end one, so end it with the Escape it listens for. A target
-  // outside the collection takes focus from the dragged item. A drag that a
-  // screen reader's click starts has no first target on purpose.
+  // and exports nothing that ends one, so end it with the Escape it listens
+  // for. A target outside the collection takes focus from the dragged item, and
+  // one that can't is for the pointer. A drag that a screen reader's click
+  // starts has no first target on purpose.
   const endDragWithoutTarget = useEffectEvent(() => {
     const focused = document.activeElement;
 

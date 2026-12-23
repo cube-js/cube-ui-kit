@@ -989,8 +989,9 @@ export const LoadingBehavior: Story = {
  *
  * Shift-click a checkbox to extend from the last one you touched.
  *
- * The three ways a row can be special are deliberately distinct, and the last
- * table shows all of them at once:
+ * The ways a row can be special are deliberately distinct, and the last table
+ * shows three of them at once (Drop Onto Row shows the fourth,
+ * `isRowDraggable`):
  *
  * - **`disabledKeys`** — inert: not selectable, no row action, link or menu.
  *   The arrow keys still reach it, so a screen reader says it is disabled.
@@ -1786,7 +1787,7 @@ export const DropOntoRow: Story = {
           // count for several.
           getItemDragInfo={(row) => ({
             label: row.name,
-            icon: row.isFolder ? <FolderIcon /> : <DatabaseIcon />,
+            icon: <DatabaseIcon />,
           })}
           // What a target outside the table learns: which rows it got, where
           // two names could match.

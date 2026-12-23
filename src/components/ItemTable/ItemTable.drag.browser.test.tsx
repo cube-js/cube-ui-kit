@@ -11,6 +11,7 @@ import { Root } from '../Root/Root';
 
 import { ItemTable } from './ItemTable';
 
+import type { ReactNode } from 'react';
 import type { CubeTableCellContext } from '../TableBase/types';
 import type { CubeItemTableColumn, CubeItemTableProps } from './types';
 
@@ -915,23 +916,25 @@ describe('ItemTable keyboard drag that nothing can take', () => {
   const ROW_TYPE = 'application/x-item-id';
 
   /** A React Aria drop target outside the table. */
-  function Outside() {
-    const ref = useRef<HTMLButtonElement>(null);
+  function Outside({ tabIndex }: { tabIndex?: number }) {
+    const ref = useRef<HTMLDivElement>(null);
     const { dropProps, isDropTarget } = useDrop({
       ref,
       getDropOperation: (types) => (types.has(ROW_TYPE) ? 'move' : 'cancel'),
     });
 
     return (
-      <button
+      <div
         {...dropProps}
         ref={ref}
-        type="button"
+        role="group"
+        aria-label="Home"
+        tabIndex={tabIndex}
         data-qa="outside"
         data-target={isDropTarget || undefined}
       >
         Home
-      </button>
+      </div>
     );
   }
 
@@ -940,11 +943,11 @@ describe('ItemTable keyboard drag that nothing can take', () => {
 
   function renderTable(
     props: Partial<CubeItemTableProps<Item>> = {},
-    hasOutside = false,
+    outside: ReactNode = null,
   ) {
     renderWithRoot(
       <>
-        {hasOutside ? <Outside /> : null}
+        {outside}
         <ItemTable<Item>
           data={ITEMS}
           columns={[{ key: 'name', title: 'Name', isRowHeader: true }]}
@@ -1033,8 +1036,16 @@ describe('ItemTable keyboard drag that nothing can take', () => {
     await expectEnded('r1', 'f1');
   });
 
+  it('ends when the only target is one that can’t take focus', async () => {
+    renderTable({ getRowDragData }, <Outside />);
+
+    await act(() => row('r0').focus());
+    await key('{Enter}');
+    await expectEnded('r0', 'r1');
+  });
+
   it('goes to a target outside the table', async () => {
-    renderTable({ getRowDragData }, true);
+    renderTable({ getRowDragData }, <Outside tabIndex={0} />);
 
     await act(() => row('r0').focus());
     await key('{Enter}');
@@ -1051,19 +1062,21 @@ describe('ItemTable keyboard drag that nothing can take', () => {
     await act(() => row('r0').focus());
     await key('{ArrowDown}');
 
-    const data = await startDrag('r0');
+    const data = await startDrag('r1');
 
+    expect(row('r1')).toHaveFocus();
     await frames();
-    expect(row('r0')).toHaveAttribute('data-dragging');
+    expect(row('r1')).toHaveAttribute('data-dragging');
     await act(async () =>
-      fireDragEvent(row('r0'), 'dragend', data, middleOf(row('r0'))),
+      fireDragEvent(row('r1'), 'dragend', data, middleOf(row('r1'))),
     );
-    expect(row('r0')).not.toHaveAttribute('data-dragging');
+    expect(row('r1')).not.toHaveAttribute('data-dragging');
   });
 
   it('leaves a drag that a screen reader’s click starts alone', async () => {
     renderTable();
 
+    await act(() => row('r0').focus());
     await act(async () =>
       row('r0').dispatchEvent(
         new MouseEvent('click', { bubbles: true, cancelable: true }),
