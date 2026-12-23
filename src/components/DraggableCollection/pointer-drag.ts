@@ -71,32 +71,30 @@ export function createDropTargetDelegate(
 
 /**
  * Where the part of the list on view starts and ends, in the page: the box
- * that scrolls, less what the window cuts off and what sticks over the list,
- * such as a table's header and pinned rows.
+ * that scrolls, less what the window cuts off and what comes before the list and
+ * sticks over it, such as a table's header. A table's pinned columns are in the
+ * list, so they count as on view.
  */
 function getView(list: Element, box: DOMRect, isRow: boolean) {
-  const [startSide, endSide] = isRow
-    ? (['left', 'right'] as const)
-    : (['top', 'bottom'] as const);
-  let start = Math.max(box[startSide], 0);
-  let end = Math.min(
-    box[endSide],
-    isRow ? window.innerWidth : window.innerHeight,
-  );
-  let isAfterList = false;
+  let start = Math.max(isRow ? box.left : box.top, 0);
+  let before = list.previousElementSibling;
 
-  for (const sibling of list.parentElement?.children ?? []) {
-    if (sibling === list) {
-      isAfterList = true;
-    } else if (getComputedStyle(sibling).position === 'sticky') {
-      const rect = sibling.getBoundingClientRect();
+  while (before) {
+    if (getComputedStyle(before).position === 'sticky') {
+      const rect = before.getBoundingClientRect();
 
-      if (isAfterList) end = Math.min(end, rect[startSide]);
-      else start = Math.max(start, rect[endSide]);
+      start = Math.max(start, isRow ? rect.right : rect.bottom);
     }
+
+    before = before.previousElementSibling;
   }
 
-  return { start, end };
+  return {
+    start,
+    end: isRow
+      ? Math.min(box.right, window.innerWidth)
+      : Math.min(box.bottom, window.innerHeight),
+  };
 }
 
 /**
@@ -149,7 +147,8 @@ function getScrollPoint(
     : getPlaceInBox(clientY, view, box.height);
 
   // The place in the list, too small a part to matter, makes this a new point
-  // when the list moves under a still pointer.
+  // whenever the list moves under the pointer, also when something around the
+  // box scrolls and moves both.
   return {
     clientX: rect.left + x + (clientX - rect.left) * 1e-6,
     clientY: rect.top + y + (clientY - rect.top) * 1e-6,

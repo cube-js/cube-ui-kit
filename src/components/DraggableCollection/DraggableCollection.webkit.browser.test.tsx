@@ -124,6 +124,15 @@ const CASES: Case[] = [
     header: undefined,
   },
   {
+    name: 'ItemTable the window cuts off',
+    ...itemTable(40),
+    ui: (onReorder) => (
+      <div style={{ paddingTop: window.innerHeight - 250 }}>
+        {itemTable(40).ui(onReorder)}
+      </div>
+    ),
+  },
+  {
     // Radio tabs don't scroll by themselves.
     name: 'panel around radio Tabs',
     isRow: false,
@@ -234,7 +243,10 @@ describe.each(CASES)('A pointer drag in a scrolled $name', (test) => {
     const header = test.header?.().getBoundingClientRect().height ?? 0;
     const edges = isRow
       ? { start: view.left, end: view.right }
-      : { start: view.top + header, end: view.bottom };
+      : {
+          start: view.top + header,
+          end: Math.min(view.bottom, window.innerHeight),
+        };
     const middle = (edges.start + edges.end) / 2;
     /** The item under a point, or the one before it in a gap. */
     const itemAt = (point: number) =>

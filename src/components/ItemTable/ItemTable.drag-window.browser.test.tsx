@@ -369,6 +369,34 @@ describe('ItemTable pointer drag in a windowed table', () => {
     );
   });
 
+  it('follows a scroll of what is around the table', async () => {
+    renderWithRoot(
+      <div data-qa="panel" style={{ height: 300, overflow: 'auto' }}>
+        <ItemTable<Item>
+          data={items(40)}
+          columns={COLUMNS}
+          height="400px"
+          paginationMode="off"
+          dropOnRow={{ isTarget: () => true, onDrop: () => {} }}
+        />
+      </div>,
+    );
+    await vi.waitFor(() => expect(row('r5')).not.toBeNull());
+
+    const drag = await startDrag('r1');
+    const y = at('r4');
+
+    await drag.move(y);
+    expect(targets()).toEqual(['r4']);
+
+    await act(async () => {
+      screen.getByTestId('panel').scrollTop = at('r5') - y;
+    });
+    await drag.move(y);
+    expect(targets()).toEqual(['r5']);
+    await drag.cancel();
+  });
+
   // React Aria waits for every element the drag entered to report that it
   // left, which a row that a scroll unmounted never does.
   it('lets go of its target when the drag leaves after a scroll', async () => {
