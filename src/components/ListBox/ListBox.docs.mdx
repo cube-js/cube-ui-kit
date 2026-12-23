@@ -45,6 +45,7 @@ A versatile list selection component that allows users to select one or more ite
 - **`focusOnHover`** `boolean` (default: `false`) — Whether moving the pointer over an option will move DOM focus to that option
 - **`shouldUseVirtualFocus`** `boolean` (default: `false`) — Whether to use virtual focus instead of DOM focus
 - **`isFocusWithin`** `boolean` — For a list whose focused option is moved from an input outside it: whether focus is within that input's component
+- **`onFocusedKeyChange`** `(key: Key | null) => void` — Callback when the focused option changes, whatever moved it. `null` when none is focused
 - **`isCheckable`** `boolean` (default: `false`) — Whether to show checkboxes for multiple selection mode
 - **`shouldFocusWrap`** `boolean` (default: `false`) — Whether keyboard navigation should wrap around
 - **`defaultFocusedKey`** `Key` — The option focused first, instead of the first selected option: when the list autofocuses, and when `Tab` or `Shift+Tab` enters it before any option has had focus. Such as an action row, so that Enter runs it. While it is disabled or missing (on autofocus: missing when the list mounts), the list focuses what it would without it. Focusing it never selects it
@@ -222,6 +223,11 @@ The `mods` property accepts the following modifiers you can override:
 - For a list whose focused option is moved from an input outside it, as FilterListBox's search input does
 - The focused option shows as focused only while this is `true`
 - Unset, the list's own focus decides; with `shouldUseVirtualFocus`, the focused option always shows
+
+**onFocusedKeyChange** (`(key: Key | null) => void`)
+
+- Called when the focused option changes, whatever moved it: a key, a pointer, or the list itself as the option goes. `null` means that none is focused
+- For an input outside the list that names the focused option with `aria-activedescendant`, as FilterListBox's search input does
 
 **shouldFocusWrap** (`boolean`, default: `false`)
 

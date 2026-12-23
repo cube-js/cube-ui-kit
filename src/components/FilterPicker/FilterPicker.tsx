@@ -150,7 +150,7 @@ export interface CubeFilterPickerProps<T>
    * selected option: for example an action row at the top of the list, so
    * that Enter runs it rather than unchecking a selected option. The list also
    * returns to it whenever the highlighted option leaves the list (a search
-   * hides it, or it is removed or disabled). While it is hidden, disabled or
+   * hides it, or it is removed). While it is hidden, disabled or
    * missing, the list highlights the first selected option, else the first
    * option. Highlighting never selects or runs it.
    * List mode only: it has no effect with `treeData`.

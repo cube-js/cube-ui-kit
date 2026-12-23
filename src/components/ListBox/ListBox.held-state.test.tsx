@@ -13,12 +13,13 @@ import { vi } from 'vitest';
 
 import { renderWithRoot } from '../../test/render';
 import { FilterListBox } from '../FilterListBox/FilterListBox';
+import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Form } from '../Form';
 import { Root } from '../Root/Root';
 
 import { ListBox } from './ListBox';
 
-const renders = vi.hoisted(() => ({ keys: [] as string[] }));
+const renders = vi.hoisted(() => ({ keys: [] as string[], lists: 0 }));
 
 vi.mock('react-aria', async (importOriginal) => {
   const actual: any = await importOriginal();
@@ -29,6 +30,11 @@ vi.mock('react-aria', async (importOriginal) => {
       renders.keys.push(String(props.key));
 
       return actual.useOption(props, ...rest);
+    },
+    useListBox: (...args: any[]) => {
+      renders.lists++;
+
+      return actual.useListBox(...args);
     },
   };
 });
@@ -54,9 +60,12 @@ const selected = () =>
     .filter((element) => element.getAttribute('aria-selected') === 'true')
     .map((element) => element.getAttribute('data-key'));
 
-beforeEach(() => {
+const resetRenders = () => {
   renders.keys = [];
-});
+  renders.lists = 0;
+};
+
+beforeEach(resetRenders);
 
 describe('ListBox renders per arrow key', () => {
   it.each([
@@ -94,18 +103,6 @@ describe('ListBox renders per arrow key', () => {
     expect(renders.keys.sort()).toEqual(['b', 'c']);
   });
 
-  it('renders two options per arrow key from a search input', async () => {
-    renderWithRoot(
-      <FilterListBox aria-label="Options">{sections as any}</FilterListBox>,
-    );
-    await userEvent.click(screen.getByRole('combobox'));
-    await userEvent.keyboard('{ArrowDown}');
-    renders.keys = [];
-    await userEvent.keyboard('{ArrowDown}');
-
-    expect(renders.keys.sort()).toEqual(['b', 'c']);
-  });
-
   it.each([
     ['an array made on each render', { selectionMode: 'multiple' as const }],
     ['a single key', {}],
@@ -133,6 +130,160 @@ describe('ListBox renders per arrow key', () => {
       expect(renders.keys.sort()).toEqual(['b', 'c']);
       await userEvent.keyboard(' ');
       expect(selected()).toEqual(['c']);
+    },
+  );
+});
+
+/**
+ * FilterListBox moves the list's focus from its search input. However its
+ * options are passed, a move of focus renders the list once, whoever makes it.
+ */
+describe('FilterListBox renders per step', () => {
+  const renderOption = ({ name }: { name: string }) => (
+    <ListBox.Item key={name}>{`Option ${name}`}</ListBox.Item>
+  );
+  const items = KEYS.map((name) => ({ name }));
+  const groups = [
+    { title: 'One', items: items.slice(0, 2) },
+    { title: 'Two', items: items.slice(2) },
+  ];
+  const forms: [string, object][] = [
+    ['elements', { children: options }],
+    ['elements in sections', { children: sections }],
+    ['a render function', { items, children: renderOption }],
+    [
+      'a render function for sections',
+      {
+        items: groups,
+        children: (group: (typeof groups)[0]) => (
+          <ListBox.Section key={group.title} title={group.title}>
+            {group.items.map(renderOption)}
+          </ListBox.Section>
+        ),
+      },
+    ],
+  ];
+
+  function FormField(props: object) {
+    const form = Form.useController();
+
+    return (
+      <Form form={form}>
+        <FilterListBox
+          name="options"
+          label="Options"
+          selectionMode="multiple"
+          {...(props as any)}
+        />
+      </Form>
+    );
+  }
+
+  const components: [string, (props: any) => any][] = [
+    [
+      'FilterListBox',
+      (props) => <FilterListBox focusOnHover aria-label="Options" {...props} />,
+    ],
+    ['a multiple form field with no value', FormField],
+    [
+      'FilterPicker',
+      (props) => <FilterPicker aria-label="Options" {...props} />,
+    ],
+  ];
+  const cases = components.flatMap(([component, Component]) =>
+    forms.map(([form, props]) => [component, form, Component, props] as const),
+  );
+
+  const open = async (component: string) => {
+    if (component === 'FilterPicker') {
+      await userEvent.click(screen.getByRole('button'));
+    }
+    await userEvent.click(screen.getByRole('combobox'));
+  };
+
+  it.each(cases)(
+    'renders two options and the list once per arrow key in %s with %s',
+    async (component, _form, Component, props) => {
+      renderWithRoot(<Component {...props} />);
+      await open(component);
+      await userEvent.keyboard('{ArrowDown}');
+      resetRenders();
+      await userEvent.keyboard('{ArrowDown}');
+
+      expect(renders.keys.sort()).toEqual(['b', 'c']);
+      expect(renders.lists).toBe(1);
+    },
+  );
+
+  it.each(components)(
+    'renders as much per typed character with a render function as with elements in %s',
+    async (component, Component) => {
+      const counts: object[] = [];
+
+      for (const [, props] of forms) {
+        const { unmount } = renderWithRoot(<Component {...props} />);
+
+        await open(component);
+        resetRenders();
+        await userEvent.keyboard('d');
+        counts.push({ options: renders.keys.length, lists: renders.lists });
+        unmount();
+      }
+
+      const [flat, inSections, flatFunction, sectionsFunction] = counts;
+
+      expect(flatFunction).toEqual(flat);
+      expect(sectionsFunction).toEqual(inSections);
+    },
+  );
+
+  it.each(cases.filter(([component]) => component !== 'FilterPicker'))(
+    'renders the list once as focus enters and leaves %s with %s',
+    async (_component, _form, Component, props) => {
+      renderWithRoot(<Component {...props} />);
+      await userEvent.tab();
+      expect(screen.getByRole('combobox')).toHaveFocus();
+      expect(renders.lists).toBeGreaterThan(0);
+      resetRenders();
+      await userEvent.tab();
+      expect(renders.lists).toBe(1);
+      resetRenders();
+      await userEvent.tab({ shift: true });
+
+      expect(renders.lists).toBe(1);
+    },
+  );
+
+  it('renders a disabled list once as its caller renders', () => {
+    const list = () => (
+      <FilterListBox isDisabled aria-label="Options">
+        {options}
+      </FilterListBox>
+    );
+    const { rerender } = renderWithRoot(list());
+
+    resetRenders();
+    rerender(list());
+
+    expect(renders.lists).toBe(1);
+  });
+
+  it.each(forms)(
+    'renders the list once as a pointer moves focus, with %s',
+    async (_form, props) => {
+      renderWithRoot(
+        <FilterListBox focusOnHover aria-label="Options" {...(props as any)} />,
+      );
+      await userEvent.click(screen.getByRole('combobox'));
+      await userEvent.hover(option('b'));
+      resetRenders();
+      await userEvent.hover(option('d'));
+
+      expect(screen.getByRole('combobox')).toHaveAttribute(
+        'aria-activedescendant',
+        option('d').id,
+      );
+      expect(renders.lists).toBe(1);
     },
   );
 });
