@@ -29,8 +29,16 @@ const BADGE = 'Pick another agent';
 const tap = (target: Element) =>
   userEvent.pointer({ keys: '[TouchA]', target });
 
+/**
+ * The open tooltips. An open one describes its trigger. One that has closed
+ * stays on the page until its exit ends, which takes frames, and WebKit on a
+ * busy CI machine can go seconds without one.
+ */
 const getTips = () =>
-  screen.queryAllByRole('tooltip').map((tooltip) => tooltip.textContent);
+  screen
+    .queryAllByRole('tooltip')
+    .filter(({ id }) => document.querySelector(`[aria-describedby~="${id}"]`))
+    .map((tooltip) => tooltip.textContent);
 
 const expectTips = (...tips: string[]) =>
   waitFor(() => expect(getTips()).toEqual(tips), { timeout: 2000 });
