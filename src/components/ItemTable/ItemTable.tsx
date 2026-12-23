@@ -445,8 +445,7 @@ function ItemTable<T = any>(
   const namedRows = selection.collection.withText((row, index) =>
     treeModel
       ? treeRowText(columns, resolvedTreeColumnKey, visibleTreeEntries[index])
-      : (getFlatRowText(row, index) ??
-        String(visibleRowKeys?.[index] ?? resolvedGetRowKey(row, index))),
+      : (getFlatRowText(row, index) ?? String(resolvedGetRowKey(row, index))),
   );
 
   // A `ReactNode` menu applies to every row; a function decides per row. The
