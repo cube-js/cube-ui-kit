@@ -40,6 +40,7 @@ import { useOpenKey } from '../../hooks/use-open-key';
 import { useOverlayEscapeGuard } from '../../hooks/use-overlay-escape-guard';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
 import { usePopoverSync } from '../../hooks/use-popover-sync';
+import { useTriggerDescription } from '../../hooks/use-trigger-description';
 import { useI18n } from '../../i18n/use-i18n';
 import { CloseIcon } from '../../icons/CloseIcon';
 import { DirectionIcon } from '../../icons/DirectionIcon';
@@ -534,6 +535,19 @@ function Select<T extends object>(
   // Get props for the button based on the trigger props from useSelect
   let { buttonProps } = useButton({ ...triggerProps, autoFocus }, triggerRef);
 
+  const triggerElementProps = mergeProps(
+    buttonProps,
+    hoverProps,
+    focusProps,
+    inputProps,
+  );
+  // React Aria puts the value in the trigger's name, so only the rest describes
+  // it.
+  const triggerDescriptionProps = useTriggerDescription({
+    description: triggerDescription,
+    'aria-describedby': triggerElementProps['aria-describedby'],
+  });
+
   let validationIcon = getValidationIcon({ isInvalid, isValid });
 
   // Clear button logic
@@ -706,7 +720,8 @@ function Select<T extends object>(
             {...pickBaseCustomizationProps(props)}
             qa={qa || 'Select'}
             data-input-type="select"
-            {...mergeProps(buttonProps, hoverProps, focusProps, inputProps)}
+            {...triggerElementProps}
+            {...triggerDescriptionProps}
             // For a dialog kept mounted while closed, as on `Button`.
             {...(autoFocus ? { 'data-autofocus': '' } : undefined)}
             ref={triggerRef}
