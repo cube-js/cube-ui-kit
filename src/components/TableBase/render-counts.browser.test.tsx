@@ -296,6 +296,60 @@ describe('ItemTable renders', () => {
     },
   );
 
+  it('the names of a flat draggable table only for the rows that render', async () => {
+    const named: string[] = [];
+    const columnsWith = (prefix: string) => [
+      {
+        ...COLUMNS[0],
+        // `render` shows the cell, so only the row's name runs `format`.
+        format: (value: string, item: Item) => {
+          named.push(item.id);
+
+          return `${prefix}${value}`;
+        },
+      },
+      COLUMNS[1],
+    ];
+    let columns = columnsWith('');
+    const namedBy = async (step: () => unknown) => {
+      await settle();
+      named.length = 0;
+      await rowsRenderedBy(step);
+
+      return [...named];
+    };
+
+    renderWithRoot(
+      <Parent>
+        {() => (
+          <ItemTable<Item>
+            isReorderable
+            data={ITEMS}
+            columns={columns}
+            height="400px"
+            paginationMode="off"
+            selectionMode="multiple"
+          />
+        )}
+      </Parent>,
+    );
+
+    expect(await namedBy(() => renderParent())).toEqual([]);
+    expect(await namedBy(() => checkbox('r2').click())).toEqual([]);
+
+    columns = columnsWith('X ');
+    expect((await namedBy(() => renderParent())).toSorted()).toEqual(
+      rowKeys().toSorted(),
+    );
+    expect(await namedBy(() => renderParent())).toEqual([]);
+
+    await act(() => row('r2').focus());
+    await act(press('{ArrowDown}{ArrowUp}'));
+    expect(await namedBy(press('{Enter}'))).toEqual([]);
+    expect(await namedBy(press('{ArrowDown}'))).toEqual([]);
+    expect(isVirtualDragging()).toBe(true);
+  });
+
   it('the same rows between section captions', async () => {
     renderItems({
       sections: SECTIONS,
