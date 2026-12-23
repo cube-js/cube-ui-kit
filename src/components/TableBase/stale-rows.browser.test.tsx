@@ -403,31 +403,61 @@ describe('ItemTable rows after a change', () => {
     await act(async () => fireDragEvent(source, 'dragend', data, 0));
   });
 
-  it.each([
-    ['a list', { isReorderable: true }, ['b', 'a', 'c', 'd']],
-    ['a tree', IS_TREE, ['a', 'c']],
+  it('say the text of another format when Alt+Arrow moves a row', async () => {
+    const list = { isReorderable: true, onReorder: noop };
+    const format = (value: string) => `X ${value}`;
+    const { rerender } = renderWithRoot(itemTable(list));
+
+    await settle();
+    rerender(itemTable({ ...list, columns: withColumn(0, { format }) }));
+    await settle();
+    await act(() =>
+      document.querySelector<HTMLElement>('tr[data-key="a"]')!.focus(),
+    );
+    await act(() => realInput.keyboard('{Alt>}{ArrowDown}{/Alt}'));
+
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-live-announcer]')).toHaveTextContent(
+        'Moved X Name a after X Name b',
+      ),
+    );
+  });
+
+  const dropped = vi.fn();
+
+  it.each<[string, Partial<CubeItemTableProps<Item>>, string, string[]]>([
+    [
+      'a list',
+      { isReorderable: true, onReorder: (keys) => dropped(keys) },
+      'Insert between X Name b and X Name c',
+      ['b', 'a', 'c', 'd'],
+    ],
+    [
+      'a tree',
+      {
+        ...IS_TREE,
+        dropOnRow: {
+          isTarget: () => true,
+          onDrop: ([row], target) => dropped([row.id, target.id]),
+        },
+      },
+      // Its target is a row, which has no line and keeps its own name.
+      'X Name c',
+      ['a', 'c'],
+    ],
   ])(
     'keep the drag of %s running under another format',
-    async (_, props, expected) => {
-      const result = vi.fn();
+    async (_, props, target, result) => {
       const withPrefix = (prefix: string) =>
         itemTable({
           ...props,
-          onReorder: (keys) => result(keys),
-          dropOnRow:
-            props === IS_TREE
-              ? {
-                  isTarget: () => true,
-                  onDrop: ([dragged], target) =>
-                    result([dragged.id, target.id]),
-                }
-              : undefined,
           columns: withColumn(0, {
             format: (value: string) => `${prefix}${value}`,
           }),
         });
       const { rerender } = renderWithRoot(withPrefix(''));
 
+      dropped.mockClear();
       await settle();
       await act(() =>
         document.querySelector<HTMLElement>('tr[data-key="a"]')!.focus(),
@@ -435,22 +465,18 @@ describe('ItemTable rows after a change', () => {
       // A key first, or React Aria starts the drag for a pointer.
       await act(() => realInput.keyboard('{ArrowDown}{ArrowUp}{Enter}'));
       await settle();
+      await act(() => realInput.keyboard('{ArrowDown}'));
       expect(isVirtualDragging()).toBe(true);
 
-      await act(() => realInput.keyboard('{ArrowDown}'));
       rerender(withPrefix('X '));
       await settle();
       expect(isVirtualDragging()).toBe(true);
-      if (props !== IS_TREE) {
-        expect(document.activeElement?.getAttribute('aria-label')).toBe(
-          'Insert between X Name b and X Name c',
-        );
-      }
+      expect(document.activeElement?.getAttribute('aria-label')).toBe(target);
 
       await act(() => realInput.keyboard('{Enter}'));
       await settle();
       expect(isVirtualDragging()).toBe(false);
-      expect(result).toHaveBeenCalledExactlyOnceWith(expected);
+      expect(dropped).toHaveBeenCalledExactlyOnceWith(result);
     },
   );
 

@@ -440,7 +440,8 @@ function ItemTable<T = any>(
     treeSelectionBehavior,
   });
 
-  // Follows the columns, while the collection above keeps its identity.
+  // The rows a drag works with, named by the current columns. The selection's own
+  // collection has no names, so that new columns don't rebuild its state.
   const namedRows = selection.collection.withText((row, index) =>
     treeModel
       ? treeRowText(columns, resolvedTreeColumnKey, visibleTreeEntries[index])
@@ -750,8 +751,7 @@ function ItemTable<T = any>(
   const table = drag.isEnabled ? (
     <DraggableCollection
       state={{
-        collection: selection.collection,
-        namedItems: namedRows,
+        collection: namedRows,
         selectionManager: treeModel
           ? withTreeRowFocus(
               selection.selectionManager as any,
