@@ -6,7 +6,7 @@ import { isMenuEmpty } from './row-menu';
 import { TableRow } from './TableRow';
 import { resolveRowMenu, rowContext, TableRowCells } from './TableRowCells';
 
-import type { Key, Node } from '@react-types/shared';
+import type { Node } from '@react-types/shared';
 import type {
   FocusEvent as ReactFocusEvent,
   MouseEvent as ReactMouseEvent,
@@ -123,7 +123,8 @@ function rowElementProps<T>(props: TableBodyRowProps<T>): Record<string, any> {
 /**
  * A body row. Everything it shows comes in as a prop: one that needs to know
  * something new gets a prop for it, in `TableRowState` when it differs from row
- * to row and in `TableRowSettings` when it is the table's.
+ * to row and in `TableRowSettings` when it is the table's. One that only the
+ * `<tr>` reads goes in `TableBodyRowProps` and stops here, so it renders no cell.
  */
 export const TableBodyRow = memo(function TableBodyRow<T>(
   props: TableBodyRowProps<T>,

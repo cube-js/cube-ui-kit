@@ -63,7 +63,7 @@ There is a regression test asserting a `selected + hovered` row computes a diffe
 
 **React Aria's drag and tree states** are new objects on each of their renders, so only the `<tr>` takes them: a selection gives every selected row of a draggable table a new "drag 3 items" description, and the cells inside stay. What a cell needs of them comes through a context around the cells, as the tree toggle's props do (`TreeToggleContext`), or as a value in the row's state, as `isDropTarget` does.
 
-**When a row needs something new,** add a field to one of the first two and a case to `stale-rows.browser.test.tsx`, which changes one input at a time and compares the rows with a fresh mount's. `render-counts.browser.test.tsx` holds which rows each step renders. Both are browser specs because that suite runs compiled: uncompiled, the hooks above the rows return new arrays on every render, so every row renders and neither spec would check anything. No custom comparison: it costs as much as it saves, and hides a missing prop.
+**When a row needs something new,** add a field to one of the first two (or to `TableBodyRowProps`, taken out before the cells, when only the `<tr>` reads it, as `ariaRowIndex` is) and a case to `stale-rows.browser.test.tsx`, which changes one input at a time and compares the rows with a fresh mount's. `render-counts.browser.test.tsx` holds which rows each step renders. Both are browser specs because that suite runs compiled: uncompiled, the hooks above the rows return new arrays on every render, so every row renders and neither spec would check anything. No custom comparison: it costs as much as it saves, and hides a missing prop.
 
 ## Cell selection skips full-width rows; keyboard navigation stops on them
 

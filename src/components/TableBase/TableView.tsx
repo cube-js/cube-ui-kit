@@ -2,7 +2,6 @@ import { getInteractionModality } from '@react-aria/interactions';
 import { isMac } from '@react-aria/utils';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useGlobalStyles } from '@tenphi/tasty';
-import clsx from 'clsx';
 import {
   Fragment,
   useCallback,
@@ -13,15 +12,13 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useTreeItem, VisuallyHidden } from 'react-aria';
+import { VisuallyHidden } from 'react-aria';
 // Whether a keyboard or screen reader drag runs. The public barrel does not
 // export it; react-aria-components reads it from this path too.
 import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 
 import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
-import { DirectionIcon } from '../../icons/DirectionIcon';
-import { MoreIcon } from '../../icons/MoreIcon';
 import { useSlotProps } from '../../providers/SlotProvider';
 import { getColorTheme, useColorTheme } from '../../tokens/color-theme';
 import { usePaletteVersion } from '../../tokens/palette-config';
@@ -48,11 +45,9 @@ import {
   PlaceholderGroupContext,
 } from '../Placeholder/Placeholder';
 import { Skeleton } from '../Skeleton/Skeleton';
-import { TextItemWithNativeLink } from '../TextItem/TextItem';
 import { useToast } from '../Toast/use-toast';
 
 import { renderColumnHeaderContent, resolveColumnSort } from './column-header';
-import { columnCellClassName } from './column-styles';
 import { buildColumnTints, tintSlot } from './column-tint';
 import { ColumnResizer } from './ColumnResizer';
 import {
@@ -99,11 +94,7 @@ import { useReorderFocus } from './use-reorder-focus';
 import { useRowMoveAnimation } from './use-row-move-animation';
 import { useScrollability } from './use-scrollability';
 import { useStableHandlers } from './use-stable-handlers';
-import {
-  freezeColumnWidths,
-  getColumnText,
-  getColumnValue,
-} from './use-table-columns';
+import { freezeColumnWidths, getColumnText } from './use-table-columns';
 import {
   ROW_NUMBER_COLUMN_KEY,
   SELECTION_COLUMN_KEY,
@@ -114,8 +105,6 @@ import type { Key, Node } from '@react-types/shared';
 import type { Virtualizer } from '@tanstack/react-virtual';
 import type { Styles } from '@tenphi/tasty';
 import type {
-  AnchorHTMLAttributes,
-  CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
   ReactNode,
