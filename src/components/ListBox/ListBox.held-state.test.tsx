@@ -269,6 +269,44 @@ describe('FilterListBox renders per step', () => {
     },
   );
 
+  it('renders each option as often for a custom value the list holds, and with Select All', async () => {
+    const count = async (props: object) => {
+      resetRenders();
+
+      const { unmount } = renderWithRoot(
+        <FilterListBox
+          allowsCustomValue
+          showSelectAll
+          aria-label="Options"
+          selectionMode="multiple"
+          {...props}
+        >
+          {options}
+        </FilterListBox>,
+      );
+      const open = { options: renders.keys.length, lists: renders.lists };
+
+      resetRenders();
+      await userEvent.click(screen.getByText('Select All'));
+
+      const all = { options: renders.keys.length, lists: renders.lists };
+
+      unmount();
+
+      return { open, all };
+    };
+    const none = await count({});
+    const custom = await count({ defaultSelectedKeys: ['custom'] });
+
+    // One option more is listed, and each renders as often.
+    for (const step of ['open', 'all'] as const) {
+      expect(custom[step].lists).toBe(none[step].lists);
+      expect(custom[step].options / (KEYS.length + 1)).toBe(
+        none[step].options / KEYS.length,
+      );
+    }
+  });
+
   it('renders only the match as the typed text names an option in a section', async () => {
     renderWithRoot(
       <FilterListBox allowsCustomValue aria-label="Options">

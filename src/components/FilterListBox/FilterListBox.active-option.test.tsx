@@ -122,6 +122,49 @@ describe.each([
     });
   });
 
+  describe('with a selection the list holds', () => {
+    it.each([
+      ['defaultSelectedKey', { defaultSelectedKey: 'Cherry' }, 'Cherry'],
+      [
+        'defaultSelectedKeys',
+        {
+          selectionMode: 'multiple',
+          defaultSelectedKeys: ['Grape', 'Cherry'],
+        },
+        'Grape',
+      ],
+      [
+        'a custom value in `defaultSelectedKey`',
+        { allowsCustomValue: true, defaultSelectedKey: 'kiwi' },
+        'kiwi',
+      ],
+      [
+        '`defaultSelectedKeys` set to "all"',
+        { selectionMode: 'multiple', defaultSelectedKeys: 'all' },
+        'Apple',
+      ],
+      [
+        '`defaultFocusedKey` beside it',
+        { defaultSelectedKey: 'Cherry', defaultFocusedKey: 'Banana' },
+        'Banana',
+      ],
+    ])('opens on the right option, with %s', (_name, props, expected) => {
+      renderWithRoot(list({ ...options, ...(props as object) }));
+
+      expect(activeOption()).toBe(expected);
+    });
+
+    it('returns to the option picked last once a search hid it', async () => {
+      renderWithRoot(list({ ...options, defaultSelectedKey: 'Banana' }));
+      await userEvent.click(option('Cherry'));
+      await userEvent.type(input(), 'no such fruit');
+      expect(activeOption()).toBeUndefined();
+      await userEvent.clear(input());
+
+      expect(activeOption()).toBe('Cherry');
+    });
+  });
+
   it('keeps focus on the typed value as focus leaves and returns, and for equal `disabledKeys`', async () => {
     const getList = () =>
       list({ ...options, allowsCustomValue: true, disabledKeys: ['Banana'] });

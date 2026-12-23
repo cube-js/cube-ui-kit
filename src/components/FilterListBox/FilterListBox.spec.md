@@ -51,7 +51,7 @@ FilterListBox (forwardRef)
 ### 4. Focus Management
 - **Virtual Focus**: Uses `shouldUseVirtualFocus={true}` to keep DOM focus in search input
 - **Focus Preservation**: Maintains keyboard navigation through filtered items
-- **Auto-focus Management**: When nothing is focused, or the focused item leaves the filtered collection, focus moves to, in order: the new custom value when no real item matches, the visible enabled `defaultFocusedKey`, the first visible selected item, the first visible item. A focused item still in view keeps focus, a disabled one and the typed custom value included. Two moves are the exception: text that names another item focuses it, and the first matches to arrive take focus from a custom value that was the only item in view. A layout effect checks this after each render of `FilterListBox`, and does nothing while the list is disabled
+- **Auto-focus Management**: When nothing is focused, or the focused item leaves the filtered collection, focus moves to, in order: the new custom value when no real item matches, the visible enabled `defaultFocusedKey`, the first visible selected item (of the caller's selection or, when the caller passes none, the list's own), the first visible item. A focused item still in view keeps focus, a disabled one and the typed custom value included. Two moves are the exception: text that names another item focuses it, and the first matches to arrive take focus from a custom value that was the only item in view. A layout effect checks this after each render of `FilterListBox`, and does nothing while the list is disabled
 
 ### 5. Form Integration
 - **Value Mapping**: Supports both single and multiple selection modes
@@ -118,14 +118,16 @@ const { originalKeys, originalTexts } = useMemo(...);
 
 // Selected custom values are added during render, so they are listed, and one
 // is active, from the first render. One stays listed when the caller selects
-// another value, and goes when the user deselects it
+// another value or the user presses Select All, and goes when the user
+// deselects it. The list holds an uncontrolled selection, and `ownSelection`
+// follows it, so its custom values are listed too
 const [knownCustomKeys, setKnownCustomKeys] = useState<Set<string>>(new Set());
 
 // Integration with selection
 const mergedChildren = useMemo(() => {
   // Combines original children with custom value items
   // Promotes selected custom values to the top
-}, [children, customKeys, selectedKeys]);
+}, [children, customKeys, selectedCustomKeys]);
 ```
 
 ### Virtual Focus System
