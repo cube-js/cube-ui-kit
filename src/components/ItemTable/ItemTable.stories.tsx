@@ -12,6 +12,7 @@ import { PlayIcon } from '../../icons/PlayIcon';
 import { PlusIcon } from '../../icons/PlusIcon';
 import { ReloadIcon } from '../../icons/ReloadIcon';
 import { UserIcon } from '../../icons/UserIcon';
+import { NO_SNAPSHOT } from '../../stories/chromatic';
 import { waitForOverlay, waitForTransitions } from '../../stories/interactions';
 import { Block } from '../Block/Block';
 import { Button } from '../Button/Button';
@@ -1198,6 +1199,43 @@ export const BulkActionMenu: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Label' }));
     await waitForOverlay('searchbox');
     await waitForTransitions();
+  },
+};
+
+/**
+ * Tab lands on a row, then on that row's checkbox. Space selects the focused
+ * row, and Shift+Space extends the selection.
+ */
+export const KeyboardSelection: Story = {
+  // The same selected rows, bar and row focus as `BulkActions` and
+  // `RowInteraction`; the story is about the keys.
+  parameters: NO_SNAPSHOT,
+  render: (args) => (
+    <ItemTable
+      {...args}
+      shape="card"
+      onRowAction={() => {}}
+      bulkActions={[{ key: 'restart', label: 'Restart', onAction: () => {} }]}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = await canvas.findByRole('grid');
+    const row = (index: number) =>
+      table.querySelector<HTMLElement>(
+        `tbody tr[data-element="Row"][data-row-index="${index}"]`,
+      )!;
+
+    row(0).focus();
+    await userEvent.keyboard(' {ArrowDown}{ArrowDown}{Shift>} {/Shift}');
+
+    for (const index of [0, 1, 2]) {
+      await waitFor(() =>
+        expect(row(index)).toHaveAttribute('aria-selected', 'true'),
+      );
+    }
+
+    await expect(row(2)).toHaveFocus();
   },
 };
 
