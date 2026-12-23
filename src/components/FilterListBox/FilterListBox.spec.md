@@ -51,7 +51,7 @@ FilterListBox (forwardRef)
 ### 4. Focus Management
 - **Virtual Focus**: Uses `shouldUseVirtualFocus={true}` to keep DOM focus in search input
 - **Focus Preservation**: Maintains keyboard navigation through filtered items
-- **Auto-focus Management**: When nothing is focused, or the focused item leaves the filtered collection, focus moves to, in order: the new custom value when no real item matches, the visible enabled `defaultFocusedKey`, the first visible selected item, the first visible item. A focused item still in view keeps focus
+- **Auto-focus Management**: When nothing is focused, or the focused item leaves the filtered collection, focus moves to, in order: the new custom value when no real item matches, the visible enabled `defaultFocusedKey`, the first visible selected item, the first visible item. A focused item still in view keeps focus, a disabled one and the typed custom value included. Two moves are the exception: text that names another item focuses it, and the first matches to arrive take focus from a custom value that was the only item in view. A layout effect checks this after each render of `FilterListBox`, and does nothing while the list is disabled
 
 ### 5. Form Integration
 - **Value Mapping**: Supports both single and multiple selection modes
@@ -126,7 +126,7 @@ const mergedChildren = useMemo(() => {
 - **Search Input Focus**: DOM focus remains in the search input
 - **Visual Focus**: ListBox marks the focused option while focus is within FilterListBox (`isFocusWithin`), in virtual focus mode and in reorderable mode alike
 - **Keyboard Navigation**: Custom keyboard handlers bridge input and list navigation; they reach disabled options too, which stay inert and are never highlighted on their own
-- **ARIA Integration**: Proper aria-activedescendant management
+- **ARIA Integration**: The list is the only source of the focused option. It reports each move through `onFocusedKeyChange` to the search input, which names the option (`aria-activedescendant`). The input holds it in a component of its own, so a move of focus renders the list once
 
 ### Loading States
 - **Global Loading**: `isLoading` prop shows loading spinner in search input
@@ -157,6 +157,7 @@ gridRows: 'max-content max-content 1sf'
 
 ### Filtering Performance
 - **Memoized Filtering**: Filter results are memoized based on search value and children
+- **Held Options**: `items` go through the render function again only when either changes, so a render that changes no option, as when focus enters or leaves the field, renders the list once
 - **Recursive Processing**: Efficient recursive filtering for sectioned content
 - **Key Normalization**: Optimized string operations for key comparison
 
@@ -166,7 +167,6 @@ gridRows: 'max-content max-content 1sf'
 
 ### Memory Management
 - **Custom Key Cleanup**: Tracks and cleans up unused custom values
-- **Effect Dependencies**: Carefully managed effect dependencies to prevent unnecessary re-renders
 
 ## Integration Patterns
 

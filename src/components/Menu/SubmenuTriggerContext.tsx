@@ -4,8 +4,8 @@ export interface SubmenuTriggerContextValue {
   triggerRef: RefObject<HTMLElement | null>;
   isOpen?: boolean;
   isDisabled?: boolean;
-  onMouseEnter?: () => void;
-  onMouseLeave?: () => void;
+  onPointerEnter?: (e: React.PointerEvent) => void;
+  onPointerLeave?: (e: React.PointerEvent) => void;
   onBlur?: (e: React.FocusEvent) => void;
   onKeyDown?: (e: React.KeyboardEvent) => void;
   onAction?: () => void;

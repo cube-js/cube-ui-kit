@@ -16,7 +16,11 @@ import {
   IS_READ_ONLY_ARG,
   VALIDATION_ARGS,
 } from '../../stories/form-field-args';
-import { waitForOverlay } from '../../stories/interactions';
+import {
+  endKeyboardDragAfterStory,
+  holdWithKeyboard,
+  waitForOverlay,
+} from '../../stories/interactions';
 import { baseProps } from '../../stories/lists/base-props';
 import { Badge } from '../Badge/Badge';
 import { Button } from '../Button/Button';
@@ -136,6 +140,14 @@ const meta: any = {
         "For a list whose focused option is moved from an input outside it: whether focus is within that input's component",
       table: {
         type: { summary: 'boolean' },
+      },
+    },
+    onFocusedKeyChange: {
+      action: 'focused-key-change',
+      description:
+        'Callback when the focused option changes, whatever moved it',
+      table: {
+        type: { summary: '(key: Key | null) => void' },
       },
     },
     isCheckable: {
@@ -1842,6 +1854,14 @@ export const Reorderable: StoryObj = {
           Current order: {keyOrder.map(String).join(', ')}
         </Text>
       </Space>
+    );
+  },
+  beforeEach: endKeyboardDragAfterStory,
+  // The snapshot shows what exists only in a keyboard drag: the option held,
+  // and the line where it would land.
+  play: async ({ canvasElement }) => {
+    await holdWithKeyboard(
+      await within(canvasElement).findByRole('option', { name: 'Customers' }),
     );
   },
   parameters: {

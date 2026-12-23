@@ -1,3 +1,4 @@
+import isChromatic from 'chromatic/isChromatic';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 /**
@@ -204,3 +205,34 @@ export async function openTooltip(target: Element | (() => Element)) {
 
   return tooltip();
 }
+
+/**
+ * Picks `item` up with the keyboard and leaves it held, in Chromatic only: the
+ * drag takes over the page, stopping the pointer and everything it can't drop
+ * on until Escape, so a person opening the story gets it at rest.
+ *
+ * Give the story `beforeEach: endKeyboardDragAfterStory` too.
+ *
+ * @param keys What picks it up: Alt+Enter where Enter already does something.
+ */
+export async function holdWithKeyboard(item: HTMLElement, keys = '{Enter}') {
+  if (!isChromatic()) return;
+
+  item.focus();
+  await userEvent.keyboard(keys);
+  await waitFor(() => {
+    expect(item).toHaveAttribute('data-lifted');
+    // The place a drop would land gets focus a frame after the drag starts.
+    expect(document.activeElement).toHaveAttribute('data-drop-target');
+  });
+  await waitForTransitions();
+}
+
+/**
+ * A story's `beforeEach` that ends its keyboard drag when the story is left.
+ * React Aria's keyboard drag belongs to the page, not the component, so the
+ * next story Chromatic renders in the page would open inert.
+ */
+export const endKeyboardDragAfterStory = () => () => {
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+};

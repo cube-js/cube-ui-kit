@@ -512,7 +512,11 @@ export const DropIndicatorElement = tasty({
       '': 0,
       'drop-target': 1,
     },
-    fill: '#primary-accent-surface',
+    // Forced colors keep a system color, and repaint any other with the page's.
+    fill: {
+      '': '#primary-accent-surface',
+      '@media(forced-colors: active)': 'Highlight',
+    },
     width: {
       '': '.5x',
       'placement=left | placement=right': 'auto',
