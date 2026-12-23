@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { CONTEXT_MENU_TARGET_ATTRIBUTE } from '../Menu/context-menu-target';
 
 import { isMenuEmpty } from './row-menu';
+import { treeRowText } from './table-tree';
 import { TableRow } from './TableRow';
 import { resolveRowMenu, rowContext, TableRowCells } from './TableRowCells';
 
@@ -141,6 +142,11 @@ export const TableBodyRow = memo(function TableBodyRow<T>(
   } = props;
   const { settings, handlers, rowKey, treeEntry } = props;
   const { height, ...rowProps } = rowElementProps(props);
+  // Apart from the rest, which every render of the `<tr>` works out: this one
+  // runs a consumer's `format`, and React Compiler keeps it for the same input.
+  const name =
+    treeEntry &&
+    treeRowText(settings.columns, settings.treeColumnKey, treeEntry);
 
   return (
     <TableRow<T>
@@ -156,6 +162,7 @@ export const TableBodyRow = memo(function TableBodyRow<T>(
               state: treeState,
               node: treeNode,
               entry: treeEntry,
+              name: name!,
               isVirtualized: virtualIndex != null,
               focusRow: settings.hasCellNavigation
                 ? handlers.focusTreeRow

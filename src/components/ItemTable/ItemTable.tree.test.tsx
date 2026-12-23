@@ -107,6 +107,65 @@ describe('ItemTable tree rows', () => {
     });
   });
 
+  describe('named by the tree column', () => {
+    const regions = [
+      { id: 'a', name: 'Name', region: 'North' },
+      { id: 'b', name: 'Other', region: 'South' },
+    ];
+    const columns = [
+      { key: 'name', title: 'Name' },
+      { key: 'region', title: 'Region' },
+    ];
+    const formatted = columns.with(0, {
+      ...columns[0],
+      format: (value: string) => `X ${value}`,
+    } as (typeof columns)[number]);
+    const table = (props: object = {}) => (
+      <ItemTable
+        data={regions}
+        columns={columns}
+        getRowChildren={() => undefined}
+        ariaLabel="Hierarchy"
+        {...props}
+      />
+    );
+
+    it.each([
+      ['another tree column', { treeColumnKey: 'region' }, 'North', 's'],
+      ['a new `format`', { columns: formatted }, 'X Name', 'x o'],
+      [
+        'a new `format` with new `data`',
+        { columns: formatted, data: [...regions] },
+        'X Name',
+        'x o',
+      ],
+    ])('follows %s', async (_, change, name, search) => {
+      const { rerender } = renderWithRoot(table());
+
+      expect(row('a')).toHaveAttribute('aria-label', 'Name');
+      rerender(table(change));
+      expect(row('a')).toHaveAttribute('aria-label', name);
+
+      act(() => row('a').focus());
+      await userEvent.keyboard(search);
+      expect(row('b')).toHaveFocus();
+    });
+
+    it('takes no name from empty text, and its key where there is none', () => {
+      renderWithRoot(
+        table({
+          data: [
+            { id: 'a', name: '' },
+            { id: 'b', name: { first: 'Other' } },
+          ],
+        }),
+      );
+
+      expect(row('a')).not.toHaveAttribute('aria-label');
+      expect(row('b')).toHaveAttribute('aria-label', 'b');
+    });
+  });
+
   it('expands and collapses without activating the row', async () => {
     const onExpand = vi.fn();
     const onRowAction = vi.fn();
