@@ -25,8 +25,8 @@ import { useTooltipTriggerState } from 'react-stately';
 import { useEvent } from '../../hooks/use-event';
 import { useLayoutEffect } from '../../hooks/use-layout-effect';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
+import { resolveMobile } from '../../hooks/use-scheme';
 import { isDevEnv } from '../../utils/is-dev-env';
-import { isMobileViewport } from '../../utils/mobile-viewport';
 import { isFocusRestoration } from '../../utils/programmatic-focus';
 import { ActiveZone } from '../ActiveZone/ActiveZone';
 import { Block } from '../Block/Block';
@@ -113,7 +113,7 @@ function PositionedTooltip({
     TooltipPositionContext,
   );
   // Read as the tooltip opens: this mounts with it.
-  const [isMobile] = useState(isMobileViewport);
+  const [isMobile] = useState(resolveMobile);
   const options =
     fallsBelow && isMobile ? { ...ownOptions, ...BELOW } : ownOptions;
   const { overlayProps, arrowProps, placement, updatePosition } =

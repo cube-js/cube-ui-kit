@@ -11,7 +11,10 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ModalProvider } from 'react-aria';
 
-import { AMBIENT_PREDEFINED_STATES } from '../../hooks/use-scheme';
+import {
+  AMBIENT_PREDEFINED_STATES,
+  MOBILE_STATE,
+} from '../../hooks/use-scheme';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import { EventBusProvider } from '../../providers/EventBusProvider';
 import { NavigationAdapter } from '../../providers/navigation.types';
@@ -21,7 +24,6 @@ import {
   TrackingProvider,
 } from '../../providers/TrackingProvider';
 import { PaletteConfig, setPaletteConfig } from '../../tokens/palette-config';
-import { MOBILE_STATE } from '../../utils/mobile-viewport';
 import { extractStyles } from '../../utils/styles';
 import { TASTY_VERSION, VERSION } from '../../version';
 import { AlertDialogApiProvider } from '../AlertDialog/AlertDialogApiProvider';
