@@ -109,15 +109,13 @@ async function enter(page, name) {
   await page.locator('#before').focus();
   await page.keyboard.press('Tab');
 
-  if (name === 'select') {
+  if (name === 'select' || name === 'picker') {
     await page.keyboard.press('Enter');
     await page.getByRole('option').first().waitFor();
+    // Past the opening animation.
+    await page.waitForTimeout(400);
   }
   if (name === 'multiple') await page.keyboard.press('Tab');
-  if (name === 'taginput') {
-    // From the input, the tags are one step back.
-    await page.keyboard.press('ArrowLeft');
-  }
 }
 
 async function measure(variant, scene) {
@@ -139,9 +137,7 @@ async function measure(variant, scene) {
   await enter(page, name);
 
   const forward = ['tabs', 'taginput'].includes(name)
-    ? name === 'tabs'
-      ? 'ArrowRight'
-      : 'ArrowLeft'
+    ? 'ArrowRight'
     : 'ArrowDown';
   const back = {
     ArrowDown: 'ArrowUp',

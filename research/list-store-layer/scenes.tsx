@@ -4,9 +4,11 @@
  * library and drives it.
  */
 import {
+  Block,
   CommandMenu,
   DataTable,
   FilterListBox,
+  FilterPicker,
   ItemTable,
   ListBox,
   Menu,
@@ -77,28 +79,39 @@ function MultipleControlled() {
   );
 }
 
+function Reorderable() {
+  const [order, setOrder] = useState(keys);
+
+  return (
+    <ListBox
+      isReorderable
+      aria-label="Fields"
+      selectionMode="single"
+      height="400px"
+      onReorder={setOrder}
+    >
+      {order.map((key) => listBoxOptions[keys.indexOf(key)]) as any}
+    </ListBox>
+  );
+}
+
 const SCENES: Record<string, () => any> = {
   listbox: () => (
     <ListBox aria-label="Fields" selectionMode="single" height="400px">
       {listBoxOptions as any}
     </ListBox>
   ),
-  reorderable: () => (
-    <ListBox
-      isReorderable
-      aria-label="Fields"
-      selectionMode="single"
-      height="400px"
-      onReorder={() => {}}
-    >
-      {listBoxOptions as any}
-    </ListBox>
-  ),
+  reorderable: () => <Reorderable />,
   multiple: () => <MultipleControlled />,
   filterlistbox: () => (
     <FilterListBox aria-label="Fields" selectionMode="single" height="400px">
       {options(FilterListBox) as any}
     </FilterListBox>
+  ),
+  picker: () => (
+    <FilterPicker aria-label="Fields" selectionMode="single">
+      {options(FilterPicker) as any}
+    </FilterPicker>
   ),
   searchcombobox: () => (
     <SearchComboBox aria-label="Fields">
@@ -127,15 +140,20 @@ const SCENES: Record<string, () => any> = {
   taginput: () => (
     <TagInput
       aria-label="Fields"
+      tagPlacement="inside"
       defaultValue={items.map((item) => item.name)}
     />
   ),
-  itemtable: () => (
+  // Only a table with nested rows has a React Aria state.
+  treetable: () => (
     <ItemTable
       ariaLabel="Fields"
       data={items}
-      columns={[{ key: 'name', title: 'Name' }]}
-      selectionMode="multiple"
+      columns={[
+        { key: 'name', title: 'Name' },
+        { key: 'id', title: 'Id' },
+      ]}
+      getRowChildren={() => undefined}
       height="400px"
     />
   ),
@@ -162,6 +180,9 @@ createRoot(document.getElementById('root')!).render(
     <button type="button" id="before">
       Before
     </button>
-    {SCENES[scene]()}
+    {/* Off the edges: a popover past one scrolls the page, which closes it. */}
+    <Block styles={{ width: '75x', margin: '2x auto' }}>
+      {SCENES[scene]()}
+    </Block>
   </Root>,
 );
