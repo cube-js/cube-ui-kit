@@ -78,7 +78,7 @@ export interface CubeFilterListBoxProps<T>
    * option: for example an action row at the top of the list, so that Enter
    * runs it rather than unchecking a selected option. The list also returns to
    * it whenever the highlighted option leaves the list (a search hides it, or
-   * it is removed or disabled). While it is hidden, disabled or missing, the
+   * it is removed). While it is hidden, disabled or missing, the
    * list highlights the first selected option, else the first option.
    * Highlighting never selects or runs it.
    */
@@ -733,8 +733,9 @@ export const FilterListBox = forwardRef(function FilterListBox<
     };
 
     // Text that names another option moves focus to it. Focus also leaves the
-    // custom value once, when its first matches arrive. One that others were in
-    // view with keeps it, as when it is picked and then deselected.
+    // custom value once, when its first matches arrive. A custom value that
+    // already had other options beside it keeps focus, as when it is picked and
+    // then deselected.
     const isFocusOutdated =
       typedKey != null
         ? typedKey !== lastTyped.key && typedKey !== focusedKey
