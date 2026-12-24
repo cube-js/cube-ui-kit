@@ -156,6 +156,8 @@ async function moveByRow(mode: Mode) {
   await pressTo('{ArrowUp}', `r${last - 1}`);
   await pressTo('{ArrowDown}', `r${last}`);
   await pressTo('{Home}', 'r0');
+  // Again, now that the rows on the way are measured.
+  await pressTo('{End}', `r${last}`);
 }
 
 async function moveByPage(mode: Mode) {
@@ -260,7 +262,8 @@ async function dragByKeyboard(mode: Mode, { isClicked = false } = {}) {
 async function dragByMouse(mode: Mode) {
   const moves = renderDraggable(mode);
 
-  // With r4 to r7 in view, the press that starts a drag focuses its row.
+  // r7 first, so that r4 to r7 are all on screen. Then the row the drag takes,
+  // as the press that starts a drag focuses it.
   await focusWithKeys('r7');
   await clickRow('r5');
 
@@ -351,7 +354,7 @@ function renderTable(
   props: Partial<CubeItemTableProps<Row>>,
   navigate: (path: string) => void = () => {},
 ) {
-  const data = props.data ?? makeRows(mode);
+  const data = makeRows(mode);
 
   function Table() {
     const [rows, setRows] = useState(data);
@@ -449,7 +452,9 @@ async function pressTo(input: string, stop: string) {
 async function focusWithKeys(id: string) {
   await until(() => expect(row('r0')).not.toBeNull());
   await act(() => outside('Before').focus());
-  while (focused() !== 'r0') await key('{Tab}');
+  // At most past the header's controls.
+  for (let press = 0; press < 4 && focused() !== 'r0'; press++)
+    await key('{Tab}');
   if (id !== 'r0') await key(`{ArrowDown>${id.slice(1)}/}`);
   await until(() => expectOnRow(id));
 }
