@@ -18,6 +18,8 @@ export default {
     '$inline-padding',
     '$inline-compensation',
     '$min-inline-padding',
+    // Item and ItemAction: the smallest action button.
+    '$min-action-size',
     // Item and ItemActionsWrapper: the actions run, and the rows
     // ItemWithNativeLinks draws.
     '$actions-width',

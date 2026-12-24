@@ -19,23 +19,27 @@ import {
   waitForOverlay,
   waitForTransitions,
 } from '../../stories/interactions';
+import { Avatar } from '../Avatar/Avatar';
 import { Block } from '../Block/Block';
 import { Button } from '../Button/Button';
 import { CommandMenu } from '../CommandMenu/CommandMenu';
 import { FilterPicker } from '../FilterPicker/FilterPicker';
 import { Flex } from '../Flex/Flex';
 import { Flow } from '../Flow/Flow';
+import { Item } from '../Item/Item';
 import { ItemAction } from '../ItemAction/ItemAction';
 import { Menu } from '../Menu/Menu';
 import { SearchInput } from '../SearchInput/SearchInput';
 import { Space } from '../Space/Space';
 import { Tag } from '../Tag/Tag';
 import { Text } from '../Text/Text';
+import { TextItem } from '../TextItem/TextItem';
 
 import { ItemTable } from './ItemTable';
 
 import type { Key } from '@react-types/shared';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { ReactNode } from 'react';
 import type { CubeCommandMenuProps } from '../CommandMenu/CommandMenu';
 import type { CubeTableSort } from '../TableBase/types';
 import type { CubeItemTableColumn, CubeTableBulkAction } from './types';
@@ -1997,6 +2001,107 @@ export const WrappingCells: Story = {
         columns={WRAPPED_COLUMNS}
       />
     </Flow>
+  ),
+};
+
+const ALIGNED_CELLS: {
+  id: string;
+  name: string;
+  content: string;
+  render?: (name: string) => ReactNode;
+}[] = [
+  { id: 'text', name: 'Quarterly forecast', content: 'Plain text' },
+  {
+    id: 'text-item',
+    name: 'Pipeline review',
+    content: 'TextItem',
+    render: (name) => <TextItem>{name}</TextItem>,
+  },
+  {
+    id: 'item',
+    name: 'Revenue by region',
+    content: 'Item, no icon',
+    render: (name) => <Item size="inline">{name}</Item>,
+  },
+  {
+    id: 'icon',
+    name: 'Marketing',
+    content: 'Item with an icon',
+    render: (name) => (
+      <Item size="inline" icon={<FolderIcon />}>
+        {name}
+      </Item>
+    ),
+  },
+  {
+    id: 'long',
+    name: 'Weekly active accounts by region and plan',
+    content: 'Item with a long label',
+    render: (name) => (
+      <Item size="inline" icon={<FolderIcon />}>
+        {name}
+      </Item>
+    ),
+  },
+  {
+    id: 'avatar',
+    name: 'Ada Lovelace',
+    content: 'Item with a 24px avatar',
+    render: (name) => (
+      <Item size="inline" icon={<Avatar size="3x">AL</Avatar>}>
+        {name}
+      </Item>
+    ),
+  },
+  {
+    id: 'action',
+    name: 'Growth marts',
+    content: 'Item with an action',
+    render: (name) => (
+      <Item
+        size="inline"
+        icon={<DatabaseIcon />}
+        actions={<Item.Action icon={<IconStar />} aria-label="Add a star" />}
+      >
+        {name}
+      </Item>
+    ),
+  },
+  {
+    id: 'description',
+    name: 'Billing pipeline',
+    content: 'Item with a description',
+    render: (name) => (
+      <Item size="inline" icon={<DatabaseIcon />} description="Updated today">
+        {name}
+      </Item>
+    ),
+  },
+];
+
+/**
+ * Everything a cell can hold, under one header: the icon, or the text without
+ * one, starts where the header's text does.
+ */
+export const CellAlignment: StoryObj = {
+  render: () => (
+    <ItemTable
+      ariaLabel="Cell content"
+      width="70x"
+      data={ALIGNED_CELLS}
+      selectionMode="multiple"
+      defaultSelectedKeys={['text-item']}
+      columns={[
+        {
+          key: 'name',
+          title: 'Name',
+          isRowHeader: true,
+          width: 240,
+          render: (value, row) => row.render?.(row.name) ?? row.name,
+        },
+        { key: 'content', title: 'Cell content' },
+      ]}
+    />
   ),
 };
 

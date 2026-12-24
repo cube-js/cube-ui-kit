@@ -23,6 +23,7 @@ import { selectionRowKey } from './types';
 import { getColumnText, getColumnValue } from './use-table-columns';
 import {
   ROW_NUMBER_COLUMN_KEY,
+  SELECTION_CHECKBOX_STYLES,
   SELECTION_COLUMN_KEY,
 } from './use-table-selection';
 
@@ -761,6 +762,7 @@ function renderSelectionCell<T>(
       <div data-element="SelectionBox">
         <Checkbox
           isBare
+          styles={SELECTION_CHECKBOX_STYLES}
           aria-label={label}
           isSelected={props.isSelected}
           isIndeterminate={props.isIndeterminate}

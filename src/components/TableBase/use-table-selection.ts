@@ -7,6 +7,7 @@ import { useEvent } from '../../hooks/use-event';
 import { RowCollection } from './RowCollection';
 
 import type { Key, Selection } from '@react-types/shared';
+import type { Styles } from '@tenphi/tasty';
 import type { CubeTableSelectAllMode, CubeTableSelectionMode } from './types';
 
 /**
@@ -19,14 +20,17 @@ export const SELECTION_COLUMN_KEY = '__cube-selection__';
 /** Reserved key for the row-number column. Structural, like the checkbox. */
 export const ROW_NUMBER_COLUMN_KEY = '__cube-row-number__';
 
-/** Square-ish, so the checkbox sits centred without stealing content width. */
-export const SELECTION_COLUMN_WIDTH: Record<string, number> = {
-  xsmall: 32,
-  small: 36,
-  medium: 44,
-  large: 48,
-  xlarge: 52,
-};
+/**
+ * The 16px checkbox with half of the cells' `$cell-padding-x` (16px) on each
+ * side. One width for every size: neither of them changes with it.
+ */
+export const SELECTION_COLUMN_WIDTH = 32;
+
+/**
+ * Makes the 16px checkbox a 24px target, WCAG 2.2's minimum. No more than that:
+ * a row of an `xsmall` table has room for 28px.
+ */
+export const SELECTION_CHECKBOX_STYLES: Styles = { padding: '.5x' };
 
 export interface UseTableSelectionOptions<T> {
   /** Rows currently on screen — one page, or everything when unpaginated. */
