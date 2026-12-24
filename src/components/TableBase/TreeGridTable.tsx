@@ -459,6 +459,8 @@ export function TreeGridTable<T>(props: {
 
   const { focusedKey } = tree.state.selectionManager;
   const handleFocusedKey = useEffectEvent((key: Key) => {
+    cancelAnimationFrame(revealFrame.current);
+
     // A row still to mount is revealed once it takes focus.
     if (tree.state.selectionManager.isFocused && mountedRow(key))
       revealAfterReactAria(key);
