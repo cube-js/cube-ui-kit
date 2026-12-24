@@ -1,6 +1,7 @@
 /**
  * Needs a browser for a press inside an `<iframe>`: only a real press lands in
- * the frame's own document and moves focus into it, which jsdom can't do.
+ * the frame's own document and moves focus into it, which jsdom can't do. That
+ * it closes each kind of overlay is in `overlays.browser.test.tsx`.
  */
 import { CalendarDate } from '@internationalized/date';
 import { userEvent } from 'vitest/browser';
@@ -14,7 +15,6 @@ import { DialogTrigger } from './Dialog/DialogTrigger';
 import { Menu } from './Menu/Menu';
 import { MenuTrigger } from './Menu/MenuTrigger';
 import { EXIT_DURATION } from './Modal/Overlay';
-import { Select } from './Select/Select';
 
 /**
  * A sandboxed frame, as an app or an embed runs in: its document isn't the
@@ -53,12 +53,6 @@ function ActionsMenu() {
       <Button>Actions</Button>
       <Menu aria-label="Actions">
         <Menu.Item key="edit">Edit</Menu.Item>
-        <Menu.SubMenuTrigger>
-          <Menu.Item key="share">Share</Menu.Item>
-          <Menu aria-label="Share">
-            <Menu.Item key="copy">Copy link</Menu.Item>
-          </Menu>
-        </Menu.SubMenuTrigger>
       </Menu>
     </MenuTrigger>
   );
@@ -70,85 +64,6 @@ async function openActionsMenu() {
 }
 
 describe('a press inside an iframe outside an open overlay', () => {
-  it('closes a menu, and leaves focus in the frame', async () => {
-    renderWithRoot(
-      <>
-        <Frame />
-        <ActionsMenu />
-      </>,
-    );
-    await openActionsMenu();
-
-    await pressInFrame();
-
-    await waitFor(() =>
-      expect(screen.queryByRole('menu', { name: 'Actions' })).toBeNull(),
-    );
-    await settle();
-    expect(document.activeElement).toBe(screen.getByTitle('App'));
-  });
-
-  it('closes a menu and the submenu opened from it', async () => {
-    renderWithRoot(
-      <>
-        <Frame />
-        <ActionsMenu />
-      </>,
-    );
-    await openActionsMenu();
-    const share = screen.getByRole('menuitem', { name: 'Share' });
-    await act(() => share.focus());
-    await act(() => userEvent.keyboard('{ArrowRight}'));
-    await screen.findByRole('menu', { name: 'Share' });
-
-    await pressInFrame();
-
-    await waitFor(() => {
-      expect(screen.queryByRole('menu', { name: 'Share' })).toBeNull();
-      expect(screen.queryByRole('menu', { name: 'Actions' })).toBeNull();
-    });
-  });
-
-  it('closes a Select list, and leaves focus in the frame', async () => {
-    renderWithRoot(
-      <>
-        <Frame />
-        <Select label="Status">
-          <Select.Item key="open">Open</Select.Item>
-          <Select.Item key="done">Done</Select.Item>
-        </Select>
-      </>,
-    );
-    await userEvent.click(screen.getByRole('button', { name: /status/i }));
-    await screen.findByRole('listbox');
-
-    await pressInFrame();
-
-    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
-    await settle();
-    expect(document.activeElement).toBe(screen.getByTitle('App'));
-  });
-
-  it('closes a popover dialog, and leaves focus in the frame', async () => {
-    renderWithRoot(
-      <>
-        <Frame />
-        <DialogTrigger type="popover">
-          <Button>Details</Button>
-          <Dialog aria-label="Details">Details</Dialog>
-        </DialogTrigger>
-      </>,
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Details' }));
-    await screen.findByRole('dialog', { name: 'Details' });
-
-    await pressInFrame();
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await settle();
-    expect(document.activeElement).toBe(screen.getByTitle('App'));
-  });
-
   it('closes a panel, and leaves focus in the frame', async () => {
     renderWithRoot(
       <>

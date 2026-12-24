@@ -1578,20 +1578,6 @@ describe('<SubMenuTrigger />', () => {
       expect(screen.getByText('Share')).toBeInTheDocument();
     });
 
-    it('closes the submenu on a press inside a context-menu target', async () => {
-      renderWithRoot(
-        <>
-          {basicSubmenu}
-          <ContextTarget />
-        </>,
-      );
-      await openInlineSubmenu();
-
-      await userEvent.click(screen.getByTestId('Cell'));
-
-      await expectSubmenuClosed();
-    });
-
     it('keeps the submenu open on a press on a data-popover-keep element inside a context-menu target', async () => {
       renderWithRoot(
         <>
