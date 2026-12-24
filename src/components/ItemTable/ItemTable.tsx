@@ -13,7 +13,7 @@ import {
   ROW_MENU_COLUMN_WIDTH,
 } from '../TableBase/row-menu';
 import { RowAction } from '../TableBase/RowAction';
-import { filterTableTree } from '../TableBase/table-tree';
+import { filterTableTree, treeRowText } from '../TableBase/table-tree';
 import { TableView } from '../TableBase/TableView';
 import { useContainerWidth } from '../TableBase/use-container-width';
 import { getColumnText } from '../TableBase/use-table-columns';
@@ -374,17 +374,12 @@ function ItemTable<T = any>(
     storage,
   });
 
-  // A row's name: the text of its tree column, else of its row-header column
-  // (the first visible one when none is marked). Tree typeahead and drag and
-  // drop announcements read it.
-  const getRowText = (row: T, index: number): string | null => {
+  // A flat row's name, for drag and drop announcements: the text of its
+  // row-header column (the first visible one when none is marked).
+  const getFlatRowText = (row: T, index: number): string | null => {
     const column =
-      resolvedTreeColumnKey != null
-        ? columns.find((entry) => entry.key === resolvedTreeColumnKey)
-        : (columns.find((entry) => !entry.isHidden && entry.isRowHeader) ??
-          columns.find(
-            (entry) => !entry.isHidden && entry.isRowHeader !== false,
-          ));
+      columns.find((entry) => !entry.isHidden && entry.isRowHeader) ??
+      columns.find((entry) => !entry.isHidden && entry.isRowHeader !== false);
 
     return column ? getColumnText(column, row, index) : null;
   };
@@ -396,20 +391,16 @@ function ItemTable<T = any>(
     defaultExpandedKeys,
     forcedExpandedKeys: searchedTree?.forcedExpandedKeys,
     disabledKeys,
-    getTextValue: (node) =>
-      getRowText(node.row, node.sourceIndex) ?? String(node.key),
     onExpand,
     ariaLabel,
   });
 
-  const visibleTreeEntries = treeModel ? treeState.visibleEntries : [];
+  const visibleTreeEntries = treeState.visibleEntries;
   const pageStart =
     paginationMode === 'client'
       ? (pagination.page - 1) * pagination.pageSize
       : 0;
-  const visibleRows = treeModel
-    ? visibleTreeEntries.map((entry) => entry.row)
-    : pagination.pageRows;
+  const visibleRows = treeModel ? treeState.visibleRows : pagination.pageRows;
   const visibleRowCount = visibleRows.length;
   const sectionPage = useMemo(
     () =>
@@ -425,15 +416,12 @@ function ItemTable<T = any>(
     [sectionModel, pageStart, visibleRowCount],
   );
   const visibleRowKeys = treeModel
-    ? visibleTreeEntries.map((entry) => entry.key)
+    ? treeState.visibleRowKeys
     : sectionPage?.keys;
 
   const selection = useItemTableSelection<T>({
     rows: visibleRows,
     rowKeys: visibleRowKeys,
-    getRowText: (row, index) =>
-      getRowText(row, index) ??
-      String(visibleRowKeys?.[index] ?? resolvedGetRowKey(row, index)),
     sortedRows: orderedRows,
     sortedRowKeys: sectionModel?.keys,
     isTree: treeModel != null,
@@ -451,6 +439,14 @@ function ItemTable<T = any>(
     disabledKeys,
     treeSelectionBehavior,
   });
+
+  // The rows a drag works with, named by the current columns. The selection's own
+  // collection has no names, so that new columns don't rebuild its state.
+  const namedRows = selection.collection.withText((row, index) =>
+    treeModel
+      ? treeRowText(columns, resolvedTreeColumnKey, visibleTreeEntries[index])
+      : (getFlatRowText(row, index) ?? String(resolvedGetRowKey(row, index))),
+  );
 
   // A `ReactNode` menu applies to every row; a function decides per row. The
   // renderer only ever sees the function form.
@@ -743,7 +739,6 @@ function ItemTable<T = any>(
           ? {
               state: treeState.state,
               ariaProps: treeState.ariaProps,
-              nodes: treeState.visibleNodes,
               entries: visibleTreeEntries,
               columnKey: resolvedTreeColumnKey!,
             }
@@ -755,7 +750,7 @@ function ItemTable<T = any>(
   const table = drag.isEnabled ? (
     <DraggableCollection
       state={{
-        collection: selection.collection,
+        collection: namedRows,
         selectionManager: treeModel
           ? withTreeRowFocus(
               selection.selectionManager as any,

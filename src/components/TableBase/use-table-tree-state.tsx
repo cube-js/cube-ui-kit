@@ -4,7 +4,9 @@ import { Item, useTreeState } from 'react-stately';
 import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
 
-import type { Key, Node } from '@react-types/shared';
+import { flattenTableTree } from './table-tree';
+
+import type { Key } from '@react-types/shared';
 import type { ReactElement } from 'react';
 import type { TreeState } from 'react-stately';
 import type { TableTreeNode } from './table-tree';
@@ -17,7 +19,6 @@ export interface UseTableTreeStateOptions<T> {
   defaultExpandedKeys?: Key[];
   forcedExpandedKeys?: ReadonlySet<Key>;
   disabledKeys?: Key[];
-  getTextValue: (node: TableTreeNode<T>) => string;
   onExpand?: (keys: Key[], info: CubeTableRowExpandInfo<T>) => void;
   ariaLabel?: string;
 }
@@ -26,8 +27,10 @@ export interface TableTreeStateResult<T> {
   state: TreeState<TableTreeNode<T>>;
   /** Props consumed by `useTree` on the actual `<table>`. */
   ariaProps: Record<string, any>;
-  visibleNodes: Node<TableTreeNode<T>>[];
   visibleEntries: TableTreeNode<T>[];
+  /** The entries' rows and keys, the same arrays until the entries change. */
+  visibleRows: T[];
+  visibleRowKeys: Key[];
   expandedKeys: Set<Key>;
 }
 
@@ -48,6 +51,24 @@ function withGetChildren<T>(state: TreeState<T>): TreeState<T> {
   return { ...state, collection: patched };
 }
 
+/**
+ * No `key` on the `Item`: React turns an element key into a string, and React
+ * Stately takes it before the node's own, so a numeric row key would be `'1'`
+ * in the collection while the expanded, disabled and focused keys stay `1`.
+ * Without one, React Stately keys each node by `node.key`, the row's key as
+ * given.
+ *
+ * React Stately builds a row's item once and keeps it while the columns change,
+ * so its text is not the row's name: `treeRowText` is, read when it is needed.
+ */
+function renderItem<T>(node: TableTreeNode<T>): ReactElement {
+  return (
+    <Item textValue={String(node.key)} childItems={node.children}>
+      {null}
+    </Item>
+  );
+}
+
 export function useTableTreeState<T>(
   options: UseTableTreeStateOptions<T>,
 ): TableTreeStateResult<T> {
@@ -58,7 +79,6 @@ export function useTableTreeState<T>(
     defaultExpandedKeys,
     forcedExpandedKeys,
     disabledKeys,
-    getTextValue,
     onExpand,
     ariaLabel,
   } = options;
@@ -122,17 +142,6 @@ export function useTableTreeState<T>(
     });
   });
 
-  // No `key` on the `Item`: React turns an element key into a string, and
-  // React Stately takes it before the node's own, so a numeric row key would
-  // be `'1'` in the collection while the expanded, disabled and focused keys
-  // stay `1`. Without one, React Stately keys each node by `node.key`, the
-  // row's key as given.
-  const renderItem = useEvent((node: TableTreeNode<T>): ReactElement => (
-    <Item textValue={getTextValue(node)} childItems={node.children}>
-      {getTextValue(node)}
-    </Item>
-  ));
-
   const ariaProps = {
     items: roots,
     children: renderItem as any,
@@ -160,19 +169,19 @@ export function useTableTreeState<T>(
     },
   };
 
-  const visibleNodes = Array.from(state.collection.getKeys(), (key) =>
-    state.collection.getItem(key),
-  ).filter((node): node is Node<TableTreeNode<T>> => node?.type === 'item');
-
-  const visibleEntries = visibleNodes
-    .map((node) => node.value)
-    .filter((node): node is TableTreeNode<T> => node != null);
+  // From the rows, not from React Stately's collection, which is new on every
+  // render: the row collection that follows these entries would be new too, and
+  // read every mounted row's text again.
+  const visibleEntries = flattenTableTree(roots, effectiveExpandedKeys);
+  const visibleRows = visibleEntries.map((entry) => entry.row);
+  const visibleRowKeys = visibleEntries.map((entry) => entry.key);
 
   return {
     state,
     ariaProps,
-    visibleNodes,
     visibleEntries,
+    visibleRows,
+    visibleRowKeys,
     expandedKeys: effectiveExpandedKeys,
   };
 }

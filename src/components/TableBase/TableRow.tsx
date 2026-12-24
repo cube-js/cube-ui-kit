@@ -5,6 +5,8 @@ import { mergeRefs } from '../../hooks/use-combined-refs';
 import { mergeProps } from '../../utils/merge-props';
 import { isItemLifted } from '../DraggableCollection/is-item-lifted';
 
+import { TreeToggleContext } from './TableRowCells';
+
 import type { Key, Node } from '@react-types/shared';
 import type { ReactNode, Ref } from 'react';
 import type {
@@ -18,6 +20,8 @@ export interface TableRowTreeProps<T = any> {
   state: TreeState<TableTreeNode<T>>;
   node: Node<TableTreeNode<T>>;
   entry: TableTreeNode<T>;
+  /** The row's name, from `treeRowText`. */
+  name: string;
   isVirtualized: boolean;
   /**
    * Set while keyboard cell navigation is on, which focuses rows and cells
@@ -125,9 +129,7 @@ export interface TableRowProps<T = any> {
   index?: number;
   dragState?: DraggableCollectionState;
   tree?: TableRowTreeProps<T>;
-  children:
-    | ReactNode
-    | ((treeItemAria: ReturnType<typeof useTreeItem> | undefined) => ReactNode);
+  children: ReactNode;
 }
 
 function Row(
@@ -148,7 +150,7 @@ function Row(
       // oxlint-disable-next-line tasty/no-style-prop -- a native row styled by `TableElement`; carries the virtualizer's measured height
       style={height != null ? { height } : undefined}
     >
-      {typeof children === 'function' ? children(undefined) : children}
+      {children}
     </tr>
   );
 }
@@ -189,7 +191,7 @@ function selectingDragState(
  */
 function DraggableRow(props: TableRowProps) {
   const { rowKey, dragState } = props;
-  // `TableView` marks a row that a click or Enter opens: its link or action.
+  // `TableBodyRow` marks a row that a click or Enter opens: its link or action.
   // It keeps both, and Alt+Enter picks it up.
   const hasAction = props.rowProps['data-clickable'] != null;
 
@@ -251,14 +253,16 @@ function TreeRow<T>(props: TableRowProps<T>) {
   if (props.rowProps['aria-selected'] !== undefined) {
     rowProps['aria-selected'] = props.rowProps['aria-selected'];
   }
+  rowProps['aria-label'] = tree!.name || undefined;
   rowProps['aria-level'] = tree!.entry.level + 1;
   rowProps['aria-posinset'] = tree!.entry.siblingIndex + 1;
   rowProps['aria-setsize'] = tree!.entry.siblingCount;
 
-  const children =
-    typeof props.children === 'function'
-      ? props.children(treeItemAria)
-      : props.children;
+  const children = (
+    <TreeToggleContext.Provider value={treeItemAria.expandButtonProps}>
+      {props.children}
+    </TreeToggleContext.Provider>
+  );
   const next = { ...props, rowProps, rowRef, children };
 
   return props.dragState ? <DraggableRow {...next} /> : <Row {...next} />;

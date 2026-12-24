@@ -6,12 +6,12 @@ import type { SizeName } from '../../tokens';
 import type { ComponentBaseProps } from '../../utils/component-base-props';
 import type { CubeItemActionProps } from '../ItemAction/ItemAction';
 import type { CubeTablePageInfo } from '../Pagination';
-import type { CubeTableRowRenderProps } from '../TableBase/TableView';
 import type {
   CubeTableColumn,
   CubeTableLayoutProps,
   CubeTableLoadingIndicator,
   CubeTableRowContext,
+  CubeTableRowRenderProps,
   CubeTableSelectAllMode,
   CubeTableSelectionMode,
   CubeTableSort,

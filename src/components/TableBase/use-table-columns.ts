@@ -100,7 +100,10 @@ export function readPath(row: any, path: string): unknown {
 }
 
 /** Only the value-pipeline members, so both raw and resolved columns fit. */
-type ValueColumn<T> = Pick<CubeTableColumn<T>, 'key' | 'getValue' | 'format'>;
+export type ValueColumn<T> = Pick<
+  CubeTableColumn<T>,
+  'key' | 'getValue' | 'format'
+>;
 
 export function getColumnValue<T>(
   column: ValueColumn<T>,

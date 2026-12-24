@@ -1,5 +1,19 @@
 # @cube-dev/ui-kit
 
+## 0.243.1
+
+### Patch Changes
+
+- [#1941](https://github.com/cube-js/cube-ui-kit/pull/1941) [`27fbcae2b`](https://github.com/cube-js/cube-ui-kit/commit/27fbcae2bfe47015978d8e2dca9b8aac38ba689a) Thanks [@tenphi](https://github.com/tenphi)! - A screen reader now hears where an item went when `Alt` and an arrow key move it in `Tabs`, `ListBox`, `ItemTable` or `DataTable`: "Moved Alpha after Beta". A reorderable tab is described by those keys, instead of by `Enter`, which selects a tab and never dragged it. An icon-only tab goes by its `aria-label` there and in the tab picker's search, not by its key.
+
+- [#1942](https://github.com/cube-js/cube-ui-kit/pull/1942) [`94b959e3b`](https://github.com/cube-js/cube-ui-kit/commit/94b959e3b4cf66cd2148a5919bb6e75f84d00b0e) Thanks [@tenphi](https://github.com/tenphi)! - Fix `FilterListBox` with `defaultSelectedKey` or `defaultSelectedKeys`: the list now opens on the selected option, so Enter acts on it and not on the first one, and with `allowsCustomValue` a selected custom value is listed, before the other options. In `FilterListBox` and `FilterPicker` with `allowsCustomValue`, Select All no longer adds an option called "all", and the custom values listed in the open list stay in it.
+
+- [#1941](https://github.com/cube-js/cube-ui-kit/pull/1941) [`27fbcae2b`](https://github.com/cube-js/cube-ui-kit/commit/27fbcae2bfe47015978d8e2dca9b8aac38ba689a) Thanks [@tenphi](https://github.com/tenphi)! - In Safari, a drag near the edge of a scrolled table, list or tab strip scrolls it over items that take no drop too, so a folder out of view in an `ItemTable` with `dropOnRow` can be reached.
+
+- [#1946](https://github.com/cube-js/cube-ui-kit/pull/1946) [`002c85c39`](https://github.com/cube-js/cube-ui-kit/commit/002c85c3987c773a02bda12e1e9aca786787ed9d) Thanks [@tenphi](https://github.com/tenphi)! - `ItemTable` and `DataTable` render only the rows that changed, instead of every mounted row on each scroll step, selection, arrow key and drag step. In a list of 500 rows a scroll frame takes about a fifth of the time and a ticked checkbox shows more than three times sooner. A new `columns`, `rowMenu` or other function still renders every row, so keep them at module level or memoized, and give a `render` that reads an outside value new `columns` when that value changes. A changed record needs a new object, not a mutated one.
+
+- [#1947](https://github.com/cube-js/cube-ui-kit/pull/1947) [`05277575e`](https://github.com/cube-js/cube-ui-kit/commit/05277575e379d7dd9a670477978e586cfa18f010) Thanks [@tenphi](https://github.com/tenphi)! - A tree row in `ItemTable` and `DataTable` is named by the tree column it shows now. After a change of `treeColumnKey`, of the column order or of that column's `format` or `getValue`, a screen reader and typing to find a row used the old text until `data` changed. A dragged `ItemTable` tree row carries the same name.
+
 ## 0.243.0
 
 ### Minor Changes

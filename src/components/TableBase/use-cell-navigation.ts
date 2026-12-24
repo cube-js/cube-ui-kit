@@ -379,14 +379,8 @@ export function useCellNavigation<T>({
    */
   const isScrollerTabStop = tabStop != null && (isHeld || !isMounted(tabStop));
 
-  function isTabStop(rowKey: Key | null, columnKey: string | null) {
-    return (
-      tabStop != null &&
-      !isScrollerTabStop &&
-      tabStop.rowKey === rowKey &&
-      tabStop.columnKey === columnKey
-    );
-  }
+  /** The position that takes Tab, while it is on screen to take it. */
+  const mountedTabStop = isScrollerTabStop ? null : tabStop;
 
   function activate(rowKey: Key | null, columnKey: string | null) {
     const rowIndex = rowIndexOf(rowKey);
@@ -532,76 +526,74 @@ export function useCellNavigation<T>({
     }
   }
 
-  /** Props for a cell in the keyboard order: its tab stop and focus tracking. */
-  function cellProps(rowKey: Key | null, columnKey: string) {
+  /**
+   * A cell in the keyboard order has focus. Pointer focus, Tab and a
+   * programmatic move all land here, so this is what keeps the logical cell in
+   * step with the focused one.
+   */
+  function handleCellFocus(
+    event: ReactFocusEvent<HTMLElement>,
+    rowKey: Key | null,
+    columnKey: string,
+  ) {
+    ownedRef.current = event.currentTarget;
+    activate(rowKey, columnKey);
+    revealOnFocus(event);
+  }
+
+  /** Props for a leaf header cell: its tab stop and focus tracking. */
+  function headerCellProps(columnKey: string) {
     if (!isEnabled) return undefined;
 
     return {
-      tabIndex: isTabStop(rowKey, columnKey) ? 0 : -1,
-      // Pointer focus, Tab and a programmatic move all land here, so this is
-      // what keeps the logical cell in step with the focused one.
-      onFocus: (event: ReactFocusEvent<HTMLElement>) => {
-        ownedRef.current = event.currentTarget;
-        activate(rowKey, columnKey);
-        revealOnFocus(event);
-      },
+      tabIndex:
+        mountedTabStop?.rowKey === null &&
+        mountedTabStop.columnKey === columnKey
+          ? 0
+          : -1,
+      onFocus: (event: ReactFocusEvent<HTMLElement>) =>
+        handleCellFocus(event, null, columnKey),
     };
   }
 
   /**
-   * Props for a full-width row's one cell. Focus on it keeps the column it
+   * A full-width row's one cell has focus. Focus on it keeps the column it
    * came from, so Up and Down return to that column, or takes the first one
    * when it came from nowhere in particular.
    */
-  function fullWidthCellProps(rowKey: Key) {
-    if (!isEnabled || !tabStop) return undefined;
+  function handleFullWidthCellFocus(
+    event: ReactFocusEvent<HTMLElement>,
+    rowKey: Key,
+  ) {
+    if (event.target !== event.currentTarget) return;
 
-    return {
-      tabIndex:
-        !isScrollerTabStop &&
-        tabStop.rowKey === rowKey &&
-        tabStop.columnKey != null
-          ? 0
-          : -1,
-      onFocus: (event: ReactFocusEvent<HTMLElement>) => {
-        if (event.target !== event.currentTarget) return;
+    const rowIndex = rowIndexOf(rowKey);
 
-        const rowIndex = rowIndexOf(rowKey);
+    ownedRef.current = event.currentTarget;
+    setActiveCell((current) => {
+      const columnKey = current?.columnKey ?? navColumns[0].key;
+      const columnIndex = columnIndexOf(columnKey);
 
-        ownedRef.current = event.currentTarget;
-        setActiveCell((current) => {
-          const columnKey = current?.columnKey ?? navColumns[0].key;
-          const columnIndex = columnIndexOf(columnKey);
-
-          return current?.rowKey === rowKey &&
-            current.columnKey === columnKey &&
-            current.rowIndex === rowIndex &&
-            current.columnIndex === columnIndex
-            ? current
-            : { rowKey, columnKey, rowIndex, columnIndex };
-        });
-        revealOnFocus(event);
-      },
-    };
+      return current?.rowKey === rowKey &&
+        current.columnKey === columnKey &&
+        current.rowIndex === rowIndex &&
+        current.columnIndex === columnIndex
+        ? current
+        : { rowKey, columnKey, rowIndex, columnIndex };
+    });
+    revealOnFocus(event);
   }
 
   /**
-   * Props for a tree's body row: its tab stop while focus rests on the row
-   * itself, and focus tracking. Focus within the row belongs to its cells.
+   * A tree's body row has focus: the row itself, as focus within it belongs to
+   * its cells.
    */
-  function rowProps(rowKey: Key) {
-    if (!isEnabled || !isTree || !tabStop) return undefined;
+  function handleRowFocus(event: ReactFocusEvent<HTMLElement>, rowKey: Key) {
+    if (event.target !== event.currentTarget) return;
 
-    return {
-      tabIndex: isTabStop(rowKey, null) ? 0 : -1,
-      onFocus: (event: ReactFocusEvent<HTMLElement>) => {
-        if (event.target !== event.currentTarget) return;
-
-        ownedRef.current = event.currentTarget;
-        activate(rowKey, null);
-        revealOnFocus(event);
-      },
-    };
+    ownedRef.current = event.currentTarget;
+    activate(rowKey, null);
+    revealOnFocus(event);
   }
 
   /** Gives up a move under way, leaving focus and the scroll where they are. */
@@ -1043,15 +1035,18 @@ export function useCellNavigation<T>({
     isEnabled,
     /** The cell that holds the tab stop, logical or mounted. */
     activeCell: tabStop,
+    /** The same, or `null` while the scroller stands in for it. */
+    mountedTabStop,
     isScrollerTabStop,
     /** The scroller's part: forwarding Tab, and ownership. */
     scrollerProps: {
       onFocus: handleScrollerFocus,
       onBlur: handleScrollerBlur,
     },
-    cellProps,
-    fullWidthCellProps,
-    rowProps,
+    headerCellProps,
+    handleCellFocus,
+    handleFullWidthCellFocus,
+    handleRowFocus,
     /**
      * What a tree's row keys need, while the tab stop can rest on a row: the
      * row that holds it (`null` while a cell does), and the moves onto a row
