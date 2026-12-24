@@ -617,7 +617,10 @@ const [labels, setLabels] = useState(['finance']);
 - `Enter`/`Space` - Activate the focused command, destination or inline action, or open a submenu.
 - `ArrowRight` - Open a submenu from its trigger. On a row with inline actions, move from the primary item into its actions.
 - `ArrowLeft` - Return from inline actions to their primary item, or close a submenu and return to its trigger. Left/Right directions reverse in RTL layouts; submenu behavior takes priority over row shortcuts.
-- `Tab`/`Shift+Tab` - Leave the menu; inline actions do not add separate Tab stops. A menu in a popover (not a Tray) closes with its submenus, and focus moves to the element after or before its trigger, from a submenu too; with `shouldRestoreFocus={false}`, the browser moves it on. A control in the header or footer of the menu or of a submenu is a Tab stop inside the menu.
+- `Tab`/`Shift+Tab` - Leave the menu; inline actions do not add separate Tab stops. A control in the header or footer of the menu or of a submenu is a Tab stop inside the menu.
+  - In a popover, the menu closes with its submenus, and focus moves to the element after or before its trigger, from a submenu too; with `shouldRestoreFocus={false}`, the browser moves it on.
+  - In a Tray, focus stays inside. From a submenu, the submenus close, and focus goes where Tab from the menu's own item would.
+  - In an inline menu, focus moves to the element after or before the menu. From a submenu, the submenus close first.
 - `Escape` - Close the menu or submenu.
 - Typing, `PageUp` and `PageDown` - Use the primary collection items. From an inline action, focus first returns to its primary row before the collection handles the key.
 

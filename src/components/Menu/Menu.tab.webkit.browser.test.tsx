@@ -1,0 +1,295 @@
+import { ReactNode, useRef } from 'react';
+import { page, userEvent } from 'vitest/browser';
+
+import { renderWithRoot, screen, waitFor } from '../../test';
+import { Button } from '../Button/Button';
+import { Content } from '../Content/Content';
+import { Dialog } from '../Dialog/Dialog';
+import { DialogTrigger } from '../Dialog/DialogTrigger';
+
+import { Menu } from './Menu';
+import { MenuTrigger } from './MenuTrigger';
+import { useContextMenu } from './use-context-menu';
+
+/**
+ * Tab out of a submenu whose menu stays on the page: an inline menu, and one in
+ * a tray. The plain cases run in `overlays.browser.test.tsx`; these are the
+ * nested submenus, Shift+Tab, a menu inside a Dialog and a submenu in a tray.
+ *
+ * In WebKit too: a key moves focus from the element focused while it was
+ * handled, and each engine does that on its own.
+ */
+
+const TAB = '{Tab}';
+const SHIFT_TAB = '{Shift>}{Tab}{/Shift}';
+
+const button = (name: string) => screen.getByRole('button', { name });
+const item = (name: string) => screen.getByRole('menuitem', { name });
+const menus = () => screen.queryAllByRole('menu');
+
+/** Copy, and Share → Link, More → Deep. */
+function menuItems({ footer }: { footer?: ReactNode } = {}) {
+  return [
+    <Menu.Item key="copy">Copy</Menu.Item>,
+    <Menu.SubMenuTrigger key="share-menu">
+      <Menu.Item key="share">Share</Menu.Item>
+      <Menu footer={footer}>
+        <Menu.Item key="link">Link</Menu.Item>
+        <Menu.SubMenuTrigger key="more-menu">
+          <Menu.Item key="more">More</Menu.Item>
+          <Menu>
+            <Menu.Item key="deep">Deep</Menu.Item>
+          </Menu>
+        </Menu.SubMenuTrigger>
+      </Menu>
+    </Menu.SubMenuTrigger>,
+  ];
+}
+
+async function press(keys: string, focused: () => HTMLElement) {
+  await userEvent.keyboard(keys);
+  await waitFor(() => expect(focused()).toHaveFocus());
+}
+
+/** From an item of the menu into its submenu, or the one nested in it. */
+async function openSubmenu(depth: number) {
+  item('Share').focus();
+  await press('{ArrowRight}', () => item('Link'));
+
+  if (depth === 2) {
+    await press('{ArrowDown}', () => item('More'));
+    await press('{ArrowRight}', () => item('Deep'));
+  }
+
+  expect(menus()).toHaveLength(depth + 1);
+}
+
+const CASES = [
+  { depth: 1, key: 'Tab' },
+  { depth: 1, key: 'Shift+Tab' },
+  { depth: 2, key: 'Tab' },
+  { depth: 2, key: 'Shift+Tab' },
+];
+
+describe('Tab from a submenu of an inline menu', () => {
+  it.each(CASES)(
+    'closes $depth open and moves past the menu on $key',
+    async ({ depth, key }) => {
+      renderWithRoot(
+        <>
+          <Button>Before</Button>
+          <Menu aria-label="Actions">{menuItems()}</Menu>
+          <Button>After</Button>
+        </>,
+      );
+      await openSubmenu(depth);
+
+      if (key === 'Tab') await press(TAB, () => button('After'));
+      else await press(SHIFT_TAB, () => button('Before'));
+
+      await waitFor(() => expect(menus()).toHaveLength(1));
+    },
+  );
+
+  it.each(CASES)(
+    'stays in the Dialog around the menu, with $depth open, on $key',
+    async ({ depth, key }) => {
+      renderWithRoot(
+        <DialogTrigger type="modal">
+          <Button>Open</Button>
+          <Dialog aria-label="Details">
+            <Content>
+              <Button>Before</Button>
+              <Menu aria-label="Actions">{menuItems()}</Menu>
+              <Button>After</Button>
+            </Content>
+          </Dialog>
+        </DialogTrigger>,
+      );
+      await userEvent.click(button('Open'));
+      await waitFor(() =>
+        expect(screen.getByRole('dialog')).toContainElement(
+          document.activeElement as HTMLElement,
+        ),
+      );
+      await openSubmenu(depth);
+
+      if (key === 'Tab') await press(TAB, () => button('After'));
+      else await press(SHIFT_TAB, () => button('Before'));
+
+      await waitFor(() => expect(menus()).toHaveLength(1));
+    },
+  );
+
+  it('stops at a control in the footer of the submenu first', async () => {
+    renderWithRoot(
+      <>
+        <Menu aria-label="Actions">
+          {menuItems({ footer: <Button>Manage</Button> })}
+        </Menu>
+        <Button>After</Button>
+      </>,
+    );
+    await openSubmenu(1);
+
+    await press(TAB, () => button('Manage'));
+    expect(menus()).toHaveLength(2);
+
+    await press(TAB, () => button('After'));
+    await waitFor(() => expect(menus()).toHaveLength(1));
+  });
+
+  it('closes a submenu that opened without taking focus', async () => {
+    renderWithRoot(
+      <>
+        <Menu aria-label="Actions">
+          <Menu.SubMenuTrigger autoFocus={false}>
+            <Menu.Item key="share">Share</Menu.Item>
+            <Menu>
+              <Menu.Item key="link">Link</Menu.Item>
+            </Menu>
+          </Menu.SubMenuTrigger>
+        </Menu>
+        <Button>After</Button>
+      </>,
+    );
+    item('Share').focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await waitFor(() => expect(menus()).toHaveLength(2));
+    expect(item('Share')).toHaveFocus();
+
+    await press(TAB, () => button('After'));
+    await waitFor(() => expect(menus()).toHaveLength(1));
+  });
+});
+
+describe('a menu in a tray', () => {
+  beforeAll(() => page.viewport(390, 844));
+  // Other specs in this project assume the default 414x896.
+  afterAll(() => page.viewport(414, 896));
+
+  function ContextMenuTarget() {
+    const { targetRef, rendered } = useContextMenu<HTMLButtonElement>(
+      () => (
+        <Menu aria-label="Row actions" footer={<Button>Manage</Button>}>
+          {menuItems()}
+        </Menu>
+      ),
+      { mobileType: 'tray' },
+    );
+
+    return (
+      <>
+        <button ref={targetRef} type="button">
+          Open
+        </button>
+        {rendered}
+      </>
+    );
+  }
+
+  const TRAYS = [
+    {
+      name: 'MenuTrigger',
+      openKeys: '{Enter}',
+      ui: (
+        <MenuTrigger mobileType="tray">
+          <Button>Open</Button>
+          <Menu footer={<Button>Manage</Button>}>{menuItems()}</Menu>
+        </MenuTrigger>
+      ),
+    },
+    {
+      name: 'useContextMenu',
+      openKeys: '{Shift>}{F10}{/Shift}',
+      ui: <ContextMenuTarget />,
+    },
+  ];
+
+  async function renderTray({ openKeys, ui }: (typeof TRAYS)[number]) {
+    renderWithRoot(
+      <>
+        <Button>Before</Button>
+        {ui}
+        <Button>After</Button>
+      </>,
+    );
+    button('Open').focus();
+    await press(openKeys, () => item('Copy'));
+  }
+
+  describe.each(TRAYS)('of $name', (tray) => {
+    it.each(CASES)(
+      'takes Tab from a submenu, with $depth open, on $key',
+      async ({ depth, key }) => {
+        await renderTray(tray);
+        await openSubmenu(depth);
+
+        // The next Tab stop of the tray either way: it goes around.
+        await press(key === 'Tab' ? TAB : SHIFT_TAB, () => button('Manage'));
+        await waitFor(() => expect(menus()).toHaveLength(1));
+
+        await press(TAB, () => item('Share'));
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(menus()).toHaveLength(0));
+        await waitFor(() => expect(button('Open')).toHaveFocus());
+      },
+    );
+
+    it('closes one level on each Escape', async () => {
+      await renderTray(tray);
+      await openSubmenu(2);
+
+      await press('{Escape}', () => item('More'));
+      await press('{Escape}', () => item('Share'));
+      expect(menus()).toHaveLength(1);
+
+      await press('{Escape}', () => button('Open'));
+      await waitFor(() => expect(menus()).toHaveLength(0));
+    });
+
+    it('opens a submenu on a press, and stays open on a press on its footer', async () => {
+      await renderTray(tray);
+      await userEvent.click(item('Share'));
+      await waitFor(() => expect(item('Link')).toHaveFocus());
+
+      await press('{Escape}', () => item('Share'));
+      await userEvent.click(button('Manage'));
+      // Past the event bus, which would close it a task later.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(button('Manage')).toHaveFocus();
+      expect(item('Copy')).toBeVisible();
+    });
+  });
+
+  it('leaves focus where the action that closed it put it', async () => {
+    function RenameMenu() {
+      const inputRef = useRef<HTMLInputElement>(null);
+
+      return (
+        <>
+          <MenuTrigger mobileType="tray">
+            <Button>Open</Button>
+            <Menu onAction={() => inputRef.current?.focus()}>
+              <Menu.Item key="rename">Rename</Menu.Item>
+            </Menu>
+          </MenuTrigger>
+          <input ref={inputRef} aria-label="Name" />
+        </>
+      );
+    }
+
+    renderWithRoot(<RenameMenu />);
+    button('Open').focus();
+    await press('{Enter}', () => item('Rename'));
+    await userEvent.keyboard('{Enter}');
+
+    // Past the exit, and every focus restore of the menu.
+    await waitFor(() =>
+      expect(screen.queryByRole('menu', { hidden: true })).toBeNull(),
+    );
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+  });
+});

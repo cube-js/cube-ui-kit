@@ -1,3 +1,4 @@
+import { getFocusableTreeWalker } from '@react-aria/focus';
 import { focusSafely, getInteractionModality } from '@react-aria/interactions';
 import { useSyncRef } from '@react-aria/utils';
 import { tasty } from '@tenphi/tasty';
@@ -269,6 +270,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       // Propagate closing state from parent
       isClosing: parentContext.isClosing || !state.isOpen,
       isSubmenu: true,
+      closesOnTab: parentContext.closesOnTab,
     };
 
     return ctx;
@@ -281,6 +283,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     state,
     parentContext.onClose,
     parentContext.isClosing,
+    parentContext.closesOnTab,
   ]);
 
   // Sync the parent selection manager focus with DOM ref (for virtual focus scenarios)
@@ -343,9 +346,10 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       e.stopPropagation();
       state.close();
     }
-    // Tab leaves the menu from here, past the submenu a hover opened (its
-    // list is no Tab stop): close it, which a menu outside a popover needs.
-    else if (e.key === 'Tab' && state.isOpen && isOpenedByHover) {
+    // Tab leaves the menu from here, past a submenu that opened without taking
+    // focus (its list is no Tab stop): close it, which a menu outside a popover
+    // needs.
+    else if (e.key === 'Tab' && state.isOpen) {
       state.close();
     }
   };
@@ -451,6 +455,41 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
 
     // Check if we should close
     checkShouldClose();
+  };
+
+  const focusTrigger = () => {
+    (
+      domTriggerRef.current?.querySelector<HTMLElement>(
+        '[data-menu-native-primary]',
+      ) ?? domTriggerRef.current
+    )?.focus();
+  };
+
+  // Tab out of the submenu of a menu that stays (see `closesOnTab`): from the
+  // end of the page, where the submenu is, it would go nowhere useful. So it
+  // closes the submenu and gives focus to its item first, and the same key then
+  // moves on from there. The key of a nested submenu bubbles here next, with
+  // focus on its item, and closes this one too.
+  const handlePopoverKeyDown = (e: React.KeyboardEvent) => {
+    if (parentContext.closesOnTab || e.key !== 'Tab') return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+
+    const popover = popoverRef.current;
+    const focused = document.activeElement;
+
+    // Focus in an overlay opened from here, such as a dialog, isn't ours.
+    if (!popover?.contains(focused)) return;
+
+    // A control in the submenu's header or footer is a Tab stop inside it.
+    if (popover.contains(e.target as Node)) {
+      const walker = getFocusableTreeWalker(popover, { tabbable: true });
+
+      walker.currentNode = focused!;
+      if (e.shiftKey ? walker.previousNode() : walker.nextNode()) return;
+    }
+
+    focusTrigger();
+    state.close();
   };
 
   // Merge event handlers
@@ -578,6 +617,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
             <PointerAreaElement
               onPointerEnter={handlePopoverPointerEnter}
               onPointerLeave={handlePopoverPointerLeave}
+              onKeyDown={handlePopoverKeyDown}
             >
               {/* Dismiss buttons for screen reader / keyboard support */}
               <DismissButton onDismiss={state.close} />
@@ -603,12 +643,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
                       e.preventDefault();
                       e.stopPropagation();
                       state.close();
-                      // Return focus to trigger
-                      (
-                        domTriggerRef.current?.querySelector<HTMLElement>(
-                          '[data-menu-native-primary]',
-                        ) ?? domTriggerRef.current
-                      )?.focus();
+                      focusTrigger();
                     }
                     // Call original handler if exists
                     (menu.props as any).onKeyDown?.(e);
