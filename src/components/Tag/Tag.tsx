@@ -1,4 +1,4 @@
-import { Styles, tasty } from '@tenphi/tasty';
+import { mergeStyles, Styles, tasty } from '@tenphi/tasty';
 import { forwardRef } from 'react';
 
 import { getFixedTooltip } from '../../hooks/use-auto-tooltip';
@@ -6,13 +6,13 @@ import { useI18n } from '../../i18n/use-i18n';
 import { CloseIcon } from '../../icons/CloseIcon';
 import { ItemVariant } from '../../themes/item-themes';
 import { mergeStyleLayers } from '../../utils/styles';
-import { CubeItemProps, Item } from '../Item/Item';
+import { CubeItemProps, INLINE_CHIP_STYLES, Item } from '../Item/Item';
 import { TapTooltipGuard, useTapTooltip } from '../Tooltip/use-tap-tooltip';
 
 const TagElement = tasty(Item, {
   qa: 'Tag',
   role: 'status',
-  styles: {
+  styles: mergeStyles(INLINE_CHIP_STYLES, {
     padding: 0,
     preset: {
       '': 'tag',
@@ -41,7 +41,7 @@ const TagElement = tasty(Item, {
       textAlign: 'center',
       placeSelf: 'center stretch',
     },
-  },
+  }),
 });
 
 /**

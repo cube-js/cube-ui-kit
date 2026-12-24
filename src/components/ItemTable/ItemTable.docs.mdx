@@ -345,6 +345,29 @@ Tree mode ignores `isReorderable`, because a flat reordered array cannot encode 
 }
 ```
 
+#### Lining Up With the Header
+
+A cell's content starts at the cell's padding, where the header's text starts. Pick what to render by what the cell holds:
+
+- **Text:** nothing to render. The table puts it in a `TextItem`, which truncates it.
+- **Text you compose yourself:** a `TextItem`.
+- **An icon, an avatar, a description or actions:** an `Item` with `size="inline"`. At this size `Item` has no padding of its own, so its icon, or its text when it has none, starts where the header does. Any other size adds its own padding and starts further in. Keep it to the row-header cell (see [Best Practices](#best-practices)).
+
+```jsx
+{
+  key: 'name',
+  title: 'Name',
+  isRowHeader: true,
+  render: (value) => (
+    <Item size="inline" icon={<FolderIcon />}>
+      {value}
+    </Item>
+  ),
+}
+```
+
+<Canvas of={ItemTableStories.CellAlignment} />
+
 ### Appearance
 
 The default `shape="plain"` has no frame: its toolbar and footer sit on the page, here a `#surface-2` one, so the button passed in `actions` is `outline-2`, the type drawn for that surface. `shape="card"` frames the table, `isStriped` bands the rows, `size` drives both row and header height, and `isHeaderHidden` drops the header row.
@@ -1125,7 +1148,7 @@ Reads and writes are best-effort: private mode, a disabled store, a quota error 
 - Do: pass `isFiltered` when you filter `data` yourself, so the empty state says "no matches".
 - Don't: reach for `render` to reformat text. `format` does it in a way the rest of the table understands — including sorting and search.
 - Don't: filter `data` yourself _and_ leave `isFiltered` unset, or an empty result will read as "nothing exists".
-- Don't: put an `Item` in every cell. `Item` runs a hotkey subscription per instance; use `TextItem` (which the table does automatically for plain text) and reserve `Item` for the row-header cell.
+- Don't: put an `Item` in every cell. `Item` runs a hotkey subscription per instance; use `TextItem` (which the table does automatically for plain text) and reserve `Item` for the row-header cell, at `size="inline"` so it lines up with the header.
 
 ## Suggested Improvements
 

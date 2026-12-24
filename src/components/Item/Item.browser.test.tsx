@@ -1,3 +1,4 @@
+import { IconUser } from '@tabler/icons-react';
 import { ReactNode, useState } from 'react';
 import { userEvent } from 'vitest/browser';
 
@@ -1088,6 +1089,77 @@ describe('Item disabled focusability', () => {
       expect(screen.getByRole('tooltip')).toHaveTextContent(
         'Not enough permissions',
       ),
+    );
+  });
+});
+
+/**
+ * The inline size sits in a table cell or a line of text, so its content starts
+ * and ends at the item's edges. `ItemTable.alignment.browser.test.tsx` checks
+ * the cells.
+ */
+describe('Item at the inline size', () => {
+  const rectOf = (selector: string) =>
+    screen
+      .getByTestId('Inline')
+      .querySelector(selector)!
+      .getBoundingClientRect();
+
+  async function renderInline(props: CubeItemProps) {
+    renderWithRoot(<Item qa="Inline" size="inline" {...props} />);
+
+    return (await screen.findByTestId('Inline')).getBoundingClientRect();
+  }
+
+  it('spaces the icons from the label only, and fits their slots', async () => {
+    const item = await renderInline({
+      children: 'Revenue',
+      icon: <IconUser />,
+      rightIcon: <IconUser />,
+    });
+    const icon = rectOf('[data-element="Icon"]');
+    const label = rectOf('[data-element="Label"]');
+    const rightIcon = rectOf('[data-element="RightIcon"]');
+
+    expect(icon.left).toBe(item.left);
+    expect(icon.width).toBe(rectOf('[data-element="Icon"] svg').width);
+    expect(label.left - icon.right).toBeCloseTo(4, 1);
+    expect(rightIcon.left - label.right).toBeCloseTo(4, 1);
+    expect(rightIcon.right).toBeCloseTo(item.right, 1);
+  });
+
+  it('adds no margin to an icon without a label', async () => {
+    await renderInline({ icon: <IconUser /> });
+
+    const icon = screen
+      .getByTestId('Inline')
+      .querySelector('[data-element="Icon"]')!;
+
+    expect(getComputedStyle(icon).marginRight).toBe('0px');
+  });
+
+  it('grows to its description and keeps a 24px action', async () => {
+    const item = await renderInline({
+      children: 'Revenue',
+      description: 'Updated today',
+      actions: <Item.Action icon={<IconUser />} aria-label="Open" />,
+    });
+    const label = rectOf('[data-element="Label"]');
+    const description = rectOf('[data-element="Description"]');
+    const action = screen
+      .getByRole('button', { name: 'Open' })
+      .getBoundingClientRect();
+
+    expect(description.top).toBeGreaterThanOrEqual(label.bottom);
+    expect(item.height).toBeCloseTo(label.height + description.height, 1);
+    expect([action.width, action.height]).toEqual([24, 24]);
+  });
+
+  it('keeps a border the consumer sets', async () => {
+    await renderInline({ children: 'Revenue', border: true });
+
+    expect(getComputedStyle(screen.getByTestId('Inline')).borderTopWidth).toBe(
+      '1px',
     );
   });
 });

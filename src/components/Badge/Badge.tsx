@@ -1,8 +1,8 @@
-import { tasty } from '@tenphi/tasty';
+import { mergeStyles, tasty } from '@tenphi/tasty';
 import { forwardRef } from 'react';
 
 import THEMES from '../../themes/themes';
-import { CubeItemProps, Item } from '../Item/Item';
+import { CubeItemProps, INLINE_CHIP_STYLES, Item } from '../Item/Item';
 
 const FILL_STYLES = Object.keys(THEMES).reduce((map, type) => {
   map[`theme=${type}`] =
@@ -15,7 +15,7 @@ const BadgeElement = tasty(Item, {
   qa: 'Badge',
   role: 'status',
   size: 'inline',
-  styles: {
+  styles: mergeStyles(INLINE_CHIP_STYLES, {
     radius: 'round',
     color: {
       '': '#white',
@@ -40,11 +40,6 @@ const BadgeElement = tasty(Item, {
       'type=primary': '#clear',
     },
 
-    '$inline-padding': {
-      '': 'max($min-inline-padding, (($size - 1lh - 2bw) / 2 + $inline-compensation))',
-      'size=inline': '.5x',
-    },
-
     // Same squeeze as Tag's: keep the label's end-padding box after the icon
     // and clip what passes the edge, unless end content zeroes that padding.
     overflow: { '': 'clip', 'has-end-content': 'visible' },
@@ -53,7 +48,7 @@ const BadgeElement = tasty(Item, {
       textAlign: 'center',
       placeSelf: 'center stretch',
     },
-  },
+  }),
 });
 
 export interface CubeBadgeProps extends CubeItemProps {
