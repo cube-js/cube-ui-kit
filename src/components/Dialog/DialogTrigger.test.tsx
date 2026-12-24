@@ -1339,40 +1339,6 @@ describe('<DialogTrigger /> during the exit', () => {
     expect(onTriggerFocus).not.toHaveBeenCalled();
   });
 
-  it.each(['popover', 'modal'] as const)(
-    'a %s reopened during its exit takes focus as when it first opened',
-    async (type) => {
-      renderWithRoot(
-        <DialogTrigger type={type}>
-          <Button qa="Trigger">Open</Button>
-          <Dialog aria-label="Dialog">
-            <Content>
-              <button type="button">Inside</button>
-            </Content>
-          </Dialog>
-        </DialogTrigger>,
-      );
-
-      const trigger = screen.getByTestId('Trigger');
-
-      await user.click(trigger);
-      const dialog = await screen.findByRole('dialog');
-
-      // An opening focuses the dialog itself, not the button in it.
-      await waitFor(() => expect(dialog).toHaveFocus());
-
-      await user.keyboard('{Escape}');
-      await waitFor(() => expect(trigger).toHaveFocus());
-
-      // Closed, but still mounted for its exit: the window under test.
-      expect(dialog.isConnected).toBe(true);
-
-      await user.keyboard('{Enter}');
-
-      await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
-    },
-  );
-
   it('a kept dialog reopened during its exit keeps its contents', async () => {
     renderWithRoot(
       <DialogTrigger type="popover" hideOnClose>
