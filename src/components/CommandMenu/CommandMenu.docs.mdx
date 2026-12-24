@@ -219,7 +219,7 @@ The CommandMenu component provides comprehensive keyboard support:
 - **Enter**: Activate the currently highlighted command or navigation destination
 - **Space**: Activate the highlighted item only when the search is empty; otherwise insert a space into the query
 - **Escape**: Clear search term or close the palette
-- **Tab**: Navigate between focusable elements. Past the last one, a palette in a popover closes, and one in a Tray keeps focus inside
+- **Tab**: Navigate between focusable elements. Past the last one, a palette opened by `CommandMenu.Trigger` closes, except in a Tray. In a Tray or a `Dialog`, focus stays inside
 
 While an input method (IME) is composing text in the search, these keys go to it: none of them runs, moves or clears anything.
 

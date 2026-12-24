@@ -1,4 +1,5 @@
-import { ReactNode, useRef } from 'react';
+import { ReactNode, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { page, userEvent } from 'vitest/browser';
 
 import { renderWithRoot, screen, waitFor } from '../../test';
@@ -294,19 +295,41 @@ describe('a menu in a tray', () => {
     });
   });
 
-  it('leaves focus where the action that closed it put it', async () => {
+  /** Past the exit, and every focus restore of the menu. */
+  async function pastExit() {
+    await waitFor(() =>
+      expect(screen.queryByRole('menu', { hidden: true })).toBeNull(),
+    );
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  }
+
+  // The editor closes on blur, so focus that only comes back to it is lost.
+  it('leaves focus in the editor its action opened', async () => {
     function RenameMenu() {
+      const [isEditing, setIsEditing] = useState(false);
       const inputRef = useRef<HTMLInputElement>(null);
 
       return (
         <>
           <MenuTrigger mobileType="tray">
             <Button>Open</Button>
-            <Menu onAction={() => inputRef.current?.focus()}>
+            <Menu
+              onAction={() => {
+                flushSync(() => setIsEditing(true));
+                inputRef.current?.focus();
+              }}
+            >
               <Menu.Item key="rename">Rename</Menu.Item>
             </Menu>
           </MenuTrigger>
-          <input ref={inputRef} aria-label="Name" />
+          {isEditing ? (
+            <input
+              ref={inputRef}
+              aria-label="Name"
+              onBlur={() => setIsEditing(false)}
+            />
+          ) : null}
         </>
       );
     }
@@ -316,12 +339,7 @@ describe('a menu in a tray', () => {
     await press('{Enter}', () => item('Rename'));
     await userEvent.keyboard('{Enter}');
 
-    // Past the exit, and every focus restore of the menu.
-    await waitFor(() =>
-      expect(screen.queryByRole('menu', { hidden: true })).toBeNull(),
-    );
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
+    await pastExit();
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
   });
 });

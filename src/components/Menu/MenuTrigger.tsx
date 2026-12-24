@@ -2,11 +2,12 @@ import { PressResponder } from '@react-aria/interactions';
 import { useObjectRef } from '@react-aria/utils';
 import { tasty } from '@tenphi/tasty';
 import {
-  FocusEvent,
+  ComponentProps,
   forwardRef,
   Fragment,
   MutableRefObject,
   ReactElement,
+  KeyboardEvent as ReactKeyboardEvent,
   Ref,
   RefObject,
   useEffect,
@@ -21,6 +22,7 @@ import {
   FocusScopeProps,
   Placement,
   PositionProps,
+  useFocusManager,
   useMenuTrigger,
 } from 'react-aria';
 import { MenuTriggerState, useMenuTriggerState } from 'react-stately';
@@ -52,14 +54,43 @@ const FocusAreaElement = tasty({
   styles: { display: 'contents', height: 'max inherit' },
 });
 
-// An open tray is modal and keeps focus inside, as `DialogTrigger`'s tray does;
-// a popover menu closes on Tab instead. It reads the context, not props: a
-// closing overlay plays its exit with the contents it closed with, and a tray
-// that still held focus then would take it back from the trigger.
-function MenuFocusScope(props: Omit<FocusScopeProps, 'contain'>) {
+// `restoreFocus` also takes the Tab that leaves the scope and sends it past the
+// trigger. A tray keeps Tab inside, so it gets `restoreFocus` only as it closes.
+// The state comes from the context, not from props: a closing overlay plays its
+// exit with the contents it closed with.
+function MenuFocusScope({ restoreFocus, ...props }: FocusScopeProps) {
   const { mods, isClosing } = useMenuContext();
 
-  return <FocusScope {...props} contain={!!mods?.tray && !isClosing} />;
+  return (
+    <FocusScope
+      {...props}
+      restoreFocus={mods?.tray && !isClosing ? false : restoreFocus}
+    />
+  );
+}
+
+// Tab goes around in a tray, as the page behind it is covered. Only Tab, not
+// `FocusScope`'s `contain`: that also takes back, and so blurs, what an action
+// focuses while the tray is still open, such as an inline editor.
+function MenuFocusArea(props: ComponentProps<typeof FocusAreaElement>) {
+  const { mods } = useMenuContext();
+  const focusManager = useFocusManager();
+
+  const onKeyDown = (e: ReactKeyboardEvent) => {
+    if (!mods?.tray || e.key !== 'Tab' || e.defaultPrevented) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+    // Focus in a submenu, or in an overlay opened from the tray, isn't ours.
+    if (!e.currentTarget.contains(document.activeElement)) return;
+
+    e.preventDefault();
+
+    const options = { tabbable: true, wrap: true };
+
+    if (e.shiftKey) focusManager?.focusPrevious(options);
+    else focusManager?.focusNext(options);
+  };
+
+  return <FocusAreaElement {...props} onKeyDown={onKeyDown} />;
 }
 
 export type CubeMenuTriggerProps = Omit<AriaMenuTriggerProps, 'children'> &
@@ -235,27 +266,13 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   // `shouldCloseOnInteractOutside`'s to judge.
   const isFocusInsideRef = useRef(false);
 
-  const onFocusAreaFocus = (e: FocusEvent) => {
+  const onFocusAreaFocus = () => {
     isFocusInsideRef.current = true;
-
-    const from = e.relatedTarget;
-
-    // An open tray takes back the focus an action moves out of it. When that
-    // action also closed the tray, the focus goes where it was put after all.
-    if (isTray && from instanceof HTMLElement) {
-      setTimeout(() => handOffFocus(from), 0);
-    }
   };
 
   const onFocusAreaBlur = () => {
     isFocusInsideRef.current = false;
   };
-
-  const handOffFocus = useEvent((element: HTMLElement) => {
-    if (!state.isOpen && !menuPopoverRef.current?.contains(element)) {
-      element.focus();
-    }
-  });
 
   const onTabbed = useEffectEvent(() => {
     if (!isFocusInsideRef.current) state.close();
@@ -319,11 +336,11 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   const openKey = useOpenKey(state.isOpen);
   const contents = (
     <MenuFocusScope key={openKey} restoreFocus={shouldRestoreFocus}>
-      <FocusAreaElement onFocus={onFocusAreaFocus} onBlur={onFocusAreaBlur}>
+      <MenuFocusArea onFocus={onFocusAreaFocus} onBlur={onFocusAreaBlur}>
         <DismissButton onDismiss={state.close} />
         {menu}
         <DismissButton onDismiss={state.close} />
-      </FocusAreaElement>
+      </MenuFocusArea>
     </MenuFocusScope>
   );
 
