@@ -152,4 +152,6 @@ The same file hands React Aria a point measured from the scroller for its own sc
 
 Reach for it when a change touches geometry, sticky positioning, pointer hit-testing, focus order, or an observer. Three things cannot be tested any other way: React Aria's drag-and-drop, `IntersectionObserver`, which never fires in a hidden document, and `useMove`, which needs real pointer and key events. In the browser suite (Chromium), synthetic drag events reach a drop target only with a `DataTransfer` whose `effectAllowed` and `dropEffect` keep what React Aria sets. A bare one ignores those writes outside a real drag, so the drag stops once React Aria has written its payload. `src/test/drag.ts` has the helpers (`dragDataTransfer`, `fireDragEvent`); import them by path.
 
+A new row mode (as a tree or a windowed table) or a new row action is an entry in `row-actions.browser.test.tsx`, which runs every action in every mode.
+
 Column eligibility compares the actual inherited row-height token (a resolved finite pixel length) and table line height. Reuse the existing table appearance/font notifications to refresh it; do not add computed-style reads on vertical scroll or a second ancestor observer.

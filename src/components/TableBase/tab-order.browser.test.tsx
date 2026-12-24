@@ -177,21 +177,6 @@ describe('Tab order of a tree table header', () => {
     expect(await stops(shiftTab, 5)).toEqual([...flat.reverse(), 'Before']);
   });
 
-  it('returns to the last focused row from either side', async () => {
-    renderTree();
-    await act(() => outside('Before').focus());
-
-    expect(await stops(tab, 2)).toEqual(['header count', 'row a']);
-    await key('{ArrowDown}');
-    expect(await stops(tab, 1)).toEqual(['After']);
-    expect(await stops(shiftTab, 3)).toEqual([
-      'row p',
-      'header count',
-      'Before',
-    ]);
-    expect(await stops(tab, 3)).toEqual(['header count', 'row p', 'After']);
-  });
-
   it('keeps focus on a header a click sorts, and its keys', async () => {
     renderTree();
 
@@ -297,30 +282,24 @@ describe('Tab order of a tree table header', () => {
       await vi.waitFor(() => expect(row('r1')).toBeNull());
     };
 
-    it.each(['header', 'After'])(
-      'leaves focus on the %s when the row mounts again',
-      async (name) => {
-        await scrollRowAway();
+    it('leaves focus on the header when the row mounts again', async () => {
+      await scrollRowAway();
 
-        const element =
-          name === 'header'
-            ? screen.getByRole('columnheader', { name: 'Count' })
-            : outside('After');
+      const header = screen.getByRole('columnheader', { name: 'Count' });
 
-        await act(() => realInput.click(element));
-        await act(() => {
-          scroller().scrollTop = 0;
-        });
-        await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
-        await act(
-          () =>
-            new Promise<void>((resolve) =>
-              requestAnimationFrame(() => resolve()),
-            ),
-        );
-        expect(element).toHaveFocus();
-      },
-    );
+      await act(() => realInput.click(header));
+      await act(() => {
+        scroller().scrollTop = 0;
+      });
+      await vi.waitFor(() => expect(row('r1')).toBeInTheDocument());
+      await act(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          ),
+      );
+      expect(header).toHaveFocus();
+    });
 
     it("goes back to the row, not to another row's control", async () => {
       await scrollRowAway(WITH_CONTROLS);

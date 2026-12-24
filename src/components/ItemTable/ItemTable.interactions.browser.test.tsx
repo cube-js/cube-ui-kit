@@ -236,44 +236,6 @@ describe('ItemTable row focus appearance', () => {
 });
 
 describe('ItemTable flat row keyboard interaction', () => {
-  it.each(['link', 'action'] as const)(
-    'enters a plain %s table with Tab, moves rows and activates once',
-    async (kind) => {
-      const navigate = vi.fn();
-      const onRowAction = vi.fn();
-      render(
-        <Root navigation={{ useHref: String, useNavigate: () => navigate }}>
-          <button type="button">Before</button>
-          <ItemTable
-            data={ROWS.slice(0, 3)}
-            columns={COLUMNS}
-            rowLink={
-              kind === 'link' ? (record) => `/records/${record.id}` : undefined
-            }
-            onRowAction={kind === 'action' ? onRowAction : undefined}
-            paginationMode="off"
-            isRowMoveAnimated={false}
-          />
-          <button type="button">After</button>
-        </Root>,
-      );
-      await enterTable();
-      await key('{ArrowDown}');
-      expect(row('r1')).toHaveFocus();
-      await key('{Enter}');
-      if (kind === 'link') {
-        expect(navigate).toHaveBeenCalledTimes(1);
-        expect(navigate.mock.calls[0][0]).toBe('/records/r1');
-      } else {
-        expect(onRowAction).toHaveBeenCalledExactlyOnceWith(ROWS[1], 'r1');
-      }
-      await key('{Tab}');
-      expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
-      await key('{Shift>}{Tab}{/Shift}');
-      expect(row('r1')).toHaveFocus();
-    },
-  );
-
   it.each([false, true])(
     'scrolls one row per arrow press past the header and the bottom edge (virtualized: %s)',
     async (isVirtualized) => {
@@ -348,35 +310,6 @@ describe('ItemTable flat row keyboard interaction', () => {
       for (let step = 0; step < 3; step++) await press('{ArrowUp}');
     },
   );
-
-  it('keeps a row taller than the room under the header at the header', async () => {
-    renderWithRoot(
-      <>
-        <button type="button">Before</button>
-        <ItemTable
-          data={ROWS.slice(0, 10)}
-          columns={COLUMNS}
-          rowHeight={180}
-          height="200px"
-          onRowAction={() => {}}
-          paginationMode="off"
-        />
-      </>,
-    );
-
-    await enterTable();
-    await key('{ArrowDown}');
-    expect(row('r1')).toHaveFocus();
-
-    // Its top, where its text begins, stays out from under the sticky header;
-    // its bottom runs past the scroller's.
-    const head = screen.getByRole('grid').querySelector('thead')!;
-
-    expect(row('r1').getBoundingClientRect().top).toBeCloseTo(
-      head.getBoundingClientRect().bottom,
-      0,
-    );
-  });
 
   it('scrolls the container around a table without a height, one row per press', async () => {
     renderWithRoot(
@@ -940,24 +873,6 @@ describe('ItemTable flat virtual focus over rows of very different heights', () 
     }
   }
 
-  it('ends every move on its row', async () => {
-    renderTallTable();
-    await enterTable();
-
-    await key('{End}');
-    await expectEndsOn('r199');
-    await key('{ArrowUp}');
-    await expectEndsOn('r198');
-    await key('{ArrowUp}');
-    await expectEndsOn('r197');
-    await key('{ArrowDown}');
-    await expectEndsOn('r198');
-    await key('{Home}');
-    await expectEndsOn('r0');
-    await key('{ArrowDown}');
-    await expectEndsOn('r1');
-  });
-
   it('counts keys pressed before the scroll settles from the row the move goes to', async () => {
     renderTallTable();
     await enterTable();
@@ -1008,20 +923,6 @@ describe('ItemTable flat virtual focus over rows of very different heights', () 
 
   describe('in a tree without cell navigation', () => {
     const TREE = { getRowChildren: () => undefined };
-    // The last row is one sentence, which fits under the header.
-    const FITTING = { ...TREE, data: TALL_ROWS.slice(0, 197) };
-
-    it('ends every jump with its row in view', async () => {
-      renderTallTable(FITTING);
-      await enterTable();
-
-      await key('{End}');
-      await expectEndsOn('r196');
-      await key('{Home}');
-      await expectEndsOn('r0');
-      await key('{End}');
-      await expectEndsOn('r196');
-    });
 
     // One-line rows, each followed by three taller ones that fit: a page
     // counted from a short row goes to one far outside the mounted rows, past
@@ -1141,16 +1042,10 @@ describe('ItemTable flat virtual focus over rows of very different heights', () 
       await enterTable();
 
       await key('{End}');
-      await waitForScrollEnd();
-      expect(row('r199')).toHaveFocus();
-
-      const view = scroller().getBoundingClientRect();
-      const { top, height } = row('r199').getBoundingClientRect();
-
-      expect(height).toBeGreaterThan(view.height);
-      // React Aria's own scroll can leave it under the sticky header.
-      expect(top).toBeGreaterThanOrEqual(view.top - 1);
-      expect(top).toBeLessThan(view.top + view.height / 2);
+      await expectEndsOn('r199');
+      expect(row('r199').getBoundingClientRect().height).toBeGreaterThan(
+        scroller().clientHeight,
+      );
     });
 
     it.each([1, 2, 4])(

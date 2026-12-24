@@ -772,18 +772,6 @@ describe('ItemTable focus after a keyboard reorder', () => {
     expectInView(row(key));
   }
 
-  it('keeps focus on the row that moved, and the arrows go on from there', async () => {
-    const { orders } = renderReorderable(5, 'now');
-
-    await reorder('r0', '{ArrowDown}');
-    expect(orders).toHaveLength(1);
-    expect(order()).toEqual(['r1', 'r0', 'r2', 'r3', 'r4']);
-    expectFocused('r0');
-
-    await key('{ArrowDown}');
-    expect(row('r2')).toHaveFocus();
-  });
-
   it('keeps focus on the row in its old place until a later order moves it', async () => {
     const { applyOrder } = renderReorderable(5, 'later');
 
