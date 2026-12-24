@@ -3,7 +3,6 @@ import { Profiler } from 'react';
 import { hoverWithPointer, renderWithRoot, screen, waitFor } from '../../test';
 import { ItemButton } from '../ItemButton/ItemButton';
 
-import * as itemAnchor from './item-anchor';
 import { TooltipProvider } from './TooltipProvider';
 
 import type { RefObject } from 'react';
@@ -15,7 +14,11 @@ const COUNT = 30;
  * for it, and opening one must render neither its item nor another label.
  */
 it('costs nothing while the tooltip is closed', async () => {
-  const findItemRef = vi.spyOn(itemAnchor, 'findItemRef');
+  const closest = vi.spyOn(Element.prototype, 'closest');
+  const getItemLookups = () =>
+    closest.mock.calls.filter(([selector]) =>
+      selector.includes('[data-listboxitem]'),
+    );
   const onLabelRender = vi.fn();
   const onRowRender = vi.fn();
   const names = Array.from({ length: COUNT }, (_, i) => `Row ${i}`);
@@ -48,14 +51,14 @@ it('costs nothing while the tooltip is closed', async () => {
 
   expect(onRowRender).toHaveBeenCalledTimes(COUNT);
   expect(onLabelRender).toHaveBeenCalledTimes(COUNT);
-  expect(findItemRef).not.toHaveBeenCalled();
+  expect(getItemLookups()).toHaveLength(0);
 
   onRowRender.mockClear();
   onLabelRender.mockClear();
   await hoverWithPointer(screen.getByText('Row 3'));
   await waitFor(() => expect(screen.getByRole('tooltip')).toBeInTheDocument());
 
-  expect(findItemRef).toHaveBeenCalled();
+  expect(getItemLookups()).not.toHaveLength(0);
   expect(onRowRender).not.toHaveBeenCalled();
   expect(new Set(onLabelRender.mock.calls.map(([id]) => id))).toEqual(
     new Set(['Row 3']),
