@@ -624,9 +624,10 @@ const ItemElement = tasty({
       'size=inline': '0x',
     },
     '$item-border-width': { _: '1bw', 'size=inline': '0px' },
-    // A square as tall as the row, or at the inline size as wide as the icon.
+    // A square as tall as the row, or at the inline size a slot that fits the icon.
     '$icon-slot-width': { _: '($size - 2bw)', 'size=inline': 'max-content' },
-    // An SVG with no width of its own takes the icon size, not 0px.
+    // The slot is never narrower than the icon size: an SVG with no width of
+    // its own would take 0px.
     '$icon-slot-min-width': { _: 'auto', 'size=inline': '$icon-size' },
     '$icon-slot-ratio': { _: '1 / 1', 'size=inline': 'auto' },
     // Between an icon and the label. The square slot spaces the other sizes.
