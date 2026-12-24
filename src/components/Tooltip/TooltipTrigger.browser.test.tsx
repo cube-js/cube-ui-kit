@@ -2,7 +2,11 @@ import { createRef, StrictMode, useLayoutEffect } from 'react';
 import { page, userEvent } from 'vitest/browser';
 
 import { act, renderWithRoot, screen, waitFor } from '../../test';
+import { Button } from '../Button/Button';
 import { ListBox } from '../ListBox/ListBox';
+import { Menu } from '../Menu/Menu';
+import { MenuTrigger } from '../Menu/MenuTrigger';
+import { Select } from '../Select/Select';
 
 import { Tooltip } from './Tooltip';
 import { TooltipTrigger } from './TooltipTrigger';
@@ -232,6 +236,36 @@ describe('tooltip positioning', () => {
     );
     unmount();
   });
+
+  it('stays centered on a trigger that changes width', async () => {
+    const content = (label: string) => (
+      <div style={{ padding: 150 }}>
+        <TooltipTrigger defaultOpen placement="bottom">
+          {(props, ref) => (
+            <button {...props} ref={ref as never} type="button">
+              {label}
+            </button>
+          )}
+          <Tooltip>Details</Tooltip>
+        </TooltipTrigger>
+      </div>
+    );
+    const { rerender } = renderWithRoot(content('Copy'));
+
+    await settle();
+    rerender(content('Copied to the clipboard'));
+
+    await waitFor(() => {
+      const tooltip = screen.getByRole('tooltip').getBoundingClientRect();
+      const trigger = screen.getByRole('button').getBoundingClientRect();
+
+      expect(
+        Math.abs(
+          tooltip.left + tooltip.width / 2 - trigger.left - trigger.width / 2,
+        ),
+      ).toBeLessThan(1);
+    });
+  });
 });
 
 describe('tooltip flipping', () => {
@@ -274,6 +308,211 @@ describe('tooltip flipping', () => {
       expect(tooltip).toHaveAttribute('data-phase', 'entered'),
     );
     expect(tooltip).toHaveAttribute('data-placement', 'top');
+  });
+});
+
+/** How far apart two boxes are, or less than 0 for how deep they overlap. */
+function gapBetween(a: Element, b: Element) {
+  const first = a.getBoundingClientRect();
+  const second = b.getBoundingClientRect();
+
+  return Math.max(
+    first.left - second.right,
+    second.left - first.right,
+    first.top - second.bottom,
+    second.top - first.bottom,
+  );
+}
+
+/** Waits for every transition on the page, the entering ones included. */
+async function settle() {
+  await waitFor(() =>
+    expect(screen.getByRole('tooltip')).toHaveAttribute(
+      'data-phase',
+      'entered',
+    ),
+  );
+  await act(async () => {
+    await Promise.all(
+      document.getAnimations().map((animation) => animation.finished),
+    );
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+  });
+}
+
+describe('tooltip of an item in an opening list', () => {
+  beforeEach(async () => page.viewport(1000, 800));
+
+  /**
+   * Focus lands on the selected item while its popover still scales in. The
+   * tooltip was placed against the item as it was then, and covered it. Which
+   * side moves depends on where the popover grows from, so both are checked.
+   */
+  it.each([
+    [
+      'Select, on the left',
+      'option',
+      'left',
+      <Select
+        key="select"
+        aria-label="Agent"
+        defaultSelectedKey="one"
+        width="240px"
+      >
+        <Select.Item key="one" tooltip="First agent">
+          One
+        </Select.Item>
+        <Select.Item key="two">Two</Select.Item>
+      </Select>,
+    ],
+    [
+      'Menu, on the right',
+      'menuitem',
+      'right',
+      <MenuTrigger key="menu">
+        <Button>Agent</Button>
+        <Menu aria-label="Agents" width="200px">
+          <Menu.Item key="one" tooltip="First agent">
+            One
+          </Menu.Item>
+          <Menu.Item key="two">Two</Menu.Item>
+        </Menu>
+      </MenuTrigger>,
+    ],
+  ])('keeps its gap in a %s', async (_, role, side, list) => {
+    renderWithRoot(
+      <div
+        style={{ paddingTop: 100, paddingLeft: side === 'left' ? 700 : 300 }}
+      >
+        {list}
+      </div>,
+    );
+
+    await userEvent.keyboard('{Tab}{Enter}');
+    await screen.findByRole('tooltip');
+    await settle();
+
+    const item = screen.getByRole(role, { name: /One/ });
+    const tooltip = screen.getByRole('tooltip');
+    const gap = gapBetween(tooltip, item);
+
+    expect(item).toHaveFocus();
+    expect(tooltip).toHaveAttribute('data-placement', side);
+    expect(Math.abs(gap - 8)).toBeLessThan(1);
+  });
+});
+
+describe('tooltip of a list item, by the room around the item', () => {
+  afterEach(async () => page.viewport(1000, 800));
+
+  const LONG = 'Agent 987654321 no longer exists. Viewers get the default one';
+  const lists = {
+    Menu: (tooltip: string | object, width: string) => (
+      <Menu aria-label="Agents" width={width}>
+        <Menu.Item key="one" tooltip={tooltip}>
+          One
+        </Menu.Item>
+        <Menu.Item key="two">Two</Menu.Item>
+      </Menu>
+    ),
+    ListBox: (tooltip: string | object, width: string) => (
+      <ListBox aria-label="Agents" width={width}>
+        <ListBox.Item key="one" tooltip={tooltip}>
+          One
+        </ListBox.Item>
+        <ListBox.Item key="two">Two</ListBox.Item>
+      </ListBox>
+    ),
+  };
+
+  async function openTooltip(
+    list: keyof typeof lists,
+    {
+      viewport,
+      width,
+      tooltip = LONG,
+      isAtBottom,
+    }: {
+      viewport: number;
+      width: number;
+      tooltip?: string | object;
+      isAtBottom?: boolean;
+    },
+  ) {
+    await page.viewport(viewport, 800);
+    renderWithRoot(
+      <div
+        style={{
+          position: 'fixed',
+          left: 20,
+          ...(isAtBottom ? { bottom: 0 } : { top: 200 }),
+        }}
+      >
+        {lists[list](tooltip, `${width}px`)}
+      </div>,
+    );
+    await userEvent.keyboard('{Tab}');
+    await screen.findByRole('tooltip');
+    await settle();
+
+    return screen.getByRole('tooltip');
+  }
+
+  function expectWholeOnScreen(tooltip: Element) {
+    const box = tooltip.getBoundingClientRect();
+
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
+  }
+
+  describe.each(['Menu', 'ListBox'] as const)('%s', (list) => {
+    it.each([
+      ['below, on a phone', { viewport: 390, width: 350 }, 'bottom'],
+      [
+        'below, on mobile with room on a side',
+        { viewport: 900, width: 200 },
+        'bottom',
+      ],
+      [
+        'below, on a wide screen with no room on a side',
+        { viewport: 1000, width: 960 },
+        'bottom',
+      ],
+      [
+        'on the side, on a wide screen with room there',
+        { viewport: 1000, width: 200 },
+        'right',
+      ],
+    ])('opens %s', async (_, options, placement) => {
+      const tooltip = await openTooltip(list, options);
+
+      expect(tooltip).toHaveAttribute('data-placement', placement);
+      expectWholeOnScreen(tooltip);
+    });
+
+    it('opens above with no room below', async () => {
+      const tooltip = await openTooltip(list, {
+        viewport: 390,
+        width: 350,
+        isAtBottom: true,
+      });
+
+      expect(tooltip).toHaveAttribute('data-placement', 'top');
+      expectWholeOnScreen(tooltip);
+    });
+
+    it('keeps the placement a consumer passes', async () => {
+      const tooltip = await openTooltip(list, {
+        viewport: 390,
+        width: 100,
+        tooltip: { title: 'Gone', placement: 'right' },
+      });
+
+      expect(tooltip).toHaveAttribute('data-placement', 'right');
+    });
   });
 });
 

@@ -62,6 +62,12 @@ export const AMBIENT_PREDEFINED_STATES = {
   '@reduced-motion': `@media${REDUCED_MOTION_QUERY}`,
 } as const;
 
+/** The width below which `@mobile` applies, in pixels. */
+const MOBILE_WIDTH = 920;
+
+/** The `@mobile` state, which `<Root>` registers beside the ones above. */
+export const MOBILE_STATE = `@media(w < ${MOBILE_WIDTH}px)`;
+
 /** The color scheme the document resolves to — the two arms of the `@dark` state. */
 export type ColorScheme = 'light' | 'dark';
 
@@ -121,6 +127,14 @@ export function resolveHighContrast(): boolean {
   }
 
   return mediaMatches(HIGH_CONTRAST_QUERY);
+}
+
+/**
+ * Whether the viewport is mobile, read once — the JS answer to `@mobile`.
+ * Returns `false` with no DOM.
+ */
+export function resolveMobile(): boolean {
+  return mediaMatches(`(width < ${MOBILE_WIDTH}px)`);
 }
 
 // ============================================================================

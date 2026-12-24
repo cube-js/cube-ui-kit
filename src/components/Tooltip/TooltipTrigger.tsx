@@ -12,23 +12,20 @@ import {
   isValidElement,
   ReactElement,
   ReactNode,
+  PointerEvent as ReactPointerEvent,
   RefObject,
   useContext,
   useEffectEvent,
   useRef,
   useState,
 } from 'react';
-import {
-  Placement,
-  TooltipTriggerProps,
-  // oxlint-disable-next-line no-restricted-imports -- `PositionedTooltip` mounts with the tooltip, so React Aria's own resize observer attaches
-  useOverlayPosition,
-  useTooltipTrigger,
-} from 'react-aria';
+import { Placement, TooltipTriggerProps, useTooltipTrigger } from 'react-aria';
 import { useTooltipTriggerState } from 'react-stately';
 
 import { useEvent } from '../../hooks/use-event';
 import { useLayoutEffect } from '../../hooks/use-layout-effect';
+import { useOverlayPosition } from '../../hooks/use-overlay-position';
+import { resolveMobile } from '../../hooks/use-scheme';
 import { isDevEnv } from '../../utils/is-dev-env';
 import { isFocusRestoration } from '../../utils/programmatic-focus';
 import { ActiveZone } from '../ActiveZone/ActiveZone';
@@ -54,6 +51,7 @@ type TooltipPositionOptions = Pick<
   | 'shouldFlip'
 > & {
   onClose: () => void;
+  fallsBelow: boolean | undefined;
 };
 
 // DisplayTransition preserves its last shown render prop during exit. Position
@@ -72,6 +70,9 @@ function TooltipTransition(
 
   return <DisplayTransition {...props} />;
 }
+
+/** Where a list item's tooltip goes with no room on either side of the item. */
+const BELOW = { placement: 'bottom' } as const;
 
 type Box = Pick<DOMRect, 'top' | 'right' | 'bottom' | 'left'>;
 
@@ -108,9 +109,19 @@ function PositionedTooltip({
   tooltip: ReactElement;
   contextValue: ContextType<typeof TooltipContext>;
 }) {
-  const { onClose, ...options } = useContext(TooltipPositionContext);
+  const { onClose, fallsBelow, ...ownOptions } = useContext(
+    TooltipPositionContext,
+  );
+  // Read as the tooltip opens: this mounts with it.
+  const [isMobile] = useState(resolveMobile);
+  const options =
+    fallsBelow && isMobile ? { ...ownOptions, ...BELOW } : ownOptions;
   const { overlayProps, arrowProps, placement, updatePosition } =
-    useOverlayPosition(options);
+    useOverlayPosition({
+      ...options,
+      isTooltip: true,
+      fallback: fallsBelow && !isMobile ? BELOW : undefined,
+    });
 
   // A scroll of the page or of an element that contains the trigger moves the
   // trigger. The tooltip follows it while it stays in view, and closes once it
@@ -241,13 +252,26 @@ export interface CubeTooltipTriggerProps extends TooltipTriggerProps {
    * Useful when trigger already handles focus or uses render props pattern.
    */
   disableFocusableProvider?: boolean;
+  /**
+   * @private
+   * Whether a tap opened the tooltip. `useTapTooltip` sets it with `isOpen`, so
+   * that React Stately closes any other open tooltip, and this one later.
+   */
+  isTapOpen?: boolean;
 }
 
 /** The `TooltipTrigger` options `useTooltipTriggerBinding` reads. */
 export type TooltipTriggerBindingProps = Omit<
   CubeTooltipTriggerProps,
   'children' | 'activeWrap' | 'disableFocusableProvider'
->;
+> & {
+  /**
+   * The tooltip is a list item's, on its default side: on mobile, or when
+   * neither side of the item has room, it opens below the item instead, and
+   * above it when there is no room below.
+   */
+  fallsBelow?: boolean;
+};
 
 export interface TooltipTriggerBinding {
   /** Spread on the trigger element. */
@@ -291,6 +315,51 @@ function isUnderHoveringPointer(element: HTMLElement): boolean {
 }
 
 /**
+ * The returns from a nested trigger that a trigger has answered. The event
+ * bubbles on, and one further out must not take the tooltip over.
+ */
+const answeredReturns = new WeakSet<Event>();
+
+/**
+ * Whether the pointer goes from a trigger nested in this one, whose tooltip is
+ * open, to the rest of this one. An open tooltip describes its trigger. One the
+ * user dismissed doesn't, and then nothing comes back. Nor does the automatic
+ * one of a cut-off label, so nothing comes back from that either.
+ */
+function isLeavingNestedTooltip({
+  currentTarget: trigger,
+  target,
+  relatedTarget,
+}: ReactPointerEvent<HTMLElement>): boolean {
+  const to = relatedTarget as Node | null;
+
+  if (!to || !trigger.contains(to)) return false;
+
+  let element = target as Element | null;
+
+  // Up to this trigger, or out of the page from a portal inside it.
+  while (element && element !== trigger) {
+    if (isDescribedByTooltip(element)) {
+      return trigger.contains(element) && !element.contains(to);
+    }
+
+    element = element.parentElement;
+  }
+
+  return false;
+}
+
+function isDescribedByTooltip(element: Element): boolean {
+  const ids = element.getAttribute('aria-describedby')?.split(' ') ?? [];
+
+  return ids.some(
+    (id) =>
+      element.ownerDocument.getElementById(id)?.getAttribute('role') ===
+      'tooltip',
+  );
+}
+
+/**
  * Everything `TooltipTrigger` does except render the trigger: the open state,
  * the trigger's props and ref, and the positioned tooltip.
  *
@@ -320,13 +389,51 @@ export function useTooltipTriggerBinding(
     isOpen,
     onOpenChange,
     defaultOpen,
+    fallsBelow,
+    isTapOpen,
   } = props;
 
   let internalRef = useRef<HTMLElement>(null!);
   let tooltipTriggerRef = externalRef ?? internalRef;
   let overlayRef = useRef<HTMLDivElement>(null);
 
-  let state = useTooltipTriggerState({ delay, ...props });
+  // Whether React Stately closed the tooltip, rather than what set `isOpen`.
+  const isClosedByStateRef = useRef(false);
+
+  let state = useTooltipTriggerState({
+    delay,
+    ...props,
+    onOpenChange: (isNowOpen) => {
+      if (!isNowOpen) isClosedByStateRef.current = true;
+
+      onOpenChange?.(isNowOpen);
+    },
+  });
+
+  // React Stately keeps one tooltip open at a time, but knows only of those its
+  // own `open()` opened, and a tap sets `isOpen` instead.
+  const claimTap = useEffectEvent(() => {
+    isClosedByStateRef.current = false;
+    state.open(true);
+  });
+  // It must hear of the close too, or the next hover would show its tooltip
+  // with no delay. Not of its own, though: `close()` cancels the open another
+  // trigger has scheduled, which is what closed this one.
+  //
+  // Still open here means the trigger unmounts: the delayed close is then
+  // cancelled with it, so `onOpenChange` isn't called, as for a tooltip opened
+  // by hover.
+  const releaseTap = useEffectEvent(() => {
+    if (!isClosedByStateRef.current) state.close(!state.isOpen);
+  });
+
+  useLayoutEffect(() => {
+    if (!isTapOpen) return;
+
+    claimTap();
+
+    return () => releaseTap();
+  }, [isTapOpen]);
 
   // A tooltip with nothing to show is a disabled one.
   const isTooltipDisabled = isDisabled || isEmptyTooltip(tooltip);
@@ -366,9 +473,60 @@ export function useTooltipTriggerBinding(
     rawTriggerProps.onFocus?.(event);
   });
 
+  // Set while a pointer rests on the trigger that React Aria didn't see arrive.
+  const stopWatchingLeaveRef = useRef<(() => void) | null>(null);
+
+  // Opens the tooltip where React Aria started no hover, or may have started
+  // none: its leave would not close it, so the leave is caught here. On
+  // `pointerout` at the trigger, not `pointerleave`: React handles the next
+  // element's `pointerenter`, from that same `pointerout`, at its root, after
+  // this listener. React Stately keeps one pending open for all tooltips, so a
+  // later close would cancel the one the next element's hover had just
+  // scheduled.
+  const openUntilLeave = (trigger: HTMLElement, isImmediate: boolean) => {
+    const stopWatchingLeave = () => {
+      trigger.removeEventListener('pointerout', onLeave);
+      stopWatchingLeaveRef.current = null;
+    };
+    const onLeave = (event: PointerEvent) => {
+      if (trigger.contains(event.relatedTarget as Node | null)) return;
+
+      stopWatchingLeave();
+      state.close();
+    };
+
+    stopWatchingLeaveRef.current?.();
+    state.open(isImmediate);
+    trigger.addEventListener('pointerout', onLeave);
+    stopWatchingLeaveRef.current = stopWatchingLeave;
+  };
+
+  // Back from a trigger nested in this one, such as a badge in an item, whose
+  // tooltip closed this one. The pointer never left this trigger, so React Aria
+  // starts no hover here.
+  const onPointerOut = (event: ReactPointerEvent<HTMLElement>) => {
+    if (
+      !isTooltipDisabled &&
+      triggerAction !== 'focus' &&
+      event.pointerType !== 'touch' &&
+      isLeavingNestedTooltip(event) &&
+      !answeredReturns.has(event.nativeEvent)
+    ) {
+      const trigger = event.currentTarget;
+
+      answeredReturns.add(event.nativeEvent);
+      // At once, as between any two tooltips, but after the nested trigger has
+      // closed its own, which it does right after this. Its close would cancel
+      // a scheduled open, and end the time tooltips stay instant while this one
+      // is open.
+      queueMicrotask(() => openUntilLeave(trigger, true));
+    }
+  };
+
   const triggerProps = {
     ...rawTriggerProps,
     onFocus,
+    onPointerOut,
     // A controlled `isOpen` still opens a disabled tooltip's state, and nothing
     // is rendered to describe the trigger by.
     'aria-describedby': isTooltipDisabled
@@ -402,6 +560,7 @@ export function useTooltipTriggerBinding(
       shouldFlip: tooltip.props.shouldFlip,
       // Called once a scroll carries the trigger out of view.
       onClose: () => state.close(true),
+      fallsBelow,
     };
 
     return (
@@ -450,29 +609,15 @@ export function useTooltipTriggerBinding(
       return undefined;
     }
 
-    // React Aria's hover never started, so its leave would not close it: the
-    // leave is caught here. On `pointerout` at the trigger, not
-    // `pointerleave`: React handles the next element's `pointerenter`, from
-    // that same `pointerout`, at its root, after this listener. React Stately
-    // keeps one pending open for all tooltips, so a later close would cancel
-    // the one the next element's hover had just scheduled.
-    let isPointerOn = true;
-    const onPointerOut = (event: PointerEvent) => {
-      if (trigger.contains(event.relatedTarget as Node | null)) return;
-
-      isPointerOn = false;
-      trigger.removeEventListener('pointerout', onPointerOut);
-      state.close();
-    };
-
-    state.open();
-    trigger.addEventListener('pointerout', onPointerOut);
+    openUntilLeave(trigger, false);
 
     return () => {
-      trigger.removeEventListener('pointerout', onPointerOut);
+      if (!stopWatchingLeaveRef.current) return;
+
+      stopWatchingLeaveRef.current();
       // Gone under the pointer before the delay ran out: the pending open
       // would still warm every tooltip on the page up.
-      if (isPointerOn) state.close(true);
+      state.close(true);
     };
   };
 

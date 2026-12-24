@@ -20,7 +20,10 @@ import {
 import { useMenuTriggerState } from 'react-stately';
 
 import { useEvent } from '../../hooks/use-event';
-import { useOverlayPosition } from '../../hooks/use-overlay-position';
+import {
+  DEFAULT_CONTAINER_PADDING,
+  useOverlayPosition,
+} from '../../hooks/use-overlay-position';
 import { usePopoverSync } from '../../hooks/use-popover-sync';
 import { generateRandomId } from '../../utils/random';
 import { Popover } from '../Modal/Popover';
@@ -37,8 +40,11 @@ const DEFAULT_PLACEMENT: Placement = 'right top';
 const DEFAULT_RTL_PLACEMENT: Placement = 'left top';
 const DEFAULT_OFFSET = 4;
 const DEFAULT_CROSS_OFFSET = -5;
-// React Aria's default space between an overlay and the viewport's edges.
-const DEFAULT_CONTAINER_PADDING = 12;
+const OVER_PARENT_FALLBACK = {
+  placement: 'bottom start',
+  offset: 0,
+  crossOffset: 0,
+} as const;
 
 // Takes no box of its own: it only listens for the pointer entering and
 // leaving the sub-menu.
@@ -177,13 +183,6 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     ...menuTriggerProps
   } = rawTriggerProps;
 
-  // With no room beside its item on either side, as on a phone, the submenu
-  // opens over the parent menu: flush below the item, or above it when there
-  // is no room below. It stays there until it closes.
-  const [isOverParent, setIsOverParent] = useState(false);
-
-  if (isOverParent && !state.isOpen) setIsOverParent(false);
-
   // A hover opens the submenu without moving focus, as React Aria's does: the
   // user only moved the pointer. A key on the trigger moves focus in.
   const [isOpenedByHover, setIsOpenedByHover] = useState(false);
@@ -214,9 +213,13 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       targetRef: domTriggerRef,
       overlayRef: popoverRef,
       scrollRef: menuRef,
-      placement: isOverParent ? 'bottom start' : placement,
-      offset: isOverParent ? 0 : (offset as number),
-      crossOffset: isOverParent ? 0 : (crossOffset as number),
+      placement,
+      offset,
+      crossOffset,
+      // With no room beside its item on either side, as on a phone, the submenu
+      // opens over the parent menu: flush below the item, or above it when
+      // there is no room below.
+      fallback: isPlacedByConsumer ? undefined : OVER_PARENT_FALLBACK,
       shouldFlip,
       containerPadding,
       isOpen: state.isOpen,
@@ -226,53 +229,6 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       // `null`, not `undefined`, which falls back to another close handler.
       onClose: null,
     });
-
-  // Measured on every size change while open: the submenu mounts hidden for
-  // its enter transition, so its first layout has no width yet.
-  useEffect(() => {
-    const popover = popoverRef.current;
-
-    if (
-      !state.isOpen ||
-      isOverParent ||
-      isPlacedByConsumer ||
-      !popover ||
-      typeof ResizeObserver === 'undefined'
-    ) {
-      return;
-    }
-
-    const check = () => {
-      const trigger = domTriggerRef.current;
-      // The layout width, as React Aria sizes the overlay: the rect is scaled
-      // down while the submenu scales in, and read then it fit a submenu up
-      // to a tenth too wide for the room.
-      const width = popover.offsetWidth;
-
-      if (!trigger || !width) return;
-
-      const { left, right } = trigger.getBoundingClientRect();
-      const viewport = trigger.ownerDocument.documentElement.clientWidth;
-      const room =
-        Math.max(viewport - right, left) -
-        (offset as number) -
-        containerPadding;
-
-      if (width > room) setIsOverParent(true);
-    };
-    const observer = new ResizeObserver(check);
-
-    observer.observe(popover);
-    check();
-
-    return () => observer.disconnect();
-  }, [
-    state.isOpen,
-    isOverParent,
-    isPlacedByConsumer,
-    offset,
-    containerPadding,
-  ]);
 
   /**
    * Build a MenuContext for the nested menu so it behaves just like a regular

@@ -84,7 +84,12 @@ const FOCUS_TRIGGER_HANDLERS = [
   'onKeyUp',
   'onPointerDown',
 ] as const;
-const POINTER_HOVER_HANDLERS = ['onPointerEnter', 'onPointerLeave'] as const;
+const POINTER_HOVER_HANDLERS = [
+  'onPointerEnter',
+  'onPointerLeave',
+  // UI Kit's own, for the way back from a tooltip nested in the element.
+  'onPointerOut',
+] as const;
 const MOUSE_HOVER_HANDLERS = [
   'onMouseEnter',
   'onMouseLeave',
@@ -669,6 +674,9 @@ export function useAutoTooltip({
    * `TooltipProvider` only while a tooltip existed changed the element type
    * above it: a button whose label started truncating lost its node and its
    * focus.
+   *
+   * `isListItem` places the tooltip as a list item's: on a default side only
+   * while it fits there (`fallsBelow`). A placement the caller set always wins.
    */
   const renderWithTooltip = (
     renderElement: (
@@ -676,6 +684,7 @@ export function useAutoTooltip({
       tooltipRef?: RefObject<HTMLElement>,
     ) => ReactNode,
     defaultTooltipPlacement: PositionProps['placement'],
+    isListItem = false,
   ) => {
     if (!resolvedTooltip) {
       return (
@@ -699,7 +708,12 @@ export function useAutoTooltip({
     // A caller that positions the tooltip against an element of its own (the
     // `Layout.Header` title) passes that ref, and the element gets it too.
     const anchorRef = targetRef ?? triggerRef;
-    const options = { ...triggerOptions, isDisabled, targetRef: anchorRef };
+    const options = {
+      ...triggerOptions,
+      isDisabled,
+      targetRef: anchorRef,
+      fallsBelow: isListItem && !placement,
+    };
     const tooltipElement = createProviderTooltip({
       title,
       tooltipStyles,

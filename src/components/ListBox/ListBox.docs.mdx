@@ -291,7 +291,7 @@ ListBox.Item is built using [Item](/docs/content-item--docs), which provides ric
 - **`prefix`** `ReactNode` — Content displayed at the start (before icon)
 - **`suffix`** `ReactNode` — Content displayed at the end (after content)
 - **`hotkeys`** `string` — Keyboard shortcut hint (e.g., `'ctrl+a'`) displayed as suffix
-- **`tooltip`** `string \| object` — Tooltip shown on hover. Object: `{ title, description, placement }`
+- **`tooltip`** `string \| object` — Tooltip shown on hover. Object: `{ title, placement, … }`. It opens on the side of the option, and below it on mobile or when neither side has room, unless you pass a `placement`
 - **`styles`** `Styles` — Custom styling for the item
 - **`qa`** `string` — QA identifier for testing
 

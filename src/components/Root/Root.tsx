@@ -11,7 +11,10 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ModalProvider } from 'react-aria';
 
-import { AMBIENT_PREDEFINED_STATES } from '../../hooks/use-scheme';
+import {
+  AMBIENT_PREDEFINED_STATES,
+  MOBILE_STATE,
+} from '../../hooks/use-scheme';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import { EventBusProvider } from '../../providers/EventBusProvider';
 import { NavigationAdapter } from '../../providers/navigation.types';
@@ -45,7 +48,7 @@ setGlobalPredefinedStates({
   ...AMBIENT_PREDEFINED_STATES,
   // A viewport too narrow for the desktop layout. `<Button collapseState>`
   // collapses there. Cube Cloud defines the same value.
-  '@mobile': '@media(w < 920px)',
+  '@mobile': MOBILE_STATE,
 });
 
 configure({

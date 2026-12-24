@@ -29,6 +29,7 @@ import {
   TEXT_PROP_MAP,
   useTextProps,
 } from '../Text/Text';
+import { mergeTooltipFocusProps } from '../Tooltip/split-trigger-props';
 
 const STYLE_LIST = [...BASE_STYLES, ...TEXT_STYLES, ...COLOR_STYLES] as const;
 
@@ -275,8 +276,10 @@ export const TextItem = forwardRef<HTMLElement, CubeTextItemProps>(
     ) => {
       return (
         <TextItemContent
-          {...filterBaseProps(restProps, { eventProps: true })}
-          {...tooltipTriggerProps}
+          {...mergeTooltipFocusProps(
+            filterBaseProps(restProps, { eventProps: true }),
+            tooltipTriggerProps,
+          )}
           ref={ref}
           labelRef={labelRef}
           tooltipRef={tooltipRef}

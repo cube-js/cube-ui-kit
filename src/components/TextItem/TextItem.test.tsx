@@ -258,4 +258,33 @@ describe('<TextItem /> tooltip contracts', () => {
     unmount();
     expect(after.current).toBeNull();
   });
+
+  it('keeps the handlers and the description of the consumer beside a tooltip', async () => {
+    const onPointerEnter = vi.fn();
+    const onPointerOut = vi.fn();
+
+    renderWithRoot(
+      <TextItem
+        tooltip="Details"
+        aria-describedby="own"
+        onPointerEnter={onPointerEnter}
+        onPointerOut={onPointerOut}
+      >
+        Label
+      </TextItem>,
+    );
+
+    const label = screen.getByText('Label');
+
+    await hoverWithPointer(label);
+
+    const tooltip = await screen.findByRole('tooltip');
+
+    expect(onPointerEnter).toHaveBeenCalled();
+    expect(label).toHaveAttribute('aria-describedby', `own ${tooltip.id}`);
+
+    await userEvent.unhover(label);
+
+    expect(onPointerOut).toHaveBeenCalled();
+  });
 });

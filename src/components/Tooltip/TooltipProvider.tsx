@@ -92,7 +92,14 @@ export function useTapTooltipTriggerBinding(
   tooltip: ReactElement<CubeTooltipProps>,
   takesTap: boolean,
 ): TooltipTriggerBinding {
-  const { isOpen, defaultOpen, onOpenChange, isMaterial, targetRef } = props;
+  const {
+    isOpen,
+    defaultOpen,
+    onOpenChange,
+    isMaterial,
+    isTapOpen,
+    targetRef,
+  } = props;
   const ownRef = useRef<HTMLElement>(null!);
   const triggerRef = targetRef ?? ownRef;
 
@@ -105,6 +112,7 @@ export function useTapTooltipTriggerBinding(
     defaultOpen,
     onOpenChange,
     isMaterial,
+    isTapOpen,
     isDisabled: !takesTap,
     yieldToControls: true,
     guardRef: triggerRef,
