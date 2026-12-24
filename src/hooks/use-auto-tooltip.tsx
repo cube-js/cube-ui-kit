@@ -710,6 +710,7 @@ export function useAutoTooltip({
     const anchorRef = targetRef ?? triggerRef;
     const options = {
       ...triggerOptions,
+      placement,
       isDisabled,
       targetRef: anchorRef,
       fallsBelow: isListItem && !placement,

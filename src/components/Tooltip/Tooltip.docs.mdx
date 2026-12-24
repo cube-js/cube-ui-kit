@@ -156,6 +156,32 @@ Control where the tooltip appears relative to its trigger:
 
 The tooltip of a `Menu.Item` or a list option (`ListBox`, `Select` and the other pickers), the automatic one of a cut-off label included, opens on the side of its item. On mobile (a viewport narrower than 920px), or when neither side has room, it opens below the item, or above it when there is no room below. Leave `placement` out to get this: one you pass in the item's `tooltip` always wins.
 
+### Beside the Item Around the Trigger
+
+When a small part of an item has a tooltip, such as a status icon in a sidebar row, `anchor="item"` places the tooltip beside the whole item. Only the trigger opens it: hover on the rest of the item doesn't.
+
+```jsx
+<ItemButton
+  suffix={
+    <ItemBadge
+      icon={<WarningIcon />}
+      aria-label="Needs review"
+      tooltip={{ title: 'Two charts are empty', anchor: 'item' }}
+    />
+  }
+>
+  Refunds
+</ItemButton>
+```
+
+<Story of={TooltipStories.AnchoredToItem} />
+
+- **Where it goes:** on the side of the item, and below it on mobile or when neither side has room, as the tooltip of a list option. A `placement` you pass with `anchor` wins. A component's default, such as `tooltipPlacement`, doesn't count.
+- **What counts as the item:** the nearest list option (`ListBox`, `Select` and the other pickers), menu item, tree row, or `Item` or `ItemButton` of the default `type="item"` around the trigger, never the trigger itself. A `Button`, a `Tag`, a tab, a table header, or a picker's trigger with its default `type` isn't one.
+- **Outside an item** it changes nothing, so a label shared by a picker's items, a chip and a table header can always set it. Pass no fixed `placement` where the label sits in an item.
+- **Who can open it:** as with any tooltip inside a control, a tap in an `ItemButton`, an option or a menu item runs that control, and the keyboard doesn't reach a part that takes no focus, such as a badge. Put what a user must know in the item's own `tooltip` or `description`.
+- **Where to set it:** on `TooltipProvider`, on `TooltipTrigger`, or in the `tooltip` object of a badge, an action or another component inside the item.
+
 ### Long Content
 
 The tooltip is capped at `36x` wide (or the viewport minus `4x`, whichever is smaller) and wraps its content to stay inside that cap. Runs with no spaces — URLs, tokens, identifiers, error strings — are broken mid-word rather than allowed to overflow the bubble.

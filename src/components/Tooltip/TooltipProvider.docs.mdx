@@ -19,6 +19,7 @@ A convenience wrapper that combines `TooltipTrigger` and `Tooltip` into a single
 - **`width`** `string` — Tooltip width
 - **`qa`** `string` — `data-qa` for the rendered tooltip, so a test can find this trigger's tooltip rather than whichever one is open. Components that take a `tooltip` object accept it there too: `tooltip={{ title: 'Copy', qa: 'CopyTooltip' }}`
 - **`placement`** `Placement` (default: `'top'`) — Position of the tooltip relative to its trigger
+- **`anchor`** `'item'` — Places the tooltip against the item its trigger sits in: on its side, or below it on mobile or with no room on either side. See [Beside the Item Around the Trigger](/docs/overlays-tooltip--docs#beside-the-item-around-the-trigger)
 - **`offset`** `number` (default: `8`) — Distance between the tooltip and the trigger element
 - **`crossOffset`** `number` (default: `0`) — Cross-axis offset of the tooltip
 - **`delay`** `number` (default: `250`) — The delay time in ms for the tooltip to show up
