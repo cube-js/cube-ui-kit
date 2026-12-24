@@ -1,5 +1,21 @@
 # @cube-dev/ui-kit
 
+## 0.243.2
+
+### Patch Changes
+
+- [#1948](https://github.com/cube-js/cube-ui-kit/pull/1948) [`19222f5b9`](https://github.com/cube-js/cube-ui-kit/commit/19222f5b9fadfaf7b2a4707851fcc8cc81769ff7) Thanks [@tenphi](https://github.com/tenphi)! - `ItemTable` now drags a flat row by the current text of its row-header column. When only the column's `format` or `getValue` changed, the drop indicators, the dragged text and the Alt+Arrow announcement kept the old one.
+
+- [#1945](https://github.com/cube-js/cube-ui-kit/pull/1945) [`81156eb57`](https://github.com/cube-js/cube-ui-kit/commit/81156eb5792fbb69960ee70f29f45101a9673627) Thanks [@tenphi](https://github.com/tenphi)! - An item's tooltip opens again when the pointer comes back to the item from a badge inside it that has a tooltip of its own.
+
+- [#1945](https://github.com/cube-js/cube-ui-kit/pull/1945) [`81156eb57`](https://github.com/cube-js/cube-ui-kit/commit/81156eb5792fbb69960ee70f29f45101a9673627) Thanks [@tenphi](https://github.com/tenphi)! - The tooltip of a `Menu.Item` or a list option stays on the screen: it opens below its item on mobile, or when neither side has room. A `placement` you pass still wins.
+
+- [#1945](https://github.com/cube-js/cube-ui-kit/pull/1945) [`81156eb57`](https://github.com/cube-js/cube-ui-kit/commit/81156eb5792fbb69960ee70f29f45101a9673627) Thanks [@tenphi](https://github.com/tenphi)! - A tooltip opened by a tap closes any other open one, and closes when another opens on hover or focus, so an item's tooltip and its badge's no longer show together.
+
+- [#1945](https://github.com/cube-js/cube-ui-kit/pull/1945) [`81156eb57`](https://github.com/cube-js/cube-ui-kit/commit/81156eb5792fbb69960ee70f29f45101a9673627) Thanks [@tenphi](https://github.com/tenphi)! - A `TextItem` with a tooltip calls your own pointer, focus and key handlers too, and keeps your `aria-describedby`, instead of dropping them.
+
+- [#1945](https://github.com/cube-js/cube-ui-kit/pull/1945) [`81156eb57`](https://github.com/cube-js/cube-ui-kit/commit/81156eb5792fbb69960ee70f29f45101a9673627) Thanks [@tenphi](https://github.com/tenphi)! - The tooltip of an item that takes focus as its `Menu`, submenu or `Select` opens now keeps its gap to the item, instead of covering its edge.
+
 ## 0.243.1
 
 ### Patch Changes
