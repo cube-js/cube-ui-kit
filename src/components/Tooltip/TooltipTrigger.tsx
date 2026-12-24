@@ -232,10 +232,10 @@ export interface CubeTooltipTriggerProps extends TooltipTriggerProps {
   placement?: Placement;
   /**
    * `"item"` places the tooltip against the item its trigger sits in: a list
-   * option, a menu item, a tree row or a row such as `ItemButton`. Hover, focus
-   * and a tap still open it on the trigger only. It opens on the side of the
-   * item, and below on mobile or with no room on either side. A `placement`
-   * passed with it wins. Outside an item, nothing changes.
+   * option, a menu item, a tree row or a row such as `ItemButton`. Only the
+   * trigger opens it, as without `anchor`. It opens on the side of the item,
+   * and below on mobile or with no room on either side. A `placement` passed
+   * with it wins. Outside an item, nothing changes.
    */
   anchor?: 'item';
   isMaterial?: boolean;

@@ -77,7 +77,7 @@ async function openTip() {
     ),
   );
   await act(async () => {
-    await Promise.all(
+    await Promise.allSettled(
       document.getAnimations().map((animation) => animation.finished),
     );
     await new Promise(requestAnimationFrame);
@@ -550,22 +550,11 @@ describe('a tooltip anchored to an item that moves or goes', () => {
     return { row, tooltip: await openTip() };
   }
 
-  it('follows the item on a scroll that keeps it in view', async () => {
-    renderWithRoot(list());
-
-    const { row, tooltip } = await openOn('Member 3');
-    const top = box(row).top;
-
-    getScroller(row).scrollTop = 20;
-    await waitFor(() => expect(box(row).top).toBeCloseTo(top - 20, 0));
-    await waitFor(() => expectBeside(tooltip, row));
-  });
-
   /**
    * Open without a hover, which the scroll would end by moving the item from
    * under the pointer. The label is out of view before its item is.
    */
-  it('closes once the item, not only its label, is scrolled away', async () => {
+  it('follows the item, and closes once it is scrolled away', async () => {
     renderWithRoot(
       <div
         data-qa="Scroller"

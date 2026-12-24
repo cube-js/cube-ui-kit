@@ -179,6 +179,7 @@ When a small part of an item has a tooltip, such as a status icon in a sidebar r
 - **Where it goes:** on the side of the item, and below it on mobile or when neither side has room, as the tooltip of a list option. A `placement` you pass with `anchor` wins. A component's default, such as `tooltipPlacement`, doesn't count.
 - **What counts as the item:** the nearest list option (`ListBox`, `Select` and the other pickers), menu item, tree row, or `Item` or `ItemButton` of the default `type="item"` around the trigger, never the trigger itself. A `Button`, a `Tag`, a tab, a table header, or a picker's trigger with its default `type` isn't one.
 - **Outside an item** it changes nothing, so a label shared by a picker's items, a chip and a table header can always set it. Pass no fixed `placement` where the label sits in an item.
+- **Who can open it:** as with any tooltip inside a control, a tap in an `ItemButton`, an option or a menu item runs that control, and the keyboard doesn't reach a part that takes no focus, such as a badge. Put what a user must know in the item's own `tooltip` or `description`.
 - **Where to set it:** on `TooltipProvider`, on `TooltipTrigger`, or in the `tooltip` object of a badge, an action or another component inside the item.
 
 ### Long Content
