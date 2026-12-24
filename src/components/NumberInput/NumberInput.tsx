@@ -182,10 +182,10 @@ function NumberInput(
   let displayedValidation = useDisplayedValidation();
   let ariaProps = displayedValidation.trackTouched(props);
   let ariaState = useNumberFieldState({ ...ariaProps, locale });
-  // Works around React Aria's `useFocus` and `useFocusWithin` (3.54.0): in a
-  // field disabled while focused, they call the blur callback from the render
-  // in which focus entered, whose `commit` writes back the number from before
-  // the edit. Remove this once `field-promises.test.tsx` passes without it.
+  // Works around React Aria's `useFocus` (3.54.0): in a field disabled while
+  // focused, it calls the blur callback from the render in which focus entered,
+  // whose `commit` writes back the number from before the edit. Remove this
+  // once `field-promises.test.tsx` passes without it.
   let state = { ...ariaState, commit: useEvent(ariaState.commit) };
   let localInputRef = useRef<HTMLInputElement>(null);
 

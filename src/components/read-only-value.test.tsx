@@ -1,6 +1,13 @@
 import { cloneElement } from 'react';
 
-import { act, renderWithForm, renderWithRoot, waitFor } from '../test';
+import {
+  act,
+  renderWithForm,
+  renderWithRoot,
+  screen,
+  userEvent,
+  waitFor,
+} from '../test';
 import {
   FIELD_INPUTS,
   FORM_ATTACHABLE_INPUTS,
@@ -9,6 +16,12 @@ import {
 vi.mock('../hooks/use-warn');
 
 const bindable = new Set(FORM_ATTACHABLE_INPUTS.map(([name]) => name));
+
+/** Some fields, such as `TextInputMapper`, save an edit when focus leaves. */
+async function editAndLeave(edit: () => Promise<unknown>) {
+  await edit();
+  act(() => (document.activeElement as HTMLElement | null)?.blur());
+}
 
 describe.each(FIELD_INPUTS)('read-only <%s />', (name, element, use) => {
   const {
@@ -33,7 +46,7 @@ describe.each(FIELD_INPUTS)('read-only <%s />', (name, element, use) => {
 
       const editable = renderWithRoot(field);
 
-      await edit();
+      await editAndLeave(edit);
       await waitFor(() => expect(onChange).toHaveBeenCalled());
       editable.unmount();
       onChange.mockClear();
@@ -42,12 +55,24 @@ describe.each(FIELD_INPUTS)('read-only <%s />', (name, element, use) => {
 
       const shown = read();
 
-      await edit();
+      await editAndLeave(edit);
 
       expect(onChange).not.toHaveBeenCalled();
       expect(read()).toEqual(shown);
     },
   );
+
+  it('is reached by Tab', async () => {
+    renderWithRoot(
+      cloneElement(element, { [defaultProp]: value, isReadOnly: true }),
+    );
+
+    await userEvent.tab();
+
+    expect(screen.getByTestId('Field')).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+  });
 
   // The rest is about the value a form holds.
   if (!bindable.has(name)) return;
@@ -61,7 +86,7 @@ describe.each(FIELD_INPUTS)('read-only <%s />', (name, element, use) => {
       );
       const shown = read();
 
-      await edit();
+      await editAndLeave(edit);
 
       expect(formInstance.getValues()).toEqual({ field: value });
       expect(read()).toEqual(shown);
@@ -90,7 +115,7 @@ describe.each(FIELD_INPUTS)('read-only <%s />', (name, element, use) => {
         { formProps: { isReadOnly: true, defaultValues: { field: value } } },
       );
 
-      await edit();
+      await editAndLeave(edit);
 
       await waitFor(() =>
         expect(formInstance.getValues()).not.toEqual({ field: value }),

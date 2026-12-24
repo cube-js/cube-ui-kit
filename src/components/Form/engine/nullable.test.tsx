@@ -10,6 +10,7 @@ import { RadioGroup } from '../../RadioGroup/RadioGroup';
 import { RangeSlider } from '../../Slider/RangeSlider';
 import { Slider } from '../../Slider/Slider';
 import { Switch } from '../../Switch/Switch';
+import { TagInput } from '../../TagInput/TagInput';
 import { Form } from '../index';
 
 import { createFormController } from './controller';
@@ -83,6 +84,20 @@ describe('nullable field models', () => {
       dirty: false,
       touched: false,
     });
+  });
+
+  it('adds a tag to a null tag list', async () => {
+    const form = createFormController<{ tags: string[] | null }>({
+      defaultValues: { tags: null },
+    });
+    const view = renderWithRoot(
+      <Form form={form}>
+        <TagInput field={form.field('tags')} label="Tags" />
+      </Form>,
+    );
+
+    await userEvent.type(view.getByRole('textbox'), 'news{Enter}');
+    expect(form.getValues()).toEqual({ tags: ['news'] });
   });
 
   it.each([null, 3])(

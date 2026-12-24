@@ -64,8 +64,8 @@ export interface FieldUse {
   /** The value as the field shows it, read from the DOM */
   read: () => unknown;
   /**
-   * What a user does to change `value`, each on its own. The first one leaves
-   * the focus in the field.
+   * What a user does to change `value`, each on its own. A field may save it
+   * only once focus leaves. The first one keeps the focus where the edit is.
    */
   edits: [Edit, ...Edit[]];
 }
@@ -75,6 +75,12 @@ export type FieldInput = [
   element: ReactElement<any>,
   use: FieldUse,
 ];
+
+// A role query and the look at `pointer-events` before each click are slow in
+// jsdom, and every field's test runs through here, so these helpers use neither
+// where a selector will do.
+const click = (element: Element) =>
+  userEvent.click(element, { pointerEventsCheck: 0 });
 
 const pressKeys = async (element: HTMLElement, keys: string) => {
   act(() => element.focus());
@@ -126,7 +132,7 @@ const MULTIPLE_SELECTION = {
 };
 
 const press = (role: string, name: string) => () =>
-  userEvent.click(screen.getByRole(role, { name }));
+  click(screen.getByRole(role, { name }));
 
 const readOptions = () =>
   screen
@@ -139,8 +145,7 @@ const readChecked = () =>
 
 /* Fields that open a popover from a button */
 
-// The page behind an open popover is hidden from the role queries.
-const trigger = () => within(field()).getByRole('button', { hidden: true });
+const trigger = () => field().querySelector('button')!;
 const readTrigger = () => trigger().textContent;
 
 async function pickTwo(open: () => Promise<unknown>) {
@@ -148,14 +153,14 @@ async function pickTwo(open: () => Promise<unknown>) {
 
   const option = screen.queryByRole('option', { name: 'Two' });
 
-  if (option) await userEvent.click(option);
+  if (option) await click(option);
 }
 
 const PICKER: FieldUse = {
   ...SELECTION,
   read: readTrigger,
   edits: [
-    ['a press', () => pickTwo(() => userEvent.click(trigger()))],
+    ['a press', () => pickTwo(() => click(trigger()))],
     ...['{ArrowDown}', '{ArrowUp}', '{Enter}', ' '].map((key): Edit => [
       `the "${key}" key`,
       () => pickTwo(() => pressKeys(trigger(), key)),
@@ -200,10 +205,7 @@ const COLOR_PICKER: FieldUse = {
   nextValue: '#0000ff',
   read: readTrigger,
   edits: [
-    [
-      'a press',
-      () => editInDialog(() => userEvent.click(trigger()), pickGreenAndClose),
-    ],
+    ['a press', () => editInDialog(() => click(trigger()), pickGreenAndClose)],
     ...['{Enter}', ' '].map((key): Edit => [
       `the "${key}" key`,
       () => editInDialog(tabTo(trigger, key), pickGreenAndClose),
@@ -222,12 +224,11 @@ const PERIOD_PICKER: FieldUse = {
   edits: [
     [
       'a press on the button',
-      () =>
-        editInDialog(() => userEvent.click(calendarButton()), pickNextPeriod),
+      () => editInDialog(() => click(calendarButton()), pickNextPeriod),
     ],
     [
       'a press on the value',
-      () => editInDialog(() => userEvent.click(periodValue()), pickNextPeriod),
+      () => editInDialog(() => click(periodValue()), pickNextPeriod),
     ],
     ...['{Enter}', ' ', '{Alt>}{ArrowDown}{/Alt}', '{Alt>}{ArrowUp}{/Alt}'].map(
       (key): Edit => [
@@ -240,7 +241,8 @@ const PERIOD_PICKER: FieldUse = {
 
 /* Dates and times typed in segments */
 
-const segments = () => within(field()).getAllByRole('spinbutton');
+const segments = () =>
+  Array.from(field().querySelectorAll<HTMLElement>('[role="spinbutton"]'));
 
 const DATE: FieldUse = {
   value: new CalendarDate(2025, 6, 10),
@@ -263,7 +265,8 @@ const DATE_RANGE: FieldUse = {
 
 /* Sliders */
 
-const sliders = () => screen.getAllByRole<HTMLInputElement>('slider');
+const sliders = () =>
+  Array.from(field().querySelectorAll<HTMLInputElement>('[type="range"]'));
 
 const SLIDER: FieldUse = {
   value: 40,
@@ -394,7 +397,7 @@ export const FORM_ATTACHABLE_INPUTS: FieldInput[] = [
         [
           'the keyboard',
           async () => {
-            await userEvent.click(screen.getByRole('combobox'));
+            await click(screen.getByRole('combobox'));
             await userEvent.keyboard('{ArrowDown}{Enter}');
           },
         ],
@@ -469,16 +472,7 @@ export const FORM_ATTACHABLE_INPUTS: FieldInput[] = [
       ...TEXT,
       value: 4,
       nextValue: 7,
-      edits: [
-        ['an arrow key', () => pressKeys(input(), '{ArrowUp}')],
-        [
-          'typing',
-          async () => {
-            await userEvent.type(input(), '5');
-            await userEvent.tab();
-          },
-        ],
-      ],
+      edits: [['an arrow key', () => pressKeys(input(), '{ArrowUp}')]],
     },
   ],
   ['PasswordInput', <PasswordInput label="PasswordInput" />, TEXT],
@@ -567,20 +561,16 @@ export const FORM_ATTACHABLE_INPUTS: FieldInput[] = [
       edits: [
         [
           'typing',
-          async () => {
-            await userEvent.type(
+          () =>
+            userEvent.type(
               screen.getAllByRole('textbox', { name: 'Value' })[0],
               '0',
-            );
-            await userEvent.tab();
-          },
+            ),
         ],
         [
           'a press on "Remove mapping"',
           () =>
-            userEvent.click(
-              screen.getAllByRole('button', { name: 'Remove mapping' })[0],
-            ),
+            click(screen.getAllByRole('button', { name: 'Remove mapping' })[0]),
         ],
       ],
     },

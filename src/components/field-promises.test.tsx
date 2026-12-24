@@ -50,7 +50,9 @@ it('lists every component that calls useFieldProps or wrapWithField', () => {
   ).toEqual([]);
 });
 
-describe.each(FIELD_INPUTS)('<%s />', (_, element, use) => {
+const bindable = new Set(FORM_ATTACHABLE_INPUTS.map(([name]) => name));
+
+describe.each(FIELD_INPUTS)('<%s />', (name, element, use) => {
   // `qa` marks the control. The rest is on it too or on the root around it, as
   // in a `Picker`, whose `className` is on the wrapper of its trigger.
   it.each([
@@ -102,7 +104,7 @@ describe.each(FIELD_INPUTS)('<%s />', (_, element, use) => {
         <button>Next</button>
       </>
     );
-    const { rerender } = renderWithForm(field(false), {
+    const { rerender, formInstance } = renderWithForm(field(false), {
       formProps: { defaultValues: { field: value } },
     });
     const initial = read();
@@ -122,6 +124,10 @@ describe.each(FIELD_INPUTS)('<%s />', (_, element, use) => {
     act(() => screen.getByText('Next').focus());
     expect(read()).toEqual(edited);
 
+    if (bindable.has(name)) {
+      expect(formInstance.getValues()).not.toEqual({ field: value });
+    }
+
     rerender(field(false));
     expect(read()).toEqual(edited);
   });
@@ -134,6 +140,10 @@ it.each(FORM_ATTACHABLE_INPUTS)(
     const field = cloneElement(element, { name: 'field' });
     const { unmount } = renderWithForm(field);
     const empty = read();
+    const expectShown = (shown: unknown) =>
+      shown === null
+        ? expect(read()).toEqual(empty)
+        : expect(read()).not.toEqual(empty);
 
     unmount();
 
@@ -147,14 +157,10 @@ it.each(FORM_ATTACHABLE_INPUTS)(
       const shown = read();
 
       expect(formInstance.getValues()).toEqual({ field: initial });
+      expectShown(initial);
 
       await act(async () => formInstance.setValue('field', next));
-
-      const [ofNull, ofValue] =
-        next === null ? [read(), shown] : [shown, read()];
-
-      expect(ofNull).toEqual(empty);
-      expect(ofValue).not.toEqual(empty);
+      expectShown(next);
 
       await act(async () => formInstance.reset());
 
