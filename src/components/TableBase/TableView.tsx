@@ -97,6 +97,7 @@ import { useStableHandlers } from './use-stable-handlers';
 import { freezeColumnWidths, getColumnText } from './use-table-columns';
 import {
   ROW_NUMBER_COLUMN_KEY,
+  SELECTION_CHECKBOX_STYLES,
   SELECTION_COLUMN_KEY,
 } from './use-table-selection';
 import { useTableTooltipRefresh } from './use-table-tooltip-refresh';
@@ -1456,6 +1457,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
           <div data-element="SelectionBox">
             <Checkbox
               isBare
+              styles={SELECTION_CHECKBOX_STYLES}
               aria-label={
                 selection.selectAllState === 'all'
                   ? t('itemTable.deselectAll', 'Deselect all')
