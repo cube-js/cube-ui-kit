@@ -7,6 +7,7 @@ import { Button } from '../Button/Button';
 import { Content } from '../Content/Content';
 import { Dialog } from '../Dialog/Dialog';
 import { DialogTrigger } from '../Dialog/DialogTrigger';
+import { Select } from '../Select/Select';
 
 import { Menu } from './Menu';
 import { MenuTrigger } from './MenuTrigger';
@@ -293,6 +294,83 @@ describe('a menu in a tray', () => {
       expect(button('Manage')).toHaveFocus();
       expect(item('Copy')).toBeVisible();
     });
+  });
+
+  it('takes back a Tab that leaves from a popover in its header, or from the page', async () => {
+    renderWithRoot(
+      <>
+        <Button>Before</Button>
+        <MenuTrigger mobileType="tray">
+          <Button>Open</Button>
+          <Menu
+            header={
+              <>
+                <b>Title</b>
+                <Select aria-label="Sort">
+                  <Select.Item key="name">Name</Select.Item>
+                </Select>
+              </>
+            }
+          >
+            {menuItems()}
+          </Menu>
+        </MenuTrigger>
+        <Button>After</Button>
+      </>,
+    );
+    button('Open').focus();
+    await press('{Enter}', () => item('Copy'));
+
+    const tray = item('Copy').closest('[data-overlay-layer]');
+    const expectInTray = () =>
+      waitFor(() => expect(tray).toContainElement(focused()));
+    const focused = () => document.activeElement as HTMLElement;
+
+    await press(SHIFT_TAB, () => screen.getByRole('button', { name: /Sort/ }));
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(screen.getByRole('listbox')).toContainElement(focused()),
+    );
+    await userEvent.keyboard(SHIFT_TAB);
+    await expectInTray();
+
+    await userEvent.click(screen.getByText('Title'));
+    await userEvent.keyboard(SHIFT_TAB);
+    await expectInTray();
+
+    await press('{Escape}', () => button('Open'));
+  });
+
+  it('gives focus back when it unmounts while open', async () => {
+    function ConditionalMenu() {
+      const [isOpen, setIsOpen] = useState(false);
+      const targetRef = useRef<HTMLButtonElement>(null);
+
+      return (
+        <>
+          <button ref={targetRef} type="button" onClick={() => setIsOpen(true)}>
+            Open
+          </button>
+          {isOpen ? (
+            <MenuTrigger
+              isDummy
+              isOpen
+              targetRef={targetRef}
+              mobileType="tray"
+              onOpenChange={setIsOpen}
+            >
+              <span />
+              <Menu aria-label="Actions">{menuItems()}</Menu>
+            </MenuTrigger>
+          ) : null}
+        </>
+      );
+    }
+
+    renderWithRoot(<ConditionalMenu />);
+    button('Open').focus();
+    await press('{Enter}', () => item('Copy'));
+    await press('{Escape}', () => button('Open'));
   });
 
   /** Past the exit, and every focus restore of the menu. */

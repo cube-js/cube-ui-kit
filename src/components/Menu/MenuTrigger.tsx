@@ -1,3 +1,4 @@
+import { getFocusableTreeWalker } from '@react-aria/focus';
 import { PressResponder } from '@react-aria/interactions';
 import { useObjectRef } from '@react-aria/utils';
 import { tasty } from '@tenphi/tasty';
@@ -28,6 +29,7 @@ import {
 import { MenuTriggerState, useMenuTriggerState } from 'react-stately';
 
 import { useEvent } from '../../hooks/use-event';
+import { useLayoutEffect } from '../../hooks/use-layout-effect';
 import { useOpenKey } from '../../hooks/use-open-key';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
 import {
@@ -54,19 +56,31 @@ const FocusAreaElement = tasty({
   styles: { display: 'contents', height: 'max inherit' },
 });
 
-// `restoreFocus` also takes the Tab that leaves the scope and sends it past the
-// trigger. A tray keeps Tab inside, so it gets `restoreFocus` only as it closes.
-// The state comes from the context, not from props: a closing overlay plays its
-// exit with the contents it closed with.
+// `FocusScope`'s `restoreFocus` also takes the Tab that leaves the scope and
+// sends it past the trigger. A tray keeps Tab inside, so it goes without, and
+// gives focus back here when its contents unmount.
 function MenuFocusScope({ restoreFocus, ...props }: FocusScopeProps) {
-  const { mods, isClosing } = useMenuContext();
+  const isTray = !!useMenuContext().mods?.tray;
+  const openedFromRef = useRef<Element | null>(null);
 
-  return (
-    <FocusScope
-      {...props}
-      restoreFocus={mods?.tray && !isClosing ? false : restoreFocus}
-    />
-  );
+  // In a layout effect: the menu takes focus in a later one.
+  useLayoutEffect(() => {
+    if (!isTray || !restoreFocus) return;
+
+    if (!openedFromRef.current) openedFromRef.current = document.activeElement;
+
+    return () => {
+      requestAnimationFrame(() => {
+        const element = openedFromRef.current;
+
+        // Anywhere but on the page itself, focus was moved on purpose.
+        if (document.activeElement !== document.body) return;
+        if (element instanceof HTMLElement) element.focus();
+      });
+    };
+  }, [isTray, restoreFocus]);
+
+  return <FocusScope {...props} restoreFocus={!isTray && restoreFocus} />;
 }
 
 // Tab goes around in a tray, as the page behind it is covered. Only Tab, not
@@ -264,6 +278,10 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   // screen reader that moves focus out leaves the menu open (a dialog the
   // action opens, say), and a press outside stays
   // `shouldCloseOnInteractOutside`'s to judge.
+  //
+  // An open tray stays and takes the focus back instead. `MenuFocusArea` keeps
+  // Tab inside, so that is left for a Tab from elsewhere: from a popover opened
+  // in the tray's header, whose own scope sends it to the page, or from there.
   const isFocusInsideRef = useRef(false);
 
   const onFocusAreaFocus = () => {
@@ -275,11 +293,21 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   };
 
   const onTabbed = useEffectEvent(() => {
-    if (!isFocusInsideRef.current) state.close();
+    if (isFocusInsideRef.current) return;
+
+    if (!isTray) {
+      state.close();
+    } else if (menuPopoverRef.current) {
+      const walker = getFocusableTreeWalker(menuPopoverRef.current, {
+        tabbable: true,
+      });
+
+      (walker.nextNode() as HTMLElement | null)?.focus();
+    }
   });
 
   useEffect(() => {
-    if (!state.isOpen || isTray) return;
+    if (!state.isOpen) return;
 
     let timeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -287,7 +315,11 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
     // the key on the document, moves focus there and stops the event.
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.isComposing || !isFocusInsideRef.current) return;
+      if (e.isComposing) return;
+      // A press on a tray's plain content leaves focus on the page itself.
+      const isOnPage = isTray && document.activeElement === document.body;
+
+      if (!isFocusInsideRef.current && !isOnPage) return;
 
       clearTimeout(timeout);
       timeout = setTimeout(() => onTabbed(), 0);
