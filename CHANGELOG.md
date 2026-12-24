@@ -1,5 +1,17 @@
 # @cube-dev/ui-kit
 
+## 0.244.0
+
+### Minor Changes
+
+- [#1950](https://github.com/cube-js/cube-ui-kit/pull/1950) [`3fd5db84d`](https://github.com/cube-js/cube-ui-kit/commit/3fd5db84dcf826c0b73de31b304bb010579cd9e5) Thanks [@tenphi](https://github.com/tenphi)! - Add `anchor="item"` to `TooltipProvider`, `TooltipTrigger` and the `tooltip` object of badges, actions and other components: a tooltip opened by an element inside an item is placed beside the whole item. It works in list options, menu items, tree rows and `ItemButton`, goes below the item on mobile or when neither side has room, and changes nothing outside an item.
+
+### Patch Changes
+
+- [#1951](https://github.com/cube-js/cube-ui-kit/pull/1951) [`2e5d74d84`](https://github.com/cube-js/cube-ui-kit/commit/2e5d74d84188ed8f1773a2623e75aa2734e27d01) Thanks [@tenphi](https://github.com/tenphi)! - `Item` with `size="inline"` is flush, so it lines up with the header and the plain text of a table: no padding or border inset, an icon slot that fits the icon, with `.5x` before the label, a 24px action button, and room for a description or an avatar. The other sizes, `Badge` and `Tag` look the same.
+
+- [#1951](https://github.com/cube-js/cube-ui-kit/pull/1951) [`2e5d74d84`](https://github.com/cube-js/cube-ui-kit/commit/2e5d74d84188ed8f1773a2623e75aa2734e27d01) Thanks [@tenphi](https://github.com/tenphi)! - `ItemTable`: the checkbox column is 32px wide at every size, half of the cell padding on each side of the checkbox. It was up to 52px wide.
+
 ## 0.243.2
 
 ### Patch Changes
