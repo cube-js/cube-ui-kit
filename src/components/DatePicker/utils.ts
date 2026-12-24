@@ -84,8 +84,8 @@ export function useFocusManagerRef(
  * Works around React Aria's `useFocusWithin` (3.54.0): in a field disabled
  * while focused, it calls the callback from the render in which focus entered,
  * so the field shows its value from before the edit, and writes it back the
- * next time focus leaves. Remove this hook once
- * `disabled-while-focused.test.tsx` passes without it.
+ * next time focus leaves. Remove this hook once `field-promises.test.tsx`
+ * passes without it.
  */
 export function useLatestConfirmPlaceholder<T extends DateFieldState>(
   state: T,

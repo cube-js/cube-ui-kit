@@ -15,6 +15,7 @@ import {
 } from 'react-aria';
 import { useNumberFieldState } from 'react-stately';
 
+import { useEvent } from '../../hooks/use-event';
 import { useI18n } from '../../i18n/use-i18n';
 import { mergeProps } from '../../utils/merge-props';
 import {
@@ -180,7 +181,12 @@ function NumberInput(
   // change `validate` sees.
   let displayedValidation = useDisplayedValidation();
   let ariaProps = displayedValidation.trackTouched(props);
-  let state = useNumberFieldState({ ...ariaProps, locale });
+  let ariaState = useNumberFieldState({ ...ariaProps, locale });
+  // Works around React Aria's `useFocus` (3.54.0): in a field disabled while
+  // focused, it calls the blur callback from the render in which focus entered,
+  // whose `commit` writes back the number from before the edit. Remove this
+  // once `field-promises.test.tsx` passes without it.
+  let state = { ...ariaState, commit: useEvent(ariaState.commit) };
   let localInputRef = useRef<HTMLInputElement>(null);
 
   inputRef = inputRef ?? localInputRef;

@@ -143,6 +143,7 @@ Every input component ships:
 - an export of `ComponentName.tsx` in `src/index.ts` (an `index.ts` in the folder only to assemble a compound or group several public files)
 - `ComponentName.stories.tsx` — shared argTypes from `src/stories/form-field-args.ts` (use `VALIDATION_ARGS` rather than re-declaring `isInvalid` / `isValid`); size the whole field with style props (`width`) in meta args, and the control alone with `controlWidth`; existing `fieldStyles` sizing still works; export a single `Validation` story rendering the valid and invalid case together (see [storybook.md](storybook.md))
 - `ComponentName.docs.mdx` — links `Supports all [Field properties](/docs/getting-started-field-properties--docs)` instead of duplicating field props (see [documentation.md](documentation.md))
+- an entry in `FIELD_INPUTS` (`src/test/form-attachable-inputs.tsx`): the element, two values, how the shown value is read and one way a user changes it. The specs that hold for every field run over this list, and `src/components/field-promises.test.tsx` fails for a component that calls `useFieldProps` or `wrapWithField` without an entry
 - `ComponentName.test.tsx` — uses `renderWithForm` for form integration and `renderWithRoot` otherwise (see [tests.md](tests.md))
 
 After changing an input component's API, run `pnpm audit-docs --component=ComponentName`.
