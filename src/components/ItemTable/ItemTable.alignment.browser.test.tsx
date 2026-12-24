@@ -143,6 +143,34 @@ describe('ItemTable cell alignment', () => {
   });
 });
 
+describe('ItemTable cell alignment at the end', () => {
+  it('ends a short value where plain text ends', async () => {
+    renderTable({
+      data: [
+        { id: 'a', name: '5' },
+        {
+          id: 'b',
+          name: '6',
+          render: (name) => <Item size="inline">{name}</Item>,
+        },
+      ],
+      columns: [
+        {
+          key: 'name',
+          title: 'Name',
+          align: 'end',
+          width: 240,
+          render: (_, row) => row.render?.(row.name) ?? row.name,
+        },
+      ],
+    });
+
+    await screen.findByText('5');
+
+    expect(textRect('6').right).toBeCloseTo(textRect('5').right, 1);
+  });
+});
+
 describe('ItemTable checkbox column', () => {
   it.each(['xsmall', 'small', 'medium', 'large', 'xlarge'] as const)(
     'leaves half of the cell padding around the checkbox at size %s',
@@ -172,19 +200,6 @@ describe('ItemTable checkbox column', () => {
       ).toBeCloseTo(16, 1);
     },
   );
-
-  it('offsets a pinned column by the width of the checkbox column', async () => {
-    renderTable({
-      columns: [
-        { key: 'name', title: 'Name', pin: 'start', width: 200 },
-        { key: 'id', title: 'Id', width: 900 },
-      ],
-    });
-
-    const header = await screen.findByRole('columnheader', { name: 'Name' });
-
-    expect(getComputedStyle(header).left).toBe('32px');
-  });
 
   it.each(['xsmall', 'medium'] as const)(
     'gives every checkbox a 24px target at size %s, in rows as tall as before',

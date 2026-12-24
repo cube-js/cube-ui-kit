@@ -35,9 +35,8 @@ const BadgeElement = tasty(Item, {
       'size=small | size=medium': 't3',
       'size=large | size=xlarge': 't2',
     },
-    border: {
-      // extend
-      'type=primary': '#clear',
+    '$inline-padding': {
+      'size=inline': '.5x',
     },
 
     // Same squeeze as Tag's: keep the label's end-padding box after the icon

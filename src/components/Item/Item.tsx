@@ -373,7 +373,7 @@ const DEFAULT_ICON_STYLES: Styles = {
   placeItems: 'center',
   placeContent: 'stretch',
   aspectRatio: '$icon-slot-ratio',
-  width: '$icon-slot-width',
+  width: '$icon-slot-min-width $icon-slot-width initial',
   opacity: {
     '': 1,
     'checkmark & selected': 1,
@@ -405,17 +405,21 @@ const ACTIONS_ZONE_STYLES: Styles = {
  * @private
  * What a chip built on `Item` (`Badge`, `Tag`) keeps at the inline size, where
  * a plain item is flush: it has a surface, so its content must not touch the
- * edge. Every value is the one the other sizes of `Item` have.
+ * edge. A slot's property takes the value `Item` gives it at the other sizes.
  */
 export const INLINE_CHIP_STYLES: Styles = {
-  height: { '': 'min $size', 'size=inline': '(1lh + 2bw)' },
+  // oxlint-disable-next-line tasty/require-default-state -- extends `Item`'s map, whose other sizes stay
+  height: { 'size=inline': '(1lh + 2bw)' },
+  // oxlint-disable-next-line tasty/require-default-state -- extends `Item`'s map, whose other sizes stay
+  width: { 'size=inline': 'min (1lh + 2bw)' },
   verticalAlign: 'baseline',
+  // oxlint-disable-next-line tasty/require-default-state -- extends `Item`'s map, whose other sizes stay
   '$inline-padding': {
-    '': 'max($min-inline-padding, (($size - 1lh - 2bw) / 2 + $inline-compensation))',
-    'size=inline': '.5x',
+    'size=inline': 'max($min-inline-padding, $inline-compensation)',
   },
   '$item-border-width': '1bw',
   '$icon-slot-width': '($size - 2bw)',
+  '$icon-slot-min-width': 'auto',
   '$icon-slot-ratio': '1 / 1',
   '$icon-gap': '0px',
   '$min-action-size': '(2x + 2bw)',
@@ -535,8 +539,8 @@ const ItemElement = tasty({
       '': 'min $size',
       'size=inline': 'min 1lh',
     },
-    // An inline item sits on the line of the text around it, as `TextItem` does.
-    // On the baseline, an icon would push it off that line.
+    // An inline item one line tall sits on the line of the text around it, as
+    // `TextItem` does. On the baseline, an icon would push it off that line.
     verticalAlign: { _: 'baseline', 'size=inline': 'bottom' },
     width: {
       '': 'min $size',
@@ -548,7 +552,7 @@ const ItemElement = tasty({
       // a tag's border out past its content.
       'has-icon & (has-right-icon | (has-actions & inside-wrapper))':
         'min ($size * 2)',
-      'size=inline': 'min (1lh + 2bw)',
+      'size=inline': 'min 0',
     },
     // The `*.item` variants leave the border to this one.
     border: '$item-border-width #clear',
@@ -617,11 +621,13 @@ const ItemElement = tasty({
       // Not a plain `0px`: Tasty would register the property as a length, and
       // `1lh` above would then resolve on the item, not on the slot that reads
       // it, whose line can be shorter (a description's).
-      'size=inline': '(0 * 1x)',
+      'size=inline': '0x',
     },
     '$item-border-width': { _: '1bw', 'size=inline': '0px' },
     // A square as tall as the row, or at the inline size as wide as the icon.
     '$icon-slot-width': { _: '($size - 2bw)', 'size=inline': 'max-content' },
+    // An SVG with no width of its own takes the icon size, not 0px.
+    '$icon-slot-min-width': { _: 'auto', 'size=inline': '$icon-size' },
     '$icon-slot-ratio': { _: '1 / 1', 'size=inline': 'auto' },
     // Between an icon and the label. The square slot spaces the other sizes.
     '$icon-gap': { _: '0px', 'size=inline & has-label': '.5x' },

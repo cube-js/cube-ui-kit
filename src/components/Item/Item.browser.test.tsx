@@ -1128,6 +1128,21 @@ describe('Item at the inline size', () => {
     expect(rightIcon.right).toBeCloseTo(item.right, 1);
   });
 
+  it('shows an SVG with no width of its own at the icon size', async () => {
+    await renderInline({
+      children: 'Revenue',
+      icon: (
+        <svg viewBox="0 0 24 24" data-qa="Raw">
+          <circle cx="12" cy="12" r="10" />
+        </svg>
+      ),
+    });
+
+    const { width, height } = screen.getByTestId('Raw').getBoundingClientRect();
+
+    expect([width, height]).toEqual([18, 18]);
+  });
+
   it('adds no margin to an icon without a label', async () => {
     await renderInline({ icon: <IconUser /> });
 
