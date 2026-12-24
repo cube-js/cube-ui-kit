@@ -36,6 +36,7 @@ import {
 } from '../DisplayTransition/DisplayTransition';
 import { Portal } from '../Portal/Portal';
 
+import { findItemRef } from './item-anchor';
 import { CubeTooltipProps, Tooltip } from './Tooltip';
 import { TooltipContext } from './TooltipContext';
 import { TapTooltipGuardElement } from './use-tap-tooltip';
@@ -52,6 +53,9 @@ type TooltipPositionOptions = Pick<
 > & {
   onClose: () => void;
   fallsBelow: boolean | undefined;
+  anchor: CubeTooltipTriggerProps['anchor'];
+  /** The consumer's own placement, not a component's default one. */
+  ownPlacement: Placement | undefined;
 };
 
 // DisplayTransition preserves its last shown render prop during exit. Position
@@ -109,11 +113,23 @@ function PositionedTooltip({
   tooltip: ReactElement;
   contextValue: ContextType<typeof TooltipContext>;
 }) {
-  const { onClose, fallsBelow, ...ownOptions } = useContext(
+  const { onClose, anchor, ownPlacement, ...triggerOptions } = useContext(
     TooltipPositionContext,
   );
   // Read as the tooltip opens: this mounts with it.
-  const [isMobile] = useState(resolveMobile);
+  const [{ isMobile, itemRef }] = useState(() => ({
+    isMobile: resolveMobile(),
+    itemRef:
+      anchor === 'item' ? findItemRef(triggerOptions.targetRef.current) : null,
+  }));
+  const { fallsBelow, ...ownOptions } = itemRef
+    ? {
+        ...triggerOptions,
+        targetRef: itemRef,
+        placement: ownPlacement ?? ('right' as const),
+        fallsBelow: !ownPlacement,
+      }
+    : triggerOptions;
   const options =
     fallsBelow && isMobile ? { ...ownOptions, ...BELOW } : ownOptions;
   const { overlayProps, arrowProps, placement, updatePosition } =
@@ -214,6 +230,14 @@ export interface CubeTooltipTriggerProps extends TooltipTriggerProps {
   crossOffset?: number;
   offset?: number;
   placement?: Placement;
+  /**
+   * `"item"` places the tooltip against the item its trigger sits in: a list
+   * option, a menu item, a tree row or a row such as `ItemButton`. Hover, focus
+   * and a tap still open it on the trigger only. It opens as the item's own
+   * tooltip does, on the side, and below on mobile or with no room there; a
+   * `placement` still wins. Outside an item, nothing changes.
+   */
+  anchor?: 'item';
   isMaterial?: boolean;
   isLight?: boolean;
   /**
@@ -391,6 +415,8 @@ export function useTooltipTriggerBinding(
     defaultOpen,
     fallsBelow,
     isTapOpen,
+    anchor,
+    placement: ownPlacement,
   } = props;
 
   let internalRef = useRef<HTMLElement>(null!);
@@ -561,6 +587,8 @@ export function useTooltipTriggerBinding(
       // Called once a scroll carries the trigger out of view.
       onClose: () => state.close(true),
       fallsBelow,
+      anchor,
+      ownPlacement,
     };
 
     return (

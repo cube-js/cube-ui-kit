@@ -16,6 +16,7 @@ Product and design questions a maintainer already answered, so nobody asks them 
 
 - **A warning icon on a row or a control explains itself in its tooltip,** not in extra visible text under the name: the icon already shows that something is off, and a visible description is too heavy. The tooltip opens on hover, on a tap and on keyboard focus of the row, and screen readers get the same text as an ARIA description. (2026-12-23, CUB-11928)
 - **The tooltip of a menu item or of an option in a picker opens on the side.** On mobile, or when neither side has room, it opens below, so it stays whole on the screen. UI Kit does the placing, so a consumer passes no `placement`. (2026-12-23, CUB-12392)
+- **A tooltip that one element inside an item opens can sit beside the whole item.** Only that element opens it, and the item is what it is placed against, by the rule for an item's tooltip. The consumer asks for it, since the tooltip of an action or a badge belongs beside that control; no list or picker gets a way of its own. (2026-12-24, CUB-12525)
 
 ## Lists, tables and menus
 
@@ -25,3 +26,4 @@ Product and design questions a maintainer already answered, so nobody asks them 
 ## Performance
 
 - **A big change to a complex component must not make it slower.** For a change to what renders, state, context, measuring or listeners in a table, a list, a picker, a menu, a tree, a form or anything virtualized or draggable, the PR gives render or call counts per step (scroll, select, an arrow key, a drag step, a parent render with the same props) before and after. A step that renders or computes more items than before is a defect. Where a slowdown could come back unnoticed, a spec holds the counts, and never measures time. (2026-12-23)
+- **Any change to `Item` or `ItemButton`, or to a hook they run, is assessed for performance.** They are used in a lot of places, so their speed is crucial. The PR gives render counts and mount cost before and after, and an item that doesn't use the new thing pays nothing for it. (2026-12-24, CUB-12525)

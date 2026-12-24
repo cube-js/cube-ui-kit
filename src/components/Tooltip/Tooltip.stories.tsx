@@ -1,10 +1,15 @@
 import { ComponentMeta, Story, StoryFn } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
+import { CheckCircleIcon } from '../../icons/CheckCircleIcon';
+import { WarningIcon } from '../../icons/WarningIcon';
 import { NO_SNAPSHOT } from '../../stories/chromatic';
+import { waitForOverlay, waitForTransitions } from '../../stories/interactions';
 import { baseProps } from '../../stories/lists/base-props';
 import { Block } from '../Block/Block';
 import { Button } from '../Button/Button';
+import { ItemBadge } from '../ItemBadge/ItemBadge';
+import { ItemButton } from '../ItemButton/ItemButton';
 import { Paragraph } from '../Paragraph/Paragraph';
 import { Radio } from '../RadioGroup/Radio';
 import { Space } from '../Space/Space';
@@ -221,6 +226,57 @@ TapOnDisabledControl.play = async ({ canvasElement }) => {
 // The open tooltip looks as in `Button`'s `DisabledWithTooltip`; the story is
 // about the tap, as `TapOnTouch` is.
 TapOnDisabledControl.parameters = NO_SNAPSHOT;
+
+const REPORTS = [
+  { name: 'Weekly orders', status: 'Published', note: 'Updated an hour ago' },
+  { name: 'Refunds', status: 'Needs review', note: 'Two charts are empty' },
+  { name: 'Shipping times', status: 'Published', note: 'Updated yesterday' },
+];
+
+/**
+ * A status icon opens its tooltip beside the whole row, so it covers neither
+ * the row nor its neighbours. The rest of the row opens nothing.
+ */
+export const AnchoredToItem: StoryFn = () => (
+  <Space flow="column" gap="1bw" width="30x" padding="4x 0">
+    {REPORTS.map(({ name, status, note }) => (
+      <ItemButton
+        key={name}
+        width="100%"
+        suffix={
+          <ItemBadge
+            qa={`${name} status`}
+            aria-label={status}
+            icon={
+              status === 'Published' ? <CheckCircleIcon /> : <WarningIcon />
+            }
+            tooltip={{
+              title: (
+                <>
+                  {status}
+                  <div data-element="Description">{note}</div>
+                </>
+              ),
+              anchor: 'item',
+              delay: 0,
+            }}
+          />
+        }
+      >
+        {name}
+      </ItemButton>
+    ))}
+  </Space>
+);
+AnchoredToItem.play = async ({ canvasElement }) => {
+  const badge = await within(canvasElement).findByTestId('Refunds status');
+
+  await userEvent.unhover(badge);
+  await userEvent.hover(badge);
+
+  await waitForOverlay('tooltip');
+  await waitForTransitions();
+};
 
 const DirectFunctionPatternTemplate: Story<CubeTooltipTriggerProps> = (
   args,
