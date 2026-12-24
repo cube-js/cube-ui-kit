@@ -197,37 +197,44 @@ describe('ItemTable isRowDraggable', () => {
     await vi.waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   });
 
-  it('does nothing on Alt+Enter on a row with a link that does not drag', async () => {
-    const clicks: string[] = [];
-    const navigate = vi.fn();
-    const record = (event: MouseEvent) => {
-      clicks.push((event.target as Element).tagName);
-      event.preventDefault();
-    };
+  it.each([
+    ['flat table', undefined],
+    ['tree', () => undefined],
+  ])(
+    'does nothing on Alt+Enter on a row with a link that does not drag, in a %s',
+    async (_, getRowChildren) => {
+      const clicks: string[] = [];
+      const navigate = vi.fn();
+      const record = (event: MouseEvent) => {
+        clicks.push((event.target as Element).tagName);
+        event.preventDefault();
+      };
 
-    render(
-      <Root navigation={{ useHref: String, useNavigate: () => navigate }}>
-        <ItemTable<Item>
-          data={ITEMS}
-          columns={COLUMNS}
-          isRowDraggable={isRowDraggable}
-          dropOnRow={DROP_ON_FOLDERS}
-          rowLink={({ id }) => `/items/${id}`}
-        />
-      </Root>,
-    );
-    window.addEventListener('click', record);
+      render(
+        <Root navigation={{ useHref: String, useNavigate: () => navigate }}>
+          <ItemTable<Item>
+            data={ITEMS}
+            columns={COLUMNS}
+            isRowDraggable={isRowDraggable}
+            dropOnRow={DROP_ON_FOLDERS}
+            getRowChildren={getRowChildren}
+            rowLink={({ id }) => `/items/${id}`}
+          />
+        </Root>,
+      );
+      window.addEventListener('click', record);
 
-    try {
-      await act(() => row('x1').focus());
-      await press('{Alt>}{Enter}{/Alt}');
-      // An Alt+click skips the app's router and loads the whole page.
-      expect(clicks).toEqual([]);
-      expect(navigate).not.toHaveBeenCalled();
-    } finally {
-      window.removeEventListener('click', record);
-    }
-  });
+      try {
+        await act(() => row('x1').focus());
+        await press('{Alt>}{Enter}{/Alt}');
+        // An Alt+click skips the app's router and loads the whole page.
+        expect(clicks).toEqual([]);
+        expect(navigate).not.toHaveBeenCalled();
+      } finally {
+        window.removeEventListener('click', record);
+      }
+    },
+  );
 
   it('stays where it is on Alt+Arrow, and lets other rows past', async () => {
     const orders: string[] = [];

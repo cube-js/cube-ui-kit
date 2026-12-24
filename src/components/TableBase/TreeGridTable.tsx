@@ -60,11 +60,7 @@ export function TreeGridTable<T>(props: {
   /** The `<tbody>` that holds the tree's rows, once `setBodyRef` got it. */
   bodyRef: RefObject<HTMLTableSectionElement | null>;
   setBodyRef: RefCallback<HTMLTableSectionElement>;
-  /**
-   * Drop handling for the `<tbody>`, from `DraggableCollection`. The tree's own
-   * handlers replace its `onKeyDownCapture`, which only reorders, and a tree
-   * can't be reordered.
-   */
+  /** Drop handling for the `<tbody>`, from `DraggableCollection`. */
   bodyProps?: Record<string, any>;
   /**
    * The body stands in for the rows' tab stop: no row had focus yet, or the
@@ -448,6 +444,28 @@ export function TreeGridTable<T>(props: {
     return () => document.removeEventListener('focusin', handleFocusIn);
   }, [hasCellNavigation]);
 
+  // React Aria scrolls to the row it focused once more, a frame later. It
+  // leaves a row taller than the table at its end, with the start out of view.
+  // Its effect comes first, so its frame does too, and this one puts the row
+  // back before anything is painted. A row that mounts later is `TableView`'s
+  // to bring in: by then the user may have scrolled.
+  const { focusedKey } = tree.state.selectionManager;
+  const revealAfterReactAria = useEffectEvent((key: Key) => {
+    if (!tree.state.selectionManager.isFocused || !mountedRow(key)) return;
+
+    return requestAnimationFrame(() => revealRow(key));
+  });
+
+  useEffect(() => {
+    if (hasCellNavigation || focusedKey == null) return;
+
+    const frame = revealAfterReactAria(focusedKey);
+
+    return () => {
+      if (frame != null) cancelAnimationFrame(frame);
+    };
+  }, [hasCellNavigation, focusedKey]);
+
   // The name and role belong to the treegrid, wherever its rows' focus and keys
   // are handled.
   const {
@@ -471,7 +489,15 @@ export function TreeGridTable<T>(props: {
     : { onKeyDown: handleHeaderKeyDown };
   const bodyFocusProps = cellNavigation
     ? undefined
-    : { ...collectionProps, tabIndex: isBodyTabStop ? 0 : -1 };
+    : {
+        ...collectionProps,
+        // The drag's part in Alt+Enter comes first, and can end the key there.
+        onKeyDownCapture: (event: ReactKeyboardEvent<HTMLElement>) => {
+          bodyProps?.onKeyDownCapture?.(event);
+          if (!event.isPropagationStopped()) handleKeyDownCapture(event);
+        },
+        tabIndex: isBodyTabStop ? 0 : -1,
+      };
 
   return (
     <table
