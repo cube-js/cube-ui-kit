@@ -33,34 +33,38 @@ describe.each(FIELD_INPUTS)('read-only <%s />', (name, element, use) => {
     changeProp = 'onChange',
   } = use;
 
-  // The editable half proves the edit is a real one, so the read-only half
-  // can't pass because the test pressed nothing.
-  it.each(edits)(
-    'keeps its value on %s, as an editable one does not',
-    async (_, edit) => {
-      const onChange = vi.fn();
-      const field = cloneElement(element, {
+  // An edit has to be a real one, or a read-only field passes because the test
+  // pressed nothing. The last case proves it for every edit, in a form.
+  it('reports a change while editable', async () => {
+    const onChange = vi.fn();
+
+    renderWithRoot(
+      cloneElement(element, { [defaultProp]: value, [changeProp]: onChange }),
+    );
+
+    await editAndLeave(edits[0][1]);
+
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+  });
+
+  it.each(edits)('keeps its value on %s', async (_, edit) => {
+    const onChange = vi.fn();
+
+    renderWithRoot(
+      cloneElement(element, {
         [defaultProp]: value,
         [changeProp]: onChange,
-      });
+        isReadOnly: true,
+      }),
+    );
 
-      const editable = renderWithRoot(field);
+    const shown = read();
 
-      await editAndLeave(edit);
-      await waitFor(() => expect(onChange).toHaveBeenCalled());
-      editable.unmount();
-      onChange.mockClear();
+    await editAndLeave(edit);
 
-      renderWithRoot(cloneElement(field, { isReadOnly: true }));
-
-      const shown = read();
-
-      await editAndLeave(edit);
-
-      expect(onChange).not.toHaveBeenCalled();
-      expect(read()).toEqual(shown);
-    },
-  );
+    expect(onChange).not.toHaveBeenCalled();
+    expect(read()).toEqual(shown);
+  });
 
   it('is reached by Tab', async () => {
     renderWithRoot(

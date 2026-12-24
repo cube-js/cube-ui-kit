@@ -175,7 +175,7 @@ async function editInDialog(
 ) {
   await open();
 
-  const dialog = screen.queryByRole('dialog');
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
 
   if (!dialog) return;
 
@@ -213,7 +213,6 @@ const COLOR_PICKER: FieldUse = {
   ],
 };
 
-const calendarButton = () => screen.getByRole('button', { name: /^Calendar/ });
 const periodValue = () => screen.getByTestId('PeriodPickerValue');
 const pickNextPeriod = () => userEvent.keyboard('{ArrowDown}{Enter}');
 
@@ -224,7 +223,7 @@ const PERIOD_PICKER: FieldUse = {
   edits: [
     [
       'a press on the button',
-      () => editInDialog(() => click(calendarButton()), pickNextPeriod),
+      () => editInDialog(() => click(trigger()), pickNextPeriod),
     ],
     [
       'a press on the value',
@@ -233,7 +232,7 @@ const PERIOD_PICKER: FieldUse = {
     ...['{Enter}', ' ', '{Alt>}{ArrowDown}{/Alt}', '{Alt>}{ArrowUp}{/Alt}'].map(
       (key): Edit => [
         `the "${key}" key`,
-        () => editInDialog(tabTo(calendarButton, key), pickNextPeriod),
+        () => editInDialog(tabTo(trigger, key), pickNextPeriod),
       ],
     ),
   ],
