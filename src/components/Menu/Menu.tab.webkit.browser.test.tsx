@@ -64,6 +64,15 @@ async function openSubmenu(depth: number) {
   expect(menus()).toHaveLength(depth + 1);
 }
 
+// Away from the menus, below an inline one and beside a tray: an item that
+// renders under the pointer is hovered, and a hover opens its submenu.
+beforeEach(() =>
+  userEvent.hover(document.documentElement, {
+    position: { x: 1, y: 800 },
+    force: true,
+  }),
+);
+
 const CASES = [
   { depth: 1, key: 'Tab' },
   { depth: 1, key: 'Shift+Tab' },
@@ -137,6 +146,29 @@ describe('Tab from a submenu of an inline menu', () => {
 
     await press(TAB, () => button('After'));
     await waitFor(() => expect(menus()).toHaveLength(1));
+  });
+
+  it('leaves Tab to a control in the submenu that uses it', async () => {
+    renderWithRoot(
+      <Menu aria-label="Actions">
+        {menuItems({
+          footer: (
+            <textarea
+              aria-label="Code"
+              onKeyDown={(e) => {
+                if (e.key === 'Tab') e.preventDefault();
+              }}
+            />
+          ),
+        })}
+      </Menu>,
+    );
+    await openSubmenu(1);
+    await press(TAB, () => screen.getByRole('textbox', { name: 'Code' }));
+
+    await userEvent.keyboard(TAB);
+    expect(screen.getByRole('textbox', { name: 'Code' })).toHaveFocus();
+    expect(menus()).toHaveLength(2);
   });
 
   it('closes a submenu that opened without taking focus', async () => {

@@ -473,6 +473,8 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
   const handlePopoverKeyDown = (e: React.KeyboardEvent) => {
     if (parentContext.closesOnTab || e.key !== 'Tab') return;
     if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
+    // A control in the submenu, such as a code editor, used the key itself.
+    if (e.defaultPrevented) return;
 
     const popover = popoverRef.current;
     const focused = document.activeElement;
