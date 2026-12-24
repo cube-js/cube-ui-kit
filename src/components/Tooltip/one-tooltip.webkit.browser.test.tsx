@@ -10,6 +10,8 @@ import {
 } from '../../test';
 import { Button } from '../Button/Button';
 import { InfoBadge } from '../InfoBadge/InfoBadge';
+import { Item } from '../Item/Item';
+import { ListBox } from '../ListBox/ListBox';
 import { Menu } from '../Menu/Menu';
 import { Select } from '../Select/Select';
 import { Tag } from '../Tag/Tag';
@@ -34,11 +36,12 @@ const tap = (target: Element) =>
  * stays on the page until its exit ends, which takes frames, and WebKit on a
  * busy CI machine can go seconds without one.
  */
-const getTips = () =>
+const getTipElements = () =>
   screen
     .queryAllByRole('tooltip')
-    .filter(({ id }) => document.querySelector(`[aria-describedby~="${id}"]`))
-    .map((tooltip) => tooltip.textContent);
+    .filter(({ id }) => document.querySelector(`[aria-describedby~="${id}"]`));
+
+const getTips = () => getTipElements().map((tooltip) => tooltip.textContent);
 
 const expectTips = (...tips: string[]) =>
   waitFor(() => expect(getTips()).toEqual(tips), { timeout: 2000 });
@@ -410,6 +413,150 @@ describe('the pointer back on an item from a badge inside it', () => {
     await expectTips();
     await pointer.hover(screen.getByText('Label'));
     await settle();
+    expect(getTips()).toEqual([]);
+  });
+});
+
+/** A label whose tooltip is placed against the item around it. */
+function Label({ name }: { name: string }) {
+  return (
+    <TooltipProvider title={`About ${name}`} anchor="item">
+      {(props, ref) => (
+        <span {...props} ref={ref as RefObject<HTMLSpanElement>} data-qa={name}>
+          {name}
+        </span>
+      )}
+    </TooltipProvider>
+  );
+}
+
+const expectBeside = (item: Element) =>
+  waitFor(() => {
+    const [tooltip] = getTipElements();
+
+    expect(tooltip).toHaveAttribute('data-placement', 'right');
+    expect(
+      Math.abs(
+        tooltip.getBoundingClientRect().left -
+          item.getBoundingClientRect().right -
+          8,
+      ),
+    ).toBeLessThan(1.5);
+  });
+
+/** Past the label, on the empty end of the row. */
+const hoverRest = (item: Element) =>
+  pointer.hover(item, { position: { x: 220, y: 14 } });
+
+describe('hovering an element whose tooltip is placed against its item', () => {
+  async function renderList(tooltip?: string) {
+    renderWithRoot(
+      <div style={{ padding: 100 }}>
+        <p>Outside</p>
+        <ListBox aria-label="Members" width="240px">
+          <ListBox.Item key="one" textValue="One" tooltip={tooltip}>
+            <Label name="One" />
+          </ListBox.Item>
+          <ListBox.Item key="two" textValue="Two">
+            <Label name="Two" />
+          </ListBox.Item>
+        </ListBox>
+      </div>,
+    );
+    await pointer.hover(screen.getByText('Outside'));
+    await settle();
+
+    return screen.getAllByRole('option');
+  }
+
+  it('closes the tooltip on the way to the rest of the item', async () => {
+    const [option] = await renderList();
+
+    await hoverRest(option);
+    await settle();
+    expect(getTips()).toEqual([]);
+
+    await pointer.hover(screen.getByTestId('One'));
+    await expectTips('About One');
+    await expectBeside(option);
+
+    await hoverRest(option);
+    await expectTips();
+  });
+
+  it('gives way to the tooltip of the item, and takes over from it', async () => {
+    const [option] = await renderList(ROW);
+
+    await hoverRest(option);
+    await expectTips(ROW);
+    await pointer.hover(screen.getByTestId('One'));
+    await expectTips('About One');
+    await expectBeside(option);
+    await hoverRest(option);
+    await expectTips(ROW);
+  });
+
+  it('shows one tooltip along the list, each beside its item', async () => {
+    const [one, two] = await renderList();
+
+    await pointer.hover(screen.getByTestId('One'));
+    await expectTips('About One');
+    await expectBeside(one);
+    await pointer.hover(screen.getByTestId('Two'));
+    await expectTips('About Two');
+    await expectBeside(two);
+  });
+});
+
+describe('tapping an element whose tooltip is placed against its item', () => {
+  it('toggles it, beside the item', async () => {
+    renderWithRoot(
+      <div style={{ padding: 100, width: 240 }}>
+        <p>Outside</p>
+        <Item qa="Row" width="100%">
+          <Label name="One" />
+        </Item>
+      </div>,
+    );
+
+    const label = screen.getByTestId('One');
+
+    await tap(label);
+    await expectTips('About One');
+    await expectBeside(screen.getByTestId('Row'));
+    await tap(label);
+    await expectTips();
+
+    // The tooltip is away from the label now, and still takes a tap.
+    await tap(label);
+    await expectTips('About One');
+    await tap(getTipElements()[0]);
+    await expectTips();
+
+    await tap(label);
+    await expectTips('About One');
+    await tap(screen.getByText('Outside'));
+    await expectTips();
+  });
+
+  it('leaves the tap to an option', async () => {
+    const onSelectionChange = vi.fn();
+
+    renderWithRoot(
+      <ListBox
+        aria-label="Members"
+        selectionMode="single"
+        onSelectionChange={onSelectionChange}
+      >
+        <ListBox.Item key="one" textValue="One">
+          <Label name="One" />
+        </ListBox.Item>
+      </ListBox>,
+    );
+    await tap(screen.getByTestId('One'));
+    await settle();
+
+    expect(onSelectionChange).toHaveBeenCalledWith('one');
     expect(getTips()).toEqual([]);
   });
 });

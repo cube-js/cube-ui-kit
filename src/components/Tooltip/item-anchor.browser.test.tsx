@@ -18,11 +18,13 @@ import { Item } from '../Item/Item';
 import { ItemAction } from '../ItemAction/ItemAction';
 import { ItemBadge } from '../ItemBadge/ItemBadge';
 import { ItemButton } from '../ItemButton/ItemButton';
+import { ItemTable } from '../ItemTable/ItemTable';
 import { ListBox } from '../ListBox/ListBox';
 import { Menu } from '../Menu/Menu';
 import { MenuTrigger } from '../Menu/MenuTrigger';
 import { Picker } from '../Picker/Picker';
 import { Select } from '../Select/Select';
+import { Tabs } from '../Tabs/Tabs';
 import { Tag } from '../Tag/Tag';
 import { Tree } from '../Tree/Tree';
 
@@ -292,6 +294,21 @@ describe('a tooltip anchored to the item around its trigger', () => {
     ['plain text', <div key="1">{label}</div>],
     ['a tag', <Tag key="2">{label}</Tag>],
     ['a button', <Button key="3">{label}</Button>],
+    [
+      'a table header',
+      <ItemTable
+        key="4"
+        aria-label="Members"
+        columns={[{ key: 'name', title: label }]}
+        data={[{ id: '1', name: 'One' }]}
+      />,
+    ],
+    [
+      'a chip tab',
+      <Tabs key="5" type="chip" aria-label="Members">
+        <Tabs.Tab key="a" title={label} />
+      </Tabs>,
+    ],
   ])('stays on its trigger outside an item: in %s', async (_, content) => {
     renderWithRoot(inPage(content));
 
@@ -300,6 +317,16 @@ describe('a tooltip anchored to the item around its trigger', () => {
     await hover(trigger);
 
     expectAbove(await openTip(), trigger);
+  });
+
+  it('closes on Escape', async () => {
+    renderWithRoot(inPage(<ItemButton width="100%">{label}</ItemButton>));
+    await hover(screen.getByTestId('Label'));
+    await openTip();
+    await pointer.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
+    );
   });
 
   it('keeps the placement a consumer passes', async () => {
@@ -403,7 +430,10 @@ describe('a tooltip anchored to the item around its trigger', () => {
     expectBeside(await openTip(), screen.getByTestId('Row'));
   });
 
-  it.each(parts())('leaves a tooltip without it alone: %s', async (_, row) => {
+  // The two ways in: a `tooltip` object, and `TooltipTrigger` itself.
+  it.each(
+    parts().filter(([name]) => ['ItemAction', 'TooltipTrigger'].includes(name)),
+  )('leaves a tooltip without it alone: %s', async (_, row) => {
     renderWithRoot(inPage(row));
     await hover(screen.getByTestId('Part'));
 
@@ -531,8 +561,43 @@ describe('a tooltip anchored to an item that moves or goes', () => {
     await waitFor(() => expectBeside(tooltip, row));
   });
 
-  /** In a virtualized list, the scroll unmounts the item under the tooltip. */
-  it('closes when the item is scrolled away', async () => {
+  /**
+   * Open without a hover, which the scroll would end by moving the item from
+   * under the pointer. The label is out of view before its item is.
+   */
+  it('closes once the item, not only its label, is scrolled away', async () => {
+    renderWithRoot(
+      <div
+        data-qa="Scroller"
+        style={{ height: 120, overflow: 'auto', marginTop: 200 }}
+      >
+        <div style={{ height: 900, width: 260 }}>
+          <ItemButton width="100%" height="100px">
+            <MemberLabel anchor="item" defaultOpen />
+          </ItemButton>
+        </div>
+      </div>,
+    );
+
+    const tooltip = await openTip();
+    const scroller = screen.getByTestId('Scroller');
+    const top = box(scroller).top;
+
+    scroller.scrollTop = 80;
+    await act(() => wait(100));
+    expect(box(screen.getByTestId('Label')).bottom).toBeLessThan(top);
+    expect(box(screen.getByRole('button')).bottom).toBeGreaterThan(top);
+    expect(tooltip).toHaveAttribute('data-phase', 'entered');
+    expectBeside(tooltip, screen.getByRole('button'));
+
+    scroller.scrollTop = 400;
+    await waitFor(() =>
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('Label')).toBeInTheDocument();
+  });
+
+  it('goes with an item a virtualized list unmounts', async () => {
     renderWithRoot(list());
 
     const { row } = await openOn('Member 3');

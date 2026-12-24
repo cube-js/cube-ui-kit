@@ -4,9 +4,11 @@ import type { RefObject } from 'react';
  * An item, by what its element already renders: a list option, a menu item, or
  * an `Item` of the default `type`, such as a tree row, an `ItemButton` or the
  * wrapper around that button and its actions. A picker's trigger, a tag and a
- * badge render an `Item` of another `type`.
+ * badge render an `Item` of another `type`. A table header and a chip tab
+ * render one of this `type`, and are no items.
  */
-const ITEM_SELECTOR = '[data-listboxitem], [data-menuitem], [data-type="item"]';
+const ITEM_SELECTOR =
+  '[data-listboxitem], [data-menuitem], [data-type="item"]:not([role="columnheader"] *, [data-type="chip"] > *)';
 
 /**
  * A ref to the nearest item around a tooltip's trigger, or `null` with none.

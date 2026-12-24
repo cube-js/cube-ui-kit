@@ -176,8 +176,8 @@ When a small part of an item has a tooltip, such as a status icon in a sidebar r
 
 <Story of={TooltipStories.AnchoredToItem} />
 
-- **Where it goes:** where an item's tooltip goes, on the side, and below the item on mobile or when neither side has room. A `placement` you pass still wins.
-- **What counts as the item:** the nearest list option (`ListBox`, `Select` and the other pickers), menu item, tree row, or `Item` or `ItemButton` of the default `type="item"` around the trigger, never the trigger itself. A `Button`, a `Tag`, or a picker's trigger with its default `type` isn't one.
+- **Where it goes:** on the side of the item, and below it on mobile or when neither side has room, as the tooltip of a list option. A `placement` you pass with `anchor` wins. A component's default, such as `tooltipPlacement`, doesn't count.
+- **What counts as the item:** the nearest list option (`ListBox`, `Select` and the other pickers), menu item, tree row, or `Item` or `ItemButton` of the default `type="item"` around the trigger, never the trigger itself. A `Button`, a `Tag`, a tab, a table header, or a picker's trigger with its default `type` isn't one.
 - **Outside an item** it changes nothing, so a label shared by a picker's items, a chip and a table header can always set it. Pass no fixed `placement` where the label sits in an item.
 - **Where to set it:** on `TooltipProvider`, on `TooltipTrigger`, or in the `tooltip` object of a badge, an action or another component inside the item.
 
