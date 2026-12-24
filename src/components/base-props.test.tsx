@@ -4,50 +4,30 @@ import {
   ColorPicker,
   ColorSwatch,
   ColorSwatchGroup,
-  ComboBox,
   CommandMenu,
   DataTable,
-  DateInput,
-  DatePicker,
-  DateRangePicker,
-  DateRangeSeparatedPicker,
   Dialog,
   DialogForm,
-  FileInput,
-  FilterListBox,
   FilterPicker,
   Form,
   GridLayout,
   GridProvider,
-  HueSlider,
   ItemTable,
   Label,
   Layout,
   ListBox,
-  MonthPicker,
   Picker,
   Placeholder,
   Prefix,
-  QuarterPicker,
   Radio,
-  RangeSlider,
-  SearchComboBox,
   Select,
-  Slider,
   Suffix,
-  Switch,
   Tabs,
-  TagInput,
-  TimeInput,
   ToggleGroup,
   Tooltip,
   Tree,
-  WeekPicker,
-  YearPicker,
 } from '../index';
 import { renderWithRoot, screen } from '../test';
-
-import { PeriodPicker } from './DatePicker/PeriodPicker';
 
 import type { CubeDialogFormProps } from './Dialog/DialogForm';
 import type { CubeFormProps } from './Form/Form';
@@ -75,18 +55,6 @@ function expectCustomization(element: HTMLElement) {
   expect(element).not.toHaveAttribute('data-theme', 'unsupported-theme');
 }
 
-const dates = [
-  ['DateInput', DateInput],
-  ['DatePicker', DatePicker],
-  ['DateRangePicker', DateRangePicker],
-  ['DateRangeSeparatedPicker', DateRangeSeparatedPicker],
-  ['MonthPicker', MonthPicker],
-  ['QuarterPicker', QuarterPicker],
-  ['TimeInput', TimeInput],
-  ['WeekPicker', WeekPicker],
-  ['YearPicker', YearPicker],
-] as const;
-
 function TestForm(props: Omit<CubeFormProps, 'form'>) {
   const form = Form.useController();
 
@@ -99,60 +67,8 @@ function TestDialogForm(props: Omit<CubeDialogFormProps, 'form'>) {
   return <DialogForm {...props} form={form} />;
 }
 
+// The fields are in `field-promises.test.tsx`, which runs over all of them.
 describe('component base props', () => {
-  it.each(dates)(
-    'puts the date props on %s with and without field chrome',
-    (_, Control) => {
-      for (const label of [undefined, 'Date']) {
-        const { unmount } = renderWithRoot(
-          <Control
-            {...customization}
-            qa="custom"
-            label={label}
-            aria-label={label ? undefined : 'Date'}
-          />,
-        );
-        expectCustomization(screen.getByTestId('custom'));
-        unmount();
-      }
-    },
-  );
-
-  it('puts the date props on PeriodPicker', () => {
-    renderWithRoot(
-      <PeriodPicker
-        {...customization}
-        picker="month"
-        qa="custom"
-        label="Period"
-      />,
-    );
-    expectCustomization(screen.getByTestId('custom'));
-  });
-
-  it.each([
-    ['ComboBox', ComboBox],
-    ['FilterListBox', FilterListBox],
-    ['ListBox', ListBox],
-    ['SearchComboBox', SearchComboBox],
-    ['Select', Select],
-  ] as const)('puts the collection props on the %s control', (_, Control) => {
-    for (const label of [undefined, 'Fruit']) {
-      const { unmount } = renderWithRoot(
-        <Control
-          {...customization}
-          qa="custom"
-          label={label}
-          aria-label={label ? undefined : 'Fruit'}
-        >
-          <Control.Item key="pear">Pear</Control.Item>
-        </Control>,
-      );
-      expectCustomization(screen.getByTestId('custom'));
-      unmount();
-    }
-  });
-
   it('forwards ListBox props in the reorderable path', () => {
     renderWithRoot(
       <ListBox
@@ -169,27 +85,10 @@ describe('component base props', () => {
   });
 
   it.each([
-    ['Switch', <Switch {...customization} qa="custom" label="Switch" />],
-    ['FileInput', <FileInput {...customization} qa="custom" label="File" />],
-    [
-      'ColorPicker',
-      <ColorPicker
-        {...customization}
-        theme="special"
-        qa="custom"
-        label="Color"
-      />,
-    ],
     [
       'ColorSwatch',
       <ColorSwatch {...customization} qa="custom" color="#abc" />,
     ],
-    ['Slider', <Slider {...customization} qa="custom" label="Value" />],
-    [
-      'RangeSlider',
-      <RangeSlider {...customization} qa="custom" label="Range" />,
-    ],
-    ['HueSlider', <HueSlider {...customization} qa="custom" label="Hue" />],
     [
       'Tree',
       <Tree {...customization} qa="custom" treeData={[]} ariaLabel="Tree" />,
@@ -414,18 +313,6 @@ describe('component base props', () => {
       expectCustomization(screen.getByTestId('custom'));
     },
   );
-
-  it.each([
-    ['Checkbox', <Checkbox {...customization} qa="custom" label="Checkbox" />],
-    ['TagInput', <TagInput {...customization} qa="custom" label="Tags" />],
-  ] as const)('keeps the existing %s customization root', (_, component) => {
-    renderWithRoot(component);
-    const control = screen.getByTestId('custom');
-    const box = control.closest<HTMLElement>('[data-qaval="example"]');
-
-    expect(box).toBeInstanceOf(HTMLElement);
-    expectCustomization(box!);
-  });
 
   it.each([
     [

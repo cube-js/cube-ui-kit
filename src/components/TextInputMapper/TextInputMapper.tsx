@@ -16,6 +16,7 @@ import { PlusIcon } from '../../icons/PlusIcon';
 import { Provider } from '../../providers/Provider';
 import { FieldBaseProps } from '../../types/form';
 import { mergeProps } from '../../utils/merge-props';
+import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { wrapWithField } from '../../utils/wrap-with-field';
 import { Block } from '../Block/Block';
 import { Button } from '../Button/Button';
@@ -29,6 +30,7 @@ import { TextArea } from '../TextArea/TextArea';
 import { TextInput } from '../TextInput/TextInput';
 
 import type { AriaLabelingProps } from '@react-types/shared';
+import type { ComponentBaseProps } from '../../utils/component-base-props';
 
 type Mapping = {
   key: string;
@@ -36,10 +38,13 @@ type Mapping = {
   id: number;
 };
 
-export interface CubeTextInputMapperProps extends FieldBaseProps<
-  Record<string, string> | null | undefined
-> {
-  qa?: string;
+export interface CubeTextInputMapperProps
+  extends
+    Pick<
+      ComponentBaseProps,
+      'qa' | 'qaVal' | 'className' | 'style' | 'tokens' | 'mods'
+    >,
+    FieldBaseProps<Record<string, string> | null | undefined> {
   actionLabel?: string;
   isDisabled?: boolean;
   value?: Record<string, string>;
@@ -100,6 +105,7 @@ function TextInputMapper(
 
   let {
     qa,
+    mods,
     isDisabled,
     isReadOnly,
     isInvalid,
@@ -320,6 +326,8 @@ function TextInputMapper(
   const element = (
     <Flow
       ref={ref}
+      {...pickBaseCustomizationProps(props)}
+      mods={mods}
       role="group"
       aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy ?? (props.label ? labelId : undefined)}

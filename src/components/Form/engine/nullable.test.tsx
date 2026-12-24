@@ -5,20 +5,16 @@ import { StrictMode } from 'react';
 import { renderWithRoot } from '../../../test/render';
 import { Checkbox } from '../../Checkbox/Checkbox';
 import { CheckboxGroup } from '../../Checkbox/CheckboxGroup';
-import { FileInput } from '../../FileInput/FileInput';
-import { NumberInput } from '../../NumberInput/NumberInput';
 import { Radio } from '../../RadioGroup/Radio';
 import { RadioGroup } from '../../RadioGroup/RadioGroup';
 import { RangeSlider } from '../../Slider/RangeSlider';
 import { Slider } from '../../Slider/Slider';
 import { Switch } from '../../Switch/Switch';
-import { TagInput } from '../../TagInput/TagInput';
-import { TextInput } from '../../TextInput/TextInput';
-import { TextInputMapper } from '../../TextInputMapper/TextInputMapper';
 import { Form } from '../index';
 
 import { createFormController } from './controller';
 
+// Every field shows `null` as empty and resets: `field-promises.test.tsx`.
 describe('nullable field models', () => {
   it('preserves API nulls until interaction and restores them on reset', async () => {
     const defaults = {
@@ -89,89 +85,6 @@ describe('nullable field models', () => {
     });
   });
 
-  it('keeps a null tag list null until a value is added, and restores it on reset', async () => {
-    const form = createFormController<{ tags: string[] | null }>({
-      defaultValues: { tags: null },
-    });
-    const view = renderWithRoot(
-      <StrictMode>
-        <Form form={form}>
-          <TagInput field={form.field('tags')} label="Tags" />
-          <Form.Reset>Reset</Form.Reset>
-        </Form>
-      </StrictMode>,
-    );
-
-    expect(form.getValues()).toEqual({ tags: null });
-    expect(view.queryByRole('grid')).not.toBeInTheDocument();
-
-    await userEvent.type(
-      view.getByRole('textbox', { name: 'Tags' }),
-      'news{Enter}',
-    );
-    expect(form.getValues()).toEqual({ tags: ['news'] });
-
-    await userEvent.click(view.getByRole('button', { name: 'Reset' }));
-    expect(form.getValues()).toEqual({ tags: null });
-    expect(view.queryByRole('grid')).not.toBeInTheDocument();
-  });
-
-  it('keeps empty scalar, range, file, and mapping fields null in submitted values', async () => {
-    const defaults = {
-      text: null,
-      number: null,
-      slider: null,
-      range: null,
-      file: null,
-      mapping: null,
-    };
-    const onValuesChange = vi.fn();
-    const onSubmit = vi.fn();
-    const form = createFormController<{
-      text: string | null;
-      number: number | null;
-      slider: number | null;
-      range: [number, number] | null;
-      file: string | null;
-      mapping: Record<string, string> | null;
-    }>({ defaultValues: defaults, onValuesChange, onSubmit });
-    renderWithRoot(
-      <StrictMode>
-        <Form form={form}>
-          <TextInput field={form.field('text')} label="Text" />
-          <NumberInput field={form.field('number')} label="Number" />
-          <Slider field={form.field('slider')} label="Slider" />
-          <RangeSlider field={form.field('range')} label="Range" />
-          <FileInput field={form.field('file')} label="File" />
-          <TextInputMapper field={form.field('mapping')} label="Mapping" />
-        </Form>
-      </StrictMode>,
-    );
-    expect(form.getValues()).toEqual(defaults);
-    expect(onValuesChange).not.toHaveBeenCalled();
-    await act(async () => {
-      await form.submit();
-    });
-    expect(onSubmit).toHaveBeenLastCalledWith(defaults, expect.anything());
-
-    act(() =>
-      form.setValues({
-        text: 'Hello',
-        number: 5,
-        slider: 10,
-        range: [10, 20],
-        file: 'example.txt',
-        mapping: { a: 'b' },
-      }),
-    );
-    act(() => form.reset());
-    expect(form.getValues()).toEqual(defaults);
-    await act(async () => {
-      await form.submit();
-    });
-    expect(onSubmit).toHaveBeenLastCalledWith(defaults, expect.anything());
-  });
-
   it.each([null, 3])(
     "hands a form-bound Slider's onChange a number, from %s",
     async (initial) => {
@@ -197,7 +110,7 @@ describe('nullable field models', () => {
     },
   );
 
-  it('keeps Slider and RangeSlider controlled through null, a value and reset', async () => {
+  it('shows a null Slider and RangeSlider at the minimum, and changes from there', async () => {
     const form = createFormController<{
       slider: number | null;
       range: [number, number] | null;
@@ -215,15 +128,6 @@ describe('nullable field models', () => {
     // `null` shows every thumb at `minValue`, a range's second one too.
     expect(slider).toHaveValue('5');
     expect(rangeStart).toHaveValue('0');
-    expect(rangeEnd).toHaveValue('0');
-
-    act(() => form.setValues({ slider: 10, range: [10, 20] }));
-    expect(slider).toHaveValue('10');
-    expect(rangeEnd).toHaveValue('20');
-
-    act(() => form.reset());
-    expect(form.getValues()).toEqual({ slider: null, range: null });
-    expect(slider).toHaveValue('5');
     expect(rangeEnd).toHaveValue('0');
 
     // A change from the empty value keeps each model's shape.
