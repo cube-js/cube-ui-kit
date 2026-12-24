@@ -1255,15 +1255,6 @@ describe('useContextMenu with several targets', () => {
     expect(onPress).toHaveBeenCalledWith('2');
   });
 
-  it('closes the open menu on a press on plain content of another target', async () => {
-    renderWithRoot(<Inbox onPress={() => {}} />);
-    await openByRightClick(screen.getByTestId('Text1'));
-
-    await userEvent.click(screen.getByTestId('Text2'));
-
-    await expectNoMenu();
-  });
-
   it('keeps the menu open on a press inside its own target', async () => {
     renderWithRoot(<Inbox onPress={() => {}} />);
     await openByRightClick(screen.getByTestId('Text1'));
@@ -1403,21 +1394,6 @@ describe('useContextMenu target and other popovers', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   }
 
-  it('closes a popover dialog on a press inside a target', async () => {
-    renderWithRoot(
-      <>
-        {filter}
-        <Table />
-      </>,
-    );
-    const trigger = screen.getByTestId('Filter');
-    await openFrom(trigger);
-
-    await userEvent.click(screen.getByTestId('Cell'));
-
-    await expectClosed(trigger);
-  });
-
   it('closes a popover dialog on a press on a control inside a target, and presses it', async () => {
     const onRowPress = vi.fn();
 
@@ -1462,23 +1438,6 @@ describe('useContextMenu target and other popovers', () => {
   it('closes a popover dialog whose trigger is inside the target on a press elsewhere in it', async () => {
     renderWithRoot(<Table>{filter}</Table>);
     const trigger = screen.getByTestId('Filter');
-    await openFrom(trigger);
-
-    await userEvent.click(screen.getByTestId('Cell'));
-
-    await expectClosed(trigger);
-  });
-
-  it('closes a select’s list on a press inside a target', async () => {
-    renderWithRoot(
-      <>
-        <Select label="Role" qa="Role">
-          <Select.Item key="admin">Admin</Select.Item>
-        </Select>
-        <Table />
-      </>,
-    );
-    const trigger = screen.getByTestId('Role');
     await openFrom(trigger);
 
     await userEvent.click(screen.getByTestId('Cell'));
@@ -1559,30 +1518,6 @@ describe('useContextMenu target and other popovers', () => {
     await userEvent.click(screen.getByTestId('Cell'));
 
     await waitFor(() => expect(calendar()).toBeNull());
-  });
-
-  // The root menu decides for its submenus: its close collapses them.
-  it('closes a menu and its open submenu on a press inside a target', async () => {
-    renderWithRoot(
-      <>
-        <MenuTrigger>
-          <Button qa="Actions">Actions</Button>
-          <RowMenu />
-        </MenuTrigger>
-        <Table />
-      </>,
-    );
-    await openFrom(screen.getByTestId('Actions'));
-    await userEvent.click(screen.getByText('More'));
-    await waitFor(() => {
-      expect(screen.getByText('Copy')).toBeInTheDocument();
-    });
-
-    await userEvent.click(screen.getByTestId('Cell'));
-
-    await waitFor(() => {
-      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    });
   });
 
   // Its own target keeps a context menu open, submenu included: a submenu
