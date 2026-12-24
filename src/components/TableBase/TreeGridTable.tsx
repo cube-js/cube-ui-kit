@@ -149,6 +149,18 @@ export function TreeGridTable<T>(props: {
 
   const mountedRow = (key: Key) => findMountedRow(bodyRef.current, key);
 
+  // React Aria scrolls to the row it focused once more, a frame later. It
+  // leaves a row taller than the table at its end, with the start out of view.
+  // Called from an effect after React Aria's own, this runs right after that
+  // scroll and puts the row back before anything is painted.
+  const revealFrame = useRef(0);
+  const revealAfterReactAria = (key: Key) => {
+    cancelAnimationFrame(revealFrame.current);
+    revealFrame.current = requestAnimationFrame(() => {
+      if (mountedRow(key)) revealRow(key);
+    });
+  };
+
   // The tree's row an event's target is in. The body also holds the error and
   // the empty state, a cell can hold a table with rows of its own, and React
   // bubbles events here from a dialog a row opened: none of them is a row of
@@ -191,6 +203,7 @@ export function TreeGridTable<T>(props: {
     if (target) {
       pendingFocusKey.current = null;
       focusRow(key, target);
+      revealAfterReactAria(key);
     }
   });
 
@@ -444,26 +457,15 @@ export function TreeGridTable<T>(props: {
     return () => document.removeEventListener('focusin', handleFocusIn);
   }, [hasCellNavigation]);
 
-  // React Aria scrolls to the row it focused once more, a frame later. It
-  // leaves a row taller than the table at its end, with the start out of view.
-  // Its effect comes first, so its frame does too, and this one puts the row
-  // back before anything is painted. A row that mounts later is `TableView`'s
-  // to bring in: by then the user may have scrolled.
   const { focusedKey } = tree.state.selectionManager;
-  const revealAfterReactAria = useEffectEvent((key: Key) => {
-    if (!tree.state.selectionManager.isFocused || !mountedRow(key)) return;
-
-    return requestAnimationFrame(() => revealRow(key));
+  const handleFocusedKey = useEffectEvent((key: Key) => {
+    // A row still to mount is revealed once it takes focus.
+    if (tree.state.selectionManager.isFocused && mountedRow(key))
+      revealAfterReactAria(key);
   });
 
   useEffect(() => {
-    if (hasCellNavigation || focusedKey == null) return;
-
-    const frame = revealAfterReactAria(focusedKey);
-
-    return () => {
-      if (frame != null) cancelAnimationFrame(frame);
-    };
+    if (!hasCellNavigation && focusedKey != null) handleFocusedKey(focusedKey);
   }, [hasCellNavigation, focusedKey]);
 
   // The name and role belong to the treegrid, wherever its rows' focus and keys

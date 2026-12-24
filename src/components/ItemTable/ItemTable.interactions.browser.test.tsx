@@ -311,6 +311,35 @@ describe('ItemTable flat row keyboard interaction', () => {
     },
   );
 
+  it('keeps a row taller than the room under the header at the header', async () => {
+    renderWithRoot(
+      <>
+        <button type="button">Before</button>
+        <ItemTable
+          data={ROWS.slice(0, 10)}
+          columns={COLUMNS}
+          rowHeight={180}
+          height="200px"
+          onRowAction={() => {}}
+          paginationMode="off"
+        />
+      </>,
+    );
+
+    await enterTable();
+    await key('{ArrowDown}');
+    expect(row('r1')).toHaveFocus();
+
+    // Its top, where its text begins, stays out from under the sticky header;
+    // its bottom runs past the scroller's.
+    const head = screen.getByRole('grid').querySelector('thead')!;
+
+    expect(row('r1').getBoundingClientRect().top).toBeCloseTo(
+      head.getBoundingClientRect().bottom,
+      0,
+    );
+  });
+
   it('scrolls the container around a table without a height, one row per press', async () => {
     renderWithRoot(
       <>
@@ -1044,6 +1073,28 @@ describe('ItemTable flat virtual focus over rows of very different heights', () 
       await key('{End}');
       await expectEndsOn('r199');
       expect(row('r199').getBoundingClientRect().height).toBeGreaterThan(
+        scroller().clientHeight,
+      );
+    });
+
+    it('pages to the start of a taller row that was not mounted', async () => {
+      // A page counted from the one-line first row ends past the rows on
+      // screen, on one taller than the table.
+      const data = ROWS.map((record, index) => ({
+        ...record,
+        description: index ? SENTENCE.repeat(index < 5 ? 1 : 4) : 'Short',
+      }));
+
+      renderTallTable({ ...TREE, overscan: 0, data });
+      await enterTable();
+      await waitForScrollEnd();
+
+      const next = `r${pageOf(row('r0'))}`;
+
+      expect(row(next)).toBeNull();
+      await key('{PageDown}');
+      await expectEndsOn(next);
+      expect(row(next).getBoundingClientRect().height).toBeGreaterThan(
         scroller().clientHeight,
       );
     });
