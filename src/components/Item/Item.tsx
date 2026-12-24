@@ -372,8 +372,8 @@ const DEFAULT_ICON_STYLES: Styles = {
   display: 'grid',
   placeItems: 'center',
   placeContent: 'stretch',
-  aspectRatio: '1 / 1',
-  width: '($size - 2bw)',
+  aspectRatio: '$icon-slot-ratio',
+  width: '$icon-slot-min-width $icon-slot-width initial',
   opacity: {
     '': 1,
     'checkmark & selected': 1,
@@ -396,9 +396,33 @@ const ACTIONS_ZONE_STYLES: Styles = {
 
   // Size for the action buttons: 24px from a medium row up, WCAG 2.2's
   // minimum target size.
-  '$action-size': 'min(max((2x + 2bw), ($size - 1x)), 3x)',
+  '$action-size': 'min(max($min-action-size, ($size - 1x)), 3x)',
   // Side padding for the button
   '$side-padding': '(($size - $action-size - 2bw) / 2)',
+};
+
+/**
+ * @private
+ * What a chip built on `Item` (`Badge`, `Tag`) keeps at the inline size, where
+ * a plain item is flush: it has a surface, so its content must not touch the
+ * edge. A slot's property takes the value `Item` gives it at the other sizes.
+ */
+export const INLINE_CHIP_STYLES: Styles = {
+  // oxlint-disable-next-line tasty/require-default-state -- extends `Item`'s map, whose other sizes stay
+  height: { 'size=inline': '(1lh + 2bw)' },
+  // oxlint-disable-next-line tasty/require-default-state -- extends `Item`'s map, whose other sizes stay
+  width: { 'size=inline': 'min (1lh + 2bw)' },
+  verticalAlign: 'baseline',
+  // oxlint-disable-next-line tasty/require-default-state -- extends `Item`'s map, whose other sizes stay
+  '$inline-padding': {
+    'size=inline': 'max($min-inline-padding, $inline-compensation)',
+  },
+  '$item-border-width': '1bw',
+  '$icon-slot-width': '($size - 2bw)',
+  '$icon-slot-min-width': 'auto',
+  '$icon-slot-ratio': '1 / 1',
+  '$icon-gap': '0px',
+  '$min-action-size': '(2x + 2bw)',
 };
 
 /**
@@ -486,11 +510,11 @@ const ItemElement = tasty({
     // a `max-content` minimum: that would also take the full text of a
     // description spanning the track, which then overflows a narrow row.
     '$label-column': {
-      '': '1sf',
+      _: '1sf',
       'suffix-placement=after-label': 'minmax(0, max-content)',
     },
     '$suffix-column': {
-      '': 'max-content',
+      _: 'max-content',
       'suffix-placement=after-label': '1fr',
     },
     // Prevent items from shrinking inside vertical flex layouts (Menu, ListBox, etc)
@@ -513,8 +537,11 @@ const ItemElement = tasty({
     },
     height: {
       '': 'min $size',
-      'size=inline': '(1lh + 2bw)',
+      'size=inline': 'min 1lh',
     },
+    // An inline item one line tall sits on the line of the text around it, as
+    // `TextItem` does. On the baseline, an icon would push it off that line.
+    verticalAlign: { _: 'baseline', 'size=inline': 'bottom' },
     width: {
       '': 'min $size',
       // An actions run is end content just like a right icon — a trigger that
@@ -525,9 +552,10 @@ const ItemElement = tasty({
       // a tag's border out past its content.
       'has-icon & (has-right-icon | (has-actions & inside-wrapper))':
         'min ($size * 2)',
-      'size=inline': 'min (1lh + 2bw)',
+      'size=inline': 'min 0',
     },
-    border: '#clear',
+    // The `*.item` variants leave the border to this one.
+    border: '$item-border-width #clear',
     fill: {
       '': '#dark.0',
       'hovered | focused': '#dark.03',
@@ -583,8 +611,30 @@ const ItemElement = tasty({
       'size=xlarge': '$size-xl',
       'size=inline': '(1lh + 2bw)',
     },
-    '$inline-padding':
-      'max($min-inline-padding, (($size - 1lh - 2bw) / 2 + $inline-compensation))',
+    // The inline size is flush: it sits in a table cell or a line of text, so
+    // its content starts where the text around it does. Its values are here,
+    // and the slots read them. A `size=inline` key in a slot's own map would
+    // add CSS rules to every item, whatever its size. For the same reason the
+    // values of the other sizes are `_` floors, not `''` defaults.
+    '$inline-padding': {
+      _: 'max($min-inline-padding, (($size - 1lh - 2bw) / 2 + $inline-compensation))',
+      // Not a plain `0px`: Tasty would register the property as a length, and
+      // `1lh` above would then resolve on the item, not on the slot that reads
+      // it, whose line can be shorter (a description's).
+      'size=inline': '0x',
+    },
+    '$item-border-width': { _: '1bw', 'size=inline': '0px' },
+    // A square as tall as the row, or at the inline size a slot that fits the icon.
+    '$icon-slot-width': { _: '($size - 2bw)', 'size=inline': 'max-content' },
+    // The slot is never narrower than the icon size: an SVG with no width of
+    // its own would take 0px.
+    '$icon-slot-min-width': { _: 'auto', 'size=inline': '$icon-size' },
+    '$icon-slot-ratio': { _: '1 / 1', 'size=inline': 'auto' },
+    // Between an icon and the label. The square slot spaces the other sizes.
+    '$icon-gap': { _: '0px', 'size=inline & has-label': '.5x' },
+    // The smallest action button. The inline size has no room around a button,
+    // so the button is 24px itself, WCAG 2.2's minimum target size.
+    '$min-action-size': { _: '(2x + 2bw)', 'size=inline': '3x' },
     '$block-padding': {
       '': '.5x',
       'size=xsmall | size=small': '.25x',
@@ -606,7 +656,7 @@ const ItemElement = tasty({
     // An `after-label` suffix gets one by default: it sits right after the
     // label's text, with no free space between them to keep them apart.
     '$prefix-gap': 0,
-    '$suffix-gap': { '': 0, 'suffix-placement=after-label': '1x' },
+    '$suffix-gap': { _: 0, 'suffix-placement=after-label': '1x' },
 
     '$label-padding-left': {
       '': '$inline-padding',
@@ -659,13 +709,17 @@ const ItemElement = tasty({
 
     Icon: mergeStyles(DEFAULT_ICON_STYLES, {
       gridArea: 'icon',
+      margin: '$icon-gap right',
       // A native row's Icon, Label and Description are aria-hidden copies of
       // the primary link that keep the slot layout. Presses pass through them
       // to the primary anchor, so it is the hit target wherever the text runs.
       pointerEvents: { '': undefined, '@native-row': 'none' },
     }),
 
-    RightIcon: mergeStyles(DEFAULT_ICON_STYLES, { gridArea: 'rightIcon' }),
+    RightIcon: mergeStyles(DEFAULT_ICON_STYLES, {
+      gridArea: 'rightIcon',
+      margin: '$icon-gap left',
+    }),
 
     Label: {
       $: '>',

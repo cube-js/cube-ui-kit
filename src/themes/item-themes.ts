@@ -42,7 +42,8 @@ export const ITEM_ACTION_BASE_STYLES: Styles = {
   '$side-padding': '(($size - $action-size - 2bw) / 2)',
   // Size using custom property: 24px from a medium row up, WCAG 2.2's minimum
   // target size.
-  '$action-size': 'min(max((2x + 2bw), (($size, $size-md) - 1x)), 3x)',
+  '$action-size':
+    'min(max(($min-action-size, (2x + 2bw)), (($size, $size-md) - 1x)), 3x)',
 
   // Icon styles
   Icon: {
@@ -225,7 +226,6 @@ export const DEFAULT_CLEAR_STYLES: Styles = mergeStyles(
 );
 
 export const DEFAULT_ITEM_STYLES: Styles = {
-  border: '#clear',
   fill: {
     '': '#surface-text.0',
     'hovered | focused': '#surface-text.04',
@@ -386,7 +386,6 @@ export const DANGER_LINK_STYLES: Styles = {
 } as const;
 
 export const DANGER_ITEM_STYLES: Styles = {
-  border: '#clear',
   fill: {
     '': '#danger-accent-text.0',
     'hovered | focused': '#danger-accent-text.03',
@@ -516,7 +515,6 @@ export const SUCCESS_LINK_STYLES: Styles = {
 } as const;
 
 export const SUCCESS_ITEM_STYLES: Styles = {
-  border: '#clear',
   fill: {
     '': '#success-accent-text.0',
     'hovered | focused': '#success-accent-text.03',
@@ -646,7 +644,6 @@ export const WARNING_LINK_STYLES: Styles = {
 } as const;
 
 export const WARNING_ITEM_STYLES: Styles = {
-  border: '#clear',
   fill: {
     '': '#warning-accent-text.0',
     'hovered | focused': '#warning-accent-text.03',
@@ -773,7 +770,6 @@ export const NOTE_LINK_STYLES: Styles = {
 } as const;
 
 export const NOTE_ITEM_STYLES: Styles = {
-  border: '#clear',
   fill: {
     '': '#note-accent-text.0',
     'hovered | focused': '#note-accent-text.03',
@@ -954,7 +950,6 @@ export const SPECIAL_LINK_STYLES: Styles = {
 } as const;
 
 export const SPECIAL_ITEM_STYLES: Styles = {
-  border: '#clear',
   fill: {
     '': '#white.0',
     hovered: '#white.12',
@@ -1103,7 +1098,6 @@ export const CURRENT_ITEM_STYLES: Styles = mergeStyles(CURRENT_ITEM_RAMP, {
     '': '#current.1',
     '@dark': '#current.078',
   },
-  border: '#clear',
   fill: {
     '': '#current.0',
     'hovered | focused': '$current-hover',
@@ -1153,6 +1147,7 @@ export const CURRENT_CLEAR_STYLES: Styles = mergeStyles(
   CURRENT_ITEM_STYLES,
   CURRENT_FOCUS_RING,
   {
+    border: '#clear',
     fill: {
       // The one entry `clear` adds to the item ramp, and the same split the
       // colored themes make: `*_ITEM_STYLES` let a disabled row fall back to a

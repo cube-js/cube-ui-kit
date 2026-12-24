@@ -148,9 +148,11 @@ const ItemActionsWrapperElement = tasty({
       },
       transition: 'theme, translate',
 
+      // The actions' own floor: they must not inherit an inline item's.
+      '$min-action-size': '(2x + 2bw)',
       // Size for the action buttons: 24px from a medium row up, WCAG 2.2's
       // minimum target size.
-      '$action-size': 'min(max((2x + 2bw), ($size - 1x)), 3x)',
+      '$action-size': 'min(max($min-action-size, ($size - 1x)), 3x)',
       // Side padding for the button
       '$side-padding': '(($size - $action-size - 2bw) / 2)',
     },

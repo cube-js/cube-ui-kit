@@ -492,13 +492,12 @@ function ItemTable<T = any>(
         ? [
             {
               key: SELECTION_COLUMN_KEY,
-              width:
-                SELECTION_COLUMN_WIDTH[size] ?? SELECTION_COLUMN_WIDTH.medium,
+              width: SELECTION_COLUMN_WIDTH,
               align: 'center' as const,
             },
           ]
         : undefined,
-    [selection.isEnabled, size],
+    [selection.isEnabled],
   );
 
   const {
