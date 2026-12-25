@@ -157,20 +157,21 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
   // Get parent context to check if parent menu is closing
   const parentContext = useMenuContext();
 
-  const focusTrigger = () => {
+  const focusTrigger = (options?: FocusOptions) => {
     (
       domTriggerRef.current?.querySelector<HTMLElement>(
         '[data-menu-native-primary]',
       ) ?? domTriggerRef.current
-    )?.focus();
+    )?.focus(options);
   };
 
-  // Closes the submenu without dropping focus on the page: focus inside goes to
-  // the item first, as the submenu takes it along. Focus anywhere else, such as
-  // in a dialog a Button opened, stays where it is.
+  // Closes the submenu without dropping focus on the page: focus inside, or in
+  // an overlay opened from here that closes with it, goes to the item first.
+  // Focus anywhere else, such as in a `DialogContainer` dialog, stays there. It
+  // never scrolls to the item: the mouse may have left as the page scrolled.
   const closeSubmenu = () => {
     if (isInsideOverlay(document.activeElement, popoverRef.current)) {
-      focusTrigger();
+      focusTrigger({ preventScroll: true });
     }
     state.close();
   };

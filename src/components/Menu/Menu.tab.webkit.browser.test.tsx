@@ -735,6 +735,23 @@ describe('a submenu that closes by itself', () => {
     );
   });
 
+  it('leaves the page where the user scrolled it', async () => {
+    renderWithRoot(
+      <div style={{ height: 4000 }}>
+        <Menu aria-label="Actions">{menuItems()}</Menu>
+        <div style={{ position: 'fixed', right: 0, bottom: 0 }}>Corner</div>
+      </div>,
+    );
+    await openSubmenu(1);
+    await userEvent.hover(item('Link'));
+    window.scrollTo(0, 1500);
+    await userEvent.hover(screen.getByText('Corner'));
+
+    await waitFor(() => expect(menus()).toHaveLength(1));
+    expect(item('Share')).toHaveFocus();
+    expect(window.scrollY).toBe(1500);
+  });
+
   it('leaves focus where a hover moved it', async () => {
     renderWithRoot(<Menu aria-label="Actions">{menuItems()}</Menu>);
     await openSubmenu(1);

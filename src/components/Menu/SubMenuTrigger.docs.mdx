@@ -91,7 +91,7 @@ With `closeOnSelect={false}`, the sub-menu and the menus above it stay open whil
 ### Keyboard Navigation
 
 - `ArrowRight`, `Enter` or `Space` on the trigger opens the sub-menu and moves focus into it. `ArrowLeft` or `Escape` closes it and returns focus to the trigger. The arrows reverse in right-to-left text.
-- A sub-menu that closes by itself while it holds focus, because the mouse left it or a Button in its header or footer was pressed, returns focus to its trigger too. Focus that moved elsewhere, such as into a dialog that Button opened, stays there.
+- A sub-menu that closes by itself while it holds focus, because the mouse left it or a Button in its header or footer was pressed, returns focus to its trigger too. Focus that moved elsewhere, such as into a dialog that a `DialogContainer` outside the menu shows, stays there.
 - `Tab`/`Shift+Tab` closes the sub-menu and every sub-menu above it, after any control in its header or footer:
   - In a popover, the menu closes too, and focus moves past the menu's trigger.
   - In a Tray, the menu stays open, and focus stays inside it.
