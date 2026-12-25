@@ -152,6 +152,11 @@ export function Consumer() {
       <Layout styles={{ container: 'page / inline-size' }} />
       <Layout.Header border="none" />
       <Layout.Panel fill="#surface-2" />
+      <GridLayout.Panel fill="#surface-2" />
+      <GridLayout.PanelHeader border="none" />
+      <GridLayout.Header border="none" />
+      <GridLayout.Header fill="#surface-2" />
+      <GridLayout.Pane border="right" />
       <Placeholder padding="2x" />
       {/* oxlint-disable-next-line tasty/no-protected-restyle -- a reasoned override */}
       <Button fill="#purple" />
@@ -178,6 +183,12 @@ const FADE_ALLOWED = [
   'Layout.Center',
   'Layout.Container',
   'GridLayout.Content',
+  'GridLayout.Header',
+  'GridLayout.Footer',
+  'GridLayout.Toolbar',
+  'GridLayout.Block',
+  'GridLayout.Flex',
+  'GridLayout.Grid',
 ];
 
 // Containers whose `fade` would also mask what UI Kit draws in them.
@@ -420,10 +431,10 @@ describe('tasty.config.ts', () => {
   // and a component's own prop named like a style passes, while that name on
   // a component that doesn't own it (`<Button filter>`) is reported. A
   // sub-component counts as its export (`Button.Split`) unless the config
-  // names it (`Button.Group`). A field's popover, list and label take sizes,
-  // and its header and footer, like a menu's, a container's layout and a
-  // fill, while its trigger, a menu's items and any other look on them are
-  // reported.
+  // names it (`Button.Group`), and `GridLayout`'s follow the `Layout` ones they
+  // are. A field's popover, list and label take sizes, and its header and
+  // footer, like a menu's, a container's layout and a fill, while its trigger,
+  // a menu's items and any other look on them are reported.
   it('protects components for a consumer that extends it', () => {
     const reported = lintConsumer(['no-protected-restyle'], {
       'CopyButton.tsx': COPY_BUTTON,
@@ -454,6 +465,9 @@ describe('tasty.config.ts', () => {
         '<Layout.Header border="none" />',
         '<Skeleton layout="topbar" border="none" />',
         '<Layout.Panel fill="#surface-2" />',
+        '<GridLayout.Panel fill="#surface-2" />',
+        '<GridLayout.PanelHeader border="none" />',
+        '<GridLayout.Header border="none" />',
         '<Placeholder padding="2x" />',
       ].sort(),
     );

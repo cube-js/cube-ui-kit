@@ -448,7 +448,7 @@ On an input, the style props that place or size it act on its outer element: the
 
 A component's own prop that shares a name with a style passes, such as a field's `direction` and `filter`, a text field's `resize`, `ColorSwatch`'s `color` or `AlertDialog`'s `content`.
 
-A sub-component counts as the component it hangs off, so `Button.Split` is protected like `Button`, and `Layout.Content` is a container like `Layout`. The list names the exceptions, such as `Button.Group`.
+A sub-component counts as the component it hangs off, so `Button.Split` is protected like `Button`, and `Layout.Content` is a container like `Layout`. A `GridLayout` sub-component follows the `Layout` one it is. The list names the exceptions, such as `Button.Group`.
 
 To turn it on, extend the package's config and enable the rule:
 
