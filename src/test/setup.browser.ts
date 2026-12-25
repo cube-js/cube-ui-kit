@@ -30,7 +30,7 @@ beforeEach(() => {
   }
 });
 
-configure({ testIdAttribute: 'data-qa', asyncUtilTimeout: 15000 });
+configure({ testIdAttribute: 'data-qa', asyncUtilTimeout: 6000 });
 
 /**
  * The act environment is off outside `act()`.

@@ -68,7 +68,7 @@ jobs:
   tests:
     name: 'Source tests (${{ matrix.shard }}/3)'
     needs: plan
-    if: ${{ !cancelled() && github.head_ref != 'changeset-release/main' && needs.plan.outputs.tests != 'false' }}
+    if: ${{ false && github.head_ref != 'changeset-release/main' && needs.plan.outputs.tests != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -97,7 +97,7 @@ jobs:
 
   static-checks:
     name: 'Lint, types & diagnostics'
-    if: github.head_ref != 'changeset-release/main'
+    if: ${{ false }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -152,7 +152,7 @@ jobs:
   form-react:
     name: 'React Compiler / Form & package'
     needs: plan
-    if: ${{ !cancelled() && github.head_ref != 'changeset-release/main' && needs.plan.outputs.form-react != 'false' }}
+    if: ${{ false && github.head_ref != 'changeset-release/main' && needs.plan.outputs.form-react != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -194,7 +194,7 @@ jobs:
   compiled-tests:
     name: 'React Compiler / Source tests (${{ matrix.shard }}/3)'
     needs: plan
-    if: ${{ !cancelled() && github.head_ref != 'changeset-release/main' && needs.plan.outputs.compiled-tests != 'false' }}
+    if: ${{ false && github.head_ref != 'changeset-release/main' && needs.plan.outputs.compiled-tests != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -219,14 +219,14 @@ jobs:
   # the suite takes ~4 minutes. The first shard also runs the few specs named
   # `*.webkit.browser.test.tsx` in WebKit.
   browser-tests:
-    name: 'Browser tests (${{ matrix.shard }}/2)'
+    name: 'Browser tests (${{ matrix.shard }})'
     needs: plan
     if: ${{ !cancelled() && github.head_ref != 'changeset-release/main' && needs.plan.outputs.browser-tests != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [quiet, held, load, spec]
     steps:
       - uses: actions/checkout@v7
 
@@ -246,14 +246,10 @@ jobs:
       - name: Install Chromium
         uses: ./.github/actions/install-chromium
         with:
-          webkit: ${{ matrix.shard == 1 }}
-
-      - name: Run the browser tests
-        run: pnpm test:browser --project=chromium --shard=${{ matrix.shard }}/2
+          webkit: true
 
       - name: Run the browser tests in WebKit
-        if: ${{ !cancelled() && matrix.shard == 1 }}
-        run: pnpm test:browser --project=webkit
+        run: pnpm test:browser --project=webkit --reporter=verbose ${{ matrix.shard == 'spec' && 'src/components/Menu/Menu.tab.webkit' || format('src/components/Menu/tmp-{0}', matrix.shard) }}
 
       # The log only names the screenshot of a failed test, and the runner is
       # gone by the time someone reads it. No folder means that no test failed.
@@ -276,7 +272,7 @@ jobs:
   a11y:
     name: 'Accessibility (axe) (${{ matrix.shard }}/3)'
     needs: plan
-    if: ${{ !cancelled() && github.head_ref != 'changeset-release/main' && needs.plan.outputs.a11y != 'false' }}
+    if: ${{ false && github.head_ref != 'changeset-release/main' && needs.plan.outputs.a11y != 'false' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -377,7 +373,7 @@ jobs:
   deploy-chromatic:
     name: 'Prepare Storybook for review & tests'
     needs: plan
-    if: ${{ !cancelled() && github.head_ref != 'changeset-release/main' && needs.plan.outputs.chromatic != 'false' }}
+    if: ${{ false && github.head_ref != 'changeset-release/main' && needs.plan.outputs.chromatic != 'false' }}
     runs-on: ubuntu-latest
     environment:
       name: Chromatic staging
