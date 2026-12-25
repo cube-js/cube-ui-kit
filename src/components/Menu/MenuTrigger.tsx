@@ -352,7 +352,7 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
 
     // With such a dialog on top, a press outside is that dialog's alone. A
     // sub-menu closes together with the menu, so it doesn't count.
-    if (isPressOfOverlayOnTop(menuPopoverRef.current)) return false;
+    if (isPressOfOverlayOnTop(el, menuPopoverRef.current)) return false;
 
     // A press on our OWN trigger's actions run — an `ItemButton` row's
     // `actions` — is not a press outside. The run is rendered as a sibling of

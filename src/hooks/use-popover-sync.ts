@@ -164,14 +164,21 @@ export function hasOverlayOpenedFrom(container: Element | null): boolean {
 const coveredContainers = new WeakSet<Element>();
 
 /**
- * Whether a press outside `container` belongs to an overlay opened from there.
- * For `shouldCloseOnInteractOutside` only: React Aria asks it as the press
- * starts and again on the click, and the overlay on top may close in between.
- * So a yes as the press starts holds for the click, as in React Aria's
- * `useOverlay`, which closes only the overlay that was on top at the start.
+ * Whether a press on `target`, outside `container`, belongs to an overlay opened
+ * from `container`. For `shouldCloseOnInteractOutside` only: React Aria asks it
+ * as the press starts and again on the click, and the overlay on top may close
+ * in between. So a yes as the press starts holds for the click, as in React
+ * Aria's `useOverlay`, which closes only the overlay that was on top at the
+ * start.
+ *
+ * A press inside an `<iframe>` is asked about once and closes every overlay,
+ * not only the topmost (see `useFrameFocusDismiss`), so it belongs to none.
  */
-export function isPressOfOverlayOnTop(container: Element | null): boolean {
-  if (!container) return false;
+export function isPressOfOverlayOnTop(
+  target: Element,
+  container: Element | null,
+): boolean {
+  if (!container || target.localName === 'iframe') return false;
 
   const wasCovered = coveredContainers.delete(container);
   if (!hasOverlayOpenedFrom(container)) return wasCovered;
