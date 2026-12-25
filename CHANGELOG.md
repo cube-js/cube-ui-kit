@@ -1,5 +1,17 @@
 # @cube-dev/ui-kit
 
+## 0.244.2
+
+### Patch Changes
+
+- [#1959](https://github.com/cube-js/cube-ui-kit/pull/1959) [`25505fdf4`](https://github.com/cube-js/cube-ui-kit/commit/25505fdf4ff8a5e019c29c6c8641f89e400115b6) Thanks [@tenphi](https://github.com/tenphi)! - Fixed what happens to a `Dialog`, a picker or another menu opened from a `Menu`, such as from the `footer` of a `Menu.SubMenuTrigger` submenu. A press on the page outside it now acts on it alone and leaves the menus open, so a `Dialog` with `isDismissable={false}` stays. One in a popover also stays open when the mouse leaves the submenu. As before, opening another popover or pressing inside an `<iframe>` closes them all, and a submenu closes when the mouse is no longer over it, for example after a press on the backdrop of a modal `Dialog`.
+
+- [#1961](https://github.com/cube-js/cube-ui-kit/pull/1961) [`9f2c5da01`](https://github.com/cube-js/cube-ui-kit/commit/9f2c5da01651d852376c8cd7fcfb79e994f3966a) Thanks [@tenphi](https://github.com/tenphi)! - The published lint config lets `Content`, `Header`, `Footer`, `Panel`, `Layout`, `GridLayout` and `Layout`'s sections, such as `Layout.Content`, keep `fade`, which masks the edges of your scrolling content, so `tasty/no-protected-restyle` no longer reports it there. On `Layout.Container` and `Layout.Center`, set it in root `styles`, since the root is what scrolls.
+
+- [#1961](https://github.com/cube-js/cube-ui-kit/pull/1961) [`9f2c5da01`](https://github.com/cube-js/cube-ui-kit/commit/9f2c5da01651d852376c8cd7fcfb79e994f3966a) Thanks [@tenphi](https://github.com/tenphi)! - The published lint config treats each `GridLayout` sub-component like the same one on `Layout`. `tasty/no-protected-restyle` now also reports a `fill` or `border` on `GridLayout.Panel` and `GridLayout.PanelHeader`, and a `border` on its sections, such as `GridLayout.Header`.
+
+- [#1964](https://github.com/cube-js/cube-ui-kit/pull/1964) [`d62e3087d`](https://github.com/cube-js/cube-ui-kit/commit/d62e3087d7b8d36db16cbbce50f0f41d905042bf) Thanks [@tenphi](https://github.com/tenphi)! - Fixed a `useContextMenu` menu shown as a tray (`mobileType: 'tray'`), which closed by itself when the page behind it scrolled, for example because a list there reloaded with fewer rows. A tray doesn't stand beside its target, so it now stays open on a scroll.
+
 ## 0.244.1
 
 ### Patch Changes
