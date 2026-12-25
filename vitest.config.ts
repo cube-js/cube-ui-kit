@@ -24,6 +24,10 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // Vitest's 5 s is too short on a busy machine: a test that takes under a
+    // second alone can stall past it, and then fail the next one too, as it
+    // keeps clicking and typing. 15 s is also the browser mode's default.
+    testTimeout: 15_000,
     // The browser project owns `*.browser.test.*`. Without the exclusion they
     // run here too, in an environment with no layout — which is the one thing
     // they exist to avoid.

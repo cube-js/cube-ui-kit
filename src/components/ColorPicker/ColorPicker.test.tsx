@@ -116,7 +116,7 @@ describe('<ColorPicker />', () => {
         (el) => el.getAttribute('aria-label'),
       ),
     ).toEqual(['Hue', 'Saturation', 'Tone']);
-  }, 10000);
+  });
 
   it('publishes a channel change from the popover', async () => {
     const onChange = vi.fn();
@@ -142,7 +142,7 @@ describe('<ColorPicker />', () => {
     // The open popover contributes a hidden dismiss button, so the trigger has
     // to be addressed by name rather than by role alone.
     expect(getByTestId('ColorPickerTrigger')).toHaveTextContent('#7ac8bf');
-  }, 10000);
+  });
 
   it('publishes every step of a channel drag, not just the last', async () => {
     const onChange = vi.fn();
@@ -173,7 +173,7 @@ describe('<ColorPicker />', () => {
     expect(onChange).toHaveBeenCalledTimes(3);
     expect(onChange).toHaveBeenLastCalledWith('#7ac8bf');
     expect(getByTestId('ColorPickerTrigger')).toHaveTextContent('#7ac8bf');
-  }, 10000);
+  });
 
   it('adopts a value set from the outside', async () => {
     const { getByRole, rerender } = renderWithRoot(
@@ -288,7 +288,7 @@ describe('<ColorPicker />', () => {
     }
 
     await expectPanelRadiosLocked(getByRole);
-  }, 10000);
+  });
 
   it('edits in a read-only Form it opts out of', async () => {
     const { getByRole, getAllByRole, formInstance } = renderWithForm(
@@ -341,7 +341,7 @@ describe('<ColorPicker />', () => {
     await expectPanelRadiosLocked(getByRole);
 
     expect(getAllByRole('textbox')[0]).toBeDisabled();
-  }, 10000);
+  });
 
   describe('the value field in the popover', () => {
     const field = (getAllByRole) =>
@@ -359,7 +359,7 @@ describe('<ColorPicker />', () => {
       expect(field(getAllByRole)).toHaveValue('#ff0000');
       // `ColorInputTrigger` is the pipette a standalone ColorInput renders.
       expect(queryByTestId('ColorInputTrigger')).not.toBeInTheDocument();
-    }, 10000);
+    });
 
     it('clears the picker when the field is cleared', async () => {
       // Dropping the null would empty the text while the preview and trigger
@@ -385,7 +385,7 @@ describe('<ColorPicker />', () => {
           '[data-qa="ColorSwatch"]',
         ),
       ).toHaveAttribute('data-empty');
-    }, 10000);
+    });
   });
 
   it('does not open while disabled', async () => {
@@ -412,5 +412,5 @@ describe('<ColorPicker />', () => {
     });
 
     expect(formInstance.getValue('accent')).toMatch(/^#[0-9a-f]{6}$/);
-  }, 10000);
+  });
 });

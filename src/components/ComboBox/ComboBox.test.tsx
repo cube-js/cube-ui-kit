@@ -279,7 +279,7 @@ describe('<ComboBox />', () => {
     await waitFor(() => {
       expect(combobox).toHaveValue('Red'); // Reset to selection
     });
-  }, 15000); // Increased timeout for flaky test
+  });
 
   it('points aria-activedescendant at the option the arrow keys reach', async () => {
     const { getByRole } = renderWithRoot(
@@ -1070,7 +1070,7 @@ describe('<ComboBox />', () => {
       expect(onSelectionChange).toHaveBeenCalledWith(null);
       expect(combobox).toHaveValue('');
     });
-  }, 15000);
+  });
 
   it('should maintain selection on blur without clearOnBlur flag', async () => {
     const onSelectionChange = vi.fn();
@@ -1121,7 +1121,7 @@ describe('<ComboBox />', () => {
     // Should maintain selection on blur (default behavior)
     expect(onSelectionChange).not.toHaveBeenCalled();
     expect(combobox).toHaveValue('Red');
-  }, 15000);
+  });
 
   it('should not apply clearOnBlur in allowsCustomValue mode', async () => {
     const onSelectionChange = vi.fn();

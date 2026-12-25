@@ -2255,7 +2255,7 @@ describe('<FilterListBox />', () => {
       expect(
         firstVisibleOption.style.getPropertyValue('--option-virtual-offset'),
       ).toMatch(/^\d+(\.\d+)?px$/);
-    }, 15000); // 15 second timeout
+    });
 
     it('should maintain correct content structure after filtering', async () => {
       const items = createManyItems();
@@ -2294,7 +2294,7 @@ describe('<FilterListBox />', () => {
           container.querySelectorAll('[role="option"]');
         expect(moreFilteredOptions.length).toBeGreaterThan(0);
       }
-    }, 15000); // 15 second timeout
+    });
 
     it('should handle selection in virtualized list', async () => {
       const items = createManyItems();
@@ -2324,7 +2324,7 @@ describe('<FilterListBox />', () => {
 
       // Verify that selection change was called (we can't predict the exact key due to virtualization)
       expect(onSelectionChange).toHaveBeenCalled();
-    }, 10000); // 10 second timeout
+    });
   });
 });
 

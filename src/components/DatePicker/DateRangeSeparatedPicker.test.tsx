@@ -367,10 +367,6 @@ describe('<DateRangeSeparatedPicker />', () => {
     });
 
     // The calendar gives a day with no time, which used to throw here.
-    //
-    // 15 s: it opens the calendar three times, types and picks two days. That is
-    // about 2 s alone, much of it waiting for popovers to close, and went past
-    // the 5 s default under the full suite's load.
     it('joins the picked days with the times set before them', async () => {
       const onChange = vi.fn();
       const { baseElement } = renderPicker({
@@ -399,7 +395,7 @@ describe('<DateRangeSeparatedPicker />', () => {
         start: new CalendarDateTime(2025, 6, 10, 10, 30),
         end: new CalendarDateTime(2025, 6, 20),
       });
-    }, 15_000);
+    });
 
     it.each([
       [

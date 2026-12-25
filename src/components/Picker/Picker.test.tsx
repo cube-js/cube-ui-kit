@@ -344,7 +344,7 @@ describe('<Picker />', () => {
       expect(reorderedOptions[2]).toHaveTextContent('Apple');
       expect(reorderedOptions[3]).toHaveTextContent('Banana');
       expect(reorderedOptions[4]).toHaveTextContent('Date');
-    }, 10000);
+    });
 
     // Skipping: sortSelectedToTop doesn't currently support sorting within sections
     // TODO: Implement section-level sorting if needed
@@ -437,7 +437,7 @@ describe('<Picker />', () => {
       expect(vegetablesOptions[0]).toHaveTextContent('Spinach');
       expect(vegetablesOptions[1]).toHaveTextContent('Carrot');
       expect(vegetablesOptions[2]).toHaveTextContent('Broccoli');
-    }, 10000);
+    });
 
     it('should work correctly in single selection mode', async () => {
       const itemsData = [
@@ -484,7 +484,7 @@ describe('<Picker />', () => {
       expect(options[2]).toHaveTextContent('Banana');
       expect(options[3]).toHaveTextContent('Cherry');
       expect(options[4]).toHaveTextContent('Elderberry');
-    }, 10000);
+    });
   });
 
   describe('Clear button functionality', () => {
@@ -940,7 +940,7 @@ describe('<Picker />', () => {
         const listboxes = getAllByRole('listbox');
         expect(listboxes).toHaveLength(1);
       });
-    }, 10000);
+    });
   });
 
   describe('Form integration', () => {
