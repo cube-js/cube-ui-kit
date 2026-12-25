@@ -885,27 +885,10 @@ describe('a press inside an overlay opened from another', () => {
 });
 
 /**
- * A press that doesn't move the mouse. A real one also leaves the submenu,
- * which closes it by itself: the cases of the mouse leaving are apart.
+ * A click as long as a person's: an overlay can close between its start and its
+ * end, and the menus are asked about it at both.
  */
-function pressInPlace(target: Element) {
-  const { x, y } = target.getBoundingClientRect();
-  const init = {
-    bubbles: true,
-    cancelable: true,
-    composed: true,
-    detail: 1,
-    clientX: x + 1,
-    clientY: y + 1,
-  };
-  const pointer = { ...init, pointerId: 1, pointerType: 'mouse' };
-
-  target.dispatchEvent(new PointerEvent('pointerdown', pointer));
-  target.dispatchEvent(new MouseEvent('mousedown', init));
-  target.dispatchEvent(new PointerEvent('pointerup', pointer));
-  target.dispatchEvent(new MouseEvent('mouseup', init));
-  target.dispatchEvent(new PointerEvent('click', pointer));
-}
+const CLICK = { delay: 80 };
 
 describe('a Dialog opened from a menu', () => {
   beforeAll(() => page.viewport(1000, 900));
@@ -970,8 +953,6 @@ describe('a Dialog opened from a menu', () => {
   }
 
   async function openDialog() {
-    // The mouse stays over the submenu: a backdrop that opens under it counts
-    // as the submenu, and one that goes away leaves it there.
     await userEvent.hover(button('Show'));
     button('Show').focus();
     await userEvent.keyboard('{Enter}');
@@ -988,17 +969,19 @@ describe('a Dialog opened from a menu', () => {
     expect(menuCount()).toBe(depth + 1);
   }
 
-  it.each([...casesOf('modal', [1, 2]), ...casesOf('popover', [1, 2])])(
+  const clickCorner = () =>
+    userEvent.click(screen.getByText('Corner'), {
+      ...CLICK,
+      // The backdrop of a modal Dialog covers it, and takes the press.
+      force: true,
+    });
+
+  it.each(casesOf('popover', [1, 2]))(
     'takes a press outside alone: $type, isDismissable=$isDismissable, $depth open',
     async (dialogCase) => {
       await openMenus(dialogCase);
       await openDialog();
-
-      pressInPlace(
-        dialogCase.type === 'modal'
-          ? screen.getByTestId('Underlay')
-          : screen.getByText('Corner'),
-      );
+      await clickCorner();
       await expectOnlyDialogTookPress(dialogCase);
 
       if (!dialogCase.isDismissable) {
@@ -1008,7 +991,35 @@ describe('a Dialog opened from a menu', () => {
       await waitFor(() => expect(button('Show')).toHaveFocus());
 
       // With nothing on top, one press closes them all.
-      pressInPlace(screen.getByText('Corner'));
+      await clickCorner();
+      await waitFor(() => expect(menuCount()).toBe(0));
+    },
+  );
+
+  // The backdrop counts as the submenu. Once it goes away, the mouse is outside
+  // and the submenus close by that, not by the press: the menu stays.
+  it.each(casesOf('modal', [1, 2]))(
+    'takes a press outside alone: $type, isDismissable=$isDismissable, $depth open',
+    async (dialogCase) => {
+      // The submenu cuts the exit of its Dialog short, which it reports.
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      onTestFinished(() => warn.mockRestore());
+      await openMenus(dialogCase);
+      await openDialog();
+      await clickCorner();
+
+      if (!dialogCase.isDismissable) {
+        await expectOnlyDialogTookPress(dialogCase);
+        button('Done').focus();
+        await userEvent.keyboard('{Enter}');
+      }
+      await waitFor(() => expect(item('Share')).toHaveFocus());
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(menuCount()).toBe(1);
+
+      await clickCorner();
       await waitFor(() => expect(menuCount()).toBe(0));
     },
   );
@@ -1020,7 +1031,7 @@ describe('a Dialog opened from a menu', () => {
       await openMenus(dialogCase, onPress);
       await openDialog();
 
-      pressInPlace(button('Outside'));
+      await userEvent.click(button('Outside'), CLICK);
       await expectOnlyDialogTookPress(dialogCase);
       expect(onPress).toHaveBeenCalledTimes(1);
     },
@@ -1057,9 +1068,9 @@ describe('a press outside an inline menu', () => {
     ));
 
     return (
-      <div ref={targetRef}>
+      <div ref={targetRef} style={{ position: 'fixed', right: 0, bottom: 0 }}>
         {rendered}
-        Cell
+        <span>Cell</span>
       </div>
     );
   }
@@ -1076,7 +1087,7 @@ describe('a press outside an inline menu', () => {
         </>,
       );
       await openSubmenu(depth);
-      pressInPlace(screen.getByText('Cell'));
+      await userEvent.click(screen.getByText('Cell'), CLICK);
       await waitFor(() => expect(menus()).toHaveLength(1));
     },
   );

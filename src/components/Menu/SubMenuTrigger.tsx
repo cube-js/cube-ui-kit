@@ -28,6 +28,7 @@ import {
 import {
   hasOverlayOpenedFrom,
   isInsideOverlay,
+  isPressOfOverlayOnTop,
   usePopoverSync,
 } from '../../hooks/use-popover-sync';
 import { generateRandomId } from '../../utils/random';
@@ -545,7 +546,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     if (isInsideOverlay(el, popoverRef.current)) return false;
 
     // With such an overlay on top, a press outside is that overlay's alone.
-    if (hasOverlayOpenedFrom(popoverRef.current)) return false;
+    if (isPressOfOverlayOnTop(popoverRef.current)) return false;
 
     // Collapse the chain after the press, so the pressed control gets it
     // first. An inline root menu (no `MenuTrigger`) has no close of its own,

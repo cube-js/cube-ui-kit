@@ -154,12 +154,30 @@ export function hasOverlayOpenedFrom(container: Element | null): boolean {
   return [...openPopovers.values()].some((entry) => {
     const trigger = entry.getTriggerEl();
 
-    // Only a submenu has a menu item, the `<li>`, as its trigger.
     return (
-      !trigger?.matches('li[data-popover-trigger]') &&
+      !trigger?.matches('[data-has-submenu]') &&
       isInsideOverlay(trigger, container)
     );
   });
+}
+
+const coveredContainers = new WeakSet<Element>();
+
+/**
+ * Whether a press outside `container` belongs to an overlay opened from there.
+ * For `shouldCloseOnInteractOutside` only: React Aria asks it as the press
+ * starts and again on the click, and the overlay on top may close in between.
+ * So a yes as the press starts holds for the click, as in React Aria's
+ * `useOverlay`, which closes only the overlay that was on top at the start.
+ */
+export function isPressOfOverlayOnTop(container: Element | null): boolean {
+  if (!container) return false;
+
+  const wasCovered = coveredContainers.delete(container);
+  if (!hasOverlayOpenedFrom(container)) return wasCovered;
+
+  coveredContainers.add(container);
+  return true;
 }
 
 /**

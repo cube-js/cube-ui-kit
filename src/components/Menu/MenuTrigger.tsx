@@ -30,8 +30,8 @@ import { useOpenKey } from '../../hooks/use-open-key';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
 import {
   getOpenPopoverTrigger,
-  hasOverlayOpenedFrom,
   isInsideOverlay,
+  isPressOfOverlayOnTop,
   usePopoverSync,
 } from '../../hooks/use-popover-sync';
 import { SlotProvider } from '../../providers/SlotProvider';
@@ -352,7 +352,7 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
 
     // With such a dialog on top, a press outside is that dialog's alone. A
     // sub-menu closes together with the menu, so it doesn't count.
-    if (hasOverlayOpenedFrom(menuPopoverRef.current)) return false;
+    if (isPressOfOverlayOnTop(menuPopoverRef.current)) return false;
 
     // A press on our OWN trigger's actions run — an `ItemButton` row's
     // `actions` — is not a press outside. The run is rendered as a sibling of
