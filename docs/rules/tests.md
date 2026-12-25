@@ -9,7 +9,7 @@ Test runner: **Vitest** (globals enabled — `vi`, `describe`, `it`, `expect` et
 - Place test files next to components with `.test.tsx` extension
 - `vi.mock('../../hooks/use-warn')` silences every `useWarn` warning in the file, past the console guard. Use it only where the file's subject is not those warnings; otherwise stub and assert ([Console Output](#console-output))
 - Define test data at the top of `describe` blocks
-- A jsdom test may take 15 s (`testTimeout` in `vitest.config.ts`), which leaves room for a busy machine. Give a test its own limit only when it needs more. One that takes seconds alone should do less work first
+- A jsdom test may take 15 s (`testTimeout` in `vitest.config.ts`), which leaves room for a busy machine. Give a test its own limit only when it needs more. One that takes seconds alone should do less work first. A `waitFor` or `findBy*` gives up after 10 s (`asyncUtilTimeout` in both setups), in the browser specs too: at 15 s, the test's own timeout came first and never said what it waited for. So `Test timed out` with no other error means the test ran too long, or waited in something without a limit
 
 ## Console Output
 

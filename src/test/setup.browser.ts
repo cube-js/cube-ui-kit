@@ -30,8 +30,8 @@ beforeEach(() => {
   }
 });
 
-// Below the 15 s a browser test may take, so a wait that fails says what it
-// waited for. At 15 s too, the test's own timeout came first and named nothing.
+// Below the 15 s that Vitest gives a browser test: a wait that fails has to end
+// before its test does, or the test's own timeout hides what it waited for.
 configure({ testIdAttribute: 'data-qa', asyncUtilTimeout: 10000 });
 
 /**
