@@ -25,7 +25,7 @@ import {
   DEFAULT_CONTAINER_PADDING,
   useOverlayPosition,
 } from '../../hooks/use-overlay-position';
-import { usePopoverSync } from '../../hooks/use-popover-sync';
+import { isInsideOverlay, usePopoverSync } from '../../hooks/use-popover-sync';
 import { generateRandomId } from '../../utils/random';
 import { Popover } from '../Modal/Popover';
 
@@ -157,13 +157,31 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
   // Get parent context to check if parent menu is closing
   const parentContext = useMenuContext();
 
+  const focusTrigger = () => {
+    (
+      domTriggerRef.current?.querySelector<HTMLElement>(
+        '[data-menu-native-primary]',
+      ) ?? domTriggerRef.current
+    )?.focus();
+  };
+
+  // Closes the submenu for anything but a key on its items: the mouse left it, a
+  // Button in it was pressed. Focus inside would drop to the page with it, so
+  // it goes to the item first; focus anywhere else stays where it is.
+  const closeSubmenu = () => {
+    if (isInsideOverlay(document.activeElement, popoverRef.current)) {
+      focusTrigger();
+    }
+    state.close();
+  };
+
   usePopoverSync({
     menuId: submenuId,
     // Open only while its `Popover` is: a closing menu's submenu leaves the
     // sync with its menu, as `MenuTrigger` does. One a hover opens during the
     // exit then closes no popover the menu's action just opened.
     isOpen: state.isOpen && !parentContext.isClosing,
-    onClose: () => state.close(),
+    onClose: closeSubmenu,
     triggerRef: domTriggerRef,
     containerRef: popoverRef,
   });
@@ -204,6 +222,9 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     // starts one on its way to a click, and left running it reopened a
     // submenu closed before the delay was up.
     cancelHoverOpen();
+    // One that closed under the pointer, as after a press in it, never heard
+    // the pointer leave.
+    isHoveringSubmenuRef.current = false;
     setIsOpenedByHover(byHover);
     setIsRtl(isRightToLeft(domTriggerRef.current));
     state.open();
@@ -254,12 +275,13 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       ref: menuRef,
       // Pass the parent's onClose to close the entire menu hierarchy
       onClose: () => {
-        // Close this submenu state immediately
-        state.close();
-
-        // Then close the parent menu
+        // An inline menu stays, so focus goes back to its item. Any other
+        // closes too, and gives focus back itself.
         if (parentContext.onClose) {
+          state.close();
           parentContext.onClose();
+        } else {
+          closeSubmenu();
         }
       },
       closeOnSelect,
@@ -375,7 +397,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       hoverCloseTimerRef.current = setTimeout(() => {
         // Double check before closing
         if (!isHoveringRef.current && !isHoveringSubmenuRef.current) {
-          state.close();
+          closeSubmenu();
         }
       }, 300);
     }
@@ -457,14 +479,6 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     checkShouldClose();
   };
 
-  const focusTrigger = () => {
-    (
-      domTriggerRef.current?.querySelector<HTMLElement>(
-        '[data-menu-native-primary]',
-      ) ?? domTriggerRef.current
-    )?.focus();
-  };
-
   // Tab out of the submenu of a menu that stays (see `closesOnTab`): from the
   // end of the page, where the submenu is, it would go nowhere useful. So it
   // closes the submenu and gives focus to its item first, and the same key then
@@ -490,8 +504,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
       if (e.shiftKey ? walker.previousNode() : walker.nextNode()) return;
     }
 
-    focusTrigger();
-    state.close();
+    closeSubmenu();
   };
 
   // Merge event handlers
@@ -519,13 +532,16 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
   const shouldCloseOnInteractOutside = useEvent((el: Element) => {
     if (!state.isOpen) return false;
 
+    // As in `MenuTrigger`: a press in an overlay opened from this submenu.
+    if (isInsideOverlay(el, popoverRef.current)) return false;
+
     // Collapse the chain after the press, so the pressed control gets it
     // first. An inline root menu (no `MenuTrigger`) has no close of its own,
     // so the top submenu closes itself.
     const closeAfterPress = () => {
       setTimeout(() => {
         if (parentContext.onClose) parentContext.onClose();
-        else state.close();
+        else closeSubmenu();
       }, 0);
     };
 
@@ -605,7 +621,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
           style={positionProps.style}
           placement={resolvedPlacement ?? undefined}
           shouldCloseOnInteractOutside={shouldCloseOnInteractOutside}
-          onClose={state.close}
+          onClose={closeSubmenu}
           // Spread any additional overlay props
           {...overlayProps}
         >
@@ -623,7 +639,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
               onKeyDown={handlePopoverKeyDown}
             >
               {/* Dismiss buttons for screen reader / keyboard support */}
-              <DismissButton onDismiss={state.close} />
+              <DismissButton onDismiss={closeSubmenu} />
               {/* Provide updated menu context so nested menu behaves correctly */}
               <MenuContext.Provider value={nestedMenuContext}>
                 {/* Clone nested menu to inject required props */}
@@ -654,7 +670,7 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
                   ref: menuRef,
                 })}
               </MenuContext.Provider>
-              <DismissButton onDismiss={state.close} />
+              <DismissButton onDismiss={closeSubmenu} />
             </PointerAreaElement>
           </FocusScope>
         </Popover>

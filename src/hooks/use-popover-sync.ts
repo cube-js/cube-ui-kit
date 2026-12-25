@@ -122,29 +122,25 @@ export function getOpenPopoverTrigger(
 }
 
 /**
- * Returns `true` when `target` is nested inside the overlay identified by
- * `ancestorMenuId` — either as a direct DOM descendant of `ancestorContainer`
- * or as a descendant of a chain of popovers whose triggers eventually land
- * inside it. Used by `popover:open` peers to avoid closing themselves when a
- * grand-child overlay opens through a portal.
+ * Whether `target` is inside `container`, or inside an overlay opened from
+ * there: up from `target`, through the trigger of each open popover on the way.
+ * It keeps an overlay open when a grandchild opens through a portal, and tells
+ * a press inside from a press outside.
  */
-function isLogicalDescendantOf(
+export function isInsideOverlay(
   target: Element | null,
-  ancestorMenuId: string,
-  ancestorContainer: Element | null,
+  container: Element | null,
 ): boolean {
-  if (ancestorContainer && target && ancestorContainer.contains(target)) {
-    return true;
-  }
-  let cur: Element | null = target;
+  if (!container) return false;
+  let cur = target;
   const visited = new Set<string>();
   while (cur) {
+    if (container.contains(cur)) return true;
     const owner = findOwningPopover(cur);
     if (!owner) return false;
     const [id, entry] = owner;
     if (visited.has(id)) return false;
     visited.add(id);
-    if (id === ancestorMenuId) return true;
     cur = entry.getTriggerEl();
   }
   return false;
@@ -200,9 +196,8 @@ export function usePopoverSync({
 
   const onPeerOpen = useEffectEvent((data: PopoverOpenPayload) => {
     if (data.menuId === menuId || !isOpen) return;
-    const container = containerRef?.current ?? null;
     // Logical containment follows registry links across sibling portals.
-    if (isLogicalDescendantOf(data.triggerEl, menuId, container)) return;
+    if (isInsideOverlay(data.triggerEl, containerRef?.current ?? null)) return;
     onClose();
   });
 

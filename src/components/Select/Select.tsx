@@ -39,7 +39,7 @@ import { useFrameFocusDismiss } from '../../hooks/use-frame-focus-dismiss';
 import { useOpenKey } from '../../hooks/use-open-key';
 import { useOverlayEscapeGuard } from '../../hooks/use-overlay-escape-guard';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
-import { usePopoverSync } from '../../hooks/use-popover-sync';
+import { isInsideOverlay, usePopoverSync } from '../../hooks/use-popover-sync';
 import { useTriggerDescription } from '../../hooks/use-trigger-description';
 import { useI18n } from '../../i18n/use-i18n';
 import { CloseIcon } from '../../icons/CloseIcon';
@@ -818,6 +818,9 @@ export function ListBoxPopup({
   // Handle events that should cause the popup to close,
   // e.g. blur, clicking outside, or pressing the escape key.
   const shouldCloseOnInteractOutside = (el: Element) => {
+    // A press in an overlay opened from an option isn't outside the list.
+    if (isInsideOverlay(el, popoverRef.current)) return false;
+
     // The trigger owns interactive controls of its own — the clear button
     // and any custom `actions`. They sit in the actions run, a SIBLING of
     // the trigger, so the lookup below would read them as a press outside

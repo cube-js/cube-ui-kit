@@ -23,7 +23,7 @@ import { useEvent } from '../../hooks/use-event';
 import { useLayoutEffect } from '../../hooks/use-layout-effect';
 import { useOpenKey } from '../../hooks/use-open-key';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
-import { usePopoverSync } from '../../hooks/use-popover-sync';
+import { isInsideOverlay, usePopoverSync } from '../../hooks/use-popover-sync';
 import { isOwnActionsPress } from '../../utils/actions-run';
 import { generateRandomId } from '../../utils/random';
 import { CONTEXT_MENU_TARGET_ATTRIBUTE } from '../Menu/context-menu-target';
@@ -476,6 +476,9 @@ function PopoverTrigger(allProps) {
       if (shouldCloseOnInteractOutside && !shouldCloseOnInteractOutside(el)) {
         return false;
       }
+
+      // A press in an overlay opened from this one isn't outside it.
+      if (isInsideOverlay(el, overlayRef.current)) return false;
 
       const ownTrigger = targetRef?.current ?? triggerRef.current;
 

@@ -3,6 +3,7 @@ import { page, userEvent } from 'vitest/browser';
 
 import { renderWithRoot, screen, waitFor } from '../../test';
 import { Button } from '../Button/Button';
+import { CommandMenu } from '../CommandMenu/CommandMenu';
 import { Content } from '../Content/Content';
 import { Dialog } from '../Dialog/Dialog';
 import { DialogContainer } from '../Dialog/DialogContainer';
@@ -18,7 +19,8 @@ import { useContextMenu } from './use-context-menu';
  * Tab out of a submenu whose menu stays on the page: an inline menu, and one in
  * a tray. The plain cases run in `overlays.browser.test.tsx`; these are the
  * nested submenus, Shift+Tab, a menu inside a Dialog and a submenu in a tray.
- * Then how a tray holds focus, and where focus goes as it closes.
+ * Then how a tray holds focus, and where focus goes as it closes. Last, a
+ * submenu that closes by itself, and a press inside what a menu opened.
  *
  * In WebKit too: a key moves focus from the element focused while it was
  * handled, and each engine does that on its own.
@@ -33,7 +35,10 @@ const item = (name: string) => screen.getByRole('menuitem', { name });
 const menus = () => screen.queryAllByRole('menu');
 
 /** Copy, and Share → Link, More → Deep. */
-function menuItems({ footer }: { footer?: ReactNode } = {}) {
+function menuItems({
+  footer,
+  deepFooter,
+}: { footer?: ReactNode; deepFooter?: ReactNode } = {}) {
   return [
     <Menu.Item key="copy">Copy</Menu.Item>,
     <Menu.SubMenuTrigger key="share-menu">
@@ -42,7 +47,7 @@ function menuItems({ footer }: { footer?: ReactNode } = {}) {
         <Menu.Item key="link">Link</Menu.Item>
         <Menu.SubMenuTrigger key="more-menu">
           <Menu.Item key="more">More</Menu.Item>
-          <Menu>
+          <Menu footer={deepFooter}>
             <Menu.Item key="deep">Deep</Menu.Item>
           </Menu>
         </Menu.SubMenuTrigger>
@@ -514,5 +519,346 @@ describe('a menu in a tray', () => {
     await waitFor(() => expect(item('Copy')).toBeVisible());
 
     await press('{Escape}', () => button('Open'));
+  });
+});
+
+/** Off every menu, and on the backdrop of a tray. */
+const moveMouseAway = () =>
+  userEvent.hover(document.documentElement, {
+    position: { x: 380, y: 1 },
+    force: true,
+  });
+
+/** Past the exit of an overlay that closed a task after a press. */
+const settle = () =>
+  new Promise((resolve) => setTimeout(resolve, EXIT_DURATION + 100));
+
+const SUBMENU_FOOTERS = {
+  footer: <Button>Manage</Button>,
+  deepFooter: <Button>Manage deep</Button>,
+};
+
+const MENUS = [
+  {
+    name: 'a popover menu',
+    ui: (
+      <MenuTrigger>
+        <Button>Open</Button>
+        <Menu>{menuItems(SUBMENU_FOOTERS)}</Menu>
+      </MenuTrigger>
+    ),
+  },
+  {
+    name: 'an inline menu',
+    isInline: true,
+    ui: <Menu aria-label="Actions">{menuItems(SUBMENU_FOOTERS)}</Menu>,
+  },
+  {
+    // Share comes first: its submenu opens above it, and would cover an item
+    // that a mouse hovers, and focuses, once the submenu closes.
+    name: 'a menu in a tray',
+    isTray: true,
+    ui: (
+      <MenuTrigger mobileType="tray">
+        <Button>Open</Button>
+        <Menu header="Title">{menuItems(SUBMENU_FOOTERS).reverse()}</Menu>
+      </MenuTrigger>
+    ),
+  },
+];
+
+describe.each(MENUS)(
+  'a submenu of $name gives focus to its item',
+  ({ ui, isInline, isTray }) => {
+    beforeAll(() => page.viewport(390, 844));
+    // Other specs in this project assume the default 414x896.
+    afterAll(() => page.viewport(414, 896));
+
+    beforeEach(async () => {
+      renderWithRoot(
+        <>
+          <Button>Before</Button>
+          {ui}
+          <Button>After</Button>
+        </>,
+      );
+
+      if (!isInline) {
+        button('Open').focus();
+        await press('{Enter}', () => screen.getAllByRole('menuitem')[0]);
+      }
+    });
+
+    /** The rest of the menu is open, and its keys work from the item. */
+    async function expectFocusOn(name: string, menuCount: number) {
+      await waitFor(() => expect(menus()).toHaveLength(menuCount));
+      await settle();
+      expect(item(name)).toHaveFocus();
+      expect(menus()).toHaveLength(menuCount);
+
+      if (menuCount > 1) await press('{Escape}', () => item('Share'));
+      if (isInline) return;
+
+      await press('{Escape}', () => button('Open'));
+      await waitFor(() => expect(menus()).toHaveLength(0));
+    }
+
+    it.each([1, 2])('when the mouse leaves it, with %s open', async (depth) => {
+      await openSubmenu(depth);
+      await userEvent.hover(item(depth === 1 ? 'Link' : 'Deep'));
+      await moveMouseAway();
+      await expectFocusOn('Share', 1);
+    });
+
+    it.each(['mouse', 'keyboard'])(
+      'when a Button in its footer is pressed with the %s',
+      async (input) => {
+        await openSubmenu(1);
+
+        if (input === 'mouse') {
+          await userEvent.click(button('Manage'));
+        } else {
+          await press(TAB, () => button('Manage'));
+          await userEvent.keyboard('{Enter}');
+        }
+
+        await expectFocusOn('Share', 1);
+      },
+    );
+
+    it('when a Button in the footer of a nested one is pressed', async ({
+      skip,
+    }) => {
+      if (isTray) skip('it covers "Link", which the mouse then hovers');
+
+      await openSubmenu(2);
+      await userEvent.click(button('Manage deep'));
+      await expectFocusOn('More', 2);
+    });
+
+    it('when Escape closes it from its footer', async () => {
+      await openSubmenu(1);
+      await press(TAB, () => button('Manage'));
+      await userEvent.keyboard('{Escape}');
+      await expectFocusOn('Share', 1);
+    });
+
+    it('when its Dismiss button is used', async () => {
+      await openSubmenu(1);
+      item('Link')
+        .closest('[data-placement]')!
+        .querySelector<HTMLElement>('button[aria-label="Dismiss"]')!
+        .click();
+      await expectFocusOn('Share', 1);
+    });
+
+    it('and still closes when the mouse leaves it after a press in it', async () => {
+      await openSubmenu(1);
+      await userEvent.click(button('Manage'));
+      await waitFor(() => expect(menus()).toHaveLength(1));
+
+      await userEvent.hover(item('Copy'));
+      await userEvent.hover(item('Share'));
+      await waitFor(() => expect(menus()).toHaveLength(2));
+      await moveMouseAway();
+      await waitFor(() => expect(menus()).toHaveLength(1));
+    });
+
+    if (!isInline) return;
+
+    it.each([1, 2])('when an item is picked, with %s open', async (depth) => {
+      await openSubmenu(depth);
+      await userEvent.keyboard('{Enter}');
+      await expectFocusOn('Share', 1);
+    });
+  },
+);
+
+describe('a submenu that closes by itself', () => {
+  it('gives focus back from the search of a CommandMenu', async () => {
+    renderWithRoot(
+      <MenuTrigger>
+        <Button>Open</Button>
+        <Menu>
+          <Menu.Item key="copy">Copy</Menu.Item>
+          <Menu.SubMenuTrigger key="labels-menu">
+            <Menu.Item key="labels">Labels</Menu.Item>
+            <CommandMenu searchPlaceholder="Find">
+              <CommandMenu.Item key="sales">Sales</CommandMenu.Item>
+            </CommandMenu>
+          </Menu.SubMenuTrigger>
+        </Menu>
+      </MenuTrigger>,
+    );
+    button('Open').focus();
+    await press('{Enter}', () => item('Copy'));
+    await press('{ArrowDown}', () => item('Labels'));
+    await press('{ArrowRight}', () => screen.getByPlaceholderText('Find'));
+
+    await userEvent.hover(item('Sales'));
+    await moveMouseAway();
+    await waitFor(() => expect(menus()).toHaveLength(1));
+    expect(item('Labels')).toHaveFocus();
+  });
+
+  it('leaves focus in a Dialog that its Button opened', async () => {
+    function ManageMenu() {
+      const [isOpen, setIsOpen] = useState(false);
+
+      return (
+        <>
+          <Menu aria-label="Actions">
+            {menuItems({
+              footer: <Button onPress={() => setIsOpen(true)}>Manage</Button>,
+            })}
+          </Menu>
+          <DialogContainer onDismiss={() => setIsOpen(false)}>
+            {isOpen ? (
+              <Dialog aria-label="Labels">
+                <Button>Save</Button>
+              </Dialog>
+            ) : null}
+          </DialogContainer>
+        </>
+      );
+    }
+
+    renderWithRoot(<ManageMenu />);
+    await openSubmenu(1);
+    await userEvent.click(button('Manage'));
+    await waitFor(() =>
+      expect(screen.queryAllByRole('menu', { hidden: true })).toHaveLength(1),
+    );
+    await settle();
+    expect(screen.getByRole('dialog')).toContainElement(
+      document.activeElement as HTMLElement,
+    );
+  });
+
+  it('leaves focus where a hover moved it', async () => {
+    renderWithRoot(<Menu aria-label="Actions">{menuItems()}</Menu>);
+    await openSubmenu(1);
+    await userEvent.hover(item('Link'));
+    await userEvent.hover(item('Copy'));
+    await waitFor(() => expect(menus()).toHaveLength(1));
+    expect(item('Copy')).toHaveFocus();
+  });
+});
+
+describe('a press inside an overlay opened from another', () => {
+  beforeAll(() => page.viewport(390, 844));
+  // Other specs in this project assume the default 414x896.
+  afterAll(() => page.viewport(414, 896));
+
+  const details = (
+    <Dialog aria-label="Details">
+      <Content>
+        <Button>Step</Button>
+      </Content>
+    </Dialog>
+  );
+
+  it.each([
+    {
+      name: 'a Dialog from a tray menu',
+      ui: (
+        <MenuTrigger mobileType="tray">
+          <Button>Open</Button>
+          <Menu
+            aria-label="Around"
+            footer={
+              <DialogTrigger type="modal">
+                <Button>Show</Button>
+                {details}
+              </DialogTrigger>
+            }
+          >
+            {menuItems()}
+          </Menu>
+        </MenuTrigger>
+      ),
+    },
+    {
+      name: 'a Dialog from a popover Dialog',
+      ui: (
+        <DialogTrigger type="popover">
+          <Button>Open</Button>
+          <Dialog aria-label="Around">
+            <DialogTrigger type="modal">
+              <Button data-popover-keep>Show</Button>
+              {details}
+            </DialogTrigger>
+          </Dialog>
+        </DialogTrigger>
+      ),
+    },
+  ])('leaves both open: $name', async ({ ui }) => {
+    renderWithRoot(ui);
+    await userEvent.click(button('Open'));
+    await waitFor(() => expect(button('Show')).toBeVisible());
+    await userEvent.click(button('Show'));
+    await waitFor(() => expect(button('Step')).toBeVisible());
+    await waitFor(() => expect(document.getAnimations()).toHaveLength(0));
+
+    await userEvent.click(button('Step'));
+    await settle();
+    expect(button('Step')).toHaveFocus();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(button('Show')).toHaveFocus());
+  });
+
+  it('leaves the menus open: an option of a Select in a submenu', async () => {
+    renderWithRoot(
+      <MenuTrigger>
+        <Button>Open</Button>
+        <Menu>
+          {menuItems({
+            footer: (
+              <Select aria-label="Sort">
+                <Select.Item key="name">Name</Select.Item>
+              </Select>
+            ),
+          })}
+        </Menu>
+      </MenuTrigger>,
+    );
+    button('Open').focus();
+    await press('{Enter}', () => item('Copy'));
+    await openSubmenu(1);
+    await userEvent.click(screen.getByRole('button', { name: /Sort/ }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Name' }));
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    await settle();
+    expect(menus()).toHaveLength(2);
+  });
+
+  it('leaves the list open: a menu from an option of a Select', async () => {
+    renderWithRoot(
+      <Select aria-label="Sort">
+        <Select.Item
+          key="name"
+          textValue="Name"
+          actions={
+            <MenuTrigger>
+              <Button data-popover-keep>Edit</Button>
+              <Menu footer={<Button>Manage</Button>}>{menuItems()}</Menu>
+            </MenuTrigger>
+          }
+        >
+          Name
+        </Select.Item>
+      </Select>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Sort/ }));
+    await waitFor(() => expect(button('Edit')).toBeVisible());
+    await waitFor(() => expect(document.getAnimations()).toHaveLength(0));
+    await userEvent.click(button('Edit'));
+    await waitFor(() => expect(button('Manage')).toBeVisible());
+    await waitFor(() => expect(document.getAnimations()).toHaveLength(0));
+    await userEvent.click(button('Manage'));
+    await waitFor(() => expect(menus()).toHaveLength(0));
+    await settle();
+    expect(screen.getByRole('listbox')).toBeVisible();
   });
 });

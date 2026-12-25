@@ -30,6 +30,7 @@ import { useOpenKey } from '../../hooks/use-open-key';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
 import {
   getOpenPopoverTrigger,
+  isInsideOverlay,
   usePopoverSync,
 } from '../../hooks/use-popover-sync';
 import { SlotProvider } from '../../providers/SlotProvider';
@@ -343,6 +344,10 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
     // again with new props" flows. Reading `state.isOpen` directly is safe
     // because `useEvent` always sees the latest closure.
     if (!state.isOpen) return false;
+
+    // React Aria asks every open overlay about a press, not only the topmost.
+    // One in a sub-menu or a dialog opened from this menu isn't outside it.
+    if (isInsideOverlay(el, menuPopoverRef.current)) return false;
 
     // A press on our OWN trigger's actions run — an `ItemButton` row's
     // `actions` — is not a press outside. The run is rendered as a sibling of
