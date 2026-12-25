@@ -88,6 +88,49 @@ describe('a press inside an iframe outside an open overlay', () => {
     await settle();
     expect(document.activeElement).toBe(screen.getByTitle('App'));
   });
+
+  // A press elsewhere on the page closes only the dialog.
+  it.each(['the menu', 'a submenu'])(
+    'closes a dialog and the menus it was opened from: %s',
+    async (from) => {
+      const footer = (
+        <DialogTrigger type="popover">
+          <Button data-popover-keep>Show</Button>
+          <Dialog aria-label="Details">Details</Dialog>
+        </DialogTrigger>
+      );
+
+      renderWithRoot(
+        <>
+          <Frame />
+          <MenuTrigger>
+            <Button>Actions</Button>
+            <Menu footer={from === 'the menu' ? footer : undefined}>
+              <Menu.SubMenuTrigger>
+                <Menu.Item key="share">Share</Menu.Item>
+                <Menu footer={from === 'a submenu' ? footer : undefined}>
+                  <Menu.Item key="link">Link</Menu.Item>
+                </Menu>
+              </Menu.SubMenuTrigger>
+            </Menu>
+          </MenuTrigger>
+        </>,
+      );
+      await openActionsMenu();
+      if (from === 'a submenu') {
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Share' }));
+      }
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Show' }),
+      );
+      await screen.findByRole('dialog', { name: 'Details' });
+
+      await pressInFrame();
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(screen.queryAllByRole('menu')).toEqual([]));
+    },
+  );
 });
 
 describe('a press inside an iframe leaves an overlay open', () => {
