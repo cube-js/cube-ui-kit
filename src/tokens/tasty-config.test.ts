@@ -152,9 +152,73 @@ export function Consumer() {
       <Layout styles={{ container: 'page / inline-size' }} />
       <Layout.Header border="none" />
       <Layout.Panel fill="#surface-2" />
+      <GridLayout.Panel fill="#surface-2" />
+      <GridLayout.PanelHeader border="none" />
+      <GridLayout.Header border="none" />
+      <GridLayout.Header fill="#surface-2" />
+      <GridLayout.Pane border="right" />
       <Placeholder padding="2x" />
       {/* oxlint-disable-next-line tasty/no-protected-restyle -- a reasoned override */}
       <Button fill="#purple" />
+    </>
+  );
+}
+`;
+
+// Containers whose `fade` masks only the consumer's content.
+const FADE_ALLOWED = [
+  'Content',
+  'Header',
+  'Footer',
+  'Panel',
+  'Layout',
+  'GridLayout',
+  'Layout.Content',
+  'Layout.Header',
+  'Layout.Footer',
+  'Layout.Toolbar',
+  'Layout.Block',
+  'Layout.Flex',
+  'Layout.Grid',
+  'Layout.Center',
+  'Layout.Container',
+  'GridLayout.Content',
+  'GridLayout.Header',
+  'GridLayout.Footer',
+  'GridLayout.Toolbar',
+  'GridLayout.Block',
+  'GridLayout.Flex',
+  'GridLayout.Grid',
+];
+
+// Containers whose `fade` would also mask what UI Kit draws in them.
+const FADE_REPORTED = [
+  'Card',
+  'Alert',
+  'Result',
+  'Skeleton',
+  'ResizablePanel',
+  'Layout.Pane',
+  'Layout.Panel',
+  'Layout.PanelHeader',
+  'GridLayout.Pane',
+  'GridLayout.Panel',
+  'GridLayout.PanelHeader',
+];
+
+function fadeUsages(names: string[]) {
+  return names.flatMap((name) => [
+    `<${name} fade="1x top" />`,
+    `<${name} styles={{ fade: '1x top' }} />`,
+  ]);
+}
+
+const FADE = `import { Alert, Card, Content, Footer, GridLayout, Header, Layout, Panel, ResizablePanel, Result, Skeleton } from '@cube-dev/ui-kit';
+
+export function Fade() {
+  return (
+    <>
+      ${fadeUsages([...FADE_ALLOWED, ...FADE_REPORTED]).join('\n      ')}
     </>
   );
 }
@@ -367,10 +431,10 @@ describe('tasty.config.ts', () => {
   // and a component's own prop named like a style passes, while that name on
   // a component that doesn't own it (`<Button filter>`) is reported. A
   // sub-component counts as its export (`Button.Split`) unless the config
-  // names it (`Button.Group`). A field's popover, list and label take sizes,
-  // and its header and footer, like a menu's, a container's layout and a
-  // fill, while its trigger, a menu's items and any other look on them are
-  // reported.
+  // names it (`Button.Group`), and `GridLayout`'s follow the `Layout` ones they
+  // are. A field's popover, list and label take sizes, and its header and
+  // footer, like a menu's, a container's layout and a fill, while its trigger,
+  // a menu's items and any other look on them are reported.
   it('protects components for a consumer that extends it', () => {
     const reported = lintConsumer(['no-protected-restyle'], {
       'CopyButton.tsx': COPY_BUTTON,
@@ -401,8 +465,21 @@ describe('tasty.config.ts', () => {
         '<Layout.Header border="none" />',
         '<Skeleton layout="topbar" border="none" />',
         '<Layout.Panel fill="#surface-2" />',
+        '<GridLayout.Panel fill="#surface-2" />',
+        '<GridLayout.PanelHeader border="none" />',
+        '<GridLayout.Header border="none" />',
         '<Placeholder padding="2x" />',
       ].sort(),
     );
+  }, 30_000);
+
+  // `fade` masks the edges of the consumer's scrolling content, unless the
+  // mask would also reach a surface, a resize handle or placeholders.
+  it('lets a container fade its content, but not what UI Kit draws', () => {
+    const reported = lintConsumer(['no-protected-restyle'], {
+      'Fade.tsx': FADE,
+    });
+
+    expect(reported).toEqual(fadeUsages(FADE_REPORTED).sort());
   }, 30_000);
 });
