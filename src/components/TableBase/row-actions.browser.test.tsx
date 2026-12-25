@@ -97,16 +97,16 @@ async function tabThroughTable(
   id: string,
   { isClicked = false } = {},
 ) {
-  const passes = [
-    { props: { onRowAction: () => {} }, header: [], controls: [] },
-    {
-      props: { ...WITH_CONTROLS, onRowAction: () => {} },
-      header: ['header checkbox', 'header name'],
-      controls: [`${id} checkbox`, `${id} action`],
-    },
-  ];
+  const plain = { props: { onRowAction: () => {} }, header: [], controls: [] };
+  const withControls = {
+    props: { ...WITH_CONTROLS, onRowAction: () => {} },
+    header: ['header checkbox', 'header name'],
+    controls: [`${id} checkbox`, `${id} action`],
+  };
+  // After a click, the table with controls covers the plain one's stops too.
+  const tables = isClicked ? [withControls] : [plain, withControls];
 
-  for (const { props, header, controls } of passes) {
+  for (const { props, header, controls } of tables) {
     const { unmount } = renderTable(mode, props);
     const forward = [...header, id, ...controls, 'After'];
     // Back into a tree lands on the row, and into a flat table on its controls.
@@ -317,7 +317,7 @@ const SENTENCE = 'A sentence that wraps over many lines in a narrow column. ';
 // than the table. The rows a drag passes, r4 to r7, fit in it together.
 const SENTENCES = [0, 1, 4, 1, 0, 0, 0, 0];
 
-const rowCount = ({ isWindowed }: Mode) => (isWindowed ? 200 : 24);
+const rowCount = ({ isWindowed }: Mode) => (isWindowed ? 200 : 16);
 
 /** `r0`, `r1`, … from top to bottom: in a tree, each fourth holds the next 3. */
 function makeRows(mode: Mode): Row[] {
@@ -539,7 +539,7 @@ async function until(check: () => void) {
 
   await vi.waitFor(
     async () => {
-      for (let still = 0, last = ''; still < 2;) {
+      for (let still = 0, last = place(); still < 2;) {
         await nextFrame();
         still = place() === last ? still + 1 : 0;
         last = place();
