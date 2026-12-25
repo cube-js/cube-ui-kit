@@ -265,7 +265,8 @@ describe('Tabs rename that ends with focus moving away', () => {
     await user.keyboard('{Tab}');
 
     await waitFor(() => expect(renameInput()).not.toBeInTheDocument());
-    expect(onTitleChange).toHaveBeenCalledWith('b', 'x');
+    // `Tabs` reports the title a frame later.
+    await waitFor(() => expect(onTitleChange).toHaveBeenCalledWith('b', 'x'));
     // Give a late refocus the chance to show.
     await new Promise((resolve) => setTimeout(resolve, 100));
 
@@ -288,7 +289,8 @@ describe('Tabs rename that ends with focus moving away', () => {
     await user.click(outside);
 
     await waitFor(() => expect(renameInput()).not.toBeInTheDocument());
-    expect(onTitleChange).toHaveBeenCalledWith('b', 'x');
+    // `Tabs` reports the title a frame later.
+    await waitFor(() => expect(onTitleChange).toHaveBeenCalledWith('b', 'x'));
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     expect(outside).toHaveFocus();
