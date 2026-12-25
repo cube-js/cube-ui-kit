@@ -18,7 +18,7 @@ const items = () => [
 ];
 
 function ContextMenuTarget() {
-  const { targetRef, rendered } = useContextMenu<HTMLButtonElement>(
+  const { targetRef, rendered, isOpen } = useContextMenu<HTMLButtonElement>(
     () => (
       <Menu aria-label="Row actions" footer={<Button>Manage</Button>}>
         {items()}
@@ -29,7 +29,7 @@ function ContextMenuTarget() {
 
   return (
     <>
-      <button ref={targetRef} type="button">
+      <button ref={targetRef} data-is-open={isOpen} type="button">
         Open
       </button>
       {rendered}
@@ -47,17 +47,17 @@ const name = (el: Element | null | undefined) =>
 
 export function hangSteps({
   repeat,
-  frameDelays = [0],
+  kinds = ['useContextMenu', 'MenuTrigger'],
+  loop = false,
   load = 0,
 }: {
   repeat: number;
-  frameDelays?: number[];
+  kinds?: string[];
+  loop?: boolean;
   load?: number;
 }) {
   const cases = Array.from({ length: repeat }, (_, i) => i).flatMap((run) =>
-    frameDelays.flatMap((delay) =>
-      ['useContextMenu', 'MenuTrigger'].map((kind) => ({ kind, delay, run })),
-    ),
+    kinds.map((kind) => ({ kind, run })),
   );
 
   describe.runIf(server.browser === 'webkit')('hang', () => {
@@ -78,144 +78,205 @@ export function hangSteps({
       }),
     );
 
-    it.each(cases)('$kind frames+$delay #$run', async ({ kind, delay }) => {
-      const log: string[] = [];
-      const t0 = performance.now();
-      let last = t0;
-      let result = 'UNFINISHED';
+    it.each(cases)(
+      '$kind #$run',
+      async ({ kind, run }) => {
+        const log: string[] = [];
+        const t0 = performance.now();
+        let last = t0;
+        let result = 'UNFINISHED';
+        let looping = false;
 
-      const at = (message: string) => {
-        const now = performance.now();
-        const tray = document.querySelector('[data-overlay-layer]');
-        const phase = tray
-          ? tray
-              .getAttributeNames()
-              .filter((n) => /^data-(open|enter|exit|unm)/.test(n))
-              .map((n) => n.slice(5))
-              .join('+')
-          : 'none';
+        const isClosed = () => {
+          const target = [
+            ...document.querySelectorAll('[data-is-open], [aria-expanded]'),
+          ].find((el) => el.textContent?.trim() === 'Open');
+          return (
+            (target?.getAttribute('data-is-open') ??
+              target?.getAttribute('aria-expanded')) !== 'true'
+          );
+        };
 
-        log.push(
-          `${Math.round(now - t0)} ${message} | ${name(document.activeElement)} tray=${phase}@${tray ? Math.round(tray.getBoundingClientRect().top) : ''} anims=${document.getAnimations().length} y=${window.scrollY}/${document.documentElement.scrollHeight} menus=${document.querySelectorAll('[role=menu]').length} page=${document.hasFocus()}`,
-        );
-        last = now;
-      };
+        const at = (message: string) => {
+          const now = performance.now();
+          const tray = document.querySelector('[data-overlay-layer]');
+          const phase = tray
+            ? tray
+                .getAttributeNames()
+                .filter((n) => /^data-(open|enter|exit|unm)/.test(n))
+                .map((n) => n.slice(5))
+                .join('+')
+            : 'none';
 
-      const onScroll = (event: Event) =>
-        at(
-          `  SCROLL ${event.target instanceof Element ? name(event.target) : 'document'}`,
-        );
-      const onKey = (event: Event) =>
-        at(`  ${event.type} ${(event as KeyboardEvent).key}`);
-      const onFocus = (event: Event) =>
-        at(
-          `  ${event.type} ${event.target instanceof Element ? name(event.target) : 'window'}`,
-        );
-      const events: [string, (event: Event) => void][] = [
-        ['scroll', onScroll],
-        ['keydown', onKey],
-        ['keyup', onKey],
-        ['focus', onFocus],
-        ['blur', onFocus],
-      ];
-      events.forEach(([type, fn]) => window.addEventListener(type, fn, true));
+          log.push(
+            `${Math.round(now - t0)} ${message} | ${name(document.activeElement)} tray=${phase}@${tray ? Math.round(tray.getBoundingClientRect().top) : ''} anims=${document.getAnimations().length} y=${window.scrollY}/${document.documentElement.scrollHeight} menus=${document.querySelectorAll('[role=menu]').length} closed=${isClosed()} ${document.visibilityState}`,
+          );
+          last = now;
+        };
 
-      onTestFinished(() => {
-        events.forEach(([type, fn]) =>
-          window.removeEventListener(type, fn, true),
-        );
-        window.requestAnimationFrame = realFrame;
-        const total = Math.round(last - t0);
+        const onScroll = (event: Event) =>
+          at(
+            `  SCROLL ${event.target instanceof Element ? name(event.target) : 'document'}`,
+          );
+        const onKey = (event: Event) =>
+          at(`  ${event.type} ${(event as KeyboardEvent).key}`);
+        const onFocus = (event: Event) =>
+          at(
+            `  ${event.type} ${event.target instanceof Element ? name(event.target) : 'window'}`,
+          );
+        const events: [string, (event: Event) => void][] = [
+          ['scroll', onScroll],
+          ['keydown', onKey],
+          ['keyup', onKey],
+          ['focus', onFocus],
+          ['blur', onFocus],
+        ];
+        events.forEach(([type, fn]) => window.addEventListener(type, fn, true));
 
-        at('finished');
-        console.log(
-          `TIMELINE ${kind} delay=${delay} load=${load} ${result} ${total}ms` +
-            (result === 'ok' && total < 4000 ? '' : `\n${log.join('\n')}`),
-        );
-      });
+        onTestFinished(() => {
+          events.forEach(([type, fn]) =>
+            window.removeEventListener(type, fn, true),
+          );
+          looping = false;
+          const total = Math.round(last - t0);
 
-      const command = async (keys: string) => {
-        at(`> ${keys}`);
-        await userEvent.keyboard(keys);
-        at(`< ${keys}`);
-      };
-      const until = async (what: string, ok: () => boolean) => {
-        const start = performance.now();
+          at('finished');
+          console.log(
+            `TIMELINE ${kind} loop=${loop} load=${load} #${run} ${result} ${total}ms` +
+              (result === 'ok' && total < 4000 ? '' : `\n${log.join('\n')}`),
+          );
+        });
 
-        result = `HANGS in ${what}`;
-        while (!ok()) {
-          if (performance.now() - start > 6000) {
-            result = `STUCK ${what}`;
-            at(result);
-            throw new Error(result);
+        const command = async (keys: string) => {
+          at(`> ${keys}`);
+          await userEvent.keyboard(keys);
+          at(`< ${keys}`);
+        };
+        // What brings the frames back: only asking for one, a change of the page, or
+        // the mouse.
+        const nudge = async () => {
+          const steps: [string, () => unknown][] = [
+            ['only a frame request', () => {}],
+            [
+              'a style change',
+              () => {
+                document.body.style.outline = '1px solid red';
+              },
+            ],
+            [
+              'the mouse',
+              () => userEvent.hover(document.body, { force: true }),
+            ],
+          ];
+
+          for (const [what, act] of steps) {
+            let frames = 0;
+            let timers = 0;
+            let first = -1;
+            const start = performance.now();
+            const tick = () => {
+              if (!frames++) first = Math.round(performance.now() - start);
+              if (performance.now() - start < 1500) realFrame(tick);
+            };
+
+            realFrame(tick);
+            act();
+            while (performance.now() - start < 1500) {
+              await sleep(10);
+              timers++;
+            }
+            at(
+              `  NUDGE ${what}: ${frames} frames, the first after ${first} ms, ${timers} timers`,
+            );
           }
-          await sleep(20);
+          document.body.style.outline = '';
+        };
+        const until = async (what: string, ok: () => boolean) => {
+          const start = performance.now();
+
+          result = `HANGS in ${what}`;
+          while (!ok()) {
+            if (performance.now() - start > 5000) {
+              result = `STUCK ${what}`;
+              at(result);
+              await nudge();
+              throw new Error(result);
+            }
+            await sleep(20);
+          }
+          at(what);
+          result = `HANGS after ${what}`;
+        };
+        const item = (label: string) =>
+          screen.queryByRole('menuitem', { name: label });
+        const button = (label: string) =>
+          screen.queryByRole('button', { name: label });
+        const focused = (el: () => HTMLElement | null) => () =>
+          !!el() && document.activeElement === el();
+        const menus = (count: number) => () =>
+          screen.queryAllByRole('menu').length === count;
+
+        renderWithRoot(
+          <>
+            <Button>Before</Button>
+            {kind === 'useContextMenu' ? (
+              <ContextMenuTarget />
+            ) : (
+              <MenuTrigger mobileType="tray">
+                <Button>Open</Button>
+                <Menu footer={<Button>Manage</Button>}>{items()}</Menu>
+              </MenuTrigger>
+            )}
+            <Button>After</Button>
+          </>,
+        );
+
+        if (loop) {
+          const tick = () => {
+            if (looping) realFrame(tick);
+          };
+          looping = true;
+          tick();
         }
-        at(what);
-        result = `HANGS after ${what}`;
-      };
-      const item = (label: string) =>
-        screen.queryByRole('menuitem', { name: label });
-      const button = (label: string) =>
-        screen.queryByRole('button', { name: label });
-      const focused = (el: () => HTMLElement | null) => () =>
-        !!el() && document.activeElement === el();
-      const menus = (count: number) => () =>
-        screen.queryAllByRole('menu').length === count;
 
-      renderWithRoot(
-        <>
-          <Button>Before</Button>
-          {kind === 'useContextMenu' ? (
-            <ContextMenuTarget />
-          ) : (
-            <MenuTrigger mobileType="tray">
-              <Button>Open</Button>
-              <Menu footer={<Button>Manage</Button>}>{items()}</Menu>
-            </MenuTrigger>
-          )}
-          <Button>After</Button>
-        </>,
-      );
-
-      if (delay) {
-        window.requestAnimationFrame = (callback) =>
-          setTimeout(() => realFrame(callback), delay) as unknown as number;
-      }
-
-      button('Open')!.focus();
-      await command(
-        kind === 'useContextMenu' ? '{Shift>}{F10}{/Shift}' : '{Enter}',
-      );
-      await until(
-        'Copy focused',
-        focused(() => item('Copy')),
-      );
-      await until('no animations', () => document.getAnimations().length === 0);
-      item('Share')!.focus();
-      await command('{ArrowRight}');
-      await until(
-        'Link focused',
-        focused(() => item('Link')),
-      );
-      await command('{Tab}');
-      await until(
-        'Manage focused',
-        focused(() => button('Manage')),
-      );
-      await until('one menu', menus(1));
-      await command('{Tab}');
-      await until(
-        'Share focused',
-        focused(() => item('Share')),
-      );
-      await command('{Escape}');
-      await until('no menu', menus(0));
-      await until(
-        'Open focused',
-        focused(() => button('Open')),
-      );
-      result = 'ok';
-    });
+        button('Open')!.focus();
+        await command(
+          kind === 'useContextMenu' ? '{Shift>}{F10}{/Shift}' : '{Enter}',
+        );
+        await until(
+          'Copy focused',
+          focused(() => item('Copy')),
+        );
+        await until(
+          'no animations',
+          () => document.getAnimations().length === 0,
+        );
+        item('Share')!.focus();
+        await command('{ArrowRight}');
+        await until(
+          'Link focused',
+          focused(() => item('Link')),
+        );
+        await command('{Tab}');
+        await until(
+          'Manage focused',
+          focused(() => button('Manage')),
+        );
+        await until('one menu', menus(1));
+        await command('{Tab}');
+        await until(
+          'Share focused',
+          focused(() => item('Share')),
+        );
+        await command('{Escape}');
+        await until('no menu', menus(0));
+        await until(
+          'Open focused',
+          focused(() => button('Open')),
+        );
+        result = 'ok';
+      },
+      60000,
+    );
   });
 }

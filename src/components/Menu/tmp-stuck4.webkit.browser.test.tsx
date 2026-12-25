@@ -1,3 +1,3 @@
 import { hangSteps } from './tmp-hang-steps';
 
-hangSteps({ repeat: 8, load: 4 });
+hangSteps({ repeat: 2, load: 8 });
