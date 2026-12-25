@@ -30,6 +30,7 @@ import { useOpenKey } from '../../hooks/use-open-key';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
 import {
   getOpenPopoverTrigger,
+  hasOverlayOpenedFrom,
   isInsideOverlay,
   usePopoverSync,
 } from '../../hooks/use-popover-sync';
@@ -348,6 +349,10 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
     // React Aria asks every open overlay about a press, not only the topmost.
     // One in a sub-menu or a dialog opened from this menu isn't outside it.
     if (isInsideOverlay(el, menuPopoverRef.current)) return false;
+
+    // With such a dialog on top, a press outside is that dialog's alone. A
+    // sub-menu closes together with the menu, so it doesn't count.
+    if (hasOverlayOpenedFrom(menuPopoverRef.current)) return false;
 
     // A press on our OWN trigger's actions run — an `ItemButton` row's
     // `actions` — is not a press outside. The run is rendered as a sibling of

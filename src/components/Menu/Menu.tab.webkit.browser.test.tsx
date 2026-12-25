@@ -20,7 +20,8 @@ import { useContextMenu } from './use-context-menu';
  * a tray. The plain cases run in `overlays.browser.test.tsx`; these are the
  * nested submenus, Shift+Tab, a menu inside a Dialog and a submenu in a tray.
  * Then how a tray holds focus, and where focus goes as it closes. Last, a
- * submenu that closes by itself, and a press inside what a menu opened.
+ * submenu that closes by itself, a press inside what a menu opened, and a press
+ * outside a Dialog that a menu opened.
  *
  * In WebKit too: a key moves focus from the element focused while it was
  * handled, and each engine does that on its own.
@@ -586,6 +587,9 @@ describe.each(MENUS)(
       if (!isInline) {
         button('Open').focus();
         await press('{Enter}', () => screen.getAllByRole('menuitem')[0]);
+        // In place: a tray that still slides in puts another item under the
+        // mouse that pressed a Button, and the hover takes the focus.
+        await waitFor(() => expect(document.getAnimations()).toHaveLength(0));
       }
     });
 
@@ -878,4 +882,202 @@ describe('a press inside an overlay opened from another', () => {
     await settle();
     expect(screen.getByRole('listbox')).toBeVisible();
   });
+});
+
+/**
+ * A press that doesn't move the mouse. A real one also leaves the submenu,
+ * which closes it by itself: the cases of the mouse leaving are apart.
+ */
+function pressInPlace(target: Element) {
+  const { x, y } = target.getBoundingClientRect();
+  const init = {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    detail: 1,
+    clientX: x + 1,
+    clientY: y + 1,
+  };
+  const pointer = { ...init, pointerId: 1, pointerType: 'mouse' };
+
+  target.dispatchEvent(new PointerEvent('pointerdown', pointer));
+  target.dispatchEvent(new MouseEvent('mousedown', init));
+  target.dispatchEvent(new PointerEvent('pointerup', pointer));
+  target.dispatchEvent(new MouseEvent('mouseup', init));
+  target.dispatchEvent(new PointerEvent('click', pointer));
+}
+
+describe('a Dialog opened from a menu', () => {
+  beforeAll(() => page.viewport(1000, 900));
+  // Other specs in this project assume the default 414x896.
+  afterAll(() => page.viewport(414, 896));
+
+  interface DialogCase {
+    type: 'modal' | 'popover';
+    isDismissable: boolean;
+    /** How many submenus are open: 0 for a Dialog in the menu's own footer. */
+    depth: number;
+  }
+
+  const casesOf = (type: DialogCase['type'], depths: number[]): DialogCase[] =>
+    depths.flatMap((depth) =>
+      [true, false].map((isDismissable) => ({ type, isDismissable, depth })),
+    );
+
+  // A modal Dialog hides the menus behind it from assistive technology.
+  const menuCount = () =>
+    screen.queryAllByRole('menu', { hidden: true }).length;
+  const dialog = () => screen.queryByRole('dialog', { name: 'Details' });
+
+  /** Opens the menu and its submenus, down to the one with the Dialog. */
+  async function openMenus(
+    { type, isDismissable, depth }: DialogCase,
+    onPressOutside?: () => void,
+  ) {
+    const footer = (
+      <DialogTrigger type={type} isDismissable={isDismissable}>
+        <Button data-popover-keep>Show</Button>
+        {(close) => (
+          <Dialog aria-label="Details">
+            <Content>
+              <Button onPress={close}>Done</Button>
+            </Content>
+          </Dialog>
+        )}
+      </DialogTrigger>
+    );
+
+    renderWithRoot(
+      <>
+        <MenuTrigger>
+          <Button>Open</Button>
+          <Menu footer={depth === 0 ? footer : undefined}>
+            {menuItems({
+              footer: depth === 1 ? footer : undefined,
+              deepFooter: depth === 2 ? footer : undefined,
+            })}
+          </Menu>
+        </MenuTrigger>
+        <div style={{ position: 'fixed', right: 0, bottom: 0 }}>
+          <Button onPress={onPressOutside}>Outside</Button>
+          <p>Corner</p>
+        </div>
+      </>,
+    );
+    button('Open').focus();
+    await press('{Enter}', () => item('Copy'));
+    if (depth > 0) await openSubmenu(depth);
+  }
+
+  async function openDialog() {
+    // The mouse stays over the submenu: a backdrop that opens under it counts
+    // as the submenu, and one that goes away leaves it there.
+    await userEvent.hover(button('Show'));
+    button('Show').focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(button('Done')).toBeVisible());
+    await waitFor(() => expect(document.getAnimations()).toHaveLength(0));
+  }
+
+  async function expectOnlyDialogTookPress({
+    isDismissable,
+    depth,
+  }: DialogCase) {
+    await settle();
+    expect(dialog() === null).toBe(isDismissable);
+    expect(menuCount()).toBe(depth + 1);
+  }
+
+  it.each([...casesOf('modal', [1, 2]), ...casesOf('popover', [1, 2])])(
+    'takes a press outside alone: $type, isDismissable=$isDismissable, $depth open',
+    async (dialogCase) => {
+      await openMenus(dialogCase);
+      await openDialog();
+
+      pressInPlace(
+        dialogCase.type === 'modal'
+          ? screen.getByTestId('Underlay')
+          : screen.getByText('Corner'),
+      );
+      await expectOnlyDialogTookPress(dialogCase);
+
+      if (!dialogCase.isDismissable) {
+        button('Done').focus();
+        await userEvent.keyboard('{Enter}');
+      }
+      await waitFor(() => expect(button('Show')).toHaveFocus());
+
+      // With nothing on top, one press closes them all.
+      pressInPlace(screen.getByText('Corner'));
+      await waitFor(() => expect(menuCount()).toBe(0));
+    },
+  );
+
+  it.each(casesOf('popover', [0, 1, 2]))(
+    'leaves the menus open on a press on a Button outside: isDismissable=$isDismissable, $depth open',
+    async (dialogCase) => {
+      const onPress = vi.fn();
+      await openMenus(dialogCase, onPress);
+      await openDialog();
+
+      pressInPlace(button('Outside'));
+      await expectOnlyDialogTookPress(dialogCase);
+      expect(onPress).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(casesOf('popover', [1, 2]))(
+    'stays when the mouse leaves the submenu: isDismissable=$isDismissable, $depth open',
+    async (dialogCase) => {
+      const { depth } = dialogCase;
+      await openMenus(dialogCase);
+      await userEvent.click(button('Show'));
+      await waitFor(() => expect(button('Done')).toBeVisible());
+      await userEvent.hover(screen.getByText('Corner'));
+      await settle();
+      expect(dialog()).toBeVisible();
+      expect(menuCount()).toBe(depth + 1);
+
+      // Closed, it leaves the submenus to the mouse again.
+      button('Done').focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(dialog()).toBeNull());
+      await userEvent.hover(button('Show'));
+      await userEvent.hover(screen.getByText('Corner'));
+      await waitFor(() => expect(menuCount()).toBe(1));
+      expect(item('Share')).toHaveFocus();
+    },
+  );
+});
+
+describe('a press outside an inline menu', () => {
+  function ContextMenuTarget() {
+    const { targetRef, rendered } = useContextMenu<HTMLDivElement>(() => (
+      <Menu aria-label="Row actions">{menuItems()}</Menu>
+    ));
+
+    return (
+      <div ref={targetRef}>
+        {rendered}
+        Cell
+      </div>
+    );
+  }
+
+  // Only the first submenu handles this press, so the nested one on top of it
+  // must not count as an overlay that takes the press.
+  it.each([1, 2])(
+    'in a context-menu target closes its submenus, with %s open',
+    async (depth) => {
+      renderWithRoot(
+        <>
+          <Menu aria-label="Actions">{menuItems()}</Menu>
+          <ContextMenuTarget />
+        </>,
+      );
+      await openSubmenu(depth);
+      pressInPlace(screen.getByText('Cell'));
+      await waitFor(() => expect(menus()).toHaveLength(1));
+    },
+  );
 });

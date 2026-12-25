@@ -25,7 +25,11 @@ import {
   DEFAULT_CONTAINER_PADDING,
   useOverlayPosition,
 } from '../../hooks/use-overlay-position';
-import { isInsideOverlay, usePopoverSync } from '../../hooks/use-popover-sync';
+import {
+  hasOverlayOpenedFrom,
+  isInsideOverlay,
+  usePopoverSync,
+} from '../../hooks/use-popover-sync';
 import { generateRandomId } from '../../utils/random';
 import { Popover } from '../Modal/Popover';
 
@@ -392,14 +396,18 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     }
   };
 
+  // The mouse is over neither the trigger nor the submenu, and no overlay
+  // opened from the submenu, such as a dialog, would close with it.
+  const canCloseOnLeave = () =>
+    !isHoveringRef.current &&
+    !isHoveringSubmenuRef.current &&
+    !hasOverlayOpenedFrom(popoverRef.current);
+
   const checkShouldClose = () => {
-    // Only close if mouse is not over trigger OR submenu
-    if (!isHoveringRef.current && !isHoveringSubmenuRef.current) {
+    if (canCloseOnLeave()) {
       hoverCloseTimerRef.current = setTimeout(() => {
         // Double check before closing
-        if (!isHoveringRef.current && !isHoveringSubmenuRef.current) {
-          closeSubmenu();
-        }
+        if (canCloseOnLeave()) closeSubmenu();
       }, 300);
     }
   };
@@ -535,6 +543,9 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
 
     // As in `MenuTrigger`: a press in an overlay opened from this submenu.
     if (isInsideOverlay(el, popoverRef.current)) return false;
+
+    // With such an overlay on top, a press outside is that overlay's alone.
+    if (hasOverlayOpenedFrom(popoverRef.current)) return false;
 
     // Collapse the chain after the press, so the pressed control gets it
     // first. An inline root menu (no `MenuTrigger`) has no close of its own,

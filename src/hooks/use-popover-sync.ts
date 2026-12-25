@@ -147,6 +147,22 @@ export function isInsideOverlay(
 }
 
 /**
+ * Whether an overlay opened from inside `container`, such as a dialog, is open
+ * on top of it. A submenu doesn't count: it closes together with its menu.
+ */
+export function hasOverlayOpenedFrom(container: Element | null): boolean {
+  return [...openPopovers.values()].some((entry) => {
+    const trigger = entry.getTriggerEl();
+
+    // Only a submenu has a menu item, the `<li>`, as its trigger.
+    return (
+      !trigger?.matches('li[data-popover-trigger]') &&
+      isInsideOverlay(trigger, container)
+    );
+  });
+}
+
+/**
  * Coordinates the "only one popover open at a time" invariant via the EventBus.
  *
  * - When `isOpen` flips `false -> true`, emits `popover:open` once.
