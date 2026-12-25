@@ -254,10 +254,9 @@ export default {
     },
     // Layout's sections draw no fill, so the backdrop is the consumer's; their
     // border is UI Kit's, which separates stacked sections or underlines a
-    // header, so it stays protected. A `Skeleton` is the same: it lays its
-    // placeholders out in a plain `Flow`, `Space` or `Grid`, so a fill behind
-    // them is the backdrop of the region it stands in for, while the line
-    // under its `topbar` layout is UI Kit's.
+    // header, so it stays protected. `fade` masks the edges of the consumer's
+    // scrolling content, like `overflow`, so containers without a surface keep
+    // it, unless the mask would also fade something UI Kit draws.
     {
       source: '@cube-dev/ui-kit',
       include: [
@@ -270,25 +269,39 @@ export default {
         'Layout.Grid',
         'Layout.Center',
         'Layout.Container',
-        'Skeleton',
       ],
+      allowedStyleProps: [...containerStyleProps, 'fill', 'fade'],
+    },
+    // A `Skeleton` lays its placeholders out in a plain `Flow`, `Space` or
+    // `Grid`, so a fill behind them is the backdrop of the region it stands in
+    // for. The line under its `topbar` layout and the placeholders are UI
+    // Kit's, so it takes neither `border` nor `fade`.
+    {
+      source: '@cube-dev/ui-kit',
+      include: ['Skeleton'],
       allowedStyleProps: [...containerStyleProps, 'fill'],
+    },
+    // Frames whose `fade` would also mask what UI Kit draws in them: a resize
+    // handle, or a panel's surface. The member paths would otherwise take
+    // `fade` from `Layout` and `GridLayout` below.
+    {
+      source: '@cube-dev/ui-kit',
+      include: [
+        'ResizablePanel',
+        'Layout.Pane',
+        'GridLayout.Pane',
+        'GridLayout.Panel',
+        'GridLayout.PanelHeader',
+      ],
+      allowedStyleProps: [...containerStyleProps, 'fill', 'border'],
     },
     // Frames that draw neither a fill nor a border, such as a page `Layout`
     // or a plain `Panel`: there is no surface to protect, so a fill or a
     // border on one is the consumer's, as on a `Block`.
     {
       source: '@cube-dev/ui-kit',
-      include: [
-        'Panel',
-        'ResizablePanel',
-        'Content',
-        'Header',
-        'Footer',
-        'Layout',
-        'GridLayout',
-      ],
-      allowedStyleProps: [...containerStyleProps, 'fill', 'border'],
+      include: ['Panel', 'Content', 'Header', 'Footer', 'Layout', 'GridLayout'],
+      allowedStyleProps: [...containerStyleProps, 'fill', 'border', 'fade'],
     },
     // A placeholder stands in for content of any shape, so `radius` is its
     // shape, like `dimension`.

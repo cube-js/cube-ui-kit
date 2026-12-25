@@ -160,6 +160,59 @@ export function Consumer() {
 }
 `;
 
+// Containers whose `fade` masks only the consumer's content.
+const FADE_ALLOWED = [
+  'Content',
+  'Header',
+  'Footer',
+  'Panel',
+  'Layout',
+  'GridLayout',
+  'Layout.Content',
+  'Layout.Header',
+  'Layout.Footer',
+  'Layout.Toolbar',
+  'Layout.Block',
+  'Layout.Flex',
+  'Layout.Grid',
+  'Layout.Center',
+  'Layout.Container',
+  'GridLayout.Content',
+];
+
+// Containers whose `fade` would also mask what UI Kit draws in them.
+const FADE_REPORTED = [
+  'Card',
+  'Alert',
+  'Result',
+  'Skeleton',
+  'ResizablePanel',
+  'Layout.Pane',
+  'Layout.Panel',
+  'Layout.PanelHeader',
+  'GridLayout.Pane',
+  'GridLayout.Panel',
+  'GridLayout.PanelHeader',
+];
+
+function fadeUsages(names: string[]) {
+  return names.flatMap((name) => [
+    `<${name} fade="1x top" />`,
+    `<${name} styles={{ fade: '1x top' }} />`,
+  ]);
+}
+
+const FADE = `import { Alert, Card, Content, Footer, GridLayout, Header, Layout, Panel, ResizablePanel, Result, Skeleton } from '@cube-dev/ui-kit';
+
+export function Fade() {
+  return (
+    <>
+      ${fadeUsages([...FADE_ALLOWED, ...FADE_REPORTED]).join('\n      ')}
+    </>
+  );
+}
+`;
+
 /**
  * The runtime source under `src/`, without comments: no specs, stories,
  * fixtures or the `stories/` guides, which the CI planner doesn't run this
@@ -404,5 +457,15 @@ describe('tasty.config.ts', () => {
         '<Placeholder padding="2x" />',
       ].sort(),
     );
+  }, 30_000);
+
+  // `fade` masks the edges of the consumer's scrolling content, unless the
+  // mask would also reach a surface, a resize handle or placeholders.
+  it('lets a container fade its content, but not what UI Kit draws', () => {
+    const reported = lintConsumer(['no-protected-restyle'], {
+      'Fade.tsx': FADE,
+    });
+
+    expect(reported).toEqual(fadeUsages(FADE_REPORTED).sort());
   }, 30_000);
 });
