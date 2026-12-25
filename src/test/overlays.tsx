@@ -122,7 +122,7 @@ export const overlayCases: OverlayCase[] = [
     openKeys: '{Enter}',
     role: 'menu',
     label: 'Open',
-    tab: { skip: 'focus leaves the open tray (CUB-12603)' },
+    tab: 'stays',
     hasBackdrop: true,
   },
   {
@@ -153,7 +153,7 @@ export const overlayCases: OverlayCase[] = [
     role: 'menu',
     label: 'Share',
     hasNoExit: true,
-    tab: { skip: 'the submenu stays open (CUB-12604)' },
+    tab: 'closes',
   },
   {
     name: 'useContextMenu',
@@ -181,7 +181,7 @@ export const overlayCases: OverlayCase[] = [
     openKeys: '{Enter}',
     role: 'menu',
     label: 'Open',
-    tab: { skip: 'focus leaves the open tray (CUB-12603)' },
+    tab: 'stays',
     hasBackdrop: true,
   },
   {

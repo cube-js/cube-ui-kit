@@ -21,6 +21,12 @@ export interface MenuContextValue extends Omit<
    * stops. A control in its header or footer still is.
    */
   isSubmenu?: boolean;
+  /**
+   * @internal Whether Tab out of the menu closes it, as `MenuTrigger` closes a
+   * popover menu with its sub-menus. An inline menu and one in a tray stay, so
+   * their sub-menus close themselves.
+   */
+  closesOnTab?: boolean;
 }
 
 export const MenuContext = React.createContext<MenuContextValue>({});

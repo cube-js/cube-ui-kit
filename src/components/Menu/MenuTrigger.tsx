@@ -18,6 +18,7 @@ import {
   AriaMenuTriggerProps,
   DismissButton,
   FocusScope,
+  FocusScopeProps,
   Placement,
   PositionProps,
   useMenuTrigger,
@@ -38,7 +39,7 @@ import { Popover } from '../Modal/Popover';
 import { Tray } from '../Modal/Tray';
 
 import { CONTEXT_MENU_TARGET_ATTRIBUTE } from './context-menu-target';
-import { MenuContext, MenuContextValue } from './MenuContext';
+import { MenuContext, MenuContextValue, useMenuContext } from './MenuContext';
 
 export type { AriaMenuTriggerProps };
 
@@ -49,6 +50,16 @@ export type { AriaMenuTriggerProps };
 const FocusAreaElement = tasty({
   styles: { display: 'contents', height: 'max inherit' },
 });
+
+// An open tray is modal and contains focus, as React Aria's trays do; a popover
+// menu closes on Tab instead. It reads the context, not props: a closing overlay
+// plays its exit with the contents it closed with, and would hold focus until
+// the exit ends.
+function MenuFocusScope(props: FocusScopeProps) {
+  const { mods, isClosing } = useMenuContext();
+
+  return <FocusScope {...props} contain={!!mods?.tray && !isClosing} />;
+}
 
 export type CubeMenuTriggerProps = Omit<AriaMenuTriggerProps, 'children'> &
   PositionProps & {
@@ -74,14 +85,18 @@ export type CubeMenuTriggerProps = Omit<AriaMenuTriggerProps, 'children'> &
      * the menu's own restore (after an async load, an entry animation, or a
      * `requestAnimationFrame`), where the trigger would otherwise take focus
      * first and produce a visible flash.
+     *
+     * A tray (`mobileType="tray"`) holds focus until it closes: its item
+     * focuses what it opens as that mounts or in a `setTimeout`, not in the
+     * action itself.
      */
     shouldRestoreFocus?: boolean;
     /**
-     * External ref to the popover container element. When provided, it is
-     * aliased to the internal `menuPopoverRef`, letting consumers (e.g.
-     * `useAnchoredMenu` / `useContextMenu`) feed the popover container into
-     * their own `usePopoverSync` so the nested-popover guard can recognize
-     * submenus opened inside this menu. Optional.
+     * External ref to the popover or tray container element. When provided, it
+     * is aliased to the internal `menuPopoverRef`, letting consumers (e.g.
+     * `useAnchoredMenu` / `useContextMenu`) feed the container into their own
+     * `usePopoverSync` so the nested-popover guard can recognize submenus
+     * opened inside this menu. Optional.
      */
     popoverRef?: MutableRefObject<HTMLDivElement | null>;
     /**
@@ -96,7 +111,6 @@ export type CubeMenuTriggerProps = Omit<AriaMenuTriggerProps, 'children'> &
 function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   const internalPopoverRef = useRef<HTMLDivElement>(null);
   const menuPopoverRef = props.popoverRef ?? internalPopoverRef;
-  const trayRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLElement>(null);
   const domRef = useObjectRef(ref);
   const menuTriggerRef = props.targetRef || domRef || triggerRef;
@@ -123,6 +137,13 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   let [menuTrigger, menu] = children;
   const state: MenuTriggerState = useMenuTriggerState(props);
 
+  // Tray rendering is now opt-in via `mobileType="tray"` (matches DialogTrigger).
+  // Without that opt-in, MenuTrigger always renders a Popover so that environments
+  // like jsdom (where `window.screen.width === 0` makes useIsMobileDevice() true)
+  // don't accidentally swap in the tray overlay.
+  const isMobileDevice = useIsMobileDevice();
+  const isTray = mobileType === 'tray' && isMobileDevice;
+
   usePopoverSync({
     menuId,
     isOpen: state.isOpen,
@@ -130,6 +151,7 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
     enabled: !isDummy,
     triggerRef: menuTriggerRef,
     containerRef: menuPopoverRef,
+    dismissOnInnerButtonPress: !isTray,
   });
 
   if (typeof menuTrigger === 'function') {
@@ -144,12 +166,6 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
 
   let initialPlacement: Placement = props.placement ?? 'bottom start';
 
-  // Tray rendering is now opt-in via `mobileType="tray"` (matches DialogTrigger).
-  // Without that opt-in, MenuTrigger always renders a Popover so that environments
-  // like jsdom (where `window.screen.width === 0` makes useIsMobileDevice() true)
-  // don't accidentally swap in the tray overlay.
-  const isMobileDevice = useIsMobileDevice();
-  const isTray = mobileType === 'tray' && isMobileDevice;
   const { overlayProps: positionProps, placement } = useOverlayPosition({
     targetRef: menuTriggerRef,
     overlayRef: menuPopoverRef,
@@ -177,12 +193,8 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
     if (!activeElement || activeElement === document.body) return false;
     if (!activeElement.isConnected) return false;
 
-    // `menuPopoverRef` is only wired to the `Popover` branch, so the overlay
-    // container is `trayRef` when `mobileType="tray"` is in effect.
-    const overlay = isTray ? trayRef.current : menuPopoverRef.current;
-
     return !(
-      overlay?.contains(activeElement) ||
+      menuPopoverRef.current?.contains(activeElement) ||
       menuRef.current?.contains(activeElement) ||
       menuTriggerRef.current?.contains(activeElement)
     );
@@ -275,6 +287,7 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
     ref: menuRef,
     onClose: state.close,
     closeOnSelect,
+    closesOnTab: !isTray,
     autoFocus: (state.focusStrategy as any) ?? 'first',
     mods: {
       popover: !isTray,
@@ -299,13 +312,13 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   // afresh and its `autoFocus` puts focus inside it again — see `useOpenKey`.
   const openKey = useOpenKey(state.isOpen);
   const contents = (
-    <FocusScope key={openKey} restoreFocus={shouldRestoreFocus}>
+    <MenuFocusScope key={openKey} restoreFocus={shouldRestoreFocus}>
       <FocusAreaElement onFocus={onFocusAreaFocus} onBlur={onFocusAreaBlur}>
         <DismissButton onDismiss={state.close} />
         {menu}
         <DismissButton onDismiss={state.close} />
       </FocusAreaElement>
-    </FocusScope>
+    </MenuFocusScope>
   );
 
   // Shared between the Popover and Tray branches so both react-aria
@@ -381,7 +394,7 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   if (isTray) {
     overlay = (
       <Tray
-        ref={trayRef}
+        ref={menuPopoverRef}
         isOpen={state.isOpen}
         shouldCloseOnInteractOutside={shouldCloseOnInteractOutside}
         onClose={state.close}
