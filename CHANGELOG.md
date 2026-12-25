@@ -1,5 +1,21 @@
 # @cube-dev/ui-kit
 
+## 0.244.1
+
+### Patch Changes
+
+- [#1958](https://github.com/cube-js/cube-ui-kit/pull/1958) [`678dad325`](https://github.com/cube-js/cube-ui-kit/commit/678dad32597b8f4e5c71e7a39ee3c45b5afc3359) Thanks [@tenphi](https://github.com/tenphi)! - Fix focus and presses around a `Menu.SubMenuTrigger`. A submenu that closes while it holds focus, because the mouse left it or a Button in its header or footer was pressed, gives focus back to the item that opened it, so Escape, Tab and the arrow keys go on from there. A mouse press on a Button in a submenu's header or footer closes only that submenu, as Enter does, instead of every open menu. A press inside a dialog, menu or list opened from a `Menu`, from a popover `DialogTrigger` or from an option of a `Select` no longer closes the overlay it was opened from.
+
+- [#1957](https://github.com/cube-js/cube-ui-kit/pull/1957) [`1f6c486ac`](https://github.com/cube-js/cube-ui-kit/commit/1f6c486acfcc04e027e2fd418c7ea10797075c15) Thanks [@tenphi](https://github.com/tenphi)! - Fix the keyboard in `Menu` and `CommandMenu`. In a menu that opens as a tray (`mobileType="tray"`), Tab keeps focus inside the tray instead of moving it behind the backdrop, so Escape always closes it. A `Menu.SubMenuTrigger` of a `Menu` in a tray opens its submenu instead of closing the whole tray. In an inline `Menu`, Tab and Shift+Tab from a submenu close the open submenus and move focus to the element after or before the menu.
+
+  In a tray, two things work differently now. The tray holds focus until it closes, so an item's action that focuses an element outside it has to do that as the element mounts or in a `setTimeout`. A Button in the header or footer of a tray that `useContextMenu` or `useAnchoredMenu` opens closes the tray when pressed, as it does in their popovers.
+
+- [#1954](https://github.com/cube-js/cube-ui-kit/pull/1954) [`4b3aa3a4d`](https://github.com/cube-js/cube-ui-kit/commit/4b3aa3a4d2e8943ab29db91ed113c1fef79e3114) Thanks [@tenphi](https://github.com/tenphi)! - **NumberInput**: a number changed and then disabled while the field still has focus, as when a form saves, keeps the new number. It went back to the number from before the edit, in the field and in the form's value.
+
+- [#1954](https://github.com/cube-js/cube-ui-kit/pull/1954) [`4b3aa3a4d`](https://github.com/cube-js/cube-ui-kit/commit/4b3aa3a4d2e8943ab29db91ed113c1fef79e3114) Thanks [@tenphi](https://github.com/tenphi)! - **TextInputMapper**: `className`, `style`, `tokens`, `mods` and `qaVal` now reach its element, as its docs say. Only `qa` did.
+
+- [#1956](https://github.com/cube-js/cube-ui-kit/pull/1956) [`673820dae`](https://github.com/cube-js/cube-ui-kit/commit/673820dae68727da94afebfa6a2ffc88d77d5a7a) Thanks [@tenphi](https://github.com/tenphi)! - In a tree `ItemTable`, or a tree `DataTable` without cell navigation, moving between rows with the keyboard now shows the start of a row taller than the table, not its end. In a tree `ItemTable` with draggable rows, Alt+Enter after a click on a row now starts at the first place it can drop, and on a row with a link that doesn't drag, it no longer opens the link.
+
 ## 0.244.0
 
 ### Minor Changes
