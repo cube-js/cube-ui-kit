@@ -18,7 +18,6 @@ import { mergeProps } from '../../utils/merge-props';
 import { generateRandomId } from '../../utils/random';
 
 import { MenuTrigger } from './MenuTrigger';
-import { useIsMenuTray } from './use-is-menu-tray';
 
 export interface UseAnchoredMenuReturn<P, T> {
   /** Ref to attach to the anchor element for positioning the menu. */
@@ -97,11 +96,6 @@ export function useAnchoredMenu<P, T = ComponentProps<typeof MenuTrigger>>(
   // Generate a unique ID for this menu instance
   const menuId = useMemo(() => generateRandomId(), []);
 
-  const isTray = useIsMenuTray(
-    (triggerProps as Partial<ComponentProps<typeof MenuTrigger>> | null)
-      ?.mobileType ?? defaultTriggerProps?.mobileType,
-  );
-
   // Feed both the anchor (`triggerRef`) and the popover container
   // (`containerRef`) into the sync. The container ref is shared with the
   // rendered `MenuTrigger` via its `popoverRef` prop — the dummy `MenuTrigger`
@@ -114,7 +108,6 @@ export function useAnchoredMenu<P, T = ComponentProps<typeof MenuTrigger>>(
     onClose: () => setIsOpen(false),
     triggerRef: anchorRef,
     containerRef: popoverRef,
-    dismissOnInnerButtonPress: !isTray,
   });
 
   function setupCheck() {

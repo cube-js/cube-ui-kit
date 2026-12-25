@@ -35,7 +35,6 @@ import {
 } from './context-menu-target';
 import { MenuTrigger } from './MenuTrigger';
 import { bindTouchContextMenu, isTouchContextMenu } from './touch-context-menu';
-import { useIsMenuTray } from './use-is-menu-tray';
 
 /**
  * A touch long press opens the menu centred above the finger, which would
@@ -250,11 +249,6 @@ export function useContextMenu<
   // Generate a unique ID for this menu instance
   const menuId = useMemo(() => generateRandomId(), []);
 
-  const isTray = useIsMenuTray(
-    (triggerProps as Partial<ComponentProps<typeof MenuTrigger>> | null)
-      ?.mobileType ?? defaultTriggerProps?.mobileType,
-  );
-
   // Feed both the context-menu target (`triggerRef`) and the popover
   // container (`containerRef`) into the sync. The container ref is shared with
   // the rendered `MenuTrigger` via its `popoverRef` prop — the dummy
@@ -271,7 +265,6 @@ export function useContextMenu<
     },
     triggerRef: targetRef as RefObject<HTMLElement | null>,
     containerRef: popoverRef,
-    dismissOnInnerButtonPress: !isTray,
   });
 
   function setupCheck() {
@@ -564,9 +557,7 @@ export function useContextMenu<
   // that moves the target away from the menu goes unseen. Close on a scroll of the
   // target, of an element inside it, or of any ancestor of it, but never on a
   // scroll inside the menu itself, or of a text field keeping its caret in
-  // view (React Aria skips those too). A tray has no place beside the target to
-  // lose, and Tab to a control below the screen's edge, as the tray still
-  // slides up, scrolls the page.
+  // view (React Aria skips those too).
   useEffect(() => {
     if (!isOpen) return;
 
@@ -577,7 +568,6 @@ export function useContextMenu<
 
       if (
         target &&
-        !isTray &&
         scrolled instanceof Node &&
         !(scrolled instanceof HTMLInputElement) &&
         !(scrolled instanceof HTMLTextAreaElement) &&
@@ -606,7 +596,7 @@ export function useContextMenu<
       // Don't hold a row that a virtualized list may since have dropped.
       openedOnRef.current = null;
     };
-  }, [isOpen, isTray, close]);
+  }, [isOpen, close]);
 
   // Render the menu only when it has been opened at least once
   const renderedMenu = useMemo(() => {

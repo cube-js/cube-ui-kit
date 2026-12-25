@@ -1,14 +1,12 @@
-import { getFocusableTreeWalker } from '@react-aria/focus';
 import { PressResponder } from '@react-aria/interactions';
 import { useObjectRef } from '@react-aria/utils';
+import { useIsMobileDevice } from '@react-spectrum/utils';
 import { tasty } from '@tenphi/tasty';
 import {
-  ComponentProps,
   forwardRef,
   Fragment,
   MutableRefObject,
   ReactElement,
-  KeyboardEvent as ReactKeyboardEvent,
   Ref,
   RefObject,
   useEffect,
@@ -23,13 +21,11 @@ import {
   FocusScopeProps,
   Placement,
   PositionProps,
-  useFocusManager,
   useMenuTrigger,
 } from 'react-aria';
 import { MenuTriggerState, useMenuTriggerState } from 'react-stately';
 
 import { useEvent } from '../../hooks/use-event';
-import { useLayoutEffect } from '../../hooks/use-layout-effect';
 import { useOpenKey } from '../../hooks/use-open-key';
 import { useOverlayPosition } from '../../hooks/use-overlay-position';
 import {
@@ -44,7 +40,6 @@ import { Tray } from '../Modal/Tray';
 
 import { CONTEXT_MENU_TARGET_ATTRIBUTE } from './context-menu-target';
 import { MenuContext, MenuContextValue, useMenuContext } from './MenuContext';
-import { useIsMenuTray } from './use-is-menu-tray';
 
 export type { AriaMenuTriggerProps };
 
@@ -56,55 +51,14 @@ const FocusAreaElement = tasty({
   styles: { display: 'contents', height: 'max inherit' },
 });
 
-// `FocusScope`'s `restoreFocus` also takes the Tab that leaves the scope and
-// sends it past the trigger. A tray keeps Tab inside, so it goes without, and
-// gives focus back here when its contents unmount.
-function MenuFocusScope({ restoreFocus, ...props }: FocusScopeProps) {
-  const isTray = !!useMenuContext().mods?.tray;
-  const openedFromRef = useRef<Element | null>(null);
+// An open tray is modal and contains focus, as React Aria's trays do; a popover
+// menu closes on Tab instead. It reads the context, not props: a closing overlay
+// plays its exit with the contents it closed with, and would hold focus until
+// the exit ends.
+function MenuFocusScope(props: FocusScopeProps) {
+  const { mods, isClosing } = useMenuContext();
 
-  // In a layout effect: the menu takes focus in a later one.
-  useLayoutEffect(() => {
-    if (!isTray || !restoreFocus) return;
-
-    if (!openedFromRef.current) openedFromRef.current = document.activeElement;
-
-    return () => {
-      requestAnimationFrame(() => {
-        const element = openedFromRef.current;
-
-        // Anywhere but on the page itself, focus was moved on purpose.
-        if (document.activeElement !== document.body) return;
-        if (element instanceof HTMLElement) element.focus();
-      });
-    };
-  }, [isTray, restoreFocus]);
-
-  return <FocusScope {...props} restoreFocus={!isTray && restoreFocus} />;
-}
-
-// Tab goes around in a tray, as the page behind it is covered. Only Tab, not
-// `FocusScope`'s `contain`: that also takes back, and so blurs, what an action
-// focuses while the tray is still open, such as an inline editor.
-function MenuFocusArea(props: ComponentProps<typeof FocusAreaElement>) {
-  const { mods } = useMenuContext();
-  const focusManager = useFocusManager();
-
-  const onKeyDown = (e: ReactKeyboardEvent) => {
-    if (!mods?.tray || e.key !== 'Tab' || e.defaultPrevented) return;
-    if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent.isComposing) return;
-    // Focus in a submenu, or in an overlay opened from the tray, isn't ours.
-    if (!e.currentTarget.contains(document.activeElement)) return;
-
-    e.preventDefault();
-
-    const options = { tabbable: true, wrap: true };
-
-    if (e.shiftKey) focusManager?.focusPrevious(options);
-    else focusManager?.focusNext(options);
-  };
-
-  return <FocusAreaElement {...props} onKeyDown={onKeyDown} />;
+  return <FocusScope {...props} contain={!!mods?.tray && !isClosing} />;
 }
 
 export type CubeMenuTriggerProps = Omit<AriaMenuTriggerProps, 'children'> &
@@ -131,13 +85,16 @@ export type CubeMenuTriggerProps = Omit<AriaMenuTriggerProps, 'children'> &
      * the menu's own restore (after an async load, an entry animation, or a
      * `requestAnimationFrame`), where the trigger would otherwise take focus
      * first and produce a visible flash.
+     *
+     * A tray (`mobileType="tray"`) holds focus until it closes: its item
+     * focuses what it opens as that mounts or in a `setTimeout`, not in the
+     * action itself.
      */
     shouldRestoreFocus?: boolean;
     /**
-     * External ref to the container element, a popover's or a tray's. When
-     * provided, it is aliased to the internal `menuPopoverRef`, letting
-     * consumers (e.g. `useAnchoredMenu` / `useContextMenu`) feed the container
-     * into their own `usePopoverSync` so the nested-popover guard can recognize
+     * External ref to the popover or tray container element. When provided, it
+     * is aliased to the internal `menuPopoverRef`, letting consumers (e.g.
+     * `useAnchoredMenu` / `useContextMenu`) feed the container into their own `usePopoverSync` so the nested-popover guard can recognize
      * submenus opened inside this menu. Optional.
      */
     popoverRef?: MutableRefObject<HTMLDivElement | null>;
@@ -179,7 +136,12 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   let [menuTrigger, menu] = children;
   const state: MenuTriggerState = useMenuTriggerState(props);
 
-  const isTray = useIsMenuTray(mobileType);
+  // Tray rendering is now opt-in via `mobileType="tray"` (matches DialogTrigger).
+  // Without that opt-in, MenuTrigger always renders a Popover so that environments
+  // like jsdom (where `window.screen.width === 0` makes useIsMobileDevice() true)
+  // don't accidentally swap in the tray overlay.
+  const isMobileDevice = useIsMobileDevice();
+  const isTray = mobileType === 'tray' && isMobileDevice;
 
   usePopoverSync({
     menuId,
@@ -278,10 +240,6 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   // screen reader that moves focus out leaves the menu open (a dialog the
   // action opens, say), and a press outside stays
   // `shouldCloseOnInteractOutside`'s to judge.
-  //
-  // An open tray stays and takes the focus back instead. `MenuFocusArea` keeps
-  // Tab inside, so that is left for a Tab from elsewhere: from a popover opened
-  // in the tray's header, whose own scope sends it to the page, or from there.
   const isFocusInsideRef = useRef(false);
 
   const onFocusAreaFocus = () => {
@@ -293,21 +251,11 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   };
 
   const onTabbed = useEffectEvent(() => {
-    if (isFocusInsideRef.current) return;
-
-    if (!isTray) {
-      state.close();
-    } else if (menuPopoverRef.current) {
-      const walker = getFocusableTreeWalker(menuPopoverRef.current, {
-        tabbable: true,
-      });
-
-      (walker.nextNode() as HTMLElement | null)?.focus();
-    }
+    if (!isFocusInsideRef.current) state.close();
   });
 
   useEffect(() => {
-    if (!state.isOpen) return;
+    if (!state.isOpen || isTray) return;
 
     let timeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -315,11 +263,7 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
     // the key on the document, moves focus there and stops the event.
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
-      if (e.isComposing) return;
-      // A press on a tray's plain content leaves focus on the page itself.
-      const isOnPage = isTray && document.activeElement === document.body;
-
-      if (!isFocusInsideRef.current && !isOnPage) return;
+      if (e.isComposing || !isFocusInsideRef.current) return;
 
       clearTimeout(timeout);
       timeout = setTimeout(() => onTabbed(), 0);
@@ -368,11 +312,11 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
   const openKey = useOpenKey(state.isOpen);
   const contents = (
     <MenuFocusScope key={openKey} restoreFocus={shouldRestoreFocus}>
-      <MenuFocusArea onFocus={onFocusAreaFocus} onBlur={onFocusAreaBlur}>
+      <FocusAreaElement onFocus={onFocusAreaFocus} onBlur={onFocusAreaBlur}>
         <DismissButton onDismiss={state.close} />
         {menu}
         <DismissButton onDismiss={state.close} />
-      </MenuFocusArea>
+      </FocusAreaElement>
     </MenuFocusScope>
   );
 

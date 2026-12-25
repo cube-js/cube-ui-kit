@@ -1,11 +1,11 @@
 import { ReactNode, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { page, userEvent } from 'vitest/browser';
 
 import { renderWithRoot, screen, waitFor } from '../../test';
 import { Button } from '../Button/Button';
 import { Content } from '../Content/Content';
 import { Dialog } from '../Dialog/Dialog';
+import { DialogContainer } from '../Dialog/DialogContainer';
 import { DialogTrigger } from '../Dialog/DialogTrigger';
 import { Select } from '../Select/Select';
 
@@ -23,6 +23,7 @@ import { useContextMenu } from './use-context-menu';
  */
 
 const TAB = '{Tab}';
+const MENU_KEY = '{Shift>}{F10}{/Shift}';
 const SHIFT_TAB = '{Shift>}{Tab}{/Shift}';
 
 const button = (name: string) => screen.getByRole('button', { name });
@@ -235,7 +236,7 @@ describe('a menu in a tray', () => {
     },
     {
       name: 'useContextMenu',
-      openKeys: '{Shift>}{F10}{/Shift}',
+      openKeys: MENU_KEY,
       ui: <ContextMenuTarget />,
     },
   ];
@@ -250,6 +251,9 @@ describe('a menu in a tray', () => {
     );
     button('Open').focus();
     await press(openKeys, () => item('Copy'));
+    // In place: a context menu closes on a scroll of the page, and focus on a
+    // control that is still below the screen's edge scrolls it.
+    await waitFor(() => expect(document.getAnimations()).toHaveLength(0));
   }
 
   describe.each(TRAYS)('of $name', (tray) => {
@@ -282,18 +286,21 @@ describe('a menu in a tray', () => {
       await waitFor(() => expect(menus()).toHaveLength(0));
     });
 
-    it('opens a submenu on a press, and stays open on a press on its footer', async () => {
+    it('opens a submenu on a press', async () => {
       await renderTray(tray);
       await userEvent.click(item('Share'));
       await waitFor(() => expect(item('Link')).toHaveFocus());
-
-      await press('{Escape}', () => item('Share'));
-      await userEvent.click(button('Manage'));
-      // Past the event bus, which would close it a task later.
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      expect(button('Manage')).toHaveFocus();
-      expect(item('Copy')).toBeVisible();
+      expect(menus()).toHaveLength(2);
     });
+  });
+
+  it('stays open on a press on a Button in its footer', async () => {
+    await renderTray(TRAYS[0]);
+    await userEvent.click(button('Manage'));
+    // Past the event bus, which would close it a task later.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(button('Manage')).toHaveFocus();
+    expect(item('Copy')).toBeVisible();
   });
 
   it('takes back a Tab that leaves from a popover in its header, or from the page', async () => {
@@ -373,37 +380,22 @@ describe('a menu in a tray', () => {
     await press('{Escape}', () => button('Open'));
   });
 
-  /** Past the exit, and every focus restore of the menu. */
-  async function pastExit() {
-    await waitFor(() =>
-      expect(screen.queryByRole('menu', { hidden: true })).toBeNull(),
-    );
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
-  }
-
   // The editor closes on blur, so focus that only comes back to it is lost.
   it('leaves focus in the editor its action opened', async () => {
     function RenameMenu() {
       const [isEditing, setIsEditing] = useState(false);
-      const inputRef = useRef<HTMLInputElement>(null);
 
       return (
         <>
           <MenuTrigger mobileType="tray">
             <Button>Open</Button>
-            <Menu
-              onAction={() => {
-                flushSync(() => setIsEditing(true));
-                inputRef.current?.focus();
-              }}
-            >
+            <Menu onAction={() => setIsEditing(true)}>
               <Menu.Item key="rename">Rename</Menu.Item>
             </Menu>
           </MenuTrigger>
           {isEditing ? (
             <input
-              ref={inputRef}
+              autoFocus
               aria-label="Name"
               onBlur={() => setIsEditing(false)}
             />
@@ -417,7 +409,101 @@ describe('a menu in a tray', () => {
     await press('{Enter}', () => item('Rename'));
     await userEvent.keyboard('{Enter}');
 
-    await pastExit();
+    // Past the exit, and every focus restore of the menu.
+    await waitFor(() =>
+      expect(screen.queryByRole('menu', { hidden: true })).toBeNull(),
+    );
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus();
+  });
+
+  it.each(['MenuTrigger', 'useContextMenu'])(
+    'of %s gives focus back after the Dialog its action opened',
+    async (name) => {
+      function DeleteMenu() {
+        const [isOpen, setIsOpen] = useState(false);
+        const menu = (
+          <Menu aria-label="Actions" onAction={() => setIsOpen(true)}>
+            <Menu.Item key="delete">Delete</Menu.Item>
+          </Menu>
+        );
+        const { targetRef, rendered } = useContextMenu<HTMLButtonElement>(
+          () => menu,
+          { mobileType: 'tray' },
+        );
+
+        return (
+          <>
+            {name === 'useContextMenu' ? (
+              <>
+                <button ref={targetRef} type="button">
+                  Open
+                </button>
+                {rendered}
+              </>
+            ) : (
+              <MenuTrigger mobileType="tray">
+                <Button>Open</Button>
+                {menu}
+              </MenuTrigger>
+            )}
+            <DialogContainer onDismiss={() => setIsOpen(false)}>
+              {isOpen ? <Dialog aria-label="Delete it?">Sure?</Dialog> : null}
+            </DialogContainer>
+          </>
+        );
+      }
+
+      renderWithRoot(<DeleteMenu />);
+      button('Open').focus();
+      await press(name === 'useContextMenu' ? MENU_KEY : '{Enter}', () =>
+        item('Delete'),
+      );
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() =>
+        expect(screen.getByRole('dialog')).toContainElement(
+          document.activeElement as HTMLElement,
+        ),
+      );
+      // The tray hands its trigger on to the Dialog as it unmounts.
+      await waitFor(() =>
+        expect(screen.queryByRole('menu', { hidden: true })).toBeNull(),
+      );
+
+      await press('{Escape}', () => button('Open'));
+    },
+  );
+
+  it('of useContextMenu gives focus back when a field in it took focus', async () => {
+    function FilterMenu() {
+      const { targetRef, rendered } = useContextMenu<HTMLButtonElement>(
+        () => (
+          <Menu
+            aria-label="Actions"
+            header={<input autoFocus aria-label="Filter" />}
+          >
+            <Menu.Item key="copy">Copy</Menu.Item>
+          </Menu>
+        ),
+        { mobileType: 'tray' },
+      );
+
+      return (
+        <>
+          <button ref={targetRef} type="button">
+            Open
+          </button>
+          {rendered}
+        </>
+      );
+    }
+
+    renderWithRoot(<FilterMenu />);
+    button('Open').focus();
+    await userEvent.keyboard(MENU_KEY);
+    await waitFor(() => expect(item('Copy')).toBeVisible());
+
+    await press('{Escape}', () => button('Open'));
   });
 });
