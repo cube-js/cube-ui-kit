@@ -977,7 +977,7 @@ describe('a Dialog opened from a menu', () => {
     });
 
   it.each(casesOf('popover', [1, 2]))(
-    'takes a press outside alone: $type, isDismissable=$isDismissable, $depth open',
+    'takes a press outside alone: isDismissable=$isDismissable, $depth open',
     async (dialogCase) => {
       await openMenus(dialogCase);
       await openDialog();
@@ -999,7 +999,7 @@ describe('a Dialog opened from a menu', () => {
   // The backdrop counts as the submenu. Once it goes away, the mouse is outside
   // and the submenus close by that, not by the press: the menu stays.
   it.each(casesOf('modal', [1, 2]))(
-    'takes a press outside alone: $type, isDismissable=$isDismissable, $depth open',
+    'keeps the menu open on a press on its backdrop: isDismissable=$isDismissable, $depth open',
     async (dialogCase) => {
       // The submenu cuts the exit of its Dialog short, which it reports.
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
