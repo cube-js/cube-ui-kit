@@ -94,8 +94,9 @@ export type CubeMenuTriggerProps = Omit<AriaMenuTriggerProps, 'children'> &
     /**
      * External ref to the popover or tray container element. When provided, it
      * is aliased to the internal `menuPopoverRef`, letting consumers (e.g.
-     * `useAnchoredMenu` / `useContextMenu`) feed the container into their own `usePopoverSync` so the nested-popover guard can recognize
-     * submenus opened inside this menu. Optional.
+     * `useAnchoredMenu` / `useContextMenu`) feed the container into their own
+     * `usePopoverSync` so the nested-popover guard can recognize submenus
+     * opened inside this menu. Optional.
      */
     popoverRef?: MutableRefObject<HTMLDivElement | null>;
     /**

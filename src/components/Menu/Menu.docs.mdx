@@ -620,7 +620,6 @@ const [labels, setLabels] = useState(['finance']);
 - `Tab`/`Shift+Tab` - Leave the menu; inline actions do not add separate Tab stops. A control in the header or footer of the menu or of a submenu is a Tab stop inside the menu.
   - In a popover, the menu closes with its submenus, and focus moves to the element after or before its trigger, from a submenu too; with `shouldRestoreFocus={false}`, the browser moves it on.
   - In a Tray, focus stays inside. From a submenu, the submenus close, and focus goes where Tab from the menu's own item would.
-  - A Tray holds focus until it closes, so an action can't focus an element outside it right away. Focus it as it mounts (`autoFocus` or an effect), or in a `setTimeout`.
   - In an inline menu, focus moves to the element after or before the menu. From a submenu, the submenus close first.
 - `Escape` - Close the menu or submenu.
 - Typing, `PageUp` and `PageDown` - Use the primary collection items. From an inline action, focus first returns to its primary row before the collection handles the key.

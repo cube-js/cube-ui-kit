@@ -7,6 +7,7 @@ import { Content } from '../Content/Content';
 import { Dialog } from '../Dialog/Dialog';
 import { DialogContainer } from '../Dialog/DialogContainer';
 import { DialogTrigger } from '../Dialog/DialogTrigger';
+import { EXIT_DURATION } from '../Modal/Overlay';
 import { Select } from '../Select/Select';
 
 import { Menu } from './Menu';
@@ -17,6 +18,7 @@ import { useContextMenu } from './use-context-menu';
  * Tab out of a submenu whose menu stays on the page: an inline menu, and one in
  * a tray. The plain cases run in `overlays.browser.test.tsx`; these are the
  * nested submenus, Shift+Tab, a menu inside a Dialog and a submenu in a tray.
+ * Then how a tray holds focus, and where focus goes as it closes.
  *
  * In WebKit too: a key moves focus from the element focused while it was
  * handled, and each engine does that on its own.
@@ -256,6 +258,12 @@ describe('a menu in a tray', () => {
     await waitFor(() => expect(document.getAnimations()).toHaveLength(0));
   }
 
+  /** Open past the time a closing tray stays on the page for its exit. */
+  async function expectStaysOpen(menuCount: number) {
+    await new Promise((resolve) => setTimeout(resolve, EXIT_DURATION + 100));
+    expect(menus()).toHaveLength(menuCount);
+  }
+
   describe.each(TRAYS)('of $name', (tray) => {
     it.each(CASES)(
       'takes Tab from a submenu, with $depth open, on $key',
@@ -277,6 +285,7 @@ describe('a menu in a tray', () => {
     it('closes one level on each Escape', async () => {
       await renderTray(tray);
       await openSubmenu(2);
+      await expectStaysOpen(3);
 
       await press('{Escape}', () => item('More'));
       await press('{Escape}', () => item('Share'));
@@ -290,7 +299,7 @@ describe('a menu in a tray', () => {
       await renderTray(tray);
       await userEvent.click(item('Share'));
       await waitFor(() => expect(item('Link')).toHaveFocus());
-      expect(menus()).toHaveLength(2);
+      await expectStaysOpen(2);
     });
   });
 

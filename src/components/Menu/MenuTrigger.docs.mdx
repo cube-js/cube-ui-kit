@@ -73,6 +73,8 @@ function Panel() {
 
 Focusing the surface's own container rather than its first tabbable child matters when a header carries a close button — `<FocusScope autoFocus>` would land the user on ✕, with <kbd>Enter</kbd> already meaning "close the thing that just opened".
 
+A Tray (`mobileType="tray"`) holds focus until it closes, so an action can't focus an element outside it right away. Focus the element as it mounts, as above or with `autoFocus`, or in a `setTimeout`.
+
 `shouldRestoreFocus={false}` covers the remaining case: a surface that claims focus _later_ than the menu's restore — after an async load, an entry animation, or a `requestAnimationFrame`. Without it the trigger takes focus first and the user sees a flash.
 
 ```jsx

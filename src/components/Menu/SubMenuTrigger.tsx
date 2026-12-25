@@ -609,11 +609,12 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
           // Spread any additional overlay props
           {...overlayProps}
         >
-          {/* A scope of its own, nested in the menu's: React Aria then sends
-              Tab from the sub-menu past the menu's trigger, as from the
-              menu, and `MenuTrigger` closes them both. Its Tab stops would
-              count as the menu's, so `isSubmenu` keeps its list and items
-              out of the Tab order. */}
+          {/* A scope of its own, nested in the menu's: in a popover menu,
+              React Aria then sends Tab from the sub-menu past the menu's
+              trigger, as from the menu, and `MenuTrigger` closes them both.
+              Elsewhere, `handlePopoverKeyDown` takes the key. Its Tab stops
+              would count as the menu's, so `isSubmenu` keeps its list and
+              items out of the Tab order. */}
           <FocusScope>
             {/* Wrap content in a div to capture pointer events */}
             <PointerAreaElement
