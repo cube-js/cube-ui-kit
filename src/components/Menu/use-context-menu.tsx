@@ -1,5 +1,6 @@
 import { Pressable } from '@react-aria/interactions';
 import { isMac } from '@react-aria/utils';
+import { useIsMobileDevice } from '@react-spectrum/utils';
 import { tasty } from '@tenphi/tasty';
 import {
   ComponentProps,
@@ -552,6 +553,19 @@ export function useContextMenu<
     [],
   );
 
+  // A tray stands at the bottom of the screen, not beside the target, so no
+  // scroll moves the two apart: it stays open, as `MenuTrigger`'s own does.
+  const isMobileDevice = useIsMobileDevice();
+  const closeOnScroll = useEvent(() => {
+    const openedWith = triggerProps as Partial<
+      ComponentProps<typeof MenuTrigger>
+    > | null;
+    const mobileType =
+      openedWith?.mobileType ?? defaultTriggerProps?.mobileType;
+
+    if (mobileType !== 'tray' || !isMobileDevice) close();
+  });
+
   // React Aria closes a popover when an element containing its anchor
   // scrolls, but a point's anchor sits in a fixed host in `body`, so a scroll
   // that moves the target away from the menu goes unseen. Close on a scroll of the
@@ -574,7 +588,7 @@ export function useContextMenu<
         !popoverRef.current?.contains(scrolled) &&
         (scrolled.contains(target) || target.contains(scrolled))
       ) {
-        close();
+        closeOnScroll();
       }
     };
 
@@ -596,7 +610,7 @@ export function useContextMenu<
       // Don't hold a row that a virtualized list may since have dropped.
       openedOnRef.current = null;
     };
-  }, [isOpen, close]);
+  }, [isOpen, closeOnScroll]);
 
   // Render the menu only when it has been opened at least once
   const renderedMenu = useMemo(() => {

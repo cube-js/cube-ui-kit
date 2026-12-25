@@ -27,7 +27,9 @@ global.ResizeObserver = class ResizeObserver {
   disconnect() {}
 };
 
-configure({ testIdAttribute: 'data-qa', asyncUtilTimeout: 15000 });
+// Below `testTimeout` in `vitest.config.ts`: a wait that fails has to end
+// before its test does, or the test's own timeout hides what it waited for.
+configure({ testIdAttribute: 'data-qa', asyncUtilTimeout: 10000 });
 
 // Configure the React testing environment to support act()
 // This tells React that we're in a testing environment and should use act() for updates

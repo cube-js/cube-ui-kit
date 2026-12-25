@@ -255,6 +255,19 @@ jobs:
         if: ${{ !cancelled() && matrix.shard == 1 }}
         run: pnpm test:browser --project=webkit
 
+      # The log only names the screenshot of a failed test, and the runner is
+      # gone by the time someone reads it. There is no folder when a step before
+      # the tests failed, or when the browser gave no screenshot.
+      - name: Keep the screenshots of failed tests
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-attachments-${{ matrix.shard }}
+          path: .vitest/attachments
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Every story rendered in real Chromium and checked with axe-core against the
   # per-story baseline in `scripts/a11y-baseline.json`. A job of its own rather
   # than a step after the Chromatic build, so a new violation never holds up

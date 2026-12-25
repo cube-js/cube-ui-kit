@@ -84,6 +84,19 @@ beforeEach(() =>
   }),
 );
 
+/**
+ * Waits until the open menu's overlay stands in place. "No animations" alone
+ * holds before the entrance starts too, while a tray is still below the
+ * screen's edge.
+ */
+const inPlace = () =>
+  waitFor(() => {
+    expect(menus()[0].closest('[data-overlay-layer]')).toHaveAttribute(
+      'data-entered',
+    );
+    expect(document.getAnimations()).toHaveLength(0);
+  });
+
 const CASES = [
   { depth: 1, key: 'Tab' },
   { depth: 1, key: 'Shift+Tab' },
@@ -259,9 +272,7 @@ describe('a menu in a tray', () => {
     );
     button('Open').focus();
     await press(openKeys, () => item('Copy'));
-    // In place: a context menu closes on a scroll of the page, and focus on a
-    // control that is still below the screen's edge scrolls it.
-    await waitFor(() => expect(document.getAnimations()).toHaveLength(0));
+    await inPlace();
   }
 
   /** Open past the time a closing tray stays on the page for its exit. */
@@ -587,9 +598,9 @@ describe.each(MENUS)(
       if (!isInline) {
         button('Open').focus();
         await press('{Enter}', () => screen.getAllByRole('menuitem')[0]);
-        // In place: a tray that still slides in puts another item under the
-        // mouse that pressed a Button, and the hover takes the focus.
-        await waitFor(() => expect(document.getAnimations()).toHaveLength(0));
+        // A tray that still slides in puts another item under the mouse that
+        // pressed a Button, and the hover takes the focus.
+        await inPlace();
       }
     });
 

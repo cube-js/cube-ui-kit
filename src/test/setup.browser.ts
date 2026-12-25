@@ -30,7 +30,9 @@ beforeEach(() => {
   }
 });
 
-configure({ testIdAttribute: 'data-qa', asyncUtilTimeout: 15000 });
+// Below the 15 s that Vitest gives a browser test: a wait that fails has to end
+// before its test does, or the test's own timeout hides what it waited for.
+configure({ testIdAttribute: 'data-qa', asyncUtilTimeout: 10000 });
 
 /**
  * The act environment is off outside `act()`.
