@@ -80,11 +80,6 @@ describe('<FilterPicker treeData />', () => {
 
   // A search that leaves only rows that can't expand must not drop their
   // chevron slot: the rows would shift sideways while the user types.
-  //
-  // 15 s: whichever test of this file runs first pays its cold first render
-  // (about 1 s alone, against 0.2–0.35 s for the rest), which went past the
-  // 5 s default under the full suite's load. If this test stops being the
-  // first, move the timeout to the one that is.
   it('keeps the chevron slot while a search leaves only leaves', async () => {
     const { getByRole } = renderWithRoot(
       <FilterPicker label="Groups" treeData={GROUPS} />,
@@ -106,7 +101,7 @@ describe('<FilterPicker treeData />', () => {
         '[data-element="Prefix"] [type="checkbox"]',
       ),
     ).toBeInTheDocument();
-  }, 15_000);
+  });
 
   it('checks by its checkboxes in a read-only Form it opts out of', async () => {
     const { getByRole, formInstance } = renderWithForm(

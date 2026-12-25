@@ -276,7 +276,7 @@ describe('<ColorSwatchGroup />', () => {
       await waitFor(() => expect(getByRole('dialog')).toBeInTheDocument());
 
       expect(queryByTestId('ColorSwatchGroupCustom')).not.toBeInTheDocument();
-    }, 10000);
+    });
   });
 
   it('registers with a form and publishes the chosen color', async () => {

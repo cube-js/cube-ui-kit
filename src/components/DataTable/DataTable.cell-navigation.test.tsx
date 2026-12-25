@@ -1027,9 +1027,6 @@ describe('DataTable cell navigation over full-width rows', () => {
     );
   });
 
-  // The virtual screen reader rebuilds its tree on every focus change. Under
-  // the whole suite's load this ran past the 5 s default once (cut off at
-  // 5.4 s), against 1.5 s alone; the release job runs that suite on one runner.
   it('reads a full-width row its label as focus arrives', async () => {
     // Few rows: the reader rebuilds its tree on every change.
     renderTable({ data: GROUPED.slice(0, 5), isFullWidthRow: isGroup });
@@ -1044,5 +1041,5 @@ describe('DataTable cell navigation over full-width rows', () => {
         'gridcell, Group 3, column index 1, column span 3',
       ),
     );
-  }, 15_000);
+  });
 });

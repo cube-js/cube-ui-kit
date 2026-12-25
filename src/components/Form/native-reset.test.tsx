@@ -194,15 +194,13 @@ describe('native reset of a form', () => {
     ['without action', {}],
     ['with action', { action: '/save', method: 'post' }],
   ])('%s', (__, nativeProps) => {
-    // Drives eleven inputs through user-event, which can outrun the 5s default
-    // on a busy runner.
     it('should reset every field to its form default through ResetButton', async () => {
       const view = await renderChanged(nativeProps);
 
       await userEvent.click(view.getByRole('button', { name: 'Reset' }));
 
       expectDefaults(view);
-    }, 10_000);
+    });
 
     it('should reset every field to its form default through form.reset()', async () => {
       const view = await renderChanged(nativeProps);
@@ -212,7 +210,7 @@ describe('native reset of a form', () => {
       });
 
       expectDefaults(view);
-    }, 10_000);
+    });
 
     // The browser would put a checkbox back to what it rendered on mount, which
     // is why the root cancels the native reset for the inputs it owns.

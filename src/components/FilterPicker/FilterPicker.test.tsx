@@ -210,7 +210,7 @@ describe('<FilterPicker />', () => {
       expect(reorderedOptions[2]).toHaveTextContent('Apple');
       expect(reorderedOptions[3]).toHaveTextContent('Banana');
       expect(reorderedOptions[4]).toHaveTextContent('Date');
-    }, 10000);
+    });
 
     it('should sort selected items to top within their sections', async () => {
       const { getByRole, getByText } = renderWithRoot(
@@ -289,7 +289,7 @@ describe('<FilterPicker />', () => {
       expect(vegetablesOptions[0]).toHaveTextContent('Spinach');
       expect(vegetablesOptions[1]).toHaveTextContent('Carrot');
       expect(vegetablesOptions[2]).toHaveTextContent('Broccoli');
-    }, 10000);
+    });
 
     it('should maintain sorting when items are deselected and popover reopens', async () => {
       const { getByRole, getByText } = renderWithRoot(
@@ -361,7 +361,7 @@ describe('<FilterPicker />', () => {
       expect(options[2]).toHaveTextContent('Cherry');
       expect(options[3]).toHaveTextContent('Date');
       expect(options[4]).toHaveTextContent('Elderberry');
-    }, 10000);
+    });
 
     it('should not reorder items when selecting additional items after reopening popover', async () => {
       const { getByRole, getByText } = renderWithRoot(
@@ -415,7 +415,7 @@ describe('<FilterPicker />', () => {
       expect(options[2]).toHaveTextContent('Apple');
       expect(options[3]).toHaveTextContent('Banana');
       expect(options[4]).toHaveTextContent('Date');
-    }, 10000);
+    });
 
     it('should work correctly in single selection mode', async () => {
       const { getByRole, getByText, queryByRole } = renderWithRoot(

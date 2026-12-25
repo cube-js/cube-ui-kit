@@ -13,7 +13,6 @@ vi.mock('../../hooks/use-warn');
 
 describe('<Form />', () => {
   it('should not be displayed if validation is failed on submit', async () => {
-    vi.setConfig({ testTimeout: 10000 });
     const onSubmit = vi.fn(() => Promise.reject('Custom Error'));
     const onSubmitFailed = vi.fn(() => {});
 

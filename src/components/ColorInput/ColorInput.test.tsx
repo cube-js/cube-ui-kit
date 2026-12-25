@@ -316,7 +316,7 @@ describe('<ColorInput />', () => {
         ).not.toBeInTheDocument(),
       );
       expect(onOpenChange).toHaveBeenLastCalledWith(false);
-    }, 10000);
+    });
 
     it('offers one slider per channel of the active space', async () => {
       const { getByRole } = renderWithRoot(
@@ -334,7 +334,7 @@ describe('<ColorInput />', () => {
       await userEvent.click(getByRole('radio', { name: 'LCH' }));
 
       expect(channels()).toEqual(['Lightness', 'Chroma', 'Hue']);
-    }, 10000);
+    });
 
     it('opens on the space named by `defaultSpace`', async () => {
       const { getByRole } = renderWithRoot(
@@ -349,7 +349,7 @@ describe('<ColorInput />', () => {
       await waitFor(() => expect(getByRole('dialog')).toBeInTheDocument());
 
       expect(channels()).toEqual(['Lightness', 'Chroma', 'Hue']);
-    }, 10000);
+    });
 
     it('writes a channel change straight back into the input', async () => {
       const onChange = vi.fn();
@@ -486,7 +486,7 @@ describe('<ColorInput />', () => {
       });
 
       expect(formInstance.getValue('brand')).toBe('#7ac8bf');
-    }, 10000);
+    });
 
     it('reports a validation error', async () => {
       const { getByRole, getByText } = renderWithForm(
