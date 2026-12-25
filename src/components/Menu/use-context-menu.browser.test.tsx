@@ -260,7 +260,7 @@ describe('useContextMenu on scroll', () => {
     });
 
     return (
-      <div style={{ height: 3000 }}>
+      <div data-qa="Page" style={{ height: 3000 }}>
         <div data-qa="Outer" style={{ height: 300, overflow: 'auto' }}>
           <div
             ref={targetRef}
@@ -344,15 +344,16 @@ describe('useContextMenu on scroll', () => {
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   });
 
-  // A tray stands at the bottom of the screen, not beside the target. WebKit
-  // scrolls the page by itself when a submenu opens in a tray that still slides
-  // in.
-  it('keeps a tray open when the page scrolls', async () => {
+  // As when a list behind the tray reloads with fewer rows. A tray stands at the
+  // bottom of the screen, not beside the target.
+  it('keeps a tray open when the page behind it gets shorter and scrolls', async () => {
     renderWithRoot(<Page mobileType="tray" />);
+    await scroll(null, 100);
     const menu = await openMenu();
 
     expect(screen.getByTestId('Tray')).toContainElement(menu);
-    await scroll(null, 200);
+    screen.getByTestId('Page').style.height = '0';
+    await waitFor(() => expect(window.scrollY).toBe(0));
     // Past the exit: a closing tray stays on the page until then.
     await act(() => wait(EXIT_DURATION + 100));
 
