@@ -165,9 +165,9 @@ function InternalSubMenuTrigger(props: InternalSubMenuTriggerProps) {
     )?.focus();
   };
 
-  // Closes the submenu for anything but a key on its items: the mouse left it, a
-  // Button in it was pressed. Focus inside would drop to the page with it, so
-  // it goes to the item first; focus anywhere else stays where it is.
+  // Closes the submenu without dropping focus on the page: focus inside goes to
+  // the item first, as the submenu takes it along. Focus anywhere else, such as
+  // in a dialog a Button opened, stays where it is.
   const closeSubmenu = () => {
     if (isInsideOverlay(document.activeElement, popoverRef.current)) {
       focusTrigger();
