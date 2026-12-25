@@ -226,7 +226,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [stuck, loop, trigger, alone]
+        shard: [old, new, load]
     steps:
       - uses: actions/checkout@v7
 
@@ -249,7 +249,9 @@ jobs:
           webkit: true
 
       - name: Run the browser tests in WebKit
-        run: pnpm test:browser --project=webkit --reporter=verbose src/components/Menu/tmp-${{ matrix.shard }} ${{ matrix.shard == 'alone' && '--no-file-parallelism' || '' }}
+        run: |
+          if [ "${{ matrix.shard }}" = old ]; then sed -i 's/closeOnScroll();/close();/' src/components/Menu/use-context-menu.tsx; git diff --stat; fi
+          pnpm test:browser --project=webkit --reporter=verbose src/components/Menu/tmp-${{ matrix.shard == 'load' && 'stuck' || 'keys' }}
 
       # The log only names the screenshot of a failed test, and the runner is
       # gone by the time someone reads it. No folder means that no test failed.

@@ -221,6 +221,7 @@ An open menu closes when its target scrolls away from it: a scroll of the `targe
 
 These scrolls leave it open:
 
+- Any scroll while the menu shows as a tray (`mobileType: 'tray'` on a mobile screen), which doesn't stand beside its target.
 - A scroll inside the menu.
 - A text field inside the target scrolling to keep its caret in view.
 - A scroll in the frame the menu opens in, such as a list bringing the row the right-click focused into view. A page scroll closes the menu even then.

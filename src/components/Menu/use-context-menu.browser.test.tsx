@@ -1,7 +1,14 @@
 import { ReactNode, useEffect } from 'react';
 import { cdp } from 'vitest/browser';
 
-import { act, renderWithRoot, screen, userEvent, waitFor } from '../../test';
+import {
+  act,
+  renderWithRoot,
+  screen,
+  userEvent,
+  wait,
+  waitFor,
+} from '../../test';
 import {
   centerOf,
   expectMenuClearOfFinger,
@@ -12,6 +19,7 @@ import {
   useTouchEmulation,
 } from '../../test/touch';
 import { ItemButton } from '../ItemButton/ItemButton';
+import { EXIT_DURATION } from '../Modal/Overlay';
 
 import { Menu } from './Menu';
 import { MenuTrigger } from './MenuTrigger';
@@ -246,8 +254,10 @@ describe('useContextMenu on scroll', () => {
 
   // The target sits in a scroller, holds a scroller of its own, scrolls itself,
   // and the page under it scrolls too.
-  function Page() {
-    const { targetRef, rendered } = useContextMenu<HTMLDivElement>(LongMenu);
+  function Page({ mobileType }: { mobileType?: 'tray' }) {
+    const { targetRef, rendered } = useContextMenu<HTMLDivElement>(LongMenu, {
+      mobileType,
+    });
 
     return (
       <div style={{ height: 3000 }}>
@@ -332,6 +342,21 @@ describe('useContextMenu on scroll', () => {
     await scroll(null, 200);
 
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  });
+
+  // A tray stands at the bottom of the screen, not beside the target. WebKit
+  // scrolls the page by itself when a submenu opens in a tray that still slides
+  // in.
+  it('keeps a tray open when the page scrolls', async () => {
+    renderWithRoot(<Page mobileType="tray" />);
+    const menu = await openMenu();
+
+    expect(screen.getByTestId('Tray')).toContainElement(menu);
+    await scroll(null, 200);
+    // Past the exit: a closing tray stays on the page until then.
+    await act(() => wait(EXIT_DURATION + 100));
+
+    expect(screen.getByRole('menu')).toBe(menu);
   });
 
   it('keeps the menu open when the menu itself scrolls', async () => {

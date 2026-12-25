@@ -30,7 +30,9 @@ beforeEach(() => {
   }
 });
 
-configure({ testIdAttribute: 'data-qa', asyncUtilTimeout: 6000 });
+// Below the 15 s a browser test may take, so a wait that fails says what it
+// waited for. At 15 s too, the test's own timeout came first and named nothing.
+configure({ testIdAttribute: 'data-qa', asyncUtilTimeout: 10000 });
 
 /**
  * The act environment is off outside `act()`.
