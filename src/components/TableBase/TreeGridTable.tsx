@@ -60,11 +60,7 @@ export function TreeGridTable<T>(props: {
   /** The `<tbody>` that holds the tree's rows, once `setBodyRef` got it. */
   bodyRef: RefObject<HTMLTableSectionElement | null>;
   setBodyRef: RefCallback<HTMLTableSectionElement>;
-  /**
-   * Drop handling for the `<tbody>`, from `DraggableCollection`. The tree's own
-   * handlers replace its `onKeyDownCapture`, which only reorders, and a tree
-   * can't be reordered.
-   */
+  /** Drop handling for the `<tbody>`, from `DraggableCollection`. */
   bodyProps?: Record<string, any>;
   /**
    * The body stands in for the rows' tab stop: no row had focus yet, or the
@@ -153,6 +149,18 @@ export function TreeGridTable<T>(props: {
 
   const mountedRow = (key: Key) => findMountedRow(bodyRef.current, key);
 
+  // React Aria scrolls to the row it focused once more, a frame later. It
+  // leaves a row taller than the table at its end, with the start out of view.
+  // Called from an effect after React Aria's own, this runs right after that
+  // scroll and puts the row back before anything is painted.
+  const revealFrame = useRef(0);
+  const revealAfterReactAria = (key: Key) => {
+    cancelAnimationFrame(revealFrame.current);
+    revealFrame.current = requestAnimationFrame(() => {
+      if (mountedRow(key)) revealRow(key);
+    });
+  };
+
   // The tree's row an event's target is in. The body also holds the error and
   // the empty state, a cell can hold a table with rows of its own, and React
   // bubbles events here from a dialog a row opened: none of them is a row of
@@ -195,6 +203,7 @@ export function TreeGridTable<T>(props: {
     if (target) {
       pendingFocusKey.current = null;
       focusRow(key, target);
+      revealAfterReactAria(key);
     }
   });
 
@@ -448,6 +457,19 @@ export function TreeGridTable<T>(props: {
     return () => document.removeEventListener('focusin', handleFocusIn);
   }, [hasCellNavigation]);
 
+  const { focusedKey } = tree.state.selectionManager;
+  const handleFocusedKey = useEffectEvent((key: Key) => {
+    cancelAnimationFrame(revealFrame.current);
+
+    // A row still to mount is revealed once it takes focus.
+    if (tree.state.selectionManager.isFocused && mountedRow(key))
+      revealAfterReactAria(key);
+  });
+
+  useEffect(() => {
+    if (!hasCellNavigation && focusedKey != null) handleFocusedKey(focusedKey);
+  }, [hasCellNavigation, focusedKey]);
+
   // The name and role belong to the treegrid, wherever its rows' focus and keys
   // are handled.
   const {
@@ -471,7 +493,15 @@ export function TreeGridTable<T>(props: {
     : { onKeyDown: handleHeaderKeyDown };
   const bodyFocusProps = cellNavigation
     ? undefined
-    : { ...collectionProps, tabIndex: isBodyTabStop ? 0 : -1 };
+    : {
+        ...collectionProps,
+        // The drag's part in Alt+Enter comes first, and can end the key there.
+        onKeyDownCapture: (event: ReactKeyboardEvent<HTMLElement>) => {
+          bodyProps?.onKeyDownCapture?.(event);
+          if (!event.isPropagationStopped()) handleKeyDownCapture(event);
+        },
+        tabIndex: isBodyTabStop ? 0 : -1,
+      };
 
   return (
     <table
