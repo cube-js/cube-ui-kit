@@ -2145,24 +2145,21 @@ describe('ListBox load more', () => {
     });
 
     it.each([
-      ['of one height', (index: number) => `Value ${index}`],
+      ['of one height', undefined],
       // Taller than estimated: the options that come in from above as the
       // loading row goes are measured, and that moves the list too.
-      [
-        'taller than estimated',
-        (index: number) => `Value ${index} ${'and some more '.repeat(20)}`,
-      ],
+      ['taller than estimated', { height: '90px' }],
     ])(
       'does not take a loading row that goes for a scroll, with options %s',
-      async (_, label) => {
+      async (_, optionStyles) => {
         const onRequest = vi.fn();
-        const initial = values(80).map((item, index) => ({
-          ...item,
-          label: label(index),
-        }));
 
         renderWithRoot(
-          <Pages initial={initial} width="40x" onRequest={onRequest} />,
+          <Pages
+            initial={values(80)}
+            optionStyles={optionStyles}
+            onRequest={onRequest}
+          />,
         );
         await wait(200);
         expect(onRequest).not.toHaveBeenCalled();
