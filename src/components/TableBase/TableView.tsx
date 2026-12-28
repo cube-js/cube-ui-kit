@@ -3577,7 +3577,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         // and `text/html` go on, so Excel and Sheets paste a grid rather than
         // one run of text.
         onCopy={(event) => {
-          if (!cellSelection?.range) return;
+          // Also nothing to copy where a wide cell covers the whole range.
+          if (!cellSelection?.cellCount) return;
 
           const matrix = cellSelection.getSelectionMatrix(
             (column, row, rowIndex) =>

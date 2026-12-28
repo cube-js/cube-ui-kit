@@ -511,10 +511,8 @@ function DataTable<T = any>(
   // Asked in one place, so the rendering, the row numbers, the cell-range skip
   // and the merged runs all agree on which rows span the table.
   //
-  // Both ask the consumer about every row of the page, so they are kept until
-  // the rows, the columns or the predicate change. An arrow key and a range
-  // step change none of them, even where the consumer writes them inline: the
-  // step is the table's own state, and doesn't render the consumer.
+  // It asks the consumer about every row of the page, as the merged runs below
+  // do, so both are kept until the rows, the columns or the predicate change.
   const fullWidthRows = useMemo(
     () =>
       getFullWidthRows({

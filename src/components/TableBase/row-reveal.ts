@@ -91,16 +91,18 @@ export function scrollFadeWidth(room: number) {
  * An end of the scroll has no fade, and the scroller stops there by itself. A
  * table that hides its fades for another reason, such as group rows, keeps the
  * same clearance.
+ *
+ * `bounds` is the part to bring clear, of a cell too wide to show whole.
  */
 export function pinnedColumnsRevealOffset(
   element: Element,
   scroller: HTMLElement,
   pinnedStartWidth: number,
   pinnedEndWidth: number,
+  bounds = element.getBoundingClientRect(),
 ) {
   const rtl = getComputedStyle(scroller).direction === 'rtl';
   const left = scroller.getBoundingClientRect().left + scroller.clientLeft;
-  const bounds = element.getBoundingClientRect();
   const room = scroller.clientWidth - pinnedStartWidth - pinnedEndWidth;
   const spare = room - bounds.width;
   const fade = scrollFadeWidth(room);

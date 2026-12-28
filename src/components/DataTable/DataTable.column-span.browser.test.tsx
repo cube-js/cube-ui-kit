@@ -460,6 +460,11 @@ describe('DataTable `colSpan`', () => {
     expect(await screen.findByText('5 cells copied')).toBeInTheDocument();
     expect(cell('group', 'region')).toHaveAttribute('aria-selected', 'true');
 
+    // From a column it covers, Shift+Left takes the range to its start.
+    await click('r1', 'b');
+    await press('{Shift>}{ArrowDown}{ArrowLeft}{/Shift}');
+    expect(selected()).toEqual(['r1.region', 'r1.a', 'r1.b', 'group.region']);
+
     // Back onto it from the side, a range takes the whole cell.
     await click('group', 'c');
     await press('{Shift>}{ArrowLeft}{/Shift}');
@@ -541,6 +546,126 @@ describe('DataTable `colSpan`', () => {
       });
       await settle();
     }
+  });
+
+  it('scrolls no further than the column in hand when it is too wide', async () => {
+    const apiRef = createRef<CubeDataTableApi>();
+
+    renderTable({
+      apiRef,
+      columns: ['region', ...KEYS].map((key) => ({
+        key,
+        title: key,
+        width: 200,
+        ...(key === 'region' ? spanOf(5) : undefined),
+      })),
+      width: '420px',
+    });
+    await settle();
+
+    const isInView = (column: number) => {
+      const bounds = scroller().getBoundingClientRect();
+      const { left, right } = header(column);
+
+      return left >= bounds.left && right <= bounds.right;
+    };
+
+    await act(() => cell('r1', 'c').focus());
+    await settle();
+    const { scrollLeft } = scroller();
+
+    expect(scrollLeft).toBeGreaterThan(200);
+    for (const focused of ['group.region', 'r2.c']) {
+      await press('{ArrowDown}');
+      await settle();
+      expect(cell(...(focused.split('.') as [string, string]))).toHaveFocus();
+      expect(scroller().scrollLeft).toBe(scrollLeft);
+    }
+
+    // To its own column, it scrolls to its start.
+    await press('{ArrowUp}{Home}');
+    await settle();
+    expect(scroller().scrollLeft).toBe(0);
+    expect(await apiRef.current!.scrollToCell('group', 'd')).toBe(true);
+    expect(isInView(5)).toBe(true);
+    expect(cell('group', 'region')).toHaveFocus();
+  });
+
+  it('is no part of a pinned row at the same index', async () => {
+    renderTable({
+      data: [FLAT[1], FLAT[0]],
+      pinnedTopRows: [record('top', 'Top')],
+      pinnedBottomRows: [record('bottom', 'Bottom')],
+    });
+    await settle();
+    await act(() =>
+      realInput.click(
+        grid().querySelector('[data-pinned="top"] [data-key="region"]')!,
+      ),
+    );
+
+    // Over the pinned row's own cells, then down into the wide one.
+    await press('{ArrowRight}');
+    expect(document.activeElement).toHaveTextContent('top.a');
+    await press('{ArrowLeft}{Shift>}{ArrowRight}{ArrowDown}{/Shift}');
+    expect(copied()).toBe('Top\ttop.a\nNorth America and Caribbean\t');
+    await press('{Control>}{End}{/Control}{ArrowLeft}{ArrowLeft}{ArrowLeft}');
+    expect(document.activeElement).toHaveTextContent('bottom.b');
+  });
+
+  it('is left from its ends in a right-to-left layout', async () => {
+    renderWithRoot(
+      <div dir="rtl">
+        <DataTable<Row>
+          data={FLAT}
+          columns={columns({ a: spanOf(3) })}
+          width="420px"
+          paginationMode="off"
+        />
+      </div>,
+    );
+    await settle();
+    await click('group', 'region');
+    await press('{ArrowLeft}');
+    expect(cell('group', 'a')).toHaveFocus();
+    await press('{ArrowLeft}');
+    expect(cell('group', 'd')).toHaveFocus();
+    await press('{ArrowRight}{ArrowRight}');
+    expect(cell('group', 'region')).toHaveFocus();
+  });
+
+  it("gives its label back to a width: 'content' column when it goes", async () => {
+    const table = (count: number) => (
+      <DataTable<Row>
+        data={FLAT}
+        columns={columns({ region: { width: 'content', ...spanOf(count) } })}
+        width="700px"
+        paginationMode="off"
+      />
+    );
+    const { rerender } = renderWithRoot(table(3));
+
+    await settle();
+    const { width } = header(1);
+
+    rerender(table(1));
+    await settle();
+    expect(header(1).width).toBeGreaterThan(width + 50);
+  });
+
+  it('has nothing to copy where it covers the whole range', async () => {
+    renderTable({
+      selectedCellRange: {
+        fromRowKey: 'group',
+        toRowKey: 'group',
+        fromColumnKey: 'a',
+        toColumnKey: 'b',
+      },
+    });
+    await settle();
+    await act(() => cell('group', 'region').focus());
+    expect(selected()).toEqual([]);
+    expect(copied()).toBeUndefined();
   });
 
   it('is announced once, with each value in its own column', async () => {

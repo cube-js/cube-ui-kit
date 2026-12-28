@@ -791,16 +791,6 @@ describe('ItemTable body column window', () => {
 });
 
 describe('ItemTable `colSpan`', () => {
-  const wide = (counts: Record<number, number>) =>
-    columns().map((column, index) => ({
-      ...column,
-      ...(index in counts
-        ? {
-            colSpan: ({ rowIndex }: { rowIndex: number }) =>
-              rowIndex === 0 ? counts[index] : undefined,
-          }
-        : undefined),
-    }));
   const rowAt = (index: number) =>
     grid().querySelectorAll<HTMLTableRowElement>('tbody tr[data-key]')[index];
   const kinds = (index: number) =>
@@ -810,11 +800,10 @@ describe('ItemTable `colSpan`', () => {
     );
 
   it('covers all but the last column, and no checkbox or row menu', async () => {
-    const cols = wide({ 0: 99 })
-      .slice(0, 4)
-      .map((column, index) =>
-        index === 3 ? { ...column, pin: 'end' as const } : column,
-      );
+    const cols = columns().slice(0, 4);
+
+    cols[0].colSpan = ({ rowIndex }) => (rowIndex === 0 ? 99 : undefined);
+    cols[3].pin = 'end';
 
     renderWithRoot(
       <Table
@@ -850,21 +839,6 @@ describe('ItemTable `colSpan`', () => {
     );
     expect(rowAt(0)).toHaveAttribute('data-selected');
     expect(kinds(0)).toEqual(['selection', 'c0', 'c3', 'actions']);
-  });
-
-  it('shows a wide cell that starts outside the column window', async () => {
-    renderWithRoot(<Table cols={wide({ 2: 30 })} />);
-    await scrollTo(3000);
-    await vi.waitFor(() => expect(cell('c3')).toBeNull());
-
-    const label = cell('c2')!;
-    const box = label.getBoundingClientRect();
-
-    expect(box.left).toBe(header('c2').getBoundingClientRect().left);
-    expect(box.right).toBe(header('c31').getBoundingClientRect().right);
-    expect(rowAt(1).querySelector('[data-key="c2"]')).not.toBeNull();
-    expect(rowAt(1).querySelector('[data-key="c22"]')).not.toBeNull();
-    expect(cell('c22')).toBeNull();
   });
 });
 

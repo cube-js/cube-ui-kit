@@ -327,6 +327,8 @@ export function useContentWidths<T>({
         column.format,
         column.getValue,
         column.cellStyles,
+        // Wide cells are left out of the measurement.
+        column.colSpan,
       ]),
       isHeaderWrapped,
     };

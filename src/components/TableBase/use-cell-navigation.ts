@@ -523,20 +523,78 @@ export function useCellNavigation<T>({
     return getComputedStyle(scroller).direction === 'rtl';
   }
 
+  /** The width of the columns before the one at `index`. */
+  function widthBefore(index: number) {
+    let width = 0;
+
+    for (let i = 0; i < index; i++) width += columns[i].width ?? 0;
+
+    return width;
+  }
+
+  /**
+   * The column to bring into view in place of the wide cell at a position, when
+   * the room between the pinned columns can't hold all of that cell.
+   */
+  function partToReveal(cell: CubeTableNavCell, scroller: HTMLElement) {
+    const column = columnIndexOf(cell.columnKey);
+    const [first, last] = reachOf(rowIndexOf(cell.rowKey), column);
+
+    if (first === last || navColumns[column].pin) return null;
+
+    const width =
+      widthBefore(navColumns[last].index + 1) -
+      widthBefore(navColumns[first].index);
+    const room = scroller.clientWidth - pinnedStartWidth - pinnedEndWidth;
+
+    return width > room ? navColumns[column] : null;
+  }
+
+  /** Where a column's part of a mounted wide cell is on screen. */
+  function boundsWithin(
+    element: HTMLElement,
+    column: CubeResolvedColumn<T>,
+    scroller: HTMLElement,
+  ) {
+    const { left, right, top, height } = element.getBoundingClientRect();
+    const width = column.width ?? 0;
+    const before =
+      widthBefore(column.index) -
+      widthBefore(Number(element.getAttribute('aria-colindex')) - 1);
+
+    return new DOMRect(
+      isRtl(scroller) ? right - before - width : left + before,
+      top,
+      width,
+      height,
+    );
+  }
+
   /**
    * Scrolls a mounted cell or tree row into the page or panel around the
    * table, then clear of everything that sits over the scrolling area: the
    * sticky header, pinned rows and pinned columns. A row, and a full-width
    * cell, whose label sticks to the start of the scrollport, scroll vertically
-   * only.
+   * only. A wide cell with no room to show whole shows the column of `cell`, or
+   * Up and Down through a group row would scroll the table sideways.
    */
-  function reveal(element: HTMLElement, behavior?: ScrollBehavior) {
+  function reveal(
+    cell: CubeTableNavCell,
+    element: HTMLElement,
+    behavior?: ScrollBehavior,
+  ) {
     const scroller = scrollerRef.current;
 
     if (!scroller) return;
 
+    const { scrollLeft } = scroller;
+
     // First, so the clearing below has the last word in the table's scroller.
     revealAroundTable(element, behavior);
+
+    const part = partToReveal(cell, scroller);
+
+    if (part) scroller.scrollLeft = scrollLeft;
 
     const dx =
       element.tagName === 'TR' ||
@@ -548,6 +606,7 @@ export function useCellNavigation<T>({
             scroller,
             pinnedStartWidth,
             pinnedEndWidth,
+            part ? boundsWithin(element, part, scroller) : undefined,
           );
     const dy = rowRevealOffset(element, scroller, isHeaderSticky);
 
@@ -559,27 +618,24 @@ export function useCellNavigation<T>({
 
   /**
    * Scrolls a column the column window has not mounted into view, from the
-   * resolved widths, so the window mounts it on the scroll that follows. Up to
-   * `last`, the last column of a wide cell.
+   * resolved widths, so the window mounts it on the scroll that follows. The
+   * columns of a wide cell come with it, as in `reveal`.
    */
-  function revealColumn(
-    column: CubeResolvedColumn<T> | undefined,
-    last: CubeResolvedColumn<T> | undefined,
-  ) {
+  function revealColumn(cell: CubeTableNavCell) {
     const scroller = scrollerRef.current;
 
-    if (!scroller || !column || !last || column.pin || column.width == null)
-      return;
+    if (!scroller) return;
 
-    let start = 0;
+    const part = partToReveal(cell, scroller);
+    const [column, last] = reachOf(
+      rowIndexOf(cell.rowKey),
+      columnIndexOf(cell.columnKey),
+    ).map((index) => part ?? navColumns[index]);
 
-    for (let i = 0; i < column.index; i++) start += columns[i].width ?? 0;
+    if (!column || column.pin || column.width == null) return;
 
-    let end = start;
-
-    for (let i = column.index; i <= last.index; i++)
-      end += columns[i].width ?? 0;
-
+    const start = widthBefore(column.index);
+    const end = widthBefore(last.index + 1);
     const rtl = isRtl(scroller);
     const offset = Math.abs(scroller.scrollLeft);
     let next = offset;
@@ -597,13 +653,16 @@ export function useCellNavigation<T>({
    * press leaves its cell where it is, as flat row focus does, and a move of
    * this hook's own reveals its cell itself.
    */
-  function revealOnFocus(event: ReactFocusEvent<HTMLElement>) {
+  function revealOnFocus(
+    event: ReactFocusEvent<HTMLElement>,
+    cell: CubeTableNavCell,
+  ) {
     if (
       event.target === event.currentTarget &&
       !isMovingRef.current &&
       getInteractionModality() !== 'pointer'
     ) {
-      reveal(event.currentTarget);
+      reveal(cell, event.currentTarget);
     }
   }
 
@@ -629,7 +688,13 @@ export function useCellNavigation<T>({
           : columnKey,
       ),
     );
-    revealOnFocus(event);
+    revealOnFocus(
+      event,
+      activeCell?.rowKey === rowKey &&
+        shownAt(activeCell).columnKey === columnKey
+        ? activeCell
+        : { rowKey, columnKey },
+    );
   }
 
   /** Props for a leaf header cell: its tab stop and focus tracking. */
@@ -658,21 +723,11 @@ export function useCellNavigation<T>({
   ) {
     if (event.target !== event.currentTarget) return;
 
-    const rowIndex = rowIndexOf(rowKey);
-
     ownedRef.current = event.currentTarget;
-    setActiveCell((current) => {
-      const columnKey = current?.columnKey ?? navColumns[0].key;
-      const columnIndex = columnIndexOf(columnKey);
-
-      return current?.rowKey === rowKey &&
-        current.columnKey === columnKey &&
-        current.rowIndex === rowIndex &&
-        current.columnIndex === columnIndex
-        ? current
-        : { rowKey, columnKey, rowIndex, columnIndex };
-    });
-    revealOnFocus(event);
+    setActiveCell((current) =>
+      nextActiveCell(current, rowKey, current?.columnKey ?? navColumns[0].key),
+    );
+    revealOnFocus(event, { rowKey, columnKey: null });
   }
 
   /**
@@ -684,7 +739,7 @@ export function useCellNavigation<T>({
 
     ownedRef.current = event.currentTarget;
     activate(rowKey, null);
-    revealOnFocus(event);
+    revealOnFocus(event, { rowKey, columnKey: null });
   }
 
   /** Gives up a move under way, leaving focus and the scroll where they are. */
@@ -719,7 +774,7 @@ export function useCellNavigation<T>({
     behavior?: ScrollBehavior,
   ) {
     if (element) {
-      reveal(element, behavior);
+      reveal(cell, element, behavior);
 
       return;
     }
@@ -729,9 +784,7 @@ export function useCellNavigation<T>({
     if (isBodyRow(index)) scrollToBodyRow(index - pinnedTopCount);
 
     if (cell.rowKey != null && cell.columnKey != null && !isFullWidth(index)) {
-      const [first, last] = reachOf(index, columnIndexOf(cell.columnKey));
-
-      revealColumn(navColumns[first], navColumns[last]);
+      revealColumn(cell);
     }
   }
 
@@ -1041,9 +1094,10 @@ export function useCellNavigation<T>({
           isToRow = !isParked;
         } else if (!isSpanning) {
           // Back onto a wide cell lands on its own column, not on its last.
-          if (isForward && end < lastColumn) nextColumn = end + 1;
-          else if (!isForward && start > 0)
-            nextColumn = reachOf(row, start - 1)[0];
+          // With no column past it, Shift still takes the range to its end.
+          if (isForward ? end < lastColumn : start > 0)
+            nextColumn = isForward ? end + 1 : reachOf(row, start - 1)[0];
+          else if (event.shiftKey) nextColumn = isForward ? end : start;
         }
         break;
       }

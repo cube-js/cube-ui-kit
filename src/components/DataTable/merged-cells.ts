@@ -35,8 +35,7 @@ export function getMergedCellRuns<T>(
         !fullWidthRows?.has(index) &&
         !fullWidthRows?.has(index - 1) &&
         isMerged(row, rows[index - 1]) &&
-        !isWide(index - 1) &&
-        !isWide(index);
+        !(rowSpans && (isWide(index - 1) || isWide(index)));
 
       starts.push(continues ? starts[index - 1] : index);
     });

@@ -66,8 +66,8 @@ export function coverSegments<T>(
         covered.push({ ...segment, last: columns[cell[1]] });
       index += 1;
     } else {
-      // The window keeps every column a wide cell can start in, so one that
-      // reaches into a gap covers the start of it.
+      // No wide cell starts in a gap (`retainColumn`), so one that reaches into
+      // it covers its start.
       const span = segment.span - (cell ? cell[1] - index + 1 : 0);
 
       if (span > 0) covered.push({ ...segment, span });

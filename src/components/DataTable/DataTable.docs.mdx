@@ -338,7 +338,8 @@ const columns = [
 - **A span stops at the edge of its part of the table:** the columns pinned to the start, the scrolling ones and those pinned to the end. It never covers the row number.
 - **The cell stays its column's own:** its `render`, `cellStyles` and `cellProps` apply, and in the tree column its toggle and indent. A wide cell that starts before the tree column hides the row's toggle.
 - **Pinned rows are not asked,** and neither is a row `isFullWidthRow` takes.
-- **The arrow keys stop on the wide cell once.** Up and Down keep the column they came from. A cell range takes the wide cell with its own column, and a copy leaves an empty field for each column it covers, so the block keeps its shape.
+- **The arrow keys stop on the wide cell once.** Up and Down keep the column they came from, and a cell too wide to show whole scrolls only as far as that column. A cell range takes the wide cell with its own column, and a copy leaves an empty field for each column it covers, so the block keeps its shape.
+- **A `width: 'content'` column** is not measured from its wide cells.
 - **It ends a merged run** (`isMergedWithPrevious`) in every column it covers.
 
 `colSpan` runs once for each row the table renders or selects. When a column also has `isMergedWithPrevious`, it runs for the whole page each time the rows or the columns change.
