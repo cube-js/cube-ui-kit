@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import { isVirtualDragging } from 'react-aria/private/dnd/DragManager';
 import { userEvent as realInput } from 'vitest/browser';
 
@@ -9,7 +9,7 @@ import { ItemTable } from '../ItemTable/ItemTable';
 import { Menu } from '../Menu/Menu';
 
 import type { ReactNode } from 'react';
-import type { CubeDataTableProps } from '../DataTable/types';
+import type { CubeDataTableApi, CubeDataTableProps } from '../DataTable/types';
 import type { CubeItemTableProps } from '../ItemTable/types';
 
 /**
@@ -543,4 +543,61 @@ describe('DataTable renders', () => {
       expect(await rowsRenderedBy(() => renderParent())).toEqual(new Set());
     },
   );
+
+  describe('in a `scrollToCell`', () => {
+    const apiRef = createRef<CubeDataTableApi>();
+
+    async function rowsRenderedByCall(key: string, column: string) {
+      let call: Promise<boolean>;
+      // Awaited outside: `act` holds the renders the call waits for.
+      const result = await rowsRenderedBy(() => {
+        call = apiRef.current!.scrollToCell(key, column);
+      });
+
+      expect(await call!).toBe(true);
+
+      return result;
+    }
+
+    it('the rows its scroll brings in, once each', async () => {
+      renderData({ apiRef });
+      await settle();
+
+      const before = rowKeys();
+      const result = await rowsRenderedByCall('r200', 'c0');
+
+      expect([...result]).toEqual(expect.arrayContaining(rowKeys()));
+      expect(before.filter((key) => result.has(key))).toEqual([]);
+      // Two more: the row window lands before the header and the pinned total
+      // are cleared.
+      expect(result.size).toBeLessThanOrEqual(rowKeys().length + 2);
+    });
+
+    it('no row for a cell in view', async () => {
+      renderData({ apiRef });
+
+      expect(await rowsRenderedByCall('r3', 'c1')).toEqual(new Set());
+
+      await rowsRenderedByCall('r200', 'c0');
+      expect(await rowsRenderedByCall('r199', 'c1')).toEqual(new Set());
+      expect(await rowsRenderedByCall('pinnedBottom:total', 'c1')).toEqual(
+        new Set(),
+      );
+    });
+
+    it('every row for other columns, as a scroll does', async () => {
+      renderData({ apiRef });
+
+      expect(await rowsRenderedByCall('r3', 'c12')).toEqual(
+        new Set([...rowKeys(), 'total']),
+      );
+    });
+
+    it('the rows of a page it turns to', async () => {
+      renderData({ apiRef, paginationMode: 'client', pageSize: 40 });
+
+      expect(await rowsRenderedByCall('r83', 'c0')).toEqual(new Set(rowKeys()));
+      expect(rowKeys()[0]).toBe('r80');
+    });
+  });
 });

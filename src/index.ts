@@ -252,6 +252,7 @@ export type {
 // data
 export { DataTable } from './components/DataTable';
 export type {
+  CubeDataTableApi,
   CubeDataTableProps,
   CubeDataTableColumn,
   CubeDataTableColumnGroup,

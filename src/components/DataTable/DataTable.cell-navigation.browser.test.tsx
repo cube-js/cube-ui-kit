@@ -1,7 +1,8 @@
 import { setInteractionModality } from '@react-aria/interactions';
+import { createRef, useEffect, useState } from 'react';
 import { cdp, userEvent as realInput } from 'vitest/browser';
 
-import { act, renderWithRoot, screen } from '../../test';
+import { act, renderWithRoot, screen, wait } from '../../test';
 import { colorDistance, rgbOf, screenshotPixels } from '../../test/pixels';
 import { nativePosition } from '../../test/touch';
 import { Menu } from '../Menu/Menu';
@@ -9,7 +10,11 @@ import { SCROLL_FADE_WIDTH } from '../TableBase/row-reveal';
 
 import { DataTable } from './DataTable';
 
-import type { CubeDataTableColumn, CubeDataTableProps } from './types';
+import type {
+  CubeDataTableApi,
+  CubeDataTableColumn,
+  CubeDataTableProps,
+} from './types';
 
 /**
  * Keyboard cell navigation and the cell menu in a real browser: focus, scroll
@@ -1677,5 +1682,560 @@ describe('DataTable cell menu', () => {
     await rightClick(target);
     await waitFrames(2);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+});
+
+describe('DataTable scrollToCell', () => {
+  const SENTENCE =
+    'A long sentence that wraps over many lines in one narrow column. ';
+  /** A windowed table with something stuck to every edge. */
+  const PINNED: Partial<CubeDataTableProps<Row>> = {
+    isVirtualized: true,
+    columns: [
+      { ...COLUMNS[0], pin: 'start' },
+      ...COLUMNS.slice(1, -1),
+      { ...COLUMNS[COLUMN_COUNT - 1], pin: 'end' },
+    ],
+    pinnedTopRows: [{ id: 'top', name: 'Top' }],
+    pinnedBottomRows: [TOTAL],
+  };
+  const apiRef = createRef<CubeDataTableApi>();
+
+  const scrollTo = (rowKey: string, columnKey: string) =>
+    apiRef.current!.scrollToCell(rowKey, columnKey);
+
+  /** What a call says, or `pending` when it says nothing for a while. */
+  const outcomeOf = (call: Promise<boolean>, time = 5000) =>
+    Promise.race([call, wait(time).then(() => 'pending')]);
+
+  /** Clear of the top pinned rows too, which `expectClear` leaves out. */
+  function expectInView(element: HTMLElement | null) {
+    expect(element).toBeInTheDocument();
+    expectClear(element!);
+
+    const pinned = grid().querySelector('tr[data-pinned="top"]');
+
+    if (pinned && !element!.closest('[data-pinned]'))
+      expect(element!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        pinned.getBoundingClientRect().bottom - 1,
+      );
+  }
+
+  /** In view when the call says so, and still there once the table rests. */
+  async function expectReached(rowKey: string, columnKey: string) {
+    expect(await outcomeOf(scrollTo(rowKey, columnKey))).toBe(true);
+    expectInView(cell(rowKey, columnKey));
+    await waitForScrollEnd();
+    expectInView(cell(rowKey, columnKey));
+  }
+
+  async function renderTable(
+    props: Partial<CubeDataTableProps<Row>> = {},
+    firstRow = 'r0',
+  ) {
+    const result = renderWithRoot(<Table apiRef={apiRef} {...props} />);
+
+    await vi.waitFor(() => expect(row(firstRow)).toBeInTheDocument());
+    await waitForScrollRest();
+
+    return result;
+  }
+
+  it('brings an unmounted row and column clear of everything pinned', async () => {
+    await renderTable(PINNED);
+    expect(cell('r150', 'c20')).toBeNull();
+
+    await expectReached('r150', 'c20');
+    await expectReached('r3', 'c2');
+    await expectReached('r3', 'c27');
+    await expectReached('r199', 'c1');
+    await expectReached('r0', 'c14');
+  });
+
+  it('scrolls only sideways for a pinned row, and only down for a pinned column', async () => {
+    await renderTable(PINNED);
+
+    expect(await outcomeOf(scrollTo('pinnedBottom:total', 'c20'))).toBe(true);
+    expect(scroller().scrollTop).toBe(0);
+    expect(scroller().scrollLeft).toBeGreaterThan(0);
+
+    const { scrollLeft } = scroller();
+
+    await expectReached('r150', 'name');
+    expect(scroller().scrollLeft).toBe(scrollLeft);
+  });
+
+  it('leaves a cell in view where it is', async () => {
+    await renderTable(PINNED);
+    await expectReached('r150', 'c20');
+
+    const { scrollTop, scrollLeft } = scroller();
+
+    expect(await outcomeOf(scrollTo('r149', 'c20'))).toBe(true);
+    expect(scroller()).toMatchObject({ scrollTop, scrollLeft });
+  });
+
+  it('ends on the cell over rows of very different heights', async () => {
+    await renderTable({
+      ...PINNED,
+      overscan: 0,
+      height: '700px',
+      data: ROWS.map((record, index) => ({
+        ...record,
+        c1: SENTENCE.repeat(1 + (index % 4)),
+      })),
+      columns: PINNED.columns!.map((column) =>
+        column.key === 'c1' ? { ...column, autoHeight: true } : column,
+      ),
+    });
+
+    for (const key of ['r150', 'r40', 'r199', 'r97', 'r0', 'r3'])
+      await expectReached(key, 'c20');
+  });
+
+  it('scrolls what holds a table with no height of its own', async () => {
+    renderWithRoot(
+      <div
+        data-qa="Panel"
+        style={{ height: 300, overflow: 'auto', scrollBehavior: 'smooth' }}
+      >
+        <Table isAutoHeight apiRef={apiRef} height={undefined} />
+      </div>,
+    );
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+
+    expect(await outcomeOf(scrollTo('r150', 'c20'))).toBe(true);
+
+    const panel = screen.getByTestId('Panel').getBoundingClientRect();
+    const bounds = cell('r150', 'c20')!.getBoundingClientRect();
+
+    expect(bounds.top).toBeGreaterThanOrEqual(panel.top - 1);
+    expect(bounds.bottom).toBeLessThanOrEqual(panel.bottom + 1);
+  });
+
+  it.each([
+    ['client-sorted rows', {}],
+    ['rows with no window', { isVirtualized: false }],
+  ])('turns to the page of a row, in %s', async (_, props) => {
+    const onPageChange = vi.fn();
+
+    await renderTable(
+      {
+        paginationMode: 'client',
+        pageSize: 60,
+        sortMode: 'client',
+        defaultSorts: [{ columnKey: 'c1', direction: 'desc' }],
+        onPageChange,
+        ...props,
+      },
+      'r199',
+    );
+    // The bottom of a long page, before a page of 20 rows.
+    await act(async () => {
+      scroller().scrollTop = scroller().scrollHeight;
+    });
+
+    // Sorted from r199 down: r5 is on the last page.
+    await expectReached('r5', 'c20');
+    expect(onPageChange).toHaveBeenCalledExactlyOnceWith(4);
+    await expectReached('r130', 'c3');
+    expect(onPageChange).toHaveBeenLastCalledWith(2);
+  });
+
+  it('waits for a controlled page that follows some renders later', async () => {
+    function Paged() {
+      const [page, setPage] = useState(1);
+
+      return (
+        <Table
+          apiRef={apiRef}
+          paginationMode="client"
+          pageSize={50}
+          page={page}
+          onPageChange={(next) => void wait(100).then(() => setPage(next))}
+        />
+      );
+    }
+
+    renderWithRoot(<Paged />);
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await expectReached('r120', 'c20');
+  });
+
+  it('waits for a page its owner never turns until something ends the call', async () => {
+    const onPageChange = vi.fn();
+
+    await renderTable({
+      paginationMode: 'client',
+      pageSize: 50,
+      page: 1,
+      onPageChange,
+    });
+
+    const ignored = scrollTo('r120', 'c1');
+
+    expect(await outcomeOf(ignored, 500)).toBe('pending');
+    expect(onPageChange).toHaveBeenCalledExactlyOnceWith(3);
+
+    const newer = scrollTo('r130', 'c1');
+
+    expect(await outcomeOf(ignored)).toBe(false);
+    expect(await outcomeOf(newer, 500)).toBe('pending');
+    await wheelOver(scroller(), 100);
+    expect(await outcomeOf(newer)).toBe(false);
+  });
+
+  it('gives up when another page is turned to instead', async () => {
+    function Paged() {
+      const [page, setPage] = useState(1);
+
+      return (
+        <Table
+          apiRef={apiRef}
+          paginationMode="client"
+          pageSize={50}
+          page={page}
+          onPageChange={() => setPage(2)}
+        />
+      );
+    }
+
+    renderWithRoot(<Paged />);
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    expect(await outcomeOf(scrollTo('r120', 'c1'))).toBe(false);
+  });
+
+  it('reaches a tree row on another page and a full-width row', async () => {
+    const roots = ROWS.slice(0, 100);
+    const children = new Map(
+      roots.map((root) => [
+        root.id,
+        [1, 2].map((index) => ({ ...root, id: `${root.id}-${index}` })),
+      ]),
+    );
+
+    await renderTable({
+      data: roots,
+      getRowChildren: (record) => children.get(record.id),
+      defaultExpandedKeys: roots.slice(0, 80).map((root) => root.id),
+      isFullWidthRow: ({ tree }) => !!tree?.hasChildren,
+      paginationMode: 'client',
+      pageSize: 30,
+    });
+
+    await expectReached('r70-2', 'c20');
+    expect(await outcomeOf(scrollTo('r65', 'c20'))).toBe(true);
+    expectClear(row('r65')!.querySelector<HTMLElement>('td[data-full-width]')!);
+
+    // Under a collapsed parent: nothing expands, and no page turns.
+    expect(await outcomeOf(scrollTo('r95-1', 'c20'))).toBe(false);
+    expect(row('r65')).toBeInTheDocument();
+    expect(await outcomeOf(scrollTo('r95', 'c20'))).toBe(true);
+  });
+
+  it('leaves focus outside the table and the range alone', async () => {
+    const onCellRangeChange = vi.fn();
+
+    await renderTable({ onCellRangeChange });
+    await act(() => realInput.click(cell('r2', 'c1')!));
+    onCellRangeChange.mockClear();
+
+    const before = screen.getByRole('button', { name: 'Before' });
+
+    await act(() => before.focus());
+    await expectReached('r150', 'c20');
+    expect(before).toHaveFocus();
+
+    await expectReached('r2', 'c1');
+    expect(selectedCount()).toBe(1);
+    expect(cell('r2', 'c1')).toHaveAttribute('data-cell-selected');
+    expect(onCellRangeChange).not.toHaveBeenCalled();
+  });
+
+  it('keeps the active cell of a table it scrolls away from', async () => {
+    await renderTable();
+    await enterTable();
+    await key('{ArrowRight}');
+
+    await expectReached('r150', 'c20');
+    expect(scroller()).toHaveFocus();
+
+    await key('{ArrowDown}');
+    await vi.waitFor(() => expect(cell('r1', 'c1')).toHaveFocus());
+  });
+
+  it('works with cell selection off', async () => {
+    await renderTable({ ...PINNED, cellSelectionMode: 'none' });
+    await expectReached('r150', 'c20');
+  });
+
+  it('answers each of two calls in a row', async () => {
+    await renderTable(PINNED);
+
+    const calls = [scrollTo('r150', 'c20'), scrollTo('r60', 'c5')];
+
+    expect(await outcomeOf(calls[1])).toBe(true);
+    expect(await calls[0]).toBe(false);
+    expectInView(cell('r60', 'c5'));
+    await waitForScrollEnd();
+    expectInView(cell('r60', 'c5'));
+  });
+
+  it.each([
+    [
+      'a scroll of the user’s, which stays',
+      () => {
+        scroller().scrollTop = 1200;
+      },
+    ],
+    [
+      'a sideways one',
+      () => {
+        scroller().scrollLeft = 400;
+      },
+    ],
+  ])('ends with %s', async (_, scroll) => {
+    await renderTable(PINNED);
+
+    const call = scrollTo('r150', 'c20');
+
+    scroll();
+
+    const { scrollTop, scrollLeft } = scroller();
+
+    expect(await outcomeOf(call)).toBe(false);
+    await waitForScrollEnd();
+    expect(scroller()).toMatchObject({ scrollTop, scrollLeft });
+  });
+
+  it('ends with a key that moves the active cell', async () => {
+    await renderTable();
+    await enterTable();
+
+    const call = scrollTo('r150', 'c20');
+
+    press({ key: 'ArrowDown' });
+    expect(await outcomeOf(call)).toBe(false);
+    await waitForScrollEnd();
+    expect(cell('r1', 'name')).toHaveFocus();
+    expectClear(cell('r1', 'name')!);
+  });
+
+  it('ends with the table', async () => {
+    const { unmount } = await renderTable(PINNED);
+    const api = apiRef.current!;
+    const call = scrollTo('r150', 'c20');
+
+    unmount();
+    expect(await outcomeOf(call)).toBe(false);
+    expect(apiRef.current).toBeNull();
+    expect(await outcomeOf(api.scrollToCell('r1', 'c1'))).toBe(false);
+  });
+
+  it.each([
+    ['a windowed table', PINNED],
+    ['a table with no window', { ...PINNED, isVirtualized: false }],
+  ])('waits in a hidden tab for the size of %s', async (_, props) => {
+    renderWithRoot(
+      <div data-qa="Tab" style={{ display: 'none' }}>
+        <Table apiRef={apiRef} {...props} />
+      </div>,
+    );
+    await vi.waitFor(() => expect(apiRef.current).not.toBeNull());
+
+    const call = scrollTo('r150', 'c20');
+
+    expect(await outcomeOf(call, 500)).toBe('pending');
+    screen.getByTestId('Tab').style.display = '';
+    expect(await outcomeOf(call)).toBe(true);
+    expectInView(cell('r150', 'c20'));
+    await waitForScrollEnd();
+    expectInView(cell('r150', 'c20'));
+  });
+
+  it('waits for a height while the width is known', async () => {
+    await renderTable({ isVirtualized: false, height: '0px' });
+    await vi.waitFor(() => expect(scroller().clientHeight).toBe(0));
+
+    const call = scrollTo('r150', 'c20');
+
+    expect(await outcomeOf(call, 500)).toBe('pending');
+    grid().closest<HTMLElement>('[data-qa="DataTable"]')!.style.height =
+      '320px';
+    expect(await outcomeOf(call)).toBe(true);
+    expectInView(cell('r150', 'c20'));
+  });
+
+  it('takes a call from the effect that mounts the table', async () => {
+    let call: Promise<boolean>;
+
+    function Page() {
+      useEffect(() => {
+        call = scrollTo('r150', 'c20');
+      }, []);
+
+      return (
+        <Table
+          {...PINNED}
+          apiRef={apiRef}
+          columns={PINNED.columns!.map((column) => ({
+            ...column,
+            width: 'content' as const,
+          }))}
+        />
+      );
+    }
+
+    renderWithRoot(<Page />);
+    expect(await outcomeOf(call!)).toBe(true);
+    expectInView(cell('r150', 'c20'));
+    await waitForScrollEnd();
+    expectInView(cell('r150', 'c20'));
+  });
+
+  it('measures a row that slides after a sort at its new place', async () => {
+    await renderTable({
+      data: ROWS.slice(0, 20),
+      isVirtualized: false,
+      columns: COLUMNS.map((column) => ({ ...column, isSortable: true })),
+      defaultSorts: [{ columnKey: 'c1', direction: 'asc' }],
+    });
+    await act(() =>
+      realInput.click(screen.getByRole('columnheader', { name: 'Column 1' })),
+    );
+
+    // Sliding from a place in view to one below the edge.
+    const animations = row('r5')!.getAnimations();
+
+    expect(animations.map(({ id }) => id)).toContain('row-move');
+    for (const animation of animations) animation.currentTime = 0;
+    await expectReached('r5', 'c1');
+  });
+
+  it('answers after the table moved in the page, which resets its scroll', async () => {
+    const { container } = await renderTable(PINNED);
+
+    for (const [key, column] of [
+      ['r0', 'c1'],
+      ['pinnedBottom:total', 'c1'],
+      ['r100', 'c20'],
+    ]) {
+      await expectReached('r150', 'c1');
+      container.append(document.querySelector('[data-qa="DataTable"]')!);
+      expect(scroller().scrollTop).toBe(0);
+      expect(await outcomeOf(scrollTo(key, column))).toBe(true);
+    }
+    expectInView(cell('r100', 'c20'));
+  });
+
+  it('answers when the table moves in the page while it waits for one', async () => {
+    let turn: () => void;
+
+    function Paged() {
+      const [page, setPage] = useState(1);
+
+      return (
+        <Table
+          {...PINNED}
+          apiRef={apiRef}
+          paginationMode="client"
+          page={page}
+          onPageChange={(next) => {
+            turn = () => setPage(next);
+          }}
+        />
+      );
+    }
+
+    const { container } = renderWithRoot(<Paged />);
+
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await expectReached('r90', 'c1');
+
+    const call = scrollTo('r100', 'c1');
+
+    await waitForScrollRest();
+    container.append(document.querySelector('[data-qa="DataTable"]')!);
+    await waitForScrollRest();
+    turn!();
+    expect(await outcomeOf(call)).toBe(true);
+    expectInView(cell('r100', 'c1'));
+  });
+
+  it('reaches a cell in a page that makes every scroll smooth', async () => {
+    renderWithRoot(
+      <>
+        <style>{'* { scroll-behavior: smooth }'}</style>
+        <Table {...PINNED} apiRef={apiRef} />
+      </>,
+    );
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await expectReached('r150', 'c20');
+    await expectReached('r3', 'c2');
+    expect(getComputedStyle(scroller()).scrollBehavior).toBe('smooth');
+  });
+
+  it('goes on when the table grows and the browser pulls its scroll back', async () => {
+    let grow: () => void;
+
+    function Page() {
+      const [isWide, setIsWide] = useState(false);
+
+      grow = () => setIsWide(true);
+
+      return (
+        <Table
+          {...PINNED}
+          apiRef={apiRef}
+          width={isWide ? '720px' : '500px'}
+          height={isWide ? '420px' : '320px'}
+        />
+      );
+    }
+
+    renderWithRoot(<Page />);
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await expectReached('r199', 'c28');
+
+    const { scrollTop, scrollLeft } = scroller();
+
+    grow!();
+    expect(await outcomeOf(scrollTo('r150', 'c27'))).toBe(true);
+    expect(scroller().scrollLeft).toBeLessThan(scrollLeft);
+    expect(scroller().scrollTop).toBeLessThan(scrollTop);
+    expectInView(cell('r150', 'c27'));
+  });
+
+  it('waits for a page while a row above the window grows', async () => {
+    function Paged() {
+      const [page, setPage] = useState(1);
+
+      return (
+        <Table
+          isVirtualized
+          apiRef={apiRef}
+          paginationMode="client"
+          page={page}
+          onPageChange={(next) => void wait(300).then(() => setPage(next))}
+        />
+      );
+    }
+
+    renderWithRoot(<Paged />);
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await expectReached('r50', 'c1');
+
+    const call = scrollTo('r150', 'c20');
+    const above = Array.from(
+      grid().querySelectorAll<HTMLElement>('tbody tr[data-key]'),
+    )[2];
+    const { scrollTop } = scroller();
+
+    above.style.height = '90px';
+    await vi.waitFor(() =>
+      expect(scroller().scrollTop).toBeGreaterThan(scrollTop),
+    );
+    expect(await outcomeOf(call)).toBe(true);
+    expectInView(cell('r150', 'c20'));
   });
 });

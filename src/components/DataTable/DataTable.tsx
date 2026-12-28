@@ -244,6 +244,7 @@ function DataTable<T = any>(
     getRowProps,
     isFullWidthRow,
     storageKey,
+    apiRef,
     styles,
     headerStyles,
     headerCellStyles,
@@ -470,6 +471,36 @@ function DataTable<T = any>(
     onExpand,
     ariaLabel,
   });
+
+  /** The client page that shows a row. Searched only in a `scrollToCell`. */
+  function pageOfRow(key: Key) {
+    if (paginationMode !== 'client') return null;
+
+    let index: number;
+
+    if (treeModel) {
+      let node = treeModel.byKey.get(key);
+
+      // Pages hold whole roots, and a collapsed parent shows the row on none.
+      while (node?.parentKey != null) {
+        if (!treeState.expandedKeys.has(node.parentKey)) return null;
+        node = treeModel.byKey.get(node.parentKey);
+      }
+
+      const rootKey = node?.key;
+
+      index = processedTreeRoots.findIndex((root) => root.key === rootKey);
+    } else {
+      // `getRowKey` gets a row's index on its page, as when the row renders.
+      index = sortedRows.findIndex(
+        (row, rowIndex) => resolvedGetRowKey(row, rowIndex % pageSize) === key,
+      );
+    }
+
+    return index < 0
+      ? null
+      : clampPage(Math.floor(index / pageSize) + 1, pageInfo.totalPages);
+  }
 
   const visibleTreeEntries = treeModel ? treeState.visibleEntries : [];
   const visibleRows = treeModel ? treeState.visibleRows : flatVisibleRows;
@@ -819,6 +850,8 @@ function DataTable<T = any>(
       isCellSelectable={isCellSelectable}
       getRowKey={resolvedGetRowKey}
       onScrollerRef={setScrollerEl}
+      apiRef={apiRef}
+      paging={{ page: pageInfo.page, pageOf: pageOfRow, setPage }}
       isLoading={isLoading}
       loadingIndicator={loadingIndicator}
       skeletonRowCount={skeletonRowCount}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { NumberIcon } from '../../icons/NumberIcon';
@@ -28,6 +28,7 @@ import type {
   CubeTableSort,
 } from '../TableBase/types';
 import type {
+  CubeDataTableApi,
   CubeDataTableColumn,
   CubeDataTableColumnDefinition,
 } from './types';
@@ -163,6 +164,10 @@ const STORAGE_KEY = 'datatable-columns-demo';
  */
 const SORTABLE_COLUMNS: CubeDataTableColumn<ResultRow>[] = COLUMNS.map(
   (column) => ({ ...column, isSortable: true }),
+);
+
+const PINNED_REGION_COLUMNS = COLUMNS.map((column) =>
+  column.key === 'region' ? { ...column, pin: 'start' as const } : column,
 );
 
 const TOTALS: ResultRow[] = [
@@ -340,6 +345,10 @@ const meta: Meta<typeof DataTable> = {
     onColumnOrderChange: {
       action: 'columnOrderChange',
       table: { category: 'Events' },
+    },
+    apiRef: {
+      control: { type: null },
+      description: 'Filled with `scrollToCell` while the table is mounted.',
     },
     cellMenu: { control: { type: null } },
     onCellMenuAction: {
@@ -602,6 +611,69 @@ export const CellSelection: Story = {
       </Flow>
     );
   },
+};
+
+/**
+ * `scrollToCell` brings a cell into view from code: here from a button, in a
+ * page from a link or a comment about one figure. It turns to the row's page,
+ * scrolls past the pinned column and total, and says whether the cell is there,
+ * so the page can act on it. The story then selects the cell; the call itself
+ * leaves focus and the selection alone.
+ */
+export const ScrollToCell: Story = {
+  render: (args) => {
+    const apiRef = useRef<CubeDataTableApi>(null);
+    const [range, setRange] = useState<CubeTableCellRange | null>(null);
+    const [status, setStatus] = useState('Not scrolled yet');
+
+    async function showCell(rowKey: string, columnKey: string) {
+      const isInView = await apiRef.current?.scrollToCell(rowKey, columnKey);
+
+      setStatus(isInView ? `${columnKey} of ${rowKey} is in view` : 'No cell');
+      if (isInView)
+        setRange({
+          fromRowKey: rowKey,
+          toRowKey: rowKey,
+          fromColumnKey: columnKey,
+          toColumnKey: columnKey,
+        });
+    }
+
+    return (
+      <Flow gap="1x" width="max 520px">
+        <Space>
+          <Button onPress={() => showCell('r187', 'conversion')}>
+            Show the conversion of r187
+          </Button>
+          <Button onPress={() => showCell('r3', 'channel')}>
+            Show the channel of r3
+          </Button>
+        </Space>
+        <DataTable<ResultRow>
+          {...args}
+          apiRef={apiRef}
+          columns={PINNED_REGION_COLUMNS}
+          pinnedBottomRows={TOTALS}
+          selectedCellRange={range}
+          onCellRangeChange={setRange}
+        />
+        <Text role="status" color="#dark-03">
+          {status}
+        </Text>
+      </Flow>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Show the conversion of r187' }),
+    );
+    await canvas.findByText('conversion of r187 is in view');
+  },
+  // The story is about the call. At rest it is the grid with a total and pages
+  // that `PaginatedWithTotals` photographs.
+  parameters: NO_SNAPSHOT,
 };
 
 /**

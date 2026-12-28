@@ -163,6 +163,7 @@ type       CubeCommandTextAreaProps
 type       CubeContentProps
 type       CubeCopyPasteBlockProps
 type       CubeCopySnippetProps
+type       CubeDataTableApi
 type       CubeDataTableColumn
 type       CubeDataTableColumnDefinition
 type       CubeDataTableColumnGroup

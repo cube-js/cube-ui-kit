@@ -151,6 +151,7 @@ Wide bounded tables window default text body cells, `dataType: 'number'` columns
 
 #### Other
 
+- **`apiRef`** `RefObject<CubeDataTableApi | null>` — Filled with the table's methods while it is mounted. `scrollToCell(rowKey, columnKey)` brings a cell into view; see [Scrolling to a Cell](#scrolling-to-a-cell). `ref` is the root element.
 - **`getRowProps`** `(ctx: CubeTableRowContext<T>) => Record<string, any>` — Per-row mods, styles and height.
 - **`storageKey`** `string` — Persists page size, column widths and column order.
 - **`ariaLabel`** `string`
@@ -441,6 +442,40 @@ The structural columns — row numbers, the checkbox, the row-menu button — st
 ```
 
 A vetoed cell is **inert**, not merely unpainted: pressing it neither starts a range nor disturbs the standing one, and it cannot be extended onto. A range that spans it skips it and copies an empty field in its place, so the pasted block keeps its shape. The keyboard still stops on it, so it can be read, and a plain arrow onto it clears the range rather than leaving one behind that no longer follows the active cell.
+
+### Scrolling to a Cell
+
+`apiRef` lets a page bring a cell into view from code, to open a comment left on a figure, say. `scrollToCell` works whether or not the row and column are rendered yet, and wherever focus is:
+
+```tsx
+import { useRef } from 'react';
+import { DataTable, type CubeDataTableApi } from '@cube-dev/ui-kit';
+
+const apiRef = useRef<CubeDataTableApi>(null);
+
+async function openComment({ rowKey, columnKey }) {
+  if (await apiRef.current?.scrollToCell(rowKey, columnKey)) {
+    // The cell is in the DOM and in view: a popover can open beside it.
+    showPopover(rowKey, columnKey);
+  }
+}
+
+<DataTable apiRef={apiRef} data={rows} columns={columns} />;
+```
+
+The cell ends clear of the sticky header and of the pinned rows and columns. With client pagination, the table turns to the row's page first, by its own sorting, and reports it through `onPageChange`. Focus and the selected range stay as they are, and `cellSelectionMode="none"` changes nothing. Row keys are those of `selectedCellRange`: a pinned row's is `pinnedTop:<key>` or `pinnedBottom:<key>`.
+
+The promise says whether the cell is there:
+
+- **`true`** once the cell is in the DOM and in view.
+- **`false`** when the table doesn't show the row or the column: it isn't in `data`, it is under a collapsed parent or on another server page, a skeleton or an error stands in for the rows, or the column is hidden. The call expands, unhides and requests nothing.
+- **`false`** also when something ends the call first: another call, a scroll or an arrow key of the user's, or the table unmounting.
+
+The call waits for the table, never for data. A table in a hidden tab answers once it has a size. When `page` is controlled, the call waits for your `page` to follow `onPageChange`.
+
+In a jsdom test there is no layout, so a rendered cell counts as in view. A virtualized table renders no rows there, so test with `isVirtualized={false}`, and await the call outside `act()`, which holds back the renders it waits for.
+
+<Canvas of={DataTableStories.ScrollToCell} />
 
 ### Cell Menu
 

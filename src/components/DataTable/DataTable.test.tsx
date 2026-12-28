@@ -1,3 +1,5 @@
+import { createRef } from 'react';
+
 import {
   act,
   fireEvent,
@@ -10,8 +12,10 @@ import {
 import { DataTable } from './DataTable';
 
 import type {
+  CubeDataTableApi,
   CubeDataTableColumn,
   CubeDataTableColumnDefinition,
+  CubeDataTableProps,
 } from './types';
 
 interface Row {
@@ -1014,5 +1018,144 @@ describe('DataTable sort indicator', () => {
     // asymmetric icon would come out subtly wrong under a flip, and the unsorted
     // hint shows UP because that is what the first press gives.
     expect(glyph()).toBe(expected);
+  });
+});
+
+// jsdom has no layout, so a cell counts as in view once it is mounted, as in a
+// consumer's own tests. The scrolling is in the cell navigation browser spec.
+describe('DataTable scrollToCell', () => {
+  const MANY: Row[] = Array.from({ length: 30 }, (_, index) => ({
+    id: `r${index}`,
+    region: 'eu-west-1',
+    orders: 100 - index,
+  }));
+  const apiRef = createRef<CubeDataTableApi>();
+
+  /** Starts a call, lets its renders land, and gives what it says. */
+  async function scrollTo(rowKey: string | number, columnKey: string) {
+    let call: Promise<boolean>;
+
+    act(() => {
+      call = apiRef.current!.scrollToCell(rowKey, columnKey);
+    });
+
+    return call!;
+  }
+
+  const renderTable = (props: Partial<CubeDataTableProps<Row>> = {}) =>
+    renderWithRoot(
+      <DataTable apiRef={apiRef} data={MANY} columns={COLUMNS} {...props} />,
+    );
+
+  it('finds a cell on the page, a pinned one included', async () => {
+    renderTable({
+      columns: [{ ...COLUMNS[0], pin: 'start' }, COLUMNS[1]],
+      pinnedBottomRows: [{ id: 'total', region: 'Total', orders: 1 }],
+    });
+
+    expect(await scrollTo('r20', 'orders')).toBe(true);
+    expect(await scrollTo('pinnedBottom:total', 'orders')).toBe(true);
+    expect(await scrollTo('total', 'orders')).toBe(false);
+  });
+
+  it('turns to the row’s page after the table’s own sorting', async () => {
+    const onPageChange = vi.fn();
+
+    renderTable({
+      pageSize: 10,
+      defaultSorts: [{ columnKey: 'orders', direction: 'asc' }],
+      onPageChange,
+    });
+
+    // Ascending orders run from r29 down to r0.
+    expect(await scrollTo('r5', 'orders')).toBe(true);
+    expect(onPageChange).toHaveBeenCalledExactlyOnceWith(3);
+    expect(cellText('orders')).toContain('95');
+  });
+
+  it('looks a row up by its index on the page, as it is keyed', async () => {
+    renderTable({
+      pageSize: 10,
+      getRowKey: (row, index) => `${row.orders}-${index}`,
+    });
+
+    expect(await scrollTo('75-5', 'orders')).toBe(true);
+    expect(cellText('orders')).toContain('75');
+  });
+
+  it.each<[string, Partial<CubeDataTableProps<Row>>, string, string]>([
+    ['a row that is not in the data', {}, 'r99', 'orders'],
+    ['a column that is not in the table', {}, 'r1', 'missing'],
+    [
+      'a hidden column',
+      { columns: [COLUMNS[0], { ...COLUMNS[1], isHidden: true }] },
+      'r1',
+      'orders',
+    ],
+    [
+      'the row-number column',
+      { showRowNumbers: true },
+      'r1',
+      '__cube-row-number__',
+    ],
+    [
+      'a row on another server page',
+      { paginationMode: 'server', total: 90, pageSize: 30 },
+      'r40',
+      'orders',
+    ],
+    ['rows an error replaces', { error: 'Failed' }, 'r1', 'orders'],
+    [
+      'rows a skeleton replaces',
+      { isLoading: true, loadingIndicator: 'skeleton', pageSize: 10 },
+      'r20',
+      'orders',
+    ],
+  ])('says no for %s, and asks for nothing', async (_, props, key, column) => {
+    const onPageChange = vi.fn();
+
+    renderTable({ onPageChange, ...props });
+
+    expect(await scrollTo(key, column)).toBe(false);
+    expect(onPageChange).not.toHaveBeenCalled();
+  });
+
+  it('finds a tree row only under expanded parents', async () => {
+    const children = new Map([
+      ['r25', [{ id: 'child', region: 'eu', orders: 1 }]],
+      ['child', [{ id: 'grandchild', region: 'eu', orders: 2 }]],
+    ]);
+    const onExpand = vi.fn();
+
+    renderTable({
+      pageSize: 10,
+      getRowChildren: (row) => children.get(row.id),
+      defaultExpandedKeys: ['r25'],
+      onExpand,
+    });
+
+    expect(await scrollTo('grandchild', 'orders')).toBe(false);
+    expect(screen.getByText('100')).toBeInTheDocument();
+    expect(await scrollTo('child', 'orders')).toBe(true);
+    expect(screen.getByText('75')).toBeInTheDocument();
+    expect(onExpand).not.toHaveBeenCalled();
+  });
+
+  it('keeps one object while mounted and leaves `ref` the root', () => {
+    const ref = createRef<HTMLDivElement>();
+    const table = (
+      <DataTable ref={ref} apiRef={apiRef} data={MANY} columns={COLUMNS} />
+    );
+    const { rerender, unmount } = renderWithRoot(table);
+    const api = apiRef.current;
+
+    rerender(
+      <DataTable ref={ref} apiRef={apiRef} data={ROWS} columns={COLUMNS} />,
+    );
+    expect(apiRef.current).toBe(api);
+    expect(ref.current).toHaveAttribute('data-qa', 'DataTable');
+
+    unmount();
+    expect(apiRef.current).toBeNull();
   });
 });

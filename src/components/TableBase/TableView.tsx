@@ -111,11 +111,13 @@ import type {
   MouseEvent as ReactMouseEvent,
   ReactNode,
   PointerEvent as ReactPointerEvent,
+  Ref,
   RefObject,
 } from 'react';
 import type { DroppableCollectionState, TreeState } from 'react-stately';
 import type { NavigateArg } from '../../providers/navigation.types';
 import type { ColorThemeConfig } from '../../tokens/color-theme';
+import type { CubeDataTableApi } from '../DataTable/types';
 import type { CubeMenuTriggerProps } from '../Menu/MenuTrigger';
 import type { ColumnSortState } from './column-header';
 import type { SettlingOffsets } from './row-reveal';
@@ -141,6 +143,7 @@ import type {
   CubeTableSortDirection,
 } from './types';
 import type { useCellSelection } from './use-cell-selection';
+import type { TablePaging } from './use-scroll-to-cell';
 import type { CubeTableSelectionState } from './use-table-selection';
 
 // A zero-specificity layer keeps custom controls above the stretched link.
@@ -432,6 +435,9 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
    * does, and hands it over after mount.
    */
   onScrollerRef: (element: HTMLDivElement | null) => void;
+  /** `DataTable` only: `scrollToCell`, and the pages it can turn. */
+  apiRef?: Ref<CubeDataTableApi>;
+  paging?: TablePaging;
   /** Attached to the table's root frame. */
   rootRef?: RefObject<HTMLDivElement | null>;
 
@@ -867,6 +873,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     layout,
     columnHeaderPaths,
     onScrollerRef,
+    apiRef,
+    paging,
     rootRef,
     size = 'medium',
     shape = 'plain',
@@ -1974,6 +1982,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     resetColumnRange: resetRange,
     scrollerRef,
     bodyRef: localBodyRef,
+    apiRef,
+    paging,
+    viewportWidth,
   });
 
   // Key identity no longer resets estimates on every render. Size changes do.
