@@ -472,6 +472,35 @@ describe('DataTable `colSpan`', () => {
     expect(copied()).toBe('North America and Caribbean\t\t\tgroup.c');
   });
 
+  it('goes on from its own column after a press', async () => {
+    renderTable();
+    await settle();
+
+    // It has focus already, from a column it covers.
+    await click('r1', 'b');
+    await press('{ArrowDown}');
+    await click('group', 'region');
+    await press('{ArrowDown}');
+    expect(cell('r2', 'region')).toHaveFocus();
+
+    // A range keeps the columns the press gave it.
+    await click('r1', 'b');
+    await press('{Shift>}{ArrowDown}{/Shift}');
+    await act(() =>
+      realInput.click(cell('group', 'region'), { modifiers: ['Shift'] }),
+    );
+    await press('{Shift>}{ArrowDown}{/Shift}');
+    expect(selected()).toEqual([
+      'r1.region',
+      'r1.a',
+      'r1.b',
+      'group.region',
+      'r2.region',
+      'r2.a',
+      'r2.b',
+    ]);
+  });
+
   it('is dragged onto by its own column', async () => {
     const onCellRangeChange = vi.fn();
 

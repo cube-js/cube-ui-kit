@@ -1046,6 +1046,26 @@ export function useCellNavigation<T>({
   }
 
   /**
+   * The column Left or Right goes to, from the ends of a wide cell. Back onto
+   * one, that is its own column, not its last. With no column past the cell,
+   * Shift still takes a range to its end.
+   */
+  function columnBeside(
+    row: number,
+    column: number,
+    isForward: boolean,
+    isShift: boolean,
+  ) {
+    const [start, end] = reachOf(row, column);
+
+    if (isForward && end < navColumns.length - 1) return end + 1;
+    if (!isForward && start > 0) return reachOf(row, start - 1)[0];
+    if (!isShift || cellSelection?.mode !== 'range') return column;
+
+    return isForward ? end : start;
+  }
+
+  /**
    * Where a move key takes the active cell from `current`, a cell: the row
    * position and column it lands on, or `isToRow` when Left hands a tree
    * row's first cell (or its one spanning cell) back to the row. Parked on
@@ -1063,8 +1083,6 @@ export function useCellNavigation<T>({
     const column = columnIndexOf(current.columnKey);
     // A full-width row's one cell has no column to move to across the row.
     const isSpanning = isFullWidth(row);
-    // Left and Right leave a wide cell from its ends.
-    const [start, end] = reachOf(row, column);
     const lastRow = rowCount - 1;
     const lastColumn = navColumns.length - 1;
     const rtl = scroller ? isRtl(scroller) : false;
@@ -1089,15 +1107,11 @@ export function useCellNavigation<T>({
           !isForward &&
           !event.shiftKey &&
           hasRowLevel(row) &&
-          (isSpanning || start === 0)
+          (isSpanning || reachOf(row, column)[0] === 0)
         ) {
           isToRow = !isParked;
         } else if (!isSpanning) {
-          // Back onto a wide cell lands on its own column, not on its last.
-          // With no column past it, Shift still takes the range to its end.
-          if (isForward ? end < lastColumn : start > 0)
-            nextColumn = isForward ? end + 1 : reachOf(row, start - 1)[0];
-          else if (event.shiftKey) nextColumn = isForward ? end : start;
+          nextColumn = columnBeside(row, column, isForward, event.shiftKey);
         }
         break;
       }
@@ -1235,6 +1249,8 @@ export function useCellNavigation<T>({
       onBlur: handleScrollerBlur,
     },
     headerCellProps,
+    /** Makes a cell the active one, without moving focus. */
+    activate,
     handleCellFocus,
     handleFullWidthCellFocus,
     handleRowFocus,

@@ -77,27 +77,37 @@ const TREE_ROWS: TreeResultRow[] = [
   { ...ROWS[5], id: 'emea', region: 'EMEA' },
 ];
 
+/** A group's row, with its rows' totals. */
+function groupRow(
+  id: string,
+  region: string,
+  children: TreeResultRow[],
+): TreeResultRow {
+  const sum = (key: 'orders' | 'revenue' | 'conversion') =>
+    children.reduce((total, row) => total + row[key], 0);
+
+  return {
+    id,
+    region,
+    channel: '',
+    orders: sum('orders'),
+    revenue: sum('revenue'),
+    conversion: sum('conversion') / children.length,
+    children,
+  };
+}
+
 /** Parents with labels longer than the region column. */
 const GROUP_ROWS: TreeResultRow[] = [
-  {
-    ...ROWS[0],
-    id: 'americas',
-    region: 'Americas: North, Central and South America',
-    children: [
-      { ...ROWS[1], id: 'us-east', region: 'US East' },
-      { ...ROWS[2], id: 'us-west', region: 'US West' },
-      { ...ROWS[3], id: 'brazil', region: 'Brazil' },
-    ],
-  },
-  {
-    ...ROWS[4],
-    id: 'emea',
-    region: 'Europe, the Middle East and Africa',
-    children: [
-      { ...ROWS[5], id: 'eu-central', region: 'EU Central' },
-      { ...ROWS[6], id: 'eu-west', region: 'EU West' },
-    ],
-  },
+  groupRow('americas', 'Americas: North, Central and South America', [
+    { ...ROWS[1], id: 'us-east', region: 'US East' },
+    { ...ROWS[2], id: 'us-west', region: 'US West' },
+    { ...ROWS[3], id: 'brazil', region: 'Brazil' },
+  ]),
+  groupRow('emea', 'Europe, the Middle East and Africa', [
+    { ...ROWS[5], id: 'eu-central', region: 'EU Central' },
+    { ...ROWS[6], id: 'eu-west', region: 'EU West' },
+  ]),
 ];
 
 /** Ordered by region, then channel, so equal values sit together. */

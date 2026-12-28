@@ -1227,10 +1227,15 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * to clear, ⌘/Ctrl+C to copy) are handled on the scroller, so focus has to
    * land inside it: on the pressed cell when it is in the keyboard order, on
    * the scroller itself otherwise.
+   *
+   * The press names the cell's own column, also where a wide cell was reached
+   * through one it covers, or has focus already: the keys go on from there.
    */
-  function focusPressedCell(cell: HTMLElement) {
-    if (cellNav.isEnabled) cell.focus({ preventScroll: true });
-    else scrollerRef.current?.focus({ preventScroll: true });
+  function focusPressedCell(cell: HTMLElement, rowKey: Key, columnKey: string) {
+    if (cellNav.isEnabled) {
+      cell.focus({ preventScroll: true });
+      cellNav.activate(rowKey, columnKey);
+    } else scrollerRef.current?.focus({ preventScroll: true });
   }
 
   /**
@@ -1285,7 +1290,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       cellSelection.select(rowKey, columnKey);
     }
 
-    focusPressedCell(event.currentTarget);
+    focusPressedCell(event.currentTarget, rowKey, columnKey);
 
     cellSelection.isDraggingRef.current = true;
     setIsRangeDragging(true);
@@ -1328,7 +1333,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     // Shift with a hardware keyboard grows the range, as on a click.
     if (event.shiftKey) cellSelection.extendTo(rowKey, columnKey);
     else cellSelection.select(rowKey, columnKey);
-    focusPressedCell(event.currentTarget);
+    focusPressedCell(event.currentTarget, rowKey, columnKey);
   }
 
   function handleCellPointerEnter(
@@ -1341,7 +1346,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     cellSelection.extendTo(rowKey, columnKey);
     // Focus follows the range's far corner, as on a shift-click, so
     // `Shift` and an arrow grow the range from there.
-    if (cellSelection.mode === 'range') focusPressedCell(event.currentTarget);
+    if (cellSelection.mode === 'range')
+      focusPressedCell(event.currentTarget, rowKey, columnKey);
   }
 
   /**
@@ -2895,7 +2901,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
 
     return openCellMenu({ ...cellCtx, range }, event, cell, () => {
       if (willSelect) cellSelection!.select(rangeKey, columnKey);
-      if (cellNav.isEnabled) cell.focus({ preventScroll: true });
+      if (cellNav.isEnabled) focusPressedCell(cell, rangeKey, columnKey);
     });
   }
 
