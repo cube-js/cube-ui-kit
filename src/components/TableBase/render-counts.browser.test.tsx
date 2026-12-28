@@ -156,6 +156,21 @@ const getRowProps = ({ row }: { row: Item }) => {
   return undefined;
 };
 
+/**
+ * The same columns, the first with `colSpan`: every fifth row has a cell over
+ * two of them. `asked` takes each row it is asked about.
+ */
+function withSpans<C extends object>(columns: readonly C[]) {
+  const asked: string[] = [];
+  const colSpan = ({ row: { id } }: { row: Item }) => {
+    asked.push(id);
+
+    return Number(id.slice(1)) % 5 === 4 ? 2 : undefined;
+  };
+
+  return { asked, columns: [{ ...columns[0], colSpan }, ...columns.slice(1)] };
+}
+
 describe('ItemTable renders', () => {
   it('no `<tr>` but those of the rows that changed', async () => {
     renderItems({ getRowProps });
@@ -179,6 +194,31 @@ describe('ItemTable renders', () => {
     });
     await expectScrollToRender(41);
     await expectScrollToRender(-41);
+  });
+
+  it('no more rows for wide cells, and asks each row for one once', async () => {
+    const { asked, columns } = withSpans(COLUMNS);
+
+    renderItems({ columns });
+    await settle();
+    expect(asked.toSorted()).toEqual(rowKeys().toSorted());
+
+    const mounted = new Set(rowKeys());
+
+    asked.length = 0;
+    await expectScrollToRender(41);
+    expect(asked).toEqual(rowKeys().filter((key) => !mounted.has(key)));
+
+    asked.length = 0;
+    expect(await rowsRenderedBy(() => checkbox('r4').click())).toEqual(
+      new Set(['r4']),
+    );
+    await act(() => row('r4').focus());
+    expect(await rowsRenderedBy(press('{ArrowDown}'))).toEqual(
+      new Set(['r4', 'r5']),
+    );
+    expect(await rowsRenderedBy(() => renderParent())).toEqual(new Set());
+    expect(asked).toEqual([]);
   });
 
   it('the rows whose selection changed', async () => {
@@ -608,6 +648,73 @@ describe('DataTable renders', () => {
       ).toBe(0);
     },
   );
+
+  it('no more rows for wide cells, and asks each row for one once', async () => {
+    const { asked, columns } = withSpans(WIDE);
+    const askedBy = async (step: () => unknown) => {
+      asked.length = 0;
+
+      return { result: await rowsRenderedBy(step), asked: [...asked] };
+    };
+
+    renderData({ columns });
+    await settle();
+    // The page is 300 rows long, and the pinned one is never asked.
+    expect(asked.toSorted()).toEqual(rowKeys().toSorted());
+
+    const mounted = new Set(rowKeys());
+
+    asked.length = 0;
+    await expectScrollToRender(33);
+    expect(asked).toEqual(rowKeys().filter((key) => !mounted.has(key)));
+
+    // Rows it knows: a step sideways, a click, an arrow key, a range step and
+    // a parent render ask nothing.
+    asked.length = 0;
+    await settle();
+    rendered = [];
+    await act(async () => {
+      scroller().scrollLeft += 600;
+    });
+    await settle();
+    expect(new Set(rendered)).toEqual(new Set([...rowKeys(), 'total']));
+    expect(asked).toEqual([]);
+    await act(async () => {
+      scroller().scrollLeft = 0;
+    });
+    // r4 has a wide cell over c0, where the keys go down.
+    expect(await askedBy(() => realInput.click(cell('r3', 'c0')))).toEqual({
+      // The first row held the tab stop.
+      result: new Set(['r0', 'r3']),
+      asked: [],
+    });
+    expect(await askedBy(press('{ArrowDown}'))).toEqual({
+      result: new Set(['r3', 'r4']),
+      asked: [],
+    });
+    expect(await askedBy(press('{ArrowDown}'))).toEqual({
+      result: new Set(['r4', 'r5']),
+      asked: [],
+    });
+    expect(await askedBy(press('{Shift>}{ArrowDown}{/Shift}'))).toEqual({
+      result: new Set(['r5', 'r6']),
+      asked: [],
+    });
+    expect(await askedBy(() => renderParent())).toEqual({
+      result: new Set(),
+      asked: [],
+    });
+
+    // A range over every row asks about the rest of them, once.
+    asked.length = 0;
+    await act(press('{Control>}{Shift>}{End}{/Shift}{/Control}'));
+    await settle();
+    expect(asked.length).toBeGreaterThan(200);
+    expect(new Set(asked).size).toBe(asked.length);
+    expect((await askedBy(press('{Shift>}{ArrowUp}{/Shift}'))).asked).toEqual(
+      [],
+    );
+  });
 
   describe('in a `scrollToCell`', () => {
     const apiRef = createRef<CubeDataTableApi>();

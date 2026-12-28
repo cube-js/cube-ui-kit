@@ -12,6 +12,7 @@ import {
   ROW_MENU_COLUMN_KEY,
   ROW_MENU_COLUMN_WIDTH,
 } from '../TableBase/row-menu';
+import { useRowSpans } from '../TableBase/row-spans';
 import { RowAction } from '../TableBase/RowAction';
 import { filterTableTree, treeRowText } from '../TableBase/table-tree';
 import { TableView } from '../TableBase/TableView';
@@ -500,6 +501,16 @@ function ItemTable<T = any>(
     [selection.isEnabled],
   );
 
+  const rowSpans = useRowSpans<T>({
+    columns,
+    leadingColumns,
+    rows: visibleRows,
+    rowKeys: visibleRowKeys,
+    getRowKey: resolvedGetRowKey,
+    nodes: treeModel ? visibleTreeEntries : undefined,
+    expandedKeys: treeModel ? treeState.expandedKeys : undefined,
+  });
+
   const {
     layout,
     handleColumnResize,
@@ -663,6 +674,7 @@ function ItemTable<T = any>(
       }
       totalRowCount={treeModel ? visibleRows.length : pagination.total}
       getRowKey={resolvedGetRowKey}
+      rowSpans={rowSpans}
       layout={tableLayout}
       onScrollerRef={setScrollerEl}
       size={size}

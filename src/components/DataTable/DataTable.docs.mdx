@@ -42,7 +42,7 @@ Measures, dimensions, pivots, drill-downs and calculated fields never reach this
 #### Data
 
 - **`data`** `readonly T[]` — The rows.
-- **`columns`** `CubeDataTableColumnDefinition<T>[]` — Leaf columns use the same shape as `ItemTable`'s, plus `dataType` and `isMergedWithPrevious`; group nodes contain nested `children`.
+- **`columns`** `CubeDataTableColumnDefinition<T>[]` — Leaf columns use the same shape as `ItemTable`'s, plus `dataType` and `isMergedWithPrevious`; [`colSpan`](#group-rows-with-values) is in both. Group nodes contain nested `children`.
 - **`rowKey`** `string` (default: `'id'`) — Property to read the row identity from.
 - **`getRowKey`** `(row: T, index: number) => Key` — Wins over `rowKey`.
 - **`getRowChildren`** `(row: T) => readonly T[] | undefined` — Enables nested treegrid rows; `data` contains roots.
@@ -145,7 +145,7 @@ Per column, on `CubeDataTableColumn`: `width` (px or `'content'`), `minWidth`, `
 
 A row renders again only when something it shows changed, as in [ItemTable](/docs/data-itemtable--docs#virtualization). So keep `columns`, `getRowProps` and `isCellSelectable` at module level or memoized: a new one renders every row. A `render` that reads a value from outside the row needs that value in the dependencies of its `useMemo`, and a changed record needs a new object, not a mutated one.
 
-Wide bounded tables window default text body cells, `dataType: 'number'` columns included, horizontally while retaining all headers and the complete grouped-column layout. Pinned/structural columns, row headers, tree disclosure, `width: 'content'` columns, wrapping cells, custom renderers and columns with `cellStyles` of their own remain mounted. Custom body/row/cell styles, arbitrary `cellProps` and auto-height or `isVirtualized={false}` retain the complete body layout. Logical cell-range selection and copy include offscreen columns.
+Wide bounded tables window default text body cells, `dataType: 'number'` columns included, horizontally while retaining all headers and the complete grouped-column layout. Pinned/structural columns, row headers, tree disclosure, `width: 'content'` columns, wrapping cells, custom renderers and columns with `cellStyles` of their own or `colSpan` remain mounted. Custom body/row/cell styles, arbitrary `cellProps` and auto-height or `isVirtualized={false}` retain the complete body layout. Logical cell-range selection and copy include offscreen columns.
 
 - **`overscan`** `number`
 
@@ -164,6 +164,10 @@ Wide bounded tables window default text body cells, `dataType: 'number'` columns
 Presentational, not a Cube type. `number` right-aligns the column, its header title included, and switches it to tabular figures, so digits line up down the column and a total lines up with the rows above it.
 
 The figures sit under the column's own `cellStyles`, so those still apply in either form. A function is still called per cell, and its result is merged over the figures.
+
+#### Column `colSpan`
+
+`(ctx: CubeTableCellContext<T>) => number | undefined`. How many displayed columns this column's cell covers in a row, itself included. See [Group Rows With Values](#group-rows-with-values).
 
 #### Column `isMergedWithPrevious`
 
@@ -312,6 +316,35 @@ With `showRowNumbers`, a group row shows no number and the count runs over data 
 
 A group row keeps its tree semantics: `aria-level` and `aria-expanded` on the row, Right/Left to expand and collapse, and one `gridcell` with `aria-colspan` for its content. It holds no values, so a cell range steps over it and a copy leaves it out. With cell selection or a cell menu, the keyboard still stops on its cell, and a screen reader reads the label there; see [Accessibility](#accessibility).
 
+### Group Rows With Values
+
+A full-width row has no room for values. To keep a group's subtotals beside its label, give the label's column a `colSpan`: it returns how many columns the cell covers in that row, itself included, and `undefined` for an ordinary cell. The cells it covers are not rendered, and the rest of the row keeps its own.
+
+```jsx
+const columns = [
+  {
+    key: 'region',
+    title: 'Region',
+    // The group label covers the region and the channel.
+    colSpan: ({ tree }) => (tree?.hasChildren ? 2 : undefined),
+  },
+  { key: 'channel', title: 'Channel' },
+  { key: 'orders', title: 'Orders', dataType: 'number' },
+];
+```
+
+- **A span counts displayed columns.** When your page hides or reorders columns, account for it in the number. If the user can drag columns, set `isReorderable: false` on those a label covers, or a value column dropped between them is covered too.
+- **Set `colSpan` only on the columns where a wide cell can start.** Such a column stays rendered while a wide table scrolls sideways.
+- **A span stops at the edge of its part of the table:** the columns pinned to the start, the scrolling ones and those pinned to the end. It never covers the row number.
+- **The cell stays its column's own:** its `render`, `cellStyles` and `cellProps` apply, and in the tree column its toggle and indent. A wide cell that starts before the tree column hides the row's toggle.
+- **Pinned rows are not asked,** and neither is a row `isFullWidthRow` takes.
+- **The arrow keys stop on the wide cell once.** Up and Down keep the column they came from. A cell range takes the wide cell with its own column, and a copy leaves an empty field for each column it covers, so the block keeps its shape.
+- **It ends a merged run** (`isMergedWithPrevious`) in every column it covers.
+
+`colSpan` runs once for each row the table renders or selects. When a column also has `isMergedWithPrevious`, it runs for the whole page each time the rows or the columns change.
+
+The second table below keeps the subtotals.
+
 <Canvas of={DataTableStories.GroupRows} />
 
 ## Merged Cells
@@ -342,7 +375,7 @@ A continuing cell renders the column's text value for screen readers, from `form
 
 A run takes its band from `#row-band` and `#row-band-odd`, as the rows do, so set a band override on those tokens rather than on `#row-base`.
 
-A run never crosses a page or a [group row](#group-rows), and pinned rows never merge.
+A run never crosses a page, a [group row](#group-rows) or a [wide cell](#group-rows-with-values), and pinned rows never merge.
 
 <Canvas of={DataTableStories.MergedCells} />
 

@@ -39,7 +39,12 @@ function sameRange(
 }
 
 export type ColumnWindowSegment<T> =
-  | { column: CubeResolvedColumn<T>; key: string }
+  | {
+      column: CubeResolvedColumn<T>;
+      key: string;
+      /** The last column a wide cell covers: set per row, by `coverSegments`. */
+      last?: CubeResolvedColumn<T>;
+    }
   | { column?: undefined; key: string; span: number };
 
 /** Arbitrary body styling and DOM spans need the complete intrinsic layout. */
@@ -135,6 +140,9 @@ function retainColumn<T>(
     column.isContentWidth ||
     column.autoHeight ||
     column.render != null ||
+    // A wide cell shows while any column it covers is in view, so the column
+    // it starts in stays.
+    column.colSpan != null ||
     // A consumer's style may change a cell's height. Tabular digits don't.
     (column.cellStyles != null && column.cellStyles !== NUMERIC_CELL_STYLES)
   );

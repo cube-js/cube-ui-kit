@@ -160,6 +160,7 @@ interface CubeItemTableColumn<T> {
   render?: (value, row, i, ctx) => ReactNode;
   cellStyles?: Styles | ((ctx) => Styles | undefined); // tasty styles for this column's body cells
   cellProps?: (ctx) => Record<string, any> | undefined;
+  colSpan?: (ctx) => number | undefined; // how many columns the cell covers in this row
 
   align?: 'start' | 'center' | 'end'; // the values and the header title together
   isSortable?: boolean;     // opt in per column (default false)
@@ -367,6 +368,31 @@ A cell's content starts at the cell's padding, where the header's text starts. P
 ```
 
 <Canvas of={ItemTableStories.CellAlignment} />
+
+### Cells Across Several Columns
+
+A column's `colSpan` returns how many columns its cell covers in a row, itself included, and `undefined` for an ordinary cell. The cells it covers are not rendered, and the rest of the row keeps its own. Here a row with a template shows its source over everything but the last column:
+
+```jsx
+const columns = [
+  {
+    key: 'name',
+    title: 'Name',
+    render: (value, row) => row.template ?? value,
+    colSpan: ({ row }) => (row.template ? 3 : undefined),
+  },
+  { key: 'type', title: 'Type' },
+  { key: 'description', title: 'Description' },
+  { key: 'updatedAt', title: 'Updated' },
+];
+```
+
+- **A span counts displayed columns.** When your page hides or reorders columns, account for it in the number.
+- **Set `colSpan` only on the columns where a wide cell can start.** Such a column stays rendered while a wide table scrolls sideways.
+- **A span stops at the edge of its part of the table:** the columns pinned to the start, the scrolling ones and those pinned to the end. It never covers the checkbox or the row menu.
+- **A wide cell over the row header or the tree column** hides that row's link or toggle, so start it there or after it.
+
+[DataTable → Group Rows With Values](/docs/data-datatable--docs#group-rows-with-values) shows it for a group label beside its subtotals.
 
 ### Appearance
 
@@ -654,7 +680,7 @@ Wide bounded tables also window default text cells horizontally, with a small ov
 
 Tables that retain every body column skip column-window tracking. Small horizontal moves reuse the mounted buffer rather than rebuilding rows at every column boundary. The moving edge refills while retaining the ahead coverage; extra cells are released when scrolling settles or vertical movement starts, so new rows keep their ordinary body window.
 
-Pinned and structural columns, row headers, the tree column, wrapping columns, custom renderers and per-column cell styles remain mounted. This preserves row naming, controls, drafts and measured row heights. Arbitrary `cellProps`, custom body/row/cell styling, `SlotProvider` text overrides or text/descendant overrides supplied through `styles` keep the complete body layout. When the row-height floor is below the inherited text line box, the body also keeps all columns, since offscreen text can determine intrinsic height. Relative row-height tokens also keep the complete body. This check follows ancestor typography and size-token changes, including viewport media queries. Auto-height and explicitly disabled virtualization render all columns.
+Pinned and structural columns, row headers, the tree column, wrapping columns, custom renderers, columns with `colSpan` and per-column cell styles remain mounted. This preserves row naming, controls, drafts and measured row heights. Arbitrary `cellProps`, custom body/row/cell styling, `SlotProvider` text overrides or text/descendant overrides supplied through `styles` keep the complete body layout. When the row-height floor is below the inherited text line box, the body also keeps all columns, since offscreen text can determine intrinsic height. Relative row-height tokens also keep the complete body. This check follows ancestor typography and size-token changes, including viewport media queries. Auto-height and explicitly disabled virtualization render all columns.
 
 ```jsx
 <ItemTable height="420px" width="900px" paginationMode="off" data={rows} columns={wideTextColumns} />

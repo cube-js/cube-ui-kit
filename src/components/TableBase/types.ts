@@ -379,6 +379,29 @@ export interface CubeTableColumn<T = any> {
    * selection), rather than in place of them.
    */
   cellProps?: (ctx: CubeTableCellContext<T>) => Record<string, any> | undefined;
+  /**
+   * How many displayed columns this column's cell covers in a row, itself
+   * included: a group label over the columns beside it, with the row's other
+   * values in their own cells. A number above 1 makes a wide cell; `undefined`
+   * or 1 is an ordinary one. The cells it covers are not rendered.
+   *
+   * ```tsx
+   * colSpan: ({ tree }) => (tree?.hasChildren ? 2 : undefined)
+   * ```
+   *
+   * It counts displayed columns, so hiding or reordering columns changes which
+   * ones it covers: account for it in the number. It stops at the edge of its
+   * part of the table (pinned to the start, scrolling, pinned to the end) and
+   * before the row menu.
+   *
+   * Set it only on the columns where a wide cell can start: such a column stays
+   * mounted while the table scrolls sideways.
+   *
+   * Asked for body rows, never for pinned ones or for a row `isFullWidthRow`
+   * takes, and never for a column another wide cell covers. `ctx.isSelected`
+   * and `ctx.isDropTarget` are always `false`: a row's shape follows neither.
+   */
+  colSpan?: (ctx: CubeTableCellContext<T>) => number | undefined;
 
   /**
    * Tints the column — header, cells and pinned totals — with an adaptive fill

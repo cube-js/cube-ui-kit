@@ -170,6 +170,17 @@ const PINNED_REGION_COLUMNS = COLUMNS.map((column) =>
   column.key === 'region' ? { ...column, pin: 'start' as const } : column,
 );
 
+/** A group's label covers the region and the channel. */
+const SPANNING_REGION_COLUMNS = COLUMNS.map<CubeDataTableColumn<ResultRow>>(
+  (column) =>
+    column.key === 'region'
+      ? {
+          ...column,
+          colSpan: ({ tree }) => (tree?.hasChildren ? 2 : undefined),
+        }
+      : column,
+);
+
 const TOTALS: ResultRow[] = [
   {
     id: 'total',
@@ -412,24 +423,40 @@ export const TreeRows: Story = {
 };
 
 /**
- * `isFullWidthRow` turns a parent into a group row: one cell across every
- * column, holding the tree column's toggle and label. The label is no longer
- * cut at the pinned column, and it stays at the start of the scrollport when the
- * figures scroll sideways.
+ * Two ways to keep a group's label from being cut at its column.
+ *
+ * In the first table, `isFullWidthRow` turns a parent into one cell across every
+ * column, holding the tree column's toggle and label. The label stays at the
+ * start of the scrollport when the figures scroll sideways.
+ *
+ * In the second, the region column's `colSpan` covers the channel too, so the
+ * group's subtotals stay beside the label, in their own columns.
  */
 export const GroupRows: Story = {
   args: {
     data: GROUP_ROWS,
-    columns: COLUMNS.map((column) =>
-      column.key === 'region' ? { ...column, pin: 'start' as const } : column,
-    ),
     getRowChildren: (row) => (row as TreeResultRow).children,
     defaultExpandedKeys: ['americas', 'emea'],
-    isFullWidthRow: ({ tree }) => !!tree?.hasChildren,
     paginationMode: 'off',
     isAutoHeight: true,
-    width: '560px',
   },
+  render: (args) => (
+    <Flow gap="3x">
+      <DataTable<ResultRow>
+        {...args}
+        ariaLabel="Groups"
+        columns={PINNED_REGION_COLUMNS}
+        isFullWidthRow={({ tree }) => !!tree?.hasChildren}
+        width="560px"
+      />
+      <DataTable<ResultRow>
+        {...args}
+        ariaLabel="Groups with subtotals"
+        columns={SPANNING_REGION_COLUMNS}
+        width="860px"
+      />
+    </Flow>
+  ),
 };
 
 /**

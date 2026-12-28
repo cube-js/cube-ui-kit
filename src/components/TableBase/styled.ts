@@ -195,6 +195,8 @@ const CELL_STYLES: Styles = {
     // the subtree with it.
     '@own(corner=start)': '(1cr - 1bw) bottom-left',
     '@own(corner=end)': '(1cr - 1bw) bottom-right',
+    // One cell across the whole row.
+    '@own(corner=both)': '(1cr - 1bw) bottom',
   },
   // The vertical rule, resolved in two steps so the border maps below stay
   // small. `$column-rule` is the TABLE's answer (root-level `column-dividers`);

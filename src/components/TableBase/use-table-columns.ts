@@ -182,7 +182,9 @@ interface ColumnSpec<T> {
  * regardless of their position in the source array, so `aria-colindex` and DOM
  * order agree and nothing needs CSS `order:` to be reshuffled.
  */
-function orderColumns<T>(columns: CubeTableColumn<T>[]): CubeTableColumn<T>[] {
+export function orderColumns<T>(
+  columns: CubeTableColumn<T>[],
+): CubeTableColumn<T>[] {
   const visible = columns.filter((column) => !column.isHidden);
 
   return [

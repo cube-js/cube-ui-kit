@@ -121,6 +121,7 @@ import type { CubeDataTableApi } from '../DataTable/types';
 import type { CubeMenuTriggerProps } from '../Menu/MenuTrigger';
 import type { ColumnSortState } from './column-header';
 import type { SettlingOffsets } from './row-reveal';
+import type { RowSpans } from './row-spans';
 import type { TableBodyItem, TableBodySections } from './table-body-sections';
 import type { TableTreeNode } from './table-tree';
 import type {
@@ -422,6 +423,8 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
    * cell; see `mergePosition`.
    */
   mergedCellRuns?: ReadonlyMap<string, readonly number[]>;
+  /** The body rows' wide cells (`column.colSpan`), from `useRowSpans`. */
+  rowSpans?: RowSpans;
   getRowKey: (row: T, index: number) => Key;
   layout: CubeTableColumnLayout<T>;
   /** Group path for each leaf column, from the outermost header inward. */
@@ -869,6 +872,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     viewportWidth,
     fullWidthRows,
     mergedCellRuns,
+    rowSpans,
     getRowKey,
     layout,
     columnHeaderPaths,
@@ -1773,6 +1777,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     );
     const treeEntry = isBody ? tree?.entries[rowIndex] : undefined;
     const activeCell = cellNav.mountedTabStop;
+    const spans = isBody ? rowSpans?.at(rowIndex) : undefined;
 
     return {
       row,
@@ -1782,6 +1787,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       isFullWidth: isBody && !!fullWidthRows?.has(rowIndex),
       rowNumber: isBody ? rowNumbers?.[rowIndex] : undefined,
       merges: isBody ? rowMerges(mergedCellRuns, rowIndex) : undefined,
+      spans: spans && JSON.stringify(spans),
       corners: rowCorners(rowIndex, pinnedEdge),
       isSelected: selection?.isSelected(rowKey) ?? false,
       isIndeterminate: selection?.isIndeterminate(rowKey) ?? false,
@@ -1966,6 +1972,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   // `TreeGridTable`'s.
   const cellNav = useCellNavigation<T>({
     cellSelection,
+    rowSpans,
     hasCellMenu: cellMenu != null,
     isTree: tree != null,
     layout,

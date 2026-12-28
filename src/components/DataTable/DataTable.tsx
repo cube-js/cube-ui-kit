@@ -14,6 +14,7 @@ import { extractStyles, mergeStyleLayers } from '../../utils/styles';
 import { DraggableCollection } from '../DraggableCollection/DraggableCollection';
 import { ItemTableFooter } from '../ItemTable/ItemTableFooter';
 import { clampPage, getPageInfo } from '../Pagination/use-pagination';
+import { useRowSpans } from '../TableBase/row-spans';
 import { RowCollection } from '../TableBase/RowCollection';
 import {
   buildTableTree,
@@ -531,9 +532,27 @@ function DataTable<T = any>(
       isFullWidthRow,
     ],
   );
+  const leadingColumns = useMemo(
+    () =>
+      showRowNumbers
+        ? [{ key: ROW_NUMBER_COLUMN_KEY, width: ROW_NUMBER_WIDTH }]
+        : undefined,
+    [showRowNumbers],
+  );
+  const rowSpans = useRowSpans<T>({
+    columns: orderedColumns,
+    leadingColumns,
+    rows: visibleRows,
+    rowKeys: visibleRowKeys,
+    getRowKey: resolvedGetRowKey,
+    nodes: visibleTreeEntries,
+    expandedKeys: visibleExpandedKeys,
+    fullWidthRows,
+  });
   const mergedCellRuns = useMemo(
-    () => getMergedCellRuns(orderedColumns, visibleRows, fullWidthRows),
-    [orderedColumns, visibleRows, fullWidthRows],
+    () =>
+      getMergedCellRuns(orderedColumns, visibleRows, fullWidthRows, rowSpans),
+    [orderedColumns, visibleRows, fullWidthRows, rowSpans],
   );
 
   // Data rows are numbered and full-width rows are not, as Cube Cloud's tables
@@ -622,14 +641,6 @@ function DataTable<T = any>(
     draftRef.current = null;
     setDraftColumnWidths(null);
   });
-
-  const leadingColumns = useMemo(
-    () =>
-      showRowNumbers
-        ? [{ key: ROW_NUMBER_COLUMN_KEY, width: ROW_NUMBER_WIDTH }]
-        : undefined,
-    [showRowNumbers],
-  );
 
   // What `TableView` measured for the `width: 'content'` columns.
   const [contentWidths, setContentWidths] = useState<Record<string, number>>();
@@ -737,6 +748,9 @@ function DataTable<T = any>(
     rowKeys: selectionRowKeys,
     rowIndices: selectionRowIndices,
     fullWidthRows: selectionFullWidthRows,
+    rowSpans,
+    pinnedTopCount: pinnedTopRows?.length,
+    pinnedBottomCount: pinnedBottomRows?.length,
     isCellSelectable: isCellSelectable ? resolveCellSelectable : undefined,
     range: selectedCellRange,
     defaultRange: defaultSelectedCellRange,
@@ -839,6 +853,7 @@ function DataTable<T = any>(
       viewportWidth={containerWidth}
       fullWidthRows={fullWidthRows}
       mergedCellRuns={mergedCellRuns}
+      rowSpans={rowSpans}
       pinnedTopRows={pinnedTopRows}
       pinnedBottomRows={pinnedBottomRows}
       rowNumbers={rowNumbers}
