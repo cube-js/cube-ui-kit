@@ -544,6 +544,71 @@ describe('DataTable renders', () => {
     },
   );
 
+  it.each([
+    ['flat rows', {}, 'r3'],
+    [
+      'a tree',
+      {
+        data: TREE,
+        getRowChildren: getChildren,
+        defaultExpandedKeys: EXPANDED,
+      },
+      'g1-0',
+    ],
+  ])(
+    'and asks which rows span and merge only for new rows, in %s',
+    async (_, props, key) => {
+      const asked: string[] = [];
+      const askedBy = async (step: () => unknown) => {
+        await settle();
+        asked.length = 0;
+        await rowsRenderedBy(step);
+
+        return asked.length;
+      };
+
+      // Written inline, as consumers do: a step in the table's own state
+      // doesn't render them again.
+      renderWithRoot(
+        <DataTable<Item>
+          data={ITEMS}
+          columns={[
+            WIDE[0],
+            {
+              ...WIDE[1],
+              isMergedWithPrevious: (item, previous) => {
+                asked.push(`merged ${item.id}`);
+
+                return item.name === previous.name;
+              },
+            },
+            WIDE[2],
+          ]}
+          isFullWidthRow={({ row: { id } }) => {
+            asked.push(`full ${id}`);
+
+            return id === 'r9';
+          }}
+          height="400px"
+          width="800px"
+          paginationMode="off"
+          {...props}
+        />,
+      );
+      await settle();
+      expect(asked.length).toBeGreaterThan(0);
+
+      expect(await askedBy(() => realInput.click(cell(key, 'c1')))).toBe(0);
+      expect(await askedBy(press('{ArrowDown}'))).toBe(0);
+      expect(await askedBy(press('{Shift>}{ArrowDown}{/Shift}'))).toBe(0);
+      expect(
+        await askedBy(() => {
+          scroller().scrollTop += 33;
+        }),
+      ).toBe(0);
+    },
+  );
+
   describe('in a `scrollToCell`', () => {
     const apiRef = createRef<CubeDataTableApi>();
 

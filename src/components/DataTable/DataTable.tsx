@@ -502,23 +502,38 @@ function DataTable<T = any>(
       : clampPage(Math.floor(index / pageSize) + 1, pageInfo.totalPages);
   }
 
-  const visibleTreeEntries = treeModel ? treeState.visibleEntries : [];
+  const visibleTreeEntries = treeModel ? treeState.visibleEntries : undefined;
   const visibleRows = treeModel ? treeState.visibleRows : flatVisibleRows;
   const visibleRowKeys = treeModel ? treeState.visibleRowKeys : undefined;
+  const visibleExpandedKeys = treeModel ? treeState.expandedKeys : undefined;
 
-  // Asked once per render, so the rendering, the row numbers, the cell-range
-  // skip and the merged runs all agree on which rows span the table.
-  const fullWidthRows = getFullWidthRows({
-    rows: visibleRows,
-    nodes: treeModel ? visibleTreeEntries : undefined,
-    expandedKeys: treeState.expandedKeys,
-    getRowKey: resolvedGetRowKey,
-    isFullWidthRow,
-  });
-  const mergedCellRuns = getMergedCellRuns(
-    orderedColumns,
-    visibleRows,
-    fullWidthRows,
+  // Asked in one place, so the rendering, the row numbers, the cell-range skip
+  // and the merged runs all agree on which rows span the table.
+  //
+  // Both ask the consumer about every row of the page, so they are kept until
+  // the rows, the columns or the predicate change. An arrow key and a range
+  // step change none of them, even where the consumer writes them inline: the
+  // step is the table's own state, and doesn't render the consumer.
+  const fullWidthRows = useMemo(
+    () =>
+      getFullWidthRows({
+        rows: visibleRows,
+        nodes: visibleTreeEntries,
+        expandedKeys: visibleExpandedKeys,
+        getRowKey: resolvedGetRowKey,
+        isFullWidthRow,
+      }),
+    [
+      visibleRows,
+      visibleTreeEntries,
+      visibleExpandedKeys,
+      resolvedGetRowKey,
+      isFullWidthRow,
+    ],
+  );
+  const mergedCellRuns = useMemo(
+    () => getMergedCellRuns(orderedColumns, visibleRows, fullWidthRows),
+    [orderedColumns, visibleRows, fullWidthRows],
   );
 
   // Data rows are numbered and full-width rows are not, as Cube Cloud's tables
@@ -529,7 +544,6 @@ function DataTable<T = any>(
   // identity; a tree reruns it whenever its expanded keys change identity.
   const offsetRows = treeModel ? undefined : sortedRows;
   const offsetRoots = treeModel ? processedTreeRoots : undefined;
-  const offsetExpandedKeys = treeModel ? treeState.expandedKeys : undefined;
   const rowNumberOffset = useMemo(
     () =>
       showRowNumbers
@@ -539,7 +553,7 @@ function DataTable<T = any>(
             pageSize,
             rows: offsetRows,
             treeRoots: offsetRoots,
-            expandedKeys: offsetExpandedKeys,
+            expandedKeys: visibleExpandedKeys,
             getRowKey: resolvedGetRowKey,
             isFullWidthRow,
           })
@@ -551,7 +565,7 @@ function DataTable<T = any>(
       pageSize,
       offsetRows,
       offsetRoots,
-      offsetExpandedKeys,
+      visibleExpandedKeys,
       resolvedGetRowKey,
       isFullWidthRow,
     ],
@@ -917,7 +931,7 @@ function DataTable<T = any>(
           ? {
               state: treeState.state,
               ariaProps: treeState.ariaProps,
-              entries: visibleTreeEntries,
+              entries: treeState.visibleEntries,
               columnKey: resolvedTreeColumnKey!,
             }
           : undefined
