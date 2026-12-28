@@ -2,7 +2,7 @@ import { renderWithRoot, screen, waitFor } from '../../test';
 
 import { ItemTable } from './ItemTable';
 
-import type { CubeItemTableColumn } from './types';
+import type { CubeItemTableColumn, CubeItemTableProps } from './types';
 
 interface Row {
   id: string;
@@ -347,6 +347,85 @@ describe('ItemTable infinite scroll', () => {
     scrollToEnd();
 
     await waitFor(() => expect(onLoadMore).toHaveBeenCalledTimes(1));
+  });
+
+  describe('a page that changes no row on screen', () => {
+    interface Branch extends Row {
+      children?: Row[];
+    }
+
+    const branch = (count: number): Branch[] => [
+      { id: 'root', name: 'Root', children: ROWS.slice(0, count) },
+    ];
+
+    it.each<
+      [string, number, Row[], Row[], Partial<CubeItemTableProps<Branch>>]
+    >([
+      ['fails', 1, ROWS, ROWS, {}],
+      [
+        'lands behind a search',
+        2,
+        ROWS.slice(0, 5),
+        ROWS,
+        { defaultSearchValue: 'row-1', searchDelay: 0 },
+      ],
+      [
+        'lands in a collapsed parent',
+        2,
+        branch(2),
+        branch(4),
+        { getRowChildren: (row) => row.children },
+      ],
+    ])(
+      'one that %s is asked for %i time(s)',
+      (_, times, before, after, props) => {
+        const onLoadMore = vi.fn();
+        const table = (data: Row[], isLoadingMore = false) => (
+          <ItemTable<Branch>
+            data={data}
+            columns={COLUMNS}
+            paginationMode="infinite"
+            hasMore
+            isLoadingMore={isLoadingMore}
+            // Inline, so new on each render.
+            onLoadMore={() => onLoadMore()}
+            {...props}
+          />
+        );
+        const { rerender } = renderWithRoot(table(before));
+        const count = screen.getAllByRole('row').length;
+
+        scrollToEnd();
+        rerender(table(before, true));
+        rerender(table(after));
+        scrollToEnd();
+        rerender(table([...after]));
+        scrollToEnd();
+
+        expect(screen.getAllByRole('row')).toHaveLength(count);
+        expect(onLoadMore).toHaveBeenCalledTimes(times);
+      },
+    );
+  });
+
+  it('loads more in a table whose columns arrive after its rows', () => {
+    const onLoadMore = vi.fn();
+    const table = (columns: CubeItemTableColumn<Row>[]) => (
+      <ItemTable
+        data={ROWS}
+        columns={columns}
+        isLoading={!columns.length}
+        paginationMode="infinite"
+        hasMore
+        onLoadMore={onLoadMore}
+      />
+    );
+    const { rerender } = renderWithRoot(table([]));
+
+    rerender(table(COLUMNS));
+    scrollToEnd();
+
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
   });
 
   it('never slices the accumulated list', () => {

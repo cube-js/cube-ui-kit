@@ -27,6 +27,7 @@ import { mergeProps } from '../../utils/merge-props';
 import { pickBaseCustomizationProps } from '../../utils/pick-base-customization-props';
 import { mergeStyleLayers } from '../../utils/styles';
 import { rangeWithRows } from '../../utils/virtual-width';
+import { watchListEnd } from '../../utils/watch-list-end';
 import { Checkbox } from '../Checkbox/Checkbox';
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import {
@@ -499,6 +500,11 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
   hasMore?: boolean;
   isLoadingMore?: boolean;
   /**
+   * Changes with the loaded rows, those hidden by a search or a collapsed
+   * parent included. A page that leaves it as it was brought nothing.
+   */
+  loadedRows?: string;
+  /**
    * How far before the end to start fetching, in px.
    *
    * Defaults to one viewport height, so the next batch is requested a whole
@@ -732,12 +738,6 @@ function ColumnTintRegistrar({ config }: { config: ColorThemeConfig }) {
  */
 const MAX_LOAD_MORE_SKELETON_ROWS = 50;
 
-/**
- * Floor on the prefetch distance, for a table too short to measure usefully —
- * an unbounded one reports a viewport of nearly zero before it has any rows.
- */
-const MIN_LOAD_MORE_MARGIN = 200;
-
 const ESTIMATED_ROW_HEIGHT = {
   xsmall: 28,
   small: 32,
@@ -899,6 +899,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     onLoadMore,
     hasMore = false,
     isLoadingMore = false,
+    loadedRows,
     loadMoreMargin,
     pinnedTopRows,
     pinnedBottomRows,
@@ -969,6 +970,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     rowLink ? NATIVE_CELL_CONTROL_STYLES : undefined,
   );
   const columnCount = columns.length;
+  // Only the skeleton shows until they arrive, with no rows in it.
+  const isAwaitingColumns = columnCount === 0 && isLoading;
   const headerGroupDepth = columns.reduce(
     (depth, column) =>
       Math.max(depth, columnHeaderPaths?.get(column.key)?.length ?? 0),
@@ -2498,45 +2501,49 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * ──────────────────────────────────────────────────────────────────────── */
   const sentinelRef = useRef<HTMLDivElement>(null);
   const onLoadMoreEvent = useEvent(() => onLoadMore?.());
+  // Not the callback itself, which is often inline, so new on each render.
+  const isInfinite = onLoadMore != null;
+  const isLoadShown = props.isLoadingMore !== undefined;
+  const isTree = tree != null;
+  // The rows were asked to continue: see `watchListEnd`.
+  const isLoadMoreHeldRef = useRef(false);
+
+  // Before the watch below, so it asks again as it is armed. `rows` too: a
+  // search or an expanded row brings the user to another end.
+  useEffect(() => {
+    isLoadMoreHeldRef.current = false;
+  }, [isInfinite, hasMore, loadedRows, rows.length]);
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
 
-    // Re-armed whenever `isLoadingMore` flips, so a request in flight cannot be
-    // fired again by the sentinel still sitting in view.
-    if (!onLoadMore || !hasMore || isLoadingMore || !scrollerEl || !sentinel) {
+    // Armed again whenever `isLoadingMore` flips, so a request in flight cannot
+    // be fired again by the sentinel still sitting in view.
+    if (!isInfinite || !hasMore || isLoadingMore || !scrollerEl || !sentinel) {
       return;
     }
 
-    // jsdom, where consumers run tests, has no observer: the table then loads
-    // nothing rather than throw. ListBox does the same.
-    if (typeof IntersectionObserver === 'undefined') return;
-
-    // One screen ahead by default: the request goes out while the user still
-    // has a viewport of rows left to read, so the batch is usually there before
-    // they arrive. Read at arm time rather than tracked — a resize mid-scroll
-    // leaves the margin slightly stale, which costs nothing.
-    const margin =
-      loadMoreMargin ?? Math.max(scrollerEl.clientHeight, MIN_LOAD_MORE_MARGIN);
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) onLoadMoreEvent();
-      },
-      { root: scrollerEl, rootMargin: `0px 0px ${margin}px 0px` },
-    );
-
-    observer.observe(sentinel);
-
-    return () => observer.disconnect();
+    return watchListEnd({
+      scroller: scrollerEl,
+      sentinel,
+      margin: loadMoreMargin,
+      isHeldRef: isLoadMoreHeldRef,
+      isLoadShown,
+      onReach: onLoadMoreEvent,
+    });
   }, [
-    onLoadMore,
+    isInfinite,
     hasMore,
     isLoadingMore,
     scrollerEl,
     loadMoreMargin,
     onLoadMoreEvent,
+    loadedRows,
     rows.length,
+    isLoadShown,
+    // The sentinel comes with the columns, and a tree has its own.
+    isAwaitingColumns,
+    isTree,
   ]);
 
   /* ── row menu ───────────────────────────────────────────────────────────
@@ -3322,7 +3329,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   // last one without them, and React threw "Rendered more hooks than during the
   // previous render". A consumer that mounts with `columns={[]}` while loading
   // and fills them in from a response is the ordinary case, not an exotic one.
-  if (columnCount === 0 && isLoading) {
+  if (isAwaitingColumns) {
     return (
       <TableElement
         {...props.customizationProps}

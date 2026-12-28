@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { cdp, userEvent as realInput } from 'vitest/browser';
 
 import { DatabaseIcon } from '../../icons/DatabaseIcon';
-import { act, renderWithRoot, screen } from '../../test';
+import { act, renderWithRoot, screen, wait } from '../../test';
 import { Button } from '../Button';
 import { Menu } from '../Menu/Menu';
 
@@ -1500,6 +1501,144 @@ describe('infinite scroll prefetch distance', () => {
     scroller.scrollTop = scroller.scrollHeight;
 
     await vi.waitFor(() => expect(onLoadMore).toHaveBeenCalled());
+  });
+});
+
+describe('infinite scroll requests', () => {
+  /** Lets a load end, and what it moved settle, several times over. */
+  const settle = (ms = 400) => wait(ms);
+  const scroller = () =>
+    document.querySelector<HTMLElement>('[data-element="Scroller"]')!;
+  const rowsNamed = (count: number, prefix = 'a'): Row[] =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `${prefix}${i}`,
+      name: `${prefix}-${i}`,
+      region: 'us-east-1',
+      queries: i,
+    }));
+
+  let setRows: (rows: Row[]) => void;
+  let renderParent: () => void;
+
+  /**
+   * A table whose pages take 50ms and bring `pageSize` rows: with 0, every
+   * page fails. `onLoadMore` is inline, so new on each render.
+   */
+  function Pages({
+    onRequest,
+    initial,
+    pageSize = 0,
+    ...props
+  }: {
+    onRequest: () => void;
+    initial: number;
+    pageSize?: number;
+  } & Partial<CubeItemTableProps<Row>>) {
+    const [rows, setState] = useState(() => rowsNamed(initial));
+    const [isLoadingMore, setLoadingMore] = useState(false);
+    const [, setCount] = useState(0);
+
+    setRows = setState;
+    renderParent = () => setCount((count) => count + 1);
+
+    return (
+      <ItemTable
+        hasMore
+        data={rows}
+        columns={COLUMNS}
+        paginationMode="infinite"
+        height="300px"
+        isLoadingMore={isLoadingMore}
+        onLoadMore={() => {
+          onRequest();
+          setLoadingMore(true);
+          setTimeout(() => {
+            setLoadingMore(false);
+            if (pageSize) setState((last) => rowsNamed(last.length + pageSize));
+          }, 50);
+        }}
+        {...props}
+      />
+    );
+  }
+
+  it('asks for a failed page once, and again on a scroll towards the end', async () => {
+    const onRequest = vi.fn();
+
+    // Under two screens: its end is in range wherever it is scrolled.
+    renderWithRoot(<Pages initial={12} onRequest={onRequest} />);
+    await settle();
+    expect(onRequest).toHaveBeenCalledTimes(1);
+
+    await act(() => renderParent());
+    await settle();
+    expect(onRequest).toHaveBeenCalledTimes(1);
+
+    scroller().scrollTop = scroller().scrollHeight;
+    await settle();
+    expect(onRequest).toHaveBeenCalledTimes(2);
+
+    scroller().scrollTop -= 20;
+    await settle();
+    expect(onRequest).toHaveBeenCalledTimes(2);
+
+    scroller().scrollTop += 20;
+    await settle();
+    expect(onRequest).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([
+    ['of one height', undefined],
+    // Taller than estimated: the rows that come in from above as the
+    // placeholders go are measured, and that moves the scroll position too.
+    ['taller than estimated', () => <div style={{ height: 90 }} />],
+  ])(
+    'does not take placeholders that go for a scroll, with rows %s',
+    async (_, render) => {
+      const onRequest = vi.fn();
+
+      renderWithRoot(
+        <Pages
+          initial={80}
+          columns={[{ key: 'name', title: 'Name', render }]}
+          onRequest={onRequest}
+        />,
+      );
+      await settle();
+      expect(onRequest).not.toHaveBeenCalled();
+
+      scroller().scrollTop = scroller().scrollHeight;
+      await vi.waitFor(() =>
+        expect(grid().querySelector('tr[data-placeholder]')).not.toBeNull(),
+      );
+      // Into the placeholders, which then go from under the user.
+      scroller().scrollTop = scroller().scrollHeight;
+      await settle(1000);
+
+      expect(onRequest).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('asks for page after page until they fill the table', async () => {
+    const onRequest = vi.fn();
+
+    renderWithRoot(<Pages initial={2} pageSize={5} onRequest={onRequest} />);
+    await settle(1000);
+
+    // 300px and a screen more take 15 rows or so, 5 at a time.
+    expect(onRequest).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks again when as many other rows come in', async () => {
+    const onRequest = vi.fn();
+
+    renderWithRoot(<Pages initial={12} onRequest={onRequest} />);
+    await settle();
+    expect(onRequest).toHaveBeenCalledTimes(1);
+
+    await act(() => setRows(rowsNamed(12, 'b')));
+    await settle();
+    expect(onRequest).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -52,7 +52,8 @@ ListBox (forwardRef)
 
 ### 2a. Loading More
 - An `IntersectionObserver` rooted at the scroll element watches a zero-height sentinel at the end of the last row, with `rootMargin` set from `loadMoreMargin`, as ItemTable's infinite scroll does
-- `onLoadMore` fires while `hasMore` is true and `isLoadingMore` is false; the observer is armed again when the option count changes, so a list too short to scroll keeps loading
+- `onLoadMore` fires while `hasMore` is true and `isLoadingMore` is false; the observer is armed again when the options change (count or last key, those `filter` hides included), so a list too short to scroll keeps loading
+- A page that brings no options is asked for once, then again on a scroll towards the end
 - Keyboard navigation loads too, since it scrolls the last option into view; focus doesn't wrap past the last loaded option while more can load
 - A viewer at the end follows the loading row into view; a status region outside the listbox announces it
 - Without an `IntersectionObserver` (jsdom), nothing loads and nothing throws

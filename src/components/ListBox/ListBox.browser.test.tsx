@@ -2072,6 +2072,180 @@ describe('ListBox load more', () => {
     );
     expect(isInView(option)).toBe(true);
   });
+
+  /**
+   * How often a list asks for a page (CUB-12964). A page that fails ends its
+   * load with no new options, and the end still in range.
+   */
+  describe('requests', () => {
+    let renderParent: () => void;
+    let setItems: (items: Value[]) => void;
+
+    /**
+     * A list whose pages take 50ms and bring `pageSize` options: with 0, every
+     * page fails. `onLoadMore` is inline, so new on each render.
+     */
+    function Pages({
+      initial,
+      pageSize = 0,
+      onRequest,
+      ...props
+    }: {
+      initial: Value[];
+      pageSize?: number;
+      onRequest: () => void;
+    } & Partial<CubeListBoxProps<Value>>) {
+      const [items, setState] = useState(initial);
+      const [isLoadingMore, setLoadingMore] = useState(false);
+      const [, setCount] = useState(0);
+
+      setItems = setState;
+      renderParent = () => setCount((count) => count + 1);
+
+      return (
+        <List
+          items={items}
+          isLoadingMore={isLoadingMore}
+          onLoadMore={() => {
+            onRequest();
+            setLoadingMore(true);
+            setTimeout(() => {
+              setLoadingMore(false);
+              if (pageSize) setState((last) => values(last.length + pageSize));
+            }, 50);
+          }}
+          {...props}
+        />
+      );
+    }
+
+    it('asks for a failed page once, and again on a scroll towards the end', async () => {
+      const onRequest = vi.fn();
+
+      // Under two screens: its end is in range wherever it is scrolled.
+      renderWithRoot(<Pages initial={values(9)} onRequest={onRequest} />);
+      await wait(400);
+      expect(onRequest).toHaveBeenCalledTimes(1);
+
+      await act(() => renderParent());
+      await wait(400);
+      expect(onRequest).toHaveBeenCalledTimes(1);
+
+      scroller().scrollTop = scroller().scrollHeight;
+      await wait(400);
+      expect(onRequest).toHaveBeenCalledTimes(2);
+
+      scroller().scrollTop -= 20;
+      await wait(400);
+      expect(onRequest).toHaveBeenCalledTimes(2);
+
+      scroller().scrollTop += 20;
+      await wait(400);
+      expect(onRequest).toHaveBeenCalledTimes(3);
+    });
+
+    it.each([
+      ['of one height', undefined],
+      // Taller than estimated: the options that come in from above as the
+      // loading row goes are measured, and that moves the list too.
+      ['taller than estimated', { height: '90px' }],
+    ])(
+      'does not take a loading row that goes for a scroll, with options %s',
+      async (_, optionStyles) => {
+        const onRequest = vi.fn();
+
+        renderWithRoot(
+          <Pages
+            initial={values(80)}
+            optionStyles={optionStyles}
+            onRequest={onRequest}
+          />,
+        );
+        await wait(200);
+        expect(onRequest).not.toHaveBeenCalled();
+
+        scroller().scrollTop = scroller().scrollHeight;
+        await waitFor(() =>
+          expect(screen.getByTestId('ListBoxLoadingMore')).toBeInTheDocument(),
+        );
+        scroller().scrollTop = scroller().scrollHeight;
+        await wait(1000);
+
+        expect(onRequest).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('asks for page after page until they fill the list', async () => {
+      const onRequest = vi.fn();
+
+      renderWithRoot(
+        <Pages initial={values(2)} pageSize={5} onRequest={onRequest} />,
+      );
+      await wait(1000);
+
+      // 200px and as much more take 12 options or so, 5 at a time.
+      expect(onRequest).toHaveBeenCalledTimes(3);
+    });
+
+    it('asks again when as many other options come in', async () => {
+      const onRequest = vi.fn();
+
+      renderWithRoot(<Pages initial={values(9)} onRequest={onRequest} />);
+      await wait(400);
+      expect(onRequest).toHaveBeenCalledTimes(1);
+
+      await act(() => setItems(clients(9)));
+      await wait(400);
+      expect(onRequest).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['Picker', Picker, 'PickerTrigger'],
+      ['FilterPicker', FilterPicker, 'FilterPicker'],
+      ['ComboBox', ComboBox, 'ComboBoxTrigger'],
+    ] as [string, any, string][])(
+      'asks for a failed page once each time %s opens',
+      async (_, Field, trigger) => {
+        const onRequest = vi.fn();
+
+        function FieldPages() {
+          const [isLoadingMore, setLoadingMore] = useState(false);
+
+          return (
+            <Field
+              hasMore
+              aria-label="Values"
+              items={values(9)}
+              isLoadingMore={isLoadingMore}
+              onLoadMore={() => {
+                onRequest();
+                setLoadingMore(true);
+                setTimeout(() => setLoadingMore(false), 50);
+              }}
+            >
+              {(item: Value) => (
+                <Field.Item key={item.key}>{item.label}</Field.Item>
+              )}
+            </Field>
+          );
+        }
+
+        renderWithRoot(<FieldPages />);
+
+        for (const times of [1, 2]) {
+          await userEvent.click(screen.getByTestId(trigger));
+          await screen.findByRole('listbox');
+          await wait(600);
+          expect(onRequest).toHaveBeenCalledTimes(times);
+
+          await userEvent.keyboard('{Escape}');
+          await waitFor(() =>
+            expect(screen.queryByRole('listbox')).not.toBeInTheDocument(),
+          );
+        }
+      },
+    );
+  });
 });
 
 /**

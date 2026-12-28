@@ -596,6 +596,12 @@ function ItemTable<T = any>(
       ))
     : null;
 
+  // A page can land where no row shows: behind a search, or in a collapsed
+  // parent, which leaves `data` as long as it was.
+  const loadedRows = data.length
+    ? `${treeModel?.byKey.size ?? data.length}:${resolvedGetRowKey(data[data.length - 1], data.length - 1)}`
+    : '';
+
   const bodyRef = useRef<HTMLTableSectionElement>(null);
 
   const drag = useItemTableDragDrop<T>({
@@ -680,6 +686,7 @@ function ItemTable<T = any>(
       onLoadMore={pagination.isInfinite ? onLoadMore : undefined}
       hasMore={hasMore}
       isLoadingMore={isLoadingMore}
+      loadedRows={loadedRows}
       loadMoreMargin={loadMoreMargin}
       isReorderable={drag.isEnabled}
       isResizable={isResizable}
