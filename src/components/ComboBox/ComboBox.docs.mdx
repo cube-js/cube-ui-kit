@@ -43,7 +43,7 @@ A combobox component that combines a text input with a dropdown list, allowing u
 - **`filter`** `((textValue: string, inputValue: string) => boolean) | false` — Custom filter function or false to disable filtering. If not provided, uses default contains filter
 - **`emptyLabel`** `ReactNode` — The status the list shows when it has no options: typed text that matches none, no items, or a load with none yet. With it set, the list stays open and shows the label instead of closing, see **emptyLabel** below
 - **`isLoading`** `boolean` (default: `false`) — Whether the options are loading: the input shows a spinner. With `emptyLabel`, a load also keeps an empty list open
-- **`onLoadMore`** `() => void` — Called when the end of the list comes within `loadMoreMargin` of view, or the options are too few to fill the list, while `hasMore` is true and `isLoadingMore` is false. Append the next page to `items`
+- **`onLoadMore`** `() => void` — Called when the end of the list comes within `loadMoreMargin` of view, or the options are too few to fill the list, while `hasMore` is true and `isLoadingMore` is false. Append the next page to `items`. A page that adds no options while `hasMore` stays true counts as a failed one, and is asked for again only when the user scrolls towards the end, or when the options or `hasMore` change
 - **`hasMore`** `boolean` (default: `false`) — Whether there are options left for `onLoadMore` to load
 - **`isLoadingMore`** `boolean` (default: `false`) — Whether the page `onLoadMore` asked for is loading. Shows a loading row after the last option and holds `onLoadMore` back. The input's spinner stays for `isLoading`
 - **`loadMoreMargin`** `number` (default: the list's height, at least `200`) — How far before the end of the list to call `onLoadMore`, in pixels
@@ -531,6 +531,7 @@ const { data, isFetching, hasNextPage, isFetchingNextPage, fetchNextPage } =
 
 - **Server search**: with `filter={false}`, the search goes to your server; start again from its first page. Keep `isLoading` for a new search, so the input's spinner doesn't flash with every page.
 - **Selected option**: with `sortSelectedToTop`, the selected option goes to the top of the options loaded so far. One that only arrives in a later page moves there when it loads, which can scroll the list back to the highlighted option. To keep it at the top from the start, load it with the first page.
+- **Failed page**: a page that adds no options while `hasMore` stays true counts as a failed one. The list asks for it again when the user scrolls towards the end or opens the popover again, and when the options or `hasMore` change. A list with nothing to scroll waits for one of the others.
 - **Margin**: set `loadMoreMargin` to about as many pixels as the rows a page takes to arrive (`1600` is about 50 rows), so the next page is there before the viewer reaches the end.
 
 ### Disabled State

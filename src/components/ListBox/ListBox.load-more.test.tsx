@@ -1,6 +1,7 @@
 import { FilterListBox, FilterPicker, ListBox } from '../../index';
 import {
   act,
+  fireEvent,
   render,
   renderWithRoot,
   screen,
@@ -8,6 +9,7 @@ import {
   within,
 } from '../../test';
 
+import type { ReactElement } from 'react';
 import type { CubeListBoxProps } from './ListBox';
 
 vi.mock('../../hooks/use-warn');
@@ -54,14 +56,12 @@ const watching = () =>
     (observer) => observer.targets.length > 0,
   );
 
-/** Brings the end of the list within range of every observer watching it. */
-function reachEnd() {
+/** Reports the end of the list in range, or out of it, to its observers. */
+function reachEnd(isIntersecting = true) {
   act(() => {
     for (const observer of watching()) {
       observer.callback(
-        observer.targets.map(
-          (target) => ({ target, isIntersecting: true }) as never,
-        ),
+        observer.targets.map((target) => ({ target, isIntersecting }) as never),
         observer as never,
       );
     }
@@ -272,6 +272,88 @@ describe('ListBox load more', () => {
     expect(sentinel()?.previousElementSibling).toBe(loadingRow());
     expect(loadingRow()).not.toHaveAttribute('data-virtual');
     expect(sentinel()).not.toHaveAttribute('data-virtualized');
+  });
+
+  /** One load, from its request to its end, then the end reported again. */
+  function load(
+    rerender: (ui: ReactElement) => void,
+    list: (props: Partial<CubeListBoxProps<Value>>) => ReactElement,
+    loaded: Partial<CubeListBoxProps<Value>> = {},
+  ) {
+    reachEnd();
+    rerender(list({ isLoadingMore: true }));
+    rerender(list(loaded));
+    reachEnd();
+  }
+
+  it('asks once for a page that brings nothing, until the end is reached anew', () => {
+    const onLoadMore = vi.fn();
+    const list = (props: Partial<CubeListBoxProps<Value>>) => (
+      <List hasMore onLoadMore={onLoadMore} {...props} />
+    );
+    const { rerender } = render(list({}));
+
+    load(rerender, list);
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+
+    reachEnd(false);
+    reachEnd();
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
+
+    load(rerender, list);
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
+
+    // What a consumer does for a list with nothing to scroll.
+    rerender(list({ hasMore: false }));
+    rerender(list({}));
+    reachEnd();
+    expect(onLoadMore).toHaveBeenCalledTimes(3);
+  });
+
+  it('asks for the next page after one that only lengthens the last section', () => {
+    const onLoadMore = vi.fn();
+    const list = ({
+      items = page(0, 3),
+      ...props
+    }: Partial<CubeListBoxProps<Value>>) => (
+      <ListBox aria-label="Values" hasMore onLoadMore={onLoadMore} {...props}>
+        <ListBox.Section title="Values" items={items}>
+          {(item: Value) => (
+            <ListBox.Item key={item.key}>{item.label}</ListBox.Item>
+          )}
+        </ListBox.Section>
+      </ListBox>
+    );
+    const { rerender } = render(list({}));
+
+    load(rerender, list, { items: page(0, 6) });
+
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
+  });
+
+  it('repeats a request that never showed as loading only once the list scrolls back and forth', () => {
+    const onLoadMore = vi.fn();
+
+    render(<List hasMore onLoadMore={onLoadMore} />);
+
+    const scroller = screen.getByRole('listbox').parentElement!;
+    const scrollTo = (top: number) => {
+      scroller.scrollTop = top;
+      fireEvent.scroll(scroller);
+    };
+
+    reachEnd();
+    scrollTo(10);
+    scrollTo(20);
+    // More of the scroll that asked: the page may only be on its way.
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+
+    scrollTo(10);
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+
+    scrollTo(20);
+    scrollTo(30);
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
   });
 
   it('places the sentinel at the end of a virtualized list', () => {

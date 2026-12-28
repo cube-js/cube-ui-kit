@@ -233,6 +233,10 @@ export interface CubeComboBoxProps<T>
    * Called when the end of the list comes within `loadMoreMargin` of view, or
    * the options are too few to fill the list, while `hasMore` is true and
    * `isLoadingMore` is false. Append the next page to the options.
+   *
+   * A page that adds no options while `hasMore` stays true counts as a failed
+   * one: it is asked for again only when the user scrolls towards the end, or
+   * when the options or `hasMore` change.
    */
   onLoadMore?: () => void;
   /** Whether there are options left for `onLoadMore` to load. */

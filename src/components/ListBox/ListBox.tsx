@@ -84,6 +84,7 @@ import {
   rangeWithRows,
   useHeldWidth,
 } from '../../utils/virtual-width';
+import { watchListEnd } from '../../utils/watch-list-end';
 import { wrapWithField } from '../../utils/wrap-with-field';
 import {
   CollectionItem,
@@ -710,6 +711,10 @@ export interface CubeListBoxProps<T>
    * the options are too few to fill the list, while `hasMore` is true and
    * `isLoadingMore` is false. Append the next page to the options. Focus does
    * not wrap past the last loaded option while more can load.
+   *
+   * A page that adds no options while `hasMore` stays true counts as a failed
+   * one: it is asked for again only when the user scrolls towards the end, or
+   * when the options or `hasMore` change.
    */
   onLoadMore?: () => void;
   /** Whether there are options left for `onLoadMore` to load. */
@@ -919,9 +924,6 @@ function isOutOfRange(
 
 /** The loading row's key, for the virtualizer and React. */
 const LOADING_ROW_KEY = '__ListBoxLoadingMore__';
-
-/** The least `loadMoreMargin` defaults to, in pixels, for a short list. */
-const MIN_LOAD_MORE_MARGIN = 200;
 
 const ignore = () => {};
 
@@ -1875,34 +1877,31 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   // is armed again when a page arrives: a list still too short fires again.
   const sentinelRef = useRef<HTMLLIElement>(null);
   const loadMore = useEffectEvent(() => onLoadMore?.());
+  // The loaded options as a value. An option added to a section leaves
+  // `itemsArray` as long as it was, and a search can bring just as many others.
+  const loadedOptions = `${listState.collection.size}:${listState.collection.getLastKey()}`;
+  // The options were asked to continue: see `watchListEnd`.
+  const isLoadMoreHeldRef = useRef(false);
+
+  // Before the watch below, so it asks again as it is armed.
+  useEffect(() => {
+    isLoadMoreHeldRef.current = false;
+  }, [canLoadMore, loadedOptions]);
 
   useEffect(() => {
-    const root = scrollRef.current;
+    const scroller = scrollRef.current;
     const sentinel = sentinelRef.current;
 
-    if (!canLoadMore || isLoadingMore || !root || !sentinel) return;
+    if (!canLoadMore || isLoadingMore || !scroller || !sentinel) return;
 
-    // jsdom, where consumers run tests, has no observer: the list then loads
-    // nothing rather than throw.
-    if (typeof IntersectionObserver === 'undefined') return;
-
-    // One screen ahead by default, as in ItemTable: the page is asked for
-    // while a viewport of options is left to read, so a fast scroll doesn't
-    // reach the end before it arrives. Read when armed, not tracked.
-    const margin =
-      loadMoreMargin ?? Math.max(root.clientHeight, MIN_LOAD_MORE_MARGIN);
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) loadMore();
-      },
-      { root, rootMargin: `0px 0px ${margin}px 0px` },
-    );
-
-    observer.observe(sentinel);
-
-    return () => observer.disconnect();
-  }, [canLoadMore, isLoadingMore, loadMoreMargin, itemsArray.length]);
+    return watchListEnd({
+      scroller,
+      sentinel,
+      margin: loadMoreMargin,
+      isHeldRef: isLoadMoreHeldRef,
+      onReach: () => loadMore(),
+    });
+  }, [canLoadMore, isLoadingMore, loadMoreMargin, loadedOptions]);
 
   // The loading row makes the list longer by its own height, so a viewer who
   // had reached the end would find it just out of view. One that close to the

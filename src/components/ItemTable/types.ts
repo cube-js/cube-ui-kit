@@ -192,6 +192,10 @@ export interface CubeItemTableProps<T = any>
   /**
    * `paginationMode="infinite"` replaces the page control with load-on-scroll.
    * The table never slices in that mode — `data` is the accumulated list.
+   *
+   * A page that adds no rows while `hasMore` stays true counts as a failed
+   * one: it is asked for again only when the user scrolls towards the end, or
+   * when the loaded rows or `hasMore` change.
    */
   onLoadMore?: () => void;
   hasMore?: boolean;
