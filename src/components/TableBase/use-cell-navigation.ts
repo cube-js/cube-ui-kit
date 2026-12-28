@@ -12,17 +12,21 @@ import {
   rowRevealOffset,
   settlingOffsets,
 } from './row-reveal';
+import { useScrollToCell } from './use-scroll-to-cell';
 
 import type { Key } from '@react-types/shared';
 import type { VirtualItem, Virtualizer } from '@tanstack/react-virtual';
 import type {
   FocusEvent as ReactFocusEvent,
   KeyboardEvent as ReactKeyboardEvent,
+  Ref,
   RefObject,
 } from 'react';
+import type { CubeDataTableApi } from '../DataTable/types';
 import type { SettlingOffsets } from './row-reveal';
 import type { CubeTableColumnLayout } from './types';
 import type { useCellSelection } from './use-cell-selection';
+import type { TablePaging } from './use-scroll-to-cell';
 
 /**
  * A position in the grid's keyboard order: a body or pinned row's cell, keyed
@@ -85,6 +89,11 @@ interface UseCellNavigationOptions<T> {
   resetColumnRange: () => void;
   scrollerRef: RefObject<HTMLDivElement | null>;
   bodyRef: RefObject<HTMLTableSectionElement | null>;
+  /** `scrollToCell`, which reveals a cell with navigation on or off. */
+  apiRef?: Ref<CubeDataTableApi>;
+  paging?: TablePaging;
+  /** The width the columns are laid out for. */
+  viewportWidth?: number | null;
 }
 
 const NO_KEYS: readonly Key[] = [];
@@ -149,6 +158,9 @@ export function useCellNavigation<T>({
   resetColumnRange,
   scrollerRef,
   bodyRef,
+  apiRef,
+  paging,
+  viewportWidth,
 }: UseCellNavigationOptions<T>) {
   const isEnabled = !!cellSelection && (cellSelection.isEnabled || hasCellMenu);
   const { columns, pinnedStartWidth, pinnedEndWidth } = layout;
@@ -165,6 +177,21 @@ export function useCellNavigation<T>({
   // Set while this hook moves focus itself: a park must not bounce back off
   // the scroller, and a cell it focuses is revealed once, by the move.
   const isMovingRef = useRef(false);
+  const scrollCall = useScrollToCell({
+    apiRef,
+    paging,
+    viewportWidth,
+    isBodyReplaced,
+    virtualizer,
+    isVirtualized,
+    scrollerRef,
+    resetColumnRange,
+    hasColumn: (columnKey) => columnIndexOf(columnKey) >= 0,
+    hasRow: (rowKey) => rowIndexOf(rowKey) >= 0,
+    findMountedCell,
+    bringIn,
+    endMove,
+  });
 
   // The range's own derivation, never a second one: every row on screen in
   // display order, with pinned ones at the ends, keyed by section as the
@@ -661,6 +688,12 @@ export function useCellNavigation<T>({
       : null;
   }
 
+  /** Moves focus for the user, whose move ends a `scrollToCell` under way. */
+  function moveFocus(cell: CubeTableNavCell) {
+    scrollCall.end();
+    focusCell(cell);
+  }
+
   /**
    * Puts focus back in the grid once the cell or tree row that had it left the
    * DOM: on the active cell, which is the cell (or row) now in its place when
@@ -727,7 +760,7 @@ export function useCellNavigation<T>({
       }
     }
 
-    focusCell(next);
+    moveFocus(next);
   }
 
   /**
@@ -736,7 +769,7 @@ export function useCellNavigation<T>({
    */
   function focusRow(rowKey: Key) {
     activate(rowKey, null);
-    focusCell({ rowKey, columnKey: null });
+    moveFocus({ rowKey, columnKey: null });
   }
 
   /** From a tree row into its first cell, the cell selection with it. */
@@ -804,7 +837,7 @@ export function useCellNavigation<T>({
       if (!hasCellMenu || target !== scroller) return false;
 
       takeMenuKey(event);
-      if (!isHeld) focusCell(tabStop);
+      if (!isHeld) moveFocus(tabStop);
 
       return true;
     }
@@ -839,7 +872,7 @@ export function useCellNavigation<T>({
     // the row, scrolled in, whose own keys (the tree's) then move on.
     if (isRowLevel) {
       event.preventDefault();
-      focusCell(current);
+      moveFocus(current);
 
       return true;
     }
@@ -865,14 +898,14 @@ export function useCellNavigation<T>({
 
     if (isToRow) {
       activate(current.rowKey, null);
-      focusCell({ rowKey: current.rowKey, columnKey: null });
+      moveFocus({ rowKey: current.rowKey, columnKey: null });
 
       return true;
     }
 
     if (nextRow === row && nextColumn === column) {
       // Re-focus a parked cell even when the move hits an edge.
-      if (isParked) focusCell(current);
+      if (isParked) moveFocus(current);
 
       return true;
     }
@@ -983,7 +1016,7 @@ export function useCellNavigation<T>({
     if (event.target !== event.currentTarget || isMovingRef.current) return;
     if (getInteractionModality() !== 'keyboard') return;
 
-    focusCell(tabStop);
+    moveFocus(tabStop);
   }
 
   /**
@@ -1009,11 +1042,13 @@ export function useCellNavigation<T>({
     });
   }
 
-  // Complete a move once its cell mounts, repeat it while the row window lags
-  // behind the scroller, and park focus when a window unmounts the focused
-  // cell after that. Focus that moved outside the table always wins over the
-  // delayed work.
-  useLayoutEffect(() => {
+  /**
+   * Completes a move once its cell mounts, repeats it while the row window lags
+   * behind the scroller, and parks focus when a window unmounts the focused
+   * cell after that. Focus that moved outside the table always wins over the
+   * delayed work.
+   */
+  function completeMove() {
     if (!isEnabled) {
       endMove();
       return;
@@ -1050,6 +1085,12 @@ export function useCellNavigation<T>({
     // its place.
     if (owned && !owned.isConnected && (!active || active === document.body))
       restore();
+  }
+
+  // A call last: it may have to scroll on from where `restore` put focus.
+  useLayoutEffect(() => {
+    completeMove();
+    scrollCall.advance();
   });
 
   return {

@@ -1,6 +1,6 @@
 import type { Key } from '@react-types/shared';
 import type { ContainerStyleProps, Styles } from '@tenphi/tasty';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import type { SizeName } from '../../tokens';
 import type { ComponentBaseProps } from '../../utils/component-base-props';
 import type { CubeTablePageInfo } from '../Pagination';
@@ -71,6 +71,23 @@ export interface CubeDataTableColumnGroup<T = any> {
 export type CubeDataTableColumnDefinition<T = any> =
   CubeDataTableColumn<T> | CubeDataTableColumnGroup<T>;
 
+/** What a page can ask of a `DataTable` from code, through `apiRef`. */
+export interface CubeDataTableApi {
+  /**
+   * Scrolls a body or pinned cell into view, clear of the sticky header and of
+   * the pinned rows and columns, and turns to its row's client page first.
+   * Focus and the selection stay as they are.
+   *
+   * Resolves to `true` once the cell is in the DOM and in view, and to `false`
+   * when the table doesn't show the row or the column, or when another call, a
+   * scroll by the user or an unmount ends this one.
+   *
+   * Keys are those of `selectedCellRange`: a pinned row's is
+   * `pinnedTop:<key>` or `pinnedBottom:<key>`.
+   */
+  scrollToCell: (rowKey: Key, columnKey: string) => Promise<boolean>;
+}
+
 export interface CubeDataTableProps<T = any>
   extends
     ComponentBaseProps,
@@ -82,6 +99,11 @@ export interface CubeDataTableProps<T = any>
   columns: CubeDataTableColumnDefinition<T>[];
   rowKey?: string;
   getRowKey?: (row: T, index: number) => Key;
+  /**
+   * Filled with the table's methods while it is mounted: `scrollToCell` brings
+   * a cell into view. `ref` is the root element.
+   */
+  apiRef?: RefObject<CubeDataTableApi | null>;
 
   /**
    * Totals and subtotals, pinned above and below the scrolling rows. Ordinary
