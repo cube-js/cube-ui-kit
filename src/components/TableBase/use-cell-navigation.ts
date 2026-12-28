@@ -610,27 +610,24 @@ export function useCellNavigation<T>({
     isMovingRef.current = false;
   }
 
-  function focusCell(cell: CubeTableNavCell) {
+  /** The element a position focuses, once the windows have mounted it. */
+  function findMountedCell(cell: CubeTableNavCell) {
     const element = findCell(cell);
 
-    if (element && isMounted(cell)) {
-      pendingRef.current = null;
-      ownedRef.current = element;
-      isMovingRef.current = true;
-      element.focus({ preventScroll: true });
-      isMovingRef.current = false;
+    return element && isMounted(cell) ? element : null;
+  }
+
+  /**
+   * Brings a position into view and leaves focus alone: `element`, its
+   * `findMountedCell`, clear of what sits over the scrolling area, or, before
+   * the windows have mounted it, the windows to where they mount it.
+   */
+  function bringIn(cell: CubeTableNavCell, element: HTMLElement | null) {
+    if (element) {
       reveal(element);
-      // A scroll event's columns render after it. When this move scrolled
-      // back before they did, they would unmount the cell just focused.
-      resetColumnRange();
-      settlingRef.current = isVirtualized
-        ? settlingOffsets(virtualizer, scrollerRef.current)
-        : null;
 
       return;
     }
-
-    pendingRef.current = cell;
 
     const index = rowIndexOf(cell.rowKey);
 
@@ -638,6 +635,30 @@ export function useCellNavigation<T>({
 
     if (cell.rowKey != null && cell.columnKey != null && !isFullWidth(index))
       revealColumn(cell.columnKey);
+  }
+
+  function focusCell(cell: CubeTableNavCell) {
+    const element = findMountedCell(cell);
+
+    if (!element) {
+      pendingRef.current = cell;
+      bringIn(cell, null);
+
+      return;
+    }
+
+    pendingRef.current = null;
+    ownedRef.current = element;
+    isMovingRef.current = true;
+    element.focus({ preventScroll: true });
+    isMovingRef.current = false;
+    bringIn(cell, element);
+    // A scroll event's columns render after it. When this move scrolled
+    // back before they did, they would unmount the cell just focused.
+    resetColumnRange();
+    settlingRef.current = isVirtualized
+      ? settlingOffsets(virtualizer, scrollerRef.current)
+      : null;
   }
 
   /**
