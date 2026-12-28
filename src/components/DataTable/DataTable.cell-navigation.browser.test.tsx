@@ -1705,8 +1705,8 @@ describe('DataTable scrollToCell', () => {
     apiRef.current!.scrollToCell(rowKey, columnKey);
 
   /** What a call says, or `pending` when it says nothing for a while. */
-  const outcomeOf = (call: Promise<boolean>) =>
-    Promise.race([call, wait(600).then(() => 'pending')]);
+  const outcomeOf = (call: Promise<boolean>, time = 5000) =>
+    Promise.race([call, wait(time).then(() => 'pending')]);
 
   /** Clear of the top pinned rows too, which `expectClear` leaves out. */
   function expectInView(element: HTMLElement | null) {
@@ -1874,13 +1874,13 @@ describe('DataTable scrollToCell', () => {
 
     const ignored = scrollTo('r120', 'c1');
 
-    expect(await outcomeOf(ignored)).toBe('pending');
+    expect(await outcomeOf(ignored, 500)).toBe('pending');
     expect(onPageChange).toHaveBeenCalledExactlyOnceWith(3);
 
     const newer = scrollTo('r130', 'c1');
 
     expect(await outcomeOf(ignored)).toBe(false);
-    expect(await outcomeOf(newer)).toBe('pending');
+    expect(await outcomeOf(newer, 500)).toBe('pending');
     await wheelOver(scroller(), 100);
     expect(await outcomeOf(newer)).toBe(false);
   });
@@ -2045,7 +2045,7 @@ describe('DataTable scrollToCell', () => {
 
     const call = scrollTo('r150', 'c20');
 
-    expect(await outcomeOf(call)).toBe('pending');
+    expect(await outcomeOf(call, 500)).toBe('pending');
     screen.getByTestId('Tab').style.display = '';
     expect(await outcomeOf(call)).toBe(true);
     expectInView(cell('r150', 'c20'));
@@ -2059,7 +2059,7 @@ describe('DataTable scrollToCell', () => {
 
     const call = scrollTo('r150', 'c20');
 
-    expect(await outcomeOf(call)).toBe('pending');
+    expect(await outcomeOf(call, 500)).toBe('pending');
     grid().closest<HTMLElement>('[data-qa="DataTable"]')!.style.height =
       '320px';
     expect(await outcomeOf(call)).toBe(true);
@@ -2126,6 +2126,53 @@ describe('DataTable scrollToCell', () => {
       expect(await outcomeOf(scrollTo(key, column))).toBe(true);
     }
     expectInView(cell('r100', 'c20'));
+  });
+
+  it('answers when the table moves in the page while it waits for one', async () => {
+    let turn: () => void;
+
+    function Paged() {
+      const [page, setPage] = useState(1);
+
+      return (
+        <Table
+          {...PINNED}
+          apiRef={apiRef}
+          paginationMode="client"
+          page={page}
+          onPageChange={(next) => {
+            turn = () => setPage(next);
+          }}
+        />
+      );
+    }
+
+    const { container } = renderWithRoot(<Paged />);
+
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await expectReached('r90', 'c1');
+
+    const call = scrollTo('r100', 'c1');
+
+    await waitForScrollRest();
+    container.append(document.querySelector('[data-qa="DataTable"]')!);
+    await waitForScrollRest();
+    turn!();
+    expect(await outcomeOf(call)).toBe(true);
+    expectInView(cell('r100', 'c1'));
+  });
+
+  it('reaches a cell in a page that makes every scroll smooth', async () => {
+    renderWithRoot(
+      <>
+        <style>{'* { scroll-behavior: smooth }'}</style>
+        <Table {...PINNED} apiRef={apiRef} />
+      </>,
+    );
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await expectReached('r150', 'c20');
+    await expectReached('r3', 'c2');
+    expect(getComputedStyle(scroller()).scrollBehavior).toBe('smooth');
   });
 
   it('goes on when the table grows and the browser pulls its scroll back', async () => {

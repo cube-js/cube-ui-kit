@@ -79,25 +79,21 @@ function offsetsOf(scroller: HTMLElement): ScrollCall['offsets'] {
 /**
  * Whether an offset that is no longer `from` is the user's scroll. The browser
  * moves one too: back to the new end, when the content shrinks or the scroller
- * grows.
+ * grows and `from` is past it. (Offsets run from 0 down in RTL, and can end a
+ * fraction past the rounded sizes.)
  */
 function isScrolled(offset: number, from: number, end: number) {
-  // They run from 0 down in RTL.
-  const isPulledBack =
-    Math.abs(offset) < Math.abs(from) && Math.abs(offset) >= end - 1;
-
-  return offset !== from && !isPulledBack;
+  return offset !== from && Math.abs(from) < end + 1;
 }
 
 function isScrolledByUser(scroller: HTMLElement, from: ScrollCall['offsets']) {
   if (!from) return false;
 
-  // The border box, as the end is measured in `use-scrollability.ts`.
   const { scrollTop, scrollLeft, scrollHeight, scrollWidth } = scroller;
 
   return (
-    isScrolled(scrollTop, from.top, scrollHeight - scroller.offsetHeight) ||
-    isScrolled(scrollLeft, from.left, scrollWidth - scroller.offsetWidth)
+    isScrolled(scrollTop, from.top, scrollHeight - scroller.clientHeight) ||
+    isScrolled(scrollLeft, from.left, scrollWidth - scroller.clientWidth)
   );
 }
 
@@ -160,6 +156,18 @@ export function useScrollToCell({
     return true;
   }
 
+  /**
+   * Waits for the scroll event the row window follows. Moving a table in the
+   * page resets its scroller without one, so a frame later, when the browser
+   * has sent its own, a window still behind gets one from here.
+   */
+  function awaitScroll(call: ScrollCall, scroller: HTMLDivElement) {
+    requestAnimationFrame(() => {
+      if (callRef.current === call && isRowWindowBehind(virtualizer, scroller))
+        scroller.dispatchEvent(new Event('scroll'));
+    });
+  }
+
   const advance = useEvent((isSettled = false) => {
     const call = callRef.current;
     const scroller = scrollerRef.current;
@@ -210,7 +218,7 @@ export function useScrollToCell({
     call.offsets = offsetsOf(scroller);
 
     // Not in the windows yet: the scroll event or the render to come mounts it.
-    if (!element) return;
+    if (!element) return awaitScroll(call, scroller);
 
     // As after a focus move: columns still to render for an earlier offset
     // would unmount the cell. A call that didn't scroll sideways renders none.
@@ -218,7 +226,8 @@ export function useScrollToCell({
 
     // Rows measured on the way can have moved the scroller, and the window that
     // follows its scroll event can still unmount the row.
-    if (isVirtualized && isRowWindowBehind(virtualizer, scroller)) return;
+    if (isVirtualized && isRowWindowBehind(virtualizer, scroller))
+      return awaitScroll(call, scroller);
 
     settle(true);
   });
@@ -244,27 +253,22 @@ export function useScrollToCell({
             callRef.current = null;
             listeners.abort();
             observer.disconnect();
+            scroller.style.scrollBehavior = '';
             resolve(isInView);
           },
         };
 
         // In a frame of its own: what the caller does on the answer, such as
-        // opening a popover, must not run inside the observer's delivery. Its
-        // first one comes for every call that takes more than a frame.
+        // opening a popover, must not run inside the observer's delivery.
         const observer = new ResizeObserver(() =>
-          requestAnimationFrame(() => {
-            if (callRef.current !== call) return;
-
-            // Moving a table in the page resets its scroller with no event, so
-            // the row window would never follow. By now an event has come.
-            if (isRowWindowBehind(virtualizer, scroller))
-              scroller.dispatchEvent(new Event('scroll'));
-            else advance();
-          }),
+          requestAnimationFrame(() => advance()),
         );
 
         callRef.current = call;
         observer.observe(scroller);
+        // Under a page's own `* { scroll-behavior: smooth }`, the call's scrolls
+        // would run on, and read as the user's.
+        scroller.style.scrollBehavior = 'auto';
 
         // Before the windows' own listeners, whose renders would scroll the
         // user back, and again after them, once they follow the new offset.
