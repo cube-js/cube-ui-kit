@@ -408,6 +408,26 @@ describe('ItemTable infinite scroll', () => {
     );
   });
 
+  it('loads more in a table whose columns arrive after its rows', () => {
+    const onLoadMore = vi.fn();
+    const table = (columns: CubeItemTableColumn<Row>[]) => (
+      <ItemTable
+        data={ROWS}
+        columns={columns}
+        isLoading={!columns.length}
+        paginationMode="infinite"
+        hasMore
+        onLoadMore={onLoadMore}
+      />
+    );
+    const { rerender } = renderWithRoot(table([]));
+
+    rerender(table(COLUMNS));
+    scrollToEnd();
+
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+
   it('never slices the accumulated list', () => {
     renderWithRoot(
       <ItemTable

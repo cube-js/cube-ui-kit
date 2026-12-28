@@ -13,6 +13,11 @@ export interface WatchListEndOptions {
    * watch, so the caller owns it, and clears it when the loaded rows change.
    */
   isHeldRef: { current: boolean };
+  /**
+   * Whether the list is told when a page loads. If not, a request may still be
+   * on its way at any time, so a scroll never repeats it.
+   */
+  isLoadShown: boolean;
   /** Asks for the next page. */
   onReach: () => void;
 }
@@ -31,6 +36,7 @@ export function watchListEnd({
   sentinel,
   margin,
   isHeldRef,
+  isLoadShown,
   onReach,
 }: WatchListEndOptions): (() => void) | undefined {
   // jsdom, where consumers run tests, has no observer: the list then loads
@@ -38,8 +44,9 @@ export function watchListEnd({
   if (typeof IntersectionObserver === 'undefined') return;
 
   let lastScrollTop = 0;
-  // A request just made may not show as loading yet, or ever. Until the user
-  // scrolls back, more of the same scroll must not repeat it.
+  // False after a request until the user scrolls back: it may be about to show
+  // as loading, and more of the same scroll must not repeat it. One the caller
+  // ignored never shows, so scrolling back and on again repeats that one.
   let canRetry = false;
 
   const ask = () => {
@@ -48,8 +55,10 @@ export function watchListEnd({
     onReach();
   };
 
-  // Listens only while the end is in range and its request is held back.
-  // Rows that go away can move the list up, never towards its end.
+  const stopListening = () => scroller.removeEventListener('scroll', onScroll);
+
+  // Listens only while the end is in range and its request is held back. Rows
+  // that go away can move the list up, never towards its end.
   const onScroll = () => {
     const { scrollTop } = scroller;
 
@@ -67,7 +76,7 @@ export function watchListEnd({
   const observer = new IntersectionObserver(
     (entries) => {
       for (const { isIntersecting } of entries) {
-        scroller.removeEventListener('scroll', onScroll);
+        stopListening();
 
         if (!isIntersecting) {
           isHeldRef.current = false;
@@ -78,8 +87,10 @@ export function watchListEnd({
         if (isHeldRef.current) canRetry = true;
         else ask();
 
-        lastScrollTop = scroller.scrollTop;
-        scroller.addEventListener('scroll', onScroll, { passive: true });
+        if (isLoadShown) {
+          lastScrollTop = scroller.scrollTop;
+          scroller.addEventListener('scroll', onScroll, { passive: true });
+        }
       }
     },
     { root: scroller, rootMargin: `0px 0px ${range}px 0px` },
@@ -89,6 +100,6 @@ export function watchListEnd({
 
   return () => {
     observer.disconnect();
-    scroller.removeEventListener('scroll', onScroll);
+    stopListening();
   };
 }

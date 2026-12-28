@@ -970,6 +970,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     rowLink ? NATIVE_CELL_CONTROL_STYLES : undefined,
   );
   const columnCount = columns.length;
+  // Only the skeleton shows until they arrive, with no rows in it.
+  const isAwaitingColumns = columnCount === 0 && isLoading;
   const headerGroupDepth = columns.reduce(
     (depth, column) =>
       Math.max(depth, columnHeaderPaths?.get(column.key)?.length ?? 0),
@@ -2501,10 +2503,13 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   const onLoadMoreEvent = useEvent(() => onLoadMore?.());
   // Not the callback itself, which is often inline, so new on each render.
   const isInfinite = onLoadMore != null;
+  const isLoadShown = props.isLoadingMore !== undefined;
+  const isTree = tree != null;
   // The rows were asked to continue: see `watchListEnd`.
   const isLoadMoreHeldRef = useRef(false);
 
-  // Before the watch below, so it asks again as it is armed.
+  // Before the watch below, so it asks again as it is armed. `rows` too: a
+  // search or an expanded row brings the user to another end.
   useEffect(() => {
     isLoadMoreHeldRef.current = false;
   }, [isInfinite, hasMore, loadedRows, rows.length]);
@@ -2523,6 +2528,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       sentinel,
       margin: loadMoreMargin,
       isHeldRef: isLoadMoreHeldRef,
+      isLoadShown,
       onReach: onLoadMoreEvent,
     });
   }, [
@@ -2534,6 +2540,10 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     onLoadMoreEvent,
     loadedRows,
     rows.length,
+    isLoadShown,
+    // The sentinel comes with the columns, and a tree has its own.
+    isAwaitingColumns,
+    isTree,
   ]);
 
   /* ── row menu ───────────────────────────────────────────────────────────
@@ -3319,7 +3329,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   // last one without them, and React threw "Rendered more hooks than during the
   // previous render". A consumer that mounts with `columns={[]}` while loading
   // and fills them in from a response is the ordinary case, not an exotic one.
-  if (columnCount === 0 && isLoading) {
+  if (isAwaitingColumns) {
     return (
       <TableElement
         {...props.customizationProps}

@@ -101,7 +101,7 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`page`** `number` — Controlled 1-based page.
 - **`defaultPage`** `number` (default: `1`) — Initial page.
 - **`onPageChange`** `(page: number) => void` — Fires with the clamped page.
-- **`onLoadMore`** `() => void` — `paginationMode="infinite"` only. Fires once the end of the list comes within `loadMoreMargin` of view. A page that adds no rows while `hasMore` stays true counts as a failed one, and is asked for again only when the user scrolls towards the end, or when the loaded rows or `hasMore` change.
+- **`onLoadMore`** `() => void` — `paginationMode="infinite"` only. Fires once the end of the list comes within `loadMoreMargin` of view. A page that adds no rows while `hasMore` stays true counts as a failed one, and is asked for again only when the user scrolls towards the end, or when the rows or `hasMore` change.
 - **`hasMore`** `boolean` — Whether there is anything left to fetch.
 - **`isLoadingMore`** `boolean` — Suppresses further calls while a batch is in flight and shows a loading row.
 - **`loadMoreMargin`** `number` (default: one viewport height) — How far before the end to start fetching, in px.
@@ -538,7 +538,7 @@ Note that pagination and virtualization are alternatives: a 50-row page is well 
 
 It is driven by an `IntersectionObserver` on a sentinel at the end of the body rather than a scroll handler: `loadMoreMargin` then expresses "prefetch this far before the end" directly, and it costs nothing per scroll tick. The observer re-arms only once `isLoadingMore` clears, so a request in flight is never fired twice by a sentinel still sitting in view.
 
-**A page that adds no rows while `hasMore` stays true counts as a failed one**, so the table doesn't ask for it again by itself. A scroll towards the end does, even a short one up and back down, and so does a change of the loaded rows or of `hasMore`. A table with nothing to scroll asks again only on such a change: to retry there, turn `hasMore` off when the page fails and back on. Keep `hasMore` true while a page loads, or its end counts as a change.
+**A page that adds no rows while `hasMore` stays true counts as a failed one**, so the table doesn't ask for it again by itself. A scroll towards the end does, even a short one up and back down, and so does a change of the rows, such as a search, or of `hasMore`. A table with nothing to scroll asks again only on such a change: to retry there, turn `hasMore` off when the page fails and back on. Keep `hasMore` true and `onLoadMore` set while a page loads, or its end counts as a change. Pass `isLoadingMore` too. Without it, a failed page is asked for again only when the end leaves the range and comes back, or on such a change.
 
 The fetch starts **a full screen before the end** — `loadMoreMargin` defaults to the scroller's own height — so the request goes out while there is still a viewport of rows left to read, and the batch has usually arrived by the time the user gets there. A fixed 200px, about five rows, meant a fast scroll reached the bottom before the response did, which is exactly the stall infinite scroll is supposed to avoid.
 

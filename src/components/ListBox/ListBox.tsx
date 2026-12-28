@@ -948,6 +948,26 @@ function lockSelection<T>(state: ListState<T>): ListState<T> {
   };
 }
 
+/** How many options and sections there are, and the last one's key. */
+function getNodesValue(nodes: Iterable<CollectionNode<any>>) {
+  let count = 0;
+  let lastKey: Key | null = null;
+
+  for (const node of nodes) {
+    count++;
+    lastKey = node.key;
+
+    if (node.type !== 'section') continue;
+
+    for (const child of node.childNodes) {
+      count++;
+      lastKey = child.key;
+    }
+  }
+
+  return `${count}:${lastKey}`;
+}
+
 /** A collection with no options, for a list state that isn't needed. */
 const NO_OPTIONS: ListProps<any> = { children: [], selectionMode: 'none' };
 
@@ -1368,13 +1388,31 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   const { onAction } = props;
   const callAction = useEvent((key: Key) => onAction?.(key));
 
+  // Keeps the options from before `filter`, as React Stately builds them for
+  // it, so a page with no match for a search still counts as one that loaded.
+  // Building them once more for that would cost every option.
+  const unfiltered = useMemo(() => {
+    const source = {
+      nodes: [] as Iterable<CollectionNode<T>>,
+      filter:
+        filter &&
+        ((nodes: Iterable<CollectionNode<T>>) => {
+          source.nodes = nodes;
+
+          return filter(nodes);
+        }),
+    };
+
+    return source;
+  }, [filter]);
+
   // Prepare props for useListState with correct selection props
   const listStateProps: ListProps<T> = {
     ...props,
     onSelectionChange: handleSelectionChange,
     // The option keeps a disabled option inert.
     disabledBehavior: getDisabledBehavior(isDisabled, props.selectionBehavior),
-    filter,
+    filter: unfiltered.filter,
     selectionMode: props.selectionMode || 'single',
     allowDuplicateSelectionEvents,
     ...selectionProps,
@@ -1877,9 +1915,18 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
   // is armed again when a page arrives: a list still too short fires again.
   const sentinelRef = useRef<HTMLLIElement>(null);
   const loadMore = useEffectEvent(() => onLoadMore?.());
-  // The loaded options as a value. An option added to a section leaves
-  // `itemsArray` as long as it was, and a search can bring just as many others.
-  const loadedOptions = `${listState.collection.size}:${listState.collection.getLastKey()}`;
+  // The options as a value, those `filter` hides and those it shows. An option
+  // added to a section leaves `itemsArray` as long as it was, and a search can
+  // bring just as many others.
+  const { collection } = listState;
+  const loadedOptions = useMemo(() => {
+    const shown = `${collection.size}:${collection.getLastKey()}`;
+
+    return canLoadMore && unfiltered.filter
+      ? `${getNodesValue(unfiltered.nodes)}/${shown}`
+      : shown;
+  }, [canLoadMore, collection, unfiltered]);
+  const isLoadShown = props.isLoadingMore !== undefined;
   // The options were asked to continue: see `watchListEnd`.
   const isLoadMoreHeldRef = useRef(false);
 
@@ -1899,9 +1946,18 @@ export const ListBox = forwardRef(function ListBox<T extends object>(
       sentinel,
       margin: loadMoreMargin,
       isHeldRef: isLoadMoreHeldRef,
+      isLoadShown,
       onReach: () => loadMore(),
     });
-  }, [canLoadMore, isLoadingMore, loadMoreMargin, loadedOptions]);
+  }, [
+    canLoadMore,
+    isLoadingMore,
+    loadMoreMargin,
+    loadedOptions,
+    isLoadShown,
+    // Its `ul` is another one, with another sentinel.
+    isReorderable,
+  ]);
 
   // The loading row makes the list longer by its own height, so a viewer who
   // had reached the end would find it just out of view. One that close to the

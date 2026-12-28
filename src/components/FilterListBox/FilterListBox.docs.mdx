@@ -501,7 +501,7 @@ const categories = [
 
 ### Loading More on Scroll
 
-Pass the pages loaded so far as `items` and load the next one in `onLoadMore`, as with [ListBox](/docs/forms-listbox--docs#loading-more-options). A [failed page](/docs/forms-listbox--docs#loading-more-options) is asked for again when the user scrolls towards the end. Keyboard navigation from the search input loads too: moving to the last loaded option scrolls it into view. While more can load, focus doesn't wrap from the last loaded option to the first. With `allowsCustomValue`, a selected value listed as a custom value gives way to its option once a page brings it.
+Pass the pages loaded so far as `items` and load the next one in `onLoadMore`, as with [ListBox](/docs/forms-listbox--docs#loading-more-options). Keyboard navigation from the search input loads too: moving to the last loaded option scrolls it into view. While more can load, focus doesn't wrap from the last loaded option to the first. With `allowsCustomValue`, a selected value listed as a custom value gives way to its option once a page brings it.
 
 ```jsx
 <FilterListBox

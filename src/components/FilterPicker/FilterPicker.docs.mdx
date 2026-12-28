@@ -751,7 +751,7 @@ const { data, hasNextPage, isFetchingNextPage, fetchNextPage } = useValues(searc
 
 - **Server search**: with `filter={false}`, the search goes to your server; start again from its first page.
 - **Selected options**: with `sortSelectedToTop`, the selection the popover opened with goes to the top of the options loaded so far. A selected option that only arrives in a later page joins the top when it loads, which moves the options below it down a row. To show every selected option at the top from the start, load the selected values with the first page. With `allowsCustomValue`, a selected value not loaded yet is listed at the top as a custom value, and its option takes that place when its page arrives.
-- **Failed page**: a page that adds no options while `hasMore` stays true counts as a failed one. The list asks for it again when the user scrolls towards the end or opens the popover again, and when the options or `hasMore` change. A list with nothing to scroll waits for one of the others.
+- **Failed page**: asked for again as in [ListBox](/docs/forms-listbox--docs#loading-more-options), and when the popover opens again.
 - **Margin**: set `loadMoreMargin` to about as many pixels as the rows a page takes to arrive (`1600` is about 50 rows), so the next page is there before the viewer reaches the end.
 
 ### Complex Example

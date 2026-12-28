@@ -105,7 +105,7 @@ Keep headers and the complete colgroup/layout mounted: native Tab, menu anchors,
 
 ## A failed page is asked for once
 
-`TableView`'s infinite scroll asks through `utils/watch-list-end.ts`, as ListBox does: once for the rows it has, then again only on a scroll towards the end, or when the rows change. `rows` can't tell that alone, since a page can land behind a search or in a collapsed parent, so `ItemTable` hands down `loadedRows`: a value of everything loaded, never the `data` array, which is often new on each render.
+`TableView`'s infinite scroll asks through `utils/watch-list-end.ts`, as ListBox does: once for the rows it has, then again only on a scroll towards the end, or when the rows or `hasMore` change. `rows` can't tell that alone, since a page can land behind a search or in a collapsed parent, so `ItemTable` hands down `loadedRows`: a value of everything loaded, never the `data` array, which is often new on each render.
 
 ## Content-width columns
 

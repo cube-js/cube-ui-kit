@@ -10,6 +10,7 @@ import {
 } from '../../test';
 
 import type { ReactElement } from 'react';
+import type { CubeFilterListBoxProps } from '../FilterListBox/FilterListBox';
 import type { CubeListBoxProps } from './ListBox';
 
 vi.mock('../../hooks/use-warn');
@@ -183,6 +184,18 @@ describe('ListBox load more', () => {
     expect(watching()[0]).not.toBe(first);
   });
 
+  it('watches the end of the list that replaces a reorderable one', () => {
+    const { rerender } = render(
+      <List isReorderable hasMore onLoadMore={() => {}} />,
+    );
+
+    // As FilterListBox does when a search starts, here one that keeps all.
+    rerender(<List hasMore onLoadMore={() => {}} />);
+
+    expect(watching()).toHaveLength(1);
+    expect(watching()[0].targets).toEqual([sentinel()]);
+  });
+
   it('shows a loading row after the last option while a page loads', () => {
     const { rerender } = render(
       <List hasMore isLoadingMore onLoadMore={() => {}} />,
@@ -331,29 +344,33 @@ describe('ListBox load more', () => {
     expect(onLoadMore).toHaveBeenCalledTimes(2);
   });
 
-  it('repeats a request that never showed as loading only once the list scrolls back and forth', () => {
+  it.each<[string, Partial<CubeListBoxProps<Value>>, number[]]>([
+    // One the consumer ignored, or that failed before it could show. More of
+    // the scroll that asked repeats nothing.
+    [
+      'repeats one that never showed',
+      { isLoadingMore: false },
+      [1, 1, 1, 2, 2],
+    ],
+    // Nothing says when a load ends, so it may still be on its way.
+    ['repeats none with no `isLoadingMore`', {}, [1, 1, 1, 1, 1]],
+  ])('on a scroll back and on again, %s', (_, props, requests) => {
     const onLoadMore = vi.fn();
 
-    render(<List hasMore onLoadMore={onLoadMore} />);
+    render(<List hasMore onLoadMore={onLoadMore} {...props} />);
 
     const scroller = screen.getByRole('listbox').parentElement!;
-    const scrollTo = (top: number) => {
-      scroller.scrollTop = top;
-      fireEvent.scroll(scroller);
-    };
 
     reachEnd();
-    scrollTo(10);
-    scrollTo(20);
-    // More of the scroll that asked: the page may only be on its way.
-    expect(onLoadMore).toHaveBeenCalledTimes(1);
 
-    scrollTo(10);
-    expect(onLoadMore).toHaveBeenCalledTimes(1);
+    const counts = [10, 20, 10, 20, 30].map((top) => {
+      scroller.scrollTop = top;
+      fireEvent.scroll(scroller);
 
-    scrollTo(20);
-    scrollTo(30);
-    expect(onLoadMore).toHaveBeenCalledTimes(2);
+      return onLoadMore.mock.calls.length;
+    });
+
+    expect(counts).toEqual(requests);
   });
 
   it('places the sentinel at the end of a virtualized list', () => {
@@ -393,6 +410,40 @@ describe('FilterListBox load more', () => {
     reachEnd();
 
     expect(onLoadMore).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the next page after one with no match for the search', () => {
+    const onLoadMore = vi.fn();
+    const list = (props: Partial<CubeFilterListBoxProps<Value>>) => (
+      <FilterListBox
+        aria-label="Values"
+        items={page(0, 3)}
+        searchValue="Value 2"
+        hasMore
+        onLoadMore={onLoadMore}
+        {...props}
+      >
+        {(item: Value) => (
+          <FilterListBox.Item key={item.key}>{item.label}</FilterListBox.Item>
+        )}
+      </FilterListBox>
+    );
+    const { rerender } = render(list({}));
+
+    reachEnd();
+    rerender(list({ isLoadingMore: true }));
+    rerender(list({ items: page(0, 6) }));
+
+    expect(screen.getAllByRole('option')).toHaveLength(1);
+
+    reachEnd();
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
+
+    // This one brings nothing at all.
+    rerender(list({ items: page(0, 6), isLoadingMore: true }));
+    rerender(list({ items: page(0, 6) }));
+    reachEnd();
+    expect(onLoadMore).toHaveBeenCalledTimes(2);
   });
 });
 
