@@ -122,9 +122,16 @@ export function pinnedColumnsRevealOffset(
  * element away from the scroller's edges, so it stays in view outside, unless
  * the page or panel cuts the table inside its sticky header or pinned rows.
  */
-export function revealAroundTable(element: HTMLElement) {
+export function revealAroundTable(
+  element: HTMLElement,
+  behavior?: ScrollBehavior,
+) {
   // jsdom, where consumers' tests focus rows and cells too, has none.
-  element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  element.scrollIntoView?.({
+    block: 'nearest',
+    inline: 'nearest',
+    behavior,
+  });
 }
 
 /**
@@ -155,7 +162,7 @@ export type SettlingOffsets = readonly (number | null | undefined)[];
  * reads its offset on the scroll event that follows. Until then it can unmount
  * the very rows on screen.
  */
-function isRowWindowBehind(
+export function isRowWindowBehind(
   virtualizer: Virtualizer<HTMLDivElement, Element>,
   scroller: HTMLElement | null,
 ) {

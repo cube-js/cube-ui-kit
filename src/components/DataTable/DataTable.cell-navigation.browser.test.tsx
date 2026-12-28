@@ -1795,7 +1795,10 @@ describe('DataTable scrollToCell', () => {
 
   it('scrolls what holds a table with no height of its own', async () => {
     renderWithRoot(
-      <div data-qa="Panel" style={{ height: 300, overflow: 'auto' }}>
+      <div
+        data-qa="Panel"
+        style={{ height: 300, overflow: 'auto', scrollBehavior: 'smooth' }}
+      >
         <Table isAutoHeight apiRef={apiRef} height={undefined} />
       </div>,
     );
@@ -2091,10 +2094,101 @@ describe('DataTable scrollToCell', () => {
   });
 
   it('measures a row that slides after a sort at its new place', async () => {
-    await renderTable();
+    await renderTable({
+      data: ROWS.slice(0, 20),
+      isVirtualized: false,
+      columns: COLUMNS.map((column) => ({ ...column, isSortable: true })),
+      defaultSorts: [{ columnKey: 'c1', direction: 'asc' }],
+    });
     await act(() =>
-      realInput.click(screen.getByRole('columnheader', { name: 'Name' })),
+      realInput.click(screen.getByRole('columnheader', { name: 'Column 1' })),
     );
-    await expectReached('r100', 'c1');
+
+    // Sliding from a place in view to one below the edge.
+    const animations = row('r5')!.getAnimations();
+
+    expect(animations.map(({ id }) => id)).toContain('row-move');
+    for (const animation of animations) animation.currentTime = 0;
+    await expectReached('r5', 'c1');
+  });
+
+  it('answers after the table moved in the page, which resets its scroll', async () => {
+    const { container } = await renderTable(PINNED);
+
+    for (const [key, column] of [
+      ['r0', 'c1'],
+      ['pinnedBottom:total', 'c1'],
+      ['r100', 'c20'],
+    ]) {
+      await expectReached('r150', 'c1');
+      container.append(document.querySelector('[data-qa="DataTable"]')!);
+      expect(scroller().scrollTop).toBe(0);
+      expect(await outcomeOf(scrollTo(key, column))).toBe(true);
+    }
+    expectInView(cell('r100', 'c20'));
+  });
+
+  it('goes on when the table grows and the browser pulls its scroll back', async () => {
+    let grow: () => void;
+
+    function Page() {
+      const [isWide, setIsWide] = useState(false);
+
+      grow = () => setIsWide(true);
+
+      return (
+        <Table
+          {...PINNED}
+          apiRef={apiRef}
+          width={isWide ? '720px' : '500px'}
+          height={isWide ? '420px' : '320px'}
+        />
+      );
+    }
+
+    renderWithRoot(<Page />);
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await expectReached('r199', 'c28');
+
+    const { scrollTop, scrollLeft } = scroller();
+
+    grow!();
+    expect(await outcomeOf(scrollTo('r150', 'c27'))).toBe(true);
+    expect(scroller().scrollLeft).toBeLessThan(scrollLeft);
+    expect(scroller().scrollTop).toBeLessThan(scrollTop);
+    expectInView(cell('r150', 'c27'));
+  });
+
+  it('waits for a page while a row above the window grows', async () => {
+    function Paged() {
+      const [page, setPage] = useState(1);
+
+      return (
+        <Table
+          isVirtualized
+          apiRef={apiRef}
+          paginationMode="client"
+          page={page}
+          onPageChange={(next) => void wait(300).then(() => setPage(next))}
+        />
+      );
+    }
+
+    renderWithRoot(<Paged />);
+    await vi.waitFor(() => expect(row('r0')).toBeInTheDocument());
+    await expectReached('r50', 'c1');
+
+    const call = scrollTo('r150', 'c20');
+    const above = Array.from(
+      grid().querySelectorAll<HTMLElement>('tbody tr[data-key]'),
+    )[2];
+    const { scrollTop } = scroller();
+
+    above.style.height = '90px';
+    await vi.waitFor(() =>
+      expect(scroller().scrollTop).toBeGreaterThan(scrollTop),
+    );
+    expect(await outcomeOf(call)).toBe(true);
+    expectInView(cell('r150', 'c20'));
   });
 });

@@ -483,13 +483,13 @@ export function useCellNavigation<T>({
    * cell, whose label sticks to the start of the scrollport, scroll vertically
    * only.
    */
-  function reveal(element: HTMLElement) {
+  function reveal(element: HTMLElement, behavior?: ScrollBehavior) {
     const scroller = scrollerRef.current;
 
     if (!scroller) return;
 
     // First, so the clearing below has the last word in the table's scroller.
-    revealAroundTable(element);
+    revealAroundTable(element, behavior);
 
     const dx =
       element.tagName === 'TR' ||
@@ -649,9 +649,13 @@ export function useCellNavigation<T>({
    * `findMountedCell`, clear of what sits over the scrolling area, or, before
    * the windows have mounted it, the windows to where they mount it.
    */
-  function bringIn(cell: CubeTableNavCell, element: HTMLElement | null) {
+  function bringIn(
+    cell: CubeTableNavCell,
+    element: HTMLElement | null,
+    behavior?: ScrollBehavior,
+  ) {
     if (element) {
-      reveal(element);
+      reveal(element, behavior);
 
       return;
     }

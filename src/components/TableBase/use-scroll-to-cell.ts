@@ -2,6 +2,7 @@ import { useImperativeHandle, useLayoutEffect, useRef } from 'react';
 
 import { useEvent } from '../../hooks/use-event';
 
+import { isRowWindowBehind } from './row-reveal';
 import { finishRowSlide } from './use-row-move-animation';
 
 import type { Key } from '@react-types/shared';
@@ -34,9 +35,10 @@ interface ScrollCall {
   turn: { from: number; to: number } | null;
   /** The row was on screen, so its going ends the call. */
   hasArrived: boolean;
-  /** Watches for a size, while the table has none. */
-  observer: ResizeObserver | null;
-  /** Takes the call on, with the latest render's table. */
+  /**
+   * Takes the call on, with the latest render's table. Here for `advance` to
+   * run itself: React Compiler takes no direct reference.
+   */
   advance: (isSettled?: boolean) => void;
   end: (isInView: boolean) => void;
 }
@@ -55,17 +57,48 @@ interface UseScrollToCellOptions {
   hasColumn: (columnKey: string) => boolean;
   hasRow: (rowKey: Key) => boolean;
   findMountedCell: (cell: TargetCell) => HTMLElement | null;
-  bringIn: (cell: TargetCell, element: HTMLElement | null) => void;
+  bringIn: (
+    cell: TargetCell,
+    element: HTMLElement | null,
+    behavior?: ScrollBehavior,
+  ) => void;
   /** Gives up a focus move under way, which would scroll back. */
   endMove: () => void;
 }
 
-function offsetsOf(scroller: HTMLElement) {
-  return { top: scroller.scrollTop, left: scroller.scrollLeft };
-}
-
 function hasSize(scroller: HTMLElement) {
   return scroller.clientWidth > 0 && scroller.clientHeight > 0;
+}
+
+function offsetsOf(scroller: HTMLElement): ScrollCall['offsets'] {
+  return hasSize(scroller)
+    ? { top: scroller.scrollTop, left: scroller.scrollLeft }
+    : null;
+}
+
+/**
+ * Whether an offset that is no longer `from` is the user's scroll. The browser
+ * moves one too: back to the new end, when the content shrinks or the scroller
+ * grows.
+ */
+function isScrolled(offset: number, from: number, end: number) {
+  // They run from 0 down in RTL.
+  const isPulledBack =
+    Math.abs(offset) < Math.abs(from) && Math.abs(offset) >= end - 1;
+
+  return offset !== from && !isPulledBack;
+}
+
+function isScrolledByUser(scroller: HTMLElement, from: ScrollCall['offsets']) {
+  if (!from) return false;
+
+  // The border box, as the end is measured in `use-scrollability.ts`.
+  const { scrollTop, scrollLeft, scrollHeight, scrollWidth } = scroller;
+
+  return (
+    isScrolled(scrollTop, from.top, scrollHeight - scroller.offsetHeight) ||
+    isScrolled(scrollLeft, from.left, scrollWidth - scroller.offsetWidth)
+  );
 }
 
 /**
@@ -146,6 +179,10 @@ export function useScrollToCell({
     };
 
     if (!scroller || !hasColumn(cell.columnKey)) return call.end(false);
+
+    // Also while the call waits: rows measured meanwhile move the scroller.
+    call.offsets = offsetsOf(scroller);
+
     if (!hasRow(cell.rowKey)) {
       if (!turnToRow(call)) call.end(false);
 
@@ -157,23 +194,9 @@ export function useScrollToCell({
     // A row that is not mounted by now never will be: no scroll mounts it.
     if (!hasLayout(scroller)) return settle(!!findMountedCell(cell));
 
-    if (!hasSize(scroller)) {
-      call.offsets = null;
-
-      if (!call.observer) {
-        // In a frame of its own: what the caller does on the answer, such as
-        // opening a popover, must not run inside the observer's delivery.
-        call.observer = new ResizeObserver(() =>
-          requestAnimationFrame(() => call.advance()),
-        );
-        call.observer.observe(scroller);
-      }
-
-      return;
-    }
-
-    // The columns follow a new width in the render after it.
-    if (viewportWidth !== scroller.clientWidth) return;
+    // The observer reports a first size, and the columns follow a new width in
+    // the render after it.
+    if (!hasSize(scroller) || viewportWidth !== scroller.clientWidth) return;
 
     endMove();
 
@@ -182,7 +205,8 @@ export function useScrollToCell({
 
     // A row still sliding after a sort would be measured on its way.
     if (element?.parentElement) finishRowSlide(element.parentElement);
-    bringIn(cell, element);
+    // At once, also in a page that scrolls smoothly: the answer says it is there.
+    bringIn(cell, element, 'instant');
     call.offsets = offsetsOf(scroller);
 
     // Not in the windows yet: the scroll event or the render to come mounts it.
@@ -194,8 +218,7 @@ export function useScrollToCell({
 
     // Rows measured on the way can have moved the scroller, and the window that
     // follows its scroll event can still unmount the row.
-    if (isVirtualized && virtualizer.scrollOffset !== scroller.scrollTop)
-      return;
+    if (isVirtualized && isRowWindowBehind(virtualizer, scroller)) return;
 
     settle(true);
   });
@@ -213,34 +236,42 @@ export function useScrollToCell({
         const { signal } = listeners;
         const call: ScrollCall = {
           cell: { rowKey, columnKey },
-          offsets: hasSize(scroller) ? offsetsOf(scroller) : null,
+          offsets: offsetsOf(scroller),
           turn: null,
           hasArrived: false,
-          observer: null,
           advance,
           end: (isInView) => {
             callRef.current = null;
             listeners.abort();
-            call.observer?.disconnect();
+            observer.disconnect();
             resolve(isInView);
           },
         };
 
+        // In a frame of its own: what the caller does on the answer, such as
+        // opening a popover, must not run inside the observer's delivery. Its
+        // first one comes for every call that takes more than a frame.
+        const observer = new ResizeObserver(() =>
+          requestAnimationFrame(() => {
+            if (callRef.current !== call) return;
+
+            // Moving a table in the page resets its scroller with no event, so
+            // the row window would never follow. By now an event has come.
+            if (isRowWindowBehind(virtualizer, scroller))
+              scroller.dispatchEvent(new Event('scroll'));
+            else advance();
+          }),
+        );
+
         callRef.current = call;
+        observer.observe(scroller);
 
         // Before the windows' own listeners, whose renders would scroll the
         // user back, and again after them, once they follow the new offset.
         scroller.addEventListener(
           'scroll',
           () => {
-            const { offsets } = call;
-
-            if (
-              offsets &&
-              (offsets.top !== scroller.scrollTop ||
-                offsets.left !== scroller.scrollLeft)
-            )
-              call.end(false);
+            if (isScrolledByUser(scroller, call.offsets)) call.end(false);
           },
           { capture: true, signal },
         );
