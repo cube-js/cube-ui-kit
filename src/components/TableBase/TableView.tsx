@@ -1228,8 +1228,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * land inside it: on the pressed cell when it is in the keyboard order, on
    * the scroller itself otherwise.
    *
-   * The press names the cell's own column, also where a wide cell was reached
-   * through one it covers, or has focus already: the keys go on from there.
+   * The press selects, so it names the cell's own column, also where a wide cell
+   * was reached through one it covers: the keys go on from there.
    */
   function focusPressedCell(cell: HTMLElement, rowKey: Key, columnKey: string) {
     if (cellNav.isEnabled) {
@@ -2900,8 +2900,13 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const range = menuRange(rangeKey, columnKey);
 
     return openCellMenu({ ...cellCtx, range }, event, cell, () => {
-      if (willSelect) cellSelection!.select(rangeKey, columnKey);
-      if (cellNav.isEnabled) focusPressedCell(cell, rangeKey, columnKey);
+      // Only a click that selects names the cell's own column: one that keeps
+      // the range keeps the column of its corner too.
+      if (willSelect) {
+        cellSelection!.select(rangeKey, columnKey);
+        cellNav.activate(rangeKey, columnKey);
+      }
+      if (cellNav.isEnabled) cell.focus({ preventScroll: true });
     });
   }
 

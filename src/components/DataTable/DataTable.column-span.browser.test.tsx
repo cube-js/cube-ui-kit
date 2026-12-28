@@ -3,6 +3,7 @@ import { userEvent as realInput } from 'vitest/browser';
 
 import { act, renderWithRoot, screen, wait } from '../../test';
 import { readWithScreenReader } from '../../test/screen-reader';
+import { Menu } from '../Menu/Menu';
 
 import { DataTable } from './DataTable';
 
@@ -499,6 +500,50 @@ describe('DataTable `colSpan`', () => {
       'r2.a',
       'r2.b',
     ]);
+  });
+
+  it('keeps the range as its menu opens inside it', async () => {
+    renderTable({ cellMenu: () => <Menu.Item key="copy">Copy</Menu.Item> });
+    await settle();
+    await click('r1', 'region');
+    await press('{Shift>}{ArrowRight}{ArrowRight}{ArrowDown}{/Shift}');
+
+    await act(() =>
+      realInput.click(cell('group', 'region'), { button: 'right' }),
+    );
+    await screen.findByRole('menuitem');
+    await press('{Escape}');
+    await vi.waitFor(() => expect(cell('group', 'region')).toHaveFocus());
+    await press('{Shift>}{ArrowDown}{/Shift}');
+    expect(selected()).toEqual([
+      'r1.region',
+      'r1.a',
+      'r1.b',
+      'group.region',
+      'r2.region',
+      'r2.a',
+      'r2.b',
+    ]);
+  });
+
+  it('asks no veto about a cell it covers', async () => {
+    const asked = new Set<string>();
+
+    renderTable({
+      isCellSelectable: ({ rowKey, columnKey }) => {
+        asked.add(`${rowKey}.${columnKey}`);
+
+        return !(rowKey === 'group' && columnKey === 'b');
+      },
+    });
+    await settle();
+    await click('r1', 'b');
+    await press('{Shift>}{ArrowDown}{ArrowDown}{ArrowUp}{/Shift}');
+    expect(selected()).toEqual(['r1.b']);
+    await press('{Shift>}{ArrowDown}{/Shift}');
+    expect(selected()).toEqual(['r1.b', 'r2.b']);
+    expect(asked).toContain('group.region');
+    expect(asked).not.toContain('group.b');
   });
 
   it('is dragged onto by its own column', async () => {
