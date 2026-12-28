@@ -23,6 +23,7 @@ Product and design questions a maintainer already answered, so nobody asks them 
 - **An item held in a keyboard drag looks lifted:** surface, border and shadow, never faded, since a faded item reads as disabled. One line shows where it would drop, not one at every position. (2026-12-23, CUB-12362)
 - **An action in the bulk selection bar that opens a menu looks like the other actions,** without an arrow. (2026-12-23, CUB-12351)
 - **A table's first data column keeps its full cell padding beside the checkbox column.** Space is saved in the checkbox column itself, never in the column after it, so a column's text starts at the same place with and without checkboxes. (2026-12-24, CUB-12534)
+- **Pickers and text inputs get no inline size.** They are controls, not cell text, so in a table cell they keep their own padding and start a few pixels after the header and the inline `Item` cells. Don't file or report that as a misalignment. (2026-12-28, CUB-10463)
 
 ## Performance
 
