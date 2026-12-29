@@ -224,7 +224,7 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
   const mergedBarStyles = useMemo(
     () =>
       mergeStyles(
-        // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- the consumer's own value, static at a call site
+        // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the consumer's `tabListPadding` to the Bar
         tabListPadding ? { '$tablist-padding': tabListPadding } : undefined,
         barStyles,
       ),

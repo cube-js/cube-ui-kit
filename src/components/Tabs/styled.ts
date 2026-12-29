@@ -99,8 +99,7 @@ export const TabsElement = tasty({
         },
 
         // The strip's end padding, which the TabList and the slots beside it
-        // read. The `tabListPadding` prop overrides it here, on the Bar: on the
-        // root it would reach a `Tabs` nested in a panel. Vertical
+        // read. The `tabListPadding` prop overrides it. Vertical
         // default/chip/narrow gets the smaller `.5x`, since the TabList applies
         // it to all four sides.
         '$tablist-padding': {

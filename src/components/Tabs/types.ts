@@ -274,10 +274,10 @@ export interface CubeTabsProps
    */
   hideTabListScroll?: boolean;
   /**
-   * Padding at the ends of the strip (e.g. `"2x"`). A horizontal strip pads the
-   * start and end of the tab list and, for the `default` and `chip` types, the
-   * start of the prefix slot and the end of the suffix slot. A vertical strip
-   * pads the tab list only.
+   * Padding at the ends of the strip, as one value (e.g. `"2x"`). A horizontal
+   * strip pads the start and end of the tab list and, for the `default` and
+   * `chip` types, the start of the prefix slot and the end of the suffix slot.
+   * A vertical strip pads the tab list only.
    */
   tabListPadding?: string;
   /** Custom tasty styles for the tab bar (Bar sub-element). */

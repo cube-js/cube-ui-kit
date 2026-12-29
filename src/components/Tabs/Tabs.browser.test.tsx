@@ -1031,8 +1031,8 @@ describe('Chip-type tabs', () => {
 /**
  * `tabListPadding` pads the whole strip: the tab list and, in a horizontal
  * `default` or `chip` strip, the outer edge of the slots beside it, so the
- * strip lines up with the page at both ends. The token is set on the Bar, so
- * a `Tabs` inside a slot or a panel must keep its own default.
+ * strip lines up with the page at both ends. The token is inherited, so a
+ * `Tabs` inside a slot must keep its own default.
  */
 describe('Strip padding', () => {
   const SIZES = ['xsmall', 'small', 'medium', 'large'] as const;
