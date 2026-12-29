@@ -219,25 +219,24 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
   // Extract outer styles (these go on the new outer wrapper)
   const baseStyles = extractStyles(otherProps, OUTER_STYLES);
 
-  // Build TabList padding style (memoized)
-  const tabListPaddingStyles = useMemo(
+  // `tabListPadding` sets the token on the Bar, so the TabList and the slots
+  // beside it all read it (memoized)
+  const mergedBarStyles = useMemo(
     () =>
-      tabListPadding ? { '$tablist-padding': `${tabListPadding}` } : undefined,
-    [tabListPadding],
-  );
-
-  // Merge tabListPaddingStyles with tabListStyles (memoized)
-  const mergedTabListStyles = useMemo(
-    () => mergeStyles(tabListPaddingStyles, tabListStyles),
-    [tabListPaddingStyles, tabListStyles],
+      mergeStyles(
+        // oxlint-disable-next-line tasty/no-runtime-styles-mutation -- forwards the consumer's `tabListPadding` to the Bar
+        tabListPadding ? { '$tablist-padding': tabListPadding } : undefined,
+        barStyles,
+      ),
+    [tabListPadding, barStyles],
   );
 
   // Merge all sub-element styles into baseStyles. The outer `TabsElement`
   // exposes `Bar`, `Prefix`, `Suffix`, `TabList`, `ScrollWrapper`, `Scroll`,
   // and `Scrollbar` sub-elements (defined in styled.ts).
   const combinedStyles = useMergeStyles(baseStyles, {
-    Bar: barStyles,
-    TabList: mergedTabListStyles,
+    Bar: mergedBarStyles,
+    TabList: tabListStyles,
     Prefix: prefixStyles,
     Suffix: suffixStyles,
   });
