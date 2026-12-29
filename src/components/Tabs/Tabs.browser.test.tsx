@@ -14,6 +14,8 @@ import { Menu } from '../Menu';
 
 import { Tab, Tabs } from './Tabs';
 
+import type { CubeTabsProps } from './types';
+
 /**
  * Renaming a tab from its own menu, in a real browser.
  *
@@ -1023,5 +1025,210 @@ describe('Chip-type tabs', () => {
     );
 
     expect(tabStyle('Alpha').color).toBe('rgb(0, 128, 0)');
+  });
+});
+
+/**
+ * `tabListPadding` pads the whole strip: the tab list and, in a horizontal
+ * `default` or `chip` strip, the outer edge of the slots beside it, so the
+ * strip lines up with the page at both ends. The token is set on the Bar, so
+ * a `Tabs` inside a slot or a panel must keep its own default.
+ */
+describe('Strip padding', () => {
+  const SIZES = ['xsmall', 'small', 'medium', 'large'] as const;
+  const HORIZONTAL = ['top', 'bottom'] as const;
+  const VERTICAL = ['left', 'right'] as const;
+
+  // Computed `padding` of the strip's own parts, not of a nested strip's.
+  function stripPadding(qa = 'Tabs') {
+    const bar = screen
+      .getByTestId(qa)
+      .querySelector(':scope > [data-element="Bar"]')!;
+    const padding = (path: string) =>
+      getComputedStyle(bar.querySelector(`:scope > ${path}`)!).padding;
+
+    return {
+      prefix: padding('[data-element="Prefix"]'),
+      list: padding(
+        '[data-element="ScrollWrapper"] > [data-element="Scroll"] > [data-element="TabList"]',
+      ),
+      suffix: padding('[data-element="Suffix"]'),
+    };
+  }
+
+  function strip(props: Partial<CubeTabsProps> = {}) {
+    return (
+      <Tabs label="Strip" prefix="Before" suffix="After" {...props}>
+        <Tab key="one" title="One" />
+      </Tabs>
+    );
+  }
+
+  const slots = (outer: string) => ({
+    prefix: `4px 0px 4px ${outer}`,
+    suffix: `4px ${outer} 4px 0px`,
+  });
+  const NO_SLOTS = { prefix: '0px', suffix: '0px' };
+  const VERTICAL_SLOTS = { prefix: '8px 4px 0px', suffix: '0px 4px 8px' };
+
+  // `list` is the list's padding without the prop, `padded` with `2x`.
+  it.each([
+    {
+      type: 'default',
+      placements: HORIZONTAL,
+      list: '0px 8px',
+      padded: '0px 16px',
+      before: slots('8px'),
+      after: slots('16px'),
+    },
+    {
+      type: 'chip',
+      placements: HORIZONTAL,
+      list: '0px 8px',
+      padded: '0px 16px',
+      before: slots('8px'),
+      after: slots('16px'),
+    },
+    {
+      type: 'narrow',
+      placements: HORIZONTAL,
+      list: '0px 8px',
+      padded: '0px 16px',
+      before: NO_SLOTS,
+      after: NO_SLOTS,
+    },
+    {
+      type: 'file',
+      placements: HORIZONTAL,
+      list: '0px',
+      padded: '0px 16px',
+      before: NO_SLOTS,
+      after: NO_SLOTS,
+    },
+    {
+      type: 'radio',
+      placements: HORIZONTAL,
+      list: '0px',
+      padded: '0px 16px',
+      before: NO_SLOTS,
+      after: NO_SLOTS,
+    },
+    {
+      type: 'default',
+      placements: VERTICAL,
+      list: '4px',
+      padded: '16px',
+      before: VERTICAL_SLOTS,
+      after: VERTICAL_SLOTS,
+    },
+    {
+      type: 'chip',
+      placements: VERTICAL,
+      list: '4px',
+      padded: '16px',
+      before: VERTICAL_SLOTS,
+      after: VERTICAL_SLOTS,
+    },
+    {
+      type: 'narrow',
+      placements: VERTICAL,
+      list: '4px',
+      padded: '16px',
+      before: VERTICAL_SLOTS,
+      after: VERTICAL_SLOTS,
+    },
+    {
+      type: 'file',
+      placements: VERTICAL,
+      list: '0px',
+      padded: '16px 0px',
+      before: NO_SLOTS,
+      after: NO_SLOTS,
+    },
+    {
+      type: 'radio',
+      placements: VERTICAL,
+      list: '0px',
+      padded: '16px 0px',
+      before: NO_SLOTS,
+      after: NO_SLOTS,
+    },
+  ] as const)(
+    'pads the list and the slots of a $type strip ($placements)',
+    ({ type, placements, list, padded, before, after }) => {
+      const { rerender } = renderWithRoot(strip());
+
+      for (const placement of placements) {
+        for (const size of SIZES) {
+          const props = { type, placement, size };
+
+          rerender(strip(props));
+          expect(stripPadding(), `${placement} ${size}`).toEqual({
+            list,
+            ...before,
+          });
+
+          rerender(strip({ ...props, tabListPadding: '2x' }));
+          expect(stripPadding(), `${placement} ${size} 2x`).toEqual({
+            list: padded,
+            ...after,
+          });
+        }
+      }
+    },
+  );
+
+  it.each(['default', 'chip'] as const)(
+    'follows a padding below the default in a %s strip',
+    (type) => {
+      renderWithRoot(strip({ type, tabListPadding: '.5x' }));
+
+      expect(stripPadding()).toEqual({ list: '0px 4px', ...slots('4px') });
+    },
+  );
+
+  it('lets `prefixStyles` and `suffixStyles` win', () => {
+    renderWithRoot(
+      strip({
+        tabListPadding: '2x',
+        prefixStyles: { padding: '3x' },
+        suffixStyles: { padding: '4x' },
+      }),
+    );
+
+    expect(stripPadding()).toEqual({
+      prefix: '24px',
+      list: '0px 16px',
+      suffix: '32px',
+    });
+  });
+
+  it('keeps the default of a strip nested in a slot or a panel', () => {
+    renderWithRoot(
+      <Tabs
+        label="Outer"
+        qa="Outer"
+        tabListPadding="2x"
+        prefix="Before"
+        suffix={strip({ qa: 'InSlot' })}
+      >
+        <Tab key="one" title="One">
+          {strip({ qa: 'InPanel' })}
+        </Tab>
+      </Tabs>,
+    );
+
+    expect(stripPadding('Outer')).toEqual({
+      list: '0px 16px',
+      ...slots('16px'),
+    });
+    expect(stripPadding('InSlot')).toEqual({
+      list: '0px 8px',
+      ...slots('8px'),
+    });
+    expect(stripPadding('InPanel')).toEqual({
+      list: '0px 8px',
+      ...slots('8px'),
+    });
   });
 });
