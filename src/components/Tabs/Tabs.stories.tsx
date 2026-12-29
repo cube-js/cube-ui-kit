@@ -242,7 +242,8 @@ const meta = {
     },
     tabListPadding: {
       control: { type: 'text' },
-      description: 'Inline padding for the tab list container (e.g., `"2x"`)',
+      description:
+        'Padding at the ends of the strip (one value, e.g., `"2x"`): the tab list and, in a horizontal `default` or `chip` strip, the outer edge of the slots',
       table: {
         type: { summary: 'string' },
       },

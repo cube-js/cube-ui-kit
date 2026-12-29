@@ -55,7 +55,7 @@ An accessible tabbed interface for organizing content into multiple panels, show
 - **`tabPickerPosition`** `'prefix' | 'suffix'` (default: `suffix`) — Position of the tab picker
 - **`scrollArrowsPosition`** `'prefix' | 'suffix'` (default: `suffix`) — Position of the scroll arrows
 - **`hideTabListScroll`** `boolean` (default: `false`) — Visually hide the custom horizontal scrollbar in the tab list and skip its tracking logic. Does not affect tab picker, scroll arrows, or fade indicators.
-- **`tabListPadding`** `string` — Inline padding for the tab list container (e.g., `"2x"`). For horizontal placements it controls the start/end padding (along the strip); for vertical placements (`left`/`right`) it controls the padding on all four sides. Defaults to `1x` (horizontal default/chip/narrow) and `.5x` (vertical default/chip/narrow).
+- **`tabListPadding`** `string` — Padding at the ends of the strip, as one value (e.g., `"2x"`). For horizontal placements it controls the start/end padding of the tab list (along the strip) and, for the `default` and `chip` types, the start padding of the prefix slot and the end padding of the suffix slot, so the strip lines up at both ends. For vertical placements (`left`/`right`) it controls the padding of the tab list on all four sides, and the slots keep their own. Defaults to `1x` (horizontal default/chip/narrow) and `.5x` (vertical default/chip/narrow).
 - **`barStyles`** `Styles` — Custom styles for the tab bar (the `Bar` sub-element). Use this to target the strip itself; the `styles` prop targets the outer flex wrapper.
 - **`tabListStyles`** `Styles` — Custom styles for the tab list container
 - **`prefixStyles`** `Styles` — Custom styles for the prefix slot

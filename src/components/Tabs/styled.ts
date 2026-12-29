@@ -97,6 +97,17 @@ export const TabsElement = tasty({
           '': '2px',
           'size=large': '1ow',
         },
+
+        // The strip's end padding, which the TabList and the slots beside it
+        // read. The `tabListPadding` prop overrides it. Vertical
+        // default/chip/narrow gets the smaller `.5x`, since the TabList applies
+        // it to all four sides.
+        '$tablist-padding': {
+          '': '0',
+          'type=default | type=chip | type=narrow': '1x',
+          '(type=default | type=chip | type=narrow) & (placement=left | placement=right)':
+            '.5x',
+        },
       },
       SEGMENTED_TRACK_STYLES,
     ),
@@ -113,7 +124,7 @@ export const TabsElement = tasty({
       placeSelf: 'stretch',
       padding: {
         '': 0,
-        'type=default | type=chip': '.5x 0 .5x 1x',
+        'type=default | type=chip': '.5x 0 .5x $tablist-padding',
         '(type=default | type=chip) & (placement=left | placement=right)':
           '1x .5x 0 .5x',
       },
@@ -140,7 +151,7 @@ export const TabsElement = tasty({
       placeSelf: 'stretch',
       padding: {
         '': 0,
-        'type=default | type=chip': '.5x 1x .5x 0',
+        'type=default | type=chip': '.5x $tablist-padding .5x 0',
         '(type=default | type=chip) & (placement=left | placement=right)':
           '0 .5x 1x .5x',
       },
@@ -277,16 +288,6 @@ export const TabsElement = tasty({
           'placement=left | placement=right': '$tablist-padding 0',
           '(type=default | type=chip | type=narrow) & (placement=left | placement=right)':
             '$tablist-padding',
-        },
-
-        // Default `$tablist-padding` per type. Vertical default/chip/narrow gets
-        // the smaller `.5x` default since it applies to all four sides; the
-        // `tabListPadding` prop overrides this via inline CSS variable.
-        '$tablist-padding': {
-          '': '0',
-          'type=default | type=chip | type=narrow': '1x',
-          '(type=default | type=chip | type=narrow) & (placement=left | placement=right)':
-            '.5x',
         },
       },
       SEGMENTED_LIST_STYLES,

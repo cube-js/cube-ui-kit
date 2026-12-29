@@ -123,15 +123,29 @@ describe('NavTabs', () => {
     },
   );
 
-  it.each(['top', 'left'] as const)(
-    'pads the item list with `tabListPadding` as Tabs does (placement="%s")',
-    (placement) => {
+  it.each([
+    // `4x` is 32px: the prop reached the list, not just the default.
+    { placement: 'top', tabListPadding: '4x', expected: '0px 32px' },
+    { placement: 'left', tabListPadding: '4x', expected: '32px' },
+    { placement: 'top', tabListPadding: undefined, expected: '0px 8px' },
+    { placement: 'left', tabListPadding: undefined, expected: '4px' },
+  ] as const)(
+    'pads the item list as Tabs does (placement="$placement", tabListPadding="$tabListPadding")',
+    ({ placement, tabListPadding, expected }) => {
       render(
         <Root>
-          <Tabs label="Tabs" placement={placement} tabListPadding="4x">
+          <Tabs
+            label="Tabs"
+            placement={placement}
+            tabListPadding={tabListPadding}
+          >
             <Tab key="profile" title="Profile" />
           </Tabs>
-          <NavTabs label="Nav" placement={placement} tabListPadding="4x">
+          <NavTabs
+            label="Nav"
+            placement={placement}
+            tabListPadding={tabListPadding}
+          >
             <NavTabs.Item key="profile" to="/profile">
               Profile
             </NavTabs.Item>
@@ -139,23 +153,14 @@ describe('NavTabs', () => {
         </Root>,
       );
 
-      const padding = (list: Element) => {
-        const style = getComputedStyle(list);
-
-        return [
-          style.paddingTop,
-          style.paddingRight,
-          style.paddingBottom,
-          style.paddingLeft,
-        ];
-      };
       const navList = screen
         .getByRole('navigation', { name: 'Nav' })
         .querySelector('ul')!;
 
-      expect(padding(navList)).toEqual(padding(screen.getByRole('tablist')));
-      // `4x` is 32px: the prop reached the list, not just the default.
-      expect(padding(navList)).toContain('32px');
+      expect(getComputedStyle(navList).padding).toBe(expected);
+      expect(getComputedStyle(screen.getByRole('tablist')).padding).toBe(
+        expected,
+      );
     },
   );
 
