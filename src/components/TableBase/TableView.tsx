@@ -121,6 +121,7 @@ import type { CubeDataTableApi } from '../DataTable/types';
 import type { CubeMenuTriggerProps } from '../Menu/MenuTrigger';
 import type { ColumnSortState } from './column-header';
 import type { SettlingOffsets } from './row-reveal';
+import type { RowSpans } from './row-spans';
 import type { TableBodyItem, TableBodySections } from './table-body-sections';
 import type { TableTreeNode } from './table-tree';
 import type {
@@ -422,6 +423,8 @@ export interface TableViewProps<T = any> extends CubeTableLayoutProps {
    * cell; see `mergePosition`.
    */
   mergedCellRuns?: ReadonlyMap<string, readonly number[]>;
+  /** The body rows' wide cells (`column.colSpan`), from `useRowSpans`. */
+  rowSpans?: RowSpans;
   getRowKey: (row: T, index: number) => Key;
   layout: CubeTableColumnLayout<T>;
   /** Group path for each leaf column, from the outermost header inward. */
@@ -869,6 +872,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     viewportWidth,
     fullWidthRows,
     mergedCellRuns,
+    rowSpans,
     getRowKey,
     layout,
     columnHeaderPaths,
@@ -1223,10 +1227,15 @@ export function TableView<T = any>(props: TableViewProps<T>) {
    * to clear, ⌘/Ctrl+C to copy) are handled on the scroller, so focus has to
    * land inside it: on the pressed cell when it is in the keyboard order, on
    * the scroller itself otherwise.
+   *
+   * The press selects, so it names the cell's own column, also where a wide cell
+   * was reached through one it covers: the keys go on from there.
    */
-  function focusPressedCell(cell: HTMLElement) {
-    if (cellNav.isEnabled) cell.focus({ preventScroll: true });
-    else scrollerRef.current?.focus({ preventScroll: true });
+  function focusPressedCell(cell: HTMLElement, rowKey: Key, columnKey: string) {
+    if (cellNav.isEnabled) {
+      cell.focus({ preventScroll: true });
+      cellNav.activate(rowKey, columnKey);
+    } else scrollerRef.current?.focus({ preventScroll: true });
   }
 
   /**
@@ -1281,7 +1290,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       cellSelection.select(rowKey, columnKey);
     }
 
-    focusPressedCell(event.currentTarget);
+    focusPressedCell(event.currentTarget, rowKey, columnKey);
 
     cellSelection.isDraggingRef.current = true;
     setIsRangeDragging(true);
@@ -1324,7 +1333,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     // Shift with a hardware keyboard grows the range, as on a click.
     if (event.shiftKey) cellSelection.extendTo(rowKey, columnKey);
     else cellSelection.select(rowKey, columnKey);
-    focusPressedCell(event.currentTarget);
+    focusPressedCell(event.currentTarget, rowKey, columnKey);
   }
 
   function handleCellPointerEnter(
@@ -1337,7 +1346,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     cellSelection.extendTo(rowKey, columnKey);
     // Focus follows the range's far corner, as on a shift-click, so
     // `Shift` and an arrow grow the range from there.
-    if (cellSelection.mode === 'range') focusPressedCell(event.currentTarget);
+    if (cellSelection.mode === 'range')
+      focusPressedCell(event.currentTarget, rowKey, columnKey);
   }
 
   /**
@@ -1773,6 +1783,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     );
     const treeEntry = isBody ? tree?.entries[rowIndex] : undefined;
     const activeCell = cellNav.mountedTabStop;
+    const spans = isBody ? rowSpans?.at(rowIndex) : undefined;
 
     return {
       row,
@@ -1782,6 +1793,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       isFullWidth: isBody && !!fullWidthRows?.has(rowIndex),
       rowNumber: isBody ? rowNumbers?.[rowIndex] : undefined,
       merges: isBody ? rowMerges(mergedCellRuns, rowIndex) : undefined,
+      spans: spans && JSON.stringify(spans),
       corners: rowCorners(rowIndex, pinnedEdge),
       isSelected: selection?.isSelected(rowKey) ?? false,
       isIndeterminate: selection?.isIndeterminate(rowKey) ?? false,
@@ -1966,6 +1978,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
   // `TreeGridTable`'s.
   const cellNav = useCellNavigation<T>({
     cellSelection,
+    rowSpans,
     hasCellMenu: cellMenu != null,
     isTree: tree != null,
     layout,
@@ -2887,7 +2900,12 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     const range = menuRange(rangeKey, columnKey);
 
     return openCellMenu({ ...cellCtx, range }, event, cell, () => {
-      if (willSelect) cellSelection!.select(rangeKey, columnKey);
+      // Only a click that selects names the cell's own column: one that keeps
+      // the range keeps the column of its corner too.
+      if (willSelect) {
+        cellSelection!.select(rangeKey, columnKey);
+        cellNav.activate(rangeKey, columnKey);
+      }
       if (cellNav.isEnabled) cell.focus({ preventScroll: true });
     });
   }
@@ -3570,7 +3588,8 @@ export function TableView<T = any>(props: TableViewProps<T>) {
         // and `text/html` go on, so Excel and Sheets paste a grid rather than
         // one run of text.
         onCopy={(event) => {
-          if (!cellSelection?.range) return;
+          // Also nothing to copy where a wide cell covers the whole range.
+          if (!cellSelection?.cellCount) return;
 
           const matrix = cellSelection.getSelectionMatrix(
             (column, row, rowIndex) =>

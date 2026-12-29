@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 
+import { coverSegments } from './row-spans';
 import {
   canWindowColumns,
   getBufferedColumnWindowRange,
@@ -181,6 +182,28 @@ describe('column window model', () => {
     );
     expect(segments.filter((s) => !s.column).length).toBeGreaterThan(2);
   });
+  it('draws a row with wide cells over the same segments', () => {
+    const cols = columns();
+    cols[10] = { ...cols[10], colSpan: () => 1 };
+    cols[95] = { ...cols[95], colSpan: () => 1 };
+    const segments = getColumnWindowSegments(cols, { first: 40, last: 42 });
+    const drawn = (...spans: [number, number][]) =>
+      coverSegments(segments, cols, spans).map((segment) =>
+        segment.column
+          ? [segment.column.index, segment.last?.index]
+          : segment.span,
+      );
+    const c = (index: number, last?: number) => [index, last];
+
+    // The columns a wide cell can start in stay mounted.
+    expect(drawn()).toEqual([10, c(10), 29, c(40), c(41), c(42), 52, c(95), 4]);
+    // Into the gap, up to its end, through the window, and past it.
+    expect(drawn([10, 20]).slice(1, 3)).toEqual([c(10, 20), 19]);
+    expect(drawn([10, 39]).slice(1, 3)).toEqual([c(10, 39), c(40)]);
+    expect(drawn([10, 41])).toEqual([10, c(10, 41), c(42), 52, c(95), 4]);
+    expect(drawn([10, 50], [95, 99])).toEqual([10, c(10, 50), 44, c(95, 99)]);
+  });
+
   it('splits gaps at the native colspan limit and isolates consumer keys', () => {
     const cols = Array.from({ length: 1500 }, (_, index) => ({
       ...columns()[0],

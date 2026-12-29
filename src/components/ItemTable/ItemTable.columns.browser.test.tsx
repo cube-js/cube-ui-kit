@@ -790,6 +790,58 @@ describe('ItemTable body column window', () => {
   });
 });
 
+describe('ItemTable `colSpan`', () => {
+  const rowAt = (index: number) =>
+    grid().querySelectorAll<HTMLTableRowElement>('tbody tr[data-key]')[index];
+  const kinds = (index: number) =>
+    Array.from(
+      rowAt(index).querySelectorAll<HTMLElement>('[data-element="Cell"]'),
+      ({ dataset }) => dataset.kind ?? dataset.key,
+    );
+
+  it('covers all but the last column, and no checkbox or row menu', async () => {
+    const cols = columns().slice(0, 4);
+
+    cols[0].colSpan = ({ rowIndex }) => (rowIndex === 0 ? 99 : undefined);
+    cols[3].pin = 'end';
+
+    renderWithRoot(
+      <Table
+        cols={cols}
+        selectionMode="multiple"
+        rowMenu={<Menu.Item key="open">Open</Menu.Item>}
+        rowContextMenu
+      />,
+    );
+    await vi.waitFor(() =>
+      expect(kinds(0)).toEqual(['selection', 'c0', 'c3', 'actions']),
+    );
+
+    const [, label, last, actions] = rowAt(0).cells;
+
+    expect(label.colSpan).toBe(3);
+    for (const [element, sameAs] of [
+      [last, 'c3'],
+      [actions, '__cube-row-menu__'],
+    ] as const) {
+      const box = element.getBoundingClientRect();
+      const below = rowAt(1)
+        .querySelector(`[data-key="${sameAs}"]`)!
+        .getBoundingClientRect();
+
+      expect(box.left).toBe(below.left);
+      expect(box.right).toBe(below.right);
+    }
+
+    await act(() => realInput.click(label));
+    await act(() =>
+      realInput.click(rowAt(0).querySelector('input[type="checkbox"]')!),
+    );
+    expect(rowAt(0)).toHaveAttribute('data-selected');
+    expect(kinds(0)).toEqual(['selection', 'c0', 'c3', 'actions']);
+  });
+});
+
 describe("ItemTable width: 'content' with infinite loading", () => {
   const COLUMNS: CubeItemTableColumn<Row>[] = [
     { key: 'name', title: 'Name', width: 'content' },

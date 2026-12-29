@@ -20,6 +20,7 @@ import { Menu } from '../Menu/Menu';
 import type { ReactElement } from 'react';
 import type { CubeDataTableProps } from '../DataTable/types';
 import type { CubeItemTableProps } from '../ItemTable/types';
+import type { CubeTableCellContext } from './types';
 
 /**
  * A memoized row that misses an input keeps showing the old one. So each case
@@ -65,6 +66,11 @@ const withColumn = (index: number, change: object) =>
   COLUMNS.map((column, at) =>
     at === index ? { ...column, ...change } : column,
   );
+
+const spanOf = (id: string, count: number) => ({
+  colSpan: ({ row }: CubeTableCellContext<Item>) =>
+    row.id === id ? count : undefined,
+});
 
 const menuOf = (...labels: string[]) =>
   labels.map((label) => <Menu.Item key={label}>{label}</Menu.Item>);
@@ -255,6 +261,17 @@ const ITEM_CASES: ItemCase[] = [
     },
   ],
   ['a hidden column', { columns: withColumn(2, { isHidden: true }) }],
+  ['a wide cell', { columns: withColumn(0, spanOf('b', 2)) }],
+  [
+    'another wide cell',
+    { columns: withColumn(1, spanOf('c', 2)) },
+    { columns: withColumn(0, spanOf('b', 2)) },
+  ],
+  [
+    'a wide cell of another record',
+    { data: ITEMS.toReversed() },
+    { columns: withColumn(0, spanOf('b', 2)) },
+  ],
   [
     'another row header',
     { columns: withColumn(1, { isRowHeader: true }) },
@@ -607,6 +624,29 @@ const DATA_CASES: DataCase[] = [
     'a run that grew below',
     { data: [...ITEMS, item('e', 'South', 5)] },
     MERGED,
+  ],
+  ['a wide cell', { columns: withColumn(0, spanOf('b', 2)) }],
+  [
+    'another wide cell',
+    { columns: withColumn(1, spanOf('c', 2)) },
+    { columns: withColumn(0, spanOf('b', 2)) },
+  ],
+  [
+    'a wide cell that follows its branch',
+    { expandedKeys: ['a'] },
+    {
+      ...IS_TREE,
+      expandedKeys: [],
+      columns: withColumn(0, {
+        colSpan: ({ tree }: CubeTableCellContext<Item>) =>
+          tree?.isExpanded ? 2 : undefined,
+      }),
+    },
+  ],
+  [
+    'a wide cell that a full-width row takes over',
+    { isFullWidthRow: ({ row }) => row.id === 'b' },
+    { columns: withColumn(0, spanOf('b', 2)) },
   ],
   ['pinned rows', { pinnedTopRows: TOTAL, pinnedBottomRows: TOTAL }],
   [

@@ -14,6 +14,7 @@ import { extractStyles, mergeStyleLayers } from '../../utils/styles';
 import { DraggableCollection } from '../DraggableCollection/DraggableCollection';
 import { ItemTableFooter } from '../ItemTable/ItemTableFooter';
 import { clampPage, getPageInfo } from '../Pagination/use-pagination';
+import { useRowSpans } from '../TableBase/row-spans';
 import { RowCollection } from '../TableBase/RowCollection';
 import {
   buildTableTree,
@@ -502,23 +503,54 @@ function DataTable<T = any>(
       : clampPage(Math.floor(index / pageSize) + 1, pageInfo.totalPages);
   }
 
-  const visibleTreeEntries = treeModel ? treeState.visibleEntries : [];
+  const visibleTreeEntries = treeModel ? treeState.visibleEntries : undefined;
   const visibleRows = treeModel ? treeState.visibleRows : flatVisibleRows;
   const visibleRowKeys = treeModel ? treeState.visibleRowKeys : undefined;
+  const visibleExpandedKeys = treeModel ? treeState.expandedKeys : undefined;
 
-  // Asked once per render, so the rendering, the row numbers, the cell-range
-  // skip and the merged runs all agree on which rows span the table.
-  const fullWidthRows = getFullWidthRows({
+  // Asked in one place, so the rendering, the row numbers, the cell-range skip
+  // and the merged runs all agree on which rows span the table.
+  //
+  // It asks the consumer about every row of the page, as the merged runs below
+  // do, so both are kept until the rows, the columns or the predicate change.
+  const fullWidthRows = useMemo(
+    () =>
+      getFullWidthRows({
+        rows: visibleRows,
+        nodes: visibleTreeEntries,
+        expandedKeys: visibleExpandedKeys,
+        getRowKey: resolvedGetRowKey,
+        isFullWidthRow,
+      }),
+    [
+      visibleRows,
+      visibleTreeEntries,
+      visibleExpandedKeys,
+      resolvedGetRowKey,
+      isFullWidthRow,
+    ],
+  );
+  const leadingColumns = useMemo(
+    () =>
+      showRowNumbers
+        ? [{ key: ROW_NUMBER_COLUMN_KEY, width: ROW_NUMBER_WIDTH }]
+        : undefined,
+    [showRowNumbers],
+  );
+  const rowSpans = useRowSpans<T>({
+    columns: orderedColumns,
+    leadingColumns,
     rows: visibleRows,
-    nodes: treeModel ? visibleTreeEntries : undefined,
-    expandedKeys: treeState.expandedKeys,
+    rowKeys: visibleRowKeys,
     getRowKey: resolvedGetRowKey,
-    isFullWidthRow,
-  });
-  const mergedCellRuns = getMergedCellRuns(
-    orderedColumns,
-    visibleRows,
+    nodes: visibleTreeEntries,
+    expandedKeys: visibleExpandedKeys,
     fullWidthRows,
+  });
+  const mergedCellRuns = useMemo(
+    () =>
+      getMergedCellRuns(orderedColumns, visibleRows, fullWidthRows, rowSpans),
+    [orderedColumns, visibleRows, fullWidthRows, rowSpans],
   );
 
   // Data rows are numbered and full-width rows are not, as Cube Cloud's tables
@@ -529,7 +561,6 @@ function DataTable<T = any>(
   // identity; a tree reruns it whenever its expanded keys change identity.
   const offsetRows = treeModel ? undefined : sortedRows;
   const offsetRoots = treeModel ? processedTreeRoots : undefined;
-  const offsetExpandedKeys = treeModel ? treeState.expandedKeys : undefined;
   const rowNumberOffset = useMemo(
     () =>
       showRowNumbers
@@ -539,7 +570,7 @@ function DataTable<T = any>(
             pageSize,
             rows: offsetRows,
             treeRoots: offsetRoots,
-            expandedKeys: offsetExpandedKeys,
+            expandedKeys: visibleExpandedKeys,
             getRowKey: resolvedGetRowKey,
             isFullWidthRow,
           })
@@ -551,7 +582,7 @@ function DataTable<T = any>(
       pageSize,
       offsetRows,
       offsetRoots,
-      offsetExpandedKeys,
+      visibleExpandedKeys,
       resolvedGetRowKey,
       isFullWidthRow,
     ],
@@ -608,14 +639,6 @@ function DataTable<T = any>(
     draftRef.current = null;
     setDraftColumnWidths(null);
   });
-
-  const leadingColumns = useMemo(
-    () =>
-      showRowNumbers
-        ? [{ key: ROW_NUMBER_COLUMN_KEY, width: ROW_NUMBER_WIDTH }]
-        : undefined,
-    [showRowNumbers],
-  );
 
   // What `TableView` measured for the `width: 'content'` columns.
   const [contentWidths, setContentWidths] = useState<Record<string, number>>();
@@ -723,6 +746,9 @@ function DataTable<T = any>(
     rowKeys: selectionRowKeys,
     rowIndices: selectionRowIndices,
     fullWidthRows: selectionFullWidthRows,
+    rowSpans,
+    pinnedTopCount: pinnedTopRows?.length,
+    pinnedBottomCount: pinnedBottomRows?.length,
     isCellSelectable: isCellSelectable ? resolveCellSelectable : undefined,
     range: selectedCellRange,
     defaultRange: defaultSelectedCellRange,
@@ -825,6 +851,7 @@ function DataTable<T = any>(
       viewportWidth={containerWidth}
       fullWidthRows={fullWidthRows}
       mergedCellRuns={mergedCellRuns}
+      rowSpans={rowSpans}
       pinnedTopRows={pinnedTopRows}
       pinnedBottomRows={pinnedBottomRows}
       rowNumbers={rowNumbers}
@@ -917,7 +944,7 @@ function DataTable<T = any>(
           ? {
               state: treeState.state,
               ariaProps: treeState.ariaProps,
-              entries: visibleTreeEntries,
+              entries: treeState.visibleEntries,
               columnKey: resolvedTreeColumnKey!,
             }
           : undefined

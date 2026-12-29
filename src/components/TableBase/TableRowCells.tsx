@@ -15,6 +15,7 @@ import { TextItemWithNativeLink } from '../TextItem/TextItem';
 import { columnCellClassName } from './column-styles';
 import { tintSlot } from './column-tint';
 import { isMenuEmpty, ROW_MENU_COLUMN_KEY } from './row-menu';
+import { coverSegments, MAX_NATIVE_COLSPAN } from './row-spans';
 import { RowAction, RowActionContext } from './RowAction';
 import { TableTreeToggle, TableTreeTogglePlaceholder } from './styled';
 import { bodyRowContext, treeRowState } from './table-tree';
@@ -41,6 +42,7 @@ import type {
 import type { useTreeItem } from 'react-aria';
 import type { NavigateArg } from '../../providers/navigation.types';
 import type { ColumnTints } from './column-tint';
+import type { CellSpan } from './row-spans';
 import type { TableTreeNode } from './table-tree';
 import type {
   CubeResolvedColumn,
@@ -180,6 +182,8 @@ export interface TableRowState<T> {
   rowNumber?: number;
   /** Its places in merged runs, from `rowMerges`. */
   merges?: string;
+  /** Its wide cells, from `RowSpans`, as JSON. */
+  spans?: string;
   /** The frame's rounded corners its outer cells sit in. */
   corners?: 'start' | 'both';
   isSelected: boolean;
@@ -219,9 +223,6 @@ type ExpandButtonProps = ReturnType<typeof useTreeItem>['expandButtonProps'];
 export const TreeToggleContext = createContext<ExpandButtonProps | undefined>(
   undefined,
 );
-
-/** Browsers clamp a native `colspan` to this many columns. */
-const MAX_NATIVE_COLSPAN = 1000;
 
 /**
  * The native spans that cover a row-spanning caption's `span` columns, in
@@ -580,6 +581,14 @@ export const TableRowCells = memo(function TableRowCells<T>(
     menuLabel: t('itemTable.rowActions', 'Row actions'),
   };
 
+  const segments = props.spans
+    ? coverSegments(
+        settings.segments,
+        settings.columns,
+        JSON.parse(props.spans) as CellSpan[],
+      )
+    : settings.segments;
+
   const cells = (
     <TableRowLink to={link}>
       {(linkProps) => {
@@ -594,9 +603,15 @@ export const TableRowCells = memo(function TableRowCells<T>(
               } as NativeLinkProps)
             : linkProps;
 
-        return settings.segments.map((segment) =>
+        return segments.map((segment) =>
           segment.column
-            ? renderCell(props, segment.column, parts, nativeLinkProps)
+            ? renderCell(
+                props,
+                segment.column,
+                parts,
+                nativeLinkProps,
+                segment.last,
+              )
             : renderColumnSpacer(
                 segment.key,
                 segment.span,
@@ -636,6 +651,8 @@ function renderCell<T>(
   column: CubeResolvedColumn<T>,
   parts: RowParts,
   nativeLinkProps?: NativeLinkProps,
+  // The last column a wide cell covers.
+  last?: CubeResolvedColumn<T>,
 ) {
   switch (column.key) {
     case SELECTION_COLUMN_KEY:
@@ -662,6 +679,7 @@ function renderCell<T>(
         column,
         parts.merges.get(column.key),
         nativeLinkProps,
+        last,
       );
   }
 }
@@ -691,31 +709,40 @@ function cellBandFlag<T>(
 function cornerFlag<T>(
   { corners, settings }: TableRowCellsProps<T>,
   column: CubeResolvedColumn<T>,
+  last: CubeResolvedColumn<T>,
 ) {
   if (!corners) return undefined;
-  if (column.index === 0) return 'start';
 
-  return corners === 'both' && column.index === settings.columns.length - 1
-    ? 'end'
-    : undefined;
+  const isAtEnd =
+    corners === 'both' && last.index === settings.columns.length - 1;
+
+  if (column.index === 0) return isAtEnd ? 'both' : 'start';
+
+  return isAtEnd ? 'end' : undefined;
 }
 
-/** What every cell of a column carries, whatever it holds. */
+/**
+ * What every cell of a column carries, whatever it holds. A wide cell's far
+ * edge is that of `last`, the last column it covers: so is the offset of one
+ * pinned to the end, which is counted from there. The pinned part's own edge
+ * is on the cell's far side at the start, and on its near side at the end.
+ */
 function cellFrameProps<T>(
   props: TableRowCellsProps<T>,
   column: CubeResolvedColumn<T>,
+  last = column,
 ) {
   return {
     'data-element': 'Cell',
     'data-key': column.key,
     'data-pin': column.pin,
-    'data-pin-edge': column.isPinEdge ? '' : undefined,
+    'data-pin-edge': column.isPinEdge || last.isPinEdge ? '' : undefined,
     'data-last-row': props.isLastRow ? '' : undefined,
     'data-pinned': props.pinnedEdge,
-    'data-last-column': lastColumnFlag(column, props.settings.columns.length),
-    'data-corner': cornerFlag(props, column),
+    'data-last-column': lastColumnFlag(last, props.settings.columns.length),
+    'data-corner': cornerFlag(props, column, last),
     'aria-colindex': column.ariaColIndex,
-    style: pinStyle(column),
+    style: pinStyle(column.pin === 'end' ? last : column),
   };
 }
 
@@ -894,6 +921,8 @@ function renderDataCell<T>(
   // Its place in a merged run and the run's first row, if any.
   [merge, runStart]: RowMerge = [undefined, props.rowIndex],
   nativeLinkProps?: NativeLinkProps,
+  // The last column a wide cell covers.
+  last?: CubeResolvedColumn<T>,
 ) {
   const { settings, handlers, row, rowKey, rowIndex, pinnedEdge, treeEntry } =
     props;
@@ -979,7 +1008,8 @@ function renderDataCell<T>(
   return (
     <CellTag
       key={`column-cell:${columnKey}`}
-      {...cellFrameProps(props, column)}
+      {...cellFrameProps(props, column, last)}
+      colSpan={last && last.index - column.index + 1}
       data-align={column.align}
       data-wrap={column.autoHeight ? '' : undefined}
       data-link={isLinkedHeader ? '' : undefined}
