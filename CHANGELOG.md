@@ -1,5 +1,21 @@
 # @cube-dev/ui-kit
 
+## 0.245.0
+
+### Minor Changes
+
+- [#1968](https://github.com/cube-js/cube-ui-kit/pull/1968) [`0261a0a72`](https://github.com/cube-js/cube-ui-kit/commit/0261a0a72ea6f92f70e3ed165080d474d9e1feba) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable` can bring a cell into view from code: `apiRef.current.scrollToCell(rowKey, columnKey)` turns to the row's client page, scrolls the cell clear of the sticky header and everything pinned, and resolves to whether it is in view. Focus and the selection stay as they are.
+
+- [#1969](https://github.com/cube-js/cube-ui-kit/pull/1969) [`3fbb5d059`](https://github.com/cube-js/cube-ui-kit/commit/3fbb5d05958b836d931fa3059a4c481f72239639) Thanks [@tenphi](https://github.com/tenphi)! - `ItemTable` and `DataTable` columns take `colSpan`, which lets a body cell cover several columns while the rest of its row keeps its own cells: a group label over the columns beside it, with the subtotals in theirs. The bottom cell of a card table with one column now follows the frame at both corners.
+
+### Patch Changes
+
+- [#1966](https://github.com/cube-js/cube-ui-kit/pull/1966) [`dfb6ef185`](https://github.com/cube-js/cube-ui-kit/commit/dfb6ef185277386f2bc4180bda3b9f06cddf8b24) Thanks [@tenphi](https://github.com/tenphi)! - `ItemTable` and `ListBox`, with the pickers built on it, no longer ask for a page of an infinite list again and again when it fails to load. A page that adds no rows while `hasMore` stays on is asked for once, then again when the user scrolls towards the end, or when the rows or `hasMore` change.
+
+- [#1969](https://github.com/cube-js/cube-ui-kit/pull/1969) [`3fbb5d059`](https://github.com/cube-js/cube-ui-kit/commit/3fbb5d05958b836d931fa3059a4c481f72239639) Thanks [@tenphi](https://github.com/tenphi)! - `DataTable` no longer asks `isFullWidthRow` and `isMergedWithPrevious` about every row of the page on each arrow key, range step and resize: only when the rows, the columns or the predicate change.
+
+- [#1970](https://github.com/cube-js/cube-ui-kit/pull/1970) [`03c6e92e9`](https://github.com/cube-js/cube-ui-kit/commit/03c6e92e9db53b517d5cf24ffd1ef85288232f3d) Thanks [@tenphi](https://github.com/tenphi)! - `tabListPadding` of `Tabs` now also sets the start padding of the prefix slot and the end padding of the suffix slot in horizontal `default` and `chip` strips, so a padded strip lines up at both ends. The slots kept `1x` there before, whatever the prop said. Strips without the prop don't change, and `prefixStyles` and `suffixStyles` still win.
+
 ## 0.244.2
 
 ### Patch Changes
