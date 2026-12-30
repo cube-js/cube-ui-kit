@@ -51,7 +51,12 @@ import {
 } from './LayoutContext';
 import { LayoutPanelTransition } from './LayoutPanelTransition';
 import { LayoutResizeHandle } from './LayoutResizeHandle';
-import { clampSize, getOppositeSide, resolveCssSize } from './utils';
+import {
+  clampSize,
+  getOppositeSide,
+  getPanelRoom,
+  resolveCssSize,
+} from './utils';
 
 import type { ComponentBaseProps } from '../../utils/component-base-props';
 
@@ -398,19 +403,9 @@ function LayoutPanel(
     bottom: t('layout.resizeBottomPanel', 'Resize bottom panel'),
   }[side];
 
-  // Natural boundary computation
   const { containerWidth, containerHeight } = layoutState;
   const { minContentSize } = layoutActions;
   const containerDimension = isHorizontal ? containerWidth : containerHeight;
-  const oppositeSide = getOppositeSide(side);
-  const oppositePanelSize = layoutState.panelSizes[oppositeSide];
-  const naturalMax = useMemo(
-    () =>
-      !isDialogMode && containerDimension > 0
-        ? Math.max(0, containerDimension - oppositePanelSize - minContentSize)
-        : Infinity,
-    [isDialogMode, containerDimension, oppositePanelSize, minContentSize],
-  );
 
   // Panel open state
   const [internalIsOpen, setInternalIsOpen] = useState(defaultIsOpen);
@@ -441,6 +436,9 @@ function LayoutPanel(
 
   // Resize state
   const [isDragging, setIsDragging] = useState(false);
+  // The size the panel asks for. One the user can resize is clamped to its
+  // limits here, and stays at the clamped size. A fixed one keeps what it asks
+  // for, and is clamped only as it is drawn, so it comes back with the room.
   const [size, setSize] = useState<number>(() => {
     const initialSize =
       typeof providedSize === 'number'
@@ -451,7 +449,7 @@ function LayoutPanel(
             ? defaultSize
             : 280;
 
-    return clampSize(initialSize, minSize, maxSize);
+    return isResizable ? clampSize(initialSize, minSize, maxSize) : initialSize;
   });
 
   // The pointer press on the resize handle, from its pointerdown until its
@@ -517,6 +515,28 @@ function LayoutPanel(
     containerDimension > 0 || typeof minSize === 'number'
       ? resolveCssSize(minSize, containerDimension)
       : undefined;
+
+  // What the panel asks its Layout for. Only one in `default` mode pushes the
+  // content. The content sits against the panel's border, resizable or not;
+  // the resize handle overlaps both and paints over the content.
+  const isFixed = !isResizable;
+  const askedSize =
+    mode === 'default'
+      ? Math.round(isFixed ? clampSize(size, minSize, resolvedMax) : size)
+      : 0;
+  const claimedSize = isPanelShown ? askedSize : 0;
+  const claimedMin = typeof minSize === 'number' ? minSize : 0;
+
+  // Natural boundary: the room the content and the opposite panel leave.
+  const naturalMax =
+    !isDialogMode && containerDimension > 0
+      ? getPanelRoom(
+          containerDimension - minContentSize,
+          // Closed too, so the panel keeps its size as it slides out.
+          isFixed ? askedSize : 0,
+          layoutState.panelClaims[getOppositeSide(side)],
+        )
+      : Infinity;
 
   // Effective max combines user's maxSize with natural boundary
   const effectiveMax = useMemo(() => {
@@ -704,12 +724,13 @@ function LayoutPanel(
 
       prevProvidedSizeRef.current = providedSize;
       if (typeof providedSize === 'number' && !isDragging) {
-        setSize(clampValue(providedSize));
+        setSize(isResizable ? clampValue(providedSize) : providedSize);
       }
     }
   }, [
     providedSize,
     isDragging,
+    isResizable,
     clampValue,
     isDialogMode,
     isHorizontal,
@@ -717,7 +738,8 @@ function LayoutPanel(
     layoutRefs.panelContainerRef,
   ]);
 
-  // Dialogs retain inline size; only inline panels follow the host's bounds.
+  // Dialogs retain inline size; only inline panels follow the host's bounds,
+  // and only resizable ones keep the size they were clamped to.
   const applyInlineBounds = useEffectEvent(() => {
     if (
       !matchesContainerSize(
@@ -739,13 +761,14 @@ function LayoutPanel(
   });
 
   useEffect(() => {
-    if (!isDialogMode && !isDragging && containerDimension > 0) {
+    if (isResizable && !isDialogMode && !isDragging && containerDimension > 0) {
       // In an iframe ResizeObserver can precede responsive mode delivery.
       // Let that mode settle before shrinking and persisting the inline size.
       const frame = requestAnimationFrame(() => applyInlineBounds());
       return () => cancelAnimationFrame(frame);
     }
   }, [
+    isResizable,
     isDialogMode,
     isDragging,
     clampValue,
@@ -754,41 +777,29 @@ function LayoutPanel(
     layoutRefs.panelContainerRef,
   ]);
 
-  // Register panel with layout context
-  // The content sits against the panel's border, resizable or not; the resize
-  // handle overlaps both and paints over the content.
-  // In sticky, overlay, and dialog modes, panel doesn't push content, so size is 0
-  // NOTE: We intentionally use `size` (not `clampValue(size)`) here to avoid a feedback
-  // loop. `clampValue` depends on the opposite panel's context size, so clamping here
-  // would create a period-2 oscillation through shared context. CSS --max-size handles
-  // visual clamping immediately; the auto-shrink effect converges `size` state.
-  const effectivePanelSize = isPanelShown && mode === 'default' ? size : 0;
-  const effectiveInsetSize = Math.round(effectivePanelSize);
-
-  const { registerPanel, unregisterPanel, updatePanelSize } = layoutActions;
+  const { registerPanel, unregisterPanel, updatePanelClaim } = layoutActions;
   const { isReady } = layoutState;
-
-  // Track the last reported size to prevent unnecessary updates
-  const lastSizeRef = useRef<number>(effectiveInsetSize);
 
   // Register on mount, unregister on unmount
   // Using useLayoutEffect ensures registration happens before browser paint
   useLayoutEffect(() => {
-    registerPanel(side, lastSizeRef.current);
+    registerPanel(side);
 
     return () => {
       unregisterPanel(side);
     };
   }, [side, registerPanel, unregisterPanel]);
 
-  // Update size when it changes (after initial mount)
-  // Using useLayoutEffect ensures size updates happen before browser paint
+  // A resizable panel claims its `size` as it is, not clamped to the room: the
+  // room can depend on the opposite panel's claim, so two such panels would
+  // keep changing each other's. CSS --max-size clamps what is drawn at once,
+  // and the auto-shrink effect above converges `size`.
   useLayoutEffect(() => {
-    if (lastSizeRef.current !== effectiveInsetSize) {
-      lastSizeRef.current = effectiveInsetSize;
-      updatePanelSize(side, effectiveInsetSize);
-    }
-  }, [side, effectiveInsetSize, updatePanelSize]);
+    updatePanelClaim(
+      side,
+      claimedSize ? { size: claimedSize, min: claimedMin, isFixed } : undefined,
+    );
+  }, [side, claimedSize, claimedMin, isFixed, updatePanelClaim]);
 
   // Dismiss handler for overlay mode (click on overlay)
   const handleDismiss = useCallback(() => {

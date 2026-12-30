@@ -322,7 +322,8 @@ function LayoutInner(
       '$inset-bottom': `${panelSizes.bottom}px`,
       '$inset-left': `${panelSizes.left}px`,
     }),
-    [panelSizes],
+    // The numbers, as the object is new on every step of a container resize.
+    [panelSizes.top, panelSizes.right, panelSizes.bottom, panelSizes.left],
   );
 
   // Remove consumer longhands while clipping so they cannot override the shorthand.

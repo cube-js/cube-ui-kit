@@ -264,7 +264,7 @@ Collapsible side panel with resizing, transitions, and multiple rendering modes.
 
 - **`side`** `'left' | 'right' | 'top' | 'bottom'` (default: `'left'`) — Panel position
 - **`mode`** `'default' | 'sticky' | 'overlay' | 'dialog'` (default: `'default'`) — Panel rendering mode
-- **`size`** `number` — Controlled panel size (px)
+- **`size`** `number` — Controlled panel size (px). A panel without `isResizable` is narrower (or lower) than this only while its Layout has no room for it, and gets the size back with the room
 - **`defaultSize`** `number` (default: `280`) — Initial uncontrolled size
 - **`minSize`** `number` (default: `200`) — Minimum size constraint
 - **`maxSize`** `number` — Maximum size constraint

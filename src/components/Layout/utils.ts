@@ -34,6 +34,49 @@ export function clampSize(
   return Math.max(result, 0);
 }
 
+/** What a panel takes from its Layout. One that takes no space claims nothing. */
+export interface PanelClaim {
+  /**
+   * What a fixed panel asks for, whatever it got, or the current size of one
+   * the user can resize.
+   */
+  size: number;
+  /** The size it never goes below. */
+  min: number;
+  /** The user can't resize it, so only the lack of room makes it smaller. */
+  isFixed: boolean;
+}
+
+/**
+ * The largest size a panel can have in `space`, the room its Layout has for
+ * both panels. `fixedSize` is what the panel itself asks for when it is a fixed
+ * one that pushes the content, or else 0.
+ *
+ * The result depends on what a fixed panel asks for, never on what it got, so
+ * two panels can't keep changing each other's limit. Two fixed panels that
+ * don't fit share the space in proportion to what they ask for. A resizable
+ * panel gives way to a fixed one, down to its minimum.
+ */
+export function getPanelRoom(
+  space: number,
+  fixedSize: number,
+  opposite: PanelClaim | undefined,
+): number {
+  if (!opposite) return Math.max(0, space);
+
+  const oppositeRoom = opposite.isFixed
+    ? Math.round((space * opposite.size) / (fixedSize + opposite.size))
+    : space - fixedSize;
+  const oppositeSize = clampSize(
+    opposite.size,
+    opposite.min,
+    undefined,
+    Math.max(0, oppositeRoom),
+  );
+
+  return Math.max(0, space - oppositeSize);
+}
+
 const OPPOSITE_SIDES: Record<Side, Side> = {
   left: 'right',
   right: 'left',

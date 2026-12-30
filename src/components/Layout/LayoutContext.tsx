@@ -11,6 +11,10 @@ import {
 
 import { useEvent } from '../../hooks/use-event';
 
+import { clampSize, getOppositeSide, getPanelRoom } from './utils';
+
+import type { PanelClaim } from './utils';
+
 export type Side = 'left' | 'top' | 'right' | 'bottom';
 
 /**
@@ -42,12 +46,12 @@ export type OverlayDismissCallback = () => void;
  * Separating these from state prevents unnecessary re-renders when only state changes.
  */
 export interface LayoutActionsContextValue {
-  /** Register a panel on a specific side with initial size */
-  registerPanel: (side: Side, size: number) => void;
+  /** Register a panel on a specific side */
+  registerPanel: (side: Side) => void;
   /** Unregister a panel from a specific side */
   unregisterPanel: (side: Side) => void;
-  /** Update the size of a registered panel */
-  updatePanelSize: (side: Side, size: number) => void;
+  /** Update what a registered panel takes from the layout */
+  updatePanelClaim: (side: Side, claim: PanelClaim | undefined) => void;
   /** Set global dragging state (when any panel is being resized) */
   setDragging: (isDragging: boolean) => void;
   /** Mark the layout as ready (after initial mount) */
@@ -66,6 +70,9 @@ export interface LayoutActionsContextValue {
 
 /** State context - reactive state that triggers re-renders */
 export interface LayoutStateContextValue {
+  /** What each panel asks for */
+  panelClaims: Partial<Record<Side, PanelClaim>>;
+  /** The space each panel takes from the content */
   panelSizes: Record<Side, number>;
   isDragging: boolean;
   isReady: boolean;
@@ -118,6 +125,44 @@ export function useLayoutContext(): LayoutContextValue | null {
   return { ...actions, ...state, ...refs };
 }
 
+/**
+ * The space each panel takes from the content: what a resizable panel claims,
+ * and what a fixed one gets of it.
+ */
+function getPanelSizes(
+  claims: LayoutStateContextValue['panelClaims'],
+  containerWidth: number,
+  containerHeight: number,
+  minContentSize: number,
+): Record<Side, number> {
+  const getSize = (side: Side) => {
+    const claim = claims[side];
+
+    if (!claim) return 0;
+
+    const dimension =
+      side === 'left' || side === 'right' ? containerWidth : containerHeight;
+
+    // Not measured yet, or a size already clamped by its own panel.
+    if (!dimension || !claim.isFixed) return claim.size;
+
+    const room = getPanelRoom(
+      dimension - minContentSize,
+      claim.size,
+      claims[getOppositeSide(side)],
+    );
+
+    return clampSize(claim.size, claim.min, undefined, room);
+  };
+
+  return {
+    left: getSize('left'),
+    top: getSize('top'),
+    right: getSize('right'),
+    bottom: getSize('bottom'),
+  };
+}
+
 export interface LayoutProviderProps {
   children: ReactNode;
   /** Whether transitions are enabled for panels */
@@ -142,12 +187,9 @@ export function LayoutProvider({
     setIsPanelContainerReady(element !== null);
   });
 
-  const [panelSizes, setPanelSizes] = useState<Record<Side, number>>({
-    left: 0,
-    top: 0,
-    right: 0,
-    bottom: 0,
-  });
+  const [panelClaims, setPanelClaims] = useState<
+    Partial<Record<Side, PanelClaim>>
+  >({});
   const [isDragging, setIsDragging] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [hasOverlayPanels, setHasOverlayPanels] = useState(false);
@@ -155,14 +197,15 @@ export function LayoutProvider({
   const [containerWidth, setContainerWidth] = useState(0);
   const [containerHeight, setContainerHeight] = useState(0);
 
-  const updatePanelSize = useEvent((side: Side, size: number) => {
-    setPanelSizes((prev) => {
-      if (prev[side] === size) return prev;
-      return { ...prev, [side]: size };
-    });
-  });
+  const updatePanelClaim = useEvent(
+    (side: Side, claim: PanelClaim | undefined) => {
+      setPanelClaims((prev) =>
+        prev[side] === claim ? prev : { ...prev, [side]: claim },
+      );
+    },
+  );
 
-  const registerPanel = useEvent((side: Side, size: number) => {
+  const registerPanel = useEvent((side: Side) => {
     if (registeredPanels.current.has(side)) {
       throw new Error(
         `Layout: Only one panel per side is allowed. ` +
@@ -187,12 +230,11 @@ export function LayoutProvider({
     }
 
     registeredPanels.current.add(side);
-    updatePanelSize(side, size);
   });
 
   const unregisterPanel = useEvent((side: Side) => {
     registeredPanels.current.delete(side);
-    updatePanelSize(side, 0);
+    updatePanelClaim(side, undefined);
   });
 
   const setDragging = useEvent((dragging: boolean) => {
@@ -233,7 +275,7 @@ export function LayoutProvider({
     () => ({
       registerPanel,
       unregisterPanel,
-      updatePanelSize,
+      updatePanelClaim,
       setDragging,
       markReady,
       updateContainerSize,
@@ -247,7 +289,7 @@ export function LayoutProvider({
     [
       registerPanel,
       unregisterPanel,
-      updatePanelSize,
+      updatePanelClaim,
       setDragging,
       markReady,
       updateContainerSize,
@@ -261,7 +303,15 @@ export function LayoutProvider({
   // State context - changes when state updates
   const stateValue = useMemo(
     () => ({
-      panelSizes,
+      panelClaims,
+      // Computed with the container's size, so the content and a fixed panel
+      // follow it in one render.
+      panelSizes: getPanelSizes(
+        panelClaims,
+        containerWidth,
+        containerHeight,
+        minContentSize,
+      ),
       isDragging,
       isReady,
       hasOverlayPanels,
@@ -269,7 +319,8 @@ export function LayoutProvider({
       containerHeight,
     }),
     [
-      panelSizes,
+      panelClaims,
+      minContentSize,
       isDragging,
       isReady,
       hasOverlayPanels,
