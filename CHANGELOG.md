@@ -1,5 +1,11 @@
 # @cube-dev/ui-kit
 
+## 0.245.1
+
+### Patch Changes
+
+- [#1971](https://github.com/cube-js/cube-ui-kit/pull/1971) [`ef40839bc`](https://github.com/cube-js/cube-ui-kit/commit/ef40839bc001c32a43343258559ae23cf9d882a6) Thanks [@tenphi](https://github.com/tenphi)! - `Layout.Panel` without `isResizable` gets its `size` or `defaultSize` back when its Layout has room for it again. It used to stay as narrow as it was once squeezed, even after it was closed and opened. Such a panel no longer calls `onSizeChange` or writes to `sizeStorageKey` when it shrinks. Two of them on opposite sides that don't fit together share the room in proportion to their sizes, and a resizable panel opposite one gives way first, down to its `minSize`. The content no longer runs under a panel held at a `minSize` in pixels or percent, such as `"200px"` or `"25%"`.
+
 ## 0.245.0
 
 ### Minor Changes
