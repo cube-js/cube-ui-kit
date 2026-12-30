@@ -34,49 +34,6 @@ export function clampSize(
   return Math.max(result, 0);
 }
 
-/** What a panel takes from its Layout. One that takes no space claims nothing. */
-export interface PanelClaim {
-  /**
-   * What a fixed panel asks for, whatever it got, or the current size of one
-   * the user can resize.
-   */
-  size: number;
-  /** The size it never goes below. */
-  min: number;
-  /** The user can't resize it, so only the lack of room makes it smaller. */
-  isFixed: boolean;
-}
-
-/**
- * The largest size a panel can have in `space`, the room its Layout has for
- * both panels. `fixedSize` is what the panel itself asks for when it is a fixed
- * one that pushes the content, or else 0.
- *
- * The result depends on what a fixed panel asks for, never on what it got, so
- * two panels can't keep changing each other's limit. Two fixed panels that
- * don't fit share the space in proportion to what they ask for. A resizable
- * panel gives way to a fixed one, down to its minimum.
- */
-export function getPanelRoom(
-  space: number,
-  fixedSize: number,
-  opposite: PanelClaim | undefined,
-): number {
-  if (!opposite) return Math.max(0, space);
-
-  const oppositeRoom = opposite.isFixed
-    ? Math.round((space * opposite.size) / (fixedSize + opposite.size))
-    : space - fixedSize;
-  const oppositeSize = clampSize(
-    opposite.size,
-    opposite.min,
-    undefined,
-    Math.max(0, oppositeRoom),
-  );
-
-  return Math.max(0, space - oppositeSize);
-}
-
 const OPPOSITE_SIDES: Record<Side, Side> = {
   left: 'right',
   right: 'left',
@@ -119,4 +76,76 @@ export function resolveCssSize(
   if (String(num) === trimmed && Number.isFinite(num)) return num;
 
   return undefined;
+}
+
+/**
+ * A panel's `minSize` or `maxSize` in pixels. A percentage has no size until
+ * the Layout is measured.
+ */
+export function resolvePanelLimit(
+  value: string | number | undefined,
+  dimension: number,
+): number | undefined {
+  return dimension > 0 || typeof value === 'number'
+    ? resolveCssSize(value, dimension)
+    : undefined;
+}
+
+/**
+ * What a panel asks of its Layout. The limits stay as they were passed, so a
+ * percentage doesn't change the claim on every step of a container resize.
+ */
+export interface PanelClaim {
+  size: number;
+  min?: number | string;
+  max?: number | string;
+  /** The user can't resize it, so only the lack of room makes it smaller. */
+  isFixed: boolean;
+}
+
+/** The size a panel asks for within its own limits, whatever the room is. */
+export function getAskedSize(claim: PanelClaim, dimension: number): number {
+  return Math.round(
+    clampSize(
+      claim.size,
+      resolvePanelLimit(claim.min, dimension),
+      resolvePanelLimit(claim.max, dimension),
+    ),
+  );
+}
+
+/**
+ * The largest size a panel can have in `space`, the part of the Layout's
+ * `dimension` that both panels share. `fixedSize` is what the panel itself asks
+ * for when it is a fixed one that pushes the content, or else 0.
+ *
+ * The result depends on what a fixed panel asks for, never on what it got, so
+ * two panels can't keep changing each other's limit. Two fixed panels that
+ * don't fit share the space in proportion to what they ask for. A resizable
+ * panel gives way to a fixed one, down to its minimum.
+ */
+export function getPanelRoom(
+  dimension: number,
+  space: number,
+  fixedSize: number,
+  opposite: PanelClaim | undefined,
+): number {
+  const oppositeSize = opposite ? getAskedSize(opposite, dimension) : 0;
+
+  if (!opposite || !oppositeSize) return Math.max(0, space);
+
+  const oppositeRoom = opposite.isFixed
+    ? Math.round((space * oppositeSize) / (fixedSize + oppositeSize))
+    : space - fixedSize;
+
+  return Math.max(
+    0,
+    space -
+      clampSize(
+        oppositeSize,
+        resolvePanelLimit(opposite.min, dimension),
+        undefined,
+        Math.max(0, oppositeRoom),
+      ),
+  );
 }

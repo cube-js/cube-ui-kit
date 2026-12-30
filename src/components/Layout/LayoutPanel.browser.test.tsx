@@ -753,7 +753,6 @@ describe('Layout.Panel dialog size preservation', () => {
   });
 });
 
-// jsdom cannot observe transformed painting or browser hit testing.
 const FIXED_SIZE_KEY = 'layout-panel-fixed-size';
 
 function LayoutBox({
@@ -782,7 +781,7 @@ function FixedPanel({
   ...props
 }: Partial<CubeLayoutPanelProps>) {
   return (
-    <Layout.Panel key={side} qa={`${side}-panel`} side={side} {...props}>
+    <Layout.Panel qa={`${side}-panel`} side={side} {...props}>
       <button>Panel action</button>
     </Layout.Panel>
   );
@@ -1044,6 +1043,32 @@ describe('Layout.Panel fixed size', () => {
     expect(await settleFrames(read, 40)).toEqual([[420, 200, 380]]);
   });
 
+  // CSS holds a panel at a string `minSize`, so the content and the opposite
+  // panel have to leave that much.
+  it('leaves a resizable panel its minimum in any unit', async () => {
+    renderWithRoot(
+      <LayoutBox>
+        <FixedPanel size={420} minSize={0} />
+        <FixedPanel
+          side="right"
+          defaultSize={260}
+          minSize="200px"
+          isResizable
+        />
+      </LayoutBox>,
+    );
+    await settleFrames();
+    await resizeBox({ width: 800 });
+
+    expect(
+      await settleFrames(() => [
+        panelWidth('left'),
+        panelWidth('right'),
+        contentWidth(),
+      ]),
+    ).toEqual([[280, 200, 320]]);
+  });
+
   // A Layout is measured on every step of a window resize or an animation
   // around it, so a step may render it once, with or without room.
   it.each([
@@ -1053,6 +1078,10 @@ describe('Layout.Panel fixed size', () => {
         <FixedPanel size={420} />
         <FixedPanel side="right" size={420} />
       </>,
+    ],
+    [
+      'a panel with a percentage maximum',
+      <FixedPanel size={420} minSize={0} maxSize="30%" />,
     ],
     [
       'a sticky panel with a percentage maximum',
@@ -1078,6 +1107,7 @@ describe('Layout.Panel fixed size', () => {
   );
 });
 
+// jsdom cannot observe transformed painting or browser hit testing.
 describe('Layout.Panel animation bounds', () => {
   // Native animation timelines expose a frame mismatch that jsdom cannot observe.
   it.each(['left', 'right', 'top', 'bottom'] as const)(

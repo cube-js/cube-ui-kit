@@ -11,7 +11,13 @@ import {
 
 import { useEvent } from '../../hooks/use-event';
 
-import { clampSize, getOppositeSide, getPanelRoom } from './utils';
+import {
+  clampSize,
+  getAskedSize,
+  getOppositeSide,
+  getPanelRoom,
+  resolvePanelLimit,
+} from './utils';
 
 import type { PanelClaim } from './utils';
 
@@ -126,8 +132,8 @@ export function useLayoutContext(): LayoutContextValue | null {
 }
 
 /**
- * The space each panel takes from the content: what a resizable panel claims,
- * and what a fixed one gets of it.
+ * The space each panel takes from the content: what a resizable panel asks
+ * for, and what a fixed one gets.
  */
 function getPanelSizes(
   claims: LayoutStateContextValue['panelClaims'],
@@ -143,16 +149,24 @@ function getPanelSizes(
     const dimension =
       side === 'left' || side === 'right' ? containerWidth : containerHeight;
 
-    // Not measured yet, or a size already clamped by its own panel.
-    if (!dimension || !claim.isFixed) return claim.size;
+    const askedSize = getAskedSize(claim, dimension);
+
+    // Not measured yet, or a panel that clamps its own size to the room.
+    if (!dimension || !claim.isFixed) return askedSize;
 
     const room = getPanelRoom(
+      dimension,
       dimension - minContentSize,
-      claim.size,
+      askedSize,
       claims[getOppositeSide(side)],
     );
 
-    return clampSize(claim.size, claim.min, undefined, room);
+    return clampSize(
+      askedSize,
+      resolvePanelLimit(claim.min, dimension),
+      undefined,
+      room,
+    );
   };
 
   return {
