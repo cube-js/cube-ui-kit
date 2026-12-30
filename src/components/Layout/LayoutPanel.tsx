@@ -53,9 +53,9 @@ import { LayoutPanelTransition } from './LayoutPanelTransition';
 import { LayoutResizeHandle } from './LayoutResizeHandle';
 import {
   clampSize,
-  getAskedSize,
   getOppositeSide,
   getPanelRoom,
+  resolveClaim,
   resolveCssSize,
   resolvePanelLimit,
 } from './utils';
@@ -511,32 +511,38 @@ function LayoutPanel(
     return undefined;
   }, [maxSize, containerDimension, isDialogMode]);
 
-  // The minimum in pixels, for the resize handle's value and Home key. CSS
-  // applies a string minimum; JS clamping applies only a number.
+  // The minimum in pixels. The clamp of `size` below applies only a number; CSS
+  // and the Layout apply the others.
   const resolvedMin = resolvePanelLimit(minSize, containerDimension);
 
-  // Only a panel in `default` mode pushes the content. The content sits against
-  // the panel's border, resizable or not; the resize handle overlaps both and
-  // paints over the content.
-  const isFixed = !isResizable;
-  const isPushing = mode === 'default';
-  const isTakingSpace = isPushing && isPanelShown;
-  const claimedSize = isPushing ? Math.round(size) : 0;
+  // What the panel asks its Layout for. Only one in `default` mode pushes the
+  // content. The content sits against the panel's border, resizable or not;
+  // the resize handle overlaps both and paints over the content. A resizable
+  // panel applies its maximum to `size` itself.
+  // Memoized, as a new claim renders the Layout.
+  const roundedSize = Math.round(size);
+  const claim = useMemo(
+    () =>
+      mode === 'default'
+        ? {
+            size: roundedSize,
+            min: minSize,
+            max: isResizable ? undefined : maxSize,
+            isFixed: !isResizable,
+          }
+        : undefined,
+    [mode, roundedSize, minSize, maxSize, isResizable],
+  );
+  const oppositeClaim = layoutState.panelClaims[getOppositeSide(side)];
 
   // Natural boundary: the room the content and the opposite panel leave.
   const naturalMax =
     !isDialogMode && containerDimension > 0
       ? getPanelRoom(
-          containerDimension,
           containerDimension - minContentSize,
           // Closed too, so the panel keeps its size as it slides out.
-          isFixed && isPushing
-            ? getAskedSize(
-                { size: claimedSize, min: minSize, max: maxSize, isFixed },
-                containerDimension,
-              )
-            : 0,
-          layoutState.panelClaims[getOppositeSide(side)],
+          claim?.isFixed ? resolveClaim(claim, containerDimension).size : 0,
+          oppositeClaim && resolveClaim(oppositeClaim, containerDimension),
         )
       : Infinity;
 
@@ -797,21 +803,8 @@ function LayoutPanel(
   // keep changing each other's. CSS --max-size clamps what is drawn at once,
   // and the auto-shrink effect above converges `size`.
   useLayoutEffect(() => {
-    updatePanelClaim(
-      side,
-      isTakingSpace
-        ? { size: claimedSize, min: minSize, max: maxSize, isFixed }
-        : undefined,
-    );
-  }, [
-    side,
-    isTakingSpace,
-    claimedSize,
-    minSize,
-    maxSize,
-    isFixed,
-    updatePanelClaim,
-  ]);
+    updatePanelClaim(side, isPanelShown ? claim : undefined);
+  }, [side, isPanelShown, claim, updatePanelClaim]);
 
   // Dismiss handler for overlay mode (click on overlay)
   const handleDismiss = useCallback(() => {

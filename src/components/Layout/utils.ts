@@ -103,21 +103,22 @@ export interface PanelClaim {
   isFixed: boolean;
 }
 
-/** The size a panel asks for within its own limits, whatever the room is. */
-export function getAskedSize(claim: PanelClaim, dimension: number): number {
-  return Math.round(
-    clampSize(
-      claim.size,
-      resolvePanelLimit(claim.min, dimension),
-      resolvePanelLimit(claim.max, dimension),
-    ),
-  );
+/** A claim in pixels: its `size` is within its own limits, whatever the room. */
+export function resolveClaim(claim: PanelClaim, dimension: number) {
+  const min = resolvePanelLimit(claim.min, dimension);
+  const max = resolvePanelLimit(claim.max, dimension);
+
+  return {
+    size: Math.round(clampSize(claim.size, min, max)),
+    min,
+    isFixed: claim.isFixed,
+  };
 }
 
 /**
- * The largest size a panel can have in `space`, the part of the Layout's
- * `dimension` that both panels share. `fixedSize` is what the panel itself asks
- * for when it is a fixed one that pushes the content, or else 0.
+ * The largest size a panel can have in `space`, the room its Layout has for
+ * both panels. `fixedSize` is what the panel itself asks for when it is a fixed
+ * one that pushes the content, or else 0.
  *
  * The result depends on what a fixed panel asks for, never on what it got, so
  * two panels can't keep changing each other's limit. Two fixed panels that
@@ -125,27 +126,21 @@ export function getAskedSize(claim: PanelClaim, dimension: number): number {
  * panel gives way to a fixed one, down to its minimum.
  */
 export function getPanelRoom(
-  dimension: number,
   space: number,
   fixedSize: number,
-  opposite: PanelClaim | undefined,
+  opposite: ReturnType<typeof resolveClaim> | undefined,
 ): number {
-  const oppositeSize = opposite ? getAskedSize(opposite, dimension) : 0;
-
-  if (!opposite || !oppositeSize) return Math.max(0, space);
+  if (!opposite?.size) return Math.max(0, space);
 
   const oppositeRoom = opposite.isFixed
-    ? Math.round((space * oppositeSize) / (fixedSize + oppositeSize))
+    ? Math.round((space * opposite.size) / (fixedSize + opposite.size))
     : space - fixedSize;
-
-  return Math.max(
-    0,
-    space -
-      clampSize(
-        oppositeSize,
-        resolvePanelLimit(opposite.min, dimension),
-        undefined,
-        Math.max(0, oppositeRoom),
-      ),
+  const oppositeSize = clampSize(
+    opposite.size,
+    opposite.min,
+    undefined,
+    Math.max(0, oppositeRoom),
   );
+
+  return Math.max(0, space - oppositeSize);
 }

@@ -13,10 +13,9 @@ import { useEvent } from '../../hooks/use-event';
 
 import {
   clampSize,
-  getAskedSize,
   getOppositeSide,
   getPanelRoom,
-  resolvePanelLimit,
+  resolveClaim,
 } from './utils';
 
 import type { PanelClaim } from './utils';
@@ -149,24 +148,19 @@ function getPanelSizes(
     const dimension =
       side === 'left' || side === 'right' ? containerWidth : containerHeight;
 
-    const askedSize = getAskedSize(claim, dimension);
+    const { size, min, isFixed } = resolveClaim(claim, dimension);
 
     // Not measured yet, or a panel that clamps its own size to the room.
-    if (!dimension || !claim.isFixed) return askedSize;
+    if (!dimension || !isFixed) return size;
 
+    const opposite = claims[getOppositeSide(side)];
     const room = getPanelRoom(
-      dimension,
       dimension - minContentSize,
-      askedSize,
-      claims[getOppositeSide(side)],
+      size,
+      opposite && resolveClaim(opposite, dimension),
     );
 
-    return clampSize(
-      askedSize,
-      resolvePanelLimit(claim.min, dimension),
-      undefined,
-      room,
-    );
+    return clampSize(size, min, undefined, room);
   };
 
   return {
