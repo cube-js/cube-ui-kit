@@ -1,4 +1,10 @@
-import { CSSProperties, useState, useSyncExternalStore } from 'react';
+import {
+  CSSProperties,
+  Profiler,
+  ReactNode,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { cdp, page, userEvent } from 'vitest/browser';
 
 import {
@@ -10,7 +16,7 @@ import {
 } from '../../test';
 
 import { Side } from './LayoutContext';
-import { LayoutPanelMode } from './LayoutPanel';
+import { CubeLayoutPanelProps, LayoutPanelMode } from './LayoutPanel';
 
 import { Layout } from './index';
 
@@ -745,6 +751,360 @@ describe('Layout.Panel dialog size preservation', () => {
     expect(localStorage.getItem(DIALOG_SIZE_KEY)).toBe('400');
     expect(onSizeChange).toHaveBeenLastCalledWith(400);
   });
+});
+
+const FIXED_SIZE_KEY = 'layout-panel-fixed-size';
+
+function LayoutBox({
+  width = 1000,
+  height = 640,
+  minContentSize,
+  children,
+}: {
+  width?: number;
+  height?: number;
+  minContentSize?: number;
+  children: ReactNode;
+}) {
+  return (
+    <div data-qa="box" style={{ width, height, display: 'grid' }}>
+      <Layout minContentSize={minContentSize}>
+        <button>Page action</button>
+        {children}
+      </Layout>
+    </div>
+  );
+}
+
+function FixedPanel({
+  side = 'left',
+  ...props
+}: Partial<CubeLayoutPanelProps>) {
+  return (
+    <Layout.Panel qa={`${side}-panel`} side={side} {...props}>
+      <button>Panel action</button>
+    </Layout.Panel>
+  );
+}
+
+const panelWidth = (side: Side) =>
+  screen.getByTestId(`${side}-panel`).offsetWidth;
+
+const contentWidth = () =>
+  screen
+    .getByTestId('box')
+    .querySelector<HTMLElement>('[data-element="Inner"]')!.offsetWidth;
+
+/**
+ * Real frames, past the one a clamp waits for. Returns what `read` gave on each
+ * of the last ones, once: more than one value means the sizes keep changing.
+ */
+async function settleFrames<T>(read?: () => T, count = 6) {
+  const values = new Set<string>();
+
+  for (let frame = 0; frame < count + 6; frame += 1) {
+    await new Promise(requestAnimationFrame);
+    if (read && frame >= 6) values.add(JSON.stringify(read()));
+  }
+
+  return [...values].map((value) => JSON.parse(value) as T);
+}
+
+async function resizeBox(size: { width?: number; height?: number }) {
+  const { style } = screen.getByTestId('box');
+
+  if (size.width != null) style.width = `${size.width}px`;
+  if (size.height != null) style.height = `${size.height}px`;
+  await settleFrames();
+}
+
+// The room comes from a real ResizeObserver, which jsdom doesn't have.
+describe('Layout.Panel fixed size', () => {
+  beforeEach(async () => {
+    localStorage.removeItem(FIXED_SIZE_KEY);
+    await page.viewport(1440, 900);
+  });
+  afterEach(() => localStorage.removeItem(FIXED_SIZE_KEY));
+
+  it('shrinks only while its Layout has no room, and reports nothing', async () => {
+    const onSizeChange = vi.fn();
+    renderWithRoot(
+      <LayoutBox minContentSize={0}>
+        <FixedPanel
+          mode="sticky"
+          size={420}
+          minSize={0}
+          maxSize="100%"
+          sizeStorageKey={FIXED_SIZE_KEY}
+          onSizeChange={onSizeChange}
+        />
+      </LayoutBox>,
+    );
+    await settleFrames();
+
+    const widths = [panelWidth('left')];
+    for (const width of [300, 1000, 60, 1000]) {
+      await resizeBox({ width });
+      widths.push(panelWidth('left'));
+    }
+
+    expect(widths).toEqual([420, 300, 420, 60, 420]);
+    expect(onSizeChange).not.toHaveBeenCalled();
+    expect(localStorage.getItem(FIXED_SIZE_KEY)).toBeNull();
+  });
+
+  it('opens at its full size after its Layout was narrow while it was closed', async () => {
+    const renderBox = (isOpen: boolean) => (
+      <LayoutBox minContentSize={0}>
+        <FixedPanel size={420} minSize={0} maxSize="100%" isOpen={isOpen} />
+      </LayoutBox>
+    );
+    const view = renderWithRoot(renderBox(false));
+    await settleFrames();
+    await resizeBox({ width: 300 });
+    await resizeBox({ width: 1000 });
+
+    for (const isOpen of [true, false, true]) {
+      view.rerender(renderBox(isOpen));
+      await settleFrames();
+      expect(contentWidth()).toBe(isOpen ? 580 : 1000);
+    }
+    expect(panelWidth('left')).toBe(420);
+  });
+
+  it.each([
+    ['defaultSize', { defaultSize: 420 }, 420],
+    ['neither prop', {}, 280],
+  ])('comes back to its size from %s', async (_, props, size) => {
+    renderWithRoot(
+      <LayoutBox>
+        <FixedPanel {...props} />
+      </LayoutBox>,
+    );
+    await settleFrames();
+    expect(panelWidth('left')).toBe(size);
+
+    await resizeBox({ width: 540 });
+    expect([panelWidth('left'), contentWidth()]).toEqual([220, 320]);
+
+    await resizeBox({ width: 1000 });
+    expect([panelWidth('left'), contentWidth()]).toEqual([size, 1000 - size]);
+  });
+
+  it('comes back in height', async () => {
+    renderWithRoot(
+      <LayoutBox height={800}>
+        <FixedPanel side="bottom" size={400} />
+      </LayoutBox>,
+    );
+    await settleFrames();
+    const heights = [screen.getByTestId('bottom-panel').offsetHeight];
+    for (const height of [600, 800]) {
+      await resizeBox({ height });
+      heights.push(screen.getByTestId('bottom-panel').offsetHeight);
+    }
+
+    expect(heights).toEqual([400, 280, 400]);
+  });
+
+  it('comes back to a size that changed while its Layout was narrow', async () => {
+    const renderBox = (size: number) => (
+      <LayoutBox>
+        <FixedPanel size={size} />
+      </LayoutBox>
+    );
+    const view = renderWithRoot(renderBox(420));
+    await resizeBox({ width: 600 });
+    expect(panelWidth('left')).toBe(280);
+
+    // Not through the box's `width` prop, which stays 1000 for React.
+    view.rerender(renderBox(500));
+    await settleFrames();
+    expect(panelWidth('left')).toBe(280);
+
+    await resizeBox({ width: 1000 });
+    expect(panelWidth('left')).toBe(500);
+  });
+
+  it('keeps the width it was dragged to while it was resizable', async () => {
+    const renderBox = (isResizable: boolean) => (
+      <LayoutBox>
+        <FixedPanel defaultSize={300} isResizable={isResizable} />
+      </LayoutBox>
+    );
+    const view = renderWithRoot(renderBox(true));
+    await settleFrames();
+    await act(async () => screen.getByRole('separator').focus());
+    await userEvent.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    await waitFor(() => expect(panelWidth('left')).toBe(350));
+
+    view.rerender(renderBox(false));
+    await resizeBox({ width: 600 });
+    expect(panelWidth('left')).toBe(280);
+    await resizeBox({ width: 1000 });
+    expect(panelWidth('left')).toBe(350);
+  });
+
+  // Limits taken from the opposite panel's current width would flip between
+  // two values here without end.
+  it.each([
+    ['equal sizes', 420, 420, [340, 340]],
+    ['different sizes', 600, 200, [510, 170]],
+  ] as const)(
+    'shares the room between two panels of %s that do not fit',
+    async (_, left, right, shared) => {
+      const renderBox = (isRightOpen: boolean) => (
+        <LayoutBox width={1300}>
+          <FixedPanel size={left} minSize={0} />
+          <FixedPanel
+            side="right"
+            size={right}
+            minSize={0}
+            isOpen={isRightOpen}
+          />
+        </LayoutBox>
+      );
+      const read = () => [
+        panelWidth('left'),
+        panelWidth('right'),
+        contentWidth(),
+      ];
+      const view = renderWithRoot(renderBox(true));
+      expect(await settleFrames(read)).toEqual([
+        [left, right, 1300 - left - right],
+      ]);
+
+      // At once and step by step, to the same widths.
+      await resizeBox({ width: 1000 });
+      expect(await settleFrames(read, 40)).toEqual([[...shared, 320]]);
+      await resizeBox({ width: 900 });
+      await resizeBox({ width: 1100 });
+      await resizeBox({ width: 1000 });
+      expect(await settleFrames(read, 40)).toEqual([[...shared, 320]]);
+
+      view.rerender(renderBox(false));
+      expect(
+        await settleFrames(() => [panelWidth('left'), contentWidth()]),
+      ).toEqual([[left, 1000 - left]]);
+
+      view.rerender(renderBox(true));
+      await settleFrames();
+      expect(read()).toEqual([...shared, 320]);
+      await resizeBox({ width: 320 + left + right });
+      expect(read()).toEqual([left, right, 320]);
+    },
+  );
+
+  it('leaves the rest of the room to a resizable panel opposite it', async () => {
+    const onSizeChange = vi.fn();
+    renderWithRoot(
+      <LayoutBox>
+        <FixedPanel size={420} minSize={0} />
+        <FixedPanel
+          side="right"
+          defaultSize={260}
+          isResizable
+          onSizeChange={onSizeChange}
+        />
+      </LayoutBox>,
+    );
+    const read = () => [
+      panelWidth('left'),
+      panelWidth('right'),
+      contentWidth(),
+    ];
+    expect(await settleFrames(read)).toEqual([[420, 260, 320]]);
+
+    // One drag to the minimum, then back past the maximum.
+    const handle = screen.getByRole('separator');
+    const rect = handle.getBoundingClientRect();
+    const y = rect.y + rect.height / 2;
+    const x = rect.x + rect.width / 2;
+    const at = (clientX: number) => ({
+      target: handle,
+      coords: { clientX, clientY: y, pageX: clientX, pageY: y },
+    });
+    const pointer = pointerUserEvent.setup();
+    await pointer.pointer({ keys: '[MouseLeft>]', ...at(x) });
+    await pointer.pointer(at(x + 150));
+    expect(await settleFrames(read)).toEqual([[420, 200, 380]]);
+    await pointer.pointer(at(x - 150));
+    expect(await settleFrames(read)).toEqual([[420, 260, 320]]);
+    await pointer.pointer({ keys: '[/MouseLeft]', ...at(x - 150) });
+    await settleFrames();
+    expect(onSizeChange).toHaveBeenCalledExactlyOnceWith(260);
+
+    // The resizable one gives way first, and keeps the size it was left at.
+    await resizeBox({ width: 960 });
+    expect(await settleFrames(read, 40)).toEqual([[420, 220, 320]]);
+    await resizeBox({ width: 800 });
+    expect(await settleFrames(read, 40)).toEqual([[280, 200, 320]]);
+    await resizeBox({ width: 1000 });
+    expect(await settleFrames(read, 40)).toEqual([[420, 200, 380]]);
+  });
+
+  // CSS holds a panel at a string `minSize`, so the content and the opposite
+  // panel have to leave that much.
+  it('leaves a resizable panel its minimum in any unit', async () => {
+    renderWithRoot(
+      <LayoutBox>
+        <FixedPanel size={420} minSize={0} />
+        <FixedPanel
+          side="right"
+          defaultSize={260}
+          minSize="200px"
+          isResizable
+        />
+      </LayoutBox>,
+    );
+    await settleFrames();
+    await resizeBox({ width: 800 });
+
+    expect(
+      await settleFrames(() => [
+        panelWidth('left'),
+        panelWidth('right'),
+        contentWidth(),
+      ]),
+    ).toEqual([[280, 200, 320]]);
+  });
+
+  // A Layout is measured on every step of a window resize or an animation
+  // around it, so a step may render it once, with or without room.
+  it.each([
+    [
+      'opposite panels',
+      <>
+        <FixedPanel size={420} />
+        <FixedPanel side="right" size={420} />
+      </>,
+    ],
+    [
+      'a panel with a percentage maximum',
+      <FixedPanel size={420} minSize={0} maxSize="30%" />,
+    ],
+    [
+      'a sticky panel with a percentage maximum',
+      <FixedPanel mode="sticky" size={420} minSize={0} maxSize="40%" />,
+    ],
+  ])(
+    'renders once per step of a container resize with %s',
+    async (_, panels) => {
+      const onRender = vi.fn();
+      renderWithRoot(
+        <Profiler id="layout" onRender={onRender}>
+          <LayoutBox width={1300}>{panels}</LayoutBox>
+        </Profiler>,
+      );
+      await settleFrames();
+
+      for (const width of [1200, 1000, 900, 1000, 1200]) {
+        onRender.mockClear();
+        await resizeBox({ width });
+        expect(onRender).toHaveBeenCalledTimes(1);
+      }
+    },
+  );
 });
 
 // jsdom cannot observe transformed painting or browser hit testing.

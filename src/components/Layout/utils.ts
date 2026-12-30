@@ -77,3 +77,70 @@ export function resolveCssSize(
 
   return undefined;
 }
+
+/**
+ * A panel's `minSize` or `maxSize` in pixels. A percentage has no size until
+ * the Layout is measured.
+ */
+export function resolvePanelLimit(
+  value: string | number | undefined,
+  dimension: number,
+): number | undefined {
+  return dimension > 0 || typeof value === 'number'
+    ? resolveCssSize(value, dimension)
+    : undefined;
+}
+
+/**
+ * What a panel asks of its Layout. The limits stay as they were passed, so a
+ * percentage doesn't change the claim on every step of a container resize.
+ */
+export interface PanelClaim {
+  size: number;
+  min?: number | string;
+  max?: number | string;
+  /** The user can't resize it, so only the lack of room makes it smaller. */
+  isFixed: boolean;
+}
+
+/** A claim in pixels: its `size` is within its own limits, whatever the room. */
+export function resolveClaim(claim: PanelClaim, dimension: number) {
+  const min = resolvePanelLimit(claim.min, dimension);
+  const max = resolvePanelLimit(claim.max, dimension);
+
+  return {
+    size: Math.round(clampSize(claim.size, min, max)),
+    min,
+    isFixed: claim.isFixed,
+  };
+}
+
+/**
+ * The largest size a panel can have in `space`, the room its Layout has for
+ * both panels. `fixedSize` is what the panel itself asks for when it is a fixed
+ * one that pushes the content, or else 0.
+ *
+ * The result depends on what a fixed panel asks for, never on what it got, so
+ * two panels can't keep changing each other's limit. Two fixed panels that
+ * don't fit share the space in proportion to what they ask for. A resizable
+ * panel gives way to a fixed one, down to its minimum.
+ */
+export function getPanelRoom(
+  space: number,
+  fixedSize: number,
+  opposite: ReturnType<typeof resolveClaim> | undefined,
+): number {
+  if (!opposite?.size) return Math.max(0, space);
+
+  const oppositeRoom = opposite.isFixed
+    ? Math.round((space * opposite.size) / (fixedSize + opposite.size))
+    : space - fixedSize;
+  const oppositeSize = clampSize(
+    opposite.size,
+    opposite.min,
+    undefined,
+    Math.max(0, oppositeRoom),
+  );
+
+  return Math.max(0, space - oppositeSize);
+}
