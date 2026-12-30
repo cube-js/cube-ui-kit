@@ -511,8 +511,8 @@ function LayoutPanel(
     return undefined;
   }, [maxSize, containerDimension, isDialogMode]);
 
-  // The minimum in pixels. The clamp of `size` below applies only a number; CSS
-  // and the Layout apply the others.
+  // The minimum in pixels. The clamp of `size` below applies only a number; the
+  // Layout also applies `px` and `%`, and CSS applies any unit.
   const resolvedMin = resolvePanelLimit(minSize, containerDimension);
 
   // What the panel asks its Layout for. Only one in `default` mode pushes the
