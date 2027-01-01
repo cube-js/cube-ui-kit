@@ -111,7 +111,12 @@ const { targetRef, rendered } = useContextMenu(
     getMenuProps: (target) => {
       const row = target.closest('[data-row-id]');
 
-      return row ? { children: itemsFor(row.getAttribute('data-row-id')) } : null;
+      return row
+        ? {
+            'aria-label': 'Row actions',
+            children: itemsFor(row.getAttribute('data-row-id')),
+          }
+        : null;
     },
   },
 );
@@ -226,6 +231,10 @@ These scrolls leave it open:
 - A text field inside the target scrolling to keep its caret in view.
 - A scroll in the frame the menu opens in, such as a list bringing the row the right-click focused into view. A page scroll closes the menu even then.
 
+### Naming the Menu
+
+A `MenuTrigger` names its menu after the button, but this menu has no button to take a name from. Pass an `aria-label` or `aria-labelledby` in `defaultMenuProps`, in the props of `open()`, or on the `Menu` your component renders. Without one a screen reader says only "menu", and React Aria warns in development that an `aria-label` or `aria-labelledby` is required.
+
 ### Props Merging Strategy
 
 The hook provides flexible prop management:
@@ -256,6 +265,7 @@ function FileItem({ file }) {
     Menu,
     undefined, // trigger props: the default placement suits both inputs
     {
+      'aria-label': `Actions for ${file.name}`,
       onAction: handleAction,
       children: (
         <>

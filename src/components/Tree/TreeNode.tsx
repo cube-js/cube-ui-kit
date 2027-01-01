@@ -3,7 +3,6 @@ import { useHover, useTreeItem } from 'react-aria';
 
 import { mergeRefs } from '../../hooks/use-combined-refs';
 import { useEvent } from '../../hooks/use-event';
-import { useI18n } from '../../i18n/use-i18n';
 import { DirectionIcon } from '../../icons/DirectionIcon';
 import { LoadingIcon } from '../../icons/LoadingIcon';
 import { MoreIcon } from '../../icons/MoreIcon';
@@ -13,6 +12,7 @@ import { Checkbox } from '../Checkbox/Checkbox';
 import { CubeItemActionProps, ItemAction } from '../ItemAction/ItemAction';
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import { CubeMenuProps, Menu } from '../Menu/Menu';
+import { getMenuLabel } from '../Menu/menu-label';
 import { MenuTrigger } from '../Menu/MenuTrigger';
 import { useContextMenu } from '../Menu/use-context-menu';
 
@@ -105,6 +105,8 @@ export interface TreeNodeProps {
   contextMenu?: TreeContextMenu;
   /** Tree-wide `onAction` callback. */
   onAction?: (action: string, key: Key) => void;
+  /** The name of the `⋮`, and of the context menu unless `menuProps` names it. */
+  menuLabel: string;
   /** Forwarded to every per-row `MenuTrigger`. */
   menuTriggerProps?: Partial<CubeItemActionProps>;
   /** Forwarded to every per-row `Menu`. */
@@ -112,7 +114,6 @@ export interface TreeNodeProps {
 }
 
 function TreeNodeInner(props: TreeNodeProps) {
-  const { t } = useI18n();
   const {
     node,
     data,
@@ -135,6 +136,7 @@ function TreeNodeInner(props: TreeNodeProps) {
     menu: treeMenu,
     contextMenu: treeContextMenu,
     onAction: treeOnAction,
+    menuLabel,
     menuTriggerProps,
     menuProps,
   } = props;
@@ -231,6 +233,7 @@ function TreeNodeInner(props: TreeNodeProps) {
     undefined,
     {
       ...menuProps,
+      'aria-label': getMenuLabel(menuProps, menuLabel),
       onAction: handleMenuAction,
       children: effectiveMenuChildren,
     },
@@ -446,8 +449,8 @@ function TreeNodeInner(props: TreeNodeProps) {
         <ItemAction
           tabIndex={-1}
           icon={<MoreIcon />}
-          aria-label={t('tree.actions', 'Actions')}
           {...menuTriggerProps}
+          aria-label={menuLabel}
           // A disabled row's trigger stays disabled, whatever the props say.
           isDisabled={isDisabled || menuTriggerProps?.isDisabled}
         />

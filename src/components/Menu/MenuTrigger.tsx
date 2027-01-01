@@ -286,6 +286,10 @@ function MenuTrigger(props: CubeMenuTriggerProps, ref: Ref<HTMLElement>) {
 
   const menuContext = {
     ...menuProps,
+    // React Aria names the menu after its trigger, and a dummy one is never on
+    // the page. A broken reference would also hide React Aria's warning about a
+    // menu without a name.
+    'aria-labelledby': isDummy ? undefined : menuProps['aria-labelledby'],
     ref: menuRef,
     onClose: state.close,
     closeOnSelect,

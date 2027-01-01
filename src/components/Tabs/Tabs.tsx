@@ -614,6 +614,7 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
   // =========================================================================
   // Base Context Value (without drag/drop states)
   // =========================================================================
+  const menuLabel = t('tabs.actions', 'Actions');
   const baseContextValue = useMemo(
     () => ({
       state,
@@ -624,6 +625,7 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
       autoHideActions,
       isEditable: parentIsEditable,
       menu: parentMenu,
+      menuLabel,
       menuTriggerProps: parentMenuTriggerProps,
       menuProps: parentMenuProps,
       contextMenu: parentContextMenu,
@@ -643,6 +645,7 @@ function TabsRoot(props: CubeTabsProps, ref: ForwardedRef<HTMLDivElement>) {
       autoHideActions,
       parentIsEditable,
       parentMenu,
+      menuLabel,
       parentMenuTriggerProps,
       parentMenuProps,
       parentContextMenu,

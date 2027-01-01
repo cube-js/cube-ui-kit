@@ -27,6 +27,7 @@ import { ItemBadge } from '../ItemBadge/ItemBadge';
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import { CONTEXT_MENU_TARGET_ATTRIBUTE } from '../Menu/context-menu-target';
 import { CubeMenuProps, Menu } from '../Menu/Menu';
+import { getMenuLabel } from '../Menu/menu-label';
 import { CubeMenuTriggerProps, MenuTrigger } from '../Menu/MenuTrigger';
 import { useContextMenu } from '../Menu/use-context-menu';
 import { isMenuEmpty } from '../TableBase/row-menu';
@@ -410,10 +411,12 @@ const ItemButton = forwardRef(function ItemButton(
         // Named like the `⋮`, which names the other menu: this one has no
         // trigger to take a name from.
         menuProps={{
-          'aria-label':
-            menuTriggerProps?.['aria-label'] ??
-            t('itemButton.actions', 'Actions'),
           ...menuProps,
+          'aria-label': getMenuLabel(
+            menuProps,
+            menuTriggerProps?.['aria-label'] ??
+              t('itemButton.actions', 'Actions'),
+          ),
           children: menu,
         }}
         placement={menuPlacement}

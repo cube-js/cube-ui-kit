@@ -58,7 +58,7 @@ describe('useContextMenu', () => {
   }: {
     onAction?: (key: Key) => void;
   }) => (
-    <Menu onAction={onAction}>
+    <Menu aria-label="Test menu" onAction={onAction}>
       <Menu.Item key="edit">Edit</Menu.Item>
       <Menu.Item key="delete">Delete</Menu.Item>
       <Menu.Item key="copy">Copy</Menu.Item>
@@ -72,7 +72,7 @@ describe('useContextMenu', () => {
   }: {
     onAction?: (key: Key) => void;
   }) => (
-    <Menu onAction={onAction}>
+    <Menu aria-label="Test menu" onAction={onAction}>
       <Menu.Item key="edit">Edit</Menu.Item>
       <Menu.SubMenuTrigger>
         <Menu.Item key="more">More</Menu.Item>
@@ -1075,6 +1075,7 @@ describe('useContextMenu', () => {
         Menu,
         { placement: 'bottom start' },
         {
+          'aria-label': 'Test menu',
           children: (
             <>
               {hasPreview ? <Menu.Item key="preview">Preview</Menu.Item> : null}
@@ -1137,6 +1138,7 @@ describe('useContextMenu', () => {
         Menu,
         { placement: 'bottom start' },
         {
+          'aria-label': 'Test menu',
           onAction: defaultAction,
           children: (
             <>

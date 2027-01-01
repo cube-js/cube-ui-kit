@@ -189,6 +189,7 @@
     "hideBanner": "Ocultar banner"
   },
   "tabs": {
+    "actions": "Ações",
     "allTabs": "Todas as abas",
     "close": "Fechar",
     "editTabTitle": "Editar o título da aba",
@@ -242,6 +243,7 @@
     "rowActions": "Ações da linha",
     "resizeColumn": "Redimensionar coluna",
     "columnMenu": "Menu da coluna",
+    "cellMenu": "Menu da célula",
     "sortAscending": "Ordenar crescente",
     "sortDescending": "Ordenar decrescente",
     "clearSort": "Limpar ordenação",

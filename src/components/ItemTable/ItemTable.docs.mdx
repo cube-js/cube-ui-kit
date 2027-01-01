@@ -87,7 +87,7 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`rowMenu`** `ReactNode | ((row, ctx) => ReactNode | null)` — `Menu.Item` children. Inert until `rowContextMenu` exposes it.
 - **`rowContextMenu`** `boolean | 'context-only'` (default: `false`) — `true` gives a `⋮` trigger column **and** right-click / touch long press / Shift+F10 / the Menu key; `'context-only'` gives the keyboard and pointer paths without the column.
 - **`onRowMenuAction`** `(action: string, row: T, key: Key) => void` — The action key as written on `Menu.Item`.
-- **`rowMenuTriggerProps`** `Partial<CubeItemActionProps>` — Forwarded to every `⋮` trigger.
+- **`rowMenuTriggerProps`** `Partial<CubeItemActionProps>` — Forwarded to every `⋮` trigger. Its `aria-label` (default "Row actions") names the right-click menu too.
 - **`primaryRowAction`** `(row, ctx) => ReactNode | null` — The row's main action, as an `ItemTable.RowAction`, just before its `⋮` in the actions column, which grows by one action for it. Return `null` to give a row none.
 - **`autoHideRowActions`** `boolean` (default: `false`) — Hides each row's actions, its `⋮` and every `ItemTable.RowAction` in it, until the row is hovered or holds focus. An action stays while pressed, the `⋮` and the primary action while the `⋮`'s menu is open, and one with `autoHide={false}` always. A device without hover always shows them.
 - **`bulkActions`** `CubeTableBulkAction<T>[]` — Actions offered while rows are selected. Supplying any implies `selectionMode="multiple"`, and hides the checkboxes until a row is hovered or holds focus; once a row is selected, all of them show.
@@ -127,7 +127,7 @@ Use `DataTable` instead when a _cell_ is the unit of interest — query results,
 - **`onColumnResize`** `(columnKey, width, all) => void` — Fires once the gesture ends, not on every pixel.
 - **`columnContextMenu`** `boolean | 'context-only'` (default: `true`) — Where a column's `header.menu` is exposed: a `⋮` trigger plus right-click, touch long press, Shift+F10 and the Menu key, those without the trigger, or nowhere.
 - **`onColumnMenuAction`** `(action, columnKey) => void` — The pressed `Menu.Item` key, as written. Fires for the reserved sort keys too, after the table has applied them.
-- **`columnMenuTriggerProps`** `Record<string, any>` — Props for the `⋮` trigger.
+- **`columnMenuTriggerProps`** `Record<string, any>` — Props for the `⋮` trigger. Its `aria-label` (default "Column menu") names the right-click menu too.
 - **`columnMenuProps`** `Record<string, any>` — Props for the `Menu`.
 - **`storageKey`** `string` — Persists the table's own state under `cube-ui-kit:table:${storageKey}`. Controlled state is never stored — a controlled `pageSize` or `sort` belongs to the page, and restoring it would give the table a second, competing source of truth.
 - **`persist`** `('pageSize' | 'columnWidths' | 'sort')[]` (default: `['pageSize', 'columnWidths']`) — What `storageKey` covers. Sort is opt-in, because a stored sort silently changes what the first screen of a table means.

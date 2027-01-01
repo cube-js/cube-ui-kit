@@ -189,6 +189,7 @@
     "hideBanner": "Ẩn biểu ngữ"
   },
   "tabs": {
+    "actions": "Hành động",
     "allTabs": "Tất cả tab",
     "close": "Đóng",
     "editTabTitle": "Chỉnh sửa tiêu đề tab",
@@ -242,6 +243,7 @@
     "rowActions": "Thao tác hàng",
     "resizeColumn": "Đổi kích thước cột",
     "columnMenu": "Menu cột",
+    "cellMenu": "Menu ô",
     "sortAscending": "Sắp xếp tăng dần",
     "sortDescending": "Sắp xếp giảm dần",
     "clearSort": "Xóa sắp xếp",

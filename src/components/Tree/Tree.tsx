@@ -287,6 +287,9 @@ function TreeBase(props: CubeTreeProps, ref: ForwardedRef<HTMLDivElement>) {
   const hasOnSelect = onSelect != null;
   const { t } = useI18n();
   const treeLabel = ariaLabel ?? t('tree.ariaLabel', 'Tree');
+  // Here rather than in each row, which then needs no translation of its own.
+  const menuLabel =
+    menuTriggerProps?.['aria-label'] ?? t('tree.actions', 'Actions');
 
   const ariaProps = useMemo(
     () => ({
@@ -564,6 +567,7 @@ function TreeBase(props: CubeTreeProps, ref: ForwardedRef<HTMLDivElement>) {
                 virtualIndex={virtualItem.index}
                 menu={treeMenu}
                 contextMenu={treeContextMenu}
+                menuLabel={menuLabel}
                 menuTriggerProps={menuTriggerProps}
                 menuProps={menuProps}
                 onToggleChecked={checkbox.toggle}

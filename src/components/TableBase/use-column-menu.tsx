@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/use-i18n';
 import { MoreIcon } from '../../icons/MoreIcon';
 import { ItemAction } from '../ItemAction/ItemAction';
 import { Menu } from '../Menu/Menu';
+import { getMenuLabel } from '../Menu/menu-label';
 import { MenuTrigger } from '../Menu/MenuTrigger';
 
 import {
@@ -138,10 +139,18 @@ export function useColumnMenu<T>(options: UseColumnMenuOptions) {
       event.preventDefault();
       // The Scroller listens for the menu keys too, for the row menu.
       event.stopPropagation();
+
+      const menuProps = { ...columnMenuProps, ...column.header?.menuProps };
+
       contextMenu.open(
         {
-          ...columnMenuProps,
-          ...column.header?.menuProps,
+          ...menuProps,
+          'aria-label': getMenuLabel(
+            menuProps,
+            column.header?.menuTriggerProps?.['aria-label'] ??
+              columnMenuTriggerProps?.['aria-label'] ??
+              t('itemTable.columnMenu', 'Column menu'),
+          ),
           children: processColumnMenuItems(
             items,
             columnMenuContext(column, sort),

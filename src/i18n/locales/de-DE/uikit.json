@@ -189,6 +189,7 @@
     "hideBanner": "Banner ausblenden"
   },
   "tabs": {
+    "actions": "Aktionen",
     "allTabs": "Alle Tabs",
     "close": "Schließen",
     "editTabTitle": "Tab-Titel bearbeiten",
@@ -242,6 +243,7 @@
     "rowActions": "Zeilenaktionen",
     "resizeColumn": "Spaltenbreite ändern",
     "columnMenu": "Spaltenmenü",
+    "cellMenu": "Zellenmenü",
     "sortAscending": "Aufsteigend sortieren",
     "sortDescending": "Absteigend sortieren",
     "clearSort": "Sortierung aufheben",
