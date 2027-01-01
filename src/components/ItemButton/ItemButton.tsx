@@ -27,10 +27,9 @@ import { ItemBadge } from '../ItemBadge/ItemBadge';
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import { CONTEXT_MENU_TARGET_ATTRIBUTE } from '../Menu/context-menu-target';
 import { CubeMenuProps, Menu } from '../Menu/Menu';
-import { getMenuLabel } from '../Menu/menu-label';
 import { CubeMenuTriggerProps, MenuTrigger } from '../Menu/MenuTrigger';
 import { useContextMenu } from '../Menu/use-context-menu';
-import { isMenuEmpty } from '../TableBase/row-menu';
+import { getMenuLabel, isMenuEmpty } from '../TableBase/row-menu';
 
 export interface CubeItemButtonProps
   // The actions run is a sibling of the button: see `ItemGridActionsProps`.

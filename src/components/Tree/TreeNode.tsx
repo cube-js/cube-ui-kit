@@ -12,9 +12,9 @@ import { Checkbox } from '../Checkbox/Checkbox';
 import { CubeItemActionProps, ItemAction } from '../ItemAction/ItemAction';
 import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import { CubeMenuProps, Menu } from '../Menu/Menu';
-import { getMenuLabel } from '../Menu/menu-label';
 import { MenuTrigger } from '../Menu/MenuTrigger';
 import { useContextMenu } from '../Menu/use-context-menu';
+import { getMenuLabel } from '../TableBase/row-menu';
 
 import {
   TreeNodeCheckboxWrapper,

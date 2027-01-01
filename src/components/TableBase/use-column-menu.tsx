@@ -5,7 +5,6 @@ import { useI18n } from '../../i18n/use-i18n';
 import { MoreIcon } from '../../icons/MoreIcon';
 import { ItemAction } from '../ItemAction/ItemAction';
 import { Menu } from '../Menu/Menu';
-import { getMenuLabel } from '../Menu/menu-label';
 import { MenuTrigger } from '../Menu/MenuTrigger';
 
 import {
@@ -13,7 +12,7 @@ import {
   isColumnMenuSortKey,
   processColumnMenuItems,
 } from './column-menu';
-import { isMenuEmpty, normalizeMenuAction } from './row-menu';
+import { getMenuLabel, isMenuEmpty, normalizeMenuAction } from './row-menu';
 
 import type { Key } from '@react-types/shared';
 import type {

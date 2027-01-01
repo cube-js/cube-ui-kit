@@ -27,7 +27,6 @@ import { extractStyles, mergeStyleLayers } from '../../utils/styles';
 import { EmptyLabelStatus } from '../ListBoxPopover/EmptyLabelStatus';
 import { CubeMenuProps } from '../Menu/Menu';
 import { takeMenuActivation } from '../Menu/menu-action';
-import { getMenuLabel } from '../Menu/menu-label';
 import {
   getMenuItemReactKey,
   MenuCollectionItem as Item,
@@ -43,6 +42,7 @@ import {
   StyledHeader,
   StyledMenu,
 } from '../Menu/styled';
+import { getMenuLabel } from '../TableBase/row-menu';
 
 import {
   StyledCommandMenu,
