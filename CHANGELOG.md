@@ -1,5 +1,13 @@
 # @cube-dev/ui-kit
 
+## 0.245.2
+
+### Patch Changes
+
+- [#1973](https://github.com/cube-js/cube-ui-kit/pull/1973) [`9bb1164b3`](https://github.com/cube-js/cube-ui-kit/commit/9bb1164b328566c00c303c55aa7b9bc13a52f9f7) Thanks [@tenphi](https://github.com/tenphi)! - A menu opened with `useAnchoredMenu` or `useContextMenu` no longer has an `aria-labelledby` that points at an element that doesn't exist. That reference hid React Aria's development warning about a menu without a name, so the warning "An aria-label or aria-labelledby prop is required for accessibility" can show now. To fix it, pass an `aria-label` or `aria-labelledby` with the menu's props. The context menus of `Tree`, `Tabs`, `ItemTable` and `DataTable` now have names, and so does the `⋮` button of a tab: the `aria-label` in the trigger props you pass, or a translated default. An `aria-label` or `aria-labelledby` in the menu's own props still wins.
+
+  Outside a `MenuTrigger`, the `aria-label` of a `CommandMenu` now names its list of commands too, not only its search field. The list used to say "Command menu".
+
 ## 0.245.1
 
 ### Patch Changes
