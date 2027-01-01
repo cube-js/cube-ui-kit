@@ -185,12 +185,13 @@ export interface TabButtonProps {
 }
 
 /**
- * The names of a tab's `⋮` and of its context menu, which takes the `⋮`'s. The
- * `⋮` needs none of its own when it has a visible label, and `ItemAction` names
- * an icon-only one after its tooltip, so that text wins over the default.
+ * The names of a tab's `⋮` and of its context menu, which takes the `⋮`'s. A
+ * visible label names the `⋮` by itself, and `ItemAction` names an icon-only
+ * one after its tooltip, so the default replaces neither.
  */
 function getMenuLabels(
-  { 'aria-label': ariaLabel, tooltip, children }: Partial<CubeItemActionProps>,
+  { 'aria-label': ariaLabel, children, tooltip }: Partial<CubeItemActionProps>,
+  menuProps: Partial<CubeMenuProps<object>>,
   defaultLabel: string,
 ) {
   const tooltipTitle = typeof tooltip === 'object' ? tooltip?.title : tooltip;
@@ -198,7 +199,10 @@ function getMenuLabels(
     (name) => name && typeof name === 'string',
   ) as string;
 
-  return { triggerLabel: children ? ariaLabel : label, menuLabel: label };
+  return {
+    triggerLabel: children ? ariaLabel : label,
+    contextMenuLabel: getMenuLabel(menuProps, label),
+  };
 }
 
 /** The same tooltip, kept mounted but unable to open. */
@@ -390,14 +394,17 @@ export function TabButton({
     ...parentMenuTriggerProps,
     ...tabData.menuTriggerProps,
   };
-  const { triggerLabel, menuLabel } = getMenuLabels(
-    effectiveMenuTriggerProps,
-    defaultMenuLabel,
-  );
   const effectiveMenuProps: Partial<CubeMenuProps<object>> = {
     ...parentMenuProps,
     ...tabData.menuProps,
   };
+  // Right after the two objects: with a hook in between, React Compiler stops
+  // keeping them, and every `⋮` renders with its tab.
+  const { triggerLabel, contextMenuLabel } = getMenuLabels(
+    effectiveMenuTriggerProps,
+    effectiveMenuProps,
+    defaultMenuLabel,
+  );
   const effectiveContextMenu =
     tabData.contextMenu ?? parentContextMenu ?? false;
   const effectiveType = type ?? 'default';
@@ -501,7 +508,7 @@ export function TabButton({
     { placement: menuPopoverPlacement },
     {
       ...effectiveMenuProps,
-      'aria-label': getMenuLabel(effectiveMenuProps, menuLabel),
+      'aria-label': contextMenuLabel,
       onAction: handleMenuAction,
       children: processedMenu,
     },

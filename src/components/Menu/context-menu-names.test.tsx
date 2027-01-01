@@ -140,6 +140,11 @@ describe.each(MENUS)('the $menu context menu', ({ defaultName, render }) => {
   it.each<[string, Names, string]>([
     ['a default', {}, defaultName],
     [
+      'a default when its own aria-label is empty',
+      { menuProps: { 'aria-label': '' } },
+      defaultName,
+    ],
+    [
       'the ⋮’s aria-label',
       { triggerProps: { 'aria-label': 'Trigger name' } },
       'Trigger name',

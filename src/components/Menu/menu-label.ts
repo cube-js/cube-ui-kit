@@ -13,7 +13,7 @@ export function getMenuLabel(
   defaultLabel: string,
 ) {
   return (
-    menuProps?.['aria-label'] ??
+    menuProps?.['aria-label'] ||
     (menuProps?.['aria-labelledby'] ? undefined : defaultLabel)
   );
 }
