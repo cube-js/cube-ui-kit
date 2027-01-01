@@ -29,7 +29,7 @@ const CASES: [string, ReactElement, string, string][] = [
   ],
   [
     'CommandMenu list',
-    <CommandMenu aria-label="Befehle">
+    <CommandMenu>
       <CommandMenu.Item key="save">Speichern</CommandMenu.Item>
     </CommandMenu>,
     'menu',
