@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { forwardRef, useState } from 'react';
 
 import { act, renderWithRoot, screen, userEvent } from '../../test';
 import { Menu } from '../Menu/Menu';
@@ -9,8 +9,7 @@ const counts = vi.hoisted(() => ({ menuTrigger: 0 }));
 
 vi.mock('../ItemAction/ItemAction', async (importOriginal) => {
   const original =
-    await importOriginal<typeof import('../ItemAction/ItemAction')>();
-  const { forwardRef } = await import('react');
+    (await importOriginal()) as typeof import('../ItemAction/ItemAction');
   const { ItemAction } = original;
 
   return {

@@ -231,8 +231,8 @@ const meta = {
     },
     menuTriggerProps: {
       control: { type: null },
-      description: 'Forwarded to every per-row `MenuTrigger`',
-      table: { type: { summary: 'Partial<CubeMenuTriggerProps>' } },
+      description: 'Forwarded to every per-row `⋮` trigger',
+      table: { type: { summary: 'Partial<CubeItemActionProps>' } },
     },
     menuProps: {
       control: { type: null },

@@ -216,6 +216,7 @@ describe('the ⋮ of a tab', () => {
       'Tab tools',
     ],
     ['its visible label', { children: 'More' }, 'More'],
+    ['its visible label as an element', { children: <b>More</b> }, 'More'],
   ])('is named by %s', (_, menuTriggerProps, expected) => {
     renderWithRoot(
       <Tabs menu={MENU} menuTriggerProps={menuTriggerProps}>
