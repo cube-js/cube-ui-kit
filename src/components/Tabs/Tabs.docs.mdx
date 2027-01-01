@@ -41,7 +41,7 @@ An accessible tabbed interface for organizing content into multiple panels, show
 - **`onTitleChange`** `(key: Key, newTitle: string) => void` — Callback when a tab title is edited
 - **`autoHideActions`** `boolean` — Show tab actions only on hover. A device without hover, such as a phone, always shows them
 - **`menu`** `ReactNode` — Menu items for all tabs (use `Menu.Item` children)
-- **`menuTriggerProps`** `Partial<CubeItemActionProps>` — Props for the menu trigger button
+- **`menuTriggerProps`** `Partial<CubeItemActionProps>` — Props for the menu trigger button. Its `aria-label` names the right-click menu too. Without one, its text or `tooltip` names both, else "Actions"
 - **`menuProps`** `Partial<CubeMenuProps>` — Props for the Menu component
 - **`contextMenu`** `boolean | 'context-only'` (default: `false`) — `false`: overflow trigger only; `true`: overflow + right-click (or a touch long press); `'context-only'`: right-click or long press only (inline close still shown when `onDelete` is set)
 - **`onAction`** `(action: string, tabKey: string) => void` — Callback when a menu action is triggered
@@ -372,7 +372,7 @@ In addition, Tab accepts these tab-specific props:
 - **`isEditable`** `boolean` — Whether the tab title can be edited (overrides Tabs-level)
 - **`onTitleChange`** `(newTitle: string) => void` — Callback when title changes (overrides Tabs-level)
 - **`menu`** `ReactNode \| null` — Menu items for this tab (overrides Tabs-level, `null` disables)
-- **`menuTriggerProps`** `Partial<CubeItemActionProps>` — Props for menu trigger button
+- **`menuTriggerProps`** `Partial<CubeItemActionProps>` — Props for menu trigger button. Its `aria-label` names the right-click menu too. Without one, its text or `tooltip` names both, else "Actions"
 - **`menuProps`** `Partial<CubeMenuProps>` — Props for Menu component
 - **`contextMenu`** `boolean | 'context-only'` — Same as Tabs `contextMenu`
 - **`onAction`** `(action: Key) => void` — Callback when menu action is triggered

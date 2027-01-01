@@ -2748,6 +2748,9 @@ export function TableView<T = any>(props: TableViewProps<T>) {
       if (!tree) rememberRowMenuOrigin(rowKey, rowIndex, true);
       contextMenu.open(
         {
+          'aria-label':
+            rowMenuTriggerProps?.['aria-label'] ??
+            t('itemTable.rowActions', 'Row actions'),
           children: items,
           onAction: (action: Key) => {
             notifyRowMenuAction(action, row, rowKey);
@@ -2825,6 +2828,7 @@ export function TableView<T = any>(props: TableViewProps<T>) {
     };
     contextMenu.open(
       {
+        'aria-label': t('itemTable.cellMenu', 'Cell menu'),
         children: items,
         onAction: (action: Key) => {
           notifyCellMenuAction(action, ctx);

@@ -189,6 +189,7 @@
     "hideBanner": "Masquer la bannière"
   },
   "tabs": {
+    "actions": "Actions",
     "allTabs": "Tous les onglets",
     "close": "Fermer",
     "editTabTitle": "Modifier le titre de l’onglet",
@@ -242,6 +243,7 @@
     "rowActions": "Actions de ligne",
     "resizeColumn": "Redimensionner la colonne",
     "columnMenu": "Menu de la colonne",
+    "cellMenu": "Menu de la cellule",
     "sortAscending": "Trier par ordre croissant",
     "sortDescending": "Trier par ordre décroissant",
     "clearSort": "Effacer le tri",

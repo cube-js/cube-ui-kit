@@ -2275,7 +2275,7 @@ describe('useAnchoredMenu', () => {
   }: {
     onAction?: (key: string) => void;
   }) => (
-    <Menu onAction={onAction}>
+    <Menu aria-label="Test menu" onAction={onAction}>
       <Menu.Item key="edit">Edit</Menu.Item>
       <Menu.Item key="delete">Delete</Menu.Item>
       <Menu.Item key="copy">Copy</Menu.Item>
@@ -2679,7 +2679,7 @@ describe('Menu synchronization with event bus', () => {
         open: open1,
         rendered: rendered1,
       } = useAnchoredMenu(({ onAction }) => (
-        <Menu onAction={onAction}>
+        <Menu aria-label="Test menu" onAction={onAction}>
           <Menu.Item key="item1">Menu 1 Item</Menu.Item>
         </Menu>
       ));
@@ -2689,7 +2689,7 @@ describe('Menu synchronization with event bus', () => {
         open: open2,
         rendered: rendered2,
       } = useAnchoredMenu(({ onAction }) => (
-        <Menu onAction={onAction}>
+        <Menu aria-label="Test menu" onAction={onAction}>
           <Menu.Item key="item2">Menu 2 Item</Menu.Item>
         </Menu>
       ));
@@ -2699,7 +2699,7 @@ describe('Menu synchronization with event bus', () => {
         open: open3,
         rendered: rendered3,
       } = useContextMenu(({ onAction }) => (
-        <Menu onAction={onAction}>
+        <Menu aria-label="Test menu" onAction={onAction}>
           <Menu.Item key="item3">Menu 3 Item</Menu.Item>
         </Menu>
       ));
@@ -2785,7 +2785,7 @@ describe('Menu synchronization with event bus', () => {
         open: open1,
         rendered: rendered1,
       } = useAnchoredMenu(({ onAction }) => (
-        <Menu onAction={onAction}>
+        <Menu aria-label="Test menu" onAction={onAction}>
           <Menu.Item key="item1">Menu 1</Menu.Item>
         </Menu>
       ));
@@ -2795,7 +2795,7 @@ describe('Menu synchronization with event bus', () => {
         open: open2,
         rendered: rendered2,
       } = useAnchoredMenu(({ onAction }) => (
-        <Menu onAction={onAction}>
+        <Menu aria-label="Test menu" onAction={onAction}>
           <Menu.Item key="item2">Menu 2</Menu.Item>
         </Menu>
       ));

@@ -34,6 +34,8 @@ export interface TabsContextValue {
   isEditable?: boolean;
   /** Parent-level menu default */
   menu?: ReactNode;
+  /** Translated name of a tab's `⋮` and context menu, resolved once per list */
+  menuLabel: string;
   /** Parent-level menuTriggerProps default */
   menuTriggerProps?: Partial<CubeItemActionProps>;
   /** Parent-level menuProps default */

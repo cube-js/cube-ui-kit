@@ -189,6 +189,7 @@
     "hideBanner": "Skjul banner"
   },
   "tabs": {
+    "actions": "Handlinger",
     "allTabs": "Alle faner",
     "close": "Lukk",
     "editTabTitle": "Rediger fanetittel",
@@ -242,6 +243,7 @@
     "rowActions": "Radhandlinger",
     "resizeColumn": "Endre kolonnebredde",
     "columnMenu": "Kolonnemeny",
+    "cellMenu": "Cellemeny",
     "sortAscending": "Sorter stigende",
     "sortDescending": "Sorter synkende",
     "clearSort": "Fjern sortering",

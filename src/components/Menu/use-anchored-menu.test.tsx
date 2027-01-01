@@ -14,7 +14,7 @@ describe('useAnchoredMenu', () => {
   }: {
     onAction?: (key: Key) => void;
   }) => (
-    <Menu onAction={onAction}>
+    <Menu aria-label="Test menu" onAction={onAction}>
       <Menu.Item key="edit">Edit</Menu.Item>
       <Menu.Item key="delete">Delete</Menu.Item>
     </Menu>
@@ -27,7 +27,7 @@ describe('useAnchoredMenu', () => {
   }: {
     onAction?: (key: Key) => void;
   }) => (
-    <Menu onAction={onAction}>
+    <Menu aria-label="Test menu" onAction={onAction}>
       <Menu.Item key="edit">Edit</Menu.Item>
       <Menu.SubMenuTrigger>
         <Menu.Item key="more">More</Menu.Item>
@@ -151,6 +151,7 @@ describe('useAnchoredMenu', () => {
           placement: 'bottom start',
         },
         {
+          'aria-label': 'Test menu',
           children: (
             <>
               {hasPreview ? <Menu.Item key="preview">Preview</Menu.Item> : null}

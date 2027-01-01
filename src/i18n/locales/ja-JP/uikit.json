@@ -189,6 +189,7 @@
     "hideBanner": "バナーを非表示"
   },
   "tabs": {
+    "actions": "アクション",
     "allTabs": "すべてのタブ",
     "close": "閉じる",
     "editTabTitle": "タブのタイトルを編集",
@@ -242,6 +243,7 @@
     "rowActions": "行の操作",
     "resizeColumn": "列の幅を変更",
     "columnMenu": "列のメニュー",
+    "cellMenu": "セルのメニュー",
     "sortAscending": "昇順で並べ替え",
     "sortDescending": "降順で並べ替え",
     "clearSort": "並べ替えを解除",

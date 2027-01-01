@@ -53,7 +53,7 @@ The component's data shape (`treeData`) and the public callback shape are design
   Per-node `data.contextMenu` wins when provided.
 
 - **`onAction`** `(action: string, key: Key) => void` — Called when a menu action is triggered on any row. Receives the action key (with React's `.$` prefix stripped) and the row key. Per-node `data.onAction` is called first.
-- **`menuTriggerProps`** `Partial<CubeMenuTriggerProps>` — Forwarded to every per-row `MenuTrigger`.
+- **`menuTriggerProps`** `Partial<CubeItemActionProps>` — Forwarded to every per-row `⋮` trigger. Its `aria-label` (default "Actions") names the right-click menu too.
 - **`menuProps`** `Partial<CubeMenuProps<object>>` — Forwarded to every per-row `Menu` (both the overflow `⋮` menu and the right-click context menu). If you pass `onAction` here, it is **chained with** the tree-level `onAction`/per-node `data.onAction` callbacks (it does not override them) and receives the same normalized action key.
 - **`rowStyles`** `Styles` — Override styles for `[data-element="Row"]`.
 - **`itemProps`** `TreeItemProps | ((data: CubeTreeNodeData, state: TreeNodeState) => TreeItemProps)` — Per-row `Item` props (`prefix`, `suffix`, `actions`, `description`, `tooltip`, …), as an object or resolved for each row from its data and state. `TreeItemProps` and `TreeNodeState` are exported for typing the callback.

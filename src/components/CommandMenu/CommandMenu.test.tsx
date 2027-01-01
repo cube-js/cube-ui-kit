@@ -1341,7 +1341,7 @@ describe('CommandMenu', () => {
     );
   });
 
-  it('names the search input, not the wrapper, with its aria-label', () => {
+  it('names the search input and the list, not the wrapper, with its aria-label', () => {
     render(
       <CommandMenu aria-label="Commands">
         {items.map((item) => (
@@ -1351,6 +1351,7 @@ describe('CommandMenu', () => {
     );
 
     expect(screen.getByRole('searchbox')).toHaveAccessibleName('Commands');
+    expect(screen.getByRole('menu')).toHaveAccessibleName('Commands');
     expect(screen.getByTestId('CommandMenu')).not.toHaveAttribute('aria-label');
   });
 

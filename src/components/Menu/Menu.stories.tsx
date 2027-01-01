@@ -1040,7 +1040,7 @@ export const DynamicCollectionWithSections = (props) => {
 
 export const WithAnchoredMenu = () => {
   const MyMenuComponent = ({ onAction }) => (
-    <Menu width="220px" onAction={onAction}>
+    <Menu width="220px" aria-label="Item actions" onAction={onAction}>
       <Menu.Item key="edit" hotkeys="Ctrl+E">
         Edit
       </Menu.Item>
@@ -1126,7 +1126,7 @@ WithAnchoredMenu.play = async ({ canvasElement, viewMode }) => {
 
 export const WithContextMenu = () => {
   const MyMenuComponent = ({ onAction }) => (
-    <Menu width="220px" onAction={onAction}>
+    <Menu width="220px" aria-label="Item actions" onAction={onAction}>
       <Menu.Item key="edit" hotkeys="Ctrl+E">
         Edit
       </Menu.Item>
@@ -1222,7 +1222,7 @@ WithContextMenu.play = async ({ canvasElement, viewMode }) => {
 
 export const WithContextMenuPlacements = () => {
   const MyMenuComponent = ({ onAction }) => (
-    <Menu width="220px" onAction={onAction}>
+    <Menu width="220px" aria-label="Item actions" onAction={onAction}>
       <Menu.Item key="edit" hotkeys="Ctrl+E">
         Edit
       </Menu.Item>
@@ -1359,6 +1359,7 @@ export const TabWithMultipleTriggers = () => {
 
   const openActionsMenu = () => {
     menu.open({
+      'aria-label': 'Tab actions',
       onAction: (key) => {
         console.log('Tab action:', key);
       },
@@ -1447,7 +1448,7 @@ TabWithMultipleTriggers.play = async ({ canvasElement, viewMode }) => {
 
 export const MenuSynchronization = () => {
   const MyMenuComponent1 = ({ onAction }) => (
-    <Menu width="200px" onAction={onAction}>
+    <Menu width="200px" aria-label="Item actions" onAction={onAction}>
       <Menu.Item key="option1" icon={<EditIcon />}>
         Edit Item
       </Menu.Item>
@@ -1461,7 +1462,7 @@ export const MenuSynchronization = () => {
   );
 
   const MyContextMenuComponent = ({ onAction }) => (
-    <Menu width="180px" onAction={onAction}>
+    <Menu width="180px" aria-label="Clipboard actions" onAction={onAction}>
       <Menu.Item key="cut" icon={<CloseCircleIcon />} hotkeys="Ctrl+X">
         Cut
       </Menu.Item>
@@ -2109,7 +2110,7 @@ CardHeader.parameters = {
 
 export const ComprehensivePopoverSynchronization = () => {
   const MyMenuComponent = ({ onAction }) => (
-    <Menu width="200px" onAction={onAction}>
+    <Menu width="200px" aria-label="Item actions" onAction={onAction}>
       <Menu.Item key="option1" icon={<EditIcon />}>
         Edit Item
       </Menu.Item>

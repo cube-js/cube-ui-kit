@@ -32,6 +32,7 @@ import { isMenuKey, takeMenuKey } from '../Menu/context-menu-keys';
 import { CubeMenuProps, Menu } from '../Menu/Menu';
 import { MenuTrigger } from '../Menu/MenuTrigger';
 import { useContextMenu } from '../Menu/use-context-menu';
+import { getMenuLabel } from '../TableBase/row-menu';
 
 import { useBoardDragActive } from './BoardDragActiveProvider';
 import { POPOVER_PLACEMENT_BY_TABS_PLACEMENT } from './popover-placement';
@@ -183,6 +184,27 @@ export interface TabButtonProps {
   hasPanel?: boolean;
 }
 
+/**
+ * The names of a tab's `⋮` and of its context menu, which takes the `⋮`'s. A
+ * visible label names the `⋮` by itself, and `ItemAction` names an icon-only
+ * one after its tooltip, so the default replaces neither.
+ */
+function getMenuLabels(
+  { 'aria-label': ariaLabel, children, tooltip }: Partial<CubeItemActionProps>,
+  menuProps: Partial<CubeMenuProps<object>>,
+  defaultLabel: string,
+) {
+  const tooltipTitle = typeof tooltip === 'object' ? tooltip?.title : tooltip;
+  const label = [ariaLabel, children, tooltipTitle, defaultLabel].find(
+    (name) => name && typeof name === 'string',
+  ) as string;
+
+  return {
+    triggerLabel: children ? ariaLabel : label,
+    contextMenuLabel: getMenuLabel(menuProps, label),
+  };
+}
+
 /** The same tooltip, kept mounted but unable to open. */
 function disableTooltip(tooltip: ParsedTab['tooltip']): ParsedTab['tooltip'] {
   if (typeof tooltip === 'string') return { title: tooltip, isDisabled: true };
@@ -256,6 +278,7 @@ export function TabButton({
     autoHideActions: parentAutoHideActions,
     isEditable: parentIsEditable,
     menu: parentMenu,
+    menuLabel: defaultMenuLabel,
     menuTriggerProps: parentMenuTriggerProps,
     menuProps: parentMenuProps,
     contextMenu: parentContextMenu,
@@ -375,6 +398,13 @@ export function TabButton({
     ...parentMenuProps,
     ...tabData.menuProps,
   };
+  // Right after the two objects: with a hook in between, React Compiler stops
+  // keeping them, and every `⋮` renders with its tab.
+  const { triggerLabel, contextMenuLabel } = getMenuLabels(
+    effectiveMenuTriggerProps,
+    effectiveMenuProps,
+    defaultMenuLabel,
+  );
   const effectiveContextMenu =
     tabData.contextMenu ?? parentContextMenu ?? false;
   const effectiveType = type ?? 'default';
@@ -478,6 +508,7 @@ export function TabButton({
     { placement: menuPopoverPlacement },
     {
       ...effectiveMenuProps,
+      'aria-label': contextMenuLabel,
       onAction: handleMenuAction,
       children: processedMenu,
     },
@@ -569,6 +600,7 @@ export function TabButton({
           tabIndex={-1}
           icon={<MoreIcon />}
           {...effectiveMenuTriggerProps}
+          aria-label={triggerLabel}
         />
         {menuElement}
       </MenuTrigger>

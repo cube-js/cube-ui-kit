@@ -42,6 +42,7 @@ import {
   StyledHeader,
   StyledMenu,
 } from '../Menu/styled';
+import { getMenuLabel } from '../TableBase/row-menu';
 
 import {
   StyledCommandMenu,
@@ -379,7 +380,10 @@ function CommandMenu<T extends object>(
   const { menuProps } = useMenu(
     {
       ...completeProps,
-      'aria-label': t('commandMenu.menu', 'Command menu'),
+      'aria-label': getMenuLabel(
+        completeProps,
+        t('commandMenu.menu', 'Command menu'),
+      ),
       shouldUseVirtualFocus: true,
     },
     treeState,
@@ -687,7 +691,6 @@ function CommandMenu<T extends object>(
           {...menuProps}
           ref={menuRef}
           id={menuId}
-          aria-label={t('commandMenu.menu', 'Command menu')}
           qa="Menu"
           data-size={size}
           mods={mods}

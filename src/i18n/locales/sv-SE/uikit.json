@@ -189,6 +189,7 @@
     "hideBanner": "Dölj banner"
   },
   "tabs": {
+    "actions": "Åtgärder",
     "allTabs": "Alla flikar",
     "close": "Stäng",
     "editTabTitle": "Redigera fliktitel",
@@ -242,6 +243,7 @@
     "rowActions": "Radåtgärder",
     "resizeColumn": "Ändra kolumnbredd",
     "columnMenu": "Kolumnmeny",
+    "cellMenu": "Cellmeny",
     "sortAscending": "Sortera stigande",
     "sortDescending": "Sortera fallande",
     "clearSort": "Rensa sortering",
